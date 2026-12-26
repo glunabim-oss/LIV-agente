@@ -158,7 +158,8 @@ LA PANTALLA
 Al abrir está ella sola, en el centro: te mira, gira la cabeza, parpadea y
 mueve la boca con la voz. Debajo, el micrófono; y cuando habla, en grande,
 lo que dice. «Escribir» abre la barra de escribir (o ponte a teclear sin
-más); «Callar», tocar su cara o Esc la callan.
+más); Intro lo manda y Mayúsculas+Intro salta de línea. «Callar», tocar su
+cara o Esc la callan.
 
 Abajo a la izquierda, en pequeño, lo gastado: lo de Claude en el mes y, si
 has puesto su clave, lo de ElevenLabs (los créditos usados, los que da tu
@@ -169,7 +170,9 @@ derecha «Ahora»: la orden, paso a paso.
 
 SEGÚN LO QUE LE PIDAS, LA VENTANA CAMBIA. Si le preguntas por tu agenda se
 abre el panel de la agenda; si por el correo, el del correo; y así. Ella se
-queda a un lado, en pequeño, con su voz. Abajo hay una pestaña para cada
+queda a un lado, en una columna estrecha: su cara, lo que dice, el micrófono,
+«Escribir» y «Callar». La columna solo se ensancha cuando hay algo que
+aprobar, para que lo leas bien. Abajo hay una pestaña para cada
 panel (su nombre, con una raya encima de la que está abierta), por si
 quieres abrirlo tú, y «LIV» (o Esc) vuelve con ella sola:
 - Agenda: el mes entero, con las citas en su día y las tareas que vencen.
@@ -202,7 +205,8 @@ quieres abrirlo tú, y «LIV» (o Esc) vuelve con ella sola:
   Claude, ni a internet, ni se guardan; con «ocultar» deja de mirarlas);
   las teclas de música y volumen y cuánto entra por el micrófono; con qué
   piensa, oye y habla; y lo gastado este mes en Claude y en ElevenLabs.
-- Conversación: todo lo hablado, entero, con cada cosa que ha hecho.
+- Conversación: todo lo hablado, entero, con cada cosa que ha hecho, y la
+  barra de escribir siempre debajo.
 
 Arriba a la derecha, «Ajustes»: el modelo, conversación nueva, la clave, el
 correo, la voz y cerrar.

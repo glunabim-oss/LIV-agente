@@ -271,7 +271,7 @@ main>*{animation:entra .4s cubic-bezier(.2,.8,.3,1) both;flex:none;max-width:100
 /* Una respuesta larga es para leerla: la letra baja y la lente se encoge para dejarle sitio. */
 body.lee .dice{font-size:20px;line-height:1.5;font-weight:400;letter-spacing:-.005em;text-wrap:pretty}
 body.mucha .dice{font-size:16.5px;line-height:1.65;font-weight:400;letter-spacing:0;text-align:left}
-.pides{font-size:15px;line-height:1.5;color:var(--apagado)}
+.pides{font-size:15px;line-height:1.5;color:var(--apagado);white-space:pre-line}
 .pides::before{content:"Tú · ";font-weight:600;color:var(--tenue)}
 /* Cada cosa que hace, con su marca. */
 .hace{position:relative;padding-left:17px;font-size:13.5px;line-height:1.5;color:var(--suave)}
@@ -335,15 +335,19 @@ body.suena #callar, body.activa #callar{opacity:1}
 }
 .mic svg{width:30px;height:30px}
 .barra{
-  width:100%;display:flex;align-items:center;gap:8px;
+  width:100%;display:flex;align-items:flex-end;gap:8px;
   background:var(--tarjeta);border:1px solid var(--borde-vivo);border-radius:16px;padding:5px 5px 5px 20px;
   box-shadow:var(--sombra);transition:border-color .25s;
 }
 /* Con ella sola, la barra de escribir espera detras de «Escribir» (o de que te pongas a teclear). */
 body[data-escena="ella"]:not([data-escribe]) .barra{display:none}
 .barra:focus-within{border-color:var(--acento)}
-.barra input{flex:1;min-width:0;background:none;border:0;color:var(--texto);outline:none;font-size:15.5px;padding:11px 0}
-.barra input::placeholder{color:var(--tenue)}
+/* Crece con lo que escribes, hasta cinco renglones; Intro lo manda. */
+#dicho{
+  flex:1;min-width:0;max-height:132px;background:none;border:0;color:var(--texto);outline:none;resize:none;field-sizing:content;
+  font-family:inherit;font-size:15.5px;line-height:22px;padding:11px 0;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent;
+}
+#dicho::placeholder{color:var(--tenue)}
 .envia{
   width:44px;height:44px;border:0;border-radius:12px;cursor:pointer;flex:none;display:grid;place-items:center;
   background:var(--degradado);color:var(--sobre-acento);
@@ -394,6 +398,17 @@ body[data-escena="ella"]:not([data-escribe]) .barra{display:none}
   box-shadow:0 6px 16px rgba(0,105,254,.22)}
 .permiso button:first-of-type:hover,.llave button[type=submit]:hover{color:var(--sobre-acento);background:var(--degradado);border-color:transparent;filter:brightness(1.08)}
 .permiso button:disabled,.llave button:disabled{opacity:.45;cursor:default}
+/* Los dos botones, siempre a la vista: si no cabe todo, lo que se recorre es el texto de dentro. En la
+   conversacion entera no hace falta: alli se recorre todo. */
+body:not([data-escena="charla"]) main>.permiso{
+  order:1;position:sticky;bottom:0;z-index:1;flex:0 1 auto;min-height:216px;
+  display:grid;grid-template-columns:auto auto minmax(0,1fr);align-content:start;
+}
+body:not([data-escena="charla"]) main>.permiso:has(pre){grid-template-rows:auto auto minmax(56px,auto)}
+body:not([data-escena="charla"]) main>.permiso:has(.lleva){min-height:286px}
+body:not([data-escena="charla"]) main>.permiso::before,
+body:not([data-escena="charla"]) main>.permiso>:is(p,pre,.lleva){grid-column:1/-1}
+body:not([data-escena="charla"]) main>.permiso>pre{align-self:stretch;min-height:0;max-height:none}
 .llave{border-color:var(--borde);padding:18px 20px;gap:10px}
 .llave p{flex:1 1 100%;font-size:14px;line-height:1.6;color:var(--suave)}
 .llave b{color:var(--texto);font-weight:600}
@@ -411,7 +426,7 @@ body[data-escena="ella"]:not([data-escribe]) .barra{display:none}
 /* Lo que hay que leer o rellenar necesita sitio: la lente se encoge. */
 body.lee[data-escena="ella"]{--lente:clamp(170px,30vh,300px)}
 body.mucha[data-escena="ella"]{--lente:clamp(150px,22vh,220px)}
-body[data-escena="ella"]:has(#hablado .permiso){--lente:clamp(170px,28vh,280px)}
+body[data-escena="ella"]:has(#hablado .permiso){--lente:clamp(96px,16vh,220px)}
 body[data-escena="ella"]:has(#hablado .llave){--lente:clamp(96px,12vh,124px)}
 /* Con un formulario abierto solo cuenta el formulario: fuera la onda, el estado y las fichas de los lados. */
 body:has(#hablado .llave) .onda,body:has(#hablado .llave) .estado,body:has(#hablado .llave) .flota,
@@ -442,42 +457,74 @@ body:has(#hablado .llave) .saldos{display:none}
 /* cuantas cosas hay en ese panel: un numero pequeno, arriba, junto a la palabra */
 .temas button b{position:relative;top:-4px;margin-left:7px;font-size:10px;font-weight:700;letter-spacing:0;color:var(--acento)}
 
-/* ===== con un panel a la vista: ella a un lado, pequena, y el panel entero ===== */
-body:not([data-escena="ella"]){--lente:clamp(140px,21vh,210px)}
+/* ===== con un panel a la vista: ella en una hoja estrecha, a un lado, y el panel entero ===== */
+/* Las dos hojas son hermanas: la misma altura, el mismo borde y la misma sombra. En la de ella todo baja a la
+   misma escala: el retrato, lo ultimo que se ha dicho y, abajo, el microfono con sus dos teclas. Es igual en
+   todas las pestanas; la de la conversacion solo saca de ahi lo dicho y la barra, que van en la hoja grande. */
+body:not([data-escena="ella"]){--lente:clamp(104px,14.5vh,150px);--riel:clamp(208px,13.2vw,248px)}
 body:not([data-escena="ella"]) .escenario{
-  grid-template-columns:minmax(300px,372px) minmax(0,1fr);
+  grid-template-columns:var(--riel) minmax(0,1fr);
   grid-template-rows:auto minmax(0,1fr) auto auto;
   grid-template-areas:"ella tema" "dicho tema" "ahora tema" "mando tema";
-  justify-items:stretch;
+  gap:10px 20px;justify-items:stretch;
 }
-body:has(#hablado .permiso):not([data-escena="ella"]) .escenario{grid-template-columns:minmax(320px,500px) minmax(0,1fr)}
 body:not([data-escena="ella"]) .saldos{display:none}
-/* Lo que espera tu permiso se tiene que ver entero, con sus botones: ella se encoge y la ficha de
-   lo que hace, que diria lo mismo, se quita. */
-body:not([data-escena="ella"]):has(#hablado .permiso){--lente:clamp(84px,11vh,116px)}
+body:not([data-escena="ella"]) .pie{display:none}
+body:not([data-escena="ella"]):not([data-escena="charla"]) .saludo{display:none}
+body:not([data-escena="ella"]) .estado{min-height:20px;font-size:13px}
+body:not([data-escena="ella"]) .onda{height:20px}
+body:not([data-escena="ella"]) .dice{font-size:16px;font-weight:600;line-height:1.42;letter-spacing:-.005em}
+body.lee:not([data-escena="ella"]) .dice{font-size:14.5px;font-weight:400;line-height:1.55}
+body.mucha:not([data-escena="ella"]) .dice{font-size:14px}
+body:not([data-escena="ella"]) .pides{font-size:13px}
+body:not([data-escena="ella"]) .hace{font-size:12.5px}
+body:not([data-escena="ella"]) .aviso{font-size:12.5px;padding:9px 12px}
+body:not([data-escena="ella"]) .aro{padding:3px;box-shadow:0 10px 24px rgba(3,110,220,.18)}
+body.activa:not([data-escena="ella"]) .aro{box-shadow:0 0 0 5px rgba(3,179,254,.16),0 10px 24px rgba(3,110,220,.24)}
+body:not([data-escena="ella"]) .mic{width:48px;height:48px;box-shadow:0 0 0 5px rgba(3,179,254,.16),0 8px 18px rgba(3,110,220,.26)}
+body:not([data-escena="ella"]) .mic svg{width:21px;height:21px}
+body:not([data-escena="ella"]) .barra{padding:4px 4px 4px 13px;gap:6px;border-radius:14px;box-shadow:none}
+body:not([data-escena="ella"]) #dicho{font-size:14px;line-height:20px;padding:7px 0;max-height:114px}
+body:not([data-escena="ella"]) .envia{width:34px;height:34px;border-radius:10px}
+body:not([data-escena="ella"]) .envia .dib{width:17px;height:17px}
+/* Lo que espera tu permiso, o algo que rellenar, se tiene que ver entero, con sus botones: la hoja se ensancha,
+   ella se encoge y la ficha de lo que hace, que diria lo mismo, se quita. */
+body:not([data-escena="ella"]):not([data-escena="charla"]):has(#hablado :is(.permiso,.llave)){--riel:clamp(330px,25vw,460px);--lente:62px}
 body:not([data-escena="ella"]):has(#hablado .permiso) .onda,
 body:not([data-escena="ella"]):has(#hablado .permiso) #fichaAhora{display:none}
 body:not([data-escena="ella"]) .permiso{padding:14px 16px}
-body:not([data-escena="ella"]) .permiso pre{max-height:26vh}
-body:not([data-escena="ella"]) #fichaAhora{
-  position:static;transform:none;width:auto;grid-area:ahora;padding:14px 16px;border-radius:var(--radio);box-shadow:var(--sombra);
+@media (min-width:1100px){
+  body:not([data-escena="ella"]) .escenario::before,body[data-escena="charla"] .escenario::after{
+    content:"";grid-column:1;grid-row:1/-1;z-index:-1;pointer-events:none;
+    background:color-mix(in srgb,var(--tarjeta) 82%,transparent);border:1px solid var(--borde);border-radius:24px;box-shadow:var(--sombra-hoja);
+  }
+  body:not([data-escena="ella"]) .ella{padding:18px 14px 0}
+  body:not([data-escena="ella"]):not([data-escena="charla"]) main{padding:10px 16px 14px}
+  /* Con algo que aprobar o rellenar, ella y lo que hace van en un renglon, para dejarle el sitio. */
+  body:not([data-escena="ella"]):not([data-escena="charla"]):has(#hablado :is(.permiso,.llave)) .ella{flex-direction:row;gap:12px;padding:16px 16px 0}
+  body:not([data-escena="ella"]) #fichaAhora{
+    position:static;transform:none;width:auto;grid-area:ahora;margin:0 14px;padding:12px 14px;gap:8px;
+    background:var(--hueco);border:0;border-radius:14px;box-shadow:none;
+  }
+  body:not([data-escena="ella"]) .flota h3{font-size:11px;gap:7px}
+  body:not([data-escena="ella"]) .flota h3 i{display:none}
+  body:not([data-escena="ella"]) #ahora li{font-size:12.5px;gap:7px}
+  /* Solo los pasos: lo que pediste se lee encima, y lo que tardo, en «Conversacion». */
+  body:not([data-escena="ella"]) #ahora :is(.pide,.cuenta){display:none}
+  body:not([data-escena="ella"]) .mando{width:auto;padding:0 14px 16px;gap:12px}
+  /* El microfono en el centro y una tecla a cada lado, con su nombre debajo del dibujo. */
+  body:not([data-escena="ella"]) .botones{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;width:100%;justify-items:center}
+  body:not([data-escena="ella"]) .tecla{flex-direction:column;justify-content:center;gap:3px;min-height:46px;min-width:58px;padding:4px 6px;border-radius:12px;font-size:11.5px;line-height:1.3}
+  body:not([data-escena="ella"]) .tecla .dib{width:18px;height:18px}
+  /* La barra espera detras de «Escribir», como con ella sola. */
+  body:not([data-escena="ella"]):not([data-escena="charla"]):not([data-escribe]) .barra{display:none}
 }
-body:not([data-escena="ella"]) .saludo .hola{font-size:24px}
-body:not([data-escena="ella"]) .saludo p{font-size:14.5px}
-body:not([data-escena="ella"]) .dice{font-size:19px;font-weight:600;line-height:1.4}
-body.lee:not([data-escena="ella"]) .dice{font-size:16.5px;font-weight:400;line-height:1.55}
-body.mucha:not([data-escena="ella"]) .dice{font-size:15px}
-body:not([data-escena="ella"]) .botones{gap:12px}
-body:not([data-escena="ella"]) .tecla{min-height:46px;padding:0 14px;font-size:14.5px}
-body:not([data-escena="ella"]) .mic{width:60px;height:60px;box-shadow:0 0 0 6px rgba(3,179,254,.16),0 12px 24px rgba(3,110,220,.30)}
-body:not([data-escena="ella"]) .mic svg{width:25px;height:25px}
-body:not([data-escena="ella"]) .pie{display:none}
 body[data-escena="agenda"] #tAgenda,body[data-escena="correo"] #tCorreo,body[data-escena="contactos"] #tContactos,
 body[data-escena="archivos"] #tArchivos,body[data-escena="pc"] #tPc,body[data-escena="proyectos"] #tProyectos,
 body[data-escena="reuniones"] #tReuniones,body[data-escena="conexiones"] #tConexiones{display:flex}
 
 /* El panel de un tema: una hoja blanca que ocupa todo lo que queda. */
-.tema,body[data-escena="charla"] main{
+.tema{
   grid-area:tema;min-width:0;min-height:0;
   background:color-mix(in srgb,var(--tarjeta) 82%,transparent);border:1px solid var(--borde);border-radius:24px;box-shadow:var(--sombra-hoja);
 }
@@ -508,13 +555,29 @@ body[data-escena="reuniones"] #tReuniones,body[data-escena="conexiones"] #tConex
 .c-pc .fila span{font-size:15px}
 .c-pc .fila em{font-size:14px}
 
-/* la conversacion entera: lo dicho, a lo grande */
-body[data-escena="charla"] .escenario{grid-template-areas:"ella cabeza" "ella tema" "ahora tema" "mando tema"}
-body[data-escena="charla"] .ella{align-self:start}
-body[data-escena="charla"] #cabezaCharla{display:flex;grid-area:cabeza;padding:4px 4px 0}
-body[data-escena="charla"] .saludo{grid-area:tema}
+/* la conversacion entera: lo dicho, a lo grande, con su cabeza encima y la barra de escribir debajo, en una hoja */
+@media (min-width:1100px){
+  body[data-escena="charla"] .escenario{
+    grid-template-rows:auto minmax(0,1fr) auto auto auto;
+    grid-template-areas:"ella cabeza" "ella tema" "ahora tema" "aviso tema" "botones barra";
+  }
+  body[data-escena="charla"] .escenario::after{grid-column:2}
+  body[data-escena="charla"] .mando{display:contents}
+  body[data-escena="charla"] .ella{align-self:start}
+  body[data-escena="charla"] #cabezaCharla{padding:20px 24px 0}
+  body[data-escena="charla"] .aviso{grid-area:aviso;margin:0 14px;width:auto}
+  body[data-escena="charla"] .botones{grid-area:botones;align-self:end;padding:0 14px 16px}
+  body[data-escena="charla"] .barra{grid-area:barra;align-self:end;justify-self:center;width:min(920px,calc(100% - 48px));margin:0 0 20px;border-radius:16px;padding:5px 5px 5px 18px}
+  /* La barra ya esta a la vista: «Escribir» solo lleva el cursor a ella. */
+  body[data-escena="charla"] .tecla[aria-expanded="true"]{border-color:transparent;color:var(--suave)}
+}
+body[data-escena="charla"] #cabezaCharla{display:flex;grid-area:cabeza}
+body[data-escena="charla"] #dicho{font-size:15.5px;line-height:22px;padding:9px 0;max-height:128px}
+body[data-escena="charla"] .envia{width:40px;height:40px}
+body[data-escena="charla"] .saludo{grid-area:tema;justify-self:center}
 body[data-escena="charla"] main{
-  width:auto;justify-self:stretch;align-items:stretch;text-align:left;gap:14px;padding:22px 26px;
+  grid-area:tema;width:auto;justify-self:stretch;align-items:stretch;text-align:left;gap:14px;
+  padding:14px max(28px,calc((100% - 880px)/2));       /* renglones que se leen bien, por ancha que sea la hoja */
 }
 body[data-escena="charla"] main>:first-child{margin-top:auto}
 body[data-escena="charla"] .dice{font-size:19px;font-weight:400;line-height:1.5;text-wrap:pretty}
@@ -1348,7 +1411,7 @@ body.soltar .redacta .lleva{outline:2px dashed var(--acento);outline-offset:6px;
 
 /* ----- segun el tamano de la ventana ----- */
 /* En esa esquina el plano de fondo se aparta, igual que detras de ella: las cifras se leen sobre limpio. */
-@media (min-width:1480px){
+@media (min-width:1840px){
   body[data-escena="ella"] .escenario::before{
     -webkit-mask-image:radial-gradient(ellipse 46% 60% at 50% 34%,transparent 62%,#000 100%),
                        radial-gradient(ellipse 360px 190px at 170px 100%,transparent 56%,#000 100%);
@@ -1359,7 +1422,7 @@ body.soltar .redacta .lleva{outline:2px dashed var(--acento);outline-offset:6px;
 }
 /* Sin sitio en la esquina (las pestanas llegan hasta ahi), lo gastado pasa a una linea encima de las
    pestanas, tambien a la izquierda: nombre, cifra, la barra y lo que queda, todo seguido. */
-@media (max-width:1479px){
+@media (max-width:1839px){
   :root{--tira:38px}
   .saldos{
     position:static;flex:none;width:auto;z-index:2;padding:6px 40px 8px;
@@ -1438,24 +1501,24 @@ body.soltar .redacta .lleva{outline:2px dashed var(--acento);outline-offset:6px;
   header{padding:0 24px;gap:14px}
   .escenario{padding:0 24px}
   .temas{padding:0 24px 14px}
-  .temas button{padding-left:10px;padding-right:10px}
-  .temas button::after{left:10px;right:calc(10px + .2em)}
-  body:not([data-escena="ella"]){--lente:72px}
-  body:not([data-escena="ella"]) .escenario,
-  body:has(#hablado .permiso):not([data-escena="ella"]) .escenario{
+  .temas button{padding-left:8px;padding-right:8px;letter-spacing:.14em}
+  .temas button::after{left:8px;right:calc(8px + .14em)}
+  body:not([data-escena="ella"]){--lente:64px}
+  body:not([data-escena="ella"]) .escenario{
     grid-template-columns:auto minmax(0,1fr);
     grid-template-rows:auto minmax(0,1fr) auto;
     grid-template-areas:"ella dicho" "tema tema" "mando mando";
     gap:10px 18px;
   }
   body[data-escena="charla"] .escenario{grid-template-areas:"ella cabeza" "tema tema" "mando mando"}
-  body:not([data-escena="ella"]) .estado,body:not([data-escena="ella"]) .onda,
+  /* Con algo dicho, al lado de ella va lo dicho; sin nada, como esta. */
+  body:not([data-escena="ella"]) .ella{flex-direction:row;gap:14px}
+  body.hablando:not([data-escena="ella"]) .estado,body[data-escena="charla"] .estado,body:not([data-escena="ella"]) .onda,
   body:not([data-escena="ella"]) #fichaAhora,body:not([data-escena="ella"]) .tecla{display:none}
-  body:not([data-escena="ella"]):not([data-escena="charla"]) main,
-  body:not([data-escena="ella"]):not([data-escena="charla"]) .saludo{
-    justify-self:stretch;align-self:center;align-items:flex-start;text-align:left;width:auto;max-height:88px;padding:2px 0;
+  body:not([data-escena="ella"]):not([data-escena="charla"]) main{
+    justify-self:stretch;align-self:center;align-items:flex-start;text-align:left;width:auto;max-height:92px;padding:2px 0 8px;gap:4px;
+    -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 8px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 8px),transparent);
   }
-  body:not([data-escena="ella"]) .saludo p:not(.hola){display:none}
   body:not([data-escena="ella"]) .dice{font-size:16.5px}
   body[data-escena="charla"] #cabezaCharla{align-self:center}
   body:not([data-escena="ella"]) .mando{flex-direction:row;flex-wrap:wrap;width:100%;gap:10px 12px}
@@ -1467,11 +1530,11 @@ body.soltar .redacta .lleva{outline:2px dashed var(--acento);outline-offset:6px;
   body:not([data-escena="ella"]):not([data-escena="charla"]):has(#hablado .permiso) main{
     grid-area:tema;max-height:none;justify-self:center;align-self:stretch;align-items:center;width:min(680px,100%);
   }
-  body:not([data-escena="ella"]):has(#hablado .permiso){--lente:72px}
   .c-agenda,.c-correo,.c-contactos,.c-archivos,.c-pc{grid-template-columns:minmax(0,1fr);overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
+  .c-agenda,.c-pc,.c-archivos,.c-contactos{grid-template-rows:none;grid-auto-rows:max-content;align-content:start}
   .c-pc .vivo{grid-row:auto}
   .tema{padding:14px 16px 16px;gap:12px}
-  .mes{min-height:330px}
+  .mes{min-height:450px}
   /* La lista tiene su alto fijo: con todo lo que lleva encima y debajo, si no, se queda en nada. */
   .bandeja{display:grid;grid-template-columns:auto minmax(0,1fr);grid-auto-rows:max-content;column-gap:12px}
   .bandeja>*{grid-column:1/-1}
@@ -1540,8 +1603,19 @@ body.soltar .redacta .lleva{outline:2px dashed var(--acento);outline-offset:6px;
   .temas{padding-bottom:12px}
   .temas button{padding-top:20px;padding-bottom:12px}
 }
+@media (max-height:880px){
+  /* Aprobar algo con poca altura: ella y lo que hace, en un renglon, y el sitio para lo que se aprueba. */
+  body[data-escena="ella"]:has(#hablado .permiso){--lente:62px}
+  body[data-escena="ella"]:has(#hablado .permiso) .ella{flex-direction:row;gap:12px;padding-top:8px}
+  body[data-escena="ella"]:has(#hablado .permiso) :is(.onda,#fichaAhora){display:none}
+}
 @media (max-height:720px){
   .saludo p:not(.hola){display:none}
+  body:not([data-escena="charla"]) main>.permiso{min-height:200px;padding-top:12px;padding-bottom:12px;gap:8px 10px}
+  body:not([data-escena="charla"]) main>.permiso:has(.lleva){min-height:232px}
+  .permiso .lleva>:is(p,span:not(.lleva-uno)){display:none}
+  /* Lo que pediste se lee en el propio permiso: el sitio es para el. */
+  body:not([data-escena="charla"]) main:has(.permiso)>.pides{display:none}
 }
 @media (max-height:640px){
   .onda{display:none}

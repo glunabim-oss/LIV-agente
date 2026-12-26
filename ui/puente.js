@@ -1304,6 +1304,8 @@ function permiso(ev,alDecidir){
   si.onclick=()=>decide(true);
   no.onclick=()=>decide(false);
   caja.append(...partes,si,no);
+  // La barra se recoge, si no hay nada a medio escribir: el sitio es para leer lo que se aprueba.
+  if(!$('dicho').value)LivEscenas.escribir(false);
   $('hablado').append(caja);
   $('hablado').scrollTop=$('hablado').scrollHeight;
 }
@@ -1759,6 +1761,8 @@ document.addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.clas
 document.addEventListener('drop',sueltaEnLaVentana);
 
 // ───── Conversar escribiendo ─────────────────────
+// La barra crece al escribir. Intro manda, como siempre; con Mayúsculas, salta de línea.
+$('dicho').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('barra').requestSubmit()}};
 $('barra').onsubmit=async e=>{
   e.preventDefault();
   const q=$('dicho').value.trim();

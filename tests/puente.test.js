@@ -2371,6 +2371,26 @@ test('Una orden se cuenta paso a paso en el panel «Ahora»',async()=>{
   assert.equal(v.panel('mes').at(-1).claude,1.51);
 });
 
+test('Con algo que aprobar, la barra se recoge para dejarle el sitio; con algo a medio escribir, no',async()=>{
+  for(const [amedias,cierra] of [['',true],['y además',false]]){
+    const v=await abre({turno:()=>{v.ids.dicho.value=amedias;return [{t:'permiso',n:7,ve:'cerrar Chrome',detalle:'Stop-Process'},FIN]}});
+    await v.escribe('cierra chrome');
+    assert.deepEqual(v.escenas.filter(e=>e[0]==='escribir').map(e=>[...e]),cierra?[['escribir',false]]:[]);
+    assert.equal(v.ids.dicho.value,amedias);
+  }
+});
+
+test('Intro manda lo escrito; con Mayúsculas, o a mitad de un acento, no',async()=>{
+  const v=await abre();
+  let mandado=0,parado=0;
+  v.ids.barra.requestSubmit=()=>{mandado++};
+  const pulsa=mas=>v.ids.dicho.onkeydown({key:'Enter',shiftKey:false,isComposing:false,preventDefault(){parado++},...mas});
+  pulsa({shiftKey:true});pulsa({isComposing:true});pulsa({key:'a'});
+  assert.deepEqual([mandado,parado],[0,0]);
+  pulsa();
+  assert.deepEqual([mandado,parado],[1,1]);
+});
+
 test('Lo que espera tu clic se ve esperando, y se apunta lo que decides',async()=>{
   const v=await abre({turno:()=>[{t:'permiso',n:7,ve:'cerrar Chrome',detalle:'Stop-Process -Name chrome'},FIN],
                       permiso:()=>[{t:'accion',ve:'cerrar Chrome',ok:true},FIN]});

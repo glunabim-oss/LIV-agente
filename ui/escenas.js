@@ -54,6 +54,8 @@ function pon(nombre){
   else if(nombre === 'proyectos'){ if(cambia || (!obras.vista && !obras.pidiendo)) trae_proyectos(); }
   else if(nombre === 'reuniones'){ if(cambia) LivReuniones.trae(); }
   else if(nombre === 'conexiones'){ if(cambia) LivConexiones.trae(); }
+  // La conversacion se abre por lo ultimo que se dijo.
+  else if(nombre === 'charla'){ if(cambia){ $('hablado').scrollTop = $('hablado').scrollHeight; manos.refresca(); } }
   else if(cambia && nombre !== 'ella') manos.refresca();
   return true;
 }
@@ -1117,6 +1119,8 @@ function pinta(d){
 
 /* ---------- escribir, callar y los ajustes ---------- */
 function escribir(abre){
+  // En la conversacion entera la barra esta siempre: «Escribir» solo lleva el cursor a ella.
+  if(escena === 'charla' && abre !== false){ $('dicho').focus(); return; }
   const abierta = abre === undefined ? document.body.dataset.escribe !== 'si' : !!abre;
   if(abierta) document.body.dataset.escribe = 'si'; else delete document.body.dataset.escribe;
   $('escribir').setAttribute('aria-expanded', String(abierta));

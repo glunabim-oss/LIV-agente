@@ -594,6 +594,19 @@ test('«Escribir» abre y cierra la barra, y ponerse a teclear la abre sola',()=
   assert.equal(v.body.dataset.escribe,'si');
 });
 
+test('en la conversación entera la barra está siempre: «Escribir» solo lleva el cursor a ella, y se abre por lo último dicho',()=>{
+  const v=abre();
+  Object.assign(v.ids.hablado,{scrollTop:0,scrollHeight:900});
+  v.E.pon('charla');
+  assert.equal(v.ids.hablado.scrollTop,900);
+  v.ids.escribir.onclick();v.ids.escribir.onclick();
+  assert.equal(v.body.dataset.escribe,undefined);
+  assert.equal(v.ids.dicho.enfocado,2);
+  v.E.pon('agenda');
+  v.ids.escribir.onclick();
+  assert.equal(v.body.dataset.escribe,'si');
+});
+
 test('«Callar» la calla, y los ajustes se cierran al elegir uno o al tocar fuera',()=>{
   const v=abre();
   v.ids.callar.onclick();
