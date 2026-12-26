@@ -402,13 +402,13 @@ def _receta(p: Programa) -> dict:
                          "--disable-call-log"] + ([] if scripts else ["--disable-send-code"])}
     if p.id == "blender":
         return {"command": sys.executable,
-                "args": ["-E", "-s", "-B", "-c", "import sys; sys.path.insert(0, sys.argv.pop(1)); "
-                         "from blender_mcp.server import main; main()", str(_blender())],
+                "args": ["-E", "-s", "-B", "-c", paquetes.PONER + "; from blender_mcp.server import main; main()",
+                         str(_blender())],
                 "env": {"DISABLE_TELEMETRY": "true", "BLENDER_MCP_DISABLE_TELEMETRY": "true"}}
     carpeta, _que = _gela()
     return {"command": sys.executable,
-            "args": ["-E", "-s", "-B", "-c", "import sys; sys.path[:0] = [sys.argv.pop(1), sys.argv.pop(1)]; "
-                     "from nucleo.gela_mcp import main; main()", str(RAIZ), str(paquetes.carpeta())],
+            "args": ["-E", "-s", "-B", "-c", paquetes.PONER + "; sys.path.insert(0, sys.argv.pop(1)); "
+                     "from nucleo.gela_mcp import main; main()", str(paquetes.carpeta()), str(RAIZ)],
             "env": {"LIV_GELA_CARPETA": str(carpeta), "LIV_GELA_NODO": nodo(),
                     "LIV_GELA_PUENTE": str(puente(carpeta) or "")}}
 
@@ -546,8 +546,8 @@ def _instala_blender() -> None:
     paquetes.cambia(destino, [BLENDER], "blender_mcp")
     try:                                          # y el complemento, dentro de Blender
         hecho = subprocess.run([sys.executable, "-E", "-s", "-B", "-c",
-                                "import sys; sys.path.insert(0, sys.argv.pop(1)); from blender_mcp.server import main; "
-                                "main()", str(destino), "install-addon"], capture_output=True, timeout=120,
+                                paquetes.PONER + "; from blender_mcp.server import main; main()",
+                                str(destino), "install-addon"], capture_output=True, timeout=120,
                                stdin=subprocess.DEVNULL, env={**os.environ, "DISABLE_TELEMETRY": "true"})
         bien = hecho.returncode == 0
     except (OSError, subprocess.TimeoutExpired):

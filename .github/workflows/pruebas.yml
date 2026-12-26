@@ -126,6 +126,13 @@ jobs:
           Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match '--app=http://127\.0\.0\.1' } |
             ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
           exit 0
+      - name: Un conector abre y contesta, con el Python y los paquetes que se ha traido LIV
+        shell: cmd
+        run: |
+          call instalar\python.cmd
+          if errorlevel 1 exit /b 1
+          "%LIVPY%" -E -s -B -m tests.conexion_de_verdad
+          if errorlevel 1 exit /b 1
       - name: La segunda vez no descarga nada, y un Python estropeado se repone solo
         shell: cmd
         run: |

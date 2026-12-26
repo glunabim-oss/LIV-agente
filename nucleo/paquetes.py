@@ -17,6 +17,7 @@ import json
 import os
 import re
 import shutil
+import site
 import subprocess
 import sys
 import threading
@@ -33,12 +34,18 @@ PLAZO = 900
 PROBAR = 90                       # segundos: la primera carga, con un antivirus mirando, es lenta
 ABANDONADA = 6 * 3600             # una carpeta sin marca mas vieja que esto es una instalacion a medias
 _CERROJO = threading.RLock()
+_ULTIMAS = [""]                    # la ultima linea de lo ultimo que fue mal
 
-_PRUEBA = """import sys
-if sys.argv[1]: sys.path.insert(0, sys.argv[1])
+# Lo que hace falta para usar una carpeta de paquetes en otro proceso. No basta con ponerla en el camino:
+# `pywin32`, que en Windows usa el cliente de MCP, trae sus rutas en un archivo .pth, y esos solo se
+# leen con `addsitedir`. Sin esto, «No module named pywintypes» y ningun conector abre.
+PONER = ("import site, sys; _a = list(sys.path); site.addsitedir(sys.argv[1]); "
+         "sys.path[:] = [p for p in sys.path if p not in _a] + _a; del sys.argv[1]")
+
+_PRUEBA = PONER + """
 import json, importlib, importlib.metadata as m
-for n in sys.argv[2].split(','): importlib.import_module({'mcp': 'mcp.client.stdio'}.get(n, n))
-print(json.dumps({n: m.version(n) for n in sys.argv[2].split(',')}))"""
+for n in sys.argv[1].split(','): importlib.import_module({'mcp': 'mcp.client.stdio'}.get(n, n))
+print(json.dumps({n: m.version(n) for n in sys.argv[1].split(',')}))"""
 
 
 # ───── Donde estan ────────────────────────────────────────────────────────
@@ -73,7 +80,9 @@ def al_camino() -> None:
     """Poner la carpeta buena a la vista de Python, la primera."""
     buena = carpeta()
     if buena.is_dir() and str(buena) not in sys.path:
-        sys.path.insert(0, str(buena))
+        antes = list(sys.path)
+        site.addsitedir(str(buena))               # y no `insert`: tiene que leer los .pth (pywin32)
+        sys.path[:] = [p for p in sys.path if p not in antes] + antes
         importlib.invalidate_caches()
 
 
@@ -90,13 +99,17 @@ def hay(nombre: str) -> bool:
 
 def _prueba(sitio: Path | None, cuales) -> dict | None:
     """Cargarlos de verdad en otro proceso: sus versiones, o None. Que la carpeta exista no quiere decir nada."""
+    guion = _PRUEBA if sitio else _PRUEBA.replace(PONER, "import sys; del sys.argv[1]")
     try:
-        hecho = subprocess.run([sys.executable, "-E", "-s", "-B", "-c", _PRUEBA, str(sitio or ""), ",".join(cuales)],
+        hecho = subprocess.run([sys.executable, "-E", "-s", "-B", "-c", guion, str(sitio or ""), ",".join(cuales)],
                                capture_output=True, timeout=PROBAR, stdin=subprocess.DEVNULL,
                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        return json.loads(hecho.stdout) if hecho.returncode == 0 else None
-    except (OSError, ValueError, subprocess.TimeoutExpired):
-        return None
+        if hecho.returncode == 0:
+            return json.loads(hecho.stdout)
+        _apunta(hecho.stderr)
+    except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+        _apunta(repr(exc).encode("utf-8"))
+    return None
 
 
 def _marca(sitio: Path, versiones: dict) -> None:
@@ -140,19 +153,25 @@ _PORQUES = (
 )
 
 
-def _porque(crudo: bytes) -> str:
-    """El final de lo que ha dicho pip, en una frase para una persona. Lo demas queda en paquetes.txt."""
-    texto = (crudo or b"").decode("utf-8", "replace")
+def _apunta(crudo: bytes) -> str:
+    """Lo que ha dicho pip o Python, entero en paquetes.txt; y sus ultimas palabras."""
+    texto = (crudo or b"").decode("utf-8", "replace").replace("\r\n", "\n")
     try:
         lugar.AGENTE.mkdir(parents=True, exist_ok=True)
         (lugar.AGENTE / "paquetes.txt").write_text(texto[-20_000:], encoding="utf-8")
     except OSError:
         pass
+    _ULTIMAS[0] = next((linea.strip()[:200] for linea in reversed(texto.splitlines()) if linea.strip()), "")
+    return texto
+
+
+def _porque(crudo: bytes) -> str:
+    """Por que no se ha podido, en una frase para una persona."""
+    texto = _apunta(crudo)
     for pista, dicho in _PORQUES:
         if re.search(pista, texto, re.I):
             return dicho
-    lineas = [linea.strip() for linea in texto.splitlines() if linea.strip()]
-    return "Ha fallado" + (": " + lineas[-1][:200] if lineas else " sin decir por qué") + "."
+    return "Ha fallado" + (": " + _ULTIMAS[0] if _ULTIMAS[0] else " sin decir por qué") + "."
 
 
 def en_carpeta(sitio: Path, pedidos) -> None:
@@ -212,8 +231,8 @@ def instala() -> dict:
             en_carpeta(nueva, HACEN_FALTA.values())
             versiones = _prueba(nueva, HACEN_FALTA)
             if versiones is None:
-                raise Fallo("Se ha instalado, pero no carga. Suele ser el antivirus: cierra LIV y vuelve a abrirla.",
-                            "INSTALA_FALLO", 500)
+                raise Fallo("Se ha instalado, pero no carga (" + (_ULTIMAS[0] or "sin decir por qué") + "). Cierra LIV y "
+                            "vuelve a abrirla.", "INSTALA_FALLO", 500)
             _marca(nueva, versiones)
         except OSError as exc:
             _suelta(nueva)

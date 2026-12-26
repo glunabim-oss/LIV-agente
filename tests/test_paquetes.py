@@ -129,7 +129,7 @@ class PaquetesTests(unittest.TestCase):
                 paquetes.en_carpeta(self.raiz / "x", ("mcp",))
             self.assertIn(frase, str(fallo.exception))
             self.assertNotIn("C:\\", str(fallo.exception), "una ruta entera no le dice nada a nadie")
-            self.assertEqual((lugar.AGENTE / "paquetes.txt").read_bytes(), crudo.replace(b"\n", os.linesep.encode()))
+            self.assertEqual((lugar.AGENTE / "paquetes.txt").read_bytes(), crudo.replace(b"\n", os.linesep.encode()), "el detalle no se guarda")
             self.assertNotIn("--upgrade", corre.call_args.args[0], "con --upgrade, pip borra lo que hay")
 
     def test_without_internet_liv_still_opens_with_what_it_has(self):
@@ -169,6 +169,31 @@ class PaquetesTests(unittest.TestCase):
             paquetes.cambia(destino, ["x"], "blender_mcp")
         self.assertEqual(sorted(p.name for p in destino.iterdir()), ["blender_mcp"], "se cargó el que funcionaba")
         self.assertEqual([p.name for p in self.raiz.glob("blender*")], ["blender"])
+
+    def test_libraries_that_bring_their_own_paths_are_found(self):
+        """En Windows, el cliente de MCP usa pywin32, y pywin32 dice dónde están sus piezas en un .pth."""
+        llena(self.vieja)
+        (self.vieja / "win32" / "lib").mkdir(parents=True)
+        (self.vieja / "win32" / "lib" / "tipos_de_windows.py").write_text("vale = 7\n", encoding="utf-8")
+        (self.vieja / "pywin32.pth").write_text("# sus carpetas\nwin32\nwin32/lib\n", encoding="utf-8")
+        (self.vieja / "mcp" / "client" / "stdio.py").write_text("import tipos_de_windows\n", encoding="utf-8")
+        self.assertEqual(paquetes._prueba(self.vieja, paquetes.HACEN_FALTA), VERSIONES)
+        paquetes.al_camino()
+        self.assertEqual(paquetes.importlib.import_module("tipos_de_windows").vale, 7)
+        self.addCleanup(sys.modules.pop, "tipos_de_windows", None)
+        self.assertEqual(Path(sys.path[0]), self.vieja, "la carpeta de LIV va antes que lo demás")
+        dicho = subprocess.run([sys.executable, "-E", "-s", "-B", "-c", paquetes.PONER + "; import tipos_de_windows; print(sys.argv)",
+                                str(self.vieja), "otra"], capture_output=True, text=True)
+        self.assertEqual(dicho.stdout.strip(), "['-c', 'otra']", dicho.stderr)
+
+    def test_when_something_does_not_load_it_says_what(self):
+        def rota(sitio):
+            llena(sitio)
+            (sitio / "mcp" / "client" / "stdio.py").write_text("import pywintypes_que_no_esta\n", encoding="utf-8")
+        with self.pip(rota), self.assertRaises(Fallo) as fallo:
+            paquetes.instala()
+        self.assertIn("No module named 'pywintypes_que_no_esta'", str(fallo.exception))
+        self.assertIn("Traceback", (lugar.AGENTE / "paquetes.txt").read_text(encoding="utf-8"))
 
     def test_the_probe_really_loads_them_in_another_process(self):
         llena(self.vieja)
