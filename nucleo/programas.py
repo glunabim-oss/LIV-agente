@@ -233,12 +233,15 @@ PROGRAMAS: tuple[Programa, ...] = (
              "proyecto con su revisión. No ve lo que solo está en la web, no comparte enlaces y no borra."),
     Programa(
         "sii", 8, "SII Chile", _ADMIN, 2, "consultas tributarias", "luego",
-        nota="Los conectores que hay son de terceros y piden tu Clave Tributaria. No lo conecto sin que lo decidas tú, "
-             "y empezaría solo por consultas."),
+        nota="Sin conexión directa: el conector que hay no es del SII y no está probado con LIV, así que sigue apagado. "
+             "Mientras, descarga del SII tu registro de compras y ventas (CSV) o tu F29 (PDF) y pídeme que te lo resuma: no "
+             "hace falta tu clave. Lo revisa tu contador."),
     Programa("sketchup", 9, "SketchUp", _DISENO, 2, "modelos conceptuales", "luego",
              nota="Hay un conector público. Falta revisarlo y probarlo."),
-    Programa("opera", 10, "Opera", _ADMIN, 2, "usar el navegador", "luego",
-             nota="Su conector solo se anuncia para ChatGPT y Claude. LIV ya abre páginas y busca en internet."),
+    Programa("opera", 10, "Opera", _ADMIN, 2, "fichas técnicas y catálogos de internet", "liv",
+             nota="Busca en internet, lee páginas y encuentra un modelo dentro de un catálogo en PDF. También te abre la "
+                  "página. No ve tus pestañas, tu historial ni tus sesiones: el conector de Opera solo funciona con ChatGPT "
+                  "y Claude."),
     Programa("word", 11, "Word", _ADMIN, 2, "informes y memorias", "liv",
              nota="Lee, escribe y cambia documentos .docx conservando su formato. Trabaja en una copia con la revisión "
                   "siguiente: el tuyo no se toca. También los pasa a PDF."),

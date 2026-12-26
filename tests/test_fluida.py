@@ -771,7 +771,7 @@ class ManosTests(Caso):
             self.assertEqual(fluida.usa(de_verdad, "buscar_en_internet", {"pregunta": "tiempo en Madrid"})["dice"], "Hace sol.")
             self.assertTrue(fluida.usa(de_verdad, "ver_pantalla", {"pregunta": "¿qué error sale?"})["sale"])
             self.assertIn("buscar_en_internet", fluida.instrucciones())
-        self.assertEqual([p[:2] for p in preguntas], [([], True), (["ver_pantalla"], False)])
+        self.assertEqual([p[:2] for p in preguntas], [(["leer_pagina"], True), (["ver_pantalla"], False)])
         self.assertIn("tiempo en Madrid", preguntas[0][2])
         self.assertIn("¿qué error sale?", preguntas[1][2])
 

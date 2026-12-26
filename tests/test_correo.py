@@ -20,7 +20,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from nucleo import agente, archivos, comprobar, correo, escenas, fluida, herramientas, lugar, pc
+from nucleo import agente, archivos, comprobar, correo, escenas, fluida, herramientas, lugar, pc, red
 from nucleo.errores import Fallo
 from tests import buzon as B
 from tests.apoyo import Red, casa_de_prueba, png, respuesta
@@ -790,7 +790,7 @@ class ArnesTests(Caso):
         manos = herramientas.por_nombre()
         self.assertTrue(manos["enviar_correo"].permiso)
         self.assertIs(manos["enviar_correo"].detalle, correo.detalle)
-        self.assertEqual({n for n, m in manos.items() if m.ajeno}, {"correo", "leer_correo", "guardar_adjunto", "reuniones", "leer_chat"})
+        self.assertEqual({n for n, m in manos.items() if m.ajeno}, {"correo", "leer_correo", "guardar_adjunto", "reuniones", "leer_chat", "leer_pagina"})
         self.assertEqual({n for n, m in manos.items() if m.recela}, {"abrir", "recordar", "guardar_habilidad", "cambiar_caracter",
                                                                       "apuntar_cita", "cambiar_cita", "borrar_cita",
                                                                       "apuntar_tarea", "cambiar_tarea", "borrar_tarea",
@@ -798,7 +798,7 @@ class ArnesTests(Caso):
                                                                       "apuntar_proyecto", "cambiar_proyecto", "anotar_proyecto",
                                                                       "grabar_reunion", "reunion_de_archivo", "usar_acta",
                                                                       "editar_word", "editar_excel", "pdf_de_revision",
-                                                                      "preparar_whatsapp"})
+                                                                      "preparar_whatsapp", "leer_pagina"})
         for nombre in ("correo", "leer_correo"):
             self.assertTrue(manos[nombre].sale, "lo que se lee va a Claude: se avisa")
         self.assertFalse(manos["guardar_borrador"].permiso)
@@ -1111,12 +1111,12 @@ class DeInternetTests(Caso):
         self.falla("IMAGEN_SITIO", correo.remota, n, "", 0)
         self.assertEqual(self.pedidas, [])
         for numero in ("127.0.0.1", "10.0.0.5", "192.168.1.1", "172.20.1.1", "169.254.1.1", "::1", "fe80::1%eth0", "fd00::1", "::ffff:192.168.1.1", "0.0.0.0", "224.0.0.1"):
-            self.assertFalse(correo._es_de_fuera(numero), numero)
-        self.assertTrue(correo._es_de_fuera("93.184.216.34"))
+            self.assertFalse(red.es_de_fuera(numero), numero)
+        self.assertTrue(red.es_de_fuera("93.184.216.34"))
 
     def test_when_asked_it_comes_without_saying_who_asks(self):
         n = self.correo_con("/logo.png", "/pagina", "/nada")
-        with mock.patch.object(correo, "_es_de_fuera", return_value=True):
+        with mock.patch.object(red, "es_de_fuera", return_value=True):
             datos, tipo = correo.remota(n, "", 0)
             self.assertEqual((datos, tipo), (png(200, 60), "image/png"))
             self.assertLessEqual({k.lower() for k in self.pedidas[0][1]}, {"host", "user-agent", "accept", "accept-encoding", "connection"})
@@ -1126,14 +1126,14 @@ class DeInternetTests(Caso):
 
     def test_a_jump_to_an_inside_address_is_refused_too(self):
         n = self.correo_con("/salta")
-        with mock.patch.object(correo, "_es_de_fuera", side_effect=[True, False]) as mira:
+        with mock.patch.object(red, "es_de_fuera", side_effect=[True, False]) as mira:
             self.falla("IMAGEN_SITIO", correo.remota, n, "", 0)
         self.assertEqual(mira.call_count, 2)
 
     def test_only_the_web_is_asked(self):
         for malo in ("ftp://acme.test/x.png", "file:///etc/passwd", "data:image/png;base64,AA"):
             with self.assertRaises((OSError, ValueError)):
-                correo._baja_de_internet(malo)
+                red.baja(malo, 1000)
 
 
 if __name__ == "__main__":

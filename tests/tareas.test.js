@@ -47,6 +47,20 @@ test('El día elegido en el calendario es el de la tarea, sin volver a ponerlo; 
   assert.deepEqual(v.hecho[1],{pon:'Otra',para:'2027-01-04'});
 });
 
+test('El texto del recordatorio va con la tarea, y pide cuándo si falta',async()=>{
+  const v=abre();
+  v.ids.tareaTexto.value='Llamar';v.ids.tareaMensaje.value=' Oye, llama a Luis ';await v.envia();
+  assert.deepEqual(v.hecho,[]);
+  assert.match(v.ids.tareaDice.textContent,/cuándo te lo digo/);
+  v.pon('tareaHora','18:00');await v.envia();
+  assert.deepEqual(v.hecho,[{pon:'Llamar',para:'2026-12-26',hora:'18:00',aviso:'2026-12-26T18:00',mensaje:'Oye, llama a Luis'}]);
+  assert.equal(v.ids.tareaMensaje.value,'');
+  v.F.edita({n:3,texto:'Llamar',para:'2026-12-28',hora:'10:00',aviso:'2026-12-28T10:00',mensaje:'Oye'});
+  assert.equal(v.ids.tareaMensaje.value,'Oye');
+  await v.envia();
+  assert.equal(v.hecho[1].mensaje,'Oye');
+});
+
 test('También se puede dejar sin día, y el calendario al repintarse no se lo vuelve a poner',async()=>{
   const v=abre();
   v.pon('tareaHora','18:00');
@@ -115,7 +129,7 @@ test('Una tarea de la lista se abre con lo suyo, se guarda entera y se puede bor
   assert.deepEqual([v.F.lleva(),v.ids.tareaTexto.value,v.ids.tareaAviso.value,v.ids.tareaObra.value,v.ids.tareaPon.textContent,v.ids.tareaBorra.hidden,v.ids.tareaMas.hidden],
                    [7,'Revisar','60','Torre Norte','Guardar',false,false]);
   v.pon('tareaHora','12:00');await v.envia();
-  assert.deepEqual(v.hecho,[{n:7,texto:'Revisar',para:'2026-12-28',hora:'12:00',aviso:'2026-12-28T11:00',prioridad:'alta',repite:'',proyecto:'Torre Norte',nota:'con Luis'}]);
+  assert.deepEqual(v.hecho,[{n:7,texto:'Revisar',para:'2026-12-28',hora:'12:00',aviso:'2026-12-28T11:00',mensaje:'',prioridad:'alta',repite:'',proyecto:'Torre Norte',nota:'con Luis'}]);
   assert.equal(v.F.lleva(),0,'la ficha queda en blanco para la siguiente');
   v.F.edita(t);v.dia('2026-12-26',false);
   assert.equal(v.ids.tareaDia.textContent,'lun 28 dic','la que se cambia guarda su día…');

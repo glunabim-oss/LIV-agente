@@ -35,13 +35,11 @@ import hashlib
 import html.parser
 import http.client
 import imaplib
-import ipaddress
 import mimetypes
 import os
 import re
 import secrets
 import smtplib
-import socket
 import ssl
 import struct
 import sys
@@ -53,7 +51,7 @@ from email.headerregistry import Address
 from email.message import EmailMessage
 from pathlib import Path
 
-from . import agenda, archivos, cofre, formato, lugar, pc
+from . import agenda, archivos, cofre, formato, lugar, pc, red
 from .diario import DIAS, MESES
 from .errores import Fallo
 
@@ -1379,55 +1377,6 @@ def imagen(numero, carpeta="", cual=0) -> tuple[bytes, str]:
     return datos, que[0]
 
 
-def _es_de_fuera(numero: str) -> bool:
-    """Si una direccion es de internet, y no de este PC ni de la red de casa."""
-    sitio = ipaddress.ip_address(numero.split("%")[0])
-    sitio = getattr(sitio, "ipv4_mapped", None) or sitio
-    return sitio.is_global and not sitio.is_multicast
-
-
-def _llama(sitio: str, puerto: int, espera) -> socket.socket:
-    """La conexion con un sitio de internet. Se mira a donde lleva su nombre y se llama a ese numero, no otra
-    vez al nombre: un correo no puede hacer que LIV llame a la puerta del router."""
-    numeros = [s[4][0] for s in socket.getaddrinfo(sitio, puerto, type=socket.SOCK_STREAM)]
-    if not numeros or not all(_es_de_fuera(n) for n in numeros):
-        raise OSError("no es de internet")
-    return socket.create_connection((numeros[0], puerto), espera)
-
-
-class _Web(http.client.HTTPConnection):
-    def connect(self):
-        self.sock = _llama(self.host, self.port, self.timeout)
-
-
-class _WebSegura(http.client.HTTPSConnection):
-    def connect(self):
-        self.sock = self._context.wrap_socket(_llama(self.host, self.port, self.timeout), server_hostname=self.host)
-
-
-class _Abre(urllib.request.HTTPHandler):
-    def http_open(self, req):
-        return self.do_open(_Web, req)
-
-
-class _AbreSegura(urllib.request.HTTPSHandler):
-    def https_open(self, req):
-        return self.do_open(_WebSegura, req, context=ssl.create_default_context())
-
-
-def _baja_de_internet(direccion: str) -> bytes:
-    """Lo que hay en una direccion web, hasta REMOTA. Solo http y https, y cada salto a otro sitio pasa por
-    la misma puerta. Sin galletas, sin claves y sin decir quien pregunta."""
-    va = urllib.request.OpenerDirector()
-    for pieza in (_Abre(), _AbreSegura(), urllib.request.HTTPRedirectHandler(), urllib.request.HTTPErrorProcessor(),
-                  urllib.request.HTTPDefaultErrorHandler(), urllib.request.UnknownHandler()):
-        va.add_handler(pieza)
-    va.addheaders = []
-    pide = urllib.request.Request(direccion, headers={"User-Agent": "Mozilla/5.0", "Accept": "image/*"})
-    with va.open(pide, timeout=10) as vuelve:
-        return vuelve.read(REMOTA + 1)
-
-
 def remota(numero, carpeta="", cual=0) -> tuple[bytes, str]:
     """Una imagen que el correo tiene en internet, porque la persona ha dicho que quiere verlas. Pedirla le
     cuenta al remitente que se ha abierto: por eso nunca se pide sola. No se guarda."""
@@ -1439,7 +1388,7 @@ def remota(numero, carpeta="", cual=0) -> tuple[bytes, str]:
     if not sitio:
         raise Fallo("Ese correo no tiene esa imagen.", "IMAGEN_NADA", 404)
     try:
-        datos = _baja_de_internet(sitio)
+        datos = red.baja(sitio, REMOTA, "image/*")[0]
     except (OSError, ValueError, http.client.HTTPException) as exc:
         raise Fallo("Esa imagen no se deja bajar.", "IMAGEN_SITIO", 502) from exc
     que = _que_imagen(datos) if len(datos) <= REMOTA else None

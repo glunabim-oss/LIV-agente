@@ -22,7 +22,7 @@ from collections import deque
 
 from . import herramientas as caja
 from . import diario as _diario
-from . import correo, habilidades, lugar, memoria, nube, personalidad, vozpro
+from . import correo, habilidades, lugar, memoria, nube, paginas, personalidad, vozpro
 from .errores import Fallo
 from .habla import MARCAS, sin_marcas
 
@@ -354,6 +354,7 @@ class Agente:
         if sello != self.bandeja:
             self.bandeja = sello
             notas.append(correo.nota_bandeja() or "[La persona ya no tiene archivos puestos para adjuntar.]")
+        paginas.conoce_texto(dicho)               # las direcciones que dice la persona se pueden leer
         texto = "\n".join([ahora_dicho()] + notas + [dicho])
         bloque = {"type": "text", "text": texto}
         # Para poder volver atras si el turno falla.
@@ -385,6 +386,7 @@ class Agente:
                                 "SIN_RESPUESTA", 502)
                 # Tal cual llego, pensamiento incluido: es lo que la API espera de vuelta.
                 self.mensajes.append({"role": "assistant", "content": contenido})
+                paginas.conoce_respuesta(contenido)       # y las que ha encontrado la busqueda
                 dijo = _texto(contenido)
                 if dijo:
                     respuesta = (respuesta + " " + dijo).strip()

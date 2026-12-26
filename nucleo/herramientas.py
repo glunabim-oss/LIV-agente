@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from . import (agenda, archivos, avisos, contactos, correo, diario, edita, encargos, habilidades, memoria, pc, personalidad,
+from . import (agenda, archivos, avisos, contactos, correo, diario, edita, encargos, habilidades, memoria, paginas, pc, personalidad,
                programas, proyectos, reuniones, rutinas,
                tablero, tareas, tiempo, whatsapp)
 
@@ -110,6 +110,8 @@ _DE_TAREA = {
                                      "`recordar`, LIV avisa a esa hora."},
     "recordar": {**TEXTO, "description": "Opcional. Cuándo recordársela en voz alta: «09:00» (el día de la tarea), "
                                          "«2026-12-31 09:00», «30 minutos antes», «1 día antes», o «no»."},
+    "mensaje": {**TEXTO, "description": "Opcional. Lo que LIV dirá al recordársela, si la persona pide un texto concreto; "
+                                        "si no, dirá la tarea. Vacío lo quita."},
     "prioridad": {**TEXTO, "enum": ["alta", "normal", "baja"],
                   "description": "Opcional. «alta» si dice que es urgente o importante."},
     "repite": {**TEXTO, "enum": ["no", "diaria", "laborables", "semanal", "mensual", "anual"],
@@ -120,7 +122,7 @@ _DE_TAREA = {
 
 def _suyo(a) -> dict:
     """Las opciones de una tarea, con los nombres de `tareas`. Las que no se dicen no van."""
-    return {b: a[k] for k, b in (("hora", "hora"), ("recordar", "aviso"), ("prioridad", "prioridad"),
+    return {b: a[k] for k, b in (("hora", "hora"), ("recordar", "aviso"), ("mensaje", "mensaje"), ("prioridad", "prioridad"),
                                  ("repite", "repite"), ("nota", "nota")) if a.get(k) is not None}
 
 
@@ -930,6 +932,18 @@ CATALOGO = (
         lambda a: whatsapp.lee(a.get("ruta"), a.get("desde"), a.get("hasta"), a.get("de"), tablero.anota_archivo),
         lambda a: "chat enviado a Claude · " + _corta(Path(str(a.get("ruta") or "").replace("\\", "/")).name, 50),
         ("ruta",), sale=True, ajeno=True),
+    Herramienta(
+        "leer_pagina",
+        "Lee una página de internet, o una ficha técnica o un catálogo en PDF, cuando la búsqueda no trae el "
+        "detalle: potencias, caudales, medidas, una norma. Busca primero la dirección en internet y léela aquí; no "
+        "te la inventes. Un catálogo largo no lo leas entero: di en `busca` el modelo o lo que haga falta y te da "
+        "las páginas donde sale. Di de dónde sale cada dato. No ve lo que la persona tiene abierto en su navegador, "
+        "ni páginas con sesión.",
+        {"direccion": {**TEXTO, "description": "La dirección completa, como https://…"},
+         "busca": {**TEXTO, "description": "Opcional. Palabras que tienen que salir: un modelo, «presión estática»."},
+         "paginas": {**TEXTO, "description": "Opcional, en un PDF: qué páginas, como «14» o «20-25»."}},
+        lambda a: paginas.lee(a.get("direccion"), a.get("paginas"), a.get("busca")),
+        paginas.ve, ("direccion",), ajeno=True, recela=paginas.nueva, detalle=paginas.detalle),
 )
 
 # La busqueda en internet la hace Anthropic en sus servidores: aqui solo se pide.
@@ -955,7 +969,7 @@ TEMAS = {
     "pc": ("abrir", "equipo", "ver_pantalla", "ejecutar"),
 }
 SIN_TEMA = ("recordar", "olvidar", "habilidad", "guardar_habilidad", "borrar_habilidad", "cambiar_caracter",
-            "pensar_a_fondo", "lo_hablado", "borrar_lo_hablado", "preparar_whatsapp")
+            "pensar_a_fondo", "lo_hablado", "borrar_lo_hablado", "preparar_whatsapp", "leer_pagina")
 _TEMA = {nombre: tema_ for tema_, nombres in TEMAS.items() for nombre in nombres}
 
 

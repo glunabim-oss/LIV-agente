@@ -37,7 +37,7 @@ import time
 import urllib.parse
 
 from . import agente as cerebro
-from . import habilidades, herramientas as caja, lugar, memoria, nube, personalidad, registro, tiempo, vozpro
+from . import habilidades, herramientas as caja, lugar, memoria, nube, paginas, personalidad, registro, tiempo, vozpro
 from .errores import Fallo
 from .habla import MARCAS, sin_marcas
 
@@ -329,6 +329,8 @@ def manos(agente) -> dict:
                     + (str(args.get("pregunta") or "").strip() or "¿qué se ve?")),
                 lambda a: "archivo enseñado a Claude · " + caja._corta(a.get("ruta"), 60),
                 obligado=("ruta", "pregunta"), sale=True)
+        elif mano.nombre == "leer_pagina":
+            continue                         # las paginas las lee el Claude de LIV, dentro de buscar_en_internet
         elif mano.nombre == "programas":
             continue                         # quien conversa no los maneja: se lo encarga al Claude de LIV
         elif mano.nombre == "usar_programa":
@@ -360,11 +362,13 @@ def manos(agente) -> dict:
         lista["buscar_en_internet"] = caja.Herramienta(
             "buscar_en_internet",
             "Busca en internet y devuelve la respuesta ya resumida. Úsala para lo actual: noticias, "
-            "precios, resultados, el tiempo de otra ciudad, o cualquier dato que pueda haber cambiado.",
+            "precios, resultados, el tiempo de otra ciudad, o cualquier dato que pueda haber cambiado. También lee "
+            "páginas, fichas técnicas y catálogos en PDF: di el modelo y qué dato hace falta.",
             {"pregunta": {"type": "string", "description": "Lo que hay que averiguar, con todos los datos."}},
-            lambda args: _aparte(agente, (), True,
+            lambda args: _aparte(agente, tuple(paginas.sin_nadie(m) for m in agente.catalogo if m.nombre == "leer_pagina"), True,
                                  "Búscalo en internet y contesta en dos o tres frases, para decirlo en voz "
-                                 "alta: " + str(args.get("pregunta") or "").strip()),
+                                 "alta. Si el dato está en una página o en una ficha, léela con leer_pagina y di de "
+                                 "quién es: " + str(args.get("pregunta") or "").strip()),
             lambda a: "buscar · " + caja._corta(a.get("pregunta")), obligado=("pregunta",))
     if claude and "pensar_a_fondo" not in lista:
         # Aqui quien conversa es el modelo de ElevenLabs: lo dificil se lo consulta al Claude de LIV

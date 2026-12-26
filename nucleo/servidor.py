@@ -487,7 +487,7 @@ class Puerta(BaseHTTPRequestHandler):
             except Exception:                  # noqa: BLE001 - unas tareas rotas no tumban la tecla ni los avisos
                 recuerdos = []
             for r in recuerdos:
-                a.agente().anota(f"[LIV le ha recordado la tarea n.º {r['tarea']}: {r['texto']}]")
+                a.agente().anota(f"[LIV le ha recordado la tarea n.º {r['tarea']}, diciendo: {r['texto']}]")
             tocan = tocan + [c | {"cita": True} for c in citas] + recuerdos
             # Lo que hace sola: las rutinas a las que les llega la hora y las carpetas que vigila.
             try:

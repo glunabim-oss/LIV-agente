@@ -145,6 +145,33 @@ class OpcionesTests(Base):
         self.assertEqual(tareas.recuerda(dt.datetime(2026, 12, 25, 9, 31)), [], "una vez")
         self.assertFalse(self.una()["hecha"])
 
+    def test_the_text_of_the_reminder_is_what_liv_says(self):
+        dice = tareas.pon("Llamar a Luis", "mañana", ahora=AHORA, hora="10", mensaje="Oye, llama a Luis: que traiga los planos")
+        self.assertIn("recordatorio mañana a las 10:00, diciendo «Oye, llama a Luis: que traiga los planos»", dice)
+        self.assertEqual(tareas.vistas(AHORA)["pendientes"][0]["mensaje"], "Oye, llama a Luis: que traiga los planos")
+        r, = tareas.recuerda(dt.datetime(2026, 12, 25, 10, 0))
+        self.assertEqual(r["texto"], "Oye, llama a Luis: que traiga los planos.")
+        with self.assertRaises(Fallo) as sin:
+            tareas.pon("Otra", ahora=AHORA, mensaje="Hola")
+        self.assertEqual(sin.exception.code, "TAREA_AVISO")
+        tareas.pon("Parte de obra", "mañana", ahora=AHORA, hora="11", mensaje="¿Y el parte?")
+        tareas.cambia(2, aviso="no", ahora=AHORA)
+        self.assertEqual([t["mensaje"] for t in tareas._todo()["tareas"]], ["Oye, llama a Luis: que traiga los planos", ""])
+
+    def test_editing_a_repeating_one_after_it_rang_does_not_silence_the_next(self):
+        hoy = dt.date.today().isoformat()
+        tareas._guarda({"siguiente": 2, "tareas": [tareas._sana({
+            "id": 1, "texto": "Parte", "para": hoy, "hora": "00:01", "aviso": hoy + "T00:01", "avisada": True,
+            "mensaje": "¿Y el parte?", "repite": "diaria"})]})
+        visto = tareas.vistas()["pendientes"][0]
+        self.assertEqual((visto["aviso"], visto["mensaje"]), ("", ""))
+        manda = {"n": 1, "texto": "Parte", "para": hoy, "hora": "00:01", "aviso": "", "mensaje": "", "prioridad": "alta",
+                 "repite": "diaria", "proyecto": "", "nota": ""}
+        tareas.desde_ventana(manda)
+        tareas.cambia(1, hecha=True)
+        otra = tareas._todo()["tareas"][-1]
+        self.assertEqual((otra["aviso"][11:], otra["avisada"], otra["mensaje"], otra["prioridad"]), ("00:01", False, "¿Y el parte?", "alta"))
+
     def test_one_missed_with_the_pc_off_says_when_it_was(self):
         self.pon("Llamar a Luis", "mañana", hora="10:00")
         (r,) = tareas.recuerda(dt.datetime(2026, 12, 27, 8, 0))
@@ -317,7 +344,7 @@ class VentanaTests(Base):
         self.pon("Vencida", "2026-12-22")
         self.pon("Sin fecha")
         visto = tareas.vistas(AHORA)
-        nada = {"hora": "", "prioridad": "", "aviso": "", "salta": "", "repite": "", "cada": "", "nota": ""}
+        nada = {"hora": "", "prioridad": "", "aviso": "", "mensaje": "", "salta": "", "repite": "", "cada": "", "nota": ""}
         self.assertEqual(visto["pendientes"], [
             {"n": 2, "texto": "Vencida", "para": "2026-12-22", "dias": -2, "plazo": "hace 2 días", "proyecto": "",
              "hecha": False, "dicho": "n.º 2: Vencida · vencida hace 2 días", **nada},

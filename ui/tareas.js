@@ -103,6 +103,7 @@ function llena(t){
   const aviso = t && t.aviso || '', cual = aviso && momentos().find(([, , cuando]) => cuando === aviso);
   $('tareaAvisoDia').value = aviso.slice(0, 10);
   $('tareaAvisoHora').value = aviso.slice(11);
+  $('tareaMensaje').value = t ? t.mensaje || '' : '';
   pinta_avisos(cual ? cual[0] : aviso ? 'otro' : '');
   abre_mas(!!t && !!(t.proyecto || t.repite || t.nota));
   $('tareaNueva').dataset.cambia = t ? 'si' : '';
@@ -125,14 +126,19 @@ async function manda(e){
   if(!texto || mandando) return;
   let cuerpo;
   try{
-    const hora = $('tareaHora').value, aviso = cuando_avisa();
-    if(numero) cuerpo = {n:numero, texto, para:suyo, hora, aviso, prioridad:nivel, repite:$('tareaRepite').value,
+    const hora = $('tareaHora').value, aviso = cuando_avisa(), mensaje = $('tareaMensaje').value.trim();
+    if(mensaje && !aviso){
+      $('tareaAviso').focus();
+      throw Error('Elige en «Recordármela» cuándo te lo digo.');
+    }
+    if(numero) cuerpo = {n:numero, texto, para:suyo, hora, aviso, mensaje, prioridad:nivel, repite:$('tareaRepite').value,
                          proyecto:$('tareaObra').value, nota:$('tareaNota').value};
     else{
       cuerpo = {pon:texto};
       if(suyo) cuerpo.para = suyo;
       if(hora) cuerpo.hora = hora;
       if(aviso) cuerpo.aviso = aviso; else if(hora) cuerpo.aviso = 'no';      // con hora avisaria sola: aqui se ha dicho que no
+      if(mensaje) cuerpo.mensaje = mensaje;
       if(nivel) cuerpo.prioridad = nivel;
       if($('tareaRepite').value) cuerpo.repite = $('tareaRepite').value;
       if($('tareaObra').value) cuerpo.proyecto = $('tareaObra').value;
