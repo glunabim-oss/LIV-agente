@@ -263,8 +263,8 @@ QUÉ SABE HACER
 - Grabar una reunión, pasarla a texto y levantar el acta, con los acuerdos
   y quién quedó en hacer qué: «¿qué quedamos en la reunión de ayer?».
 - Trabajar en tus programas: Monday, Gmail, Google Calendar y Meet, Revit,
-  AutoCAD, Blender y GELA. «¿Qué tareas quedan en Monday?», «¿cuánto pierde
-  un ducto de 110 con 90 m3/h en tres metros?».
+  AutoCAD, Blender, SketchUp y GELA. «¿Qué tareas quedan en Monday?»,
+  «¿cuánto pierde un ducto de 110 con 90 m3/h en tres metros?».
 - Pasar una cita a tu Outlook, o invitar a alguien por correo.
 - Recordar lo que le digas de ti, de una conversación a otra.
 - Acordarse de lo que hablasteis otros días: «¿en qué quedamos de…?».
@@ -736,6 +736,8 @@ Los que ya se pueden conectar:
 - Revit (2019 a 2027) y AutoCAD (2022 a 2027): instalas su conector con el
   botón del panel y dejas abierto el modelo o el dibujo.
 - Blender: LIV instala el conector; tú activas «MCP for Blender» dentro.
+- SketchUp (el de escritorio, 2017 o más nuevo; la versión web no admite
+  complementos): cierra SketchUp, pulsa «Instalar conector» y ábrelo.
 - GELA, tu motor de ventilación y ductos: eliges su carpeta. Pide Node.js y
   el archivo «puente-liv.cjs», que va dentro de la carpeta de GELA. Las dos
   cosas, dentro de tu carpeta de usuario.
@@ -747,6 +749,20 @@ El SII no está conectado: el conector que hay no es del SII y no está probado
 con LIV. Mientras, entra tú en el SII, descarga tu registro de compras y
 ventas (CSV) o tu F29 (PDF) y pídele que te lo resuma. No hace falta que le
 des tu clave, y no se la des. Lo que salga lo revisa tu contador.
+
+SketchUp, qué puedes pedirle:
+- «Revisa el modelo»: busca geometría suelta, piezas que no son sólidos,
+  escaladas, en espejo, repetidas o sin nombre, y medidas que parecen de
+  otra unidad. Solo te lo dice; no arregla nada por su cuenta.
+- «Pon un radiador de 600 por 800 a tres metros de la entrada»: hace el
+  equipo con piezas sencillas (cajas, cilindros, tubos y perfiles), en
+  milímetros, como un componente con su nombre. Antes ves cuánto mide y
+  pulsas «Hazlo». Si una pieza no queda cerrada o no mide lo pedido, no
+  pone nada. Todo lo que hace se deshace con Ctrl+Z, de una vez.
+- Copiarlo, moverlo, girarlo o borrarlo, y enseñarte cómo queda.
+- «Guarda una copia»: va a Documentos\LIV\SketchUp, sin pisar otra. Tu
+  archivo no lo guarda LIV: lo guardas tú.
+Son modelos para ver y coordinar: no llevan cálculo ni datos de fabricante.
 
 Cómo trabaja en ellos:
 - MIRAR lo hace al momento. CAMBIAR algo (crear, mover, borrar, guardar) te
@@ -849,8 +865,8 @@ texto de la reunión sí va a Claude, para escribir el acta; y luego, el acta
 (o el trozo que busque) cuando le preguntas por ella, marcado con la flecha.
 En el modo "fluida" eso lo lee el modelo de ElevenLabs.
 Tus programas conectados: LIV habla con cada uno directamente. Con Monday y
-Google, por internet y cifrado, con tu llave; Revit, AutoCAD, Blender y GELA
-no salen de tu PC. A Claude le llega lo que LIV mira en ellos para
+Google, por internet y cifrado, con tu llave; Revit, AutoCAD, Blender,
+SketchUp y GELA no salen de tu PC. A Claude le llega lo que mira en ellos para
 contestarte (marcado con la flecha), nunca la llave. En el modo "fluida" lo
 mira Claude, y a ElevenLabs le llegan su respuesta y el resultado de lo que
 apruebas. Los conectores de Revit, AutoCAD y Blender los hacen otros: LIV los
@@ -997,7 +1013,8 @@ la cuenta de correo (correo.json), con su contraseña cifrada por Windows
 para tu usuario: copiada a otro PC no sirve. Y la imagen de tu firma
 (firma.png, firma.jpg o firma.gif, con firma.json). Las llaves de tus
 programas (conexiones.json), cifradas igual, lo que LIV ha hecho en ellos
-(conexiones.jsonl) y el conector de Blender (carpeta programas). También
+(conexiones.jsonl) y lo de Blender y SketchUp (carpeta programas). En
+SketchUp queda además el complemento de LIV; «Desconectar» lo quita. También
 el diario de
 lo hablado (diario.jsonl): lo que le dijiste y lo que contestó, para
 acordarse otro día; borrar ese archivo lo vacía. Y un registro de los

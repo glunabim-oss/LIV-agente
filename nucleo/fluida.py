@@ -339,7 +339,7 @@ def manos(agente) -> dict:
             mano = caja.Herramienta(
                 "usar_programa",
                 "Hace algo en un programa de la persona: Monday, Gmail, Google Calendar y Meet, Revit, AutoCAD, "
-                "Blender o GELA (su motor de cálculo de ventilación y ductos). Dile qué programa y qué hay que "
+                "Blender, SketchUp o GELA (su motor de cálculo de ventilación y ductos). Dile qué programa y qué hay que "
                 "averiguar o hacer, con todos los datos, y te devuelve la respuesta ya resumida. Lo que cambie "
                 "algo se enseña en pantalla y espera el clic de la persona. Los cálculos de ventilación y ductos se "
                 "piden siempre a GELA: no los hagas tú. Si un programa no está conectado, lo dice. Tarda unos "

@@ -139,6 +139,11 @@ def _ojo_autocad(h, d) -> list[str]:
     return sale
 
 
+def _ojo_sketchup(h, d) -> list[str]:
+    from . import sketchup_mcp                    # aqui: solo hace falta al ir a cambiar un modelo
+    return sketchup_mcp.ojo(h, d)
+
+
 # ───── El registro ────────────────────────────────────────────────────────
 
 # Donde se crea el cliente de Google: para una sola persona, de escritorio, con las API de Workspace puestas.
@@ -236,8 +241,15 @@ PROGRAMAS: tuple[Programa, ...] = (
         nota="Sin conexión directa: el conector que hay no es del SII y no está probado con LIV, así que sigue apagado. "
              "Mientras, descarga del SII tu registro de compras y ventas (CSV) o tu F29 (PDF) y pídeme que te lo resuma: no "
              "hace falta tu clave. Lo revisa tu contador."),
-    Programa("sketchup", 9, "SketchUp", _DISENO, 2, "modelos conceptuales", "luego",
-             nota="Hay un conector público. Falta revisarlo y probarlo."),
+    Programa(
+        "sketchup", 9, "SketchUp", _DISENO, 2, "revisar el modelo abierto y poner equipos con permiso", "local",
+        pagina="https://www.sketchup.com/es/download/all", revisada="1.0.0 (propio de LIV)",
+        lee=_j("estado mirar_modelo revisar_modelo ver"), prueba=("estado", {}), avisa=_ojo_sketchup,
+        consejo="Todo en milímetros. Antes de poner nada mira el modelo (estado, mirar_modelo) y pide las medidas que "
+                "falten; si es un equipo de catálogo, sácalas de su ficha, no las inventes. Haz el equipo entero en un solo "
+                "crear_equipo, con pocas piezas y un nombre que diga qué es y su medida; las aletas y lamas, con `repite`. "
+                "Al acabar mira cómo queda con ver, y antes de guardar_copia pasa revisar_modelo. Es un modelo visual: no "
+                "calcula nada."),
     Programa("opera", 10, "Opera", _ADMIN, 2, "fichas técnicas y catálogos de internet", "liv",
              nota="Busca en internet, lee páginas y encuentra un modelo dentro de un catálogo en PDF. También te abre la "
                   "página. No ve tus pestañas, tu historial ni tus sesiones: el conector de Opera solo funciona con ChatGPT "
@@ -303,6 +315,9 @@ def _instalado(cual: str) -> str:
     """El programa de verdad (Revit, AutoCAD, Blender), si esta en su sitio de siempre."""
     donde = {"revit": ("Autodesk", "Revit 20*", "Revit.exe"), "autocad": ("Autodesk", "AutoCAD 20*", "acad.exe"),
              "blender": ("Blender Foundation", "Blender *", "blender.exe")}.get(cual)
+    if cual == "sketchup":
+        sitios = _de_sketchup()
+        return sitios[-1].parents[1].name if sitios else ""
     if not donde:
         return ""
     try:
@@ -315,6 +330,71 @@ def _instalado(cual: str) -> str:
 
 def _blender() -> Path:
     return lugar.PROGRAMAS / "blender"
+
+
+# El complemento de SketchUp: de donde sale, y donde lo busca cada version de escritorio que se haya abierto.
+SKETCHUP = Path(__file__).resolve().parent / "sketchup"
+_PIEZAS_SU = ("liv_sketchup.rb", "liv_sketchup/main.rb")
+
+
+def _de_sketchup() -> list[Path]:
+    """Las carpetas de complementos de cada SketchUp (2017 o mas nuevo) de este PC."""
+    base = os.environ.get("APPDATA")
+    try:
+        casas = [c for c in Path(base).glob("SketchUp/SketchUp 20*/SketchUp") if c.is_dir()] if base else []
+    except OSError:
+        return []
+    return [c / "Plugins" for c in sorted(casas) if c.parent.name[9:13] >= "2017"]
+
+
+def _buzon_su() -> Path:
+    return lugar.PROGRAMAS / "sketchup"
+
+
+def _complemento_su() -> list[Path]:
+    """Donde esta puesto el complemento de LIV."""
+    return [d for d in _de_sketchup() if (d / _PIEZAS_SU[0]).is_file() and (d / "liv_sketchup" / "sitio.json").is_file()]
+
+
+def _pon_complemento_su(donde: list[Path]) -> bool:
+    """Copiarlo, si no es ya el de esta version de LIV. Dice si ha cambiado algo."""
+    sitio, cambia = json.dumps({"buzon": str(_buzon_su()).replace("\\", "/")}, ensure_ascii=False).encode("utf-8"), False
+    _buzon_su().mkdir(parents=True, exist_ok=True)
+    for carpeta in donde:
+        for pieza, datos in [(p, (SKETCHUP / p).read_bytes()) for p in _PIEZAS_SU] + [("liv_sketchup/sitio.json", sitio)]:
+            ruta = carpeta / pieza
+            if not ruta.is_file() or ruta.read_bytes() != datos:
+                ruta.parent.mkdir(parents=True, exist_ok=True)
+                ruta.write_bytes(datos)
+                cambia = True
+    return cambia
+
+
+def _instala_sketchup() -> None:
+    donde = _de_sketchup()
+    if not donde:
+        raise Fallo("No encuentro SketchUp de escritorio (2017 o más nuevo). Ábrelo una vez, para que cree sus carpetas, "
+                    "ciérralo y vuelve a pulsar «Instalar conector». La versión web no admite complementos.",
+                    "SKETCHUP_NO_ESTA", 404)
+    enlaces.ACTIVOS.cierra("sketchup")
+    try:
+        _pon_complemento_su(donde)
+    except OSError as exc:
+        raise Fallo(f"No he podido poner el complemento en SketchUp ({type(exc).__name__}).", "SKETCHUP_DISCO", 500) from exc
+    _prueba(POR_ID["sketchup"])
+
+
+def _quita_sketchup() -> None:
+    for carpeta in _complemento_su():
+        for pieza in (*_PIEZAS_SU, "liv_sketchup/sitio.json"):
+            try:
+                (carpeta / pieza).unlink(missing_ok=True)
+            except OSError:
+                continue
+        try:
+            (carpeta / "liv_sketchup").rmdir()
+        except OSError:
+            pass                                  # hay algo que no es de LIV: se queda
 
 
 def nodo() -> str:
@@ -379,6 +459,8 @@ def falta(p: Programa) -> str:
         return "" if _exe(p.id).is_file() else "conector"
     if p.id == "blender":
         return "" if (_blender() / "blender_mcp").is_dir() else "instalar"
+    if p.id == "sketchup":
+        return "" if _complemento_su() else "instalar"
     if p.id == "gela":
         try:
             carpeta, que = _gela()
@@ -411,6 +493,15 @@ def _receta(p: Programa) -> dict:
                 "args": ["-E", "-s", "-B", "-c", paquetes.PONER + "; from blender_mcp.server import main; main()",
                          str(_blender())],
                 "env": {"DISABLE_TELEMETRY": "true", "BLENDER_MCP_DISABLE_TELEMETRY": "true"}}
+    if p.id == "sketchup":
+        try:                                      # con una LIV nueva, el complemento se pone al dia; vale al reabrir SketchUp
+            _pon_complemento_su(_de_sketchup())
+        except OSError:
+            pass
+        return {"command": sys.executable,
+                "args": ["-E", "-s", "-B", "-c", paquetes.PONER + "; sys.path.insert(0, sys.argv.pop(1)); "
+                         "from nucleo.sketchup_mcp import main; main()", str(paquetes.carpeta()), str(RAIZ)],
+                "env": {"LIV_SKETCHUP_BUZON": str(_buzon_su())}}
     carpeta, _que = _gela()
     return {"command": sys.executable,
             "args": ["-E", "-s", "-B", "-c", paquetes.PONER + "; sys.path.insert(0, sys.argv.pop(1)); "
@@ -444,10 +535,11 @@ def _claro(p: Programa, fallo: Fallo) -> Fallo:
     return fallo
 
 
-# Los conectores de Revit, AutoCAD y Blender contestan aunque el programa este cerrado. Lo dicen asi.
+# Los conectores de Revit, AutoCAD, Blender y SketchUp contestan aunque el programa este cerrado. Lo dicen asi.
 CERRADO = {"revit": re.compile(r"no active revit instances", re.I),
            "autocad": re.compile(r'"host_connected"\s*:\s*false', re.I),
-           "blender": re.compile(r"could not connect to blender", re.I)}
+           "blender": re.compile(r"could not connect to blender", re.I),
+           "sketchup": re.compile(r"sketchup no está abierto", re.I)}
 
 
 def _cerrado(p: Programa, dicho) -> bool:
@@ -478,6 +570,8 @@ def _prueba(p: Programa) -> None:
         enlace["version"] = str(json.loads(dicho).get("engine_version") or enlace["version"])
     if p.id == "blender":                         # y la del conector, no la de la biblioteca con que esta hecho
         enlace["version"] = BLENDER.split("==")[1]
+    if p.id == "sketchup":
+        enlace["version"] = p.revisada.split()[0]
     cerrado = _cerrado(p, dicho)
     llaves.guarda(p.id, puesta=True, probada=time.time(), version=enlace["version"],
                   cuantas=len(enlace["herramientas"]),
@@ -529,6 +623,8 @@ def desconecta(p: Programa) -> str:
     _FALLO.pop(p.id, None)
     if p.id == "revit":
         _PREPARADO.clear()
+    if p.id == "sketchup":
+        _quita_sketchup()
     if p.id in google.PERMISOS:
         bien = google.quita(p.id)
         llaves.olvida(p.id)
@@ -542,6 +638,8 @@ def desconecta(p: Programa) -> str:
     apunta(p, "desconectar", "liv", True)
     if p.id == "monday":
         return "He borrado la llave de este PC. Si quieres anularla del todo, regenérala en tu cuenta de Monday."
+    if p.id == "sketchup":
+        return "He quitado el complemento de LIV. Si SketchUp está abierto, se va al cerrarlo."
     return ""
 
 
@@ -658,7 +756,10 @@ def detalle(args: dict) -> str:
         resto = {k: v for k, v in datos.items() if v is not guion}
         lineas += ["", guion] + (["", json.dumps(resto, ensure_ascii=False, indent=1)] if resto else [])
     else:
-        lineas += ["", json.dumps(datos, ensure_ascii=False, indent=1) if datos else "(sin más datos)"]
+        # Entero, con cada lista de numeros en su linea: una medida se lee mejor asi que un numero por linea.
+        entero = json.dumps(datos, ensure_ascii=False, indent=1)
+        entero = re.sub(r"\[\s+(-?[\d.]+(?:,\s+-?[\d.]+)*)\s+\]", lambda m: "[" + " ".join(m[1].split()) + "]", entero)
+        lineas += ["", entero if datos else "(sin más datos)"]
     texto = "\n".join(lineas)
     if len(texto) > ENSENA:
         raise Fallo("Es demasiado largo para enseñárselo entero a la persona, y no se aprueba lo que no se ve. "
@@ -876,7 +977,7 @@ def _fila(p: Programa) -> dict:
             fila["cerrado"], dicho = True, str(_esta_cerrado(p))
     else:
         estado, dicho = "lista", "Listo para conectar."
-    if p.id in ("revit", "autocad", "blender"):
+    if p.id in ("revit", "autocad", "blender", "sketchup"):
         fila["programa"] = _instalado(p.id)
     if p.id == "gela":
         fila["carpeta"] = str(dato.get("carpeta") or "")
@@ -923,6 +1024,8 @@ def desde_ventana(dato: dict) -> dict:
         conecta(p)
     elif hace == "instala" and p.id == "blender":
         _aparte(p, "instalando", _instala_blender)
+    elif hace == "instala" and p.id == "sketchup":
+        _aparte(p, "instalando", _instala_sketchup)
     elif hace == "carpeta" and p.id == "gela":
         carpeta = proyectos._resuelve(dato.get("carpeta"))
         if not es_gela(carpeta):

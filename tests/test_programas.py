@@ -131,7 +131,7 @@ class RecetaTests(unittest.TestCase):
         with mock.patch.object(programas, "nodo", return_value=""):
             faltan = {p.id: programas.falta(p) for p in programas.CONECTA}
         self.assertEqual(faltan, {"monday": "token", "gmail": "cliente", "calendar": "cliente", "revit": "conector",
-                                  "autocad": "conector", "blender": "instalar", "gela": "carpeta"})
+                                  "autocad": "conector", "blender": "instalar", "sketchup": "instalar", "gela": "carpeta"})
         self.assertTrue(set(faltan.values()) <= set(programas.FALTA))
 
 

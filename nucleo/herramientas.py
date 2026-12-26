@@ -818,8 +818,8 @@ CATALOGO = (
     Herramienta(
         "programas",
         "Dice qué programas de la persona están conectados a LIV y qué se puede hacer en cada uno: "
-        "Monday, Gmail, Google Calendar y Meet, Revit, AutoCAD, Blender y GELA (su motor de cálculo "
-        "de ventilación y ductos). Sin nada, la lista. Con `programa`, sus herramientas: nombre, "
+        "Monday, Gmail, Google Calendar y Meet, Revit, AutoCAD, Blender, SketchUp y GELA (su motor de "
+        "cálculo de ventilación y ductos). Sin nada, la lista. Con `programa`, sus herramientas: nombre, "
         "campos y si solo mira o pide permiso. Con `programa` y `herramienta`, el detalle de esa. "
         "Úsala antes de usar_programa la primera vez que toques un programa en la conversación. "
         "Conectar un programa solo puede hacerlo la persona, en el panel «Conexiones». Para su "
