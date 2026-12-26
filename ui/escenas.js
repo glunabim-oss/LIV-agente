@@ -161,7 +161,7 @@ function pinta_mes(){
     const todo = [...citas.map(c => crea('span', 'c' + (c.hora ? '' : ' todo'), (c.hora ? c.hora + ' ' : '') + c.titulo)),
                   ...tareas.map(t => crea('span', 'c vence' + (t.prioridad === 'alta' ? ' alta' : ''), (t.hora ? t.hora + ' ' : '') + t.texto))];
     b.append(...todo.slice(0, todo.length > MAS ? MAS - 1 : MAS));
-    if(todo.length > MAS) b.append(crea('em', '', '+' + (todo.length - MAS + 1) + ' más'));
+    if(todo.length > MAS) b.append(crea('em', '', '+' + (todo.length - MAS + 1)));      // junto al numero del dia
     b.onclick = () => {
       mes.elegido = dia;
       if(fuera) mueve(d < primero ? -1 : 1), mes.elegido = dia, pinta_mes();

@@ -192,7 +192,7 @@ test('Cada día enseña sus citas: hasta tres, y si hay más, dos y cuántas que
   const casilla=dia=>v.ids.calendario.children.find(d=>!d.className.includes('fuera')&&d.children[0].textContent===String(Number(dia.slice(8))));
   assert.deepEqual(casilla(hoy).children.slice(1).map(k=>[k.tag,k.className,k.textContent]),
                    [['span','c','09:00 Llamada'],['span','c todo','Entrega']]);
-  assert.deepEqual(casilla(otro).children.slice(1).map(k=>k.textContent),['11:00 Cita 1','12:00 Cita 2','+3 más']);
+  assert.deepEqual(casilla(otro).children.slice(1).map(k=>k.textContent),['11:00 Cita 1','12:00 Cita 2','+3']);
   // Al lado, el día elegido con todo: la hora con su fin, el sitio, y un clic la abre en el calendario del PC.
   assert.equal(v.ids.diaCuenta.textContent,'2 citas');
   assert.deepEqual(v.ids.delDia.children.map(k=>k.textContent),['09:00–09:30Llamada · Sala 2','todo el díaEntrega']);
@@ -623,7 +623,7 @@ test('El calendario enseña, tras las citas de cada día, las tareas que vencen 
   v.E.pon('agenda');await v.espera();
   // Caben tres cosas: con cuatro, dos y cuántas quedan. Las citas, primero.
   assert.deepEqual(casillaDe(v,hoy).children.slice(1).map(k=>[k.tag,k.className,k.textContent]),
-                   [['span','c','09:00 Llamada'],['span','c vence','Revisar mediciones'],['em','','+2 más']]);
+                   [['span','c','09:00 Llamada'],['span','c vence','Revisar mediciones'],['em','','+2']]);
   assert.ok(casillaDe(v,hoy).title.endsWith(' · 1 cita · 3 tareas'),casillaDe(v,hoy).title);
   // Al lado, el día elegido: sus citas y, debajo, sus tareas con su casilla.
   assert.equal(v.ids.diaCuenta.textContent,'1 cita · 3 tareas');

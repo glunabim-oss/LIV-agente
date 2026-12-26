@@ -17,6 +17,7 @@ class El{
   replaceChildren(...k){this.children=[...k]}
   setAttribute(k,v){this.attrs[k]=String(v)}
   focus(){}
+  click(){if(this.onclick)this.onclick()}
 }
 // Un reloj parado el sábado 26 de diciembre de 2026 a las 10:00.
 class Reloj extends Date{constructor(...a){a.length?super(...a):super(2026,11,26,10,0)}}
@@ -143,4 +144,11 @@ test('Si no se guarda se dice en llano y lo escrito se queda',async()=>{
   const v=abre('Ese recordatorio ya ha pasado. [TAREA_AVISO]');
   v.ids.tareaTexto.value='Llamar';await v.envia();
   assert.deepEqual([v.ids.tareaDice.textContent,v.ids.tareaTexto.value,v.ids.tareaPon.disabled],['Ese recordatorio ya ha pasado.','Llamar',false]);
+});
+
+test('En el texto del recordatorio, Intro apunta la tarea en vez de saltar de línea',()=>{
+  const v=abre();let parado=0,pulsado=0;v.ids.tareaPon.onclick=()=>{pulsado++};
+  const tecla=(key,mas={})=>v.ids.tareaMensaje.onkeydown({key,preventDefault(){parado++},...mas});
+  tecla('a');tecla('Enter',{isComposing:true});assert.deepEqual([parado,pulsado],[0,0]);
+  tecla('Enter');assert.deepEqual([parado,pulsado],[1,1]);
 });

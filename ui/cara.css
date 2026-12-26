@@ -493,7 +493,7 @@ body[data-escena="reuniones"] #tReuniones,body[data-escena="conexiones"] #tConex
 .vuelve:hover{background:var(--alza)}
 .cuerpo{flex:1;min-height:0;display:grid;gap:16px}
 .lateral{min-width:0;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:14px;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
-.c-agenda{grid-template-columns:minmax(0,2.2fr) minmax(250px,1fr) minmax(260px,1fr)}
+.c-agenda{grid-template-columns:minmax(0,2.1fr) minmax(290px,1.05fr) minmax(250px,1fr)}
 .c-correo{grid-template-columns:minmax(290px,.8fr) minmax(0,1.5fr)}
 .c-contactos{grid-template-columns:minmax(270px,.9fr) minmax(0,1.35fr) minmax(250px,.85fr)}
 .c-proyectos{grid-template-columns:minmax(300px,.75fr) minmax(0,1.8fr) minmax(300px,.8fr)}
@@ -573,7 +573,7 @@ body[data-escena="charla"] .pides::before{
 .semana span{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--rotulo);padding:0 8px}
 .cal{flex:1;min-height:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:6px}
 .dia{
-  min-width:0;min-height:0;overflow:hidden;padding:6px 7px;border:1px solid var(--borde);border-radius:12px;background:var(--tarjeta);cursor:pointer;
+  position:relative;min-width:0;min-height:0;overflow:hidden;padding:6px 7px;border:1px solid var(--borde);border-radius:12px;background:var(--tarjeta);cursor:pointer;
   display:flex;flex-direction:column;gap:3px;align-items:stretch;text-align:left;transition:border-color .2s,background .2s;
 }
 .dia:hover{border-color:var(--acento-claro)}
@@ -588,7 +588,7 @@ body[data-escena="charla"] .pides::before{
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:none;
 }
 .dia .c.todo{background:#d9f3fe;color:#045a80}
-.dia em{font-size:11px;font-style:normal;color:var(--apagado);padding:0 6px;flex:none}
+.dia em{position:absolute;top:6px;right:8px;font-size:11.5px;line-height:22px;font-weight:600;font-style:normal;color:var(--apagado)}
 /* las citas de un dia y las proximas: la hora, encendida */
 .citas li{cursor:pointer}
 .citas li.vacio{cursor:default}
@@ -602,6 +602,8 @@ body[data-escena="charla"] .pides::before{
 .tarea-datos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
 .tarea-datos .tarea-datos{margin-top:0}
 .tarea-datos .entera{grid-column:1/-1}
+.tarea-datos input[type="time"],.tarea-datos input[type="date"]{padding-inline:8px 6px;font-variant-numeric:tabular-nums}
+.tarea-datos #tareaMensaje{field-sizing:content;max-height:88px;line-height:1.4;resize:none;overflow-y:auto}
 .tarea-datos label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600;color:var(--apagado)}
 .tarea-forma>input,.tarea-datos input,.tarea-datos select,.tarea-datos textarea{
   width:100%;min-width:0;padding:8px 10px;background:var(--hueco);border:1px solid var(--borde);border-radius:10px;
@@ -615,10 +617,10 @@ body[data-escena="charla"] .pides::before{
 .tarea-dia button{padding:2px 0;border:0;background:transparent;color:var(--enlace);font-size:12px;font-weight:600;cursor:pointer}
 .tarea-dia button:hover{text-decoration:underline}
 .tarea-otro{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:-4px}
-.tarea-nivel{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--apagado)}
-.tarea-nivel span{margin-right:auto}
+.tarea-nivel{display:flex;flex-wrap:wrap;gap:5px 6px;font-size:12px;font-weight:600;color:var(--apagado)}
+.tarea-nivel span{flex:0 0 100%}
 .tarea-nivel button{
-  padding:6px 12px;border:1px solid var(--borde);border-radius:999px;background:var(--tarjeta);color:var(--suave);
+  flex:1;padding:6px 8px;border:1px solid var(--borde);border-radius:999px;background:var(--tarjeta);color:var(--suave);
   font-size:12.5px;font-weight:600;cursor:pointer;
 }
 .tarea-nivel button:hover{border-color:var(--acento-claro)}
@@ -1172,6 +1174,7 @@ body.soltar .redacta .lleva{outline:2px dashed var(--acento);outline-offset:6px;
 .junta-tipo b{font-size:14.5px;font-weight:600;color:var(--texto)}
 .junta-tipo button:hover{border-color:var(--acento-claro)}
 .junta-tipo button[aria-checked="true"]{border-color:var(--acento);background:#e3f0fd;box-shadow:inset 0 0 0 1px var(--acento)}
+.junta-nueva .hacer{padding-top:12px}
 .junta-nueva .hacer button{flex:1 1 auto}
 .junta-viva{display:flex;flex-direction:column;gap:10px}
 .junta-viva h3{justify-content:flex-start;gap:0;align-items:center;margin-bottom:0;color:#a02a1c}
@@ -1243,7 +1246,7 @@ body.soltar .redacta .lleva{outline:2px dashed var(--acento);outline-offset:6px;
   .junta-nueva{gap:9px}
   .junta-datos{gap:7px}
   .junta-datos input[type="text"],.junta-datos select{padding:7px 12px;font-size:14px}
-  .junta-nueva .hacer{flex-wrap:nowrap;gap:8px;padding-top:2px}
+  .junta-nueva .hacer{flex-wrap:nowrap;gap:8px;padding-top:9px}
   .junta-nueva .hacer button{min-height:38px;padding:0 8px;font-size:13.5px}
   .junta-motor{padding-top:9px;gap:4px}
   .junta{padding:14px 20px}

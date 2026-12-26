@@ -167,6 +167,8 @@ function arranca(m){
   if(manos) return;
   manos = m;
   $('tareaNueva').onsubmit = manda;
+  // El texto del recordatorio crece al escribir, pero es una frase: Intro apunta la tarea, como en los demas campos.
+  $('tareaMensaje').onkeydown = e => { if(e.key === 'Enter' && !e.isComposing){ e.preventDefault(); $('tareaPon').click(); } };
   $('tareaTexto').onfocus = () => despliega(true);
   $('tareaSinDia').onclick = () => {
     suyo = suyo ? '' : marcado || hoy_es();
