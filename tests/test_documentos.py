@@ -254,6 +254,7 @@ class WordTests(unittest.TestCase):
                              "## Acuerdos\n"
                              "- Revisar el caudal del climatizador CL-02.\n"
                              "- Enviar planos de la planta 2 antes del viernes.\n"
+                             "[Tabla 1]\n"
                              "Partida | Responsable | Plazo\n"
                              "Rejillas | Hidrotec | 15 de enero\n"
                              "Conductos | Climasur | 30 de enero\n"

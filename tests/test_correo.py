@@ -790,13 +790,15 @@ class ArnesTests(Caso):
         manos = herramientas.por_nombre()
         self.assertTrue(manos["enviar_correo"].permiso)
         self.assertIs(manos["enviar_correo"].detalle, correo.detalle)
-        self.assertEqual({n for n, m in manos.items() if m.ajeno}, {"correo", "leer_correo", "guardar_adjunto", "reuniones"})
+        self.assertEqual({n for n, m in manos.items() if m.ajeno}, {"correo", "leer_correo", "guardar_adjunto", "reuniones", "leer_chat"})
         self.assertEqual({n for n, m in manos.items() if m.recela}, {"abrir", "recordar", "guardar_habilidad", "cambiar_caracter",
                                                                       "apuntar_cita", "cambiar_cita", "borrar_cita",
                                                                       "apuntar_tarea", "cambiar_tarea", "borrar_tarea",
                                                                       "apuntar_contacto", "cambiar_contacto", "borrar_contacto",
                                                                       "apuntar_proyecto", "cambiar_proyecto", "anotar_proyecto",
-                                                                      "grabar_reunion", "reunion_de_archivo", "usar_acta"})
+                                                                      "grabar_reunion", "reunion_de_archivo", "usar_acta",
+                                                                      "editar_word", "editar_excel", "pdf_de_revision",
+                                                                      "preparar_whatsapp"})
         for nombre in ("correo", "leer_correo"):
             self.assertTrue(manos[nombre].sale, "lo que se lee va a Claude: se avisa")
         self.assertFalse(manos["guardar_borrador"].permiso)

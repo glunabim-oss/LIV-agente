@@ -229,8 +229,8 @@ PROGRAMAS: tuple[Programa, ...] = (
                 "mira el resultado con look."),
     Programa(
         "onedrive", 7, "OneDrive", _ADMIN, 2, "tus archivos en la nube", "liv",
-        nota="Lee, busca y guarda en tu carpeta de OneDrive de este PC. No ve lo que solo está en la web ni comparte "
-             "enlaces."),
+        nota="Lee, busca y guarda en tu carpeta de OneDrive de este PC, y archiva los entregables en la carpeta de su "
+             "proyecto con su revisión. No ve lo que solo está en la web, no comparte enlaces y no borra."),
     Programa(
         "sii", 8, "SII Chile", _ADMIN, 2, "consultas tributarias", "luego",
         nota="Los conectores que hay son de terceros y piden tu Clave Tributaria. No lo conecto sin que lo decidas tú, "
@@ -240,11 +240,14 @@ PROGRAMAS: tuple[Programa, ...] = (
     Programa("opera", 10, "Opera", _ADMIN, 2, "usar el navegador", "luego",
              nota="Su conector solo se anuncia para ChatGPT y Claude. LIV ya abre páginas y busca en internet."),
     Programa("word", 11, "Word", _ADMIN, 2, "informes y memorias", "liv",
-             nota="Escribe y lee documentos .docx sin abrir Word. No edita el que tienes abierto."),
+             nota="Lee, escribe y cambia documentos .docx conservando su formato. Trabaja en una copia con la revisión "
+                  "siguiente: el tuyo no se toca. También los pasa a PDF."),
     Programa("excel", 12, "Excel", _ADMIN, 2, "tablas y cubicaciones", "liv",
-             nota="Escribe y lee hojas .xlsx sin abrir Excel. No edita la que tienes abierta."),
-    Programa("whatsapp", 13, "WhatsApp", _ADMIN, 2, "mensajes", "luego",
-             nota="El conector oficial de Meta está en beta y pide una cuenta de empresa. No usa tu WhatsApp personal."),
+             nota="Lee, escribe y cambia hojas .xlsx: rehace las cuentas y te dice cómo quedan los totales. Trabaja en una "
+                  "copia con la revisión siguiente y no toca las celdas protegidas."),
+    Programa("whatsapp", 13, "WhatsApp", _ADMIN, 2, "preparar mensajes y resumir chats", "liv",
+             nota="Abre WhatsApp con el mensaje escrito y lo envías tú. También resume un chat que exportes desde el teléfono. No "
+                  "entra en tu cuenta: el conector de Meta está en beta y pide una línea de empresa aparte."),
     Programa(
         "gela", 14, "GELA", _ING, 1, "calcular ventilación y ductos con tu motor", "propio",
         pagina="https://nodejs.org/es/download",

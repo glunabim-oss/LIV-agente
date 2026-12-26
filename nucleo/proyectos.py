@@ -666,6 +666,12 @@ def cambia(cual, nombre=None, cliente=None, codigo=None, entrega=None, estado=No
     return "Cambiado, " + describe(p, hoy) + "."
 
 
+def uno(cual) -> dict:
+    """Los datos de un proyecto, por su nombre, su codigo o su numero."""
+    with CERROJO:
+        return dict(_halla(_todo(), cual))
+
+
 def anota(cual, texto, ahora: dt.datetime | None = None) -> str:
     """Una nota en la bitacora del proyecto, con la fecha de ahora."""
     dicho = agenda._texto(texto, APUNTE, lineas=True)

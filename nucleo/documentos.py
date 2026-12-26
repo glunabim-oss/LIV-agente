@@ -329,7 +329,18 @@ def _parrafo_word(parrafo) -> str:
     return ("#" * int(titulo.group(1)) + " " if titulo else lista) + texto
 
 
-def _cuerpo_word(elemento, lineas: list[str]) -> None:
+def _suyos(elemento, clase: str):
+    """Las filas de una tabla, o las celdas de una fila, aunque vayan dentro de un control de plantilla."""
+    for hijo in elemento:
+        local = _local(hijo.tag)
+        if local == clase:
+            yield hijo
+        elif local not in CALLA and local not in ("tbl", "tr", "tc", "p"):
+            yield from _suyos(hijo, clase)
+
+
+def _cuerpo_word(elemento, lineas: list[str], tablas: list | None = None) -> None:
+    """Con `tablas`, cada tabla lleva delante su numero y se ven sus filas vacias: es como las cuenta editar_word."""
     for hijo in elemento:
         clase = _local(hijo.tag)
         if clase == "p":
@@ -337,19 +348,22 @@ def _cuerpo_word(elemento, lineas: list[str]) -> None:
             if texto:
                 lineas.append(texto)
         elif clase == "tbl":
-            for fila in hijo:
-                if _local(fila.tag) != "tr":
-                    continue
+            filas = []
+            for fila in _suyos(hijo, "tr"):
                 celdas = []
-                for celda in fila:
-                    if _local(celda.tag) == "tc":
-                        dentro: list[str] = []
-                        _cuerpo_word(celda, dentro)
-                        celdas.append(" ".join(" ".join(dentro).split()))
-                if any(celdas):
-                    lineas.append(" | ".join(celdas))
+                for celda in _suyos(fila, "tc"):
+                    dentro: list[str] = []
+                    _cuerpo_word(celda, dentro)
+                    celdas.append(" ".join(" ".join(dentro).split()))
+                filas.append(" | ".join(celdas) if any(celdas) else "")
+            if tablas is not None:
+                tablas.append(hijo)
+                if any(filas):
+                    lineas.append(f"[Tabla {len(tablas)}]")
+                    filas = [f or "(fila vacía)" for f in filas]
+            lineas += [f for f in filas if f]
         elif clase not in CALLA and clase != "sectPr":
-            _cuerpo_word(hijo, lineas)
+            _cuerpo_word(hijo, lineas, tablas)
 
 
 def _docx(ruta: Path) -> str:
@@ -357,11 +371,17 @@ def _docx(ruta: Path) -> str:
     try:
         with _abre(ruta, "Word") as paquete:
             raiz = ET.fromstring(_pieza(paquete, "word/document.xml"))
+            margenes = []
+            for clase, parte in _rels(paquete, "word/document.xml").values():
+                if clase in ("header", "footer"):
+                    dentro: list[str] = []
+                    _cuerpo_word(ET.fromstring(_pieza(paquete, parte)), dentro)
+                    margenes.append(("[Encabezado] " if clase == "header" else "[Pie] ") + " · ".join(dentro) if dentro else "")
     except (KeyError, ET.ParseError, zipfile.BadZipFile, OSError) as exc:
         raise Fallo("Ese Word no se deja leer.", "LEER_FALLO", 422) from exc
     lineas: list[str] = []
-    _cuerpo_word(raiz, lineas)
-    return "\n".join(lineas)
+    _cuerpo_word(raiz, lineas, [])
+    return "\n".join([*lineas, *dict.fromkeys(m for m in margenes if m)])
 
 
 # ───── Excel ─────────────────────────────────────────────────────────────

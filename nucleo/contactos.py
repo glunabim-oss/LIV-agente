@@ -275,6 +275,12 @@ def mira(busca=None) -> str:
 
 
 # ───── Para el correo ────────────────────────────────────────────────────
+def uno(dicho) -> dict:
+    """Un contacto por su nombre, para quien necesita sus datos aqui, en el PC."""
+    with CERROJO:
+        return dict(_halla(_todo(), None, dicho))
+
+
 def direccion(dicho, que: str = "para") -> tuple[str, str]:
     """El nombre y la direccion de la persona a la que se refiere un nombre puesto como destinatario.
     Si no es nadie, son varios o no tiene direccion, se dice: nunca se adivina a quien va un correo."""
