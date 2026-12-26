@@ -239,6 +239,7 @@ class ExcelTests(Caso):
         self.sale = self.casa / "sale.xlsx"
         self.sale.write_bytes(datos)
         self.zip = zipfile.ZipFile(self.sale)
+        self.addCleanup(self.zip.close)           # abierto, Windows no deja borrar la carpeta
         self.hoja = self.zip.read("xl/worksheets/sheet1.xml").decode()
         for nombre in self.zip.namelist():        # todo lo escrito se deja leer
             if nombre.endswith(".xml"):

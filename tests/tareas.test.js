@@ -28,24 +28,42 @@ function abre(falla){
   vm.runInContext(ui('tareas.js')+'\nthis.F=LivTareas;',caja);
   caja.F.arranca({apunta:async d=>{if(falla)throw Error(falla);hecho.push(plano(d))}});
   const pon=(id,valor)=>{ids[id].value=valor;if(ids[id].onchange)ids[id].onchange()};
-  return {F:caja.F,ids,hecho,pon,envia:()=>ids.tareaNueva.onsubmit({preventDefault(){}}),
+  caja.F.dia('2026-12-26',false);                 // el calendario se abre con hoy elegido
+  return {F:caja.F,ids,hecho,pon,dia:(d,clic=true)=>caja.F.dia(d,clic),envia:()=>ids.tareaNueva.onsubmit({preventDefault(){}}),
           avisos:()=>ids.tareaAviso.children.map(o=>o.textContent),nivel:n=>ids.tareaNivel.children.find(b=>b.dataset.nivel===n)};
 }
 
-test('Con solo el texto se añade como siempre; vacía no hace nada',async()=>{
+test('El día elegido en el calendario es el de la tarea, sin volver a ponerlo; vacía no hace nada',async()=>{
   const v=abre();
   v.ids.tareaTexto.value='   ';await v.envia();
   assert.deepEqual(v.hecho,[]);
   v.ids.tareaTexto.value='  Llamar al proveedor ';await v.envia();
-  assert.deepEqual(v.hecho,[{pon:'Llamar al proveedor'}]);
+  assert.deepEqual(v.hecho,[{pon:'Llamar al proveedor',para:'2026-12-26'}]);
   assert.equal(v.ids.tareaTexto.value,'');
+  assert.equal(v.ids.tareaDia.textContent,'hoy, 26 dic');
+  v.dia('2026-12-27');assert.equal(v.ids.tareaDia.textContent,'mañana, 27 dic');
+  v.dia('2027-01-04');assert.equal(v.ids.tareaDia.textContent,'lun 4 ene 2027');
+  v.ids.tareaTexto.value='Otra';await v.envia();
+  assert.deepEqual(v.hecho[1],{pon:'Otra',para:'2027-01-04'});
+});
+
+test('También se puede dejar sin día, y el calendario al repintarse no se lo vuelve a poner',async()=>{
+  const v=abre();
+  v.pon('tareaHora','18:00');
+  v.ids.tareaSinDia.onclick();
+  v.dia('2026-12-26',false);
+  assert.deepEqual([v.ids.tareaDia.textContent,v.ids.tareaSinDia.textContent,v.ids.tareaHora.value],['sin día','poner','']);
+  v.ids.tareaTexto.value='Algún día';await v.envia();
+  assert.deepEqual(v.hecho,[{pon:'Algún día'}]);
+  v.ids.tareaSinDia.onclick();v.ids.tareaSinDia.onclick();
+  assert.equal(v.ids.tareaDia.textContent,'hoy, 26 dic');
 });
 
 test('Día, hora, recordatorio, prioridad, proyecto, repetición y nota van en la tarea',async()=>{
   const v=abre();
   v.F.obras(['Nave Hidrotec']);
   v.ids.tareaTexto.value='Llamar';
-  v.pon('tareaDia','2026-12-28');v.pon('tareaHora','10:00');
+  v.dia('2026-12-28');v.pon('tareaHora','10:00');
   assert.equal(v.ids.tareaAviso.value,'0','con hora, avisa a su hora si no se dice otra cosa');
   v.pon('tareaAviso','30');
   v.nivel('alta').onclick();
@@ -56,20 +74,22 @@ test('Día, hora, recordatorio, prioridad, proyecto, repetición y nota van en l
 
 test('Los recordatorios que se ofrecen son los que aún pueden sonar',()=>{
   const v=abre();
+  v.ids.tareaSinDia.onclick();
   assert.deepEqual(v.avisos(),['Sin recordatorio','Otro día u hora…']);
-  v.pon('tareaDia','2026-12-28');
+  v.dia('2026-12-28');
   assert.deepEqual(v.avisos(),['Sin recordatorio','Ese día a las 9:00','El día antes a las 9:00','Otro día u hora…']);
-  v.pon('tareaDia','2026-12-26');v.pon('tareaHora','10:20');                // hoy, dentro de veinte minutos
+  v.dia('2026-12-26');v.pon('tareaHora','10:20');                // hoy, dentro de veinte minutos
   assert.deepEqual(v.avisos(),['Sin recordatorio','A su hora','10 minutos antes','Otro día u hora…']);
 });
 
-test('Decir la hora sin el día es hablar de hoy, o de mañana si ya pasó',()=>{
+test('Una hora pide un día, y si a esa hora ya pasó se dice',()=>{
   const v=abre();
-  v.pon('tareaHora','18:00');
-  assert.equal(v.ids.tareaDia.value,'2026-12-26');
-  const w=abre();
-  w.pon('tareaHora','08:00');
-  assert.equal(w.ids.tareaDia.value,'2026-12-27');
+  v.ids.tareaSinDia.onclick();v.pon('tareaHora','18:00');
+  assert.deepEqual([v.ids.tareaDia.textContent,v.ids.tareaDice.textContent],['hoy, 26 dic','']);
+  v.pon('tareaHora','08:00');
+  assert.match(v.ids.tareaDice.textContent,/ya pasó/);
+  v.dia('2026-12-27');
+  assert.equal(v.ids.tareaDice.textContent,'');
 });
 
 test('Un recordatorio aparte lleva su día y su hora; sin el día se dice y no se manda',async()=>{
@@ -79,12 +99,12 @@ test('Un recordatorio aparte lleva su día y su hora; sin el día se dice y no s
   v.ids.tareaAvisoDia.value='';await v.envia();
   assert.deepEqual([v.hecho.length,v.ids.tareaDice.textContent],[0,'Falta el día del recordatorio.']);
   v.ids.tareaAvisoDia.value='2026-12-30';v.ids.tareaAvisoHora.value='16:15';await v.envia();
-  assert.deepEqual(v.hecho,[{pon:'Llamar',aviso:'2026-12-30T16:15'}]);
+  assert.deepEqual(v.hecho,[{pon:'Llamar',para:'2026-12-26',aviso:'2026-12-30T16:15'}]);
 });
 
 test('Quitar el recordatorio a una tarea con hora se dice, para que no avise sola',async()=>{
   const v=abre();
-  v.ids.tareaTexto.value='Llamar';v.pon('tareaDia','2026-12-28');v.pon('tareaHora','10:00');v.pon('tareaAviso','');
+  v.ids.tareaTexto.value='Llamar';v.dia('2026-12-28');v.pon('tareaHora','10:00');v.pon('tareaAviso','');
   await v.envia();
   assert.equal(v.hecho[0].aviso,'no');
 });
@@ -97,7 +117,11 @@ test('Una tarea de la lista se abre con lo suyo, se guarda entera y se puede bor
   v.pon('tareaHora','12:00');await v.envia();
   assert.deepEqual(v.hecho,[{n:7,texto:'Revisar',para:'2026-12-28',hora:'12:00',aviso:'2026-12-28T11:00',prioridad:'alta',repite:'',proyecto:'Torre Norte',nota:'con Luis'}]);
   assert.equal(v.F.lleva(),0,'la ficha queda en blanco para la siguiente');
-  v.F.edita(t);await v.ids.tareaBorra.onclick();
+  v.F.edita(t);v.dia('2026-12-26',false);
+  assert.equal(v.ids.tareaDia.textContent,'lun 28 dic','la que se cambia guarda su día…');
+  v.dia('2026-12-30');
+  assert.equal(v.ids.tareaDia.textContent,'mié 30 dic','…hasta que se pulsa otro');
+  await v.ids.tareaBorra.onclick();
   assert.deepEqual(v.hecho.at(-1),{n:7,quita:true});
 });
 

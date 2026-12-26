@@ -121,7 +121,8 @@
           <form class="tarea-forma" id="tareaNueva" aria-label="Apuntar o cambiar una tarea">
             <input type="text" id="tareaTexto" maxlength="200" autocomplete="off" placeholder="Añadir una tarea…" aria-label="Qué hay que hacer">
             <div class="tarea-datos">
-              <label>Día <input type="date" id="tareaDia"></label>
+              <div class="tarea-dia" title="Es el día que tienes elegido en el calendario. Para cambiarlo, pulsa otro día."><span>Día</span>
+                <p><b id="tareaDia" aria-live="polite"></b> <button type="button" id="tareaSinDia"></button></p></div>
               <label>Hora <input type="time" id="tareaHora"></label>
               <label class="entera">Recordármela <select id="tareaAviso"></select></label>
               <div class="tarea-otro entera" id="tareaOtro" hidden>

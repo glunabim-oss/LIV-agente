@@ -520,7 +520,9 @@ encuentra, y si encajan varias te pregunta cuál.
 EN LA PESTAÑA «AGENDA» tienen su tarjeta, y ahí se manejan sin hablar y sin
 gastar créditos. Escribe la tarea, elige lo que quieras y pulsa «Añadir
 tarea»:
-- DÍA Y HORA. Con hora, te avisa a esa hora si no eliges otra cosa.
+- EL DÍA es el que tengas marcado en el calendario: no hay que ponerlo otra
+  vez. Para otro día, púlsalo en el calendario. «quitar» la deja sin día.
+- LA HORA. Con hora, te avisa a esa hora si no eliges otra cosa.
 - RECORDÁRMELA: a su hora, 10 o 30 minutos antes, una hora antes, el día
   antes, o el día y la hora que tú pongas. LIV lo dice en voz alta y la tarea
   sigue pendiente. Tiene que estar abierta: si estaba cerrada, te lo dice al

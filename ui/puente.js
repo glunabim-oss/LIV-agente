@@ -1962,6 +1962,8 @@ const MANOS={
   apunta:async cuerpo=>{const d=await dame('tarea',cuerpo);LivTablero.pinta(d);LivEscenas.pinta(d)},
   // Un clic en una tarea, esté donde esté, la abre en su ficha, que vive en la agenda.
   editaTarea:t=>{LivEscenas.pon('agenda');LivTareas.edita(t)},
+  // El día marcado en el calendario es el de la tarea que se está escribiendo: no se vuelve a pedir.
+  diaElegido:(dia,clic)=>LivTareas.dia(dia,clic),
   // Los contactos: añadir a alguien, cambiar sus datos o borrarlo. Se guardan en este PC; no pasa por Claude.
   // Lo que falle se devuelve, para que la ficha lo diga junto al dato que no vale.
   contacto:cuerpo=>dame('contacto',cuerpo),

@@ -6,6 +6,7 @@
      LivTareas.arranca({apunta})     una vez, al abrir. `apunta(cuerpo)` manda y, si falla, tira el motivo
      LivTareas.obras([nombres])      los proyectos en marcha, para elegir
      LivTareas.edita(t)              abrir en la ficha una tarea de la lista
+     LivTareas.dia(iso, clic)        el dia elegido en el calendario: es el de la tarea, sin volver a decirlo
      LivTareas.lleva()               el numero de la que se esta cambiando (0 si ninguna)
 
    Lo que dice una tarea entra siempre como texto. El recordatorio se manda ya como dia y hora exactos. */
@@ -16,15 +17,34 @@ const sello = d => d.getFullYear() + '-' + dos(d.getMonth() + 1) + '-' + dos(d.g
 const en_llano = (e, si_no) => String((e && e.message) || si_no).replace(/\s*\[[A-Z][A-Z0-9_]+\]$/, '');
 const TEMPRANO = '09:00';
 const ANTES = [['0', 'A su hora'], ['10', '10 minutos antes'], ['30', '30 minutos antes'], ['60', '1 hora antes'], ['1440', 'El día antes']];
+const SEMANA = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 let manos = null, numero = 0, nivel = '', tocado = false, conocidas = [], mandando = false;
+let suyo = '', marcado = '';                     // el dia de la tarea, y el que esta elegido en el calendario
 
 function antes(dia, hora, minutos){              // «2026-12-28», «10:00» y 30 son «2026-12-28T09:30»
   const [a, m, d] = dia.split('-').map(Number), [h, min] = hora.split(':').map(Number);
   return sello(new Date(a, m - 1, d, h, min - minutos));
 }
+const hoy_es = (mas = 0) => { const d = new Date(); d.setDate(d.getDate() + mas); return sello(d).slice(0, 10); };
+function pinta_dia(){
+  const [a, m, d] = suyo.split('-').map(Number), corto = suyo ? d + ' ' + MESES[m - 1] : '';
+  $('tareaDia').textContent = !suyo ? 'sin día' : suyo === hoy_es() ? 'hoy, ' + corto : suyo === hoy_es(1) ? 'mañana, ' + corto
+    : SEMANA[new Date(a, m - 1, d).getDay()] + ' ' + corto + (a === new Date().getFullYear() ? '' : ' ' + a);
+  $('tareaSinDia').textContent = suyo ? 'quitar' : 'poner';
+  $('tareaSinDia').setAttribute('aria-label', suyo ? 'Dejar la tarea sin día' : 'Ponerle el día elegido en el calendario');
+}
+/* El dia lo pone el calendario. A una tarea que se esta cambiando no se le mueve si no es con un clic. */
+function dia(cual, clic){
+  if(cual === marcado && !clic) return;          // el mes se repinta a menudo: solo cuenta si cambia
+  marcado = cual || '';
+  if(!manos || (numero && !clic)) return;
+  suyo = marcado;
+  pinta_dia(); pinta_avisos(); mira_hora();
+}
 /* Cuando se puede recordar, segun lo que ya se sabe de la tarea: [clave, rotulo, momento]. */
 function momentos(){
-  const dia = $('tareaDia').value, hora = $('tareaHora').value, ya = sello(new Date());
+  const dia = suyo, hora = $('tareaHora').value, ya = sello(new Date());
   const suyos = !dia ? []
     : hora ? ANTES.map(([k, que]) => [k, que, antes(dia, hora, Number(k))])
     : [['dia', 'Ese día a las 9:00', antes(dia, TEMPRANO, 0)], ['vispera', 'El día antes a las 9:00', antes(dia, TEMPRANO, 1440)]];
@@ -73,16 +93,17 @@ function llena(t){
   numero = t ? t.n : 0;
   tocado = !!t;
   $('tareaTexto').value = t ? t.texto : '';
-  $('tareaDia').value = t ? t.para || '' : '';
+  suyo = t ? t.para || '' : marcado;
   $('tareaHora').value = t ? t.hora || '' : '';
   $('tareaRepite').value = t ? t.repite || '' : '';
   $('tareaNota').value = t ? t.nota || '' : '';
   pon_nivel(t ? t.prioridad || '' : '');
   pinta_obras(t ? t.proyecto || '' : '');
-  const aviso = t && t.aviso || '', suyo = aviso && momentos().find(([, , cuando]) => cuando === aviso);
+  pinta_dia();
+  const aviso = t && t.aviso || '', cual = aviso && momentos().find(([, , cuando]) => cuando === aviso);
   $('tareaAvisoDia').value = aviso.slice(0, 10);
   $('tareaAvisoHora').value = aviso.slice(11);
-  pinta_avisos(suyo ? suyo[0] : aviso ? 'otro' : '');
+  pinta_avisos(cual ? cual[0] : aviso ? 'otro' : '');
   abre_mas(!!t && !!(t.proyecto || t.repite || t.nota));
   $('tareaNueva').dataset.cambia = t ? 'si' : '';
   $('tareaPon').textContent = t ? 'Guardar' : 'Añadir tarea';
@@ -104,12 +125,12 @@ async function manda(e){
   if(!texto || mandando) return;
   let cuerpo;
   try{
-    const dia = $('tareaDia').value, hora = $('tareaHora').value, aviso = cuando_avisa();
-    if(numero) cuerpo = {n:numero, texto, para:dia, hora, aviso, prioridad:nivel, repite:$('tareaRepite').value,
+    const hora = $('tareaHora').value, aviso = cuando_avisa();
+    if(numero) cuerpo = {n:numero, texto, para:suyo, hora, aviso, prioridad:nivel, repite:$('tareaRepite').value,
                          proyecto:$('tareaObra').value, nota:$('tareaNota').value};
     else{
       cuerpo = {pon:texto};
-      if(dia) cuerpo.para = dia;
+      if(suyo) cuerpo.para = suyo;
       if(hora) cuerpo.hora = hora;
       if(aviso) cuerpo.aviso = aviso; else if(hora) cuerpo.aviso = 'no';      // con hora avisaria sola: aqui se ha dicho que no
       if(nivel) cuerpo.prioridad = nivel;
@@ -124,12 +145,16 @@ async function manda(e){
   catch(err){ dice(en_llano(err, 'No se ha podido guardar la tarea.')); }     // lo escrito se queda, para corregirlo
   finally{ mandando = false; $('tareaPon').disabled = false; }
 }
-/* Decir la hora sin el dia es hablar de hoy, o de mañana si esa hora ya paso; y lo que se repite empieza hoy. */
+/* Una hora, o repetirse, piden un dia: si se habia quitado, vuelve el del calendario. */
 function pon_dia(){
-  const hora = $('tareaHora').value, hoy = new Date();
-  if($('tareaDia').value || !(hora || $('tareaRepite').value)) return;
-  if(hora && sello(hoy).slice(11) >= hora) hoy.setDate(hoy.getDate() + 1);
-  $('tareaDia').value = sello(hoy).slice(0, 10);
+  if(!suyo && ($('tareaHora').value || $('tareaRepite').value)) suyo = marcado || hoy_es();
+  pinta_dia();
+}
+const PASADA = 'Esa hora ya pasó. Si es para otro día, púlsalo en el calendario.';
+function mira_hora(){
+  const hora = $('tareaHora').value;
+  if(hora && suyo && !numero && suyo + 'T' + hora <= sello(new Date())) dice(PASADA);
+  else if($('tareaDice').textContent === PASADA) dice('');
 }
 
 function arranca(m){
@@ -137,14 +162,18 @@ function arranca(m){
   manos = m;
   $('tareaNueva').onsubmit = manda;
   $('tareaTexto').onfocus = () => despliega(true);
-  $('tareaDia').onchange = () => { if(!$('tareaDia').value) $('tareaHora').value = ''; pinta_avisos(); };
-  $('tareaHora').onchange = () => { pon_dia(); pinta_avisos(); };
+  $('tareaSinDia').onclick = () => {
+    suyo = suyo ? '' : marcado || hoy_es();
+    if(!suyo) $('tareaHora').value = $('tareaRepite').value = '';
+    pinta_dia(); pinta_avisos(); mira_hora();
+  };
+  $('tareaHora').onchange = () => { pon_dia(); pinta_avisos(); mira_hora(); };
   $('tareaRepite').onchange = () => { pon_dia(); pinta_avisos(); };
   $('tareaAviso').onchange = () => {
     tocado = true;
     $('tareaOtro').hidden = $('tareaAviso').value !== 'otro';
     if($('tareaAviso').value === 'otro' && !$('tareaAvisoDia').value){
-      $('tareaAvisoDia').value = $('tareaDia').value || sello(new Date()).slice(0, 10);
+      $('tareaAvisoDia').value = suyo || hoy_es();
       $('tareaAvisoHora').value = $('tareaAvisoHora').value || TEMPRANO;
     }
   };
@@ -164,5 +193,5 @@ function obras(nombres){
   conocidas = nuevas;
   if(manos) pinta_obras();
 }
-return Object.freeze({arranca, obras, edita, lleva:() => numero, _:{momentos, antes, llena}});
+return Object.freeze({arranca, obras, edita, dia, lleva:() => numero, _:{momentos, antes, llena}});
 })();

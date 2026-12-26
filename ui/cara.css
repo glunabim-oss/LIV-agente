@@ -609,6 +609,11 @@ body[data-escena="charla"] .pides::before{
 }
 .tarea-forma>input{font-size:14.5px;padding:10px 12px}
 .tarea-forma>input:focus,.tarea-datos input:focus,.tarea-datos select:focus,.tarea-datos textarea:focus{border-color:var(--acento);background:var(--tarjeta)}
+.tarea-dia{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600;color:var(--apagado)}
+.tarea-dia p{margin:0;min-height:39px;display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}
+.tarea-dia b{font-size:14px;font-weight:600;color:var(--tinta);white-space:nowrap}
+.tarea-dia button{padding:2px 0;border:0;background:transparent;color:var(--enlace);font-size:12px;font-weight:600;cursor:pointer}
+.tarea-dia button:hover{text-decoration:underline}
 .tarea-otro{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:-4px}
 .tarea-nivel{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--apagado)}
 .tarea-nivel span{margin-right:auto}

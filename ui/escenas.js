@@ -166,6 +166,7 @@ function pinta_mes(){
       mes.elegido = dia;
       if(fuera) mueve(d < primero ? -1 : 1), mes.elegido = dia, pinta_mes();
       else pinta_mes();
+      if(manos && manos.diaElegido) manos.diaElegido(dia, true);
     };
     todas.push(b);
   }
@@ -174,6 +175,7 @@ function pinta_mes(){
   pinta_dia();
 }
 function pinta_dia(){
+  if(manos && manos.diaElegido) manos.diaElegido(mes.elegido, false);      // el dia de la tarea que se apunte
   const d = de_iso(mes.elegido), citas = del_dia(mes.elegido), tareas = vencen(mes.elegido), hoy = iso(new Date());
   const largo = d.toLocaleDateString('es-ES', {weekday:'long', day:'numeric', month:'long'});
   // Hoy se dice corto («Hoy · viernes, 25»): al lado tiene que caber cuantas citas y tareas tiene.
