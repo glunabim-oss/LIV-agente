@@ -339,22 +339,33 @@ habla con el servidor donde está el buzón, no con ese programa.
 Antes de guardar nada LIV entra de verdad a leer y a enviar: si la clave no
 vale, lo dice y no guarda nada.
 
-EN EL PANEL DE CORREO (la pestaña "Correo", abajo), al abrir un correo:
-- LAS IMÁGENES se ven: las adjuntas y las pegadas en el texto (un plano, una
-  captura). Un clic en una la pone en grande; con las flechas pasas a la
-  siguiente y con Esc cierras. LIV solo enseña las que vienen dentro del
-  propio correo: nunca va a buscar una imagen a internet, así que quien te
-  escribe no se entera de que lo has abierto. Se ven sin guardarse en el
-  disco. Los adornos diminutos del texto no se enseñan, y de un correo se
-  ven hasta 30 imágenes.
+EN EL PANEL DE CORREO (la pestaña "Correo", abajo) lees y escribes sin
+hablar con LIV, y sin gastar créditos:
+- TUS CARPETAS: "Recibidos", "Enviados" y "Borradores". Al final de la lista,
+  "Ver más correos" trae los anteriores (hasta 200).
+- ESCRIBIR. Con "Escribir correo", o "Responder" y "Responder a todos" en uno
+  abierto. En «Para» pon una dirección o empieza un nombre y elige entre tus
+  contactos. "Enviar" lo manda en el momento: el clic es tuyo y no pasa por
+  Claude. "Guardar borrador" lo deja en tu carpeta de borradores. Lo que
+  escribes se queda ahí si miras otro correo, pero se pierde al cerrar LIV.
+  Si prefieres dictarlo, "Que lo escriba LIV".
+- EL CORREO SE VE CON SU FORMATO: negritas, tablas, enlaces y la firma de
+  quien escribe, con su logo. "Ver solo el texto" lo quita. Un enlace que dice
+  un sitio y lleva a otro lo avisa al lado. Los colores que no se leerían y los
+  tipos de letra de cada uno no se respetan.
+- LAS IMÁGENES que vienen dentro del correo se ven solas; un clic en una la
+  pone en grande, con las flechas pasas a la siguiente y con Esc cierras. Se
+  ven sin guardarse en el disco, hasta 30 por correo. Las que están en
+  internet NO se cargan solas, porque pedirlas le dice a quien te escribe que
+  lo has abierto: si quieres verlas, "Ver imágenes".
 - CADA ADJUNTO tiene dos botones. "Guardar" lo deja en
   Documentos\LIV\Adjuntos y "Abrir" lo guarda ahí y lo abre con el programa
   de tu PC (el PDF con tu lector, la hoja con Excel). "Guardar todos" los
   guarda de una vez y "Abrir carpeta" te lleva a donde están.
-- ADJUNTAR. Pulsa "Adjuntar archivos" o arrastra los archivos al panel, y
-  pídele el correo: «mándale esto a Luis». Van en el próximo correo que
-  envíe o deje en borradores, y los ves en la caja que pide tu permiso, donde
-  aún puedes quitar alguno o añadir otro. Caben 10 archivos y 20 MB por
+- ADJUNTAR. Pulsa "Adjuntar archivos" o arrastra los archivos al panel. Van
+  en el próximo correo: el que escribas tú ahí, o el que le pidas a LIV
+  («mándale esto a Luis»), que te los enseña en la caja que pide tu permiso,
+  donde aún puedes quitar alguno o añadir otro. Caben 10 archivos y 20 MB por
   correo. No se copian a ninguna carpeta: se quitan solos cuando el correo
   sale, o al cerrar LIV.
 
@@ -368,7 +379,7 @@ de la agenda no la llevan.
 Lo que hace y lo que no:
 - Leer no cambia nada en tu buzón: no marca los correos como leídos, no los
   mueve y no los borra. LIV no puede borrar correo.
-- ENVIAR ESPERA SIEMPRE TU CLIC. Antes de que salga ves en la pantalla el
+- LO QUE ESCRIBE LIV ESPERA SIEMPRE TU CLIC. Antes de que salga ves el
   correo entero: de quién, a quién, el asunto, el texto y los adjuntos. Si
   dices que no, no sale. Un correo de más de 10.000 letras no lo envía,
   porque no cabría entero a la vista: puede dejártelo como borrador.
@@ -453,32 +464,43 @@ servidores de correo de prueba, pero no abriéndolas en Outlook ni en Gmail.
 
 LAS TAREAS
 ----------
-Una tarea es algo que tienes que hacer. No es una cita (no tiene hora) ni
-un aviso (no salta sola): es tu lista de pendientes, con fecha límite si se
-la pones y el proyecto al que pertenece si lo dices.
+Una tarea es algo que tienes que hacer. Con el texto basta; además puede
+llevar día, hora, recordatorio, prioridad, proyecto, cada cuánto se repite y
+una nota.
 
 Díselo como te salga:
   «apúntame pedir presupuesto de la enfriadora para el viernes»
   «tengo que revisar las mediciones, es de la planta 2»
   «¿qué tengo pendiente?»   «¿qué tareas tengo de la planta 2?»
+  «recuérdame llamar a Luis mañana a las 10, es urgente»
+  «cada viernes, enviar el parte de obra»
   «ya mandé el acta»   «la del presupuesto pásala al lunes»
   «borra la tarea de las rejillas»
 No hace falta saberse el número: con unas palabras de la tarea LIV la
 encuentra, y si encajan varias te pregunta cuál.
 
-Se ven en la pestaña «Agenda», en su tarjeta: primero lo vencido y lo que
-tiene fecha. Ahí también se manejan sin hablar: la casilla la marca hecha
-(otro clic lo deshace), la × la borra, y arriba se escribe una nueva. Eso
-no pasa por Claude ni gasta créditos. Las que tienen fecha salen además en
-el calendario, en su día; y las de un proyecto, en su ficha, en la pestaña
-«Proyectos».
+EN LA PESTAÑA «AGENDA» tienen su tarjeta, y ahí se manejan sin hablar y sin
+gastar créditos. Escribe la tarea, elige lo que quieras y pulsa «Añadir
+tarea»:
+- DÍA Y HORA. Con hora, te avisa a esa hora si no eliges otra cosa.
+- RECORDÁRMELA: a su hora, 10 o 30 minutos antes, una hora antes, el día
+  antes, o el día y la hora que tú pongas. LIV lo dice en voz alta y la tarea
+  sigue pendiente. Tiene que estar abierta: si estaba cerrada, te lo dice al
+  abrirla.
+- PRIORIDAD: alta, normal o baja. Las altas salen marcadas y arriba.
+- PROYECTO, REPETIR Y NOTA, en «más opciones». Al marcar hecha una que se
+  repite, se apunta sola la siguiente.
+Un clic en una tarea la abre para cambiarla. La casilla la marca hecha (otro
+clic lo deshace) y la × la borra. Primero va lo vencido y lo de hoy, luego lo
+de prioridad alta y luego lo demás por fecha. Las que tienen fecha salen
+también en el calendario, y las de un proyecto, en su ficha.
 
 Cuando le preguntas qué tienes hoy, LIV te dice las citas y también lo
 que vence o ya ha vencido.
 
-Lo que no hace: no avisa sola de una tarea que vence (para eso, «avísame
-el viernes a las 9»), y no las pasa a Outlook ni a otra aplicación de
-tareas. Las hechas se guardan un tiempo (las últimas 80) y luego se van.
+Lo que no hace: no avisa de una tarea que vence si no tiene hora ni
+recordatorio, y no las pasa a Outlook ni a otra aplicación de tareas. Las
+hechas se guardan un tiempo (las últimas 80) y luego se van.
 
 LOS CONTACTOS
 -------------
@@ -621,10 +643,13 @@ El acta la escribe Claude: hace falta su clave. Cuesta unos céntimos, y la
 ficha dice cuánto. Sin clave se queda pasada a texto.
 
 Lo que conviene saber:
-- UNA VIDEOLLAMADA: el micrófono solo te oye a ti. Marca «Videollamada» y,
-  cuando la ventana pregunte qué compartir, elige la pantalla entera y marca
-  «Compartir también el audio del sistema». Está en pruebas: haz una de un
-  minuto antes de fiarte.
+- LA PANTALLA NO SE GRABA NUNCA, solo el sonido.
+- UNA VIDEOLLAMADA: el micrófono solo te oye a ti. Elige «Videollamada» en
+  vez de «En persona». Al grabar, el navegador pregunta qué compartir: elige
+  «Pantalla completa» y marca «Compartir también el audio del sistema». Lo
+  pide así para dejar oír a los demás; la imagen ni se mira ni se guarda.
+  Está en pruebas: haz una de un minuto antes de fiarte. Los pasos salen en
+  el propio panel.
 - Se guarda según se graba: si algo se corta, lo de hasta ahí no se pierde.
   No cierres la ventana mientras graba (te pregunta antes).
 - El texto lo escribe una máquina que oye. Se equivoca con nombres, cifras y
@@ -735,6 +760,9 @@ contestarte: una captura de pantalla cuando le pides que mire, o un archivo
 cuando le pides que lo lea (su texto) o que lo mire (la imagen, o las
 páginas del PDF tal cual). Cuando pasa, en la pantalla sale marcado con una
 flecha. Si no quieres que algo salga, no se lo pidas con eso delante.
+Un correo que escribes tú en el panel va a tu servidor de correo y a nadie
+más. Si pulsas «Ver imágenes» en uno que te mandan, tu PC las pide al sitio
+donde están, y ese sitio ve que las has pedido.
 Tu agenda está en tu PC. A Claude van las citas que mira para contestarte,
 marcadas con la flecha; por correo sale solo la cita que apruebas enviar.
 Tus tareas, igual: están en tu PC y a Claude van cuando LIV las mira.

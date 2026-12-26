@@ -225,8 +225,8 @@ function pinta(d){
 
 /* ---------- las tareas ----------
    Lo que tiene por hacer. Cada una se marca hecha con un clic en su casilla (y se deshace
-   con otro), se borra con su boton y se anade escribiendola arriba: nada de eso pasa por
-   Claude. Lo que dice una tarea se pinta como texto. */
+   con otro), se borra con su boton y, con un clic en lo que dice, se abre en la ficha de
+   arriba (tareas.js) para cambiarla: nada de eso pasa por Claude. Se pinta como texto. */
 function tarea(t){
   const vencida = !t.hecha && typeof t.dias === 'number' && t.dias < 0;
   const li = crea('li', 'tarea' + (t.hecha ? ' hecha' : '') + (vencida ? ' vencida' : ''));
@@ -238,16 +238,29 @@ function tarea(t){
   quita.textContent = '×';
   quita.onclick = () => manos.tarea({n:t.n, quita:true});
   li.title = t.dicho || t.texto;
-  li.append(marca, crea('span', 'que', t.texto), quita);
-  // Debajo, de que proyecto es y para cuando: el plazo lo dice el servidor («hoy», «mar 29»).
+  const que = crea('span', 'que', t.texto);
+  if(!t.hecha){
+    que.tabIndex = 0;
+    que.title = 'Clic: cambiarla';
+    que.setAttribute('role', 'button');
+    que.onclick = () => manos.editaTarea(t);
+    que.onkeydown = e => { if(e.key === 'Enter') que.onclick(); };
+  }
+  li.append(marca, que, quita);
+  // Debajo, lo que hay que saber de ella: su prioridad, para cuando es (lo dice el servidor: «hoy 10:00»,
+  // «mar 29»), cuando la recuerda LIV, cada cuanto se repite y de que proyecto es.
   const datos = crea('span', 'datos');
-  if(t.proyecto) datos.append(crea('i', 'proy', t.proyecto));
+  if(t.prioridad && !t.hecha) datos.append(crea('b', 'nivel ' + (t.prioridad === 'alta' ? 'alta' : 'baja'), t.prioridad === 'alta' ? 'Alta' : 'Baja'));
   if(t.plazo && !t.hecha) datos.append(crea('em', '', t.plazo));
+  if(t.salta) datos.append(crea('span', 'salta', 'aviso ' + t.salta));
+  if(t.cada) datos.append(crea('span', 'salta', t.cada));
+  if(t.proyecto) datos.append(crea('i', 'proy', t.proyecto));
   if(datos.children.length) li.append(datos);
   return li;
 }
 function tareas(v){
   v = v || {pendientes:[], hechas:[], total:0, vencidas:0, hoy:0, hechas_hoy:0};
+  LivTareas.obras(v.obras);
   if(!cambia('tareas', v)) return;
   $('nTareas').textContent = [v.total ? v.total + (v.total === 1 ? ' pendiente' : ' pendientes') : '',
                               v.vencidas ? v.vencidas + (v.vencidas === 1 ? ' vencida' : ' vencidas') : '',
@@ -259,13 +272,6 @@ function tareas(v){
                  ...v.hechas.map(tarea)];
   $('tareas').replaceChildren(...(filas.length ? filas
     : [vacio('Nada pendiente. Escríbela arriba, o dime «apúntame llamar al proveedor para el viernes».')]));
-}
-function tarea_nueva(e){
-  e.preventDefault();
-  const campo = $('tareaTexto'), texto = campo.value.trim();
-  if(!texto) return;
-  campo.value = '';
-  manos.tarea({pon:texto});
 }
 
 /* ---------- lo que hace sola ----------
@@ -567,7 +573,7 @@ function arranca(m){
   if(manos) return;
   manos = m;
   prepara_sistema();
-  $('tareaNueva').onsubmit = tarea_nueva;
+  LivTareas.arranca({apunta:m.apunta});
   for(let i = 0; i < BARRAS; i++){ const b = crea('i'); barras.push(b); $('onda').append(b); }
   for(const b of $('sonido').children) if(b.dataset && b.dataset.accion) b.onclick = () => manos.tecla(b.dataset.accion);
   reloj(); setInterval(reloj, 10000);

@@ -21,7 +21,8 @@ class El{
     this.attrs={};this.dataset={};this.tabIndex=-1;this.value='';this.type='';this.open=false;this.enfocado=0;
     this.oye={};
     const clases=new Set();
-    this.classList={toggle:(c,si)=>{si?clases.add(c):clases.delete(c)},contains:c=>clases.has(c)};
+    this.classList={toggle:(c,si)=>{si?clases.add(c):clases.delete(c)},add:c=>clases.add(c),contains:c=>clases.has(c)};
+    this.style={};this.parentNode={hidden:false};
   }
   append(...k){this.children.push(...k.map(x=>typeof x==='string'?Object.assign(new El('#text'),{_texto:x}):x))}
   replaceChildren(...k){this.children=[...k]}
@@ -43,6 +44,7 @@ class El{
 function abre(contesta=()=>null,guarda=()=>null,piezas={}){
   const ids=Object.fromEntries([...html.matchAll(/\bid="([^"]+)"/g)].map(([,id])=>[id,new El()]));
   for(const [,id] of html.matchAll(/<[^>]*\bid="([^"]+)"[^>]*\bhidden\b[^>]*>/g))ids[id].hidden=true;
+  for(const [,sitio] of html.matchAll(/data-sitio="([^"]+)"/g)){const b=new El('button');b.dataset.sitio=sitio;ids.correoSitios.append(b)}
   // Los botones que la página trae escritos: los que cambian de escena y las frases a un clic.
   const temas=html.slice(html.indexOf('id="temas"')), enTemas=[], deEscena=[], deFrase=[];
   for(const [etiqueta,nombre] of html.matchAll(/<button[^>]*\bdata-escena="([^"]+)"[^>]*>/g)){
@@ -61,6 +63,10 @@ function abre(contesta=()=>null,guarda=()=>null,piezas={}){
     // Una imagen del correo llega como una dirección de la propia ventana (blob:), nunca de fuera.
     imagen:async dato=>{hecho.push(['imagen',plano(dato)]);const r=piezas.imagen?await piezas.imagen(plano(dato)):'blob:foto-'+dato.k;if(r instanceof Error)throw r;return r},
     suelta:url=>hecho.push(['suelta',url]),
+    remota:async dato=>{hecho.push(['remota',plano(dato)]);const r=piezas.remota?await piezas.remota(plano(dato)):'blob:web-'+dato.k;if(r instanceof Error)throw r;return r},
+    enlace:async dato=>{hecho.push(['enlace',plano(dato)]);const r=piezas.enlace?await piezas.enlace(plano(dato)):{abierto:'x'};if(r instanceof Error)throw r;return r},
+    envia:async dato=>{hecho.push(['envia',plano(dato)]);const r=piezas.envia?await piezas.envia(plano(dato)):{dice:'Enviado a luis@acme.test.'};if(r instanceof Error)throw r;return r},
+    editaTarea:t=>hecho.push(['edita',t.n]),
     adjunto:async dato=>{
       hecho.push(['adjunto',plano(dato)]);
       const r=piezas.adjunto?await piezas.adjunto(plano(dato)):{nombre:'planos.pdf',ruta:DONDE+'\\planos.pdf',carpeta:DONDE,peso:'1,2 MB',estaba:false,abierto:!!dato.abre};
@@ -71,7 +77,7 @@ function abre(contesta=()=>null,guarda=()=>null,piezas={}){
     carpetas:async ruta=>{hecho.push(['carpetas',ruta]);const r=piezas.carpetas?await piezas.carpetas(ruta):null;if(r instanceof Error)throw r;return r},
     proyectoAbre:async(n,rel)=>{hecho.push(rel===undefined?['abre',n]:['abre',n,rel]);const r=piezas.abre?await piezas.abre(n,rel):{dice:'Abierto.'};if(r instanceof Error)throw r;return r}};
   const caja={
-    document:{getElementById:id=>ids[id],createElement:tag=>new El(tag),body,
+    document:{getElementById:id=>ids[id],createElement:tag=>new El(tag),createTextNode:t=>Object.assign(new El('#text'),{_texto:t}),body,
       // Como en la página de verdad, <body> también lleva data-escena: solo los botones cambian de escena.
       querySelectorAll:que=>que==='#temas [data-escena]'?enTemas:que==='button[data-escena]'?deEscena:que==='[data-escena]'?[body,...deEscena]
                             :que==='[data-di]'?deFrase:[],
@@ -80,7 +86,7 @@ function abre(contesta=()=>null,guarda=()=>null,piezas={}){
     setTimeout:(fn,ms)=>relojes.push({fn,ms}),clearTimeout:n=>{if(relojes[n-1])relojes[n-1].fn=null},
   };
   vm.createContext(caja);
-  vm.runInContext(ui('reuniones.js')+'\n'+ui('conexiones.js')+'\n'+ui('escenas.js')+'\nthis.E=LivEscenas;this.R=LivReuniones;',caja);
+  vm.runInContext(ui('reuniones.js')+'\n'+ui('conexiones.js')+'\n'+ui('carta.js')+'\n'+ui('escenas.js')+'\nthis.E=LivEscenas;this.R=LivReuniones;',caja);
   const E=caja.E;
   E.arranca(manos);
   const espera=()=>new Promise(r=>setImmediate(r));
@@ -281,14 +287,14 @@ test('Un clic en un correo lo pide por su número y su carpeta, y se lee ahí co
   assert.equal(guardado.className,'guardado');
   assert.equal(guardado.hidden,true,'aún no se ha guardado nada');
   assert.equal(texto.textContent,'Hola Ana:\n\n¿El jueves a las 10?');
-  assert.deepEqual(hacer.children.map(b=>b.textContent),['Léemelo','Resúmelo','Responder']);
-  hacer.children[0].onclick();
-  assert.deepEqual(v.hecho.at(-1),['di','Léeme el correo n.º 2 de «Bandeja de entrada»']);
-  hacer.children[1].onclick();
-  assert.deepEqual(v.hecho.at(-1),['di','Resúmeme el correo n.º 2 de «Bandeja de entrada»']);
-  // Responder no manda nada: deja la frase empezada para que digas qué contestar.
+  assert.deepEqual(hacer.children.map(b=>b.textContent),['Responder','Que lo escriba LIV','Léemelo','Resúmelo']);
   hacer.children[2].onclick();
-  assert.deepEqual(v.hecho.at(-1),['escribe','Responde a el correo n.º 2 de «Bandeja de entrada» diciendo que ']);
+  assert.deepEqual(v.hecho.at(-1),['di','Léeme el correo n.º 2 de «Bandeja de entrada»']);
+  hacer.children[3].onclick();
+  assert.deepEqual(v.hecho.at(-1),['di','Resúmeme el correo n.º 2 de «Bandeja de entrada»']);
+  // Pedírselo a LIV no manda nada: deja la frase empezada para que digas qué contestar.
+  hacer.children[1].onclick();
+  assert.deepEqual(v.hecho.at(-1),['escribe','Responde al correo n.º 2 de «Bandeja de entrada» diciendo que ']);
 });
 
 // ───── Los adjuntos y las imágenes de un correo ─────
@@ -510,7 +516,7 @@ test('Si el buzón no contesta se dice por qué, y «Actualizar» lo vuelve a pe
   assert.equal(v.ids.correoDice.classList.contains('cae'),true);
   falla=false;
   v.ids.correoRefresca.onclick();await v.espera();
-  assert.deepEqual(v.pedido.at(-1),{cual:'correo',refresca:true});
+  assert.deepEqual(v.pedido.at(-1),{cual:'correo',refresca:true,sitio:'entrada'});
   assert.equal(v.ids.correoDice.textContent,'No hay correos en esta carpeta.');
   assert.equal(v.ids.correoDice.classList.contains('cae'),false);
 });
@@ -907,14 +913,14 @@ test('En el correo abierto, a quien escribe se le guarda con un clic; y si ya es
                ()=>{remitente={...remitente,n:5};return GENTE([ANA,JUAN,LUIS],{ultimo:5})});
   v.E.pon('correo');await v.espera();
   let hacer=v.ids.abierto.children.at(-1);
-  assert.deepEqual(hacer.children.map(b=>b.textContent),['Léemelo','Resúmelo','Responder','Guardar contacto']);
-  assert.equal(hacer.children[3].title,'Guardar a Juan Pérez (juan@acme.test) en tus contactos');
-  hacer.children[3].onclick();await v.espera();await v.espera();
+  assert.deepEqual(hacer.children.map(b=>b.textContent),['Responder','Que lo escriba LIV','Léemelo','Resúmelo','Guardar contacto']);
+  assert.equal(hacer.children[4].title,'Guardar a Juan Pérez (juan@acme.test) en tus contactos');
+  hacer.children[4].onclick();await v.espera();await v.espera();
   assert.deepEqual(v.hecho,[['contacto',{pon:{nombre:'Juan Pérez',correo:'juan@acme.test'}}]]);
   assert.deepEqual(v.pedido.at(-1),{cual:'correo'},'el buzón se vuelve a pintar: ya es un contacto');
   hacer=v.ids.abierto.children.at(-1);
-  assert.deepEqual(hacer.children.map(b=>b.textContent),['Léemelo','Resúmelo','Responder','Ver su ficha']);
-  hacer.children[3].onclick();await v.espera();
+  assert.deepEqual(hacer.children.map(b=>b.textContent),['Responder','Que lo escriba LIV','Léemelo','Resúmelo','Ver su ficha']);
+  hacer.children[4].onclick();await v.espera();
   assert.equal(v.E.cual(),'contactos');
   assert.equal(v.ids.personaNombre.textContent,'Juan Pérez');
 });
@@ -923,7 +929,7 @@ test('Si guardar a quien escribe falla, se dice en el panel del correo',async()=
   const v=abre(()=>({cuenta:CUENTA,lista:LISTA([CORREO(2,'Juan Pérez','Reunión de obra')]),abierto:ABIERTO(),
                      remitente:{nombre:'Juan Pérez',correo:'juan@acme.test',n:null}}),()=>new Error('Ya hay un contacto que se llama así. [CONTACTO_YA]'));
   v.E.pon('correo');await v.espera();
-  v.ids.abierto.children.at(-1).children[3].onclick();await v.espera();
+  v.ids.abierto.children.at(-1).children[4].onclick();await v.espera();
   assert.deepEqual([v.ids.correoDice.textContent,v.ids.correoDice.hidden],['Ya hay un contacto que se llama así.',false]);
 });
 
@@ -1520,4 +1526,92 @@ test('Una lista de proyectos que no llega, o que llega rara, deja el panel como 
   assert.equal(x.pedido.length,2);
   guardados.shift()(OBRAS([NAVE,HOSPITAL],con));await x.espera();await x.espera();
   assert.equal(x.pedido.length,3,'se cruzaron: se pide otra vez, ya con todo hecho');
+});
+
+// ───── Las carpetas, y escribir un correo ─────
+const PLANOS={n:2,de:'Luis Ortega <luis@acme.test>',responde:{a:'Luis Ortega <luis@acme.test>',todos:'marta@andes.test',asunto:'Re: Planos'}};
+test('Recibidos, Enviados y Borradores se eligen con un clic, y la que se ve queda marcada',async()=>{
+  const v=abre(d=>({cuenta:CUENTA,abierto:null,lista:d.sitio==='enviados'
+    ?LISTA([CORREO(5,'Luis Ortega','Presupuesto')],{carpeta:'Enviados',sitio:'enviados',suyos:true,entrada:false}):LISTA([CORREO(2,'Juan Pérez','Hola')],{sitio:'entrada'})}));
+  v.E.pon('correo');await v.espera();
+  const [recibidos,enviados]=v.ids.correoSitios.children;
+  assert.deepEqual([v.ids.correoSitios.hidden,v.ids.correoEscribe.hidden,recibidos.attrs['aria-pressed']],[false,false,'true']);
+  enviados.onclick();await v.espera();
+  assert.deepEqual(v.pedido.at(-1),{cual:'correo',sitio:'enviados'});
+  assert.deepEqual([recibidos.attrs['aria-pressed'],enviados.attrs['aria-pressed'],v.ids.correoCarpeta.textContent],['false','true','Enviados']);
+  assert.match(v.ids.correos.textContent,/Para Luis OrtegaPresupuesto/,'en lo enviado importa a quién fue');
+  v.ids.correoRefresca.onclick();
+  assert.deepEqual(v.pedido.at(-1),{cual:'correo',refresca:true,sitio:'enviados'},'actualizar no saca de la carpeta');
+});
+
+test('Si hay más correos se piden de veinticinco en veinticinco; en una búsqueda, no',async()=>{
+  let busca=false;
+  const v=abre(()=>({cuenta:CUENTA,abierto:null,lista:LISTA([CORREO(2,'Juan','Hola'),CORREO(1,'Ana','Adiós')],{sitio:'entrada',hay_mas:true,busca})}));
+  v.E.pon('correo');await v.espera();
+  const fila=v.ids.correos.children.at(-1);
+  assert.equal(fila.textContent,'Ver más correos');
+  fila.children[0].onclick();
+  assert.deepEqual(v.pedido.at(-1),{cual:'correo',sitio:'entrada',cuantos:27});
+  busca=true;v.ids.correoRefresca.onclick();await v.espera();
+  assert.equal(v.ids.correos.children.length,2);
+});
+
+test('Responder abre la hoja con a quién y el asunto puestos; al enviar se dice y no pasa por LIV',async()=>{
+  const v=abre(d=>({cuenta:CUENTA,lista:LISTA([CORREO(2,'Luis Ortega','Planos')],{sitio:'entrada'}),abierto:d.abre?ABIERTO(PLANOS):null}));
+  v.E.pon('correo');await v.espera();
+  v.ids.correos.children[0].onclick();await v.espera();
+  const boton=t=>v.ids.abierto.children.at(-1).children.find(b=>b.textContent===t);
+  boton('Responder a todos').onclick();
+  assert.deepEqual([v.ids.redacta.hidden,v.ids.abierto.hidden,v.ids.rTitulo.textContent],[false,true,'Responder']);
+  assert.deepEqual([v.ids.rPara.value,v.ids.rCc.value,v.ids.rAsunto.value],['Luis Ortega <luis@acme.test>','marta@andes.test','Re: Planos']);
+  v.ids.rTexto.value='Recibido.';
+  v.ids.redacta.onsubmit({preventDefault(){}});await v.espera();await v.espera();
+  assert.deepEqual(v.hecho.at(-1),['envia',{para:'Luis Ortega <luis@acme.test>',cc:'marta@andes.test',asunto:'Re: Planos',texto:'Recibido.',
+    responde_a:2,carpeta:'Bandeja de entrada',cita:true}]);
+  assert.deepEqual([v.ids.redacta.hidden,v.ids.abierto.hidden],[true,false]);
+  assert.match(v.ids.abierto.children[0].textContent,/^Enviado a luis@acme\.test/);
+  assert.ok(!v.hecho.some(h=>h[0]==='di'||h[0]==='escribe'));
+});
+
+test('Lo que se está escribiendo no se pierde al mirar otro correo, ni lo pisa empezar otro',async()=>{
+  const v=abre(d=>({cuenta:CUENTA,lista:LISTA([CORREO(2,'Luis Ortega','Planos')],{sitio:'entrada'}),abierto:d.abre?ABIERTO(PLANOS):null}));
+  v.E.pon('correo');await v.espera();
+  v.ids.correoEscribe.onclick();
+  v.ids.rPara.value='ana@acme.test';v.ids.rTexto.value='A medias';
+  v.ids.correos.children[0].onclick();await v.espera();
+  assert.deepEqual([v.ids.redacta.hidden,v.ids.correoEscribe.textContent],[true,'Seguir escribiendo']);
+  v.ids.abierto.children.at(-1).children[0].onclick();                 // «Responder», con otro a medias
+  assert.deepEqual([v.ids.redacta.hidden,v.ids.rTexto.value,v.ids.rPara.value],[false,'A medias','ana@acme.test']);
+  assert.match(v.ids.rDice.textContent,/a medias/);
+});
+
+test('Un correo con formato se pinta con sus piezas; las imágenes de internet esperan a que se pidan',async()=>{
+  const rico=[['p',['Hola ',['b',['Ana']]]],['img',[],{k:0,dice:''}],['img',[],{r:0,dice:'Campaña'}],['a',['pincha'],{k:0,va:'https://acme.test/x'}]];
+  const v=abre(d=>({cuenta:CUENTA,lista:LISTA([CORREO(2,'Luis','Planos')],{sitio:'entrada'}),
+    abierto:d.abre?ABIERTO({...PLANOS,rico,remotas:1,adjuntos:[],imagenes:[{k:0,nombre:'logo.png',ancho:200,alto:80,peso:'2 KB',adjunto:0,dentro:true}]}):null}));
+  v.E.pon('correo');await v.espera();
+  v.ids.correos.children[0].onclick();for(let i=0;i<4;i++)await v.espera();
+  const parte=c=>v.ids.abierto.children.find(k=>k.className.split(' ')[0]===c);
+  assert.equal(parte('fotos'),undefined,'la que va en el texto no se repite arriba');
+  const [p,logo,campana,enlace]=parte('mensaje').children;
+  assert.deepEqual([p.textContent,p.children[1].tag,logo.src,campana.src],['Hola Ana','b','blob:foto-0',undefined]);
+  assert.ok(!v.hecho.some(h=>h[0]==='remota'),'pedirla avisa a quien lo mandó');
+  enlace.onclick();
+  assert.deepEqual(v.hecho.at(-1),['enlace',{n:2,carpeta:'Bandeja de entrada',k:0}]);
+  assert.equal(enlace.attrs.href,undefined);
+  parte('remotas').children[1].onclick();for(let i=0;i<4;i++)await v.espera();
+  assert.deepEqual(v.hecho.filter(h=>h[0]==='remota'),[['remota',{n:2,carpeta:'Bandeja de entrada',k:0}]]);
+  assert.deepEqual([parte('remotas'),parte('mensaje').children[2].src],[undefined,'blob:web-0']);
+  parte('mas').onclick();
+  assert.deepEqual([parte('mensaje'),parte('carta-texto').textContent],[undefined,'Hola Ana:\n\n¿El jueves a las 10?']);
+});
+
+test('Un borrador se sigue escribiendo en la hoja, y se avisa de que el de antes sigue ahí',async()=>{
+  const v=abre(d=>({cuenta:CUENTA,lista:LISTA([CORREO(4,'Marta','Visita')],{carpeta:'Borradores',sitio:'borradores',suyos:true}),
+    abierto:d.abre?ABIERTO({n:4,carpeta:'Borradores',asunto:'Visita',texto:'El jueves',responde:{a:'marta@andes.test',todos:'',asunto:'Re: Visita'},adjuntos:[]}):null}));
+  v.E.pon('correo');await v.espera();
+  v.ids.correos.children[0].onclick();await v.espera();
+  v.ids.abierto.children.at(-1).children[0].onclick();
+  assert.deepEqual([v.ids.rPara.value,v.ids.rAsunto.value,v.ids.rTexto.value,v.ids.rTitulo.textContent],['marta@andes.test','Visita','El jueves','Correo nuevo']);
+  assert.match(v.ids.rDice.textContent,/sigue en tu carpeta de Borradores/);
 });

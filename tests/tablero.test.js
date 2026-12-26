@@ -25,6 +25,7 @@ class El{
   append(...k){this.children.push(...k)}
   replaceChildren(...k){this.children=[...k]}
   setAttribute(k,v){this.attrs[k]=String(v)}
+  focus(){this.enfocado=(this.enfocado||0)+1}
   get textContent(){return this._texto+this.children.map(k=>k.textContent).join('')}
   set textContent(v){this._texto=String(v);this.children=[]}
 }
@@ -34,6 +35,7 @@ function abre(){
   for(const [,id] of html.matchAll(/<[^>]*\bid="([^"]+)"[^>]*\bhidden\b[^>]*>/g))ids[id].hidden=true;
   // Los botones que la página trae ya escritos: las teclas de sonido.
   for(const [,accion] of html.matchAll(/data-accion="([^"]+)"/g)){const b=new El('button');b.dataset.accion=accion;ids.sonido.append(b)}
+  for(const [,nivel] of html.matchAll(/data-nivel="([^"]*)"/g)){const b=new El('button');b.dataset.nivel=nivel;ids.tareaNivel.append(b)}
   const hecho=[];
   const manos={abre:(...a)=>hecho.push(['abre',...a]),tecla:a=>hecho.push(['tecla',a]),
                ventanas:v=>hecho.push(['ventanas',v]),di:f=>hecho.push(['di',f]),
@@ -42,7 +44,8 @@ function abre(){
                tiempoPon:s=>hecho.push(['pon',JSON.parse(JSON.stringify(s))]),tiempoQuita:()=>hecho.push(['quita']),
                encargoPara:n=>hecho.push(['para',n]),encargoVer:e=>hecho.push(['ver',e]),
                rutinaQuita:n=>hecho.push(['quita-rutina',n]),cita:n=>hecho.push(['cita',n]),
-               tarea:d=>hecho.push(['tarea',JSON.parse(JSON.stringify(d))])};
+               tarea:d=>hecho.push(['tarea',JSON.parse(JSON.stringify(d))]),editaTarea:t=>hecho.push(['edita',t.n]),
+               apunta:async d=>{hecho.push(['apunta',JSON.parse(JSON.stringify(d))])}};
   let reloj=1000;
   const caja={
     document:{getElementById:id=>ids[id],createElement:tag=>new El(tag),createElementNS:(_,tag)=>new El(tag),hidden:false},
@@ -51,7 +54,7 @@ function abre(){
     LivCara:{nivel:()=>0},
   };
   vm.createContext(caja);
-  vm.runInContext(ui('tablero.js')+'\nthis.T=LivTablero;',caja);
+  vm.runInContext(ui('tareas.js')+'\n'+ui('tablero.js')+'\nthis.T=LivTablero;this.F=LivTareas;',caja);
   const T=caja.T;
   T.arranca(manos);
   const textos=id=>ids[id].children.map(k=>k.textContent);
@@ -612,9 +615,9 @@ test('Sin tareas la tarjeta dice cómo apuntar una; con ellas, cuántas quedan y
   assert.equal(v.ids.nTareas.textContent,'3 pendientes · 1 vencida');
   const [acta,revisar,ordenar]=v.ids.tareas.children;
   assert.equal(acta.className,'tarea vencida');
-  // La casilla, lo que dice, el botón de borrar y, debajo, el proyecto y el plazo.
+  // La casilla, lo que dice, el botón de borrar y, debajo, el plazo y el proyecto.
   assert.deepEqual(acta.children.map(k=>[k.tag,k.className]),[['button','marca'],['span','que'],['button','quita'],['span','datos']]);
-  assert.deepEqual(acta.children[3].children.map(k=>[k.tag,k.className,k.textContent]),[['i','proy','Nave Hidrotec'],['em','','hace 2 días']]);
+  assert.deepEqual(acta.children[3].children.map(k=>[k.tag,k.className,k.textContent]),[['em','','hace 2 días'],['i','proy','Nave Hidrotec']]);
   assert.equal(acta.title,'n.º 3: Mandar el acta');
   assert.equal(revisar.className,'tarea');
   assert.deepEqual(revisar.children[3].children.map(k=>k.textContent),['hoy']);
@@ -654,18 +657,15 @@ test('Si no caben todas se dice cuántas faltan; y con todo hecho, también se d
   assert.deepEqual(v.ids.tareas.children.map(k=>k.className),['tarea hecha']);
 });
 
-test('Escribir una tarea y dar a Intro la añade, limpia el campo, y vacía no hace nada',()=>{
+test('Un clic en una tarea la abre en su ficha, y la fila dice prioridad, hora, aviso y cada cuánto vuelve',()=>{
   const v=abre();
-  let parado=0;
-  const envia=()=>v.ids.tareaNueva.onsubmit({preventDefault(){parado++}});
-  v.ids.tareaTexto.value='   ';
-  envia();
-  assert.deepEqual(v.hecho,[]);
-  v.ids.tareaTexto.value='  Llamar al proveedor  ';
-  envia();
-  assert.deepEqual(v.hecho,[['tarea',{pon:'Llamar al proveedor'}]]);
-  assert.equal(v.ids.tareaTexto.value,'');
-  assert.equal(parado,2,'la página no se recarga');
+  v.T.pinta({...VIVO(),tareas:TAREAS([TAREA(4,'Pedir presupuesto',{prioridad:'alta',para:'2026-12-28',dias:1,plazo:'mañana 10:00',hora:'10:00',salta:'09:30',cada:'cada semana'}),
+                                      TAREA(5,'Ordenar',{prioridad:'baja'})])});
+  const [alta,baja]=v.ids.tareas.children;
+  for(const dicho of ['Alta','mañana 10:00','09:30','cada semana'])assert.ok(alta.children[3].textContent.includes(dicho),dicho);
+  assert.equal(baja.children[3].textContent,'Baja');
+  alta.children[1].onclick();
+  assert.deepEqual(v.hecho.at(-1),['edita',4]);
 });
 
 test('La tarjeta de tareas no se repinta si nada cambia, y lo que dice una tarea entra como texto',()=>{

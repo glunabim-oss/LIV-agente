@@ -37,6 +37,8 @@
   --rotulo:#3b5886;            /* los rotulos de las tarjetas */
   --aviso:#a86200;
   --aviso-hondo:#8f5300;       /* el aviso en letra pequena sobre una fila elegida o con el raton encima */
+  --alta:#b3261e;              /* lo urgente: solo la prioridad alta de una tarea */
+  --alta-suave:#fdeceb;
   --bien:#12805c;
   --sombra:0 10px 28px rgba(0,60,140,.07),0 1px 2px rgba(0,60,140,.05);
   --sombra-hoja:0 18px 40px rgba(0,60,140,.10);
@@ -595,14 +597,50 @@ body[data-escena="charla"] .pides::before{
 .citas li:not(.vacio):hover .que,.citas li:focus-visible .que{color:var(--texto)}
 /* las tareas: una casilla que se marca, lo que dice, de que proyecto es y para cuando */
 .tareas{display:flex;flex-direction:column}
-.tareas .busca{margin:0 0 12px}
+/* La ficha: que hay que hacer y, a la vista, su dia, su hora, cuando recordarla y su prioridad. */
+.tarea-forma{flex:none;padding-bottom:14px;margin-bottom:8px;border-bottom:1px solid var(--borde)}
+.tarea-datos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.tarea-datos .tarea-datos{margin-top:0}
+.tarea-datos .entera{grid-column:1/-1}
+.tarea-datos label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600;color:var(--apagado)}
+.tarea-forma>input,.tarea-datos input,.tarea-datos select,.tarea-datos textarea{
+  width:100%;min-width:0;padding:8px 10px;background:var(--hueco);border:1px solid var(--borde);border-radius:10px;
+  color:var(--texto);font-family:inherit;font-size:13.5px;font-weight:400;outline:none;resize:vertical;
+}
+.tarea-forma>input{font-size:14.5px;padding:10px 12px}
+.tarea-forma>input:focus,.tarea-datos input:focus,.tarea-datos select:focus,.tarea-datos textarea:focus{border-color:var(--acento);background:var(--tarjeta)}
+.tarea-otro{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:-4px}
+.tarea-nivel{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--apagado)}
+.tarea-nivel span{margin-right:auto}
+.tarea-nivel button{
+  padding:6px 12px;border:1px solid var(--borde);border-radius:999px;background:var(--tarjeta);color:var(--suave);
+  font-size:12.5px;font-weight:600;cursor:pointer;
+}
+.tarea-nivel button:hover{border-color:var(--acento-claro)}
+.tarea-nivel button[aria-pressed="true"]{background:var(--alza);border-color:var(--acento);color:var(--enlace)}
+.tarea-nivel button[data-nivel="alta"][aria-pressed="true"]{background:var(--alta-suave);border-color:var(--alta);color:var(--alta)}
+.tarea-mas{justify-self:start;padding:2px 0;border:0;background:transparent;color:var(--enlace);font-size:12.5px;font-weight:600;cursor:pointer}
+.tarea-mas:hover{text-decoration:underline}
+.tarea-forma .hacer{padding-top:12px;gap:8px}
+.tarea-forma .hacer button{padding:9px 16px;font-size:13.5px}
+.tarea-forma .hacer .lleno{flex:1 1 auto}
+.tarea-forma .hacer .borra{margin-left:auto;border-color:transparent;color:var(--apagado)}
+.tarea-forma .hacer .borra:hover{border-color:var(--aviso);color:var(--aviso)}
+.tarea-forma>.callado{margin:10px 0 0}
+.panel li .nivel{font-size:11.5px}
+.nivel{flex:none;padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:700;line-height:1.5}
+.nivel.alta{background:var(--alta-suave);color:var(--alta)}
+.nivel.baja{background:var(--hueco);color:var(--tenue);font-weight:600}
+.salta{white-space:nowrap;font-size:12px;color:var(--tenue)}
 .tareas ul{flex:1;min-height:0;overflow-y:auto;padding-right:2px;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
 li.tarea,.citas li.tarea{align-items:center;cursor:default}
 .panel li.tarea{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:3px 10px;align-items:start}
 .panel li.tarea span.que{
   white-space:normal;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
 }
-.panel li.tarea .datos{grid-column:2;display:flex;align-items:center;gap:8px;min-width:0}
+.panel li.tarea .datos{grid-column:2;display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;min-width:0}
+li.tarea .que[role="button"]{cursor:pointer}
+li.tarea .que[role="button"]:hover,li.tarea .que[role="button"]:focus-visible{color:var(--enlace);outline:none}
 .panel li.tarea .datos em{margin:0}
 .panel li.tarea .datos .proy{max-width:72%}
 /* Solo la casilla: el logo de arriba tambien es .marca, y le salia este cuadro detras. */
@@ -623,6 +661,8 @@ li.tarea .proy{
   background:var(--hueco);font-size:11.5px;font-style:normal;font-weight:600;color:var(--rotulo);
 }
 .dia .c.vence{position:relative;padding-left:18px;background:transparent;color:var(--suave);box-shadow:inset 0 0 0 1px var(--borde-vivo)}
+.dia .c.vence.alta{color:var(--alta);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--alta) 45%,transparent)}
+.dia .c.vence.alta::before{border-color:var(--alta)}
 .dia .c.vence::before{
   content:"";position:absolute;left:6px;top:50%;width:6px;height:6px;margin-top:-4px;border:1.4px solid #7f9cc2;border-radius:2px;
 }
@@ -729,6 +769,84 @@ body.soltar .bandeja .lleva, body.soltar .permiso .lleva{outline:2px dashed var(
 .llave .firma img{flex:none;max-width:100%;height:auto;border:1px solid var(--borde);border-radius:8px;background:#fff}
 .llave .anchos{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:8px}
 .llave .anchos button.anchoactivo{border-color:var(--acento);color:var(--texto);font-weight:600}
+/* Escribir, y las carpetas de siempre. */
+.escribe-uno{
+  flex:none;min-height:44px;margin-bottom:12px;border:0;border-radius:12px;background:var(--degradado);cursor:pointer;
+  font-size:15px;font-weight:700;color:var(--sobre-acento);transition:filter .2s;
+}
+.escribe-uno:hover{filter:brightness(1.08)}
+.buzones{flex:none;display:flex;gap:4px;margin-bottom:14px;padding:4px;border-radius:12px;background:var(--hueco)}
+.buzones button{
+  flex:1;min-width:0;min-height:34px;padding:0 6px;border:0;border-radius:9px;background:transparent;cursor:pointer;
+  font-size:13.5px;font-weight:600;color:var(--suave);transition:color .2s;
+}
+.buzones button:hover{color:var(--texto)}
+.buzones button[aria-pressed="true"]{background:var(--tarjeta);color:var(--enlace);box-shadow:0 1px 3px rgba(12,40,84,.14)}
+.bandeja .lleva.en-hoja{display:none}
+.salio{flex:none;padding:10px 14px;border-radius:12px;background:#e3f0fd;color:var(--texto)}
+.redacta{display:flex;flex-direction:column;gap:0;min-height:0;padding:20px 24px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
+.redacta-cabeza{flex:none;display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}
+.redacta-cabeza h4{font-size:21px;font-weight:700;letter-spacing:-.01em;color:var(--texto)}
+.redacta-cabeza .mas{font-size:14px;color:var(--enlace)}
+.redacta-fila{flex:none;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--borde)}
+.redacta-fila span{flex:none;width:54px;font-size:13.5px;color:var(--apagado)}
+.redacta-fila input{flex:1;min-width:0;padding:12px 0;border:0;background:transparent;font-size:15px;color:var(--texto);outline:0}
+.redacta-fila:focus-within{border-bottom-color:var(--acento)}
+.redacta-fila .mas{flex:none;font-size:13.5px;color:var(--enlace)}
+.redacta-gente{flex:none;display:flex;flex-wrap:wrap;gap:6px;padding:8px 0 8px 66px;border-bottom:1px solid var(--borde)}
+.redacta-gente button{
+  display:flex;align-items:baseline;gap:7px;max-width:100%;min-height:32px;padding:5px 12px;border:1px solid var(--borde-vivo);border-radius:999px;
+  background:var(--tarjeta);cursor:pointer;font-size:13.5px;color:var(--texto);overflow:hidden;white-space:nowrap;
+}
+.redacta-gente button:hover{border-color:var(--acento-claro)}
+.redacta-gente span{overflow:hidden;text-overflow:ellipsis;font-size:12.5px;color:var(--apagado)}
+.redacta textarea{
+  flex:1 0 200px;margin:0;padding:16px 0;border:0;background:transparent;resize:none;outline:0;
+  font:inherit;font-size:15.5px;line-height:1.6;color:var(--texto);
+}
+.redacta-cita{flex:none;display:flex;align-items:center;gap:8px;padding:8px 0;font-size:13.5px;color:var(--suave);cursor:pointer}
+.redacta .lleva{flex:none;padding:12px 0;border-top:1px solid var(--borde)}
+.redacta .callado{flex:none;margin:4px 0}
+.redacta .callado.cae{color:var(--aviso)}
+.redacta .hacer{flex:none}
+.redacta .hacer button:disabled{opacity:.55;cursor:default}
+body.soltar .redacta .lleva{outline:2px dashed var(--acento);outline-offset:6px;border-radius:10px}
+/* El correo con su formato: solo lo que LIV conoce, con las letras de esta ventana. */
+.mensaje{flex:1 0 auto;max-width:88ch;font-size:15.5px;line-height:1.55;color:var(--texto);overflow-wrap:anywhere}
+.mensaje p{margin:0 0 .55em}
+.mensaje h5{margin:.6em 0 .4em;font-size:18px;font-weight:700;line-height:1.3}
+.mensaje ul,.mensaje ol{margin:0 0 .6em;padding-left:1.6em}
+.mensaje ul{list-style:disc}
+.mensaje ol{list-style:decimal}
+.panel .mensaje li{display:list-item;padding:2px 0;border:0;font-size:inherit;color:inherit}
+.mensaje table{max-width:100%;border-collapse:collapse}
+.mensaje td{padding:2px 8px 2px 0;vertical-align:top}
+.mensaje .m-raya td{padding:5px 9px;border:1px solid var(--borde-vivo)}
+.mensaje blockquote{margin:.4em 0 .8em;padding-left:14px;border-left:3px solid var(--borde-vivo);color:var(--suave)}
+.mensaje pre{white-space:pre-wrap;font-size:13.5px}
+.mensaje hr{margin:14px 0;border:0;border-top:1px solid var(--borde)}
+.mensaje a{color:var(--enlace);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.mensaje img{max-width:100%;height:auto;vertical-align:middle}
+.mensaje img.m-grande-si{cursor:zoom-in}
+.mensaje img.m-espera,.mensaje img.rota{
+  min-width:60px;min-height:28px;max-height:80px;padding:4px 8px;border:1px dashed var(--borde-vivo);border-radius:8px;font-size:12px;color:var(--apagado);
+}
+.m-negra{font-weight:700}
+.m-cursiva{font-style:italic}
+.m-centro{text-align:center}
+.m-chica{font-size:13px}
+.m-grande{font-size:19px;line-height:1.35}
+.m-ojo{font-style:normal;font-size:.85em;color:var(--aviso)}
+.remotas{
+  flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;padding:9px 10px 9px 14px;
+  border-radius:12px;background:var(--hueco);font-size:13.5px;line-height:1.45;color:var(--suave);
+}
+.remotas button{
+  flex:none;min-height:32px;padding:0 14px;border:1px solid var(--borde-vivo);border-radius:999px;background:var(--tarjeta);cursor:pointer;
+  font-size:13px;font-weight:600;color:var(--enlace);
+}
+.remotas button:hover{border-color:var(--acento-claro)}
+.lectura>.forma-de{align-self:flex-start;flex:none;font-size:13px;color:var(--enlace)}
 /* El texto del correo, tal cual llega: como texto, con sus saltos de linea. */
 .carta-texto{flex:1;font-size:15.5px;line-height:1.65;color:var(--texto);white-space:pre-wrap;overflow-wrap:anywhere;max-width:76ch}
 .hacer{display:flex;flex-wrap:wrap;gap:10px;padding-top:6px}
@@ -1040,8 +1158,15 @@ body.soltar .bandeja .lleva, body.soltar .permiso .lleva{outline:2px dashed var(
 .junta-datos input:focus,.junta-datos select:focus,.junta-forma input:focus,.junta-forma select:focus,.junta-motor select:focus{
   border-color:var(--acento);background:var(--tarjeta);
 }
-.junta-pc{display:flex;align-items:flex-start;gap:9px;font-size:13.5px;line-height:1.45;color:var(--suave);cursor:pointer}
-.junta-pc input{flex:none;width:17px;height:17px;margin:1px 0 0;accent-color:var(--acento)}
+/* Como es la reunion: dos a elegir, con lo que oye cada una. */
+.junta-tipo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.junta-tipo button{
+  display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid var(--borde-vivo);border-radius:12px;background:var(--tarjeta);
+  cursor:pointer;text-align:left;font-size:12.5px;line-height:1.35;color:var(--suave);transition:border-color .2s;
+}
+.junta-tipo b{font-size:14.5px;font-weight:600;color:var(--texto)}
+.junta-tipo button:hover{border-color:var(--acento-claro)}
+.junta-tipo button[aria-checked="true"]{border-color:var(--acento);background:#e3f0fd;box-shadow:inset 0 0 0 1px var(--acento)}
 .junta-nueva .hacer button{flex:1 1 auto}
 .junta-viva{display:flex;flex-direction:column;gap:10px}
 .junta-viva h3{justify-content:flex-start;gap:0;align-items:center;margin-bottom:0;color:#a02a1c}
@@ -1054,7 +1179,21 @@ body.soltar .bandeja .lleva, body.soltar .permiso .lleva{outline:2px dashed var(
 .junta-motor p{font-size:12.5px;line-height:1.5}
 .panel li.carta .que.junta-va{color:var(--enlace);font-weight:600}
 .panel li.carta.urge .que.junta-va{color:var(--aviso-hondo)}
-.junta-nada{margin:auto;max-width:44ch;text-align:center;font-size:15px}
+/* Los pasos, donde ira el acta. */
+.junta-guia{margin:auto;max-width:760px;display:flex;flex-direction:column;gap:22px;padding:10px 6px;overflow-y:auto;scrollbar-width:thin}
+.junta-guia h4{font-size:23px;font-weight:700;letter-spacing:-.01em;color:var(--texto)}
+.junta-guia ol{list-style:none;counter-reset:paso;display:flex;flex-direction:column;gap:18px}
+.panel .junta-guia li{display:flex;gap:16px;align-items:flex-start;padding:0;border:0}
+.junta-guia li::before{
+  counter-increment:paso;content:counter(paso);flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+  background:var(--degradado);color:var(--sobre-acento);font-size:15px;font-weight:700;
+}
+.junta-guia li div{display:flex;flex-direction:column;gap:3px;padding-top:4px}
+.junta-guia li b{font-size:16.5px;font-weight:600;color:var(--texto)}
+.junta-guia li span{font-size:15px;line-height:1.5;color:var(--suave)}
+.junta-guia-pie{display:grid;grid-template-columns:1fr 1fr;gap:24px;padding-top:18px;border-top:1px solid var(--borde)}
+.junta-guia-pie p{font-size:14px;line-height:1.5;color:var(--suave)}
+.junta-guia-pie b{display:block;margin-bottom:4px;font-size:14px;font-weight:600;color:var(--texto)}
 .junta-sin{font-size:15.5px;line-height:1.5;color:var(--suave)}
 .junta-forma{flex:none;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .junta-forma input{flex:2 1 260px;font-size:16px;font-weight:600}
@@ -1252,12 +1391,22 @@ body.soltar .bandeja .lleva, body.soltar .permiso .lleva{outline:2px dashed var(
 @media (min-width:1100px) and (max-width:1599px){
   .c-agenda{grid-template-columns:minmax(0,1.6fr) minmax(290px,1fr);grid-template-rows:minmax(0,1.3fr) minmax(0,1fr)}
   .c-agenda .mes{grid-row:1/3}
+  /* Aqui la tarjeta es mas baja: las opciones salen al ponerse a escribir, y la lista no se queda sin sitio. */
+  .tareas{overflow-y:auto}
+  .tareas ul{flex:none;overflow:visible}
+  .tarea-forma:not([data-abierta="si"]) :is(.tarea-datos,.hacer){display:none}
+  .c-agenda:has(.tarea-forma[data-abierta="si"]) .tareas{grid-row:1/3}
+  .c-agenda:has(.tarea-forma[data-abierta="si"]) .lateral{display:none}
   .c-contactos{grid-template-columns:minmax(250px,.8fr) minmax(0,1.2fr);grid-template-rows:minmax(0,1.5fr) minmax(0,1fr)}
   .c-contactos .persona{grid-column:2;grid-row:1/3}
 }
 /* Los proyectos, segun la anchura. Hasta 1779 px van a dos columnas: la lista y, debajo, lo de al lado (citas,
    gente y carpeta); la ficha, entera, a la derecha. Con menos de 1480, ademas, lo pendiente y la bitacora
    van una debajo de otra: la ficha ya no da para dos columnas que se lean bien. */
+@media (max-width:1599px){
+  .lectura>.hacer,.redacta .hacer{gap:7px}
+  .lectura>.hacer button,.redacta .hacer button{min-height:38px;padding:0 12px;font-size:13.5px}
+}
 @media (min-width:1100px) and (max-width:1779px){
   .c-proyectos{grid-template-columns:minmax(290px,.66fr) minmax(0,1.34fr);grid-template-rows:minmax(0,1.25fr) minmax(0,1fr)}
   .c-proyectos .obra{grid-column:2;grid-row:1/3}
@@ -1315,8 +1464,16 @@ body.soltar .bandeja .lleva, body.soltar .permiso .lleva{outline:2px dashed var(
   .c-pc .vivo{grid-row:auto}
   .tema{padding:14px 16px 16px;gap:12px}
   .mes{min-height:330px}
-  .bandeja{min-height:200px;max-height:240px}
-  .tareas{min-height:290px;max-height:350px}
+  /* La lista tiene su alto fijo: con todo lo que lleva encima y debajo, si no, se queda en nada. */
+  .bandeja{display:grid;grid-template-columns:auto minmax(0,1fr);grid-auto-rows:max-content;column-gap:12px}
+  .bandeja>*{grid-column:1/-1}
+  .bandeja .escribe-uno{grid-column:1;padding:0 22px}
+  .bandeja .escribe-uno:not([hidden])+.buzones{grid-column:2}
+  .bandeja ul{height:212px}
+  .c-correo{grid-template-rows:none;grid-auto-rows:max-content;align-content:start}
+  .redacta{min-height:460px}
+  .tareas{min-height:290px}
+  .tareas ul{flex:none;overflow:visible}
   .gente{min-height:210px;max-height:270px}
   .persona{min-height:auto;overflow:visible}
   .persona .campos{flex:none;overflow:visible;margin-right:0;padding-right:0}

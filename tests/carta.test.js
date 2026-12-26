@@ -1,0 +1,107 @@
+'use strict';
+// node --test tests/carta.test.js
+// El correo con su formato y la hoja para escribir uno (ui/carta.js). Lo que se vigila: que de un correo ajeno solo
+// se pintan las piezas conocidas, que nada lleva direcciones ni órdenes de fuera, y que lo escrito no se pierde.
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+const ui=name=>fs.readFileSync(path.join(__dirname,'../ui',name),'utf8');
+const html=ui('index.html');
+const plano=x=>JSON.parse(JSON.stringify(x));
+
+class El{
+  constructor(tag='div'){
+    this.tag=tag;this.children=[];this._texto='';this.hidden=false;this.className='';this.attrs={};this.value='';this.style={};this.parentNode={hidden:false};
+    const clases=this.clases=new Set();
+    this.classList={add:c=>clases.add(c),toggle:(c,si)=>{si?clases.add(c):clases.delete(c)}};
+  }
+  append(...k){this.children.push(...k)}
+  replaceChildren(...k){this.children=[...k]}
+  setAttribute(k,v){this.attrs[k]=String(v)}
+  focus(){this.foco=true}
+  get textContent(){return this._texto+this.children.map(k=>k.textContent).join('')}
+  set textContent(v){this._texto=String(v);this.children=[]}
+}
+function abre(envia=async()=>({dice:'Enviado.'})){
+  const ids=Object.fromEntries([...html.matchAll(/\bid="([^"]+)"/g)].map(([,id])=>[id,new El()])), hecho=[];
+  ids.redacta.hidden=ids.rDice.hidden=ids.rGente.hidden=true;
+  const caja={document:{getElementById:id=>ids[id],createElement:t=>new El(t),createTextNode:t=>Object.assign(new El('#text'),{_texto:t})},
+              setTimeout:()=>1,clearTimeout(){},Object,String,Number,Array,Math};
+  vm.createContext(caja);
+  vm.runInContext(ui('carta.js')+'\nthis.C=LivCarta;',caja);
+  caja.C.arranca({envia:async d=>{hecho.push(['envia',plano(d)]);return envia(d)},pon:()=>hecho.push(['pon']),cierra:()=>hecho.push(['cierra']),hecho:(t,b)=>hecho.push(['hecho',t,!!b])});
+  return {C:caja.C,ids,hecho,manda:()=>ids.redacta.onsubmit({preventDefault(){}})};
+}
+
+test('Solo se pintan las piezas conocidas, y lo que no lo es se salta sin romper el resto',()=>{
+  const {C}=abre(), pedido=[];
+  const caja=C.pinta(['Hola ',['script',['alert(1)']],['constructor',['x']],['b',['Ana']],null,7,['span',['rojo'],{color:'#c00000',talla:'chica'}],
+    ['span',['malo'],{color:'red;background:url(x)',talla:'enorme'}],['td',['x'],{ancho:9999}],['<img src=x>']],{foto(){},remota(){},enlace:k=>pedido.push(k),escribe:p=>pedido.push(p)});
+  assert.deepEqual(caja.children.map(k=>k.tag),['#text','b','span','span','td']);
+  assert.equal(caja.children[2].style.color,'#c00000');
+  assert.ok(caja.children[2].clases.has('m-chica'));
+  assert.deepEqual([caja.children[3].style.color,caja.children[3].clases.size],[undefined,0]);
+  assert.equal(caja.children[4].colSpan,50);
+});
+
+test('Un enlace no lleva dirección en la página: el clic pide el suyo por su número, y dice adónde va si engaña',()=>{
+  const {C}=abre(), pedido=[];
+  const caja=C.pinta([['a',['www.banco.test'],{k:3,va:'https://malo.test/x',ojo:'malo.test'}],['a',['Luis'],{correo:'luis@acme.test'}]],
+    {foto(){},remota(){},enlace:k=>pedido.push(['va',k]),escribe:p=>pedido.push(['escribe',p])});
+  const [malo,luis]=caja.children;
+  assert.equal(malo.textContent,'www.banco.test (lleva a malo.test)');
+  assert.deepEqual([malo.attrs.href,malo.href,malo.title],[undefined,undefined,'Abrir en el navegador: https://malo.test/x']);
+  malo.onclick();luis.onkeydown({key:'Enter'});
+  assert.deepEqual(pedido,[['va',3],['escribe','luis@acme.test']]);
+});
+
+test('Al escribir a quien va se ofrecen los contactos que encajan, y un clic pone su dirección',()=>{
+  const {C,ids}=abre();
+  C.gente([{nombre:'Ángel Díaz',correo:'angel@andes.test'},{nombre:'Ana Ruiz, SpA',correo:'ana@acme.test'}]);
+  C.abre();
+  ids.rPara.value='luis@acme.test, ang';ids.rPara.oninput();
+  assert.deepEqual([ids.rGente.hidden,ids.rGente.children.map(b=>b.textContent)],[false,['Ángel Díazangel@andes.test']]);
+  ids.rGente.children[0].onclick();
+  assert.equal(ids.rPara.value,'luis@acme.test, Ángel Díaz <angel@andes.test>, ');
+  assert.equal(ids.rGente.hidden,true);
+  ids.rPara.value='an';ids.rPara.oninput();
+  ids.rGente.children.at(-1).onclick();
+  assert.equal(ids.rPara.value.split(',').length,2,'la coma de un nombre no parte la dirección');
+});
+
+test('Si no sale, se dice y lo escrito sigue ahí; al salir, la hoja queda en blanco',async()=>{
+  let falla=true;
+  const {C,ids,hecho,manda}=abre(async()=>{if(falla)throw Error('Falta el asunto del correo. [CORREO_ASUNTO]');return {dice:'Enviado a luis@acme.test.'}});
+  C.abre();ids.rPara.value='luis@acme.test, ';ids.rTexto.value='Hola';
+  await manda();
+  assert.deepEqual([ids.rDice.textContent,ids.rTexto.value,ids.rEnvia.disabled,ids.redacta.hidden],['Falta el asunto del correo.','Hola',false,false]);
+  falla=false;ids.rAsunto.value='Rejillas';
+  await manda();
+  assert.deepEqual(hecho.at(-2),['envia',{para:'luis@acme.test',cc:'',asunto:'Rejillas',texto:'Hola'}],'sin la coma del final');
+  assert.deepEqual(hecho.at(-1),['hecho','Enviado a luis@acme.test.',false]);
+  assert.deepEqual([ids.redacta.hidden,ids.rTexto.value,C.a_medias()],[true,'',false]);
+});
+
+test('Dos clics en «Enviar» no mandan dos correos',async()=>{
+  let suelta;
+  const {C,ids,hecho,manda}=abre(()=>new Promise(r=>{suelta=()=>r({dice:'Enviado.'})}));
+  C.abre();ids.rPara.value='a@b.test';ids.rTexto.value='x';
+  const uno=manda(), otro=manda();
+  assert.equal(ids.rEnvia.disabled,true);
+  suelta();await uno;await otro;
+  assert.equal(hecho.filter(h=>h[0]==='envia').length,1);
+});
+
+test('Descartar algo escrito pide dos clics; el borrador se guarda como borrador',async()=>{
+  const {C,ids,hecho}=abre();
+  C.abre();ids.rTexto.value='Hola';
+  ids.rDescarta.onclick();
+  assert.deepEqual([ids.redacta.hidden,ids.rDescarta.textContent],[false,'¿Tirar lo escrito?']);
+  ids.rDescarta.onclick();
+  assert.deepEqual([ids.redacta.hidden,ids.rTexto.value],[true,'']);
+  C.abre();ids.rPara.value='a@b.test';ids.rTexto.value='x';
+  await ids.rBorrador.onclick();
+  assert.equal(hecho.find(h=>h[0]==='envia')[1].borrador,true);
+});

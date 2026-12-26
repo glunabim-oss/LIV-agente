@@ -7,6 +7,7 @@ persona, y que la contrasena no aparezca donde no debe.
 import datetime as dt
 import email
 import email.policy
+import http.server
 import json
 import os
 import shutil
@@ -14,14 +15,15 @@ import smtplib
 import ssl
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from nucleo import agente, archivos, comprobar, correo, fluida, herramientas, lugar, pc
+from nucleo import agente, archivos, comprobar, correo, escenas, fluida, herramientas, lugar, pc
 from nucleo.errores import Fallo
 from tests import buzon as B
-from tests.apoyo import Red, casa_de_prueba, respuesta
+from tests.apoyo import Red, casa_de_prueba, png, respuesta
 
 CLAVE = "clave de app"
 JUAN = ("Juan Pérez", "juan@acme.test")
@@ -957,6 +959,179 @@ class ComprobarTests(Caso):
     def lista_de_pasos():
         return next(v for v in vars(comprobar).values()
                     if isinstance(v, (list, tuple)) and v and isinstance(v[0], tuple) and callable(v[0][-1]))
+
+
+class VentanaTests(Caso):
+    """Lo que la persona hace en el panel de correo sin pasar por Claude: ver sus carpetas, escribir,
+    contestar, y ver un correo con su formato."""
+
+    def setUp(self):
+        super().setUp()
+        self.cuenta()
+
+    def panel(self, **dato):
+        return escenas.datos({"cual": "correo", **dato})
+
+    def rico(self, html, imagenes=(), **kw):
+        m = email.message_from_bytes(B.correo(("Luis Ortega", "luis@acme.test"), "Planos", "Hola *Ana*", html=html, **kw), policy=email.policy.default)
+        for cid, datos in imagenes:
+            m.get_payload()[1].add_related(datos, maintype="image", subtype="png", cid=f"<{cid}>", filename="image001.png", disposition="inline")
+        return self.buzon.pon(m.as_bytes())
+
+    def test_sent_and_drafts_are_seen_and_the_inbox_count_stays(self):
+        self.buzon.pon(B.correo(("Luis", "luis@acme.test"), "Hola", "x"))
+        self.buzon.pon(B.correo(("Ana", "ana@prueba.test"), "Presupuesto", "x", para=("Luis Ortega", "luis@acme.test")), "Enviados", leido=True)
+        self.assertEqual((self.panel()["lista"]["sitio"], self.panel()["lista"]["suyos"]), ("entrada", False))
+        lista = self.panel(sitio="enviados")["lista"]
+        self.assertEqual((lista["sitio"], lista["suyos"], lista["correos"][0]["quien"]), ("enviados", True, "Luis Ortega"))
+        self.assertEqual(self.panel(sitio="borradores")["lista"]["correos"], [])
+        self.assertEqual(correo.resumen()["sin_leer"], 1, "la cuenta de la pestaña es siempre la de la bandeja")
+
+    def test_the_quiet_look_at_the_inbox_does_not_change_the_folder_in_front(self):
+        self.panel(sitio="enviados")
+        self.buzon.pon(B.correo(("Luis", "luis@acme.test"), "Nuevo", "x"))
+        self.assertTrue(correo.asoma())
+        self.assertEqual(self.panel()["lista"]["sitio"], "enviados")
+        self.assertEqual(correo.resumen()["ultimo"]["asunto"], "Nuevo")
+
+    def test_more_are_brought_when_asked_and_the_model_keeps_its_limit(self):
+        for i in range(40):
+            self.buzon.pon(B.correo(("Luis", "luis@acme.test"), f"n {i}", "x"))
+        lista = self.panel()["lista"]
+        self.assertEqual((len(lista["correos"]), lista["hay_mas"]), (25, True))
+        lista = self.panel(sitio="entrada", cuantos=50)["lista"]
+        self.assertEqual((len(lista["correos"]), lista["hay_mas"]), (40, False))
+        correo.mira(cuantos=500)
+        self.assertEqual(len(correo.visto()["lista"]["correos"]), 25)
+
+    def test_a_mail_is_shown_with_its_format_and_claude_still_gets_the_text(self):
+        n = self.rico('<p>Hola <b>Ana</b></p><img src="cid:logo@x"><img src="cid:icono@x">', [("logo@x", png(300, 90)), ("icono@x", png(20, 20))])
+        abierto = self.panel(abre=n)["abierto"]
+        self.assertEqual(abierto["rico"][0], ["p", ["Hola ", ["b", ["Ana"]]]])
+        self.assertEqual([t[2]["k"] for t in abierto["rico"][1:] if t[0] == "img"], [0, 1])
+        self.assertEqual([(f["k"], f["dentro"]) for f in abierto["imagenes"]], [(0, True)], "el icono de la firma no va a la tira de imágenes")
+        self.assertEqual(correo.imagen(n, abierto["carpeta"], 1)[1], "image/png", "pero se ve en su sitio")
+        self.assertIn("Hola *Ana*", correo.lee(n))
+        self.assertNotIn("cid:", correo.lee(n))
+
+    def test_who_a_reply_goes_to(self):
+        n = self.buzon.pon(B.correo(("Luis Ortega", "luis@acme.test"), "Planos", "x", cabeceras={"Cc": "Marta Gil <marta@andes.test>, ana@prueba.test, luis@acme.test"}))
+        self.assertEqual(self.panel(abre=n)["abierto"]["responde"],
+                         {"a": "Luis Ortega <luis@acme.test>", "todos": "Marta Gil <marta@andes.test>", "asunto": "Re: Planos"})
+        n = self.buzon.pon(B.correo(("Ventas", "no-contestar@acme.test"), "RE: Oferta", "x", cabeceras={"Reply-To": "ventas@acme.test"}))
+        self.assertEqual(self.panel(abre=n)["abierto"]["responde"], {"a": "ventas@acme.test", "todos": "", "asunto": "RE: Oferta"})
+        # Un nombre no puede colar otra direccion en la respuesta.
+        n = self.buzon.pon(B.correo(("Luis, malo@malo.test", "luis@acme.test"), "x", "x"))
+        self.assertEqual([d.addr_spec for d in correo._direcciones(self.panel(abre=n)["abierto"]["responde"]["a"], "para")], ["luis@acme.test"])
+        # En uno que mando ella, se vuelve a escribir a los mismos.
+        n = self.buzon.pon(B.correo(("Ana", "ana@prueba.test"), "Visita", "x", para=("Luis Ortega", "luis@acme.test")), "Enviados")
+        self.assertEqual(self.panel(abre=n, carpeta="Enviados")["abierto"]["responde"]["a"], "Luis Ortega <luis@acme.test>")
+
+    def test_what_she_writes_goes_out_with_her_click_and_the_mail_it_answers_below(self):
+        n = self.buzon.pon(B.correo(("Luis Ortega", "luis@acme.test"), "Planos", "Van los planos.\n¿Los ves?", senas="<uno@acme.test>"))
+        correo.adjunta("medidas.txt", "uno\n".encode())
+        hecho = correo.escribe({"para": "luis@acme.test", "asunto": "Re: Planos", "texto": "Los veo.", "responde_a": n, "carpeta": "", "cita": True})
+        self.assertEqual(hecho["dice"], "Enviado a luis@acme.test. Queda copia en «Enviados».")
+        self.assertIn("enviado ella misma", hecho["nota"])
+        self.assertNotIn("Los veo", hecho["nota"], "a Claude se le cuenta que lo ha enviado, no lo que dice")
+        m = email.message_from_bytes(self.salida.enviados[-1]["crudo"], policy=email.policy.default)
+        texto = m.get_body(("plain",)).get_content().replace("\r\n", "\n")
+        self.assertRegex(texto, r"^Los veo\.\n\nEl .+, Luis Ortega <luis@acme\.test> escribió:\n> Van los planos\.\n> ¿Los ves\?\n$")
+        self.assertEqual(m["In-Reply-To"], "<uno@acme.test>")
+        self.assertEqual([a.get_filename() for a in m.iter_attachments()], ["medidas.txt"])
+        self.assertEqual(correo.bandeja()["archivos"], [], "lo adjuntado sale en uno solo")
+
+    def test_a_draft_stays_in_drafts_and_nothing_is_sent(self):
+        hecho = correo.escribe({"para": "luis@acme.test", "asunto": "Rejillas", "texto": "Hola", "borrador": True})
+        self.assertEqual(hecho["dice"], "Borrador guardado en «Borradores».")
+        self.assertEqual((len(self.buzon.carpetas["Borradores"]), len(self.salida.enviados)), (1, 0))
+
+    def test_what_is_wrong_is_told_to_her_and_not_to_the_model(self):
+        for dato, codigo in (({"para": "", "asunto": "x", "texto": "y"}, "CORREO_DIRECCION"), ({"para": "Nadie", "asunto": "x", "texto": "y"}, None),
+                             ({"para": "luis@acme.test", "asunto": "", "texto": "y"}, "CORREO_ASUNTO"), ({"para": "luis@acme.test", "asunto": "x"}, "CORREO_TEXTO")):
+            with self.assertRaises(Fallo) as visto:
+                correo.escribe(dato)
+            self.assertIn(codigo, (None, visto.exception.code))
+            self.assertNotRegex(str(visto.exception), "invent|pregúnt|búscala")
+        self.assertEqual(self.salida.enviados, [])
+
+    def test_a_link_is_opened_only_from_the_ones_of_that_mail(self):
+        n = self.rico('<a href="https://acme.test/plano">Plano</a>')
+        with mock.patch.object(pc, "_lanza") as lanza:
+            self.assertEqual(correo.enlace(n, "", 0), {"abierto": "acme.test"})
+            lanza.assert_called_once_with("https://acme.test/plano", "acme.test")
+            for k in (1, -1, "x", None, "https://malo.test"):
+                self.falla("ENLACE_NADA", correo.enlace, n, "", k)
+            self.assertEqual(lanza.call_count, 1)
+
+
+class DeInternetTests(Caso):
+    """Las imagenes que un correo tiene en internet: solo cuando se piden, y nunca de la red de casa."""
+
+    def setUp(self):
+        super().setUp()
+        self.cuenta()
+        self.pedidas = pedidas = []
+
+        class Sitio(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                pedidas.append((self.path, dict(self.headers)))
+                if self.path == "/salta":
+                    self.send_response(302)
+                    self.send_header("Location", "http://127.0.0.1:9/interno")
+                    self.end_headers()
+                    return
+                datos = {"/logo.png": png(200, 60), "/pagina": b"<html>no soy una imagen</html>"}.get(self.path, b"")
+                self.send_response(200 if datos else 404)
+                self.send_header("Content-Length", str(len(datos)))
+                self.end_headers()
+                self.wfile.write(datos)
+
+            def log_message(self, *a):
+                pass
+        self.web = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Sitio)
+        threading.Thread(target=self.web.serve_forever, daemon=True).start()
+        self.addCleanup(self.web.server_close)
+        self.addCleanup(self.web.shutdown)
+
+    def correo_con(self, *rutas):
+        sitio = f"http://127.0.0.1:{self.web.server_port}"
+        html = "<p>Hola</p>" + "".join(f'<img src="{sitio}{r}">' for r in rutas)
+        return self.buzon.pon(B.correo(("Luis", "luis@acme.test"), "x", "Hola", html=html))
+
+    def test_opening_a_mail_asks_for_nothing(self):
+        n = self.correo_con("/logo.png")
+        self.assertEqual(escenas.datos({"cual": "correo", "abre": n})["abierto"]["remotas"], 1)
+        self.assertEqual(self.pedidas, [])
+
+    def test_this_pc_and_the_home_network_are_never_called(self):
+        n = self.correo_con("/logo.png")
+        self.falla("IMAGEN_SITIO", correo.remota, n, "", 0)
+        self.assertEqual(self.pedidas, [])
+        for numero in ("127.0.0.1", "10.0.0.5", "192.168.1.1", "172.20.1.1", "169.254.1.1", "::1", "fe80::1%eth0", "fd00::1", "::ffff:192.168.1.1", "0.0.0.0", "224.0.0.1"):
+            self.assertFalse(correo._es_de_fuera(numero), numero)
+        self.assertTrue(correo._es_de_fuera("93.184.216.34"))
+
+    def test_when_asked_it_comes_without_saying_who_asks(self):
+        n = self.correo_con("/logo.png", "/pagina", "/nada")
+        with mock.patch.object(correo, "_es_de_fuera", return_value=True):
+            datos, tipo = correo.remota(n, "", 0)
+            self.assertEqual((datos, tipo), (png(200, 60), "image/png"))
+            self.assertLessEqual({k.lower() for k in self.pedidas[0][1]}, {"host", "user-agent", "accept", "accept-encoding", "connection"})
+            self.falla("IMAGEN_SITIO", correo.remota, n, "", 1)
+            self.falla("IMAGEN_SITIO", correo.remota, n, "", 2)
+            self.falla("IMAGEN_NADA", correo.remota, n, "", 3)
+
+    def test_a_jump_to_an_inside_address_is_refused_too(self):
+        n = self.correo_con("/salta")
+        with mock.patch.object(correo, "_es_de_fuera", side_effect=[True, False]) as mira:
+            self.falla("IMAGEN_SITIO", correo.remota, n, "", 0)
+        self.assertEqual(mira.call_count, 2)
+
+    def test_only_the_web_is_asked(self):
+        for malo in ("ftp://acme.test/x.png", "file:///etc/passwd", "data:image/png;base64,AA"):
+            with self.assertRaises((OSError, ValueError)):
+                correo._baja_de_internet(malo)
 
 
 if __name__ == "__main__":

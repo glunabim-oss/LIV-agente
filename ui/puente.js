@@ -459,6 +459,7 @@ async function quitaLleva(n){
   pintaLleva();cuentaLleva();
 }
 // Una tira con lo que hay puesto, que se pinta sola cada vez que cambia. Devuelve cómo dejar de pintarla.
+// `en`: el panel de correo, la hoja donde se escribe uno, o la caja que pide permiso.
 function tiraLleva(caja,{en='panel',alPintar=()=>{}}={}){
   const elige=document.createElement('input');
   elige.type='file';elige.multiple=true;elige.hidden=true;
@@ -472,7 +473,7 @@ function tiraLleva(caja,{en='panel',alPintar=()=>{}}={}){
     const hay=lleva.archivos.length, panel=en==='panel';
     if(panel)caja.hidden=!correoPuesto();
     const partes=[];
-    if(hay||!panel){
+    if(hay||en==='caja'){
       const rotulo=document.createElement('b');
       rotulo.textContent=panel?'Para el próximo correo':'Tus adjuntos';
       partes.push(rotulo);
@@ -509,7 +510,7 @@ function tiraLleva(caja,{en='panel',alPintar=()=>{}}={}){
     nota.textContent=panel
       ?(hay?(hay===1?'1 archivo':hay+' archivos')+' · '+lleva.pesan+' de '+lleva.caben+'. Dime a quién se lo mando: irán en ese correo.'
            :'O suéltalos aquí. Irán en el próximo correo que me pidas enviar.')
-      :(hay?'Salen con este correo.':'Ninguno. Puedes adjuntar archivos antes de aprobar.');
+      :hay?'Salen con este correo.':en==='hoja'?'O suéltalos aquí.':'Ninguno. Puedes adjuntar archivos antes de aprobar.';
     partes.push(nota,elige);
     caja.replaceChildren(...partes);
     alPintar();
@@ -1835,12 +1836,12 @@ async function late(){
   let d;
   try{d=await dame('pulso',micro?{mic:micro}:{})}catch(e){return}   // sin servidor se reintenta solo
   for(const a of d.avisos||[]){
-    di(a.cita?'agenda':'aviso'+(a.tarde?' · era para '+a.tarde:''),'hace');
+    di(a.cita?'agenda':(a.tarea?'recordatorio':'aviso')+(a.tarde?' · era para '+a.tarde:''),'hace');
     di(a.texto,'dice');
-    // Una cita de la agenda, en plena conversación fluida, la dice quien está hablando.
-    if(a.cita&&sesion){try{sesion.sendUserMessage('[Nota de LIV, no de la persona: tiene una cita de su agenda. '+a.texto+' Díselo en una frase.]')}catch(err){}}
-    else if(!ocupada)anuncia(a.cita?a.texto:'Aviso. '+a.texto);
-    if(a.cita)vigila();
+    // Una cita de la agenda o una tarea que recordar, en plena conversación fluida, la dice quien está hablando.
+    if((a.cita||a.tarea)&&sesion){try{sesion.sendUserMessage('[Nota de LIV, no de la persona: '+(a.cita?'tiene una cita de su agenda. ':'')+a.texto+' Díselo en una frase.]')}catch(err){}}
+    else if(!ocupada)anuncia(a.cita||a.tarea?a.texto:'Aviso. '+a.texto);
+    if(a.cita||a.tarea)vigila();
   }
   // Lo que hace sola: un archivo que llega a una carpeta vigilada, o una rutina que no ha podido saltar.
   for(const x of d.novedades||[]){
@@ -1957,6 +1958,10 @@ const MANOS={
   rutinaQuita:async n=>{try{LivTablero.pinta(await dame('rutina_quita',{n}))}catch(e){fallo(e)}},
   // Las tareas: añadir una, marcarla hecha o borrarla con un clic. Se guardan en este PC; no pasa por Claude.
   tarea:async cuerpo=>{try{const d=await dame('tarea',cuerpo);LivTablero.pinta(d);LivEscenas.pinta(d)}catch(e){fallo(e)}},
+  // Lo mismo desde la ficha de la tarea: lo que falle se devuelve, para que lo diga junto a lo escrito.
+  apunta:async cuerpo=>{const d=await dame('tarea',cuerpo);LivTablero.pinta(d);LivEscenas.pinta(d)},
+  // Un clic en una tarea, esté donde esté, la abre en su ficha, que vive en la agenda.
+  editaTarea:t=>{LivEscenas.pon('agenda');LivTareas.edita(t)},
   // Los contactos: añadir a alguien, cambiar sus datos o borrarlo. Se guardan en este PC; no pasa por Claude.
   // Lo que falle se devuelve, para que la ficha lo diga junto al dato que no vale.
   contacto:cuerpo=>dame('contacto',cuerpo),
@@ -1984,6 +1989,17 @@ const MANOS={
   ponCorreo:()=>{if(estado){LivEscenas.pon('ella');pideCorreo()}},
   // Las imágenes y los adjuntos del correo que se ve. Van del PC a la ventana; no pasan por el modelo.
   imagen:async cuerpo=>URL.createObjectURL(await(await pide('correo_imagen',cuerpo)).blob()),
+  // Las que el correo tiene en internet: solo si pides verlas. Y un enlace suyo, en tu navegador, con tu clic.
+  remota:async cuerpo=>URL.createObjectURL(await(await pide('correo_remota',cuerpo)).blob()),
+  enlace:cuerpo=>dame('correo_enlace',cuerpo),
+  // Un correo que has escrito tú aquí: sale con tu clic, sin pasar por Claude. A LIV solo se le cuenta que lo has enviado.
+  envia:async cuerpo=>{
+    if(subiendo)throw Error('Espera a que termine de subir lo que adjuntas.');
+    const r=await dame('correo_envia',cuerpo);
+    miraLleva();
+    if(sesion&&r.nota){try{sesion.sendContextualUpdate(r.nota)}catch(e){}}
+    return r;
+  },
   suelta:url=>{try{URL.revokeObjectURL(url)}catch(e){}},
   adjunto:cuerpo=>dame('correo_adjunto',cuerpo),
   carpeta:()=>dame('correo_carpeta'),
@@ -2001,6 +2017,7 @@ async function arranca(){
   catch(e){fallo(e);return}
   pintaEstado();
   tiraLleva($('correoLleva'));
+  tiraLleva($('rLleva'),{en:'hoja'});
   if(correoPuesto())miraLleva();
   pon('reposo');
   miraMicro();

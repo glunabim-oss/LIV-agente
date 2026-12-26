@@ -32,7 +32,8 @@ ARCHIVOS = {
     "/": ("index.html", "text/html"), "/cara.css": ("cara.css", "text/css"),
     "/cara.js": ("cara.js", "text/javascript"), "/oido.js": ("oido.js", "text/javascript"),
     "/puente.js": ("puente.js", "text/javascript"), "/tablero.js": ("tablero.js", "text/javascript"),
-    "/escenas.js": ("escenas.js", "text/javascript"),
+    "/escenas.js": ("escenas.js", "text/javascript"), "/tareas.js": ("tareas.js", "text/javascript"),
+    "/carta.js": ("carta.js", "text/javascript"),
     # Las reuniones: grabarlas con el microfono de la ventana, y su panel.
     "/graba.js": ("graba.js", "text/javascript"), "/reuniones.js": ("reuniones.js", "text/javascript"),
     # Las conexiones con los programas de la persona, y su panel.
@@ -480,7 +481,14 @@ class Puerta(BaseHTTPRequestHandler):
                 citas = []
             for cita in citas:
                 a.agente().anota(f"[LIV le ha avisado de una cita de su agenda: {cita['texto']}]")
-            tocan = tocan + [c | {"cita": True} for c in citas]
+            # Los recordatorios de las tareas: se dicen una vez, y la tarea sigue pendiente.
+            try:
+                recuerdos = tareas.recuerda()
+            except Exception:                  # noqa: BLE001 - unas tareas rotas no tumban la tecla ni los avisos
+                recuerdos = []
+            for r in recuerdos:
+                a.agente().anota(f"[LIV le ha recordado la tarea n.º {r['tarea']}: {r['texto']}]")
+            tocan = tocan + [c | {"cita": True} for c in citas] + recuerdos
             # Lo que hace sola: las rutinas a las que les llega la hora y las carpetas que vigila.
             try:
                 novedades = rutinas.toca()
@@ -540,6 +548,19 @@ class Puerta(BaseHTTPRequestHandler):
             # de que clase es se mira en sus bytes, y no se guarda en ningun sitio.
             imagen, clase = correo.imagen(dato.get("n"), str(dato.get("carpeta") or ""), dato.get("k"))
             self._responde(imagen, clase)
+        elif ruta == "correo_remota":
+            # Una imagen que el correo tiene en internet. Solo cuando la persona pide verlas: pedirla avisa a quien lo mando.
+            imagen, clase = correo.remota(dato.get("n"), str(dato.get("carpeta") or ""), dato.get("k"))
+            self._responde(imagen, clase)
+        elif ruta == "correo_enlace":
+            # Un clic de la persona en un enlace del correo que tiene delante: se abre en su navegador.
+            self._responde(_json(correo.enlace(dato.get("n"), str(dato.get("carpeta") or ""), dato.get("k"))))
+        elif ruta == "correo_envia":
+            # Un correo escrito por la persona en la ventana y enviado con su clic. No pasa por Claude; solo se le
+            # cuenta que lo ha hecho, por si luego habla de el.
+            hecho = correo.escribe(dato)
+            a.agente().anota(hecho["nota"])
+            self._responde(_json(hecho))
         elif ruta == "correo_adjunto":
             # Un clic de la persona sobre un adjunto: guardarlo y, si lo pide, abrirlo con el programa del PC.
             self._responde(_json(correo.guarda_pieza(dato.get("n"), str(dato.get("carpeta") or ""), dato.get("adjunto"),
@@ -587,7 +608,7 @@ class Puerta(BaseHTTPRequestHandler):
             rutinas.quita(dato.get("n"))
             self._responde(_json(tablero.vivo()))
         elif ruta == "tarea":
-            # Un clic en la tarjeta de tareas: anadir una, marcarla hecha o borrarla. No pasa por Claude.
+            # La tarjeta de tareas: anadir una con sus opciones, cambiarla, marcarla hecha o borrarla. No pasa por Claude.
             tareas.desde_ventana(dato)
             self._responde(_json(tablero.vivo(True)))
         elif ruta == "contacto":

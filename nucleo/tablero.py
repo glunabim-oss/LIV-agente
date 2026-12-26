@@ -460,7 +460,7 @@ def vivo(ligero: bool = False) -> dict:
            "archivos": _seguro(recientes) or [], "tiempo": _seguro(tiempo.visto),
            "encargos": _seguro(encargos.vistos) or [], "rutinas": _seguro(rutinas.vistas) or [],
            "agenda": _seguro(agenda.proximas) or [], "correo": _seguro(correo.resumen),
-           "tareas": _seguro(tareas.vistas), "proyectos": _seguro(proyectos.resumen),
+           "tareas": _seguro(lambda: tareas.vistas() | {"obras": _seguro(proyectos.nombres) or []}), "proyectos": _seguro(proyectos.resumen),
            "reuniones": _seguro(reuniones.resumen)}
     if ligero:
         return out | {"ligero": True}

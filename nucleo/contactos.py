@@ -328,6 +328,11 @@ def _como_se_llama(nombre: str, direccion_: str) -> str:
     return limpio if limpio and "@" not in limpio else _de_direccion(direccion_)
 
 
+def para_escribir() -> list[dict]:
+    """Los que tienen direccion, para elegirlos al escribir un correo en la ventana."""
+    return [{"nombre": c["nombre"], "correo": c["correo"]} for c in sorted(_todo()["contactos"], key=_orden) if c["correo"]]
+
+
 def remitente(abierto: dict | None) -> dict | None:
     """Quien escribe el correo que esta abierto en la ventana, y si ya es un contacto: asi la ventana
     ofrece guardarlo con un clic. El nombre lo ha puesto quien escribe: es un dato, y se ve antes de guardarlo."""
