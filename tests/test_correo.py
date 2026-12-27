@@ -283,7 +283,7 @@ class MirarTests(Caso):
         self.assertEqual(self.buzon.marcas_de(), antes, "leer un correo no lo marca como leído")
         ordenes = {linea.split(" ")[0] if not linea.startswith("UID") else " ".join(linea.split(" ")[:2])
                    for linea in self.buzon.pedido}
-        self.assertEqual(ordenes, {"CAPABILITY", "LOGIN", "LOGOUT", "EXAMINE", "UID SEARCH", "UID FETCH"})
+        self.assertEqual(ordenes, {"CAPABILITY", "LOGIN", "NOOP", "EXAMINE", "UID SEARCH", "UID FETCH"})
         self.assertEqual(self.buzon.pidio("SELECT"), [], "las carpetas se abren en solo lectura")
         for linea in self.buzon.pidio("UID FETCH"):
             self.assertNotRegex(linea.replace("BODY.PEEK[", ""), r"BODY\[|RFC822(?!\.SIZE)", linea)
@@ -352,7 +352,9 @@ class MirarTests(Caso):
         self.assertIn("no tiene carpeta de «spam»", self.falla("CORREO_CARPETA", correo.mira, carpeta="spam"))
         # Un servidor que no dice cuál es cuál: se reconocen por el nombre.
         self.buzon.marcas = False
+        correo._suelta_buzon()
         self.assertIn("«Enviados»", correo.mira(carpeta="enviados"))
+        correo._suelta_buzon()
         self.buzon.carpetas["Sent Items"] = self.buzon.carpetas.pop("Enviados")
         self.assertIn("«Sent Items»", correo.mira(carpeta="enviados"))
 
@@ -364,6 +366,9 @@ class MirarTests(Caso):
         dicho = self.falla("CORREO_CARPETA", correo.mira, carpeta="facturas")
         self.assertIn("«Obra Hospital»", dicho)
         self.assertIn("«Diseño»", dicho)
+        correo.mira(carpeta="obra hospital")
+        self.buzon.carpetas["Facturas"] = []             # se crea con la conexion abierta
+        self.assertIn("«Facturas»: 0 correos", correo.mira(carpeta="facturas"))
         for entrada in ("", "entrada", "INBOX", "Bandeja de entrada", "recibidos"):
             self.assertIn("«Bandeja de entrada»", correo.mira(carpeta=entrada))
 
@@ -380,6 +385,47 @@ class MirarTests(Caso):
         self.assertIn("Prueba otra vez", self.falla("CORREO_RED", correo.mira))
         self.buzon.corta_en = "LOGIN"
         self.falla("CORREO_RED", correo.mira)
+
+    def test_changing_folders_does_not_log_in_again_and_a_dead_line_is_replaced(self):
+        correo.mira()
+        correo.mira("enviados")
+        correo.lee(1)
+        self.assertEqual(len(self.buzon.pidio("LOGIN")), 1, "una sola entrada para tres clics")
+        self.assertEqual(len(self.buzon.pidio("LIST")), 1)
+        correo._ABIERTO["buzon"].sock.shutdown(2)               # el servidor la ha colgado
+        self.assertIn("3 correos", correo.mira())
+        self.assertEqual(len(self.buzon.pidio("LOGIN")), 2)
+        correo._ABIERTO["hasta"] = 0                         # caducada
+        correo.mira()
+        self.assertEqual(len(self.buzon.pidio("LOGIN")), 3)
+
+    def test_removing_the_account_hangs_up_the_saved_line(self):
+        correo.mira()
+        self.assertTrue(correo._ABIERTO)
+        correo.quita()
+        self.assertFalse(correo._ABIERTO)
+        self.falla("CORREO_SIN_CUENTA", correo.mira)
+
+    def test_a_folder_fetched_ahead_does_not_change_what_the_person_is_looking_at(self):
+        correo.mira()
+        antes = dict(correo._VISTO)
+        lista = correo.de_antemano("enviados", 25)
+        self.assertEqual((lista["sitio"], lista["titulo"], lista["sin_leer"]), ("enviados", "Enviados", 0))
+        self.assertEqual(correo._VISTO, antes)
+
+    def test_formatted_text_goes_out_clean_with_a_plain_twin(self):
+        rico = ('<b>Hola</b> <font color="#c01c28">rojo</font><ul><li>uno</li></ul><script>x()</script>'
+                '<img src="https://x.test/a.png"><a href="javascript:alert(1)">pulsa</a><span style="position:fixed;color:#0052d6">azul</span>')
+        correo.escribe({"para": "luis@acme.test", "asunto": "Prueba", "texto": "Hola rojo", "rico": rico})
+        sale = self.enviado()
+        pagina = sale.get_body(("html",)).get_content()
+        for si in ("<b>Hola</b>", "color:#c01c28", "<li>uno</li>", "color:#0052d6"):
+            self.assertIn(si, pagina)
+        for no in ("script", "x()", "<img", "javascript", "position"):
+            self.assertNotIn(no, pagina)
+        llano = sale.get_body(("plain",)).get_content()
+        self.assertIn("- uno", llano)
+        self.assertNotIn("<", llano)
 
 
 class LeerTests(Caso):
@@ -762,6 +808,7 @@ class EscribirTests(Caso):
         self.assertEqual(guardado["marcas"], {"\\Draft", "\\Seen"})
         self.assertEqual(email.message_from_bytes(guardado["crudo"])["To"], "juan@acme.test")
         self.buzon.carpetas.pop("Borradores")
+        correo._suelta_buzon()
         self.falla("CORREO_CARPETA", correo.borrador, "juan@acme.test", "Propuesta", "Texto")
 
 

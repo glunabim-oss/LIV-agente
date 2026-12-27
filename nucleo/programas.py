@@ -32,7 +32,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import bimcollab, dalux_mcp, enlaces, google, llaves, lugar, paquetes, pc, proyectos
+from . import bimcollab, dalux_mcp, enlaces, fichas, google, llaves, lugar, paquetes, pc, proyectos
 from .errores import Fallo
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -645,9 +645,14 @@ def _abre(p: Programa) -> dict:
         raise Fallo(f"{p.nombre} no está conectado: {_dice_falta(p, que)}. Se hace en «Conexiones».", "PROGRAMA_FALTA", 409)
     paquetes.asegura("mcp")
     try:
-        return enlaces.ACTIVOS.abre(p.id, _receta(p))
+        enlace = enlaces.ACTIVOS.abre(p.id, _receta(p))
     except Fallo as fallo:
         raise _claro(p, fallo) from None
+    # Lo que sabe hacer, para su ficha en el panel: se apunta la primera vez, y cuando el conector cambia.
+    lista = [[t.name, " ".join(str(t.description or "").split())[:200]] for t in enlace["herramientas"]]
+    if llaves.lee(p.id).get("lista") != lista:
+        llaves.guarda(p.id, lista=lista)
+    return enlace
 
 
 def _suyo(dicho: str) -> str:
@@ -1143,7 +1148,8 @@ def _curso(p: Programa) -> tuple[dict, str]:
 
 
 def _fila(p: Programa) -> dict:
-    fila = {"id": p.id, "n": p.numero, "nombre": p.nombre, "bloque": p.bloque, "para": p.para, "clase": p.clase}
+    fila = {"id": p.id, "n": p.numero, "nombre": p.nombre, "bloque": p.bloque, "para": p.para, "clase": p.clase,
+            "tipo": fichas.TIPO[p.id], "casa": fichas.CASA[p.id]}
     if p.clase in ("liv", "luego"):
         return {**fila, "estado": "liv" if p.clase == "liv" else "luego", "dice": p.nota}
     dato, que = llaves.lee(p.id), falta(p)
@@ -1193,9 +1199,12 @@ def panel() -> dict:
     return {"programas": filas, "puestas": sum(f["estado"] == "puesta" for f in filas),
             "se_conectan": len(CONECTA), "otros": _mcp().ACTIVOS.estado(),
             "vista": {k: _VISTA[k] for k in ("n", "programa", "accion")} if _VISTA else None,
+            "tipos": [tipo for tipo, _ in fichas.TIPOS],
+            "sabe": {p.id: {"entera": bool(llaves.lee(p.id).get("lista")), "lista": fichas.herramientas(p, llaves.lee(p.id).get("lista"), clase)}
+                     for p in CONECTA},
             "actos": [{"cuando": a.get("cuando"), "programa": getattr(POR_ID.get(str(a.get("programa"))), "nombre", "?"),
                        "accion": str(a.get("accion") or ""), "como": a.get("como"), "bien": a.get("bien") is True,
-                       "proyecto": str(a.get("proyecto") or ""), "dice": str(a.get("dice") or "")} for a in actos(30)]}
+                       "proyecto": str(a.get("proyecto") or ""), "dice": str(a.get("dice") or "")} for a in actos(60)]}
 
 
 TOKEN = re.compile(r"[A-Za-z0-9._\-]{40,3000}")

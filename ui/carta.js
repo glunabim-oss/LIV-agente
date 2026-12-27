@@ -69,7 +69,12 @@ const LivCarta = (() => {
   /* ---------- escribir uno ---------- */
   let manos = null, hilo = null, contactos = [], va = false;
   const campo = id => String($(id).value || '');
-  const a_medias = () => ['rPara', 'rCc', 'rAsunto', 'rTexto'].some(id => campo(id).trim()) && !!campo('rTexto').trim();
+  // El texto se escribe en una hoja con formato (contenteditable): lo que se lee de ella es su texto, y su
+  // pagina solo cuando de verdad lleva formato. El servidor la vuelve a leer pieza a pieza antes de enviarla.
+  const texto = () => String($('rTexto').innerText || '').replace(/\u00a0/g, ' ').trim();
+  const CON_FORMATO = /<(b|strong|i|em|u|s|strike|ul|ol|font)\b|style="[^"]*(color|font-size|font-weight|font-style|text-decoration)/i;
+  const rico = () => { const h = String($('rTexto').innerHTML || ''); return CON_FORMATO.test(h) ? h : ''; };
+  const a_medias = () => !!texto();
   const abierta = () => !$('redacta').hidden;
   const sin_tildes = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   function dice(texto, cae){
@@ -82,12 +87,55 @@ const LivCarta = (() => {
     for(const id of ['rEnvia', 'rBorrador', 'rDescarta']) $(id).disabled = si;
   }
   function vacia(){
-    for(const id of ['rPara', 'rCc', 'rAsunto', 'rTexto']) $(id).value = '';
+    for(const id of ['rPara', 'rCc', 'rAsunto']) $(id).value = '';
+    $('rTexto').replaceChildren();
     hilo = null;
     $('rCc').parentNode.hidden = true;
     $('rVerCc').hidden = false;
     seguro(false);
     ofrece();
+  }
+  // Un borrador tuyo que se sigue escribiendo: sus piezas otra vez como texto con formato. Ni imagenes ni enlaces.
+  const DE_EDITAR = {p:'div', div:'div', b:'b', i:'i', u:'u', s:'s', ul:'ul', ol:'ol', li:'li', span:'span', h:'b', br:'br', pre:'div', cita:'div'};
+  function para_editar(trozos){
+    const salen = [];
+    for(const t of trozos || []){
+      if(typeof t === 'string'){ salen.push(document.createTextNode(t)); continue; }
+      if(!Array.isArray(t) || t[0] === 'img') continue;
+      const tag = Object.prototype.hasOwnProperty.call(DE_EDITAR, t[0]) ? DE_EDITAR[t[0]] : 'span', n = crea(tag), dato = t[2] || {};
+      if(/^#[0-9a-f]{6}$/.test(dato.color || '')) n.style.color = dato.color;
+      if(dato.negra) n.style.fontWeight = 'bold';
+      if(dato.cursiva) n.style.fontStyle = 'italic';
+      if(TALLAS[dato.talla]) n.style.fontSize = TALLAS[dato.talla];
+      n.append(...para_editar(t[1]));
+      salen.push(n);
+    }
+    return salen;
+  }
+  const TALLAS = {chica:'12px', grande:'20px'};
+  // La barra de formato. Lo hace el propio navegador sobre lo que esta seleccionado, y la seleccion no se pierde
+  // al pulsar porque el boton no coge el foco.
+  function da_formato(orden, valor){
+    $('rTexto').focus();
+    document.execCommand('styleWithCSS', false, false);      // con etiquetas: los estilos en linea los corta la CSP
+    document.execCommand(orden, false, valor);
+    if(orden === 'fontSize')                       // el navegador solo sabe de tallas del 1 al 7: se cambian por las nuestras
+      for(const f of [...$('rTexto').querySelectorAll('font[size]')]){
+        const talla = {2:'12px', 5:'20px'}[f.getAttribute('size')];
+        f.removeAttribute('size');
+        if(talla) f.style.fontSize = talla;
+      }
+    pinta_formato();
+  }
+  const ESTADOS = ['bold', 'italic', 'underline', 'strikeThrough', 'insertUnorderedList', 'insertOrderedList'];
+  function pinta_formato(){
+    for(const b of $('rFormato').children){
+      const que = b.dataset && b.dataset.formato;
+      if(!ESTADOS.includes(que)) continue;
+      let puesto = false;
+      try{ puesto = document.queryCommandState(que); }catch(e){}
+      b.setAttribute('aria-pressed', String(puesto));
+    }
   }
   let reloj = 0, pregunta = false;
   function seguro(si){
@@ -110,7 +158,7 @@ const LivCarta = (() => {
       $('rPara').value = o.para || '';
       $('rCc').value = o.cc || '';
       $('rAsunto').value = o.asunto || '';
-      $('rTexto').value = o.texto || '';
+      $('rTexto').replaceChildren(...(o.trozos ? para_editar(o.trozos) : o.texto ? [document.createTextNode(o.texto)] : []));
       hilo = o.responde_a ? {responde_a:o.responde_a, carpeta:o.carpeta || ''} : null;
       if(o.cc) ver_cc();
       dice(o.dice || '');
@@ -153,7 +201,7 @@ const LivCarta = (() => {
     dice(borrador ? 'Guardando el borrador…' : 'Enviando…');
     ocupa(true);
     const dato = {para:campo('rPara').replace(/[,;\s]+$/, ''), cc:campo('rCc').replace(/[,;\s]+$/, ''), asunto:campo('rAsunto'),
-                  texto:campo('rTexto'), ...(borrador ? {borrador:true} : {}), ...(hilo ? {...hilo, cita:!!$('rCita').checked} : {})};
+                  texto:texto(), ...(rico() ? {rico:rico()} : {}), ...(borrador ? {borrador:true} : {}), ...(hilo ? {...hilo, cita:!!$('rCita').checked} : {})};
     let hecho;
     try{ hecho = await manos.envia(dato); }
     catch(e){ ocupa(false); dice(String((e && e.message) || 'No ha salido.').replace(/\s*\[[A-Z][A-Z0-9_]+\]$/, ''), true); return; }
@@ -179,6 +227,22 @@ const LivCarta = (() => {
       $(id).oninput = () => { cual = id; ofrece(); };
     }
     for(const id of ['rAsunto', 'rTexto']) $(id).onfocus = () => { $('rGente').hidden = true; };
+    for(const b of $('rFormato').children){
+      const que = b.dataset && b.dataset.formato;
+      if(!que) continue;
+      if(que === 'fontSize' || que === 'foreColor'){ b.onchange = () => { da_formato(que, b.value); b.value = ''; }; continue; }
+      b.onmousedown = e => e.preventDefault();
+      b.onclick = () => da_formato(que);
+    }
+    $('rTexto').onkeyup = $('rTexto').onmouseup = pinta_formato;
+    // Se pega el texto, sin la pagina de la que venga; y un archivo o una captura pegados se adjuntan.
+    $('rTexto').onpaste = e => {
+      const datos = e.clipboardData;
+      if(!datos) return;
+      e.preventDefault();
+      if(datos.files && datos.files.length && !datos.getData('text/plain')){ manos.adjunta([...datos.files]); return; }
+      document.execCommand('insertText', false, datos.getData('text/plain'));
+    };
   }
   return {pinta, arranca, abre, abierta, a_medias, cierra, gente:lista => { contactos = Array.isArray(lista) ? lista : []; }};
 })();

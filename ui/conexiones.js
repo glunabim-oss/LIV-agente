@@ -22,7 +22,19 @@ const boton = (clase, texto) => { const b = crea('button', clase, texto); b.type
 const en_llano = (e, si_no) => String((e && e.message) || si_no).replace(/\s*\[[A-Z][A-Z0-9_]+\]$/, '');
 const RONDA = 1500;                              // cada cuanto se mira como va una conexion en marcha
 
-const GRUPOS = [['puesta', 'Conectados'], ['falta', 'Para conectar'], ['liv', 'Ya lo hace LIV'], ['luego', 'Más adelante']];
+// Los logos: los oficiales de cada uno. De los que no lo dan para esto van sus iniciales, con su color.
+const LOGOS = {revit:'svg', autocad:'svg', sketchup:'svg', blender:'svg', gmail:'svg', calendar:'svg', whatsapp:'svg', opera:'svg',
+               monday:'png', dalux:'png', bimcollab:'png', cype:'png', openbim:'png'};
+const SIGLAS = {gela:'G', edificius:'Ed', word:'W', excel:'X', onedrive:'OD', sii:'SII'};
+function logo(p){
+  const caja = crea('span', 'cx-logo cx-logo-' + p.id);
+  if(LOGOS[p.id]){
+    const img = crea('img');
+    img.src = '/logo-' + p.id + '.' + LOGOS[p.id]; img.alt = '';
+    caja.append(img);
+  }else caja.textContent = SIGLAS[p.id] || p.nombre.slice(0, 2);
+  return caja;
+}
 const ROTULO = {puesta:'Conectado', yendo:'En ello…', fallo:'No conecta', falta:'Sin conectar', lista:'Listo para conectar',
                 liv:'Ya lo hace LIV', luego:'Más adelante'};
 // Con el conector puesto pero el programa cerrado no se dice «Conectado» a secas.
@@ -175,7 +187,9 @@ function elige(id){
   cierra_carpetas();
   for(const c of CAMPOS) $(c).value = '';        // una llave a medias no pasa a otro
   $('xCliente').dataset.abierto = '';
+  v.todos = false;
   pinta();
+  $('xFicha').scrollTop = 0;
 }
 function mira(ve){
   const nombre = String(ve || '').split(' · ')[0], p = filas().find(x => x.nombre === nombre);
@@ -188,8 +202,10 @@ function fila(p){
   li.tabIndex = 0;
   const luz = crea('i', 'cx-luz cx-' + (p.cerrado ? 'cerrado' : p.estado)), de = crea('span', 'cx-de');
   luz.title = rotulo(p);
+  const suyo = logo(p);
+  suyo.append(luz);
   de.append(crea('b', '', p.nombre), crea('span', 'que', p.cerrado || p.estado === 'fallo' || p.estado === 'yendo' ? rotulo(p) : p.para));
-  li.append(luz, de);
+  li.append(suyo, de);
   li.setAttribute('aria-label', p.nombre + ': ' + rotulo(p));
   li.onclick = () => elige(p.id);
   li.onkeydown = e => { if(e.key === 'Enter') elige(p.id); };
@@ -198,8 +214,8 @@ function fila(p){
 function pinta_lista(){
   const puestas = filas().filter(p => p.estado === 'puesta').length;
   $('xCuenta').textContent = v.vista ? puestas + ' de ' + v.vista.se_conectan : '';
-  $('xLista').replaceChildren(...GRUPOS.flatMap(([cual, titulo]) => {
-    const suyos = filas().filter(p => grupo(p) === cual);
+  $('xLista').replaceChildren(...((v.vista && v.vista.tipos) || []).flatMap(titulo => {
+    const suyos = filas().filter(p => p.tipo === titulo);
     if(!suyos.length) return [];
     const ul = crea('ul');
     ul.append(...suyos.map(fila));
@@ -213,7 +229,9 @@ function pinta_ficha(){
   $('xFicha').hidden = !p;
   if(!p) return;
   const g = GUIA[p.id] || {}, sigue = p.estado !== 'puesta' && p.estado !== 'yendo' && !!GUIA[p.id];
+  $('xLogo').replaceChildren(logo(p));
   $('xNombre').textContent = p.nombre;
+  $('xCasa').textContent = p.casa || '';
   $('xEstado').textContent = rotulo(p);
   $('xEstado').className = 'cx-estado cx-' + (p.cerrado ? 'cerrado' : p.estado);
   $('xPara').textContent = p.para.charAt(0).toUpperCase() + p.para.slice(1) + '.';
@@ -242,9 +260,43 @@ function pinta_ficha(){
   const puede = [['Sin preguntarte', g.mira], ['Con tu clic', g.pide], ['Nunca', g.nunca]].filter(x => x[1]);
   $('xPuede').replaceChildren(...puede.flatMap(([t, d]) => [crea('dt', '', t), crea('dd', '', d)]));
   $('xPuede').hidden = !puede.length;
-  $('xPie').textContent = [p.version && 'Versión ' + p.version, p.revisada && 'Revisado: ' + p.revisada, p.carpeta].filter(Boolean).join(' · ');
+  pinta_pide(p);
+  pinta_sabe(p);
+  const datos = [['Conector', p.revisada], ['Versión', p.version], ['Dónde entra', p.carpeta], ['Programa en este PC', p.programa]].filter(x => x[1]);
+  $('xDatos').replaceChildren(...datos.flatMap(([t, d]) => [crea('dt', '', t), crea('dd', '', String(d))]));
+  $('xDatosCaja').hidden = !datos.length;
   pinta_carpetas();
   pinta_vista(p);
+}
+// Por donde empezar: cada una es una orden de verdad, y se le pide con un clic.
+function pinta_pide(p){
+  const frases = p.estado === 'puesta' ? LivTaller.frases(p.id) : [];
+  $('xPide').hidden = !frases.length;
+  $('xFrases').replaceChildren(...frases.map(f => { const b = boton('', f); b.onclick = () => LivTaller.di(p.id, f); return b; }));
+}
+// Todo lo que sabe hacer, separado por lo que pasa al usarlo.
+const CLASES = [['lee', 'Solo mira', 'lo hago sin preguntarte'], ['segun', 'Mira o cambia', 'si va a cambiar algo, te pregunto'],
+                ['cambia', 'Cambia algo', 'te lo enseño antes y espera tu clic'], ['script', 'Scripts', ''], ['nunca', 'Bloqueado', 'no lo uso nunca']];
+function pinta_sabe(p){
+  const d = v.vista && v.vista.sabe && v.vista.sabe[p.id], lista = (d && d.lista) || [];
+  $('xSabe').hidden = !lista.length;
+  if(!lista.length) return;
+  $('xSabeNota').textContent = d.entera ? lista.length + ' herramientas' : 'las que conozco; la lista entera sale al conectarlo';
+  const abiertas = new Set([...$('xSabeListas').children].filter(x => x.open).map(x => x.dataset.clase));
+  const otro = $('xSabeListas').dataset.de !== p.id;
+  $('xSabeListas').dataset.de = p.id;
+  $('xSabeListas').replaceChildren(...CLASES.flatMap(([cual, titulo, nota]) => {
+    const suyas = lista.filter(h => h.como === cual);
+    if(!suyas.length) return [];
+    const caja = crea('details', 'cx-clase cx-de-' + cual), alto = crea('summary'), ul = crea('ul');
+    caja.dataset.clase = cual;
+    caja.open = otro ? cual !== 'nunca' : abiertas.has(cual);
+    const dice = cual === 'script' ? (p.scripts ? 'encendidos: cada uno te lo enseño entero' : 'apagados') : nota;
+    alto.append(crea('b', '', titulo + ' '), crea('i', '', String(suyas.length)), crea('span', '', dice));
+    ul.append(...suyas.map(h => { const li = crea('li'); li.append(crea('span', '', h.d), crea('code', '', h.n)); return li; }));
+    caja.append(alto, ul);
+    return [caja];
+  }));
 }
 function enlace(p, texto){
   const a = crea('a', 'cx-abre', texto);
@@ -363,12 +415,23 @@ function cuando(texto){
   const hoy = new Date(), es_hoy = hoy.getFullYear() === a && hoy.getMonth() + 1 === m && hoy.getDate() === d;
   return (es_hoy ? '' : d + ' ' + MES[m - 1] + ', ') + hora.slice(0, 5);
 }
+// «Buscar choques entre disciplinas» dice mas que «buscar_choques».
+function como_se_llama(a){
+  const p = filas().find(x => x.nombre === a.programa), d = p && v.vista.sabe && v.vista.sabe[p.id];
+  const h = d && d.lista.find(x => x.n === a.accion);
+  return h ? h.d : a.accion;
+}
 const COMO = {lee:'solo miró', cambia:'con tu permiso', script:'script, con tu permiso', liv:''};
 function pinta_actos(){
-  const actos = (v.vista && v.vista.actos) || [];
+  // Lo del programa que se mira; con el boton, lo de todos.
+  const p = la(), todos = (v.vista && v.vista.actos) || [], suyos = p ? todos.filter(a => a.programa === p.nombre) : todos;
+  const actos = v.todos ? todos : suyos;
+  $('xActosDe').textContent = v.todos || !p ? 'Lo que he hecho' : 'Lo que he hecho en ' + p.nombre;
+  $('xActosTodos').textContent = v.todos && p ? 'Solo lo de ' + p.nombre : 'Ver lo de todos';
+  $('xActosTodos').hidden = !p || todos.length === suyos.length;
   $('xActos').replaceChildren(...(actos.length ? actos.map(a => {
     const li = crea('li', 'cx-acto' + (a.bien ? '' : ' cx-mal')), de = crea('span', 'cx-de');
-    de.append(crea('span', 'cx-que', a.programa + ' · ' + a.accion));
+    de.append(crea('span', 'cx-que', (v.todos ? a.programa + ' · ' : '') + como_se_llama(a)));
     const mas = [a.bien ? a.accion === 'gela.run_calculation' ? 'calculó' : COMO[a.como] || '' : 'falló' + (a.dice ? ': ' + a.dice : ''), a.proyecto].filter(Boolean).join(' · ');
     if(mas) de.append(crea('span', 'cx-mas', mas));
     li.append(de, crea('em', '', cuando(a.cuando)));
@@ -396,6 +459,7 @@ function arranca(m){
       pinta_ficha();
     }
   };
+  $('xActosTodos').onclick = () => { v.todos = !v.todos; pinta_actos(); };
   $('xScriptsSi').onchange = () => manda({hace:'scripts', si:$('xScriptsSi').checked});
   $('xUsa').onclick = async () => {
     const ruta = v.carpetas && v.carpetas.ruta;

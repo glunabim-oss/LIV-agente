@@ -25,6 +25,9 @@ class El{
   set textContent(v){this._texto=String(v);this.children=[]}
   get etiquetas(){return this.children.flatMap(k=>[k.tag,...k.etiquetas])}
 }
+const TIPO={monday:'Gestión',sii:'Gestión',revit:'Modelado',blender:'Modelado',dalux:'Obra',bimcollab:'Obra',openbim:'Obra',gela:'Cálculo',cype:'Cálculo',edificius:'Cálculo',
+  gmail:'Correo',calendar:'Correo',word:'Documentos'};
+const TIPOS=['Gestión','Modelado','Obra','Cálculo','Correo','Documentos'];
 const P=(id,nombre,estado,mas={})=>({id,nombre,estado,n:1,bloque:'',para:'para '+nombre,clase:'remoto',dice:'',falta:'',pagina:'https://ejemplo.test/'+id,
   revisada:'servidor oficial',version:'',contesta:'',scripts:null,...mas});
 const PANEL=(cambia={},mas={})=>({programas:[
@@ -41,7 +44,8 @@ const PANEL=(cambia={},mas={})=>({programas:[
   P('cype','CYPE','falta',{falta:'instalar',carpeta:''}),
   P('edificius','Edificius','falta',{falta:'instalar'}),
   {id:'sii',n:12,nombre:'SII',bloque:'',para:'facturas',clase:'luego',estado:'luego',dice:'Sin conector.'},
-].map(p=>({...p,...(cambia[p.id]||{})})),puestas:0,se_conectan:10,otros:[],vista:null,actos:[],...mas});
+].map(p=>({...p,tipo:TIPO[p.id],casa:'Casa de '+p.nombre,...(cambia[p.id]||{})})),tipos:TIPOS,sabe:{monday:{entera:true,lista:[
+  {n:'get_board_info',d:'Un tablero',como:'lee'},{n:'create_item',d:'Crear una tarea',como:'cambia'},{n:'all_monday_api',d:'Órdenes libres',como:'nunca'}]}},puestas:0,se_conectan:10,otros:[],vista:null,actos:[],...mas});
 
 async function abre(panel=PANEL(),{contesta,...otras}={}){
   const ids=Object.fromEntries([...html.matchAll(/\bid="([^"]+)"/g)].map(([,id])=>[id,new El()]));
@@ -56,7 +60,9 @@ async function abre(panel=PANEL(),{contesta,...otras}={}){
       carpetas:ruta?[]:[{nombre:'GELA',ruta:'/casa/GELA'}]}),
     programaImagen:async n=>'blob:'+n,suelta:u=>sueltas.push(u),...otras,
   };
-  const caja={document:{getElementById:id=>{assert.ok(ids[id],'falta '+id);return ids[id]},createElement:t=>new El(t)},
+  const taller=[];
+  const caja={LivTaller:{frases:c=>c==='monday'?['¿Qué tengo pendiente?']:[],di:(c,f)=>taller.push([c,f])},
+    document:{getElementById:id=>{assert.ok(ids[id],'falta '+id);return ids[id]},createElement:t=>new El(t)},
     setTimeout:(fn,ms)=>relojes.push({fn,ms}),clearTimeout:n=>{if(relojes[n-1])relojes[n-1].fn=null}};
   vm.createContext(caja);
   vm.runInContext(ui('conexiones.js')+'\n;this.C=LivConexiones;',caja);
@@ -68,13 +74,16 @@ async function abre(panel=PANEL(),{contesta,...otras}={}){
   const botones=()=>ids.xHacer.children.map(b=>b.textContent);
   const boton=t=>ids.xHacer.children.find(b=>b.textContent===t);
   const pasa=()=>{for(const r of relojes)if(r.fn){const f=r.fn;r.fn=null;f()}};
-  return {C,ids,mandado,pedido,relojes,sueltas,espera,filas,elige,botones,boton,pasa,pon:p=>{ahora=p}};
+  return {C,ids,taller,mandado,pedido,relojes,sueltas,espera,filas,elige,botones,boton,pasa,pon:p=>{ahora=p}};
 }
 const envia=(v,forma)=>v.ids[forma].onsubmit({preventDefault(){}});
 
-test('Los programas salen agrupados: lo conectado, lo que se puede conectar, lo que ya hace LIV y lo que vendrá',async()=>{
+test('Los programas salen por tipo, cada uno con su logo o sus iniciales',async()=>{
   const v=await abre(PANEL({monday:{estado:'puesta',falta:''}}));
-  assert.deepEqual(v.ids.xLista.children.filter(e=>e.tag==='h5').map(e=>e.textContent),['Conectados','Para conectar','Ya lo hace LIV','Más adelante']);
+  assert.deepEqual(v.ids.xLista.children.filter(e=>e.tag==='h5').map(e=>e.textContent),TIPOS);
+  const logo=n=>v.filas().find(li=>li.attrs['aria-label'].startsWith(n+':')).children[0];
+  assert.equal(logo('Monday').children[0].src,'/logo-monday.png');
+  assert.match(logo('Word').textContent,/^W/);
   assert.equal(v.ids.xCuenta.textContent,'1 de 10');
   assert.equal(v.ids.xNombre.textContent,'Gmail','se abre por el primero que queda por conectar');
   v.elige('SII');
@@ -266,7 +275,7 @@ test('Lo que dice un programa entra como texto, nunca como página',async()=>{
   const v=await abre(PANEL({blender:{estado:'puesta',falta:'',contesta:malo,dice:malo,version:malo}},
     {actos:[{cuando:'2026-12-26 10:31:00',programa:'Blender',accion:malo,como:'cambia',bien:false,proyecto:malo,dice:malo}]}));
   v.elige('Blender');
-  for(const id of ['xComo','xContesta','xPie','xActos']){
+  for(const id of ['xComo','xContesta','xDatos','xActos']){
     assert.ok(v.ids[id].textContent.includes(malo),id);
     assert.ok(!v.ids[id].etiquetas.includes('img'),id);
   }
@@ -276,8 +285,13 @@ test('Lo que dice un programa entra como texto, nunca como página',async()=>{
 test('Se ve lo que ha hecho: qué miró, qué cambió con tu permiso y qué falló',async()=>{
   const a=(accion,como,bien,mas={})=>({cuando:'2020-03-04 09:05:59',programa:'Monday',accion,como,bien,proyecto:'',dice:'',...mas});
   const v=await abre(PANEL({},{actos:[a('get_board_info','lee',true),a('create_item','cambia',true,{proyecto:'Hospital'}),a('update_items','cambia',false,{dice:'se cortó'})]}));
+  v.elige('Monday');
   assert.deepEqual(v.ids.xActos.children.map(li=>li.textContent),
-    ['Monday · get_board_infosolo miró4 mar, 09:05','Monday · create_itemcon tu permiso · Hospital4 mar, 09:05','Monday · update_itemsfalló: se cortó4 mar, 09:05']);
+    ['Un tablerosolo miró4 mar, 09:05','Crear una tareacon tu permiso · Hospital4 mar, 09:05','update_itemsfalló: se cortó4 mar, 09:05']);
+  v.elige('GELA');
+  assert.match(v.ids.xActos.textContent,/^Todavía nada/,'cada ficha enseña lo suyo');
+  v.ids.xActosTodos.onclick();
+  assert.match(v.ids.xActos.textContent,/^Monday · Un tablero/);
   assert.match((await abre()).ids.xActos.textContent,/^Todavía nada/);
 });
 
@@ -318,4 +332,16 @@ test('Edificius dice que no crea ductos nativos',async()=>{
   v.boton('Instalar').onclick();
   await v.espera();
   assert.deepEqual(v.mandado,[{programa:'edificius',hace:'instala'}]);
+});
+
+test('La ficha enseña todas las herramientas, separadas por lo que pasa al usarlas, y las frases se piden con un clic',async()=>{
+  const v=await abre(PANEL({monday:{estado:'puesta',falta:''}}));
+  v.elige('Monday');
+  assert.deepEqual(v.ids.xSabeListas.children.map(d=>[d.dataset.clase,d.open]),[['lee',true],['cambia',true],['nunca',false]]);
+  assert.match(v.ids.xSabeListas.textContent,/Crear una tarea.*create_item/);
+  assert.equal(v.ids.xSabeNota.textContent,'3 herramientas');
+  v.ids.xFrases.children[0].onclick();
+  assert.deepEqual(v.taller,[['monday','¿Qué tengo pendiente?']]);
+  v.elige('Revit');
+  assert.equal(v.ids.xPide.hidden,true,'sin conectar no se ofrece pedirle nada');
 });

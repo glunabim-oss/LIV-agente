@@ -27,13 +27,13 @@ function monta(responde){
       createMediaStreamSource(){return {connect(){}}} close(){m.cerrados++;return Promise.resolve()}},
     AudioWorkletNode:class{constructor(){this.port={};m.nodo=this}}};
   caja.window=caja;
-  const L=vm.runInNewContext(guion('escucha.js')+'\n;LivEscucha',caja);
+  const L=vm.runInNewContext(guion('sonido.js')+'\n'+guion('escucha.js')+'\n;LivEscucha',caja);
   m.abre=()=>L.abre(async()=>{m.pases++;return {pase:'pase'+m.pases,donde:'wss://api.elevenlabs.io/x',oidos:OIDOS}},
     {parcial:t=>m.visto.push(['parcial',t]),dicho:t=>m.visto.push(['dicho',t]),nivel:n=>m.visto.push(['nivel',n]),cae:e=>m.visto.push(['cae',e.message])});
   m.habla=(...n)=>m.nodo.port.onmessage({data:{pcm:Int16Array.from(n).buffer,fuerza:.1}});
   return m;
 }
-const L=vm.runInNewContext(guion('escucha.js')+'\n;LivEscucha',{window:{}});
+const L=vm.runInNewContext(guion('sonido.js')+'\n'+guion('escucha.js')+'\n;LivEscucha',{window:{}});
 
 test('manda el micrófono en trozos y cuenta lo que se va entendiendo',async()=>{
   const m=monta(ws=>ws.empieza());

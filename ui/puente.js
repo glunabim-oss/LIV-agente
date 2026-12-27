@@ -151,6 +151,7 @@ function di(texto,clase='dice'){
 }
 function aviso(msg='',fijo=false,botones=[]){
   clearTimeout(avisoReloj);
+  if(enHoja())dichoAjuste(msg);                 // con la hoja de ajustes delante, el aviso de detrás no se vería
   $('aviso').hidden=!msg;
   $('aviso').textContent=msg;
   // Un aviso puede ofrecer algo: entonces lleva sus botones.
@@ -400,6 +401,43 @@ async function ponVoz(){
   if(instalando())sigueInstalacion();else aviso();
 }
 
+// ───── Los ajustes que son un formulario ─────────────────────
+// Se abren en su hoja, encima de lo que se esté mirando. Solo cuando LIV los necesita para seguir (la primera
+// vez, o porque Claude ha rechazado la clave) salen en la conversación, que es donde se está hablando de ello.
+const AJUSTES={correo:()=>pideCorreo(),voz:()=>pideModo(),clave:()=>pideLlave('Cambiar la clave de Claude.')};
+const enHoja=()=>!!$('ajuste').open;
+function abreAjuste(cual){
+  if(!estado)return;
+  dichoAjuste('');
+  if(!enHoja())$('ajuste').showModal();
+  $('ajuste').dataset.cual=cual;
+  for(const b of $('ajusteLados').children)b.setAttribute('aria-pressed',String(b.dataset.ajuste===cual));
+  $('ajusteCuerpo').replaceChildren();
+  AJUSTES[cual]();
+}
+function cierraAjuste(){$('ajusteCuerpo').replaceChildren();if(enHoja())$('ajuste').close()}
+function ponAjuste(caja){
+  if(enHoja()){$('ajusteCuerpo').replaceChildren(caja);return}
+  $('hablado').append(caja);
+  document.body.classList.add('hablando');
+}
+// `hecho`: ya se ha guardado; en la hoja se vuelve a enseñar el apartado como ha quedado. Si no, se cierra.
+function quitaAjuste(caja,hecho){
+  caja.remove();
+  if(enHoja()){
+    if(!hecho){cierraAjuste();return}
+    const cual=$('ajuste').dataset.cual;
+    if(cual==='clave')$('ajusteCuerpo').replaceChildren();
+    else queueMicrotask(()=>{if(enHoja()&&$('ajuste').dataset.cual===cual&&!$('ajusteCuerpo').childElementCount)AJUSTES[cual]()});
+    return;
+  }
+  if(!$('hablado').childElementCount)document.body.classList.remove('hablando');
+}
+function dichoAjuste(texto,clase){
+  if(texto&&!enHoja()){di(texto,clase);return}
+  $('ajusteDice').textContent=texto;$('ajusteDice').hidden=!texto;
+}
+
 // ───── La clave ─────────────────────
 // Sale sola cuando no hay clave. Con `motivo` sale aunque haya una: para cambiarla
 // con el botón «clave», o porque Claude ha rechazado la que estaba puesta.
@@ -423,8 +461,8 @@ function pideLlave(motivo=''){
   if(estado.clave){
     // Hay una puesta: se puede dejar como está.
     const deja=document.createElement('button');
-    deja.type='button';deja.textContent='cancelar';
-    deja.onclick=()=>{caja.remove();if(!$('hablado').childElementCount)document.body.classList.remove('hablando')};
+    deja.type='button';deja.textContent='cancelar';deja.className='sobra';
+    deja.onclick=()=>quitaAjuste(caja);
     caja.append(deja);
   }
   caja.onsubmit=async e=>{
@@ -435,17 +473,16 @@ function pideLlave(motivo=''){
       // el fallo sale aquí, la caja sigue abierta y la clave anterior sigue puesta.
       estado=await dame('clave',{clave:campo.value});
       campo.value='';
-      caja.remove();
+      quitaAjuste(caja,true);
       aviso();
       pintaEstado();
-      di((estado.clave_comprobada?'Clave guardada: Claude la acepta.'
+      dichoAjuste((estado.clave_comprobada?'Clave guardada: Claude la acepta.'
           :'Clave guardada, pero no he podido comprobarla: no hay conexión con Claude.')
         +(estado.modo?' Ya puedes '+(estado.modo==='linea'||estado.oido.listo?'hablarme':'escribirme')+'.':''),'hace');
     }catch(err){fallo(err)}
     finally{boton.disabled=false}
   };
-  $('hablado').append(caja);
-  document.body.classList.add('hablando');
+  ponAjuste(caja);
 }
 
 // ───── El correo ───────────────────────────────────────────────────
@@ -499,7 +536,8 @@ function tiraLleva(caja,{en='panel',alPintar=()=>{}}={}){
     if(caja.isConnected)vista=true;
     else if(vista&&caja.isConnected===false){tirasVivas.delete(pinta);return}
     const hay=lleva.archivos.length, panel=en==='panel';
-    if(panel)caja.hidden=!correoPuesto();
+    // En la lista de correos solo sale si ya hay algo puesto: lo que has soltado ahí para que LIV lo mande.
+    if(panel)caja.hidden=!correoPuesto()||!(hay||subiendo);
     const partes=[];
     if(hay||en==='caja'){
       const rotulo=document.createElement('b');
@@ -537,7 +575,7 @@ function tiraLleva(caja,{en='panel',alPintar=()=>{}}={}){
     nota.className='lleva-nota';
     nota.textContent=panel
       ?(hay?(hay===1?'1 archivo':hay+' archivos')+' · '+lleva.pesan+' de '+lleva.caben+'. Dime a quién se lo mando: irán en ese correo.'
-           :'O suéltalos aquí. Irán en el próximo correo que me pidas enviar.')
+           :'')
       :hay?'Salen con este correo.':en==='hoja'?'O suéltalos aquí.':'Ninguno. Puedes adjuntar archivos antes de aprobar.';
     partes.push(nota,elige);
     caja.replaceChildren(...partes);
@@ -693,9 +731,9 @@ function pideCorreo(){
   caja.className='llave';caja.id='buzon';
   const texto=document.createElement('p');
   const fuerte=document.createElement('b');
-  const cierra=()=>{caja.remove();if(!$('hablado').childElementCount)document.body.classList.remove('hablando')};
+  const cierra=()=>quitaAjuste(caja);
   const deja=document.createElement('button');
-  deja.type='button';deja.textContent='cerrar';deja.onclick=cierra;
+  deja.type='button';deja.textContent='cerrar';deja.className='sobra';deja.onclick=cierra;
   if(puesto){
     fuerte.textContent='Correo puesto: '+estado.correo.direccion+'.';
     texto.append(fuerte,' LIV puede mirarlo, leerlo y prepararte respuestas. Enviar un correo espera siempre tu clic, '
@@ -704,13 +742,12 @@ function pideCorreo(){
     quita.type='button';quita.textContent='quitar la cuenta';
     quita.onclick=async()=>{
       quita.disabled=true;
-      try{estado=await dame('correo_quita');cierra();pintaEstado();miraLleva();di('Cuenta de correo quitada de este PC.','hace')}
+      try{estado=await dame('correo_quita');quitaAjuste(caja,true);pintaEstado();miraLleva();dichoAjuste('Cuenta de correo quitada de este PC.','hace')}
       catch(err){fallo(err)}
       finally{quita.disabled=false}
     };
     caja.append(texto,cajaFirma(),quita,deja);
-    $('hablado').append(caja);
-    document.body.classList.add('hablando');
+    ponAjuste(caja);
     return;
   }
   fuerte.textContent='Pon tu correo.';
@@ -751,14 +788,13 @@ function pideCorreo(){
       estado=await dame('correo_pon',{direccion:direccion.value,clave:clave.value,nombre:nombre.value,
         imap:entra.hidden?'':entra.value,smtp:sale.hidden?'':sale.value});
       clave.value='';
-      cierra();aviso();pintaEstado();
-      di('Correo puesto: he entrado a leer y a enviar. Ya puedes preguntarme qué correo tienes.','hace');
+      quitaAjuste(caja,true);aviso();pintaEstado();
+      dichoAjuste('Correo puesto: he entrado a leer y a enviar. Ya puedes preguntarme qué correo tienes.','hace');
       miraLleva();
     }catch(err){fallo(err)}
     finally{boton.disabled=false;boton.textContent='entrar y guardar'}
   };
-  $('hablado').append(caja);
-  document.body.classList.add('hablando');
+  ponAjuste(caja);
   direccion.focus();
 }
 
@@ -787,17 +823,16 @@ function pideModo(){
     b.onclick=async()=>{
       if(ocupada||viva||abriendo){aviso('Espera a que termine lo que estoy haciendo.');return}
       try{estado=await dame('modo',{modo})}catch(e){fallo(e);return}
-      caja.remove();
-      if(!$('hablado').childElementCount)document.body.classList.remove('hablando');
+      quitaAjuste(caja,true);
       sinDictado=false;avisado='';
       aviso();
       pintaEstado();
       if(modo==='fluida'){
-        if(estado.fluida.clave)di('Conversación fluida. Pulsa el micrófono y háblame; puedes interrumpirme cuando quieras.','hace');
+        if(estado.fluida.clave)dichoAjuste('Conversación fluida. Pulsa el micrófono y háblame; puedes interrumpirme cuando quieras.','hace');
         else pideModo();                       // falta la clave de ElevenLabs: se pide aquí mismo
         return;
       }
-      di(modo==='linea'?'Te escucho y te hablo en línea. Ya puedes hablarme.'
+      dichoAjuste(modo==='linea'?'Te escucho y te hablo en línea. Ya puedes hablarme.'
         :'Te escucho y te hablo con este PC.'+(estado.oido.listo?' Ya puedes hablarme.':''),'hace');
       // En este PC los motores se cargan ahora: se dice mientras dura. En línea no hay nada que cargar.
       if(modo==='local'){if(instalando())sigueInstalacion();else esperaVoz()}
@@ -818,12 +853,11 @@ function pideModo(){
   }
   if(estado.modo){
     const cierra=document.createElement('button');
-    cierra.type='button';cierra.textContent='cerrar';
-    cierra.onclick=()=>{caja.remove();if(!$('hablado').childElementCount)document.body.classList.remove('hablando')};
+    cierra.type='button';cierra.textContent='cerrar';cierra.className='sobra';
+    cierra.onclick=()=>quitaAjuste(caja);
     caja.append(cierra);
   }
-  $('hablado').append(caja);
-  document.body.classList.add('hablando');
+  ponAjuste(caja);
 }
 // A qué ritmo hablo. Vale para cualquier voz: la del navegador, la del PC o la profesional.
 const comoSuena=v=>'×'+Number(v).toFixed(2).replace('.',',')
@@ -922,8 +956,8 @@ function vozMia(caja){
       const usar=!estado.voz_pc;
       if(!await cambia(usar))return;
       pideModo();
-      if(usar){di('Voy a hablar con mi voz de este PC. Mientras carga, sigo con la del navegador.','hace');esperaVoz()}
-      else di('Vuelvo a hablar con la voz del navegador.','hace');
+      if(usar){dichoAjuste('Voy a hablar con mi voz de este PC. Mientras carga, sigo con la del navegador.','hace');esperaVoz()}
+      else dichoAjuste('Vuelvo a hablar con la voz del navegador.','hace');
     };
   }else if(plan.voz_natural){
     texto.append(fuerte,' Una voz con carácter, generada en la gráfica de este PC: no cuesta nada y lo que digo no sale de aquí. '
@@ -931,8 +965,7 @@ function vozMia(caja){
     b.textContent='instalar mi voz del PC';
     b.onclick=async()=>{
       if(!await cambia(true))return;
-      caja.remove();
-      if(!$('hablado').childElementCount)document.body.classList.remove('hablando');
+      quitaAjuste(caja,true);
       ponVoz();
     };
   }else{
@@ -970,7 +1003,7 @@ function vozPro(caja){
         estado=r;vocesPro=r.voces||null;avisado='';
         aviso();pintaEstado();
         pideModo();
-        di('Voz profesional puesta: '+estado.voz_pro.nombre+'. Pulsa «probar» para oírla, o elige otra.','hace');
+        dichoAjuste('Voz profesional puesta: '+estado.voz_pro.nombre+'. Pulsa «probar» para oírla, o elige otra.','hace');
       }catch(e){fallo(e)}
       finally{pone.disabled=false}
     };
@@ -1087,7 +1120,7 @@ function vozPro(caja){
 // ───── La voz de LIV ─────────────────────
 function despierta(){
   try{
-    if(!salida&&window.AudioContext)salida=new AudioContext();
+    if(!salida&&window.AudioContext)salida=LivSonido.contexto(new AudioContext());
     if(salida&&salida.state==='suspended')salida.resume().catch(()=>{});
   }catch(e){salida=null}
 }
@@ -1124,7 +1157,7 @@ async function diEnAlto(texto){
 }
 function suena(blob){
   return new Promise(resuelve=>{
-    const url=URL.createObjectURL(blob), sonido=new Audio(url);
+    const url=URL.createObjectURL(blob), sonido=LivSonido.suena(new Audio(url));
     // Más deprisa sin subir el tono: sirve igual para la voz del PC y la profesional.
     try{sonido.preservesPitch=true;sonido.defaultPlaybackRate=velocidad();sonido.playbackRate=velocidad()}catch(e){}
     sonando=sonido;vozFuera=true;
@@ -1215,7 +1248,7 @@ let sinVocesDicho=false;
 async function vozSistema(texto){
   const voz=await vozDeWindows();
   if(!voz){
-    if(!sinVocesDicho){sinVocesDicho=true;aviso('Este navegador no tiene ninguna voz instalada, así que no puedo hablar en voz alta. Lo que digo está escrito arriba.',true)}
+    if(!sinVocesDicho){sinVocesDicho=true;aviso('Este navegador no tiene ninguna voz instalada, así que no puedo hablar en voz alta. Lo que digo queda escrito en «Trabajar».',true)}
     return;
   }
   if(callada)return;
@@ -1224,7 +1257,7 @@ async function vozSistema(texto){
   // Esa voz no suena en este PC: se aparta y se prueba con la siguiente, una vez por voz.
   vocesRotas.add(voz.name);
   if(vocesWin.some(v=>!vocesRotas.has(v.name)))return vozSistema(texto);
-  if(!sinVocesDicho){sinVocesDicho=true;aviso('Ninguna voz de este PC consigue sonar. Lo que digo está escrito arriba.',true)}
+  if(!sinVocesDicho){sinVocesDicho=true;aviso('Ninguna voz de este PC consigue sonar. Lo que digo queda escrito en «Trabajar».',true)}
 }
 // Dice un texto con una voz concreta del navegador. Resuelve con si sonó.
 function suenaCon(voz,texto){
@@ -1284,6 +1317,7 @@ function pasa(ev){
     case 'sigue': parrafo=null; break;
     case 'accion': {
       ev=muevete(ev);
+      if(ev.ok&&!ev.gesto&&!ev.encuadre)hizo=true;
       const linea=di(ev.ve+(ev.ok?'':' · '+(ev.dice||'falló')),'hace');
       if(!ev.ok)linea.classList.add('falla');
       if(ev.sale)linea.classList.add('sale');
@@ -1357,6 +1391,21 @@ function ensenaMandadas(fotos){
   for(const f of fotos){const img=document.createElement('img');img.src=f.url;img.alt=f.nombre;tira.append(img)}
   donde.append(tira);
 }
+// Un turno que acaba con un panel delante: ella asiente si ha hecho algo, y lo que ha contestado queda a un clic.
+let hizo=false;
+const sinCharla=()=>!['ella','charla'].includes(LivEscenas.cual());
+function acabaEnPanel(){
+  // Lo dicho en este turno: lo que haya detrás de tu última petición.
+  let dijo=false;
+  for(let i=$('hablado').children.length-1;i>=0;i--){
+    const clase=$('hablado').children[i].className;
+    if(/^dice/.test(clase))dijo=true;
+    if(dijo||/^pides/.test(clase))break;
+  }
+  $('leeDicho').hidden=!(sinCharla()&&dijo);
+  if(hizo&&sinCharla()&&typeof LivCara.gesto==='function')LivCara.gesto('asiente');
+  hizo=false;
+}
 // Un turno entero: mandar, leer lo que pasa, y esperar a que acabe de hablar.
 async function turno(ruta,cuerpo,audio=false){
   if(ocupada||cerrada)return;
@@ -1367,6 +1416,7 @@ async function turno(ruta,cuerpo,audio=false){
   aviso();
   pon(audio?'entendiendo':'pensando');
   let mandadas=[];
+  $('leeDicho').hidden=true;hizo=false;
   try{
     if(ruta==='turno'){
       // Lo que le mandas va con lo que dices: se espera a que suba y se ve en tu mensaje.
@@ -1379,6 +1429,7 @@ async function turno(ruta,cuerpo,audio=false){
   }catch(e){fallo(e)}
   finally{
     ocupada=false;porEnsenar=[];
+    acabaEnPanel();
     if(mandadas.length||LivEscenas.cual()==='charla')LivTaller.trae();
     if(!viva)pon('reposo');
     else if(oreja)pon('escuchando');
@@ -1597,7 +1648,7 @@ $('mic').onclick=()=>{if(viva)cuelga();else{sinEscucha=false;conversa()}};
 // Tocar la cara mientras habla o trabaja la hace callar.
 $('nucleo').onclick=()=>{callaYa()};
 // Esc la calla si está hablando; si no, vuelve con ella desde el panel que se esté viendo.
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!(etapa==='respondiendo'&&callaYa()))LivEscenas.vuelve()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!enHoja()&&!(etapa==='respondiendo'&&callaYa()))LivEscenas.vuelve()});
 document.addEventListener('dragover',sobreLaVentana);
 document.addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('soltar')});
 document.addEventListener('drop',sueltaEnLaVentana);
@@ -1635,9 +1686,13 @@ $('nueva').onclick=async()=>{
   catch(e){fallo(e)}
 };
 // Los formularios necesitan sitio: se abren con ella, no al lado de un panel.
-$('clave').onclick=()=>{if(estado){LivEscenas.pon('ella');pideLlave('Cambiar la clave de Claude.')}};
-$('correo').onclick=()=>{if(estado){LivEscenas.pon('ella');pideCorreo()}};
-$('voz').onclick=()=>{if(estado){LivEscenas.pon('ella');pideModo()}};
+for(const cual of ['clave','correo','voz'])$(cual).onclick=()=>abreAjuste(cual);
+for(const b of $('ajusteLados').children)b.onclick=()=>abreAjuste(b.dataset.ajuste);
+$('ajusteCierra').onclick=cierraAjuste;
+$('ajuste').onclose=()=>{$('ajusteCuerpo').replaceChildren();dichoAjuste('')};
+$('sonidoVe').onclick=()=>LivEscenas.pon('pc');
+// Fuera de LIV y de «Trabajar» no se ve la conversación: lo que haya contestado se lee con este botón.
+$('leeDicho').onclick=()=>LivEscenas.pon('charla');
 $('salir').onclick=async()=>{
   if(cerrada)return;
   cuelga();calla();
@@ -1832,7 +1887,8 @@ const MANOS={
   // Dejar una frase empezada en la barra, para que la acabes tú.
   escribe:texto=>{LivEscenas.escribir(true);$('dicho').value=texto;$('dicho').focus()},
   calla:()=>callaYa(),
-  ponCorreo:()=>{if(estado){LivEscenas.pon('ella');pideCorreo()}},
+  ponCorreo:()=>abreAjuste('correo'),
+  adjunta:archivos=>adjunta(archivos),
   // Las imágenes y los adjuntos del correo que se ve. Van del PC a la ventana; no pasan por el modelo.
   imagen:async cuerpo=>URL.createObjectURL(await(await pide('correo_imagen',cuerpo)).blob()),
   // Las que el correo tiene en internet: solo si pides verlas. Y un enlace suyo, en tu navegador, con tu clic.
@@ -1856,12 +1912,13 @@ const MANOS={
 async function arranca(){
   LivTablero.arranca(MANOS);
   LivEscenas.arranca(MANOS);
+  LivSonido.arranca({nivel:v=>LivTablero.micro(v),ocupado:()=>!!(viva||abriendo||LivGraba.activa())}).catch(()=>{});
   LivTaller.arranca({
     pide:cuerpo=>dame('taller',cuerpo),
     sube:async(imagen,nombre)=>(await pide('taller_imagen',imagen,'application/octet-stream',{'X-Nombre':encodeURIComponent(nombre)})).json(),
     quita:n=>dame('taller_imagen',{quita:n}),
     foto:MANOS.programaImagen,di:MANOS.di,fallo:e=>aviso(sinCodigo(e),true),
-    barra:()=>LivEscenas.escribir(true),
+    barra:()=>LivEscenas.escribir(true),abre:()=>LivEscenas.pon('charla'),
     conecta:cual=>{LivEscenas.pon('conexiones');LivConexiones.elige(cual)},
   });
   pon('reposo');

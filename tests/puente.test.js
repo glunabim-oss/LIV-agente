@@ -62,6 +62,8 @@ async function abre(rutas={},{llave='#llave',estado={},prepara=()=>{}}={}){
   const busca=(en,id)=>{for(const k of en.children){if(typeof k==='string')continue;if(k.id===id)return k;const d=busca(k,id);if(d)return d}return null};
   const llamadas=[], cara=[], relojes=[], dichoSistema=[], teclas=[], tablero=[], escenas=[], acompanado=[], cabeceras=[], pedidas=[], reuniones=[];
   let manos=null;
+  // La hoja de ajustes es un <dialog>.
+  Object.assign(ids.ajuste,{open:false,dataset:{},showModal(){this.open=true},close(){this.open=false;if(this.onclose)this.onclose()}});
   const taller=[];
   const todas={estado:()=>({...ESTADO,...estado}),pulso:()=>({llamada:false,avisos:[]}),calla:()=>({}),
     voz_consumo:()=>CONSUMO,fluida_apunta:()=>({apuntado:true}),tablero:()=>PANELES,
@@ -69,6 +71,8 @@ async function abre(rutas={},{llave='#llave',estado={},prepara=()=>{}}={}){
   const caja={
     document:{getElementById:id=>ids[id]||busca(ids.hablado,id),createElement:tag=>new El(tag),body:new El('body'),
       addEventListener:(tipo,fn)=>{teclas.push([tipo,fn])}},
+    queueMicrotask,
+    LivSonido:{arranca:async()=>{},suena:a=>a,contexto:c=>c,abre:async()=>({getTracks:()=>[]})},
     location:{hash:llave},sessionStorage:{getItem:()=>'',setItem(){}},history:{replaceState(){}},
     navigator:{},performance,console,Blob,TextDecoder,window:{},
     URL:{createObjectURL:()=>'blob:x',revokeObjectURL(){}},
@@ -170,20 +174,21 @@ test('El botón «clave» deja cambiarla aunque ya haya una, y se puede cancelar
   const v=await abre({clave:c=>{guardada=c.clave;return {...ESTADO,clave_comprobada:true}}});
   assert.equal(v.ids.hablado.children.length,0,'con clave puesta no la pide sola');
   v.ids.clave.onclick();
-  let caja=v.ids.hablado.children[0];
+  let caja=v.ids.ajusteCuerpo.children[0];
   assert.equal(caja.className,'llave');
   assert.match(caja.textContent,/Cambiar la clave de Claude\./);
   const botones=()=>caja.children.filter(k=>k.tag==='button').map(b=>b.textContent);
   assert.deepEqual(botones(),['guardar','cancelar']);
   caja.children.find(k=>k.textContent==='cancelar').onclick();
-  assert.equal(v.ids.hablado.children.length,0,'cancelar no quita la caja');
+  assert.equal(v.ids.ajusteCuerpo.children.length,0,'cancelar no quita la caja');
   assert.equal(v.llamo('clave').length,0);
   v.ids.clave.onclick();
-  caja=v.ids.hablado.children[0];
+  caja=v.ids.ajusteCuerpo.children[0];
   caja.children.find(k=>k.tag==='input').value='sk-ant-la-nueva';
   await caja.onsubmit({preventDefault(){}});
   assert.equal(guardada,'sk-ant-la-nueva');
-  assert.deepEqual(v.lineas().at(-1),['hace','Clave guardada: Claude la acepta. Ya puedes hablarme.']);
+  assert.equal(v.ids.ajusteDice.textContent,'Clave guardada: Claude la acepta. Ya puedes hablarme.');
+  assert.equal(v.lineas().length,0,'se dice en la hoja, no en la conversación');
 });
 
 test('Una clave mal copiada no se da por guardada: dice que Claude no la acepta y deja pegar otra',async()=>{
@@ -1004,11 +1009,11 @@ test('Sin haber elegido, el micrófono pregunta en vez de escuchar',async()=>{
 test('El botón «voz» deja cambiar de modo, y marca el que está puesto',async()=>{
   const v=await abre({modo:()=>({...ESTADO,...LINEA})});
   v.ids.voz.onclick();
-  const botones=v.ids.hablado.children[0].children.filter(k=>k.tag==='button');
+  const botones=v.ids.ajusteCuerpo.children[0].children.filter(k=>k.tag==='button');
   assert.deepEqual(botones.slice(0,2).map(b=>b.textContent),['rápida · en línea','privada · en este PC ✓']);
   assert.equal(botones.at(-1).textContent,'cerrar');
   botones.at(-1).onclick();
-  assert.equal(v.ids.hablado.children.length,0,'«cerrar» no quita la caja');
+  assert.equal(v.ids.ajusteCuerpo.children.length,0,'«cerrar» no quita la caja');
 });
 
 test('En línea lo que dices llega ya en texto: no se manda audio ni se usa el oído del PC',async()=>{
@@ -1173,7 +1178,7 @@ test('Sin clave de voz profesional explica qué es, qué cuesta y qué sale del 
   let llegada='';
   const v=await abre({voz_clave:c=>{llegada=c.clave;return {...ESTADO,voz_pro:CON_PRO,voces:VOCES_PRO}}},{estado:{voz_pro:SIN_PRO}});
   v.ids.voz.onclick();
-  let caja=v.ids.hablado.children[0];
+  let caja=v.ids.ajusteCuerpo.children[0];
   assert.match(caja.textContent,/Voz profesional \(de pago, opcional\)/);
   assert.match(caja.textContent,/Lo que yo digo viaja a ElevenLabs; lo que dices tú, no/);
   assert.match(caja.textContent,/4 céntimos de dólar por cada mil letras/);
@@ -1186,13 +1191,13 @@ test('Sin clave de voz profesional explica qué es, qué cuesta y qué sale del 
   assert.equal(llegada,'sk_la_clave_de_eleven_0123456789');
   assert.equal(campo.value,'','la clave se quedó escrita en la pantalla');
   // La caja se vuelve a pintar, ya con las voces: sin volver a pedirlas.
-  caja=v.ids.hablado.children.find(k=>k.id==='modos');
+  caja=v.ids.ajusteCuerpo.children.find(k=>k.id==='modos');
   assert.equal(claves(caja).length,0);
   const lista=dentro(caja,'select').at(-1);
   assert.equal(lista.children.map(o=>o.textContent).join(' | '),'Valeria — mujer · en español | Mateo — hombre · en español');
   assert.equal(lista.value,'v-valeria');
   assert.equal(v.llamo('voz_voces').length,0);
-  assert.match(v.lineas().at(-1)[1],/Voz profesional puesta: Valeria/);
+  assert.match(v.ids.ajusteDice.textContent,/Voz profesional puesta: Valeria/);
   assert.ok(!JSON.stringify(v.lineas()).includes('sk_la_clave'),'la clave salió en la conversación');
   // Y se ve fuera de la caja: junto a la cara y en el pie.
   assert.equal(v.cara.filter(c=>c[0]==='lecturas').at(-1)[1].find(f=>f.t==='voz').v,'Valeria · ElevenLabs');
@@ -1203,11 +1208,11 @@ test('Una clave de voz que el servicio rechaza se dice y deja pegar otra',async(
   const mal=Object.assign(Error('ElevenLabs no acepta esa clave.'),{codigo:'CLAVE_VOZ_MALA'});
   const v=await abre({voz_clave:()=>{throw mal}},{estado:{voz_pro:SIN_PRO}});
   v.ids.voz.onclick();
-  const caja=v.ids.hablado.children[0];
+  const caja=v.ids.ajusteCuerpo.children[0];
   claves(caja)[0].value='sk_mala_mala_mala_mala_mala';
   await boton(caja,'poner voz profesional').onclick();
   assert.match(v.ids.aviso.textContent,/ElevenLabs no acepta esa clave.*\[CLAVE_VOZ_MALA\]/);
-  assert.ok(v.ids.hablado.children.includes(caja));
+  assert.ok(v.ids.ajusteCuerpo.children.includes(caja));
   assert.equal(boton(caja,'poner voz profesional').disabled,false);
 });
 
@@ -1217,7 +1222,7 @@ test('Una voz recién diseñada en ElevenLabs aparece sin cerrar LIV: se vuelve 
   const v=await abre({voz_voces:()=>({voces:hay})},{estado:{voz_pro:CON_PRO}});
   v.ids.voz.onclick();
   await new Promise(r=>setTimeout(r,10));
-  const caja=v.ids.hablado.children[0], lista=dentro(caja,'select').at(-1);
+  const caja=v.ids.ajusteCuerpo.children[0], lista=dentro(caja,'select').at(-1);
   assert.equal(lista.children.length,VOCES_PRO.length);
   hay=[SUYA,...VOCES_PRO];                               // la diseña en la web de ElevenLabs
   await boton(caja,'buscar voces nuevas').onclick();
@@ -1236,7 +1241,7 @@ test('Cómo habla la voz profesional: natural, tal cual, tranquila o suave, y se
   },{estado:{voz_pro:con(''),velocidad:1.15}});
   v.ids.voz.onclick();
   await new Promise(r=>setTimeout(r,10));
-  const caja=v.ids.hablado.children[0];
+  const caja=v.ids.ajusteCuerpo.children[0];
   const grupo=caja.children.find(k=>k.className==='tonos'), nota=caja.children[caja.children.indexOf(grupo)+1];
   assert.deepEqual(grupo.children.map(b=>b.textContent),['natural','tal cual','tranquila','suave']);
   assert.match(boton(grupo,'natural').title,/Como una persona/);
@@ -1262,7 +1267,7 @@ test('Sin haber elegido cómo habla, está puesto «natural»; a su ritmo no hay
   const v=await abre({voz_voces:()=>({voces:VOCES_PRO})},{estado:{voz_pro:{...CON_PRO},velocidad:1}});
   v.ids.voz.onclick();
   await new Promise(r=>setTimeout(r,10));
-  const caja=v.ids.hablado.children[0];
+  const caja=v.ids.ajusteCuerpo.children[0];
   const grupo=caja.children.find(k=>k.className==='tonos'), nota=caja.children[caja.children.indexOf(grupo)+1];
   assert.deepEqual(grupo.children.map(b=>b.className),['tonoactivo','','','']);
   assert.equal(nota.hidden,true);
@@ -1273,7 +1278,7 @@ test('Con «natural» y una voz que no interpreta las indicaciones, se dice lo q
   const v=await abre({voz_voces:()=>({voces:VOCES_PRO})},{estado:{voz_pro:dado,velocidad:1}});
   v.ids.voz.onclick();
   await new Promise(r=>setTimeout(r,10));
-  const caja=v.ids.hablado.children[0];
+  const caja=v.ids.ajusteCuerpo.children[0];
   const nota=caja.children[caja.children.indexOf(caja.children.find(k=>k.className==='tonos'))+1];
   assert.match(nota.textContent,/no interpreta las dudas ni las risas/);
   assert.doesNotMatch(nota.textContent,/ritmo/);
@@ -1284,7 +1289,7 @@ test('El tono de la voz dice cuándo no llega entero: el modelo no lo entiende o
   const v=await abre({voz_voces:()=>({voces:VOCES_PRO}),voz_tono:()=>({...ESTADO,voz_pro:dado})},{estado:{voz_pro:dado}});
   v.ids.voz.onclick();
   await new Promise(r=>setTimeout(r,10));
-  const caja=v.ids.hablado.children[0];
+  const caja=v.ids.ajusteCuerpo.children[0];
   const grupo=caja.children.find(k=>k.className==='tonos'), nota=caja.children[caja.children.indexOf(grupo)+1];
   assert.match(nota.textContent,/no entiende la indicación de calma/);
   dado={...dado,indica:true,tono_fuera:'ElevenLabs ha rechazado la peticion (422).'};
@@ -1298,7 +1303,7 @@ test('Si cambiar el tono falla, se dice y la marca no se mueve',async()=>{
     {estado:{voz_pro:{...CON_PRO,tono:'',indica:true,tono_fuera:''}}});
   v.ids.voz.onclick();
   await new Promise(r=>setTimeout(r,10));
-  const grupo=v.ids.hablado.children[0].children.find(k=>k.className==='tonos');
+  const grupo=v.ids.ajusteCuerpo.children[0].children.find(k=>k.className==='tonos');
   await boton(grupo,'suave').onclick();
   assert.deepEqual(grupo.children.map(b=>b.className),['','tonoactivo','','']);
   assert.match(v.ids.aviso.textContent,/No conozco ese tono/);
@@ -1315,7 +1320,7 @@ test('Con la voz puesta: se elige otra, se prueba y se quita',async()=>{
   assert.equal(v.cara.filter(c=>c[0]==='lecturas').at(-1)[1].find(f=>f.t==='voz').v,'Valeria · ElevenLabs');
   v.ids.voz.onclick();
   await new Promise(r=>setTimeout(r,10));                 // las voces se piden al abrir la caja
-  let caja=v.ids.hablado.children[0];
+  let caja=v.ids.ajusteCuerpo.children[0];
   const lista=dentro(caja,'select').at(-1);
   assert.equal(lista.children.length,2);
   lista.value='v-mateo';
@@ -1327,7 +1332,7 @@ test('Con la voz puesta: se elige otra, se prueba y se quita',async()=>{
   assert.equal(v.caja.sonidos.length,1,'la muestra no sonó');
   assert.equal(v.ver().etapa,'reposo');
   await boton(caja,'quitar voz profesional').onclick();
-  caja=v.ids.hablado.children.find(k=>k.id==='modos');
+  caja=v.ids.ajusteCuerpo.children.find(k=>k.id==='modos');
   assert.equal(dentro(caja,'select').length,1,'tras quitarla sigue la lista de voces profesionales');
   assert.equal(claves(caja).length,1,'tras quitarla no deja poner otra');
   assert.doesNotMatch(v.ids.pie.textContent,/ElevenLabs/);
@@ -1338,7 +1343,7 @@ test('Si la voz elegida no se puede cambiar, lo dice y deja la que estaba',async
   const v=await abre({voz_voces:()=>({voces:VOCES_PRO}),voz_elige:()=>{throw mal}},{estado:{voz_pro:CON_PRO}});
   v.ids.voz.onclick();
   await new Promise(r=>setTimeout(r,10));
-  const lista=dentro(v.ids.hablado.children[0],'select').at(-1);
+  const lista=dentro(v.ids.ajusteCuerpo.children[0],'select').at(-1);
   lista.value='v-mateo';
   await lista.onchange();
   assert.equal(lista.value,'v-valeria');
@@ -1384,7 +1389,7 @@ test('El botón «voz» enseña las voces gratis del navegador, deja oírlas y g
                       turno:()=>[{t:'texto',d:'Hola.'},{t:'muda',d:'Hola.'},FIN]},
     {estado:LINEA,prepara:c=>{conLista(usadas)(c);dictable(async()=>'')(c)}});
   v.ids.voz.onclick();
-  const caja=v.ids.hablado.children[0];
+  const caja=v.ids.ajusteCuerpo.children[0];
   assert.match(caja.textContent,/Voz del navegador \(gratis\)\. Edge trae 2 voces naturales en español: en línea, gratis y sin límite/);
   const lista=dentro(caja,'select')[0];
   // Solo las que hablan español, y las naturales primero.
@@ -1419,7 +1424,7 @@ test('La voz elegida se recuerda al abrir; si este PC no la tiene, habla la que 
 test('Sin voces naturales en el navegador lo dice, y dónde están las gratis',async()=>{
   const v=await abre({},{estado:LINEA,prepara:c=>{conLista([],VOCES.slice(0,2))(c);dictable(async()=>'')(c)}});
   v.ids.voz.onclick();
-  const caja=v.ids.hablado.children[0];
+  const caja=v.ids.ajusteCuerpo.children[0];
   assert.match(caja.textContent,/solo está la voz de Windows, la que suena a robot\. Las naturales gratis vienen con Microsoft Edge/);
   assert.equal(dentro(caja,'select')[0].children.length,1);
 });
@@ -1430,7 +1435,7 @@ test('Una voz que no suena al oírla se dice, sin dejar la pantalla colgada',asy
     c.speechSynthesis={getVoices:()=>VOCES,cancel(){},resume(){},speak(){}};      // nunca da señal
   }});
   v.ids.voz.onclick();
-  const caja=v.ids.hablado.children[0];
+  const caja=v.ids.ajusteCuerpo.children[0];
   await boton(caja,'oír').onclick();
   assert.match(v.ids.aviso.textContent,/Esa voz no ha sonado en este PC/);
   assert.equal(boton(caja,'oír').disabled,false);
@@ -1443,7 +1448,7 @@ test('Si el navegador rechaza la voz al ir a hablar, se dice en vez de quedarse 
     c.speechSynthesis={getVoices:()=>VOCES,cancel(){},resume(){},speak(){throw new TypeError('no es una voz')}};
   }});
   v.ids.voz.onclick();
-  const caja=v.ids.hablado.children[0];
+  const caja=v.ids.ajusteCuerpo.children[0];
   await boton(caja,'oír').onclick();
   assert.match(v.ids.aviso.textContent,/Esa voz no ha sonado en este PC/);
   assert.equal(boton(caja,'oír').disabled,false,'el botón se quedó apagado');
@@ -1466,15 +1471,15 @@ test('En línea, la voz de este PC se ofrece si está instalada, y se pone con u
     {prepara:c=>{conLista([])(c);dictable(async()=>'')(c)}});
   assert.equal(filaVoz(v),'Dalia (Natural) · es-MX · natural, en línea');
   v.ids.voz.onclick();
-  let caja=v.ids.hablado.children[0];
+  let caja=v.ids.ajusteCuerpo.children[0];
   assert.match(seccionMia(caja).textContent,/La voz con carácter que elegiste.*no cuesta nada y lo que digo no sale de aquí.*te sigo escuchando en línea/);
   await boton(caja,'usar mi voz del PC').onclick();
   assert.deepEqual(pedidos,[true]);
   assert.equal(filaVoz(v),'natural, la mía · gráfica');
   assert.match(v.ids.pie.textContent,/tu voz pasa por el servicio de voz del navegador · lo que digo se genera en este PC/);
-  assert.match(v.lineas().at(-1)[1],/Voy a hablar con mi voz de este PC/);
+  assert.match(v.ids.ajusteDice.textContent,/Voy a hablar con mi voz de este PC/);
   // La caja se repinta con el botón de quitarla.
-  caja=v.ids.hablado.children.find(k=>k.id==='modos');
+  caja=v.ids.ajusteCuerpo.children.find(k=>k.id==='modos');
   await boton(caja,'dejar de usar mi voz del PC ✓').onclick();
   assert.deepEqual(pedidos,[true,false]);
   assert.equal(filaVoz(v),'Dalia (Natural) · es-MX · natural, en línea');
@@ -1545,19 +1550,19 @@ test('Sin instalar, mi voz del PC se ofrece con su tamaño, y el botón la pide 
     instala:c=>{instaladas.push(c.voz);return {...base,voz_pc:true}}},
     {prepara:c=>{conLista([])(c);dictable(async()=>'')(c)}});
   v.ids.voz.onclick();
-  const caja=v.ids.hablado.children[0];
+  const caja=v.ids.ajusteCuerpo.children[0];
   assert.match(seccionMia(caja).textContent,/Hay que instalarla: son unos 9 GB/);
   await boton(caja,'instalar mi voz del PC').onclick();
   await new Promise(r=>setTimeout(r,10));
   assert.deepEqual(pedidos,[true]);
   assert.deepEqual(instaladas,[true]);
-  assert.ok(!v.ids.hablado.children.includes(caja),'la caja se quedó tapando la instalación');
+  assert.ok(!v.ids.ajusteCuerpo.children.includes(caja),'la caja se quedó tapando la instalación');
 });
 
 test('En un PC que no puede con mi voz se dice por qué, sin botón que no va a funcionar',async()=>{
   const v=await abre({},{estado:{...LINEA,equipo:PLAN_NO,voz:VOZ_NO,voz_pc:false},prepara:c=>{conLista([])(c);dictable(async()=>'')(c)}});
   v.ids.voz.onclick();
-  const caja=v.ids.hablado.children[0];
+  const caja=v.ids.ajusteCuerpo.children[0];
   assert.match(seccionMia(caja).textContent,/Este PC no puede con ella: no tiene tarjeta NVIDIA\. Pide una tarjeta NVIDIA con 8 GB o más/);
   assert.equal(boton(caja,'usar mi voz del PC'),undefined);
   assert.equal(boton(caja,'instalar mi voz del PC'),undefined);
@@ -1566,7 +1571,7 @@ test('En un PC que no puede con mi voz se dice por qué, sin botón que no va a 
 test('En el modo «en este PC» no se ofrece aparte: ya habla con ella',async()=>{
   const v=await abre({},{estado:{equipo:PLAN_SI,voz:VOZ_VIVA}});
   v.ids.voz.onclick();
-  assert.equal(seccionMia(v.ids.hablado.children[0]),undefined);
+  assert.equal(seccionMia(v.ids.ajusteCuerpo.children[0]),undefined);
 });
 
 // ───── El ritmo al hablar ─────────────────────
@@ -1624,7 +1629,7 @@ test('El botón «voz» deja regular el ritmo con una barra, lo guarda y se nota
       turno:()=>[{t:'texto',d:'Hola.'},{t:'muda',d:'Hola.'},FIN]},
     {prepara:c=>{conRitmo(dichas)(c);dictable(async()=>'')(c)}});
   v.ids.voz.onclick();
-  const caja=v.ids.hablado.children[0];
+  const caja=v.ids.ajusteCuerpo.children[0];
   assert.match(seccionRitmo(caja).textContent,/Ritmo al hablar\. Mueve la barra a la derecha para que hable más deprisa\. Vale para cualquier voz\. Ahora: ×1,15 · de conversación/);
   const barra=barraDe(caja);
   assert.deepEqual([barra.min,barra.max,barra.step,barra.value],['0.8','1.6','0.05','1.15']);
@@ -1644,7 +1649,7 @@ test('«Oír a este ritmo» dice una muestra con la voz puesta, a ese ritmo',asy
   const dichas=[];
   const v=await abre({},{estado:{...LINEA,velocidad:1.25},prepara:c=>{conRitmo(dichas)(c);dictable(async()=>'')(c)}});
   v.ids.voz.onclick();
-  const caja=v.ids.hablado.children[0];
+  const caja=v.ids.ajusteCuerpo.children[0];
   await boton(caja,'oír a este ritmo').onclick();
   assert.equal(dichas.length,1);
   assert.match(dichas[0][0],/Así hablo a este ritmo/);
@@ -1656,7 +1661,7 @@ test('«Oír a este ritmo» dice una muestra con la voz puesta, a ese ritmo',asy
   const w=await abre({di:c=>{pedidos.push(c.texto);return new Blob(['ID3'],{type:'audio/mpeg'})}},
     {estado:{...LINEA,voz_pro:CON_PRO,velocidad:1.25},prepara:c=>{conRitmo(dichas)(c);dictable(async()=>'')(c)}});
   w.ids.voz.onclick();
-  await boton(w.ids.hablado.children[0],'oír a este ritmo').onclick();
+  await boton(w.ids.ajusteCuerpo.children[0],'oír a este ritmo').onclick();
   assert.equal(pedidos.length,1);
   assert.equal(w.caja.sonidos.length,1);
   assert.equal(w.caja.sonidos[0].playbackRate,1.25);
@@ -1667,7 +1672,7 @@ test('Si el ritmo no se puede guardar, se dice y la barra vuelve a donde estaba'
   const mal=Object.assign(Error('Esa velocidad no es un número.'),{codigo:'VELOCIDAD_RARA'});
   const v=await abre({velocidad:()=>{throw mal}},{estado:{...LINEA,velocidad:1.15},prepara:c=>{conRitmo([])(c);dictable(async()=>'')(c)}});
   v.ids.voz.onclick();
-  const caja=v.ids.hablado.children[0];
+  const caja=v.ids.ajusteCuerpo.children[0];
   const barra=barraDe(caja);
   barra.value='1.5';
   await barra.onchange();
@@ -1945,7 +1950,7 @@ test('Fluida: se ofrece con el botón «voz», no en la primera pregunta, y dice
   assert.ok(!v.ids.hablado.textContent.includes('Fluida')&&!/ElevenLabs/.test(v.ids.hablado.textContent));
   const {v:w}=await fluida({voz_voces:()=>({voces:[]})});
   w.ids.voz.onclick();
-  assert.match(w.ids.hablado.textContent,/Piensa y trabaja Claude, como siempre; ElevenLabs, con tu clave, pone el oído/);
+  assert.match(w.ids.ajusteCuerpo.textContent,/Piensa y trabaja Claude, como siempre; ElevenLabs, con tu clave, pone el oído/);
   assert.match(w.ids.pie.textContent,/a Claude, que piensa y trabaja/);
   const filas=w.cara.filter(c=>c[0]==='lecturas').at(-1)[1];
   assert.equal(filas.find(f=>f.t==='cerebro').v,'Opus');
@@ -2001,14 +2006,14 @@ test('Si la clave no deja ver el consumo, se dice por qué en vez de enseñar un
   assert.equal(v.ids.aviso.hidden,true,'no ver el consumo no impide nada: no es para un aviso');
   v.ids.voz.onclick();
   await espera();
-  assert.match(consumoDe(v.ids.hablado.children[0]).textContent,/^No puedo ver lo que llevas gastado: .*user_read/);
+  assert.match(consumoDe(v.ids.ajusteCuerpo.children[0]).textContent,/^No puedo ver lo que llevas gastado: .*user_read/);
 });
 
 test('En la caja de la voz se lee la cuenta entera de ElevenLabs',async()=>{
   const v=await abre({voz_voces:()=>({voces:VOCES_PRO})},{estado:{voz_pro:CON_PRO}});
   v.ids.voz.onclick();
   await espera();
-  assert.match(consumoDe(v.ids.hablado.children[0]).textContent,
+  assert.match(consumoDe(v.ids.ajusteCuerpo.children[0]).textContent,
     /^Llevas gastados 17\.231 de 100\.000 créditos en este periodo \(17 %\) · se renuevan el \d+ de [a-z]+ · plan creator\.$/);
 });
 
@@ -2144,17 +2149,21 @@ test('Desde un panel se deja una frase empezada en la barra, se la calla y se pi
   assert.equal(v.llamo('turno').length,0,'no se manda sola');
   v.caja.escena='correo';
   v.manos().ponCorreo();
-  assert.equal(v.caja.escena,'ella','el formulario se abre con ella, que es donde cabe');
-  assert.ok(v.ids.hablado.children.some(k=>k.id==='buzon'));
+  assert.equal(v.caja.escena,'correo','la hoja se abre encima de lo que se mira');
+  assert.ok(v.ids.ajuste.open&&v.ids.ajusteCuerpo.children.some(k=>k.id==='buzon'));
   assert.equal(v.manos().calla(),false,'callarla cuando no habla no hace nada');
 });
 
-test('Los ajustes que abren un formulario, y la conversación nueva, vuelven con ella',async()=>{
+test('Los ajustes se abren en su hoja sin cambiar de panel; al cerrarla no queda nada, y la conversación nueva vuelve con ella',async()=>{
   const v=await abre({nueva:()=>({})});
   for(const boton of ['clave','correo','voz']){
     v.caja.escena='pc';
     v.ids[boton].onclick();
-    assert.equal(v.caja.escena,'ella',boton);
+    assert.equal(v.caja.escena,'pc',boton);
+    assert.deepEqual([v.ids.ajuste.open,v.ids.ajuste.dataset.cual,v.ids.ajusteCuerpo.children.length],[true,boton,1]);
+    assert.equal(v.ids.hablado.children.length,0,'nada en la conversación');
+    v.ids.ajusteCierra.onclick();
+    assert.deepEqual([v.ids.ajuste.open,v.ids.ajusteCuerpo.children.length],[false,0]);
   }
   v.caja.escena='agenda';
   await v.ids.nueva.onclick();
@@ -2297,7 +2306,7 @@ test('El botón «correo» pide la cuenta: la manda una vez, no deja la contrase
     {estado:{correo:{puesta:false,direccion:'',proveedor:''}}});
   assert.equal(v.ids.hablado.children.length,0,'el correo es opcional: no se pide solo');
   v.ids.correo.onclick();
-  const caja=v.ids.hablado.children[0];
+  const caja=v.ids.ajusteCuerpo.children[0];
   assert.equal(caja.className,'llave');
   assert.match(caja.textContent,/contraseña de aplicación/);
   assert.match(caja.textContent,/myaccount\.google\.com\/apppasswords/);
@@ -2318,8 +2327,8 @@ test('El botón «correo» pide la cuenta: la manda una vez, no deja la contrase
     {direccion:'ana@gmail.com',clave:'abcd efgh ijkl mnop',nombre:'Ana Ruiz',imap:'',smtp:''});
   assert.equal(v.llamo('correo_pon').length,1);
   assert.equal(clave.value,'','la contraseña se quedó escrita en la pantalla');
-  assert.ok(!v.ids.hablado.children.includes(caja),'la caja del correo sigue ahí');
-  assert.match(v.lineas().at(-1)[1],/Correo puesto: he entrado a leer y a enviar/);
+  assert.ok(!v.ids.ajusteCuerpo.children.includes(caja),'la caja del correo sigue ahí');
+  assert.match(v.ids.ajusteDice.textContent,/Correo puesto: he entrado a leer y a enviar/);
   assert.ok(!JSON.stringify(v.lineas()).includes('abcd efgh'),'la contraseña no sale en lo hablado');
 });
 
@@ -2331,7 +2340,7 @@ test('Para un correo que LIV no conoce pide los dos servidores, y si no entra lo
     return {...ESTADO,correo:{puesta:true,direccion:c.direccion,proveedor:'empresa.test'}};
   }},{estado:{correo:{puesta:false}}});
   v.ids.correo.onclick();
-  const caja=v.ids.hablado.children[0];
+  const caja=v.ids.ajusteCuerpo.children[0];
   const [direccion,clave,,entra,sale]=campos(caja);
   for(const conocida of ['a@gmail.com','a@GoogleMail.com','a@yahoo.es','a@yahoo.com.mx','a@ymail.com','a@icloud.com','a@me.com','a@mac.com']){
     direccion.value=conocida;direccion.oninput();
@@ -2351,34 +2360,34 @@ test('Para un correo que LIV no conoce pide los dos servidores, y si no entra lo
   assert.deepEqual([llego.imap,llego.smtp],['imap.empresa.test','smtp.empresa.test:587']);
   assert.equal(v.ids.aviso.textContent,'El servidor de correo no acepta ese usuario y esa contraseña. [CORREO_CLAVE]');
   assert.equal(v.ids.aviso.hidden,false);
-  assert.ok(v.ids.hablado.children.includes(caja),'con la cuenta sin poner, la caja se queda para corregirla');
+  assert.ok(v.ids.ajusteCuerpo.children.includes(caja),'con la cuenta sin poner, la caja se queda para corregirla');
   assert.deepEqual([boton.disabled,boton.textContent],[false,'entrar y guardar']);
   falla=false;clave.value='buena';
   await caja.onsubmit({preventDefault(){}});
-  assert.ok(!v.ids.hablado.children.includes(caja));
+  assert.ok(!v.ids.ajusteCuerpo.children.includes(caja));
 });
 
 test('Con la cuenta puesta enseña cuál es y deja quitarla de este PC',async()=>{
   const v=await abre({correo_quita:()=>({...ESTADO,correo:{puesta:false,direccion:'',proveedor:''}})},
     {estado:{correo:{puesta:true,direccion:'ana@gmail.com',proveedor:'Gmail'}}});
   v.ids.correo.onclick();
-  let caja=v.ids.hablado.children[0];
+  let caja=v.ids.ajusteCuerpo.children[0];
   assert.match(caja.textContent,/Correo puesto: ana@gmail\.com\./);
   assert.match(caja.textContent,/Enviar un correo espera siempre tu clic/);
   assert.match(caja.textContent,/Leer un correo es mandárselo a Claude/);
   assert.equal(campos(caja).length,0,'con cuenta puesta no se pide nada');
   assert.deepEqual(caja.children.filter(k=>k.tag==='button').map(b=>b.textContent),['quitar la cuenta','cerrar']);
   caja.children.find(k=>k.textContent==='cerrar').onclick();
-  assert.equal(v.ids.hablado.children.length,0);
+  assert.equal(v.ids.ajusteCuerpo.children.length,0);
   assert.equal(v.llamo('correo_quita').length,0);
   v.ids.correo.onclick();v.ids.correo.onclick();
-  assert.equal(v.ids.hablado.children.length,1,'pulsar dos veces no abre dos cajas');
-  caja=v.ids.hablado.children[0];
+  assert.equal(v.ids.ajusteCuerpo.children.length,1,'pulsar dos veces no abre dos cajas');
+  caja=v.ids.ajusteCuerpo.children[0];
   await caja.children.find(k=>k.textContent==='quitar la cuenta').onclick();
   assert.equal(v.llamo('correo_quita').length,1);
-  assert.match(v.lineas().at(-1)[1],/Cuenta de correo quitada de este PC/);
+  assert.match(v.ids.ajusteDice.textContent,/Cuenta de correo quitada de este PC/);
   v.ids.correo.onclick();
-  assert.equal(campos(v.ids.hablado.children.at(-1)).length,5,'quitada la cuenta, vuelve a pedirla');
+  assert.equal(campos(v.ids.ajusteCuerpo.children.at(-1)).length,5,'quitada la cuenta, vuelve a pedirla');
 });
 
 // ───── Adjuntar archivos a un correo ────────────────────────────────
@@ -2422,7 +2431,7 @@ test('Un archivo elegido sube tal cual, con su nombre en una cabecera, y se ve e
   const b=bandejaViva();
   const v=await abre({correo_bandeja:b.ruta},{estado:CON_CORREO});
   let t=tira(v.ids.correoLleva);
-  assert.deepEqual([t.rotulo,t.nombres,t.pon.textContent,t.nota],[undefined,[],'Adjuntar archivos','O suéltalos aquí. Irán en el próximo correo que me pidas enviar.']);
+  assert.deepEqual([t.rotulo,t.nombres,t.pon.textContent,t.nota],[undefined,[],'Adjuntar archivos','']);
   assert.deepEqual([t.elige.type,t.elige.multiple,t.elige.hidden],['file',true,true]);
   // El botón abre el selector de archivos del sistema.
   t.pon.onclick();
@@ -2597,7 +2606,7 @@ function lienzos(c,{mide=[1920,600],pesa=()=>({png:40000,jpg:30000}),hueca=false
   };
   return hechos;
 }
-const cajaFirma=v=>{v.ids.correo.onclick();return v.ids.hablado.children.at(-1).children.find(k=>k.className==='firma')};
+const cajaFirma=v=>{v.ids.correo.onclick();return v.ids.ajusteCuerpo.children.at(-1).children.find(k=>k.className==='firma')};
 const eligeFirma=async(firma,archivo)=>{const campo=firma.children.find(k=>k.tag==='input');campo.files=[archivo];await campo.onchange();await espera()};
 
 test('La caja del correo ofrece poner una imagen de firma: se rehace más pequeña, sube, y se ve con sus tallas',async()=>{
@@ -2698,7 +2707,7 @@ const cajaDeVoz=async(pro,rutas={})=>{
   const v=await abre({voz_voces:()=>({voces:VOCES_KATE}),...rutas},{estado:{voz_pro:pro,velocidad:1}});
   v.ids.voz.onclick();
   await new Promise(r=>setTimeout(r,10));
-  return {v,caja:v.ids.hablado.children[0]};
+  return {v,caja:v.ids.ajusteCuerpo.children[0]};
 };
 // Lo dicho en la conversación sobre la voz de LIV (la caja de la voz, que también está ahí, no cuenta).
 const deLaCasa=v=>v.lineas().filter(l=>l[0]==='hace'&&/voz de LIV/.test(l[1]));
@@ -2851,4 +2860,23 @@ test('«Preparar correo» deja el Word puesto y el correo empezado: a quién va 
   assert.equal(v.escena('pon').at(-1),'correo');
   assert.equal(v.ids.dicho.value,'Mándale el acta de «Obra» a ');
   assert.equal(v.llamo('turno').length,0,'no se manda nada solo');
+});
+
+test('En los paneles no se ve lo hablado: lo contestado queda a un clic, y asiente si ha hecho algo',async()=>{
+  const v=await abre({turno:()=>[{t:'accion',ve:'Tarea apuntada',ok:true},{t:'texto',d:'Apuntada.'},FIN]});
+  v.caja.escena='agenda';
+  await v.escribe('apunta llamar a Juan');
+  assert.equal(v.ids.leeDicho.hidden,false);
+  v.ids.leeDicho.onclick();
+  assert.equal(v.caja.escena,'charla');
+  await v.escribe('apunta otra');
+  assert.equal(v.ids.leeDicho.hidden,true,'con la conversación delante sobra');
+});
+
+test('En la lista de correos no sale «Adjuntar» hasta que hay algo puesto',async()=>{
+  const b=bandejaViva();
+  const v=await abre({correo_bandeja:b.ruta},{estado:CON_CORREO});
+  assert.equal(v.ids.correoLleva.hidden,true);
+  await elige(v.ids.correoLleva,PLANO);
+  assert.equal(v.ids.correoLleva.hidden,false);
 });

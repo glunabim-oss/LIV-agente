@@ -130,6 +130,8 @@ class _Imap(socketserver.StreamRequestHandler):
                 return
             if orden == "CAPABILITY":
                 self._di("* CAPABILITY IMAP4rev1 AUTH=PLAIN SPECIAL-USE UIDPLUS")
+            elif orden == "NOOP":
+                pass                                  # el «OK» lo dice el final, como a todas
             elif orden == "LOGOUT":
                 self._di("* BYE adios")
                 self._di(f"{etiqueta} OK fuera")
@@ -342,6 +344,7 @@ class _Smtp(socketserver.StreamRequestHandler):
 class _Hilos(socketserver.ThreadingTCPServer):
     allow_reuse_address = True
     daemon_threads = True
+    block_on_close = False                # LIV se queda la conexion abierta un rato: al acabar no se la espera
 
 
 class Servidores:

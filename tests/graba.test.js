@@ -9,7 +9,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 
-const guion=fs.readFileSync(path.join(__dirname,'../ui/graba.js'),'utf8');
+const guion=fs.readFileSync(path.join(__dirname,'../ui/sonido.js'),'utf8')+'\n'+fs.readFileSync(path.join(__dirname,'../ui/graba.js'),'utf8');
 const plano=x=>JSON.parse(JSON.stringify(x));
 const error=(codigo,texto='No.')=>Object.assign(Error(texto),{codigo});
 

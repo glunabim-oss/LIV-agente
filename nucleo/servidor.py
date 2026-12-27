@@ -39,6 +39,11 @@ ARCHIVOS = {
     # Las conexiones con los programas de la persona, y su panel.
     "/conexiones.js": ("conexiones.js", "text/javascript"),
     # Lo que escribe, con su formato; y el sitio de trabajo: el programa y las imagenes que se le mandan.
+    "/sonido.js": ("sonido.js", "text/javascript"),
+    # Los logos de los programas que se conectan: son de sus duenos, y solo dicen cual es cual.
+    **{f"/logo-{cual}": (f"logo-{cual}", "image/svg+xml" if cual.endswith("svg") else "image/png") for cual in
+       ("revit.svg", "autocad.svg", "sketchup.svg", "blender.svg", "gmail.svg", "calendar.svg", "whatsapp.svg", "opera.svg",
+        "monday.png", "dalux.png", "bimcollab.png", "cype.png", "openbim.png")},
     "/formato.js": ("formato.js", "text/javascript"), "/taller.js": ("taller.js", "text/javascript"),
     # El oido en directo de la conversacion fluida, y su microfono.
     "/escucha.js": ("escucha.js", "text/javascript"), "/escucha-entra.js": ("escucha-entra.js", "text/javascript"),
@@ -675,6 +680,7 @@ class Puerta(BaseHTTPRequestHandler):
         elif ruta == "salir":
             encargos.cierra()                      # que nada siga gastando con LIV cerrada
             reuniones.cierra()
+            correo._suelta_buzon()
             self._responde(_json({"adios": True}))
             a.salir.set()
         else:

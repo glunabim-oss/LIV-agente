@@ -52,8 +52,7 @@ const LivEscucha=(()=>{
     });
   }
   async function abre(pidePase,manos){
-    const flujo=await navigator.mediaDevices.getUserMedia(
-      {audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+    const flujo=await LivSonido.abre({echoCancellation:true});      // sin quitar el eco se oiria a si misma
     let contexto=null, ws=null, cerrada=false, cual=0, espera=[];
     const suya={oido:'',caidas:0,cierra};
     function cierra(){

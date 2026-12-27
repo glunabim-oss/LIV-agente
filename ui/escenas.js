@@ -216,7 +216,8 @@ function pinta_dia(){
 }
 
 /* ---------- el correo ---------- */
-const buzon = {vista:null, dice:'', cae:false, pedido:0, guardado:null, aviso:null, sale:'', llano:false};
+// `listas` guarda la ultima lista de cada carpeta: al cambiar de una a otra se ve al momento, y se pone al dia por detras.
+const buzon = {vista:null, listas:{}, quiere:'', dice:'', cae:false, pedido:0, guardado:null, aviso:null, sale:'', llano:false};
 // Las imagenes del correo que se ve: la direccion (blob:) de cada una, y las que no se dejan pintar.
 const fotos = {llave:'', urls:{}, rotas:{}, cola:Promise.resolve(), colas:[]};
 const visor = {i:-1};                             // cual se ve grande; -1, ninguna
@@ -236,6 +237,14 @@ function llego(c){
 }
 async function trae_correo(pide){
   const pedido = ++buzon.pedido;
+  buzon.quiere = pide.sitio || '';
+  if(pide.sitio && buzon.vista && !pide.cuantos && !pide.refresca){
+    const ya = buzon.listas[pide.sitio];
+    buzon.vista = {...buzon.vista, abierto:null, remitente:null,
+                   lista:ya || {sitio:pide.sitio, correos:[], total:null, sin_leer:0, carpeta:'', titulo:'', vacia:true}};
+    buzon.dice = ya ? '' : 'Trayendo los correos…'; buzon.cae = false;
+    pinta_correo();
+  }
   if(!buzon.vista || pide.refresca || pide.abre !== undefined){ buzon.dice = pide.abre !== undefined ? 'Abriendo el correo…' : 'Mirando el buzón…'; buzon.cae = false; pinta_correo(); }
   let visto;
   try{ visto = await manos.escena({cual:'correo', ...pide}); }
@@ -246,11 +255,27 @@ async function trae_correo(pide){
     return;
   }
   if(pedido !== buzon.pedido || !visto) return;
-  buzon.vista = visto; buzon.dice = ''; buzon.cae = false;
+  buzon.vista = visto; buzon.dice = ''; buzon.cae = false; buzon.quiere = '';
+  if(visto.lista && visto.lista.sitio && !visto.lista.busca) buzon.listas[visto.lista.sitio] = visto.lista;
+  if(!(visto.cuenta && visto.cuenta.puesta)) buzon.listas = {};
   LivCarta.gente(visto.gente);
   if(pide.abre !== undefined && LivCarta.abierta()) LivCarta.cierra();       // lo escrito se queda en su hoja
   pinta_correo();
   if(pide.abre !== undefined) a_la_vista($('abierto'));
+  else de_antemano(visto);
+}
+// Las carpetas que aun no se han visto, por detras y de una en una: cuando se pulsen, ya estaran.
+async function de_antemano(visto){
+  if(buzon.trayendo || !(visto.cuenta && visto.cuenta.puesta)) return;
+  buzon.trayendo = true;
+  for(const sitio of ['entrada', 'enviados', 'borradores']){
+    if(buzon.listas[sitio]) continue;
+    try{
+      const d = await manos.escena({cual:'correo', de_antemano:sitio});
+      if(d && d.de_antemano && !buzon.listas[sitio]) buzon.listas[sitio] = d.de_antemano;
+    }catch(e){ break; }                           // sin esa carpeta o sin red: se vera al pulsarla
+  }
+  buzon.trayendo = false;
 }
 // En una ventana estrecha los paneles van uno debajo de otro: lo que se acaba de abrir quedaria fuera de la vista.
 function a_la_vista(hoja){
@@ -270,18 +295,19 @@ function pinta_correo(){
   $('correoDe').textContent = cuenta && cuenta.puesta ? cuenta.direccion : '';
   $('correoPon').hidden = !sin_cuenta;
   $('correoRefresca').hidden = sin_cuenta;
+  $('correoAjustes').hidden = !cuenta || sin_cuenta;
   $('correoEscribe').hidden = $('correoSitios').hidden = !cuenta || sin_cuenta;
   $('correoEscribe').textContent = !LivCarta.abierta() && LivCarta.a_medias() ? 'Seguir escribiendo' : 'Escribir correo';
   for(const b of $('correoSitios').children) b.setAttribute('aria-pressed', String(!!lista && !lista.busca && lista.sitio === b.dataset.sitio));
   // Con la hoja de escribir abierta, lo que adjuntas se ve en ella.
   $('correoLleva').classList.toggle('en-hoja', LivCarta.abierta());
   const dice = buzon.dice || (sin_cuenta ? 'Aún no has puesto tu correo. Con él leo tu bandeja, te la resumo y te preparo las respuestas; nada sale sin tu clic.'
-    : lista && !lista.correos.length ? (lista.busca ? 'Ningún correo cumple lo que se buscaba.' : 'No hay correos en esta carpeta.') : '');
+    : lista && !lista.vacia && !lista.correos.length ? (lista.busca ? 'Ningún correo cumple lo que se buscaba.' : 'No hay correos en esta carpeta.') : '');
   $('correoDice').textContent = dice;
   $('correoDice').hidden = !dice;
   $('correoDice').classList.toggle('cae', buzon.cae);
-  $('correoCarpeta').textContent = lista ? lista.carpeta + (lista.busca ? ' · búsqueda' : '') : 'Bandeja de entrada';
-  $('correoCuenta').textContent = lista ? (lista.sin_leer ? lista.sin_leer + ' sin leer · ' : '') + lista.total + (lista.total === 1 ? ' correo' : ' correos') : '';
+  $('correoCarpeta').textContent = lista ? (lista.busca ? 'Búsqueda en ' : '') + (lista.titulo || lista.carpeta) : 'Recibidos';
+  $('correoCuenta').textContent = lista && !lista.vacia ? (lista.sin_leer ? lista.sin_leer + ' sin leer · ' : '') + lista.total + (lista.total === 1 ? ' correo' : ' correos') : '';
   $('correos').replaceChildren(...((lista && lista.correos) || []).map(c => {
     const elegida = abierto && abierto.n === c.n && abierto.carpeta === lista.carpeta;
     const li = crea('li', 'carta' + (c.leido ? '' : ' nueva') + (elegida ? ' elegida' : '')), datos = crea('div', 'de');
@@ -410,7 +436,7 @@ function pinta_correo(){
   lee.onclick = () => manos.di('Léeme ' + cual_es);
   resume.onclick = () => manos.di('Resúmeme ' + cual_es);
   responde.onclick = () => escribe_correo(borrador
-    ? {para:contesta.a || '', cc:contesta.todos || '', asunto:abierto.asunto, texto:abierto.texto,
+    ? {para:contesta.a || '', cc:contesta.todos || '', asunto:abierto.asunto, texto:abierto.texto, ...(abierto.rico ? {trozos:abierto.rico} : {}),
        dice:'El borrador de antes sigue en tu carpeta de Borradores.' + (adjuntos.length ? ' Sus adjuntos hay que volver a ponerlos.' : '')}
     : {para:contesta.a || '', asunto:contesta.asunto || '', responde_a:abierto.n, carpeta:abierto.carpeta});
   hacer.append(responde);
@@ -1149,7 +1175,8 @@ function tecla(e){
   if(visor.i >= 0 && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')){ abre_visor(visor.i + (e.key === 'ArrowLeft' ? -1 : 1)); return; }
   // Ponerse a escribir abre la barra: no hace falta buscar el boton.
   const en = e.target && e.target.tagName;
-  if(e.key && e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey && !ESCRIBE_EN.includes(en)) escribir(true);
+  if(e.key && e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey && !ESCRIBE_EN.includes(en)
+     && !(e.target && e.target.isContentEditable) && !$('ajuste').open) escribir(true);
 }
 
 function arranca(m){
@@ -1167,8 +1194,8 @@ function arranca(m){
   for(const b of $('correoSitios').children)
     b.onclick = () => { buzon.sale = ''; if(LivCarta.abierta()) LivCarta.cierra(); trae_correo({sitio:b.dataset.sitio}); };
   LivCarta.arranca({envia:cuerpo => manos.envia(cuerpo), pon:() => { if(cual() !== 'correo') pon('correo'); else pinta_correo(); },
-                    cierra:pinta_correo, hecho:carta_enviada});
-  $('correoPon').onclick = () => manos.ponCorreo();
+                    cierra:pinta_correo, hecho:carta_enviada, adjunta:archivos => manos.adjunta(archivos)});
+  $('correoPon').onclick = $('correoAjustes').onclick = () => manos.ponCorreo();
   $('visorCierra').onclick = cierra_visor;
   $('visorAntes').onclick = () => abre_visor(visor.i - 1);
   $('visorDespues').onclick = () => abre_visor(visor.i + 1);

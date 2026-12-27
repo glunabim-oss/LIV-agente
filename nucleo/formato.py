@@ -266,3 +266,37 @@ def lee(fuente: str, metidas: dict[str, int] | None = None) -> dict | None:
     _avisa(trozos)
     return {"trozos": trozos, "enlaces": lector.enlaces, "remotas": lector.remotas, "usadas": sorted(lector.usadas),
             "cortado": lector.cortado}
+
+
+# ───── Al reves: escribir un correo con su formato ────────────────────────
+
+ETIQUETAS = {"p": "p", "div": "div", "b": "b", "i": "i", "u": "u", "s": "s", "ul": "ul", "ol": "ol", "li": "li", "h": "h3",
+             "cita": "blockquote", "pre": "pre", "span": "span", "table": "table", "tr": "tr", "td": "td"}
+TALLAS = {"chica": "9pt", "grande": "15pt"}
+
+
+def escribe(trozos: list, texto) -> str:
+    """Las piezas de `lee` otra vez como pagina, para enviarla. Solo salen las etiquetas y los estilos de
+    aqui; `texto` escapa cada texto."""
+    out = []
+    for trozo in trozos:
+        if isinstance(trozo, str):
+            out.append(texto(trozo))
+            continue
+        clase, dentro = trozo[0], trozo[1] if len(trozo) > 1 else []
+        mas = trozo[2] if len(trozo) > 2 else {}
+        if clase in ("br", "hr"):
+            out.append(f"<{clase}>")
+            continue
+        tag = ETIQUETAS.get(clase)
+        if tag is None:                           # una imagen o un enlace pegado: queda lo que dice
+            out.append(escribe(dentro or [], texto))
+            continue
+        estilo = [f"color:{mas['color']}"] if re.fullmatch(r"#[0-9a-f]{6}", str(mas.get("color") or "")) else []
+        estilo += [f"font-size:{TALLAS[mas['talla']]}"] if mas.get("talla") in TALLAS else []
+        estilo += [que for clave, que in (("negra", "font-weight:bold"), ("cursiva", "font-style:italic"),
+                                          ("centro", "text-align:center")) if mas.get(clave)]
+        estilo += ["margin:0 0 8pt"] if tag == "p" else []
+        dicho = escribe(dentro or [], texto)
+        out.append(f"<{tag}" + (f' style="{";".join(estilo)}"' if estilo else "") + f">{dicho}</{tag}>")
+    return "".join(out)

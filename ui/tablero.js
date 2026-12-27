@@ -533,14 +533,14 @@ function mes(c){
 
 /* ---------- el microfono ---------- */
 let micro_reloj = null;
-function micro(nivel){
+function micro(nivel){                   // -1: se acaba de cerrar
   const v = Math.max(0, Math.min(1, +nivel || 0));
   $('micro').style.setProperty('--w', (v*100).toFixed(0) + '%');
   $('microDice').textContent = v > .06 ? 'te oigo' : 'abierto';
   clearTimeout(micro_reloj);
   micro_reloj = setTimeout(() => {       // si deja de llegar, es que se ha cerrado
     $('micro').style.setProperty('--w', '0%'); $('microDice').textContent = 'cerrado';
-  }, 900);
+  }, nivel < 0 ? 0 : 900);
 }
 
 /* ---------- el reloj, el saludo y la onda ---------- */

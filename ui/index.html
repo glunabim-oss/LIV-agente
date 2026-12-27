@@ -5,6 +5,7 @@
 <title>LIV</title>
 <link rel="icon" href="/icono.svg">
 <link rel="stylesheet" href="/cara.css">
+<script defer src="/sonido.js"></script>
 <script defer src="/oido.js"></script>
 <script defer src="/escucha.js"></script>
 <script defer src="/cara.js"></script>
@@ -50,9 +51,10 @@
             </select>
           </div>
           <button id="nueva" type="button" title="Empezar una conversación nueva">Conversación nueva</button>
-          <button id="clave" type="button" title="Cambiar la clave de Claude">Clave de Claude</button>
-          <button id="correo" type="button" title="Poner tu correo para que LIV lo lea y escriba por ti">Mi correo</button>
+          <button id="correo" type="button" title="Tu cuenta y la imagen de tu firma">Correo y firma</button>
           <button id="voz" type="button" title="Cómo te escucho y te hablo: en línea o en este PC">Voz y oído</button>
+          <button id="sonidoVe" type="button" title="Qué micrófono y qué altavoces uso">Micrófono y altavoces</button>
+          <button id="clave" type="button" title="Cambiar la clave de Claude">Clave de Claude</button>
           <button id="salir" type="button" title="Cerrar LIV">Cerrar LIV</button>
         </div>
       </details>
@@ -101,6 +103,7 @@
 
     <footer class="mando">
       <p class="aviso" id="aviso" role="alert" hidden></p>
+      <button class="ver-dicho" id="leeDicho" type="button" hidden>Leer lo que te he contestado</button>
       <div class="botones">
         <button class="tecla" id="escribir" type="button" title="Escribirle (también vale ponerte a teclear)" aria-controls="barra" aria-expanded="false">
           <svg class="dib" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.500 10h.01M10 10h.01M13.500 10h.01M17 10h.01M8 14h8"/></svg>Escribir</button>
@@ -338,7 +341,8 @@
         </section>
         <section class="panel cx-ficha" id="xFicha" aria-label="El programa elegido">
           <div class="cx-cabeza">
-            <h4 id="xNombre"></h4>
+            <span id="xLogo"></span>
+            <div><h4 id="xNombre"></h4><span class="cx-casa" id="xCasa"></span></div>
             <span class="cx-estado" id="xEstado"></span>
           </div>
           <p class="cx-para" id="xPara"></p>
@@ -377,11 +381,14 @@
             <img id="xVistaImg" alt="La última vista del programa">
             <figcaption class="callado" id="xVistaDe"></figcaption>
           </figure>
-          <p class="callado cx-pie" id="xPie"></p>
+          <div class="cx-pide" id="xPide" hidden><h5>Pídeme, por ejemplo</h5><div id="xFrases"></div></div>
+          <div class="cx-sabe" id="xSabe" hidden><h5>Todo lo que puede hacer <i id="xSabeNota"></i></h5><div id="xSabeListas"></div></div>
+          <div id="xDatosCaja" hidden><h5>Datos de la conexión</h5><dl class="cx-puede" id="xDatos"></dl></div>
         </section>
         <section class="panel cx-actos" aria-label="Lo que ha hecho LIV en tus programas">
-          <h3>Lo que he hecho</h3>
+          <h3 id="xActosDe">Lo que he hecho</h3>
           <ul id="xActos"></ul>
+          <button type="button" class="mas" id="xActosTodos" hidden></button>
         </section>
       </div>
     </section>
@@ -496,6 +503,7 @@
         <span class="nota" id="correoDe"></span>
         <div class="frases">
           <button type="button" id="correoRefresca" title="Volver a mirar esta carpeta. No marca nada como leído.">Actualizar</button>
+          <button type="button" id="correoAjustes" title="Tu cuenta y la imagen de tu firma">Cuenta y firma</button>
         </div>
         <button type="button" class="vuelve" data-escena="ella">Volver con LIV</button>
       </div>
@@ -522,7 +530,21 @@
           <label class="redacta-fila" hidden><span>Copia</span><input type="text" id="rCc" maxlength="4000" spellcheck="false" placeholder="A quién más"></label>
           <div class="redacta-gente" id="rGente" hidden></div>
           <label class="redacta-fila"><span>Asunto</span><input type="text" id="rAsunto" maxlength="300"></label>
-          <textarea id="rTexto" maxlength="100000" aria-label="Texto del correo" placeholder="Escribe aquí…"></textarea>
+          <div class="formatos" id="rFormato" role="toolbar" aria-label="Formato del texto">
+            <button type="button" data-formato="bold" aria-pressed="false" title="Negrita (Ctrl+B)" aria-label="Negrita"><b>N</b></button>
+            <button type="button" data-formato="italic" aria-pressed="false" title="Cursiva (Ctrl+I)" aria-label="Cursiva"><i>K</i></button>
+            <button type="button" data-formato="underline" aria-pressed="false" title="Subrayado (Ctrl+U)" aria-label="Subrayado"><u>S</u></button>
+            <button type="button" data-formato="strikeThrough" aria-pressed="false" title="Tachado" aria-label="Tachado"><s>T</s></button>
+            <span class="corte"></span>
+            <button type="button" data-formato="insertUnorderedList" aria-pressed="false" title="Lista" aria-label="Lista"><svg class="dib" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01"/></svg></button>
+            <button type="button" data-formato="insertOrderedList" aria-pressed="false" title="Lista numerada" aria-label="Lista numerada"><svg class="dib" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6h10M10 12h10M10 18h10M4 4.500 5.500 4v4M4 11h2l-2 3h2.200M4 16.500h2v3H4"/></svg></button>
+            <span class="corte"></span>
+            <select data-formato="fontSize" aria-label="Tamaño de la letra" title="Tamaño"><option value="">Tamaño</option><option value="2">Pequeña</option><option value="3">Normal</option><option value="5">Grande</option></select>
+            <select data-formato="foreColor" aria-label="Color de la letra" title="Color"><option value="">Color</option><option value="#101828">Negro</option><option value="#c01c28">Rojo</option><option value="#0052d6">Azul</option><option value="#12805c">Verde</option><option value="#b54708">Naranja</option><option value="#667085">Gris</option></select>
+            <span class="corte"></span>
+            <button type="button" data-formato="removeFormat" title="Quitar el formato" aria-label="Quitar el formato"><svg class="dib" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h12M12 5l-2.500 14M15 15l5 5M20 15l-5 5"/></svg></button>
+          </div>
+          <div id="rTexto" class="hoja-texto" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Texto del correo" data-pista="Escribe aquí…" spellcheck="true"></div>
           <label class="redacta-cita" id="rCitaFila" hidden><input type="checkbox" id="rCita" checked> Poner debajo el correo al que contestas</label>
           <div class="lleva" id="rLleva"></div>
           <p class="callado" id="rDice" role="status" hidden></p>
@@ -648,7 +670,26 @@
             <button type="button" data-accion="subir_volumen" title="Subir el volumen" aria-label="Subir el volumen">
               <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4zM18 8h2v3h3v2h-3v3h-2v-3h-3v-2h3z"/></svg></button>
           </div>
-          <div class="medida"><div>Micrófono<em id="microDice">cerrado</em></div><i id="micro"></i></div>
+          <div class="aparato">
+            <label for="sMic">Micrófono</label>
+            <select id="sMic"></select><button type="button" id="sMicPrueba">Probar</button>
+            <div class="medida"><div>Lo que oigo<em id="microDice">cerrado</em></div><i id="micro"></i></div>
+          </div>
+          <div class="aparato">
+            <label for="sSalida">Por dónde sueno</label>
+            <select id="sSalida"></select><button type="button" id="sSalidaPrueba">Probar</button>
+            <label class="volumen" for="sVolumen">Volumen de mi voz<em id="sVolumenDice">100 %</em></label>
+            <input type="range" id="sVolumen" min="10" max="100" step="5" value="100">
+          </div>
+          <details class="aparato-mas">
+            <summary>Configurar el micrófono</summary>
+            <label><input type="checkbox" id="sRuido" checked> Quitar el ruido de fondo</label>
+            <label><input type="checkbox" id="sEco" checked> Quitar el eco de los altavoces</label>
+            <label><input type="checkbox" id="sSube" checked> Subir el volumen si hablas bajo</label>
+          </details>
+          <p class="callado" id="sDice" role="status" hidden></p>
+          <button type="button" class="mas" id="sRestablece" title="Vuelve al micrófono y a la salida de Windows, con los ajustes de fábrica">Restablecer el sonido</button>
+          <p class="callado">La voz gratis del navegador sale siempre por la salida de Windows; las demás, por la que elijas.</p>
         </section>
         <section class="panel sent">
           <h3>Sentidos <i>con qué funciono</i></h3>
@@ -715,6 +756,18 @@
   </nav>
 
   <!-- Una imagen del correo, grande. Se cierra con Esc, con su boton o tocando fuera. -->
+  <!-- Los ajustes que son un formulario: se abren aqui encima, en su apartado, y no en la conversacion. -->
+  <dialog class="ajuste" id="ajuste" aria-labelledby="ajusteQue">
+    <div class="ajuste-cabeza"><h2 id="ajusteQue">Ajustes</h2><button type="button" class="vuelve" id="ajusteCierra">Cerrar</button></div>
+    <nav class="ajuste-lados" id="ajusteLados" aria-label="Apartados">
+      <button type="button" data-ajuste="correo">Correo y firma</button>
+      <button type="button" data-ajuste="voz">Voz y oído</button>
+      <button type="button" data-ajuste="clave">Clave de Claude</button>
+    </nav>
+    <div class="ajuste-cuerpo" id="ajusteCuerpo"></div>
+    <p class="ajuste-dice" id="ajusteDice" role="status" hidden></p>
+  </dialog>
+
   <div class="visor" id="visor" role="dialog" aria-modal="true" aria-label="Imagen del correo" hidden>
     <div class="visor-barra">
       <span id="visorNombre"></span>

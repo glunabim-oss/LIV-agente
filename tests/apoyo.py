@@ -79,7 +79,7 @@ def casa_de_prueba(caso):
         parche.start()
         caso.addCleanup(parche.stop)
     # Lo ultimo mirado del correo y el ultimo contacto tocado viven en memoria: los de otra prueba no valen aqui.
-    for modulo, nombre, valor in ((correo, "_VISTO", {}), (contactos, "_ULTIMO", {"n": None}),
+    for modulo, nombre, valor in ((correo, "_VISTO", {}), (correo, "_ABIERTO", {}), (contactos, "_ULTIMO", {"n": None}),
                                   (proyectos, "_ULTIMO", {"n": None, "vez": 0}),
                                   (paginas, "_BAJADO", {}), (paginas, "_SABIDAS", {})):
         parche = mock.patch.object(modulo, nombre, valor)

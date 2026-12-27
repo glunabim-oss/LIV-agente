@@ -29,6 +29,9 @@ def datos(dato: dict) -> dict:
         cuenta = correo.estado()
         if not cuenta["puesta"]:
             return {"cuenta": cuenta, "lista": None, "abierto": None}
+        if dato.get("de_antemano"):
+            # Las otras carpetas, traidas antes de que las pida: asi cambiar de una a otra es inmediato.
+            return {"de_antemano": correo.de_antemano(str(dato["de_antemano"]), DE_UNA)}
         if dato.get("abre") is not None:
             # Un clic en un correo de la lista: se baja y se ensena. No se marca como leido.
             correo.lee(dato.get("abre"), str(dato.get("carpeta") or ""))

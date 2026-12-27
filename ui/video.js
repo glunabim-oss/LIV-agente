@@ -52,6 +52,7 @@ const MINIMO = 100;                      // puntos de alto de la lente para que 
 const SUENA = .035;                      // por debajo de esto, su voz no suena
 const CALLA = .32;                       // segundos sin sonar para darla por callada: entre palabras no se para
 const FUNDE = .18;                       // lo que tarda un clip en entrar encima de otro
+const SONRIE = [55, 110];                 // en espera, cada cuantos segundos se le escapa una sonrisa
 const PULSO = 40;                        // cada cuanto se mira si toca cambiar, en milesimas
 
 const caja = document.getElementById('clips'), selector = document.getElementById('encuadres');
@@ -120,8 +121,11 @@ function pon(cual){
   }
   anda(nuevo);
 }
+let sonrisa = 0;
 function mira(){
   if(!viva || document.hidden) return;
+  if(fase !== 'espera' || !sonrisa) sonrisa = reloj() + SONRIE[0] + Math.random()*(SONRIE[1] - SONRIE[0]);
+  else if(reloj() > sonrisa && !gesto && elegido === 'varia' && motor.puede('sonrie')){ sonrisa = 0; gesto = 'sonrie'; }
   if(reloj() - leido > .15) lee_plano();
   if(dirige() || reloj() - cambio < FUNDE*1.5 + .08) return;
   const cual = toca();

@@ -165,10 +165,12 @@ function arranca(m){
   document.addEventListener('paste',e=>{
     // En un formulario, pegar es cosa del formulario; en la barra o en cualquier otro sitio, la imagen es para LIV.
     const en=e.target&&e.target.tagName;
-    if((en==='INPUT'||en==='TEXTAREA')&&e.target.id!=='dicho')return;
+    if(((en==='INPUT'||en==='TEXTAREA')&&e.target.id!=='dicho')||(e.target&&e.target.isContentEditable))return;
     const f=[...((e.clipboardData&&e.clipboardData.files)||[])];
     if(f.some(deFoto)){e.preventDefault();recibe(f);manos.barra()}
   });
 }
-return Object.freeze({arranca,trae,recibe,listas,van,puestas:()=>puestas.length+subiendo});
+// Desde la ficha de un programa: se le pide ahi mismo, con ese programa elegido y la conversacion delante.
+async function di(cual,frase){await trae({programa:cual});manos.abre();manos.di(frase)}
+return Object.freeze({arranca,trae,di,frases:cual=>FRASES[cual]||[],recibe,listas,van,puestas:()=>puestas.length+subiendo});
 })();

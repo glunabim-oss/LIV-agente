@@ -11,7 +11,7 @@ from __future__ import annotations
 import base64
 import threading
 
-from . import lugar, programas
+from . import fichas, lugar, programas
 from .documentos import LADO, PESO_FOTO, _clase
 from .errores import Fallo
 
@@ -114,5 +114,5 @@ def panel() -> dict:
     return {"programas": [{k: f[k] for k in ("id", "nombre", "estado", "dice", "cerrado") if k in f} for f in filas],
             "elegido": cual, "imagenes": puestas(), "caben": CUANTAS,
             "vista": {k: vista[k] for k in ("n", "programa", "accion")} if vista and vista["programa"] == nombre else None,
-            "actos": [{"cuando": str(a.get("cuando") or "")[11:16], "accion": str(a.get("accion") or ""), "como": a.get("como"),
+            "actos": [{"cuando": str(a.get("cuando") or "")[11:16], "accion": fichas.HACE.get(cual, {}).get(str(a.get("accion") or ""), str(a.get("accion") or "")), "como": a.get("como"),
                        "bien": a.get("bien") is True} for a in programas.actos(8, cual)] if cual else []}

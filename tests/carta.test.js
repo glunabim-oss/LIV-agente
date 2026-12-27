@@ -18,10 +18,12 @@ class El{
     this.classList={add:c=>clases.add(c),toggle:(c,si)=>{si?clases.add(c):clases.delete(c)}};
   }
   append(...k){this.children.push(...k)}
-  replaceChildren(...k){this.children=[...k]}
+  replaceChildren(...k){this._texto='';this.children=[...k]}
   setAttribute(k,v){this.attrs[k]=String(v)}
   focus(){this.foco=true}
   get textContent(){return this._texto+this.children.map(k=>k.textContent).join('')}
+  get innerText(){return this.textContent}
+  get innerHTML(){return this.html||''}
   set textContent(v){this._texto=String(v);this.children=[]}
 }
 function abre(envia=async()=>({dice:'Enviado.'})){
@@ -74,20 +76,20 @@ test('Al escribir a quien va se ofrecen los contactos que encajan, y un clic pon
 test('Si no sale, se dice y lo escrito sigue ahí; al salir, la hoja queda en blanco',async()=>{
   let falla=true;
   const {C,ids,hecho,manda}=abre(async()=>{if(falla)throw Error('Falta el asunto del correo. [CORREO_ASUNTO]');return {dice:'Enviado a luis@acme.test.'}});
-  C.abre();ids.rPara.value='luis@acme.test, ';ids.rTexto.value='Hola';
+  C.abre();ids.rPara.value='luis@acme.test, ';ids.rTexto.textContent='Hola';
   await manda();
-  assert.deepEqual([ids.rDice.textContent,ids.rTexto.value,ids.rEnvia.disabled,ids.redacta.hidden],['Falta el asunto del correo.','Hola',false,false]);
+  assert.deepEqual([ids.rDice.textContent,ids.rTexto.textContent,ids.rEnvia.disabled,ids.redacta.hidden],['Falta el asunto del correo.','Hola',false,false]);
   falla=false;ids.rAsunto.value='Rejillas';
   await manda();
   assert.deepEqual(hecho.at(-2),['envia',{para:'luis@acme.test',cc:'',asunto:'Rejillas',texto:'Hola'}],'sin la coma del final');
   assert.deepEqual(hecho.at(-1),['hecho','Enviado a luis@acme.test.',false]);
-  assert.deepEqual([ids.redacta.hidden,ids.rTexto.value,C.a_medias()],[true,'',false]);
+  assert.deepEqual([ids.redacta.hidden,ids.rTexto.textContent,C.a_medias()],[true,'',false]);
 });
 
 test('Dos clics en «Enviar» no mandan dos correos',async()=>{
   let suelta;
   const {C,ids,hecho,manda}=abre(()=>new Promise(r=>{suelta=()=>r({dice:'Enviado.'})}));
-  C.abre();ids.rPara.value='a@b.test';ids.rTexto.value='x';
+  C.abre();ids.rPara.value='a@b.test';ids.rTexto.textContent='x';
   const uno=manda(), otro=manda();
   assert.equal(ids.rEnvia.disabled,true);
   suelta();await uno;await otro;
@@ -96,12 +98,30 @@ test('Dos clics en «Enviar» no mandan dos correos',async()=>{
 
 test('Descartar algo escrito pide dos clics; el borrador se guarda como borrador',async()=>{
   const {C,ids,hecho}=abre();
-  C.abre();ids.rTexto.value='Hola';
+  C.abre();ids.rTexto.textContent='Hola';
   ids.rDescarta.onclick();
   assert.deepEqual([ids.redacta.hidden,ids.rDescarta.textContent],[false,'¿Tirar lo escrito?']);
   ids.rDescarta.onclick();
-  assert.deepEqual([ids.redacta.hidden,ids.rTexto.value],[true,'']);
-  C.abre();ids.rPara.value='a@b.test';ids.rTexto.value='x';
+  assert.deepEqual([ids.redacta.hidden,ids.rTexto.textContent],[true,'']);
+  C.abre();ids.rPara.value='a@b.test';ids.rTexto.textContent='x';
   await ids.rBorrador.onclick();
   assert.equal(hecho.find(h=>h[0]==='envia')[1].borrador,true);
+});
+
+test('Solo viaja la página cuando hay formato; sin él, el texto a secas',async()=>{
+  const {ids,C,hecho,manda}=abre();
+  C.abre();ids.rPara.value='a@b.test';ids.rAsunto.value='x';ids.rTexto.textContent='Hola';ids.rTexto.html='<div>Hola</div>';
+  await manda();
+  assert.ok(!('rico' in hecho.find(h=>h[0]==='envia')[1]));
+  C.abre();ids.rPara.value='a@b.test';ids.rTexto.textContent='Hola';ids.rTexto.html='<b>Hola</b>';
+  await manda();
+  assert.equal(hecho.filter(h=>h[0]==='envia').at(-1)[1].rico,'<b>Hola</b>');
+});
+
+test('Un borrador con formato vuelve a la hoja con él, sin imágenes ni direcciones',()=>{
+  const {ids,C}=abre();
+  C.abre({texto:'Hola rojo',trozos:['Hola ',['b',['Ana']],['img',[],{n:1}],['a',['web'],{va:'https://x.test'}],['span',['rojo'],{color:'#c01c28',talla:'grande'}]]});
+  assert.deepEqual(ids.rTexto.children.map(k=>k.tag),['#text','b','span','span']);
+  assert.deepEqual([ids.rTexto.children[3].style.color,ids.rTexto.children[3].style.fontSize],['#c01c28','20px']);
+  assert.equal(ids.rTexto.children[2].href,undefined);
 });

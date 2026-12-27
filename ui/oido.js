@@ -68,8 +68,7 @@ const LivOido=(()=>{
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder||!window.AudioContext)
       throw Error('Esta ventana no deja usar el micrófono. Abre LIV con Edge.');
     try{
-      flujo=await navigator.mediaDevices.getUserMedia(
-        {audio:{channelCount:1,echoCancellation:true,noiseSuppression:true}});
+      flujo=await LivSonido.abre();
     }catch(e){throw Error(MOTIVOS[e.name]||e.message||'No se pudo abrir el micrófono.')}
     const contexto=new AudioContext(), oido=contexto.createAnalyser();
     oido.fftSize=1024;

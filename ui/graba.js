@@ -35,8 +35,7 @@ const LivGraba=(()=>{
     // En una sala se oye a gente que esta lejos: sin la limpieza que recorta lo que no es una voz pegada
     // al microfono. Con el sonido del PC, en cambio, hay que quitar su eco: ya se graba por su lado.
     try{
-      return await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:!!conPc,
-        noiseSuppression:!!conPc,autoGainControl:true}});
+      return await LivSonido.abre({echoCancellation:!!conPc,noiseSuppression:!!conPc,autoGainControl:true});
     }catch(e){throw Error(MOTIVOS[e.name]||e.message||'No se pudo abrir el micrófono.')}
   }
   // El sonido del PC (lo que dicen los demas en una videollamada). El navegador pregunta que se comparte.

@@ -32,6 +32,8 @@ class El{
   contains(otro){return otro===this||(this.botones||[]).includes(otro)}
   focus(){this.enfocado++}
   get textContent(){return this._texto+this.children.map(k=>k.textContent).join('')}
+  get innerText(){return this.textContent}
+  get innerHTML(){return this.html||''}
   set textContent(v){this._texto=String(v);this.children=[]}
   // Todas las etiquetas que hay dentro: para comprobar que un correo no ha creado ninguna de más.
   get etiquetas(){return this.children.flatMap(k=>[k.tag,...k.etiquetas])}
@@ -53,9 +55,9 @@ function abre(contesta=()=>null,guarda=()=>null,piezas={}){
   }
   for(const [,frase] of html.matchAll(/<button[^>]*\bdata-di="([^"]+)"[^>]*>/g)){const b=new El('button');b.dataset.di=frase;deFrase.push(b)}
   ids.ajustes.botones=['nueva','clave','correo','voz','salir'].map(id=>ids[id]);
-  const hecho=[], pedido=[], body=new El('body'), oye={}, relojes=[];
+  const hecho=[], antes=[], pedido=[], body=new El('body'), oye={}, relojes=[];
   const manos={
-    escena:async dato=>{pedido.push(plano(dato));const r=await contesta(plano(dato));if(r instanceof Error)throw r;return r},
+    escena:async dato=>{if(dato.de_antemano){antes.push(dato.de_antemano);return {}}pedido.push(plano(dato));const r=await contesta(plano(dato));if(r instanceof Error)throw r;return r},
     di:f=>hecho.push(['di',f]),escribe:t=>hecho.push(['escribe',t]),calla:()=>hecho.push(['calla']),
     cita:n=>hecho.push(['cita',n]),ponCorreo:()=>hecho.push(['ponCorreo']),refresca:()=>hecho.push(['refresca']),
     tarea:d=>hecho.push(['tarea',plano(d)]),
@@ -76,7 +78,7 @@ function abre(contesta=()=>null,guarda=()=>null,piezas={}){
     proyecto:async dato=>{hecho.push(['proyecto',plano(dato)]);const r=piezas.proyecto?await piezas.proyecto(plano(dato)):null;if(r instanceof Error)throw r;return r},
     carpetas:async ruta=>{hecho.push(['carpetas',ruta]);const r=piezas.carpetas?await piezas.carpetas(ruta):null;if(r instanceof Error)throw r;return r},
     proyectoAbre:async(n,rel)=>{hecho.push(rel===undefined?['abre',n]:['abre',n,rel]);const r=piezas.abre?await piezas.abre(n,rel):{dice:'Abierto.'};if(r instanceof Error)throw r;return r}};
-  const caja={
+  const caja={LivTaller:{trae(){},frases:()=>[],di(){}},
     document:{getElementById:id=>ids[id],createElement:tag=>new El(tag),createTextNode:t=>Object.assign(new El('#text'),{_texto:t}),body,
       // Como en la página de verdad, <body> también lleva data-escena: solo los botones cambian de escena.
       querySelectorAll:que=>que==='#temas [data-escena]'?enTemas:que==='button[data-escena]'?deEscena:que==='[data-escena]'?[body,...deEscena]
@@ -94,7 +96,7 @@ function abre(contesta=()=>null,guarda=()=>null,piezas={}){
   const tecla=(key,en)=>{for(const fn of oye.keydown||[])fn({key,target:{tagName:en||'BODY'}})};
   const clic=en=>{for(const fn of oye.click||[])fn({target:en})};
   const pasaTiempo=()=>{for(const r of relojes.splice(0))if(r.fn)r.fn()};
-  return {E,ids,hecho,pedido,body,espera,pestana,deEscena,deFrase,tecla,clic,relojes,pasaTiempo};
+  return {antes,E,ids,hecho,pedido,body,espera,pestana,deEscena,deFrase,tecla,clic,relojes,pasaTiempo};
 }
 const DONDE='C:\\Users\\ana\\Documents\\LIV\\Adjuntos';
 const dos=n=>String(n).padStart(2,'0');
@@ -1602,7 +1604,7 @@ test('Responder abre la hoja con a quién y el asunto puestos; al enviar se dice
   boton('Responder a todos').onclick();
   assert.deepEqual([v.ids.redacta.hidden,v.ids.abierto.hidden,v.ids.rTitulo.textContent],[false,true,'Responder']);
   assert.deepEqual([v.ids.rPara.value,v.ids.rCc.value,v.ids.rAsunto.value],['Luis Ortega <luis@acme.test>','marta@andes.test','Re: Planos']);
-  v.ids.rTexto.value='Recibido.';
+  v.ids.rTexto.textContent='Recibido.';
   v.ids.redacta.onsubmit({preventDefault(){}});await v.espera();await v.espera();
   assert.deepEqual(v.hecho.at(-1),['envia',{para:'Luis Ortega <luis@acme.test>',cc:'marta@andes.test',asunto:'Re: Planos',texto:'Recibido.',
     responde_a:2,carpeta:'Bandeja de entrada',cita:true}]);
@@ -1615,11 +1617,11 @@ test('Lo que se está escribiendo no se pierde al mirar otro correo, ni lo pisa 
   const v=abre(d=>({cuenta:CUENTA,lista:LISTA([CORREO(2,'Luis Ortega','Planos')],{sitio:'entrada'}),abierto:d.abre?ABIERTO(PLANOS):null}));
   v.E.pon('correo');await v.espera();
   v.ids.correoEscribe.onclick();
-  v.ids.rPara.value='ana@acme.test';v.ids.rTexto.value='A medias';
+  v.ids.rPara.value='ana@acme.test';v.ids.rTexto.textContent='A medias';
   v.ids.correos.children[0].onclick();await v.espera();
   assert.deepEqual([v.ids.redacta.hidden,v.ids.correoEscribe.textContent],[true,'Seguir escribiendo']);
   v.ids.abierto.children.at(-1).children[0].onclick();                 // «Responder», con otro a medias
-  assert.deepEqual([v.ids.redacta.hidden,v.ids.rTexto.value,v.ids.rPara.value],[false,'A medias','ana@acme.test']);
+  assert.deepEqual([v.ids.redacta.hidden,v.ids.rTexto.textContent,v.ids.rPara.value],[false,'A medias','ana@acme.test']);
   assert.match(v.ids.rDice.textContent,/a medias/);
 });
 
@@ -1650,6 +1652,23 @@ test('Un borrador se sigue escribiendo en la hoja, y se avisa de que el de antes
   v.E.pon('correo');await v.espera();
   v.ids.correos.children[0].onclick();await v.espera();
   v.ids.abierto.children.at(-1).children[0].onclick();
-  assert.deepEqual([v.ids.rPara.value,v.ids.rAsunto.value,v.ids.rTexto.value,v.ids.rTitulo.textContent],['marta@andes.test','Visita','El jueves','Correo nuevo']);
+  assert.deepEqual([v.ids.rPara.value,v.ids.rAsunto.value,v.ids.rTexto.textContent,v.ids.rTitulo.textContent],['marta@andes.test','Visita','El jueves','Correo nuevo']);
   assert.match(v.ids.rDice.textContent,/sigue en tu carpeta de Borradores/);
+});
+""
+test('La primera vez trae las otras carpetas por detrás, y al volver a una ya vista sale al momento',async()=>{
+  let suelta=null;
+  const v=abre(d=>{
+    const r={cuenta:CUENTA,abierto:null,lista:d.sitio==='enviados'?LISTA([CORREO(5,'Luis Ortega','Presupuesto')],{sitio:'enviados',titulo:'Enviados',entrada:false})
+      :LISTA([CORREO(2,'Juan Pérez','Hola')],{sitio:'entrada',titulo:'Recibidos'})};
+    return suelta===null?r:new Promise(ok=>{suelta=()=>ok(r)})});
+  v.E.pon('correo');await v.espera();await v.espera();
+  assert.deepEqual(v.antes,['enviados','borradores']);
+  const [recibidos,enviados]=v.ids.correoSitios.children;
+  enviados.onclick();await v.espera();
+  suelta=()=>{};
+  recibidos.onclick();                                         // el servidor aún no ha contestado
+  assert.equal(recibidos.attrs['aria-pressed'],'true');
+  assert.match(v.ids.correos.textContent,/Juan Pérez/);
+  suelta();
 });
