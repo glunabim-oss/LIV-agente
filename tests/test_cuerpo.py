@@ -91,7 +91,7 @@ class ArchivosTests(unittest.TestCase):
         # La figura en 3D está guardada: su lienzo no está en la página, y en su sitio van los clips de vídeo.
         self.assertEqual(buscados - ids, {"figura"})
         suyos = set(re.findall(r"getElementById\('([\w-]+)'\)", (UI / "video.js").read_text(encoding="utf-8")))
-        self.assertEqual(suyos, {"clips", "encuadres", "nucleo"})
+        self.assertEqual(suyos, {"clips", "encuadres", "colores", "nucleo"})
         self.assertEqual(suyos - ids, set())
 
     def test_the_whole_of_her_is_not_too_big(self):

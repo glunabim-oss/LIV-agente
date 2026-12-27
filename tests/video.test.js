@@ -13,8 +13,8 @@ const GUION=new vm.Script(fs.readFileSync(path.join(UI,'video.js'),'utf8'),{file
 const posa=async()=>{for(let i=0;i<120;i++)await null};
 
 // `falta`: clips que no llegan. `calma`: quien la usa pide menos movimiento. `rechaza`: LivCara no la acepta.
-// `recuerdo`: lo que eligió ver la última vez. `cabe`: si la ventana da para verla de medio cuerpo o entera.
-async function monta({falta=[],calma=false,rechaza=false,recuerdo=null,cabe=true,alto=300}={}){
+// `recuerdo`: lo que eligió ver la última vez (nada: va cambiando de plano). `cabe`: si la ventana da para verla de medio cuerpo o entera.
+async function monta({falta=[],calma=false,rechaza=false,recuerdo='rostro',cabe=true,alto=300}={}){
   const ve={pedidos:[],motor:null,videos:[],clics:0}, oyentes={}, espera=[];
   let ahora=0, late=null;
   const video=()=>{
@@ -25,18 +25,16 @@ async function monta({falta=[],calma=false,rechaza=false,recuerdo=null,cabe=true
     return v;
   };
   const caja={clientHeight:alto,addEventListener:(t,fn)=>{oyentes['caja '+t]=fn},appendChild:v=>ve.videos.push(v)};
-  const botones=['rostro','medio','entero'].map(n=>({dataset:{encuadre:n},setAttribute(k,v){this[k]=v},closest(){return this}}));
-  botones.push({dataset:{color:'azul'},setAttribute(k,v){this[k]=v},closest(){return this}});
   const tablas={'azul-r':{},'azul-g':{},'azul-b':{}};for(const t of Object.values(tablas))t.setAttribute=(k,v)=>{t[k]=v};
-  const selector={querySelectorAll:()=>botones,addEventListener:(t,fn)=>{oyentes['selector '+t]=fn}};
-  ve.guardado=recuerdo;ve.color=null;ve.tablas=tablas;ve.cabe=cabe;ve.botones=botones;
+  const lista=n=>({value:'',addEventListener:(t,fn)=>{oyentes[n+' '+t]=fn}}), selector=lista('vista'), colores=lista('color');
+  ve.guardado=recuerdo;ve.color=null;ve.tablas=tablas;ve.cabe=cabe;ve.selector=selector;ve.colores=colores;
   const toma=()=>ve.cabe&&document.body.dataset.encuadre!=='rostro'&&document.body.dataset.encuadre||'';   // lo que diría cara.css
-  const document={hidden:false,body:{dataset:{}},createElement:video,addEventListener:(t,fn)=>{oyentes[t]=fn},
+  const document={hidden:false,body:{dataset:{},classList:{add(c){ve.clase=c},remove(){ve.clase=''}}},createElement:video,addEventListener:(t,fn)=>{oyentes[t]=fn},
     querySelector:()=>({}),
-    getElementById:id=>id==='clips'?caja:id==='encuadres'?selector:id==='nucleo'?{click(){ve.clics++}}:tablas[id]||null};
+    getElementById:id=>id==='clips'?caja:id==='encuadres'?selector:id==='colores'?colores:id==='nucleo'?{click(){ve.clics++}}:tablas[id]||null};
   const mundo={console,Math:Object.assign(Object.create(Math),{random:()=>0}),document,performance:{now:()=>ahora},
-    matchMedia:()=>({matches:calma}),getComputedStyle:()=>({getPropertyValue:()=>toma()}),
-    localStorage:{getItem:k=>k==='liv-color'?ve.color:ve.guardado,setItem:(k,v)=>{if(k==='liv-color')ve.color=v;else ve.guardado=v}},URL:{createObjectURL:b=>b.ruta},
+    matchMedia:()=>({matches:calma}),getComputedStyle:()=>({getPropertyValue:n=>n==='--planos'?(ve.cabe&&document.body.dataset.lado===''?'si':''):toma()}),
+    localStorage:{getItem:k=>k==='liv-tono'?ve.color:ve.guardado,setItem:(k,v)=>{if(k==='liv-tono')ve.color=v;else ve.guardado=v}},URL:{createObjectURL:b=>b.ruta},
     setInterval:fn=>{late=fn},setTimeout:(fn,ms)=>espera.push({cuando:ahora+ms,fn}),
     LivCara:{tabla:()=>Uint8Array.from({length:768},(_,i)=>i%3===2?255:0),cuerpo(m){if(rechaza)return false;ve.motor=m;m.estado('espera');m.voz(0);return true}},
     fetch:async ruta=>{ve.pedidos.push(ruta);return {ok:!falta.includes(ruta),blob:async()=>({ruta})}}};
@@ -154,23 +152,23 @@ test('Con la ventana escondida no gasta, al volver sigue, y un clic en ella la c
   oyentes['caja click']();assert.equal(ve.clics,1);
 });
 
-test('En azul o con sus colores: con el botón o pidiéndoselo, sin cambiar de clip, y se recuerda',async()=>{
-  const {m,ve,visibles,document,oyentes}=await monta(), boton=ve.botones[3], antes=visibles();
-  const como=()=>[document.body.dataset.color,ve.color,boton['aria-pressed']];
-  assert.deepEqual(como(),['natural','natural','false']);
-  oyentes['selector click']({target:boton});assert.deepEqual(como(),['azul','azul','true']);
+test('Va en azul mientras no se diga otra cosa; en Ajustes o pidiéndoselo cambia, y se recuerda',async()=>{
+  const {m,ve,visibles,document,oyentes}=await monta(), antes=visibles();
+  const como=()=>[document.body.dataset.color,ve.colores.value,ve.color];
+  assert.deepEqual(como(),['azul','azul',null],'lo que no se ha elegido no se apunta');
+  ve.colores.value='natural';oyentes['color change']();assert.deepEqual(como(),['natural','natural','natural']);
   assert.equal(document.body.dataset.encuadre,'rostro');assert.deepEqual(visibles(),antes);
-  oyentes['selector click']({target:boton});assert.deepEqual(como(),['natural','natural','false']);
   assert.equal(m.color('azul'),'azul');assert.equal(m.color('verde'),'azul');assert.equal(m.color(),'azul');
+  assert.deepEqual(como(),['azul','azul','azul']);
   const [r,b]=['azul-r','azul-b'].map(c=>ve.tablas[c].tableValues.split(' '));
   assert.deepEqual([r.length,r[0],b[0],b[51]],[52,'0.000','1.000','1.000'],'los tonos del retrato, de la sombra a la luz');
 });
 
 test('De cuerpo entero espera y habla con los suyos, y lo elegido se recuerda',async()=>{
   const {L,m,pasa,visibles,ve,document,oyentes}=await monta();
-  assert.equal(document.body.dataset.encuadre,'rostro','con clips de cuerpo, salen los botones');
-  oyentes['selector click']({target:ve.botones[2]});pasa(700);
-  assert.deepEqual([document.body.dataset.encuadre,ve.guardado,ve.botones.slice(0,3).map(b=>b['aria-pressed']).join()],['entero','entero','false,false,true']);
+  assert.equal(document.body.dataset.encuadre,'rostro','con clips de cuerpo, se puede elegir');
+  ve.selector.value='entero';oyentes['vista change']();pasa(700);
+  assert.deepEqual([document.body.dataset.encuadre,ve.guardado],['entero','entero']);
   assert.deepEqual([L.plano(),L.que(),visibles()],['cuerpo','espera',['/clip-cuerpo-espera.webm']]);
   // Para escuchar y pensar no hay clip de cuerpo entero: espera, sin empezar otra vez.
   const v=ve.videos.find(x=>!x.paused);v.currentTime=2;
@@ -209,4 +207,41 @@ test('Sin los clips de cuerpo entero no se ofrece, y el rostro sigue igual',asyn
   pasa(400);
   assert.deepEqual([document.body.dataset.encuadre,m.encuadre('entero'),L.plano()],[undefined,false,'rostro']);
   assert.ok(!/cuerpo/.test(visibles().join()));
+});
+
+test('Lo normal es que vaya cambiando de plano, con motivo: cerca para escuchar, se aparta al hablar y luego alterna',async()=>{
+  const {L,m,pasa,visibles,ve,document}=await monta({recuerdo:null}), plano=()=>document.body.dataset.encuadre;
+  assert.deepEqual([document.body.dataset.vista,ve.selector.value,plano(),ve.guardado],['varia','varia','entero',null]);
+  pasa(3000);assert.equal(plano(),'entero','en espera no hay prisa');
+  m.estado('oye');pasa(120);
+  assert.deepEqual([ve.clase,plano(),L.que()],['corta','entero','espera'],'primero se apaga, sin cambiar nada a la vista');
+  pasa(800);assert.deepEqual([ve.clase,plano(),visibles()],['','rostro',['/clip-oye.webm']]);
+  m.estado('piensa');pasa(4000);assert.deepEqual([plano(),visibles()],['rostro',['/clip-piensa.webm']]);
+  m.estado('habla');pasa(2000,0);assert.equal(plano(),'rostro','aún no ha empezado a sonar');
+  pasa(1200,.4);assert.deepEqual([plano(),visibles()],['medio',['/clip-cuerpo-habla.webm']]);
+  pasa(6000,.4);assert.equal(plano(),'medio');
+  pasa(4000,.4);assert.deepEqual([plano(),L.que()],['rostro','habla'],'si se alarga, otro plano');
+  pasa(12000,0);assert.equal(plano(),'rostro','callada a mitad de turno no cambia');
+  m.estado('espera');pasa(25000);assert.equal(plano(),'entero');
+  pasa(21000);assert.equal(plano(),'medio');
+});
+
+test('Mientras va cambiando, un gesto se hace en el plano donde se ve, y no se corta',async()=>{
+  const {L,m,pasa,visibles,ve,document}=await monta({recuerdo:null}), plano=()=>document.body.dataset.encuadre;
+  const acaba=g=>ve.videos.find(x=>x.ruta===L.GESTOS[g]).acaba();
+  pasa(400);m.gesto('sonrie');pasa(1000);assert.deepEqual([plano(),visibles()],['rostro',['/clip-sonrie.webm']]);
+  acaba('sonrie');m.gesto('baila');pasa(1200);assert.deepEqual([plano(),visibles()],['entero',['/clip-cuerpo-baila.webm']]);
+  m.estado('oye');pasa(6000);assert.deepEqual([plano(),L.que()],['entero','baila']);
+  acaba('baila');pasa(1000);assert.deepEqual([plano(),L.que()],['rostro','oye']);
+});
+
+test('No va cambiando si se la deja en un plano, si no cabe, ni con menos movimiento',async()=>{
+  const v=await monta({recuerdo:null}), plano=x=>x.document.body.dataset.encuadre;
+  assert.equal(v.m.encuadre('medio'),'medio');v.pasa(60000);v.m.estado('oye');v.pasa(5000);
+  assert.deepEqual([plano(v),v.ve.guardado,v.m.encuadre('varia'),plano(v)],['medio','medio','varia','entero']);
+  // Dejarla en uno a mitad del cambio no la deja apagada.
+  v.pasa(2600);assert.equal(v.ve.clase,'corta');v.m.encuadre('entero');assert.equal(v.ve.clase,'');v.pasa(3000);assert.equal(plano(v),'entero');
+  const chica=await monta({recuerdo:null,cabe:false});chica.pasa(60000);
+  assert.deepEqual([chica.ve.clase,chica.L.plano()],[undefined,'rostro']);
+  const quieta=await monta({recuerdo:null,calma:true});quieta.m.estado('oye');quieta.pasa(30000);assert.equal(plano(quieta),'medio');
 });

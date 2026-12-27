@@ -168,11 +168,13 @@ calla. Los labios se mueven, pero no calcan cada palabra. Los clips vienen con
 LIV: verlos no gasta créditos ni internet. Si no se pueden ver, LIV se queda
 con su retrato de siempre y todo lo demás sigue igual. Si en Windows tienes
 quitados los efectos de animación, mientras espera se queda quieta.
-DEBAJO DE ELLA ELIGES CUÁNTO SE LE VE: rostro, medio cuerpo o cuerpo entero,
-y se queda así para la próxima vez. También puedes pedírselo: «ponte de cuerpo
-entero». En una ventana pequeña, o junto a un panel, se le ve el rostro.
-EL BOTÓN «AZUL» la pone en tonos azules, y al pulsarlo otra vez vuelve a sus
-colores. También: «ponte en azul», «vuelve a tus colores».
+VA CAMBIANDO SOLA DE PLANO: se acerca para escucharte y pensar, se aparta al
+hablar para que se le vean las manos y, en espera, alterna cuerpo entero,
+medio cuerpo y rostro. En una ventana pequeña, o junto a un panel, se le ve
+solo el rostro. Si la prefieres siempre igual: Ajustes, «Cómo se me ve», o
+pídeselo («ponte de cuerpo entero», «ve cambiando de plano»).
+SE LA VE EN AZUL. Para verla con sus colores: Ajustes, «De qué color», o
+«vuelve a tus colores». Las dos cosas se recuerdan para la próxima vez.
 HACE GESTOS SI SE LOS PIDES: «salúdame», «date la vuelta», «baila», «sonríe» y
 «di que sí con la cabeza». Si le pides otro, te dice que no lo sabe hacer.
 Su figura en tres dimensiones, con sus movimientos, viene guardada con el

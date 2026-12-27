@@ -10,8 +10,9 @@
    de hablar, le hablas), lo tapa que el nuevo entre fundido encima.
 
    Se la ve de cerca (el rostro) o de cuerpo entero, y para eso hay dos juegos de clips. De medio cuerpo
-   es el de cuerpo entero, mas cerca: lo recorta la hoja de estilos. Lo elige la persona con los botones de
-   #encuadres y se recuerda; lo que de verdad cabe en la ventana lo dice la hoja de estilos (--toma).
+   es el de cuerpo entero, mas cerca: lo recorta la hoja de estilos. Lo normal es que vaya cambiando sola de
+   plano, segun lo que hace (ver «de un plano a otro»); en Ajustes, o pidiendoselo, se la deja en uno. Lo
+   elegido se recuerda; lo que de verdad cabe en la ventana lo dice la hoja de estilos (--toma).
 
    Hacia fuera es una figura mas de LivCara (ver LivCara.cuerpo en ui/cara.js): recibe el estado y
    cuanto suena la voz, y nada mas. Si los clips no llegan o no se pueden ver, sigue el retrato. */
@@ -40,8 +41,12 @@ const GESTOS = {
   gira:    '/clip-cuerpo-gira.webm',
   baila:   '/clip-cuerpo-baila.webm',
 };
-const ENCUADRES = ['rostro', 'medio', 'entero'], RECUERDO = 'liv-encuadre';
-const COLORES = ['natural', 'azul'], RECUERDO_COLOR = 'liv-color';
+const PLANOS = ['rostro', 'medio', 'entero'], VISTAS = ['varia', ...PLANOS], RECUERDO = 'liv-vista';
+const COLORES = ['azul', 'natural'], RECUERDO_COLOR = 'liv-tono';
+// Cuando va cambiando de plano: cuanto aguanta cada uno, en segundos, y en que orden van.
+const AGUANTA = {espera: 20, habla: 9}, ORDEN = {espera: ['entero', 'medio', 'rostro'], habla: ['medio', 'rostro', 'entero']};
+const MINIMO_PLANO = 2.5;                // lo que dura un plano como poco, aunque cambie lo que hace
+const APAGA = .24;                       // lo que tarda en apagarse para cambiar (.corta, en cara.css)
 const DE_CUERPO = /^\/clip-cuerpo-/;     // los que la muestran entera
 const MINIMO = 100;                      // puntos de alto de la lente para que un gesto de cuerpo se vea
 const SUENA = .035;                      // por debajo de esto, su voz no suena
@@ -50,11 +55,13 @@ const FUNDE = .18;                       // lo que tarda un clip en entrar encim
 const PULSO = 40;                        // cada cuanto se mira si toca cambiar, en milesimas
 
 const caja = document.getElementById('clips'), selector = document.getElementById('encuadres');
+const colores = document.getElementById('colores');
 const CALMA = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const videos = {};                       // ruta -> <video>, los que ya se pueden ver
 let fase = 'espera', nivel = 0, sono = -9, gesto = '';
 let puesto = null, que = '', visto = '', capa = 0, cambio = -9, viva = false;
-let color = 'natural', elegido = 'rostro', plano = 'rostro', leido = -9;
+let color = COLORES[0], elegido = VISTAS[0], plano = 'rostro', leido = -9, caben = false;
+let encuadre = 'rostro', desde = -9, momento = '', corte = '', a_donde = '';
 const reloj = () => performance.now()/1000;
 
 const suena = () => fase === 'habla' && reloj() - sono < CALLA;
@@ -72,6 +79,7 @@ function lee_plano(){
   leido = reloj();
   const lente = entera() && typeof document.querySelector === 'function' && document.querySelector('.lente');
   const toma = lente ? String(getComputedStyle(lente).getPropertyValue('--toma') || '').trim() : '';
+  caben = !!lente && String(getComputedStyle(lente).getPropertyValue('--planos') || '').trim() === 'si';
   plano = toma === 'medio' || toma === 'entero' ? 'cuerpo' : 'rostro';
 }
 // El siguiente de los suyos: si hay mas de uno, no el que se acaba de ver.
@@ -112,8 +120,9 @@ function pon(cual){
   anda(nuevo);
 }
 function mira(){
-  if(!viva || document.hidden || reloj() - cambio < FUNDE*1.5 + .08) return;
+  if(!viva || document.hidden) return;
   if(reloj() - leido > .15) lee_plano();
+  if(dirige() || reloj() - cambio < FUNDE*1.5 + .08) return;
   const cual = toca();
   if((GESTOS[cual] ? cual : plano + ' ' + cual) !== visto) pon(cual);
 }
@@ -143,31 +152,81 @@ const motor = Object.freeze({
   puede: nombre => viva && !CALMA && !!GESTOS[nombre] && listos(nombre).length > 0,
   // Si, con la lente tan grande como esta ahora, ese gesto se veria.
   cabe: nombre => !DE_CUERPO.test(GESTOS[nombre] || '') || caja.clientHeight >= MINIMO,
-  encuadre: nombre => entera() && (nombre === undefined ? elegido : elige(nombre)),
-  color: nombre => nombre === undefined ? color : pinta(nombre),
+  encuadre: nombre => entera() && (nombre === undefined ? elegido : elige(nombre, true)),
+  color: nombre => nombre === undefined ? color : pinta(nombre, true),
   mira(){}, atiende(){}, clava(){},                               // un clip no se vuelve a mirar nada
   cabeza: () => ({giro: 0, cabeceo: 0, ladeo: 0, ojos: 0, grados: 0}),
   boca: () => que === 'habla' ? nivel : 0,
 });
 
 /* ---------- cuanto se ve de ella ---------- */
-function elige(nombre){
-  if(!ENCUADRES.includes(nombre)) return elegido;
+const recuerda = (donde, que) => { try{ localStorage.setItem(donde, que); }catch(e){} };     // sin sitio, vale hasta cerrar
+function elige(nombre, guarda){
+  if(!VISTAS.includes(nombre)) return elegido;
   elegido = nombre;
-  try{ localStorage.setItem(RECUERDO, nombre); }catch(e){}        // sin sitio donde recordarlo, vale hasta cerrar
-  if(selector) for(const b of selector.querySelectorAll('button')) if(b.dataset.encuadre) b.setAttribute('aria-pressed', String(b.dataset.encuadre === nombre));
-  // Con esto la hoja de estilos ensena los botones y le da su forma a la lente.
-  if(viva && entera()){ document.body.dataset.encuadre = nombre; leido = -9; mira(); }
+  if(guarda) recuerda(RECUERDO, nombre);
+  if(selector) selector.value = nombre;
+  if(viva && entera()){
+    enciende();
+    document.body.dataset.vista = nombre;
+    encuadra(nombre !== 'varia' ? nombre : CALMA ? 'medio' : ORDEN.espera[0]);
+  }
   return elegido;
 }
+// Con esto la hoja de estilos le da su forma a la lente, y a lo que dice, su sitio.
+function encuadra(nombre){
+  encuadre = nombre; desde = reloj();
+  document.body.dataset.encuadre = nombre;
+  if(elegido === 'varia' || nombre !== 'rostro') document.body.dataset.lado = ''; else delete document.body.dataset.lado;
+  leido = -9; mira();
+}
+
+/* ---------- de un plano a otro ----------
+   Va cambiando sola, y con motivo: se acerca para escuchar y pensar, se aparta al empezar a hablar, para que se
+   le vean las manos, y si la cosa se alarga, hablando o en espera, pasa al siguiente. Un gesto se hace donde se
+   vea. Donde solo cabe su rostro (una ventana pequena, junto a un panel) no cambia nada. */
+function conviene(){
+  if(gesto) return !DE_CUERPO.test(GESTOS[gesto]) ? 'rostro' : encuadre === 'rostro' || gesto !== 'saluda' ? 'entero' : encuadre;
+  const ahora = fase === 'habla' ? (suena() ? 'habla' : '') : fase === 'espera' ? 'espera' : 'cerca';
+  if(!ahora) return encuadre;                                     // entre frases, o antes de la primera: se queda como esta
+  const lleva = reloj() - desde;
+  if(lleva < MINIMO_PLANO) return encuadre;
+  const empieza = ahora !== momento;
+  momento = ahora;
+  if(ahora === 'cerca') return 'rostro';
+  if(ahora === 'habla' && empieza) return encuadre === 'rostro' ? 'medio' : encuadre;
+  const orden = ORDEN[ahora];
+  return lleva < AGUANTA[ahora] ? encuadre : orden[(orden.indexOf(encuadre) + 1) % orden.length];
+}
+// Dice si hay un cambio a medias: mientras se apaga, el clip no cambia.
+function dirige(){
+  if(corte === 'apaga'){
+    if(reloj() - desde < APAGA) return true;
+    corte = 'enciende';
+    encuadra(a_donde);
+    return true;
+  }
+  if(corte === 'enciende'){                                       // se enciende cuando ya esta el clip que toca
+    const cual = toca();
+    if(reloj() - desde > 1 || visto === (GESTOS[cual] ? cual : plano + ' ' + cual) && reloj() - cambio > FUNDE) enciende();
+    return false;
+  }
+  if(elegido !== 'varia' || CALMA || !caben) return false;
+  const nombre = conviene();
+  if(nombre === encuadre) return false;
+  corte = 'apaga'; a_donde = nombre; desde = reloj();
+  document.body.classList.add('corta');
+  return true;
+}
+function enciende(){ if(corte){ corte = ''; document.body.classList.remove('corta'); } }
 
 /* ---------- de que color ----------
-   Son los mismos clips: en azul pasan por un filtro, con los tonos de su retrato. */
-function pinta(nombre){
+   Son los mismos clips: en azul, que es lo normal, pasan por un filtro con los tonos de su retrato. */
+function pinta(nombre, guarda){
   if(!COLORES.includes(nombre)) return color;
   color = nombre;
-  try{ localStorage.setItem(RECUERDO_COLOR, nombre); }catch(e){}
-  if(selector) for(const b of selector.querySelectorAll('button')) if(b.dataset.color) b.setAttribute('aria-pressed', String(b.dataset.color === nombre));
+  if(guarda) recuerda(RECUERDO_COLOR, nombre);
+  if(colores) colores.value = nombre;
   document.body.dataset.color = nombre;
   return color;
 }
@@ -225,19 +284,18 @@ async function arranca(){
     if(ruta === CLIPS.cuerpo.espera[0]) elige(elegido);
   }
 }
-try{ elige(localStorage.getItem(RECUERDO) || 'rostro'); }catch(e){}
-try{ pinta(localStorage.getItem(RECUERDO_COLOR) || 'natural'); }catch(e){}
-if(selector) selector.addEventListener('click', e => {
-  const b = e.target && e.target.closest ? e.target.closest('button') : null;
-  if(b && b.dataset.encuadre) elige(b.dataset.encuadre);
-  if(b && b.dataset.color) pinta(color === b.dataset.color ? 'natural' : b.dataset.color);
-});
+const recordado = donde => { try{ return localStorage.getItem(donde); }catch(e){ return null; } };
+elige(recordado(RECUERDO) || VISTAS[0]);
+pinta(recordado(RECUERDO_COLOR) || COLORES[0]);
+if(!COLORES.includes(document.body.dataset.color)) pinta(COLORES[0]);   // lo recordado ya no existe
+if(selector) selector.addEventListener('change', () => elige(selector.value, true));
+if(colores) colores.addEventListener('change', () => pinta(colores.value, true));
 arranca();
 
 return Object.freeze({
   lista: () => viva,
   que: () => que,                                                 // que se esta viendo: para las pruebas
   plano: () => plano,
-  CLIPS, GESTOS, ENCUADRES,
+  CLIPS, GESTOS, VISTAS,
 });
 })();

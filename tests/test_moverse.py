@@ -45,14 +45,15 @@ class NombresTests(unittest.TestCase):
             self.assertIn(b"\x53\xc0\x81\x01", ruta.read_bytes()[:4096], f"{ruta.name} trae fondo: taller/recorta_clip.py")
             self.assertLess(ruta.stat().st_size, 1_500_000, ruta.name)
 
-    def test_the_framings_offered_are_the_buttons_of_the_window(self):
-        botones = re.findall(r'data-encuadre="(\w+)"', (UI / "index.html").read_text(encoding="utf-8"))
-        self.assertEqual(list(herramientas.ENCUADRES), botones)
-        self.assertEqual(MOVERSE.pide["encuadre"]["enum"], botones)
-
-    def test_the_colours_offered_are_the_ones_of_the_window(self):
-        dichos = re.search(r"const COLORES = \[([^\]]+)\]", (UI / "video.js").read_text(encoding="utf-8")).group(1)
-        self.assertEqual(MOVERSE.pide["color"]["enum"], re.findall(r"\w+", dichos))
+    def test_the_views_and_colours_offered_are_the_ones_in_settings(self):
+        pagina, guion = ((UI / ruta).read_text(encoding="utf-8") for ruta in ("index.html", "video.js"))
+        for campo, lista, nombres in (("encuadre", "encuadres", herramientas.ENCUADRES), ("color", "colores", herramientas.COLORES)):
+            opciones = re.findall(r'value="(\w+)"', re.search(rf'<select id="{lista}">(.*?)</select>', pagina, re.S).group(1))
+            self.assertEqual(list(nombres), opciones)
+            self.assertEqual(MOVERSE.pide[campo]["enum"], opciones)
+        self.assertIn(f"const COLORES = {list(herramientas.COLORES)}", guion)
+        self.assertIn("VISTAS = ['varia', ...PLANOS]", guion)
+        self.assertIn(f"const PLANOS = {list(herramientas.ENCUADRES)[1:]}", guion)
 
 
 class HerramientaTests(unittest.TestCase):

@@ -95,15 +95,15 @@ function noPuede(){                 // por qué ha dicho que no: su figura, si e
 function loQueCabe(){
   const lente=typeof document.querySelector==='function'&&document.querySelector('.lente');
   const dice=lente&&typeof getComputedStyle==='function'?String(getComputedStyle(lente).getPropertyValue('--toma')||'').trim():'';
-  return dice||($('encuadres').offsetHeight===0?'rostro':'');
+  return dice;
 }
 function muevete(ev){
   if(!ev.ok||!(ev.gesto||ev.encuadre||ev.color))return ev;
   const hace=(cual,nombre)=>!nombre||(typeof LivCara[cual]==='function'&&!!LivCara[cual](nombre));
   const no=dice=>({...ev,ok:false,dice});
-  const antes=(document.body.dataset||{}).encuadre, con_ella=LivEscenas.cual()==='ella';
+  const de=document.body.dataset||{}, antes=de.vista||de.encuadre, con_ella=LivEscenas.cual()==='ella';
   if(!hace('encuadre',ev.encuadre)||!hace('color',ev.color))return no(SIN_FIGURA);
-  if(ev.encuadre&&ev.encuadre!=='rostro'){
+  if(ev.encuadre&&ev.encuadre!=='rostro'&&ev.encuadre!=='varia'){
     if(!con_ella)LivEscenas.pon('ella');
     const cabe=loQueCabe();
     if(cabe&&cabe!==ev.encuadre){                                    // no cabe: ni se hace, ni se queda apuntado para otro día

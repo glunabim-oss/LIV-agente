@@ -98,10 +98,10 @@ def _equipo(args) -> str:
 
 
 # Lo que LIV sabe hacer si se lo piden, y como se dice en pantalla. Son los nombres de GESTOS y de
-# ENCUADRES en ui/video.js, que es quien se ve: han de ser los mismos.
+# VISTAS y COLORES en ui/video.js, que es quien se ve: han de ser los mismos.
 GESTOS = {"asiente": "asentir", "sonrie": "sonreír", "saluda": "saludar", "gira": "dar una vuelta", "baila": "bailar"}
-ENCUADRES = {"rostro": "de cerca", "medio": "de medio cuerpo", "entero": "de cuerpo entero"}
-COLORES = {"natural": "con mis colores", "azul": "en azul"}
+ENCUADRES = {"varia": "cambiando de plano", "rostro": "de cerca", "medio": "de medio cuerpo", "entero": "de cuerpo entero"}
+COLORES = {"azul": "en azul", "natural": "con mis colores"}
 
 
 def _movimiento(args) -> dict:
@@ -991,14 +991,14 @@ CATALOGO = (
         "moverse",
         "Mueve tu cuerpo: en la ventana la persona te ve, en vídeo. Úsala solo cuando te lo pida: que hagas "
         "un gesto («salúdame», «sonríe», «baila»; para «enséñame el traje», `gira`) o que se te vea más o "
-        "menos («ponte de cuerpo entero», «acércate»). No la uses por tu cuenta: hablar, escuchar y pensar "
+        "menos («ponte de cuerpo entero», «acércate», «ve cambiando»). No la uses por tu cuenta: hablar, escuchar y pensar "
         "te salen solos. Si te pide un movimiento que no está en la lista, dile con naturalidad que ese no "
         "lo sabes hacer y ofrécele alguno de los que sí; no digas que lo has hecho.",
         {"gesto": {**TEXTO, "enum": list(GESTOS), "description":
                    "Opcional. `asiente`, decir que sí con la cabeza; `gira`, una vuelta entera hasta quedar de frente."},
          "encuadre": {**TEXTO, "enum": list(ENCUADRES), "description":
                       "Opcional. Cuánto se ve de ti, y así se queda. Solo si pide verte más o menos: "
-                      "para un gesto no hace falta."},
+                      "para un gesto no hace falta. `varia`, lo normal: ir cambiando sola de plano."},
          "color": {**TEXTO, "enum": list(COLORES), "description":
                    "Opcional. «Ponte en azul», `azul`; «vuelve a tus colores», `natural`. Así se queda."}},
         _moverse, lambda a: "moverse · " + (_que_movimiento(a) or "sin decir cómo")),

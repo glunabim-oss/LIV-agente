@@ -32,6 +32,20 @@
         <div class="menu">
           <label for="modelo">Con qué modelo pienso</label>
           <select id="modelo" title="Con qué modelo piensa. Auto: uno rápido para conversar, y el más capaz solo para lo que pide pensar despacio y para los encargos." aria-label="Modelo"></select>
+          <div class="aspecto">
+            <label for="encuadres">Cómo se me ve</label>
+            <select id="encuadres">
+              <option value="varia">Voy cambiando de plano</option>
+              <option value="rostro">Siempre el rostro</option>
+              <option value="medio">Siempre medio cuerpo</option>
+              <option value="entero">Siempre cuerpo entero</option>
+            </select>
+            <label for="colores">De qué color</label>
+            <select id="colores">
+              <option value="azul">En azul</option>
+              <option value="natural">Con mis colores</option>
+            </select>
+          </div>
           <button id="nueva" type="button" title="Empezar una conversación nueva">Conversación nueva</button>
           <button id="clave" type="button" title="Cambiar la clave de Claude">Clave de Claude</button>
           <button id="correo" type="button" title="Poner tu correo para que LIV lo lea y escriba por ti">Mi correo</button>
@@ -44,7 +58,7 @@
 
   <div class="escenario">
     <!-- Ella: su retrato dentro de la lente, lo que esta haciendo y la onda de su voz. Encima del retrato van
-         sus clips de video (#clips), y debajo, cuanto se ve de ella y de que color (#encuadres). -->
+         sus clips de video (#clips). Cuanto se ve de ella y de que color se elige en Ajustes. -->
     <section class="ella" aria-label="LIV">
       <div class="lente">
         <svg class="anillos" viewBox="0 0 470 470" fill="none" aria-hidden="true">
@@ -67,12 +81,6 @@
       <div class="estado" id="estado" role="status" aria-live="polite"></div>
       <div class="onda" id="onda" aria-hidden="true"></div>
       <ul class="lecturas" id="lecturas" aria-hidden="true"></ul>
-      <div class="encuadres" id="encuadres" role="group" aria-label="Cuánto se ve de LIV y de qué color">
-        <button type="button" data-encuadre="rostro" aria-pressed="true">Rostro</button>
-        <button type="button" data-encuadre="medio" aria-pressed="false">Medio cuerpo</button>
-        <button type="button" data-encuadre="entero" aria-pressed="false">Cuerpo entero</button>
-        <button type="button" data-color="azul" aria-pressed="false" title="Verla en azul o con sus colores">Azul</button>
-      </div>
     </section>
 
     <!-- Mientras hace algo, los pasos: salen a su derecha y se recogen solos. -->

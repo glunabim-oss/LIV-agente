@@ -22,7 +22,7 @@
 
    Y lo que la persona le pide que haga:
      LivCara.gesto(nombre)      uno de LivGestos.GESTOS (saluda, gira, reverencia...): true si su figura lo va a hacer
-     LivCara.encuadre(nombre)   'rostro', 'medio' o 'entero', como con los botones: devuelve el que queda elegido
+     LivCara.encuadre(nombre)   'varia', 'rostro', 'medio' o 'entero', como en Ajustes: devuelve el que queda elegido
      LivCara.color(nombre)      'natural' o 'azul': igual
    Dan false si quien esta es el retrato: ni hace gestos, ni se le puede ver mas que la cara, y siempre va en azul. */
 const LivCara = (() => {

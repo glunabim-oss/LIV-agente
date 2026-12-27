@@ -337,21 +337,21 @@ test('Si su figura está y no lo hace, se dice por qué: sin efectos de animaci�
 test('En una ventana donde solo cabe su rostro no se dice que se la ve entera',async()=>{
   const v=await abre({turno:()=>[MUEVE,{...MUEVE,encuadre:'rostro'},FIN]});
   conFigura(v);
-  v.ids.encuadres.offsetHeight=0;               // sin sitio, la hoja de estilos esconde el selector
+  v.caja.document.querySelector=q=>q==='.lente'?{}:null;
+  v.caja.getComputedStyle=()=>({getPropertyValue:()=>'rostro'});
   await v.escribe('ponte de cuerpo entero');
   assert.match(v.lineas()[1][1],/ventana tan pequeña solo se me ve el rostro/);
   assert.equal(v.lineas()[2][0],'hace');
 });
 
 test('Lo que diga la hoja de estilos manda: si no cabe, ni gesto ni encuadre se quedan apuntados; y si cabe, no se dice que no',async()=>{
-  const con=async(toma,paso,{escena='ella',cabe=()=>true,puede=null}={})=>{
+  const con=async(toma,paso,{escena='ella',cabe=()=>true,puede=null,vista}={})=>{
     const v=await abre({turno:()=>[{...MUEVE,...paso},FIN]}), pedido=conFigura(v);
     v.caja.LivCara.cabe=n=>{pedido.push('cabe '+n);return cabe(n)};
     if(puede)v.caja.LivCara.puede=puede;
-    v.caja.document.body.dataset={encuadre:'medio'};
+    v.caja.document.body.dataset={encuadre:'medio',vista};
     v.caja.document.querySelector=q=>q==='.lente'?{}:null;
     v.caja.getComputedStyle=()=>({getPropertyValue:n=>n==='--toma'?' '+toma:''});
-    v.ids.encuadres.offsetHeight=0;            // escondido el selector (un formulario abierto, por ejemplo): eso no quiere decir que no quepa
     v.caja.escena=escena;
     await v.escribe('muévete');
     return {pedido:pedido.filter(x=>!x.startsWith('dice')),linea:v.lineas()[1],escena:v.escena('pon')};
@@ -362,6 +362,8 @@ test('Lo que diga la hoja de estilos manda: si no cabe, ni gesto ni encuadre se 
   r=await con('rostro');
   assert.deepEqual(r.pedido,['encuadre entero','encuadre medio'],'vuelve a lo que tenía, y no hace el gesto donde no se ve');
   assert.match(r.linea[1],/ventana tan pequeña/);
+  r=await con('rostro',{},{vista:'varia'});assert.equal(r.pedido.at(-1),'encuadre varia','si iba cambiando, sigue cambiando');
+  r=await con('rostro',{encuadre:'varia',gesto:undefined},{escena:'agenda'});assert.deepEqual([r.linea[0],r.escena],['hace',[]]);
   // Un gesto suelto, junto a un panel donde se la ve tan chica que no se vería: vuelve con ella. Y si ya está con ella, se dice.
   const chica=()=>false, solo={encuadre:undefined,gesto:'saluda'};
   r=await con('rostro',solo,{escena:'agenda',cabe:chica});
