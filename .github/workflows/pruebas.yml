@@ -25,7 +25,7 @@ jobs:
         with:
           node-version: "22"
       - name: El paquete de Claude y el revisor
-        # pytest no ejecuta estas pruebas: lo pide por dentro la validacion oficial de IFC (express_rules, en test_redes).
+        # pytest no es para estas pruebas: lo usa por dentro el validador oficial de IFC.
         run: python -m pip install --quiet anthropic pyflakes pytest "mcp>=2,<3" "pypdf>=5,<8"
       - name: El motor de modelos IFC, con las versiones que instala LIV
         shell: bash
