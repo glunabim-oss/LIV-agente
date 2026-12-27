@@ -15,6 +15,7 @@
 <script defer src="/conexiones.js"></script>
 <script defer src="/escenas.js"></script>
 <script defer src="/puente.js"></script>
+<script defer src="/video.js"></script>
 </head>
 <body data-escena="ella">
   <header>
@@ -31,6 +32,20 @@
         <div class="menu">
           <label for="modelo">Con qué modelo pienso</label>
           <select id="modelo" title="Con qué modelo piensa. Auto: uno rápido para conversar, y el más capaz solo para lo que pide pensar despacio y para los encargos." aria-label="Modelo"></select>
+          <div class="aspecto">
+            <label for="encuadres">Cómo se me ve</label>
+            <select id="encuadres">
+              <option value="varia">Voy cambiando de plano</option>
+              <option value="rostro">Siempre el rostro</option>
+              <option value="medio">Siempre medio cuerpo</option>
+              <option value="entero">Siempre cuerpo entero</option>
+            </select>
+            <label for="colores">De qué color</label>
+            <select id="colores">
+              <option value="azul">En azul</option>
+              <option value="natural">Con mis colores</option>
+            </select>
+          </div>
           <button id="nueva" type="button" title="Empezar una conversación nueva">Conversación nueva</button>
           <button id="clave" type="button" title="Cambiar la clave de Claude">Clave de Claude</button>
           <button id="correo" type="button" title="Poner tu correo para que LIV lo lea y escriba por ti">Mi correo</button>
@@ -42,7 +57,8 @@
   </header>
 
   <div class="escenario">
-    <!-- Ella: su retrato dentro de la lente, lo que esta haciendo y la onda de su voz. -->
+    <!-- Ella: su retrato dentro de la lente, lo que esta haciendo y la onda de su voz. Encima del retrato van
+         sus clips de video (#clips). Cuanto se ve de ella y de que color se elige en Ajustes. -->
     <section class="ella" aria-label="LIV">
       <div class="lente">
         <svg class="anillos" viewBox="0 0 470 470" fill="none" aria-hidden="true">
@@ -52,7 +68,15 @@
             <path d="M382 382a208 208 0 0 1 -92 54" stroke="#0069fe" stroke-width="4" stroke-linecap="round"/>
           </g>
         </svg>
-        <div class="aro"><div class="cristal"><canvas id="nucleo" width="720" height="880" aria-hidden="true"></canvas></div></div>
+        <!-- En azul: cada punto conserva su claridad y toma el color que le toca en --retrato (cara.css), el mismo
+             de su retrato. Las tablas las rellena video.js. -->
+        <svg class="tinte" width="0" height="0" aria-hidden="true"><filter id="en-azul" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
+          <feColorMatrix values=".299 .587 .114 0 0  .299 .587 .114 0 0  .299 .587 .114 0 0  0 0 0 1 0"/>
+          <feComponentTransfer><feFuncR id="azul-r" type="table"/><feFuncG id="azul-g" type="table"/><feFuncB id="azul-b" type="table"/></feComponentTransfer>
+        </filter></svg>
+        <div class="estela atras" aria-hidden="true"><i class="haz"></i><i class="base"></i><i class="motas"></i><b class="o1"><i></i></b><b class="o2"><i></i></b><b class="o3"><i></i></b></div>
+        <div class="aro"><div class="cristal"><canvas id="nucleo" width="720" height="880" aria-hidden="true"></canvas><div id="clips" aria-hidden="true"></div></div></div>
+        <div class="estela adelante" aria-hidden="true"><b class="o1"><i></i></b><b class="o2"><i></i></b><b class="o3"><i></i></b></div>
       </div>
       <div class="estado" id="estado" role="status" aria-live="polite"></div>
       <div class="onda" id="onda" aria-hidden="true"></div>

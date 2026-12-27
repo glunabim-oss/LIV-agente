@@ -60,7 +60,7 @@ async function abre(rutas={},{llave='#llave',estado={},prepara=()=>{}}={}){
   // Lo que la página trae oculto, oculto; y lo que el guion crea con id, encontrable.
   for(const [,id] of html.matchAll(/<[^>]*\bid="([^"]+)"[^>]*\bhidden\b[^>]*>/g))ids[id].hidden=true;
   const busca=(en,id)=>{for(const k of en.children){if(typeof k==='string')continue;if(k.id===id)return k;const d=busca(k,id);if(d)return d}return null};
-  const llamadas=[], cara=[], relojes=[], dichoSistema=[], teclas=[], tablero=[], escenas=[], cabeceras=[], pedidas=[], reuniones=[];
+  const llamadas=[], cara=[], relojes=[], dichoSistema=[], teclas=[], tablero=[], escenas=[], acompanado=[], cabeceras=[], pedidas=[], reuniones=[];
   let manos=null;
   const todas={estado:()=>({...ESTADO,...estado}),pulso:()=>({llamada:false,avisos:[]}),calla:()=>({}),
     voz_consumo:()=>CONSUMO,fluida_apunta:()=>({apuntado:true}),fluida_dicho:()=>({apuntado:true}),tablero:()=>PANELES,
@@ -73,7 +73,9 @@ async function abre(rutas={},{llave='#llave',estado={},prepara=()=>{}}={}){
     URL:{createObjectURL:()=>'blob:x',revokeObjectURL(){}},
     setTimeout,clearTimeout,
     setInterval:(fn,ms)=>{relojes.push([fn,ms]);return relojes.length},clearInterval(){},
-    LivCara:{estado:f=>cara.push(['estado',f]),voz:v=>cara.push(['voz',v]),lecturas:f=>cara.push(['lecturas',f])},
+    // La cara, fingida. Lo que LIV va diciendo se apunta aparte (`acompanado`): es para su figura de cuerpo entero.
+    LivCara:{estado:f=>cara.push(['estado',f]),voz:v=>cara.push(['voz',v]),lecturas:f=>cara.push(['lecturas',f]),
+             dice:t=>acompanado.push(t)},
     // Los paneles, fingidos: se apunta todo lo que el puente les manda, y se guardan las manos que les presta.
     LivTablero:new Proxy({},{get:(_,cual)=>cual==='visible'?()=>caja.panelesVistos!==false
       :cual==='arranca'?m=>{manos=m}:(...datos)=>{tablero.push([cual,...datos])}}),
@@ -123,7 +125,7 @@ async function abre(rutas={},{llave='#llave',estado={},prepara=()=>{}}={}){
   const tecla=key=>{for(const [tipo,fn] of teclas)if(tipo==='keydown')fn({key})};
   // Lo que se suelta sobre la ventana, y lo demás que la página oye en el documento.
   const pasa=(tipo,ev)=>{for(const [t,fn] of teclas)if(t===tipo)fn(ev)};
-  return {ids,llamadas,cara,relojes,lineas,escribe,caja,dichoSistema,tecla,tablero,escenas,manos:()=>manos,cabeceras,pasa,pedidas,reuniones,
+  return {ids,llamadas,cara,relojes,lineas,escribe,caja,dichoSistema,tecla,tablero,escenas,acompanado,manos:()=>manos,cabeceras,pasa,pedidas,reuniones,
           escena:cual=>escenas.filter(c=>c[0]===cual).map(c=>c[1]===undefined?undefined:JSON.parse(JSON.stringify(c[1]))),
           // Lo que el puente manda a un panel. Pasado por JSON: nace en otro mundo (el de la VM) y no se compararia bien.
           panel:cual=>tablero.filter(c=>c[0]===cual).map(c=>c[1]===undefined?undefined:JSON.parse(JSON.stringify(c[1]))),
@@ -237,6 +239,145 @@ test('Un turno escrito: se ve lo pedido, lo hecho y lo dicho, y suena cada frase
   assert.equal(v.ids.gasto.textContent,'1,51');
   assert.deepEqual(v.ver(),{etapa:'reposo',ocupada:false,viva:false,cerrada:false});
   assert.equal(v.ids.dicho.value,'');
+});
+
+test('Lo que LIV va diciendo se le cuenta a la cara según llega, y solo lo que dice ella',async()=>{
+  const turno=()=>[{t:'accion',ve:'recordar · Se llama Alberto.',ok:true,sale:false},
+                   {t:'texto',d:'Encantada, '},{t:'texto',d:'Alberto.'},{t:'voz',n:1},{t:'texto',d:' Dime.'},{t:'voz',n:2},FIN];
+  const v=await abre({turno,voz:()=>wav()});
+  await v.escribe('me llamo Alberto');
+  // Cada párrafo empieza de cero y crece: quien lo acompañe con un gesto sabe así que es la misma frase.
+  assert.deepEqual(v.acompanado,['','Encantada, ','Encantada, Alberto.','Encantada, Alberto. Dime.']);
+  assert.ok(!v.acompanado.includes('me llamo Alberto'),'lo que pides tú no es cosa suya');
+  // Una cara que no sepa de esto (la de antes) no estorba: el turno sale igual.
+  const w=await abre({turno,voz:()=>wav()},{prepara:c=>{delete c.LivCara.dice}});
+  await w.escribe('me llamo Alberto');
+  assert.deepEqual(w.lineas().at(-1),['dice','Encantada, Alberto. Dime.']);
+  assert.deepEqual(w.ver(),{etapa:'reposo',ocupada:false,viva:false,cerrada:false});
+});
+
+test('Lo que LIV va diciendo se le cuenta a la cara recortado: con el principio basta',async()=>{
+  const largo='Hola. '+'Esto es muy largo. '.repeat(40);
+  const v=await abre({turno:()=>[{t:'texto',d:largo},FIN]});
+  await v.escribe('cuéntame');
+  assert.equal(v.acompanado.at(-1),largo.slice(0,120));
+});
+
+// Su figura, fingida: apunta en orden lo que se le pide que haga y lo que va diciendo. `puede`, lo que contesta.
+const conFigura=(v,puede=()=>true)=>{
+  const pedido=[];
+  Object.assign(v.caja.LivCara,{gesto:n=>{pedido.push('gesto '+n);return puede('gesto',n)},
+    encuadre:n=>{pedido.push('encuadre '+n);return puede('encuadre',n)&&n},
+    color:n=>{pedido.push('color '+n);return puede('color',n)&&n},
+    dice:t=>{if(t)pedido.push('dice '+t)}});
+  return pedido;
+};
+const MUEVE={t:'accion',ve:'moverse · de cuerpo entero, dar una vuelta',ok:true,sale:false,gesto:'gira',encuadre:'entero'};
+
+test('Lo que le pides a su cuerpo se lo hace su figura: primero cuánto se ve, luego el gesto, y después lo que dice',async()=>{
+  const v=await abre({turno:()=>[MUEVE,{t:'sigue'},{t:'texto',d:'Hola.'},FIN]});
+  const pedido=conFigura(v);
+  await v.escribe('enséñame el traje');
+  assert.deepEqual(pedido,['encuadre entero','gesto gira','dice Hola.']);
+  // El paso queda escrito como los demás, y en la ficha de lo que hace.
+  assert.deepEqual(v.lineas(),[['pides','enséñame el traje'],['hace',MUEVE.ve],['dice','Hola.']]);
+  assert.equal(v.panel('paso')[0].ok,true);
+  assert.deepEqual(v.ver(),{etapa:'reposo',ocupada:false,viva:false,cerrada:false});
+});
+
+test('Solo se le pide a su figura lo que viene dicho, y nada de un paso que ha fallado o que no es suyo',async()=>{
+  const v=await abre({turno:()=>[{...MUEVE,encuadre:undefined,gesto:'saluda'},{...MUEVE,gesto:undefined,encuadre:'rostro'},{...MUEVE,gesto:undefined,encuadre:undefined,color:'azul'},
+    {...MUEVE,ok:false,dice:'Ese movimiento no lo sé hacer.'},{t:'accion',ve:'abrir · Revit',ok:true,sale:false},FIN]});
+  const pedido=conFigura(v);
+  await v.escribe('salúdame de cerca');
+  assert.deepEqual(pedido,['gesto saluda','encuadre rostro','color azul']);
+  assert.deepEqual(v.lineas()[4],['hace falla',MUEVE.ve+' · Ese movimiento no lo sé hacer.']);
+});
+
+test('Si su figura no está, lo que le pides no se da por hecho: se lee que el retrato no lo hace',async()=>{
+  // Con el retrato puesto dice que no; y una cara de antes, que no sabe de esto, tampoco estorba.
+  for(const pon of [v=>conFigura(v,()=>false),()=>[]]){
+    const v=await abre({turno:()=>[MUEVE,{...MUEVE,ve:'moverse · saludar',gesto:'saluda',encuadre:undefined},{t:'texto',d:'Hola.'},FIN]});
+    pon(v);
+    v.caja.escena='agenda';
+    await v.escribe('date la vuelta');
+    assert.deepEqual(v.lineas().slice(1,3).map(([c,t])=>[c,/ · ahora mismo solo se ve mi retrato/.test(t)]),[['hace falla',true],['hace falla',true]]);
+    assert.deepEqual(v.panel('paso').map(p=>p.ok),[false,false]);
+    assert.deepEqual(v.escena('pon'),[],'cerró el panel para nada');
+    assert.equal(v.ver().ocupada,false);
+  }
+});
+
+test('Un gesto junto a un panel no lo cierra; verla de medio cuerpo o entera, sí: a su lado solo cabe el rostro',async()=>{
+  const con=async paso=>{
+    const v=await abre({turno:()=>[{...MUEVE,gesto:undefined,encuadre:undefined,...paso},FIN]});
+    conFigura(v);
+    v.caja.escena='agenda';
+    await v.escribe('muévete');
+    return v.escena('pon');
+  };
+  assert.deepEqual(await con({gesto:'saluda'}),[]);
+  assert.deepEqual(await con({encuadre:'rostro'}),[]);
+  assert.deepEqual(await con({encuadre:'entero'}),['ella']);
+  assert.deepEqual(await con({encuadre:'medio',gesto:'saluda'}),['ella']);
+});
+
+test('Si su figura está y no lo hace, se dice por qué: sin efectos de animación, o porque aún está con lo de antes',async()=>{
+  for(const [calma,motivo] of [[true,/con los efectos de animación de Windows quitados, eso no lo hago$/],[false,/aún estoy con lo que me has pedido antes$/]]){
+    const v=await abre({turno:()=>[{...MUEVE,encuadre:undefined},FIN]});
+    conFigura(v,()=>false);
+    v.caja.document.body.dataset={encuadre:'rostro'};
+    v.caja.matchMedia=()=>({matches:calma});
+    await v.escribe('date la vuelta');
+    assert.match(v.lineas()[1][1],motivo);
+    assert.equal(v.lineas()[1][0],'hace falla');
+  }
+});
+
+test('En una ventana donde solo cabe su rostro no se dice que se la ve entera',async()=>{
+  const v=await abre({turno:()=>[MUEVE,{...MUEVE,encuadre:'rostro'},FIN]});
+  conFigura(v);
+  v.caja.document.querySelector=q=>q==='.lente'?{}:null;
+  v.caja.getComputedStyle=()=>({getPropertyValue:()=>'rostro'});
+  await v.escribe('ponte de cuerpo entero');
+  assert.match(v.lineas()[1][1],/ventana tan pequeña solo se me ve el rostro/);
+  assert.equal(v.lineas()[2][0],'hace');
+});
+
+test('Lo que diga la hoja de estilos manda: si no cabe, ni gesto ni encuadre se quedan apuntados; y si cabe, no se dice que no',async()=>{
+  const con=async(toma,paso,{escena='ella',cabe=()=>true,puede=null,vista}={})=>{
+    const v=await abre({turno:()=>[{...MUEVE,...paso},FIN]}), pedido=conFigura(v);
+    v.caja.LivCara.cabe=n=>{pedido.push('cabe '+n);return cabe(n)};
+    if(puede)v.caja.LivCara.puede=puede;
+    v.caja.document.body.dataset={encuadre:'medio',vista};
+    v.caja.document.querySelector=q=>q==='.lente'?{}:null;
+    v.caja.getComputedStyle=()=>({getPropertyValue:n=>n==='--toma'?' '+toma:''});
+    v.caja.escena=escena;
+    await v.escribe('muévete');
+    return {pedido:pedido.filter(x=>!x.startsWith('dice')),linea:v.lineas()[1],escena:v.escena('pon')};
+  };
+  let r=await con('entero');
+  assert.deepEqual(r.pedido,['encuadre entero','gesto gira']);
+  assert.equal(r.linea[0],'hace','cabe, y se dijo que no');
+  r=await con('rostro');
+  assert.deepEqual(r.pedido,['encuadre entero','encuadre medio'],'vuelve a lo que tenía, y no hace el gesto donde no se ve');
+  assert.match(r.linea[1],/ventana tan pequeña/);
+  r=await con('rostro',{},{vista:'varia'});assert.equal(r.pedido.at(-1),'encuadre varia','si iba cambiando, sigue cambiando');
+  r=await con('rostro',{encuadre:'varia',gesto:undefined},{escena:'agenda'});assert.deepEqual([r.linea[0],r.escena],['hace',[]]);
+  // Un gesto suelto, junto a un panel donde se la ve tan chica que no se vería: vuelve con ella. Y si ya está con ella, se dice.
+  const chica=()=>false, solo={encuadre:undefined,gesto:'saluda'};
+  r=await con('rostro',solo,{escena:'agenda',cabe:chica});
+  assert.deepEqual(r.escena,['ella']);
+  assert.ok(r.pedido.includes('gesto saluda')&&r.linea[0]==='hace');
+  r=await con('rostro',solo,{cabe:chica});
+  assert.deepEqual([r.linea[0],r.escena,r.pedido.includes('gesto saluda')],['hace falla',[],false]);
+  r=await con('rostro',solo,{escena:'agenda'});
+  assert.deepEqual([r.linea[0],r.escena],['hace',[]],'se ve: el panel se queda');
+  // Y si se sabe que no lo va a hacer (sin efectos de animación, o con la cola llena), el panel que se está mirando no se quita para decir que no.
+  r=await con('rostro',solo,{escena:'agenda',cabe:chica,puede:()=>false});
+  assert.deepEqual([r.linea[0],r.escena,r.pedido.includes('gesto saluda')],['hace falla',[],false]);
+  r=await con('rostro',solo,{escena:'agenda',cabe:chica,puede:()=>true});
+  assert.deepEqual([r.linea[0],r.escena],['hace',['ella']]);
 });
 
 test('Una acción que falla se ve como fallo, con su motivo',async()=>{
@@ -1765,6 +1906,22 @@ test('Fluida: lo que el agente pide hacer se hace en el PC y se le cuenta el res
   assert.equal(await a.opciones.clientTools.abrir({que:'Nada'}),'Ha fallado: No lo encuentro.');
   assert.deepEqual(pedidas,[{nombre:'abrir',args:{que:'Revit'}},{nombre:'abrir',args:{que:'Nada'}}]);
   assert.deepEqual(v.lineas(),[['hace','abrir · Revit'],['hace falla','abrir · Nada · No lo encuentro.']]);
+});
+
+test('Fluida: lo que le pides a su cuerpo lo hace su figura, y si no está, quien habla se entera de que no se ha visto',async()=>{
+  const hecho={ok:true,ve:MUEVE.ve,dice:'Tu figura lo está haciendo.',sale:false,gesto:'gira',encuadre:'entero'};
+  const {v,a}=await fluida({fluida_pase:()=>({...PASE,manos:['moverse']}),fluida_mano:()=>({...hecho})});
+  let hay=true;
+  const pedido=conFigura(v,()=>hay);
+  v.ids.mic.onclick();
+  await espera();
+  assert.equal(await a.opciones.clientTools.moverse({gesto:'gira',encuadre:'entero'}),'Tu figura lo está haciendo.');
+  a.opciones.onMessage({message:'Mira.',role:'agent'});
+  assert.deepEqual(pedido,['encuadre entero','gesto gira','dice Mira.']);
+  assert.deepEqual(v.lineas()[0],['hace',MUEVE.ve]);
+  hay=false;
+  assert.match(await a.opciones.clientTools.moverse({gesto:'gira',encuadre:'entero'}),/^Ha fallado: ahora mismo solo se ve mi retrato/);
+  assert.equal(v.lineas().at(-1)[0],'hace falla');
 });
 
 test('Fluida: si la puerta falla, el agente se entera en vez de quedarse esperando',async()=>{
