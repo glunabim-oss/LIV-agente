@@ -161,9 +161,14 @@ def voz_pc() -> bool:
     return bool(ajustes().get("voz_pc"))
 
 
-def callada_al_trabajar() -> bool:
-    """La persona quiere que, si una orden sale bien, no la confirme en voz alta."""
-    return ajustes().get("callada_al_trabajar") is True
+HABLA = ("consulta", "breve", "callada")
+
+
+def cuando_habla() -> str:
+    """Cuando contesta en voz alta: solo si se le dice «consulta» (de fabrica); siempre, y al trabajar una frase; o siempre
+    menos al trabajar, si ha salido bien."""
+    dicho = ajustes().get("cuando_habla")
+    return dicho if dicho in HABLA else HABLA[0]
 
 
 def ajusta(**cambios) -> dict:

@@ -50,10 +50,10 @@ def _buzon() -> Path:
     return Path(dicho)
 
 
-def ventanas() -> list[dict]:
+def ventanas(buzon: Path | None = None) -> list[dict]:
     """Los SketchUp abiertos que contestan, el ultimo en latir primero."""
     salen = []
-    for ruta in _buzon().glob("vivo-*.json"):
+    for ruta in (buzon or _buzon()).glob("vivo-*.json"):
         try:
             dato = json.loads(ruta.read_text(encoding="utf-8"))
             if abs(time.time() - float(dato["hora"])) <= VIVO:

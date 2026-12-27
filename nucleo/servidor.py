@@ -25,6 +25,7 @@ from . import (VERSION, agenda, avisos, conectores, contactos, correo, diario, e
                tecla, tiempo, vozpro)
 from .agente import Agente
 from .errores import Fallo
+from . import habla
 from .habla import CONFIRMA, DATO, Hablador, SinMarcas, nombra, sin_marcas
 
 WEB = Path(__file__).resolve().parent.parent / "ui"
@@ -284,7 +285,7 @@ class Liv:
                "voz_pro": vozpro.estado(),
                "voz_navegador": str(lugar.ajustes().get("voz_navegador") or ""),
                "voz_pc": lugar.voz_pc(),
-               "callada_al_trabajar": lugar.callada_al_trabajar(),
+               "cuando_habla": lugar.cuando_habla(),
                "velocidad": vozpro.ritmo(),
                "fluida": fluida.estado(),
                "instalando": instala.estado(),
@@ -399,7 +400,10 @@ class Puerta(BaseHTTPRequestHandler):
         if ruta == "turno":
             self._turno(cuerpo if en_bytes else None, str(dato.get("texto") or ""))
         elif ruta == "permiso":
-            self._fluye(lambda emite: a.agente().decide(dato.get("n"), bool(dato.get("si")), emite))
+            def decide(emite):
+                self._segun_lo_dicho("")
+                return a.agente().decide(dato.get("n"), bool(dato.get("si")), emite)
+            self._fluye(decide)
         elif ruta == "voz":
             audio = a.audio(dato.get("n"))
             self._responde(audio, _tipo(audio))
@@ -418,8 +422,9 @@ class Puerta(BaseHTTPRequestHandler):
             lugar.ajusta(velocidad=round(min(lugar.VELOCIDAD_MAX, max(lugar.VELOCIDAD_MIN, pedida)), 2))
             self._responde(_json(a.estado()))
         elif ruta == "voz_trabajo":
-            # Cuanto habla cuando cumple una orden: una frase corta, o nada si ha salido bien.
-            lugar.ajusta(callada_al_trabajar=dato.get("callada") is True)
+            if dato.get("cuando") not in lugar.HABLA:
+                raise Fallo("Eso no es una manera de hablar que LIV conozca.", "HABLA_RARA", 400)
+            lugar.ajusta(cuando_habla=dato["cuando"])
             self._responde(_json(a.estado()))
         elif ruta == "voz_pc":
             # Hablar con la voz de este PC aunque se escuche en línea: la voz se
@@ -551,6 +556,15 @@ class Puerta(BaseHTTPRequestHandler):
             self._responde(_json({"llamada": llamada, "avisos": tocan, "encargos": hechos, "novedades": novedades,
                                   # Si LIV ha pedido grabar una reunion: el microfono lo tiene la ventana.
                                   "graba": reuniones.pedido()}))
+        elif ruta == "para":
+            # Parar lo que hace, no solo su voz.
+            parada = a.agente().para()
+            if parada and a.hablador is not None:
+                a.hablador.calla()
+            self._responde(_json({"parada": parada}))
+        elif ruta == "mientras":
+            # Algo dicho con ella trabajando: le llega en el paso siguiente.
+            self._responde(_json({"cogida": a.agente().dice_mientras(dato.get("texto"))}))
         elif ruta == "calla":
             if a.hablador is not None:
                 a.hablador.calla()
@@ -736,6 +750,7 @@ class Puerta(BaseHTTPRequestHandler):
                     return {}
                 emite({"t": "oido", "d": dicho, "s": round(time.monotonic() - empezo, 1),
                        "audio": _dura(audio)})
+            self._segun_lo_dicho(dicho)
             # Las imagenes que haya puesto en la ventana van con lo que diga. Si falla, siguen puestas.
             van = taller.toma()
             if not van:
@@ -746,6 +761,15 @@ class Puerta(BaseHTTPRequestHandler):
                 taller.devuelve(van)
                 raise
         self._fluye(trabajo)
+
+    def _segun_lo_dicho(self, dicho) -> None:
+        """Si esto se contesta en voz alta. Solo con «consulta», si es lo que la persona tiene puesto."""
+        a = self.liv
+        if habla.consulta(dicho):
+            a.hablador.consulta = True
+            a.agente().anota("[Quiere oír la respuesta: contéstale hablando, claro y en dos o tres frases.]")
+        elif lugar.cuando_habla() == "consulta":
+            a.hablador.calla()
 
     def _linea(self, evento) -> bool:
         try:
@@ -803,14 +827,16 @@ class Puerta(BaseHTTPRequestHandler):
                     continue                      # era una indicacion, o un trozo de una
             elif tipo in ("accion", "permiso"):
                 hablador.paso()                   # lo que dijo antes de hacerlo no hace falta oirlo
-                if evento.get("breve") == "dato":
+                if hablador.consulta:
+                    pass                          # la ha pedido para oirla: entera
+                elif evento.get("breve") == "dato":
                     if hablador.queda is None:
                         hablador.breve(DATO)
                 elif evento.get("breve"):
                     # Al trabajar, una frase; o ninguna, si la persona la quiere callada. Un fallo y lo que
                     # espera su clic se dicen siempre: sin oirlo, no se enteraria.
                     hecho = tipo == "accion" and evento.get("ok")
-                    hablador.breve(0 if hecho and lugar.callada_al_trabajar() else CONFIRMA)
+                    hablador.breve(0 if hecho and lugar.cuando_habla() == "callada" else CONFIRMA)
                 elif hablador.queda is not None and not evento.get("ok"):
                     hablador.breve()
             elif tipo == "sigue":
@@ -851,6 +877,7 @@ class Puerta(BaseHTTPRequestHandler):
             fin = {k: v for k, v in fin.items() if k != "dijo"}
             if fin:
                 fin["tiempos"] = tiempos
+                fin["con"] = nube.NOMBRES.get(a.agente().modelo, "")
             self._linea({"t": "fin", **fin})
 
 

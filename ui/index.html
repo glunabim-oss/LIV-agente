@@ -38,10 +38,11 @@
         <div class="menu">
           <label for="modelo">Con qué modelo pienso</label>
           <select id="modelo" title="Con qué modelo piensa. Auto: uno rápido para conversar, y el más capaz solo para lo que pide pensar despacio y para los encargos." aria-label="Modelo"></select>
-          <label for="vozTrabajo">Cuánto hablo al trabajar</label>
-          <select id="vozTrabajo" title="Lo demás lo escribo en la pantalla. Si algo falla, espera tu permiso o te pregunto, lo digo siempre.">
-            <option value="">Una frase corta al acabar</option>
-            <option value="callada">Nada si sale bien</option>
+          <label for="vozTrabajo">Cuándo hablo</label>
+          <select id="vozTrabajo" title="Lo que no digo, lo escribo en la pantalla. Los recordatorios suenan siempre.">
+            <option value="consulta">Solo si empiezas con «consulta»</option>
+            <option value="breve">Siempre; al trabajar, una frase</option>
+            <option value="callada">Siempre, menos al trabajar</option>
           </select>
           <div class="aspecto">
             <label for="encuadres">Cómo se me ve</label>
@@ -91,6 +92,7 @@
         <div class="estela adelante" aria-hidden="true"><b class="o1"><i></i></b><b class="o2"><i></i></b><b class="o3"><i></i></b></div>
       </div>
       <div class="estado" id="estado" role="status" aria-live="polite"></div>
+      <button class="frena" id="parar" type="button" title="Deja lo que está haciendo" hidden>Parar</button>
       <div class="onda" id="onda" aria-hidden="true"></div>
       <ul class="lecturas" id="lecturas" aria-hidden="true"></ul>
     </section>

@@ -111,6 +111,11 @@ Si a la clave le falta el permiso para escucharte, LIV lo dice y te oye con
 el servicio de voz del navegador, por turnos.
 - CALLARLA NO PARA LO QUE HACE. Si la cortas a media frase, o pulsas «Callar»,
   se calla y sigue trabajando.
+- PARARLA. Di «para», «aborta» o «cancela», o pulsa «Parar» bajo su cara: deja
+  lo que hacía, acaba solo el paso que tuviera a medias y retira el permiso
+  que te pidiera. Puedes seguir en la misma frase: «aborta, hazme la caldera».
+- LO QUE LE DICES MIENTRAS TRABAJA lo tiene en cuenta en el paso siguiente, sin
+  esperar a que acabe: «mejor la de 24 kW». Vale también por escrito.
 - Si te callas un par de minutos, cuelga sola. Si le dices que has terminado
   («eso es todo», «hasta luego»), cuelga ella.
 - Lo que no se deshace sigue esperando tu clic, con la orden a la vista.
@@ -1159,13 +1164,18 @@ PARA GASTAR MENOS EN VOZ. ElevenLabs cobra dos cosas: las letras que LIV dice
 y, solo en la conversación fluida, el rato que el micrófono está abierto
 (unos 22 céntimos de dólar por hora; en los otros modos escucharte no cuesta).
 Lo que piensa Claude va aparte, con su clave, como siempre. Por eso:
-- LIV distingue una orden de una conversación. Si le mandas hacer algo, lo
-  hace y lo confirma en una frase corta; lo demás lo tienes en la pantalla.
-  Vale igual dentro de SketchUp, Revit o Monday. Lo que va haciendo entre
-  medias lo escribe, no lo dice.
-- Si prefieres que ni eso, en Ajustes, "Cuánto hablo al trabajar", pon "Nada
-  si sale bien". Si algo falla, espera tu permiso o te pregunta, lo dice.
-- Debajo de cada respuesta sale cuántas letras se han dicho con ElevenLabs.
+- De fábrica, LIV ESCUCHA, HACE Y ESCRIBE: no contesta en voz alta. Si quieres
+  oír la respuesta, empieza por «consulta»: «consulta, ¿qué tengo mañana?».
+  También valen «pregunta», «contéstame» o «respóndeme».
+- Lo que espera tu permiso o te pregunta sale en la pantalla. Los recordatorios
+  de citas y tareas suenan siempre.
+- Para que hable más, en Ajustes, "Cuándo hablo": siempre (y al trabajar, una
+  frase corta), o siempre menos al trabajar.
+- Debajo de cada respuesta sale lo que ha gastado, en dólares: de Claude, con
+  el modelo y los tokens; de ElevenLabs, con las letras dichas. Si la tarea
+  siguió tras un permiso, también lo que suma Claude en la tarea entera. Al
+  colgar la conversación fluida sale lo que ha costado el micrófono. Es la
+  cuenta que lleva LIV con los precios de sus páginas: la factura la dan ellos.
 - Pregúntale "¿cuánto llevas gastado?" o "¿estás usando mi PC?": lo mira y te
   da la cifra.
   Las tablas y las listas las escribe, no las lee en voz alta.

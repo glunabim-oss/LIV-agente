@@ -200,8 +200,12 @@ const vozMiaPuesta=()=>!!(estado&&estado.modo==='linea'&&estado.voz_pc&&estado.v
 const NOMBRE_OIDO={small:'pequeño',medium:'mediano','large-v3':'grande'};
 const donde=d=>d==='cuda'?' · gráfica':d==='cpu'?' · procesador':'';
 const seg=s=>s.toFixed(1).replace('.',',')+' s';
-function pintaTrabajo(){$('vozTrabajo').value=estado&&estado.callada_al_trabajar?'callada':''}
+function pintaTrabajo(){$('vozTrabajo').value=(estado&&estado.cuando_habla)||'consulta'}
 // Cuánto tardó cada parte del turno. «Va lento» sin esto no dice dónde.
+// Lo que pone ElevenLabs en su página de precios (elevenlabs.io/pricing/api): cada letra dicha, con los modelos que usa
+// LIV, y cada segundo de micrófono abierto con su oído en directo.
+const VOZ_USD=0.04/1000, MICRO_USD=0.22/3600;
+const dinero=(usd,cifras)=>usd.toFixed(cifras).replace('.',',')+' $';
 function tiempos(ev){
   const t=ev.tiempos;
   if(!t)return;
@@ -216,9 +220,12 @@ function tiempos(ev){
       // Cargar no es fallar: mientras carga, habla la del navegador.
       :vozMiaPuesta()&&!estado.voz.viva&&!estado.voz.porque?'mi voz del PC: aún cargando':'voz natural: falló');
   else if(t.voz!=null)partes.push('voz '+seg(t.voz));
-  if(t.letras)partes.push(t.letras+' letras de ElevenLabs');
   partes.push('total '+seg(t.total));
-  if(ev.usd)partes.push(ev.usd.toFixed(3).replace('.',',')+' $');
+  // Lo de Claude, con su nombre: con qué modelo, lo que ha costado, y lo leído y escrito. Tras un permiso, también
+  // lo que suma la tarea entera.
+  if(ev.usd)partes.push('Claude'+(ev.con?' '+ev.con:'')+' '+dinero(ev.usd,3)+(ev.tokens?' ('+ev.tokens.toLocaleString('es')+' tokens)':''));
+  if(t.letras)partes.push('ElevenLabs '+dinero(t.letras*VOZ_USD,3)+' ('+t.letras+' letras)');
+  if(ev.usd&&ev.tarea>ev.usd+.0005)partes.push('Claude en la tarea entera '+dinero(ev.tarea,3));
   di(partes.join(' · '),'hace').classList.add('tiempos');
   LivTablero.tiempos(partes);
 }
@@ -1331,6 +1338,12 @@ function pasa(ev){
       break;
     }
     case 'permiso': LivTablero.paso({ve:ev.ve,espera:true}); LivEscenas.paso(ev); permiso(ev); parrafo=null; break;
+    // Has dicho que pare: lo que esperaba tu permiso de eso ya no vale.
+    case 'parado':
+      for(const n of ev.quita||[]){const c=cajas.get(n);if(c){c.remove();cajas.delete(n);LivTablero.paso({decide:false})}}
+      di('he parado','hace');parrafo=null;break;
+    // Lo dijiste cuando ya acababa: se atiende ahora.
+    case 'sin_oir': porDecir.push(...ev.d); break;
     case 'nota': di(ev.d,'hace').classList.add('falla'); parrafo=null; break;
     case 'voz': if(LivGraba.activa())break; encola(async()=>(await pide('voz',{n:ev.n})).blob()); break;
     case 'muda': if(ev.d)pista=pista.then(()=>callada?null:vozSistema(ev.d)); break;  // esa frase, con la voz de Windows
@@ -1342,6 +1355,7 @@ function pasa(ev){
     case 'fin': if(typeof ev.mes==='number')gasto(ev.mes); tiempos(ev); LivTablero.fin(ev); if(proActiva())consumoVoz(); break;
   }
 }
+const cajas=new Map();                // las que esperan tu permiso, por su número
 function permiso(ev,alDecidir){
   const caja=document.createElement('div');
   caja.className='permiso';
@@ -1376,13 +1390,14 @@ function permiso(ev,alDecidir){
     if(quiere&&ev.bandeja&&subiendo){aviso('Espera a que termine de subir lo que adjuntas.');return}
     si.disabled=no.disabled=true;
     sueltaTira();
-    caja.remove();
+    caja.remove();cajas.delete(ev.n);
     LivTablero.paso({decide:quiere});
     if(alDecidir)await alDecidir(quiere);else await turno('permiso',{n:ev.n,si:quiere});
   };
   si.onclick=()=>decide(true);
   no.onclick=()=>decide(false);
   caja.append(...partes,si,no);
+  if(!alDecidir)cajas.set(ev.n,caja);
   // La barra se recoge, si no hay nada a medio escribir: el sitio es para leer lo que se aprueba.
   if(!$('dicho').value)LivEscenas.escribir(false);
   $('hablado').append(caja);
@@ -1405,13 +1420,14 @@ let hizo=false;
 const sinCharla=()=>!['ella','charla'].includes(LivEscenas.cual());
 function acabaEnPanel(){
   // Lo dicho en este turno: lo que haya detrás de tu última petición.
-  let dijo=false;
+  let dijo='';
   for(let i=$('hablado').children.length-1;i>=0;i--){
     const clase=$('hablado').children[i].className;
-    if(/^dice/.test(clase))dijo=true;
+    if(/^dice/.test(clase))dijo=($('hablado').children[i].textContent||'').replace(/\s+/g,' ').trim();
     if(dijo||/^pides/.test(clase))break;
   }
   $('leeDicho').hidden=!(sinCharla()&&dijo);
+  $('leeDicho').textContent=dijo.length>70?dijo.slice(0,68).trimEnd()+'… Leer':dijo;
   if(hizo&&sinCharla()&&typeof LivCara.gesto==='function')LivCara.gesto('asiente');
   hizo=false;
 }
@@ -1420,6 +1436,7 @@ async function turno(ruta,cuerpo,audio=false){
   if(ocupada||cerrada)return;
   // Grabando una reunión se le puede escribir, pero contesta por escrito: su voz saldría en la grabación.
   ocupada=true;callada=LivGraba.activa();parrafo=null;recuerdaDicho(' ');
+  $('parar').hidden=false;$('parar').disabled=false;
   document.body.classList.remove('lee');document.body.classList.remove('mucha');
   despierta();
   aviso();
@@ -1438,13 +1455,41 @@ async function turno(ruta,cuerpo,audio=false){
   }catch(e){fallo(e)}
   finally{
     ocupada=false;porEnsenar=[];
+    $('parar').hidden=true;
     acabaEnPanel();
     if(mandadas.length||LivEscenas.cual()==='charla')LivTaller.trae();
     if(!viva)pon('reposo');
     else if(oreja)pon('escuchando');
     // Tras un turno ya se sabe con qué corre la voz y el oído: se enseña, y se avisa si va mal.
     dame('estado').then(e=>{estado=e;lecturas();lentitud();miraCasa()}).catch(()=>{});
+    // Lo que dijiste mientras y no llegó a oír. Con la conversación abierta lo recoge ella.
+    if(porDecir.length&&!cerrada){
+      if(charla)atiende();
+      else setTimeout(()=>{if(!ocupada&&porDecir.length)turno('turno',{texto:porDecir.splice(0).join('\n')})},0);
+    }
   }
+}
+// Que deje lo que está haciendo. Calla ya; el paso que tenga a medias lo acaba, y no empieza otro.
+function para(){
+  if(!ocupada)return false;
+  calla();
+  porDecir.length=0;
+  $('parar').disabled=true;
+  $('estado').textContent='parando…';
+  pide('para').catch(fallo);
+  return true;
+}
+// Algo dicho con ella trabajando: si es que pare, para; y si no, le llega en el paso siguiente.
+async function mientrasTrabaja(texto){
+  if(LivEscucha.frena(texto)){
+    para();
+    if(!LivEscucha.soloFrena(texto))porDecir.push(texto);
+    return;
+  }
+  if(porDecir.length||LivTaller.puestas()){porDecir.push(texto);return}
+  try{if((await dame('mientras',{texto})).cogida)return}catch(e){}
+  porDecir.push(texto);
+  if(!ocupada&&!charla)turno('turno',{texto:porDecir.splice(0).join('\n')});
 }
 
 // ───── Conversar hablando ─────────────────────
@@ -1531,7 +1576,7 @@ async function conversa(){
 // ───── La conversación fluida ─────────────────────
 // Quien piensa y quien hace es Claude, con el mismo turno que en los demás modos. ElevenLabs pone el
 // oído, en directo (escucha.js), y la voz. El micrófono sigue abierto mientras habla: por eso se la
-// puede cortar hablándole. Cortarla calla su voz y nada más: lo que esté haciendo lo termina.
+// puede cortar hablándole. Cortarla calla su voz; para que deje lo que hace, «para» o «aborta».
 let oreja=null, abriendo=false, charla=null;
 let sinEscucha=false;                 // el oído en directo no va: en esta conversación se oye de la otra manera
 const porDecir=[];                    // lo que has dicho y aún no se le ha pasado a Claude
@@ -1561,15 +1606,16 @@ function oyeFrase(crudo){
     texto=LivEscucha.sinEco(texto,loDicho);
     if(!texto){c.ecos++;return}
   }
-  if(LivEscucha.para(texto)&&(encima||ocupada||ellaSuena())){callaYa();return}
+  if(!(ocupada&&LivEscucha.frena(texto))&&LivEscucha.para(texto)&&(encima||ocupada||ellaSuena())){callaYa();return}
   if(LivEscucha.cuelga(texto)){di(texto,'pides');cuelga();return}
   if(ellaSuena()){c.cortes++;callaYa()}
   pideHablando(texto);
 }
-// Lo dicho (o escrito) con la conversación abierta. Si está con algo, espera a que lo acabe: no se pierde.
-function pideHablando(texto){
+// Lo dicho (o escrito) con la conversación abierta. Si está con algo, se lo cuenta sin esperar a que acabe.
+async function pideHablando(texto){
   di(texto,'pides');
-  porDecir.push(texto);
+  if(ocupada)await mientrasTrabaja(texto);
+  else porDecir.push(texto);
   atiende();
 }
 async function atiende(){
@@ -1642,7 +1688,7 @@ function cuelga(){
     clearInterval(c.reloj);
     suya.cierra();
     $('dicho').placeholder=PLACA;
-    di('conversación de '+dura(segundos),'hace');
+    di('conversación de '+dura(segundos)+(/^scribe/.test(suya.oido)?' · micrófono de ElevenLabs '+dinero(segundos*MICRO_USD,3):''),'hace');
     // A la caja negra, para no adivinar: con qué oído, cuántas veces la cortaste y cuántas se oyó a sí misma.
     dame('fluida_apunta',{oido:suya.oido,segundos,turnos:c.turnos,cortes:c.cortes,ecos:c.ecos,caidas:suya.caidas}).catch(()=>{});
     consumoVoz(true);
@@ -1654,6 +1700,7 @@ function cuelga(){
   else $('mic').classList.remove('oyendo');
 }
 $('mic').onclick=()=>{if(viva)cuelga();else{sinEscucha=false;conversa()}};
+$('parar').onclick=()=>{para()};
 // Tocar la cara mientras habla o trabaja la hace callar.
 $('nucleo').onclick=()=>{callaYa()};
 // Esc la calla si está hablando; si no, vuelve con ella desde el panel que se esté viendo.
@@ -1676,16 +1723,17 @@ $('barra').onsubmit=async e=>{
     pideHablando(q);
     return;
   }
-  if(ocupada||abriendo){aviso('Espera a que termine lo que estoy haciendo.');return}
+  if(abriendo){aviso('Espera un momento: estoy abriendo el micrófono.');return}
   $('dicho').value='';
   di(q,'pides');
+  if(ocupada)return mientrasTrabaja(q);
   await turno('turno',{texto:q});
 };
 
 // ───── Cabecera ─────────────────────
 // Cuánto hablo cuando me mandas algo: cada letra que digo con ElevenLabs se paga.
 $('vozTrabajo').onchange=async()=>{
-  try{estado=await dame('voz_trabajo',{callada:$('vozTrabajo').value==='callada'})}catch(e){fallo(e)}
+  try{estado=await dame('voz_trabajo',{cuando:$('vozTrabajo').value})}catch(e){fallo(e)}
   pintaTrabajo();
 };
 $('modelo').onchange=async()=>{
@@ -1721,8 +1769,10 @@ $('salir').onclick=async()=>{
 // ───── La tecla, los avisos y los encargos que acaban ─────────────────────
 // Lo que LIV dice sin que le pregunten. Con la voz natural si está; si no está o
 // falla, con la de Windows: un aviso mudo no avisa.
-function anuncia(dicho){
+// `recordatorio`: uno de la persona, que se oye siempre. Lo demás, solo si no le has pedido que hable solo al consultarle.
+function anuncia(dicho,recordatorio=false){
   if(LivGraba.activa())return;             // en plena reunión se queda en la pantalla
+  if(!recordatorio&&estado.cuando_habla==='consulta')return;
   callada=false;
   recuerdaDicho(' '+dicho+' ');
   pista=pista.then(async()=>{
@@ -1755,7 +1805,7 @@ async function late(){
   for(const a of d.avisos||[]){
     di(a.cita?'agenda':(a.tarea?'recordatorio':'aviso')+(a.tarde?' · era para '+a.tarde:''),'hace');
     di(a.texto,'dice');
-    if(!ocupada)anuncia(a.cita||a.tarea?a.texto:'Aviso. '+a.texto);
+    if(!ocupada)anuncia(a.cita||a.tarea?a.texto:'Aviso. '+a.texto,true);
     if(a.cita||a.tarea)vigila();
   }
   // Lo que hace sola: un archivo que llega a una carpeta vigilada, o una rutina que no ha podido saltar.

@@ -122,6 +122,16 @@ const LivEscucha=(()=>{
     .replace(/[^a-z0-9]+/g,' ').trim();
   const dentro=(trozo,suyo)=>(' '+plano(suyo)+' ').includes(' '+trozo+' ');
   const PARA=/^(?:oye |ya |liv )*(?:calla|callate|silencio|para|para ya|basta|espera|un momento|stop|shh+|ya esta|deja de hablar|no hables(?: mas)?|no sigas hablando)(?: ya| liv| por favor)*$/;
+  // Que deje lo que esta haciendo, no solo que se calle: «no, aborta. Hazme la otra», «para, eso no».
+  // «Para mañana, apunta…» o «cancela la cita» no lo son: detras tiene que venir una pausa u otra de estas.
+  const FRENA=(()=>{
+    const verbo='(?:para|pare|paren|parate|aborta|aborte|aborten|abortar|cancela|cancelar|cancelalo|cancelen|detente|detener|detenlo|frena|stop|basta|olvidalo|dejalo|no sigas)';
+    const cola='(?: ya| todo| eso| esto| lo anterior| lo que estas haciendo| la tarea| por favor| liv)*';
+    return new RegExp('^(?:(?:no|oye|liv|ya|espera|a ver)[ ,.!¡]+)*'+verbo+cola+'(?= *(?:$|[,.;:!?]|y | '+verbo+'))');
+  })();
+  const conPausas=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[¡¿"«»]/g,'').replace(/\s+/g,' ').trim();
+  // Si solo dice que pare, o si detras viene algo que atender.
+  const SOLO=/^(?:no|oye|liv|ya|espera|a ver|para|pare|paren|parate|aborta|aborte|aborten|abortar|cancela|cancelar|cancelalo|cancelen|detente|detener|detenlo|frena|stop|basta|olvidalo|dejalo|sigas|todo|eso|esto|lo|anterior|que|estas|haciendo|la|tarea|por|favor)$/;
   const CUELGA=/^(?:liv )?(?:cuelga|cierra el microfono|apaga el microfono|deja de escuchar(?:me)?)(?: liv| por favor)*$/;
   const ADIOS=/(?:^| )(?:adios|hasta luego|hasta manana|hasta pronto|nos vemos|eso es todo|eso era todo|nada mas(?: gracias)?|chao)(?: liv| gracias| por hoy| por ahora)*$/;
   const RESPUESTA=/^(?:si|no|vale|ok|dale|hazlo|dejalo|claro|listo|bueno|correcto|exacto)$/;
@@ -151,5 +161,5 @@ const LivEscucha=(()=>{
     return p.split(' ').filter(w=>!suyas.has(w)).length>=2&&!!sinEco(texto,suyo);
   }
   return Object.freeze({abre,sinEco,corta,
-    para:t=>PARA.test(plano(t)),cuelga:t=>CUELGA.test(plano(t)),adios:t=>ADIOS.test(plano(t))});
+    para:t=>PARA.test(plano(t)),frena:t=>FRENA.test(conPausas(t)),soloFrena:t=>FRENA.test(conPausas(t))&&plano(t).split(' ').every(w=>SOLO.test(w)),cuelga:t=>CUELGA.test(plano(t)),adios:t=>ADIOS.test(plano(t))});
 })();

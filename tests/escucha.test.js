@@ -114,6 +114,15 @@ test('lo que es su propia voz de vuelta no cuenta, y lo tuyo sí',()=>{
   assert.equal(L.corta('',suyo),false);
 });
 
+test('parar es parar lo que hace: con una pausa detrás u otra palabra igual, no dentro de una orden',()=>{
+  for(const si of ['para','No, para.','aborta','Aborten, aborten.','cancélalo','detente, por favor','basta ya','olvídalo','no sigas','Liv, para eso'])
+    assert.ok(L.frena(si)&&L.soloFrena(si),si);
+  for(const mas of ['No, aborten, aborten, aborten. Modelame una caldera Baxi Duotec, una de 24 GAC.','para, eso no. Hazme la otra','olvídalo y abre el correo'])
+    assert.ok(L.frena(mas)&&!L.soloFrena(mas),mas);
+  for(const no of ['para mañana, apunta la visita','cancela la cita del lunes','déjalo como está','para la visita de obra','para el lunes','calla','cállate','no para de llover'])
+    assert.ok(!L.frena(no),no);
+});
+
 test('callar, colgar y despedirse solo si es eso lo que se dice',()=>{
   for(const si of ['Calla.','cállate por favor','Liv, para','espera','ya, basta','shhh'])assert.ok(L.para(si),si);
   for(const no of ['para mañana','espera a Luis','calla el teléfono','para la visita de obra'])assert.ok(!L.para(no),no);

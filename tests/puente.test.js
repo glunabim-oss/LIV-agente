@@ -126,7 +126,7 @@ async function abre(rutas={},{llave='#llave',estado={},prepara=()=>{}}={}){
   caja.globalThis=caja;caja.window=caja;               // como en un navegador
   prepara(caja);
   vm.createContext(caja);
-  vm.runInContext(ui('formato.js')+'\n'+ui('puente.js')+'\n;globalThis.__=({ver:()=>({etapa,ocupada,viva,cerrada})})',caja);
+  vm.runInContext(ui('formato.js')+'\n'+(caja.LivEscucha?'':ui('escucha.js')+'\n')+ui('puente.js')+'\n;globalThis.__=({ver:()=>({etapa,ocupada,viva,cerrada})})',caja);
   await new Promise(r=>setTimeout(r,20));
   const lineas=()=>ids.hablado.children.map(k=>[[k.className,...k.nombres].join(' ').trim(),k.textContent]);
   const escribe=async t=>{ids.dicho.value=t;await ids.barra.onsubmit({preventDefault(){}})};
@@ -522,16 +522,58 @@ test('Si la voz natural falla a mitad, la de Windows dice solo lo que faltaba',a
   assert.deepEqual(v.dichoSistema,['Segunda frase.'],'repitió en otra voz lo que ya había sonado');
 });
 
-test('Mientras hace una cosa no acepta otra, y lo dice',async()=>{
+test('Escribirle mientras trabaja le llega sin esperar a que acabe',async()=>{
   let suelta;
-  const v=await abre({turno:()=>new Promise(r=>{suelta=()=>r([FIN])})});
+  const v=await abre({mientras:()=>({cogida:true}),turno:()=>new Promise(r=>{suelta=()=>r([FIN])})});
   const primero=v.escribe('uno');
   await new Promise(r=>setTimeout(r,5));
   await v.escribe('dos');
   assert.equal(v.llamo('turno').length,1);
-  assert.match(v.ids.aviso.textContent,/Espera/);
-  assert.equal(v.ids.dicho.value,'dos','se perdió lo que estaba escribiendo');
-  suelta();await primero;
+  assert.deepEqual(v.llamo('mientras').map(c=>c[1].texto),['dos']);
+  assert.equal(v.ids.dicho.value,'');
+  suelta();await primero;await espera();
+  assert.equal(v.llamo('turno').length,1,'lo que ya ha oído no se repite');
+});
+
+test('«Aborten. Hazme otra cosa»: para lo que hace, retira su permiso y se pone con lo nuevo',async()=>{
+  const fin=[];
+  const v=await abre({para:()=>({parada:true}),turno:()=>new Promise(r=>fin.push(r))});
+  assert.equal(v.ids.parar.hidden,true);
+  const primero=v.escribe('modela una válvula');
+  await espera();
+  assert.equal(v.ids.parar.hidden,false);
+  await v.escribe('No, aborten, aborten. Modélame una caldera.');
+  assert.equal(v.llamo('para').length,1);
+  fin[0]([{t:'permiso',n:4,que:'boceto',detalle:'x',riesgo:''},{t:'parado',quita:[4]},FIN]);
+  await primero;await espera();
+  assert.deepEqual(v.lineas().filter(([c])=>/permiso/.test(c)),[],'quedó una tarjeta que ya no vale');
+  assert.ok(v.lineas().some(([,t])=>t==='he parado'));
+  assert.deepEqual(v.llamo('turno').map(c=>c[1].texto),['modela una válvula','No, aborten, aborten. Modélame una caldera.']);
+  fin[1]([FIN]);await espera();
+  assert.equal(v.ids.parar.hidden,true);
+});
+
+test('El botón «Parar» la para, y lo que dijo cuando ya acababa se atiende después',async()=>{
+  const fin=[];
+  const v=await abre({para:()=>({parada:true}),mientras:()=>({cogida:true}),turno:()=>new Promise(r=>fin.push(r))});
+  v.escribe('uno');await espera();
+  v.ids.parar.onclick();
+  assert.equal(v.llamo('para').length,1);
+  assert.equal(v.ids.parar.disabled,true,'una vez basta');
+  fin[0]([{t:'sin_oir',d:['y el correo']},FIN]);
+  await espera(40);
+  assert.deepEqual(v.llamo('turno').map(c=>c[1].texto),['uno','y el correo']);
+  fin[1]([FIN]);await espera();
+});
+
+test('Lo que termina sola se lee; un recordatorio suena igual aunque solo hable si le consultas',async()=>{
+  const dichos=[];
+  const v=await abre({di:c=>{dichos.push(c.texto);return wav()},pulso:()=>({llamada:false,avisos:[{texto:'Llamar a Ana.',tarea:1}],
+    encargos:[{n:1,titulo:'Resumir',como:'hecho',dice:'El resumen está listo.'}]})},{estado:{cuando_habla:'consulta'}});
+  await v.relojes.find(([,ms])=>ms===1500)[0]();
+  await espera(40);
+  assert.deepEqual(dichos,['Llamar a Ana.']);
+  assert.ok(v.lineas().some(([,t])=>/El resumen está listo/.test(t)));
 });
 
 test('La ventana cuenta con el pulso qué permiso de micrófono ve, y si cambia, el nuevo',async()=>{
@@ -813,28 +855,38 @@ test('Cada turno enseña cuánto tardó cada parte',async()=>{
   v.caja.LivOido.escucha=(()=>{let n=0;return async()=>n++?new Promise(()=>{}):new Blob(['x'])})();
   v.ids.mic.onclick();
   await new Promise(r=>setTimeout(r,40));
-  assert.deepEqual(v.lineas().at(-1),['hace tiempos','te escuché 3,5 s · entenderte 0,8 s · pensar 2,1 s · escribir 1,2 s · voz 3,0 s · total 6,4 s · 0,012 $']);
+  assert.deepEqual(v.lineas().at(-1),['hace tiempos','te escuché 3,5 s · entenderte 0,8 s · pensar 2,1 s · escribir 1,2 s · voz 3,0 s · total 6,4 s · Claude 0,012 $']);
 });
 
 test('Debajo de la respuesta salen las letras que ha cobrado ElevenLabs, y solo si las ha habido',async()=>{
   let letras=38;
   const v=await abre({turno:()=>[{t:'texto',d:'Hecho.'},{t:'fin',usd:0,mes:1.5,segundos:2,tiempos:{voz:1,letras,total:2}}]});
   await v.escribe('crea la caldera');
-  assert.match(v.lineas().at(-1)[1],/voz 1,0 s · 38 letras de ElevenLabs · total/);
+  assert.match(v.lineas().at(-1)[1],/voz 1,0 s · total .* · ElevenLabs 0,002 \$ \(38 letras\)$/);
   letras=0;
   await v.escribe('otra');
   assert.doesNotMatch(v.lineas().at(-1)[1],/letras/);
 });
 
+test('Debajo de cada respuesta, lo que ha gastado Claude en esa tarea; tras un permiso, también la suma',async()=>{
+  const con=(usd,tarea)=>[{t:'fin',usd,tarea,mes:4.2,con:'Opus',tokens:12400,segundos:1,tiempos:{total:2,piensa:1.5}}];
+  const salen=[con(.031,.031),con(.02,.051)];
+  const v=await abre({turno:()=>salen.shift()});
+  await v.escribe('modela la caldera');
+  assert.match(v.lineas().at(-1)[1],/total 2,0 s · Claude Opus 0,031 \$ \(12\.400 tokens\)$/);
+  await v.escribe('sigue');
+  assert.match(v.lineas().at(-1)[1],/Claude Opus 0,020 \$ \(12\.400 tokens\) · Claude en la tarea entera 0,051 \$$/);
+});
+
 test('Cuánto habla al trabajar se elige en Ajustes, y si no se guarda vuelve a lo que había',async()=>{
   let mal=false;
-  const v=await abre({voz_trabajo:c=>{if(mal)throw new Error('no');return {...ESTADO,callada_al_trabajar:c.callada}}});
-  assert.equal(v.ids.vozTrabajo.value,'');
+  const v=await abre({voz_trabajo:c=>{if(mal)throw new Error('no');return {...ESTADO,cuando_habla:c.cuando}}});
+  assert.equal(v.ids.vozTrabajo.value,'consulta');
   v.ids.vozTrabajo.value='callada';
   await v.ids.vozTrabajo.onchange();
-  assert.deepEqual(v.llamo('voz_trabajo').at(-1)[1],{callada:true});
+  assert.deepEqual(v.llamo('voz_trabajo').at(-1)[1],{cuando:'callada'});
   assert.equal(v.ids.vozTrabajo.value,'callada');
-  mal=true;v.ids.vozTrabajo.value='';
+  mal=true;v.ids.vozTrabajo.value='breve';
   await v.ids.vozTrabajo.onchange();
   assert.equal(v.ids.vozTrabajo.value,'callada');
 });
@@ -1879,6 +1931,12 @@ test('Fluida: lo que dices mientras trabaja no se pierde: se lo pasa al acabar, 
   acaban[0]();
   await espera(120);
   assert.deepEqual(v.llamo('turno').map(c=>c[1].texto),['abre el correo','y luego la agenda\nla del lunes']);
+});
+
+test('Fluida: al colgar dice cuánto ha durado y lo que ha costado el micrófono',async()=>{
+  const {v}=await charlando({turno:CLAUDE('Hola.')});
+  v.ids.mic.onclick();await espera();
+  assert.ok(v.lineas().some(([,t])=>/^conversación de .* · micrófono de ElevenLabs 0,000 \$$/.test(t)),JSON.stringify(v.lineas()));
 });
 
 test('Fluida: lo escrito entra en la conversación, y un aviso o un encargo los dice su voz',async()=>{

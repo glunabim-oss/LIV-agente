@@ -16,6 +16,7 @@ Tres reglas que mandan:
 from __future__ import annotations
 
 import datetime as dt
+import queue
 import threading
 import time
 from collections import deque
@@ -24,7 +25,7 @@ from . import herramientas as caja
 from . import diario as _diario
 from . import correo, habilidades, lugar, memoria, nube, paginas, personalidad, programas, taller, vista, vozpro
 from .errores import Fallo
-from .habla import MARCAS, sin_marcas
+from .habla import MARCAS, consulta, sin_marcas
 
 PASOS = 16                 # vueltas de herramientas por turno, como mucho
 PASOS_PROGRAMA = 24        # las mismas, si en el turno se trabaja en un programa conectado: mirar un tablero son varias
@@ -80,7 +81,7 @@ Si dudas de cuál de las dos es, es una orden: lo breve."""
 QUIEN = """
 
 CÓMO HABLAS
-Lo que escribes en frases se dice en voz alta, así que escribe como se habla: frases cortas y \
+Lo que escribes en frases se dice en voz alta, o se lee en la pantalla si la persona no ha pedido oírte (lo normal: te oye cuando empieza por «consulta»). Escribe siempre como se habla: frases cortas y \
 naturales, en español. Las cifras, como se dicen. Sin emojis y sin leer direcciones web. No \
 termines ofreciendo más ayuda ni repitiendo lo que te acaba de decir.
 Lo que es para leer va con estructura. Si la respuesta tiene varios elementos, pasos, medidas o \
@@ -213,6 +214,23 @@ def por_recelo(ve: str, args: dict) -> str:
     return RECELO + "\n\n" + ve + ("\n\n" + datos if datos else "")
 
 
+def _a_medias(contenido) -> list:
+    """Las busquedas en internet que Claude pidio y aun no se han hecho. Si las pide junto a una herramienta de LIV, la API
+    las deja esperando y solo admite de vuelta los resultados: con cualquier texto al lado, rechaza la peticion."""
+    def dato(b, cual):
+        return (b.get(cual) if isinstance(b, dict) else getattr(b, cual, None)) or ""
+    hechas = {dato(b, "tool_use_id") for b in contenido}
+    return [b for b in contenido if dato(b, "type") == "server_tool_use" and dato(b, "id") not in hechas]
+
+
+class Parada(Exception):
+    """La persona ha dicho que pare."""
+
+
+MIENTRAS = ("[La persona te ha dicho esto MIENTRAS trabajabas: «{}». Hazle caso ya. Si corrige o cambia lo que pidió, deja lo de antes, no "
+            "pidas permiso para ello y ponte con lo nuevo; si es algo más, hazlo también.]")
+
+
 class Agente:
     ajeno = False                      # si en esta conversacion se ha leido algo escrito por otros
     disena = False                     # si en esta conversacion se dibuja en un programa de diseno
@@ -232,6 +250,7 @@ class Agente:
         # conversacion y el que se usa para pensar a fondo y para los encargos aparte.
         self.elegido = modelo or got.get("modelo") or nube.MODELO
         self._reparte()
+        self.tarea = 0.0                   # lo que lleva gastado la tarea, contando lo que sigue a un permiso
         self.de_mas = 0.0                  # lo que cuestan las consultas a fondo de este turno
         self.esfuerzo = esfuerzo or got.get("esfuerzo") or "low"
         self.pasos = pasos                 # vueltas de herramientas por turno; un encargo aparte lleva mas
@@ -240,6 +259,9 @@ class Agente:
         self.lleva_diario = bool(diario)
         self.internet = got.get("internet", True) if internet is None else internet
         self.cerrojo = threading.Lock()
+        self._para = threading.Event()     # la persona ha dicho que pare lo que esta haciendo
+        self._puerta = threading.Lock()
+        self._mientras: list[str] | None = None    # lo que dice mientras trabaja; None, si no se trabaja
         self.rastro = deque(maxlen=6)      # lo ultimo hablado, para enlazar conversaciones
         self.notas: list[str] = []         # lo que LIV le cuenta al modelo en el proximo turno
         self.pendientes: dict[int, tuple] = {}
@@ -247,16 +269,20 @@ class Agente:
         self.gastado = 0.0                 # en esta sesion
         self.nueva()
 
-    def _a_disenar(self) -> None:
+    def _a_disenar(self, emite=None) -> None:
         """Dibujar pide la cabeza capaz, tiempo para pensar y sitio. Y se queda asi hasta la conversacion siguiente: ir y
         venir entre dos modelos paga la conversacion entera cada vez."""
         if not self.disena:
             self.disena = True
             self._reparte()
+            if emite and self.elegido == nube.RAPIDO:
+                emite({"t": "accion", "ve": "para dibujar uso Opus: con Haiku sale básico", "ok": True})
 
     def _reparte(self) -> None:
         auto = self.elegido == nube.AUTO
         self.modelo = nube.RAPIDO if auto and not self.disena else nube.CAPAZ if auto else self.elegido
+        if self.disena and self.elegido == nube.RAPIDO:
+            self.modelo = nube.CAPAZ              # con el rapido, un equipo sale en cuatro cajas
         self.fondo = nube.CAPAZ if auto else self.elegido
 
     # ───── La conversacion ────────────────────────────────────────────────
@@ -333,16 +359,64 @@ class Agente:
             betas=BETAS, fallbacks="default")
         if self.tools:                            # una lista vacia no se manda
             cuerpo["tools"] = self.tools
-        try:
-            with self._cli().beta.messages.stream(**cuerpo) as flujo:
-                for trozo in flujo.text_stream:
-                    if trozo:
-                        al_texto(trozo)
-                return flujo.get_final_message()
-        except Fallo:
-            raise
-        except Exception as exc:                  # noqa: BLE001 - el paquete tiene muchas clases
-            raise nube.traduce(exc) from exc
+        # Se lee en otro hilo: mientras Claude piensa no llega nada, y parar no puede esperar a que llegue.
+        if self._para.is_set():
+            raise Parada
+        llega: queue.Queue = queue.Queue()
+        deja, modelo = threading.Event(), self.modelo
+
+        def lee():
+            try:
+                with self._cli().beta.messages.stream(**cuerpo) as flujo:
+                    for evento in flujo:
+                        if deja.is_set():         # lo ya leido se paga igual: se apunta
+                            nube.apunta(nube.coste(flujo.current_message_snapshot.usage, modelo)["usd"])
+                            return
+                        if evento.type == "text" and evento.text:
+                            llega.put(("texto", evento.text))
+                    llega.put(("fin", flujo.get_final_message()))
+            except Exception as exc:              # noqa: BLE001 - el paquete tiene muchas clases
+                llega.put(("mal", exc))
+        threading.Thread(target=lee, daemon=True, name="liv-claude").start()
+        while True:
+            if self._para.is_set():
+                deja.set()
+                raise Parada
+            try:
+                que, dato = llega.get(timeout=0.1)
+            except queue.Empty:
+                continue
+            if que == "texto":
+                al_texto(dato)
+            elif que == "fin":
+                return dato
+            elif isinstance(dato, Fallo):
+                raise dato
+            else:
+                raise nube.traduce(dato) from dato
+
+    # ───── Pararla, o decirle algo mientras trabaja ────────────────────────
+
+    def para(self) -> bool:
+        """Dejar lo que esta haciendo: el paso que este a medias se acaba y no se empieza otro."""
+        if not self.cerrojo.locked():
+            return False
+        self._para.set()
+        return True
+
+    def dice_mientras(self, texto) -> bool:
+        """Lo que la persona dice con LIV trabajando. Le llega en el paso siguiente. Si ya no trabaja, no se coge."""
+        texto = " ".join(str(texto or "").split())[:4000]
+        with self._puerta:
+            if self._mientras is None or not texto or consulta(texto):    # una consulta se contesta aparte, en voz alta
+                return False
+            self._mientras.append(texto)
+            return True
+
+    def _lo_dicho(self) -> list[str]:
+        with self._puerta:
+            dichos, self._mientras = self._mientras or [], []
+        return dichos
 
     # ───── Un turno ───────────────────────────────────────────────────────
 
@@ -358,9 +432,16 @@ class Agente:
             raise Fallo("No he oido nada.", "TURNO_VACIO", 400)
         if not self.cerrojo.acquire(blocking=False):
             raise Fallo("Todavia estoy con lo anterior.", "OCUPADA", 409)
+        self._para.clear()
+        with self._puerta:
+            self._mientras = []
         try:
             return self._turno(dicho, emite, sigue, imagenes)
         finally:
+            with self._puerta:
+                quedan, self._mientras = self._mientras, None
+            if quedan:                            # dicho cuando ya acababa: vuelve a la ventana, que lo pide
+                emite({"t": "sin_oir", "d": quedan})
             self.ultima = time.monotonic()
             self.cerrojo.release()
 
@@ -377,6 +458,23 @@ class Agente:
         if callada > FRIA and self.larga > PESA and not self.pendientes:
             return "pausa larga"
         return ""
+
+    def _sin_esperar(self) -> None:
+        """Si lo ultimo se quedo con una busqueda sin hacer (la pararon, o fueron demasiados pasos), se quita: detras va a ir
+        lo que dice la persona, y asi no se admite. Solo se toca la ultima respuesta, de la que aun no cuelga ninguna."""
+        i = len(self.mensajes) - 1
+        while i >= 0 and self.mensajes[i]["role"] != "assistant":
+            i -= 1
+        if i < 0 or not isinstance(self.mensajes[i]["content"], list):
+            return
+        quedan = self.mensajes[i]["content"]
+        fuera = _a_medias(quedan)
+        if not fuera:
+            return
+        quedan = [b for b in quedan if not any(b is f for f in fuera)]
+        self.mensajes[i] = {"role": "assistant", "content": quedan}
+        if i == len(self.mensajes) - 1 and not _texto(quedan):
+            del self.mensajes[i]                  # no dijo nada mas: sin ella no falta nada
 
     def _turno(self, dicho, emite, sigue=False, imagenes=()) -> dict:
         motivo = "" if sigue else self._toca_nueva()
@@ -402,13 +500,14 @@ class Agente:
             self.donde = donde
             notas.append(donde or "[Ya no está trabajando con un programa en concreto.]")
         if donde and taller.elegido() in DISENO:
-            self._a_disenar()
+            self._a_disenar(emite)
         if imagenes:
             notas.append(taller.dichas(imagenes))
         paginas.conoce_texto(dicho)               # las direcciones que dice la persona se pueden leer
         texto = "\n".join([ahora_dicho()] + notas + [dicho])
         nuevos = taller.bloques(imagenes) + [{"type": "text", "text": texto}]
         # Para poder volver atras si el turno falla.
+        self._sin_esperar()
         marca = len(self.mensajes)
         colgando = bool(self.mensajes) and self.mensajes[-1]["role"] == "user"
         if colgando:
@@ -419,14 +518,15 @@ class Agente:
         else:
             self.mensajes.append({"role": "user", "content": nuevos})
         hechos, usd, respuesta = [], 0.0, ""
-        self.de_mas = 0.0
+        self.de_mas, primero, tokens = 0.0, self._numero, 0
         try:
-            vueltas, self._en_programa = 0, False
+            vueltas, self._en_programa, recado = 0, False, ""
             while vueltas < self._tope():
                 vueltas += 1
                 final = self._pide(lambda trozo: emite({"t": "texto", "d": trozo}))
                 gasto = nube.coste(getattr(final, "usage", None), self.modelo)
                 usd += gasto["usd"]
+                tokens += gasto["entra"] + gasto["cache"] + gasto["escribe"] + gasto["sale"]
                 self.larga = gasto["entra"] + gasto["cache"] + gasto["escribe"]
                 contenido = list(getattr(final, "content", None) or [])
                 razon = getattr(final, "stop_reason", "") or ""
@@ -445,9 +545,15 @@ class Agente:
                     resultados = self._usa(contenido, emite, hechos)
                     # Junto a lo que ha pasado, lo breve que tiene que ser al contarlo: dicho solo en las
                     # instrucciones, tras una tarea larga se le olvidaba y leia en alto todo lo que habia hecho.
-                    recado = caja.recado(getattr(b, "name", "") for b in contenido) if self.lleva_diario else ""
-                    if recado:
+                    recado = (caja.recado(getattr(b, "name", "") for b in contenido) if self.lleva_diario else "") or recado
+                    solo_resultados = bool(_a_medias(contenido))    # los textos esperan al paso siguiente
+                    if recado and not solo_resultados:
                         resultados.append({"type": "text", "text": recado})
+                        recado = ""
+                    for otra in () if solo_resultados else self._lo_dicho():
+                        paginas.conoce_texto(otra)
+                        resultados.append({"type": "text", "text": MIENTRAS.format(otra)})
+                        dicho += "\n" + otra
                     self.mensajes.append({"role": "user", "content": resultados})
                     emite({"t": "sigue", "usd": round(usd, 5), "paso": vueltas})
                     continue
@@ -460,6 +566,16 @@ class Agente:
                 break
             else:
                 emite({"t": "nota", "d": "He dado demasiados pasos sin terminar. Dime cómo sigo."})
+        except Parada:
+            # Lo hablado queda como esta: acaba en algo de la persona, y lo proximo que diga va detras.
+            quita = [n for n in self.pendientes if n > primero]
+            for n in quita:
+                del self.pendientes[n]
+            self.notas.append("[La persona te ha PARADO. No sigas con lo que estabas haciendo, salvo que lo pida."
+                              + (" Llegaste a hacer: " + "; ".join(hechos) + "." if hechos else "")
+                              + (" Lo que esperaba su permiso ya no está." if quita else "") + "]")
+            emite({"t": "parado", "quita": quita})
+            respuesta = ""
         except Exception:
             # Volver a como estaba: lo que la API no llego a aceptar no se queda.
             del self.mensajes[marca:]
@@ -483,7 +599,8 @@ class Agente:
             # Lo que sigue a un permiso no lo dijo la persona: se apunta solo lo que LIV contesto.
             _diario.apunta("" if sigue else dicho, respuesta)
         # Lo que costo pensar a fondo ya esta sumado al mes; aqui se suma a lo que costo el turno.
-        return {"usd": round(usd + self.de_mas, 5), "mes": mes["usd"],
+        self.tarea = (self.tarea if sigue else 0.0) + usd + self.de_mas
+        return {"usd": round(usd + self.de_mas, 5), "mes": mes["usd"], "tokens": tokens, "tarea": round(self.tarea, 5),
                 "segundos": round(time.monotonic() - empezo, 1), "dijo": respuesta}
 
     # ───── Las herramientas ───────────────────────────────────────────────
@@ -493,6 +610,10 @@ class Agente:
         resultados = []
         for bloque in contenido:
             if getattr(bloque, "type", "") != "tool_use":
+                continue
+            if self._para.is_set():
+                resultados.append({"type": "tool_result", "tool_use_id": bloque.id, "is_error": True,
+                                   "content": "No se ha hecho: la persona ha dicho que pares."})
                 continue
             mano = self.manos.get(getattr(bloque, "name", ""))
             args = getattr(bloque, "input", None)
@@ -521,7 +642,7 @@ class Agente:
         if mano.nombre in ("programas", "usar_programa"):
             self._en_programa = True
             if programas.cual(args.get("programa")) in DISENO:
-                self._a_disenar()
+                self._a_disenar(emite)
         if espera or recelo:
             self._numero += 1
             self.pendientes[self._numero] = (mano, args)

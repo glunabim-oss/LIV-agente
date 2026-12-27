@@ -855,7 +855,7 @@ class EnElServidorTests(CasoServidor):
     def test_a_turn_with_it_sends_each_phrase_as_audio_of_the_right_kind(self):
         from tests.apoyo import respuesta
         vozpro.guarda_clave(BUENA)
-        lugar.ajusta(modo="linea")
+        lugar.ajusta(modo="linea", cuando_habla="breve")
         self.abre(respuesta([{"type": "text", "text": "Son las cinco."}]), sentidos=servidor.Sentidos())
         codigo, _, crudo = self.pide("/api/turno", {"texto": "qué hora es"})
         eventos = [json.loads(linea) for linea in crudo.decode().splitlines() if linea.strip()]

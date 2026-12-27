@@ -36,6 +36,16 @@ MARCAS = (("chuckles", "una risa corta y suave, cuando algo tiene gracia"),
           ("warmly", "al decir algo cercano o amable"))
 
 
+# Con «consulta» delante, la persona quiere oir la respuesta; sin ella, LIV hace y escribe.
+_CONSULTA = re.compile(r"[\W_]*(?:(?:oye|hola|liv|a ver|una|te hago una|tengo una|otra)[\W_]+)*"
+                       r"(?:consulta|pregunta|cont[eé]stame|resp[oó]ndeme|h[aá]blame|d[ií]melo|dime en voz alta)\b", re.I)
+
+
+def consulta(dicho) -> bool:
+    """Si lo dicho empieza pidiendo respuesta en voz alta."""
+    return any(_CONSULTA.match(renglon) for renglon in str(dicho or "").splitlines())
+
+
 def nombra(texto: str) -> str:
     """El nombre, como se dice. Escrito en mayusculas, una voz puede deletrearlo o leerlo como
     el numero romano (cincuenta y cuatro): a la voz le llega siempre «Liv»."""
@@ -160,6 +170,7 @@ class Hablador:
         self.cola: queue.Queue = queue.Queue()
         self.callada = threading.Event()
         self.muda = False
+        self.consulta = False              # la persona ha pedido oir la respuesta
         self.filtro, self.dichas = SoloLoDicho(), 0
         self.espera, self.sobro = [], []   # lo retenido, y lo ultimo que se callo por ir antes de un paso
         self.queda = None                  # letras que aun se dicen, si lo que toca es confirmar una orden

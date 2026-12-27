@@ -153,6 +153,25 @@ class QuienEntraTests(Caso):
 
 
 class TurnoTests(Caso):
+    def setUp(self):
+        super().setUp()
+        lugar.ajusta(cuando_habla="breve")       # estas pruebas miran como habla cuando habla
+
+    def test_out_of_the_box_she_does_and_writes_and_speaks_only_when_consulted(self):
+        lugar.ajusta(cuando_habla="consulta")
+        t = lambda d: respuesta([{"type": "text", "text": d}])                                  # noqa: E731
+        self.abre(t("Abierto. ¿Algo más?"), t("Son las cinco."), t("Hecho."))
+        self.assertEqual(self.dice("estado")[1]["cuando_habla"], "consulta")
+        eventos = self.turno(dato={"texto": "abre autocad"})
+        self.assertEqual("".join(e["d"] for e in eventos if e["t"] == "texto"), "Abierto. ¿Algo más?")
+        self.assertEqual(([e for e in eventos if e["t"] in ("voz", "muda")], self.sentidos.dichas), ([], []))
+        self.turno(dato={"texto": "Liv, consulta: ¿qué hora es?"})
+        self.assertEqual(self.sentidos.dichas, ["Son las cinco."])
+        self.assertIn("Quiere oír la respuesta", json.dumps(self.red.pedidos[1]["messages"][-1], ensure_ascii=False))
+        self.turno(dato={"texto": "cierra autocad"})
+        self.assertEqual(self.sentidos.dichas, ["Son las cinco."], "siguió hablando")
+        self.assertEqual(self.dice("voz_trabajo", {"cuando": "a gritos"})[0], 400)
+
     def test_what_she_writes_for_the_voice_is_heard_and_never_shown(self):
         escrito = "Mm… a ver. Listo, ya está abierto. [chuckles] Da tiempo de sobra. Queda la nota [1] y un [cabo"
         self.abre(respuesta([{"type": "text", "text": escrito}]))
@@ -231,11 +250,11 @@ class TurnoTests(Caso):
         orden = {"type": "tool_use", "id": "toolu_1", "name": "ejecutar", "input": {"orden": "Get-Date", "para_que": "ver la fecha"}}
         t = lambda d: respuesta([{"type": "text", "text": d}])                                  # noqa: E731
         largo = "Hecho, la fecha es la del equipo y está bien puesta. He abierto una consola. Luego he leído el reloj."
-        for callada, sale, dicho in ((False, "x", ["Hecho, la fecha es la del equipo y está bien puesta."]), (True, "x", []),
-                                     (True, Fallo("No va.", "PC_FALLO", 500), ["Hecho, la fecha es la del equipo y está bien puesta."])):
+        for callada, sale, dicho in (("breve", "x", ["Hecho, la fecha es la del equipo y está bien puesta."]), ("callada", "x", []),
+                                     ("callada", Fallo("No va.", "PC_FALLO", 500), ["Hecho, la fecha es la del equipo y está bien puesta."])):
             with self.subTest(callada=callada, sale=str(sale)):
                 self.abre(respuesta([{"type": "text", "text": "Voy a mirar el reloj."}, orden], "tool_use"), t("Lo tienes para aprobar."), t(largo))
-                self.assertIs(self.dice("voz_trabajo", {"callada": callada})[1]["callada_al_trabajar"], callada)
+                self.assertEqual(self.dice("voz_trabajo", {"cuando": callada})[1]["cuando_habla"], callada)
                 self.turno(dato={"texto": "qué día es"})
                 self.assertEqual(self.sentidos.dichas, ["Lo tienes para aprobar."])      # lo que espera un clic se dice siempre
                 self.sentidos.dichas.clear()
@@ -932,6 +951,10 @@ class PiezasDelCorreoTests(Caso):
 
 class TiemposTests(Caso):
     """«Va lento» no dice dónde. Cada turno dice cuánto tardó cada parte, y lo deja apuntado."""
+
+    def setUp(self):
+        super().setUp()
+        lugar.ajusta(cuando_habla="breve")
 
     def test_a_turn_reports_how_long_each_part_took(self):
         self.abre(respuesta([{"type": "text", "text": "Son las cinco de la tarde."}]))

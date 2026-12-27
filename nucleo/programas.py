@@ -423,6 +423,11 @@ def _buzon_su() -> Path:
     return lugar.PROGRAMAS / "sketchup"
 
 
+def _su_abierto() -> bool:
+    from . import sketchup_mcp
+    return bool(sketchup_mcp.ventanas(_buzon_su()))
+
+
 def _complemento_su() -> list[Path]:
     """Donde esta puesto el complemento de LIV."""
     return [d for d in _de_sketchup() if (d / _PIEZAS_SU[0]).is_file() and (d / "liv_sketchup" / "sitio.json").is_file()]
@@ -937,6 +942,8 @@ def _proyecto(args: dict) -> str:
 def detalle(args: dict) -> str:
     """Lo que se ensena al pedir permiso: entero, o no se pide."""
     p, herramienta, datos, como, enlace = _mira(args)
+    if p.id == "sketchup" and not _su_abierto():
+        raise _esta_cerrado(p, True)              # un permiso para algo que no se va a poder hacer no sirve
     proyecto = _proyecto(args)
     lineas = [f"Programa: {p.nombre}", f"Acción: {herramienta}" + (" (script libre)" if como == "script" else "")]
     if proyecto:
@@ -947,7 +954,7 @@ def detalle(args: dict) -> str:
         lineas += monday.en_claro(herramienta, datos) + ["OJO, según tu guía: " + x for x in ojos]
     if herramienta not in p.codigo | p.lee and herramienta not in p.segun:
         nota = next((_corto(t.description, 200) for t in enlace["herramientas"] if t.name == herramienta), "")
-        if nota and p.clase == "propio":          # los de LIV lo dicen en su primera frase; lo demas es para el modelo
+        if nota and (p.clase == "propio" or p.id == "sketchup"):          # los de LIV lo dicen en su primera frase; lo demas es para el modelo
             lineas.append("Qué es: " + re.split(r"(?<=[.:])\s", nota.replace("`", ""))[0])
         elif nota:
             lineas.append("Qué es, según el programa: " + nota)
