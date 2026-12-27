@@ -10,6 +10,9 @@ __pycache__/
 *.m4a
 *.mp3
 *.webm
+# Y los clips de video de LIV, que son su imagen: no llevan sonido.
+!ui/clip-*.webm
+!taller/clips/*.webm
 *.ogg
 *.flac
 # Lo que LIV guarda vive en %LOCALAPPDATA%\GELA\LIV, nunca en esta carpeta.

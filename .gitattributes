@@ -10,6 +10,7 @@
 *.yml text eol=lf
 *.jpg binary
 *.wav binary
+*.webm binary
 # Lo que no hace falta en el ZIP que se descarga para usar LIV.
 /.github export-ignore
 /tests export-ignore
@@ -23,3 +24,4 @@
 *.docx binary
 *.xlsx binary
 *.pptx binary
+/taller export-ignore

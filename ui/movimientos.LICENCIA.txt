@@ -1,0 +1,42 @@
+Lo que lleva dentro ui/movimientos.bin (y ui/movimientos.json)
+=======================================================================
+
+Son los movimientos de LIV: capturas de movimiento de personas de verdad de la Microsoft Rocketbox
+Avatar Library, de Microsoft Research (https://github.com/microsoft/Microsoft-Rocketbox), llevadas al
+esqueleto de LIV, recortadas, cosidas y comprimidas. No llevan nada mas de esa biblioteca: ni sus
+figuras ni sus imagenes. Se bajaron en formato .glb del conjunto "rocketbox-motions-glb" de CodePawl
+en Hugging Face (https://huggingface.co/datasets/codepawl/rocketbox-motions-glb), que las reparte con
+la misma licencia y dice no haber cambiado los tiempos ni los giros.
+
+La licencia pide una cosa: que este aviso (la linea de copyright y el texto que sigue) acompane al
+programa. Con el se puede usar, cambiar, repartir y vender.
+
+
+MIT License
+
+Copyright (c) 2020 Microsoft
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+Cita que piden sus autores en trabajos de investigacion (en un programa no es obligatoria):
+Gonzalez-Franco M, Ofek E, Pan Y, Antley A, Steed A, Spanlang B, Maselli A, Banakou D, Pelechano N,
+Orts-Escolano S, Orvalho V, Trutoiu L, Wojcik M, Sanchez-Vives MV, Bailenson J, Slater M y Lanier J
+(2020). The Rocketbox Library and the Utility of Freely Available Rigged Avatars. Frontiers in
+Virtual Reality 1:561558. doi: 10.3389/frvir.2020.561558
