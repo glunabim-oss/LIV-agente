@@ -88,7 +88,11 @@ class ArchivosTests(unittest.TestCase):
         ids = set(re.findall(r'\bid="([\w-]+)"', (UI / "index.html").read_text(encoding="utf-8")))
         buscados = set(re.findall(r"getElementById\('([\w-]+)'\)", CUERPO))
         self.assertGreaterEqual(buscados, {"figura", "encuadres", "nucleo"})
-        self.assertEqual(buscados - ids, set())
+        # La figura en 3D está guardada: su lienzo no está en la página, y en su sitio van los clips de vídeo.
+        self.assertEqual(buscados - ids, {"figura"})
+        suyos = set(re.findall(r"getElementById\('([\w-]+)'\)", (UI / "video.js").read_text(encoding="utf-8")))
+        self.assertEqual(suyos, {"clips", "nucleo"})
+        self.assertEqual(suyos - ids, set())
 
     def test_the_whole_of_her_is_not_too_big(self):
         # Se lee del disco cada vez que se abre la ventana, y viaja en el paquete con el que se instala.

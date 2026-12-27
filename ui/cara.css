@@ -196,6 +196,15 @@ body.activa .onda{opacity:1}
 /* Con que piensa, oye y habla: va en el panel de tu PC. */
 .lecturas{display:none}
 
+/* ----- en video ----- */
+/* Sus clips (video.js), uno encima de otro, llenan la lente. Hasta que esta lista no se ven; cuando lo esta
+   (<body data-video>), entra ella y el retrato se va. */
+#clips{position:absolute;inset:0;opacity:0;pointer-events:none;transition:opacity .5s}
+#clips video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+body[data-video] #clips{opacity:1;pointer-events:auto}
+body[data-video] #nucleo{opacity:0;transition:opacity .5s}
+body.suena #clips{cursor:pointer}
+
 /* ----- de cuerpo entero ----- */
 /* Su figura en tres dimensiones se pinta en su propio lienzo, que llena la lente por encima del retrato. Hasta
    que esta lista no se ve; cuando lo esta (<body data-encuadre>), entra ella y el retrato se va. */

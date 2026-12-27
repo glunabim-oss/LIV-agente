@@ -55,6 +55,12 @@ ARCHIVOS = {
     "/selawik-600.woff2": ("selawik-600.woff2", "font/woff2"),
     "/selawik-700.woff2": ("selawik-700.woff2", "font/woff2"),
     "/atuendo.png": ("atuendo.png", "image/png"),
+    # LIV en video (ui/video.js): un clip por cada cosa que hace, sacados de su dibujo.
+    "/video.js": ("video.js", "text/javascript"),
+    "/clip-espera.webm": ("clip-espera.webm", "video/webm"), "/clip-oye.webm": ("clip-oye.webm", "video/webm"),
+    "/clip-piensa.webm": ("clip-piensa.webm", "video/webm"), "/clip-habla.webm": ("clip-habla.webm", "video/webm"),
+    "/clip-espera2.webm": ("clip-espera2.webm", "video/webm"), "/clip-habla2.webm": ("clip-habla2.webm", "video/webm"),
+    "/clip-asiente.webm": ("clip-asiente.webm", "video/webm"), "/clip-sonrie.webm": ("clip-sonrie.webm", "video/webm"),
     # LIV de cuerpo entero (ui/cuerpo.js): como se mueve (gestos.js), three.js, que viaja con ella en un solo
     # archivo, y el modelo: la malla con su esqueleto y las formas de la cara (sin imagenes dentro), una imagen
     # por material (y del pelo, ademas, su color visto de frente, de lado y de espaldas), la luz de la piel y la

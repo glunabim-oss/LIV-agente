@@ -86,8 +86,9 @@ const acompana=texto=>{if(typeof LivCara.dice==='function')LivCara.dice(String(t
 const SIN_FIGURA='ahora mismo solo se ve mi retrato, y el retrato no hace eso';
 const EN_CALMA='con los efectos de animación de Windows quitados, eso no lo hago';
 const NO_CABE='en una ventana tan pequeña solo se me ve el rostro: agrándala';
-function noPuede(){                 // por qué ha dicho que no: su figura, si está, lo dice en <body data-encuadre>
-  if(!(document.body.dataset||{}).encuadre)return SIN_FIGURA;
+function noPuede(){                 // por qué ha dicho que no: su figura, si está, lo dice en <body> (data-video, o data-encuadre)
+  const ve=document.body.dataset||{};
+  if(!ve.encuadre&&ve.video===undefined)return SIN_FIGURA;
   return typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches?EN_CALMA:'aún estoy con lo que me has pedido antes';
 }
 // Lo que la hoja de estilos deja ver de ella ahora mismo: en una ventana pequeña dice «rostro», se elija lo que se elija.
