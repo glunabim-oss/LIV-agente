@@ -64,7 +64,7 @@ def _fila(x: dict) -> dict:
 
 def _columna(c: dict) -> dict:
     una = {"id": str(c.get("id") or ""), "n": _corto(c.get("title"), 80), "tipo": str(c.get("type") or "")}
-    if una["tipo"] == "status":
+    if una["tipo"] in ("status", "dropdown"):
         una["estados"] = [e["n"] for e in monday._estados(c.get("settings"))]
     return una
 
@@ -113,6 +113,11 @@ def _valor(c: dict, dicho) -> object:
         if not dicho or suyo is None:
             raise Fallo(f"En «{c['n']}» no hay ningún estado «{_corto(dicho, 60)}». Los que hay: " + ", ".join(c.get("estados") or ["ninguno"]) + ".", "MONDAY_ESTADOS", 400)
         return {"label": suyo}
+    if tipo == "dropdown":                                    # una de su lista; crear opciones nuevas, no
+        suyo = next((e for e in c.get("estados") or [] if pc.plano(e) == pc.plano(dicho)), None)
+        if suyo is None:
+            raise Fallo(f"En «{c['n']}» no está la opción «{_corto(dicho, 60)}». Las que hay: " + ", ".join(c.get("estados") or ["no las conozco"]) + ".", "MONDAY_ESTADOS", 400)
+        return {"labels": [suyo]}
     if tipo == "date":
         if not re.fullmatch(r"\d{4}-\d\d-\d\d", dicho) or monday._dia(dicho) is None:
             raise Fallo("La fecha va como 2027-01-04.", "MONDAY_FECHA", 400)
@@ -244,16 +249,19 @@ def _busca_columna(columnas: list[dict], dicha) -> dict:
     return hay[0]
 
 
-def _plan(args: dict, pide: bool = False) -> dict:
-    """Todo lo que se va a hacer, comprobado antes de pedir permiso y otra vez antes de hacerlo."""
+def _plan(args: dict, pide: bool = False, trae: tuple[str, bytes] | None = None) -> dict:
+    """Todo lo que se va a hacer, comprobado antes de pedir permiso y otra vez antes de hacerlo.
+    `trae`: el archivo ya leido, que viene de otro sitio (nombre, datos); vacio si no hay ninguno."""
     t = monday._busca(args.get("tablero"))
     columnas = [_columna(c) for c in _lista(_pide_tablero(t, 1).get("columns")) if not c.get("archived")]
     tarea = _la_tarea(t, args.get("tarea"))
-    nombre, datos = _el_archivo(args.get("archivo"))
-    if not datos:
+    nombre, datos = _el_archivo(args.get("archivo")) if trae is None else trae
+    if not datos and trae is None:
         raise Fallo("Ese archivo está vacío.", "SUBE_VACIO", 400)
     de_archivos = [c for c in columnas if c["tipo"] == "file"]
-    if args.get("columna"):
+    if not datos:
+        columna = None
+    elif args.get("columna"):
         columna = _busca_columna(columnas, args["columna"])
         if columna["tipo"] != "file":
             raise Fallo(f"«{columna['n']}» no es una columna de archivos.", "MONDAY_COLUMNA", 400)
@@ -268,7 +276,7 @@ def _plan(args: dict, pide: bool = False) -> dict:
     fijas = [c for c in columnas if c["id"] not in {x["c"]["id"] for x in cambios}]
     ojos = []
     if pide:                                                  # al ir a pedir permiso; ya aprobado, no se vuelve a parar
-        ojos = monday_reglas.revisa(t, tarea["id"], columnas, monday_reglas._celdas(tarea), {x["c"]["id"]: x["dice"] for x in cambios})
+        ojos = monday_reglas.revisa(t, tarea["id"], columnas, monday_reglas._celdas(tarea), {x["c"]["id"]: x["dice"] for x in cambios} | ({columna["id"]: nombre} if columna else {}))
     return {"ojos": ojos, "t": t, "tarea": tarea, "senas": _senas(tarea, fijas), "nombre": nombre, "datos": datos, "columna": columna, "cambios": cambios, "comentario": str(args.get("comentario") or "").strip()[:COMENTARIO]}
 
 
@@ -293,9 +301,17 @@ def _comenta(p: dict, texto: str) -> str:
 def sube(args: dict) -> str:
     """Sube el archivo y, solo si ha llegado, cambia la tarea. Lo que quede a medias se dice tal cual."""
     p = _plan(args)
+    hecho = _haz(p)
+    vista.pon(tablero=p["t"]["id"], tarea_de_monday=p["tarea"]["id"])
+    return hecho
+
+
+def _haz(p: dict) -> str:
     apuntar = {"tablero": p["t"]["nombre"], "tarea": p["tarea"]["nombre"], "archivo": p["nombre"], "bytes": len(p["datos"])}
     tipo = mimetypes.guess_type(p["nombre"])[0] or "application/octet-stream"
-    if p["columna"]:
+    if not p["datos"]:
+        hecho = f"«{p['tarea']['nombre']}»"
+    elif p["columna"]:
         _sube("sube", apuntar, p, tipo, i=p["tarea"]["id"], c=p["columna"]["id"])
         donde = f"en «{p['columna']['n']}»"
     else:
@@ -305,19 +321,20 @@ def sube(args: dict) -> str:
         except Fallo as fallo:
             raise Fallo(f"El comentario está puesto, pero el archivo no se ha subido: {fallo}", fallo.code, fallo.status) from None
         donde = "en un comentario"
-    vista.pon(tablero=p["t"]["id"], tarea_de_monday=p["tarea"]["id"])
-    hecho = f"Subido «{p['nombre']}» a «{p['tarea']['nombre']}», {donde}"
+    if p["datos"]:
+        hecho = f"Subido «{p['nombre']}» a «{p['tarea']['nombre']}», {donde}"
     try:
         if p["cambios"]:
             _pon(p["t"], p["tarea"], {x["c"]["id"]: x["valor"] for x in p["cambios"]}, {x["c"]["n"]: x["dice"] for x in p["cambios"]})
-            hecho += "; " + ", ".join(f"«{x['c']['n']}» queda en «{x['dice']}»" for x in p["cambios"])
+            hecho += ("; " if p["datos"] else ": ") + ", ".join(f"«{x['c']['n']}» queda en «{x['dice']}»" for x in p["cambios"])
         if p["comentario"] and p["columna"]:
             _comenta(p, p["comentario"])
             hecho += "; comentario puesto"
     except Fallo as fallo:
-        raise Fallo(f"{hecho}. Lo que faltaba no se ha hecho: {fallo} No vuelvas a subir el archivo: ya está.", fallo.code, fallo.status) from None
+        raise Fallo(f"{hecho}. Lo que faltaba no se ha hecho: {fallo}" + (" No vuelvas a subir el archivo: ya está." if p["datos"] else ""), fallo.code, fallo.status) from None
     sabe = {x["c"]["id"]: x["dice"] for x in p["cambios"] if x["c"]["tipo"] not in ("people", "checkbox")}
-    return hecho + "." + monday_reglas.comprueba(p["tarea"]["id"], sabe, {x["c"]["id"]: x["c"]["n"] for x in p["cambios"]})
+    p["comprobado"] = monday_reglas.comprueba(p["tarea"]["id"], sabe, {x["c"]["id"]: x["c"]["n"] for x in p["cambios"]})
+    return hecho + "." + p["comprobado"]
 
 
 def _sube(cual: str, apuntar: dict, p: dict, tipo: str, **datos) -> None:

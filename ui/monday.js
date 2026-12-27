@@ -420,6 +420,7 @@ const LADO = {
       return out;
     }
     if(l.dice) out.push(p(l.dice));
+    out.push(...remoto(l));
     out.push(crea('h4', '', 'Me han encargado'));
     if(!l.encargos.length) out.push(p(l.tableros.length ? 'Nada pendiente.' : 'Elige abajo en qué tableros entro.'));
     else{
@@ -468,6 +469,31 @@ const LADO = {
       crea('h4', '', 'Cada tablero'), ul];
   },
 };
+const HILO = {nuevo:'leyéndolo', espera:'espera tu «hazlo» en Monday', pregunta:'espera que me contestes', haciendo:'haciéndolo', hecho:'hecho', dejado:'no se hizo', fallo:'no salió: míralo'};
+// Pedirle cosas a LIV escribiendo en Monday, y aprobarlas alli.
+function remoto(l){
+  const r = l.remoto, out = [crea('h4', '', 'Pedírmelo desde la tablet o el móvil')], caja = crea('div', 'mo-hechos'), fila = crea('label'), i = crea('input');
+  i.type = 'checkbox'; i.checked = r.si;
+  i.onchange = async () => { i.disabled = true; if(!await manda({hace:'liv_remoto', si:i.checked})) pinta(true); };
+  fila.append(i, crea('span', '', 'Atenderme desde Monday'));
+  caja.append(fila);
+  out.push(caja, crea('p', 'callado', 'Escribe @LIV en un comentario de una tarea. Te contesto ahí con lo que voy a cambiar, y lo hago cuando respondes «hazlo». Solo te hago caso a ti, y solo en esa tarea. Este PC tiene que estar encendido y conmigo abierta.'));
+  if(r.si && r.falla) out.push(crea('p', 'callado', 'No he podido mirar: ' + r.falla));
+  if(!r.hilos.length) return out;
+  const ul = crea('ul');
+  for(const h of r.hilos){
+    const li = crea('li', 'mo-agente');
+    li.append(crea('b', '', h.nombre || 'Una tarea'), crea('span', '', [h.donde, HILO[h.estado] || h.estado, hace(h.toca)].join(' · ')));
+    if(h.dicho) li.append(crea('p', 'mo-texto', h.dicho));
+    if(['nuevo', 'espera', 'pregunta'].includes(h.estado)){
+      const pie = crea('div', 'hacer');
+      pie.append(boton('', 'Dejarlo', () => manda({hace:'liv_remoto_deja', padre:h.padre})));
+      li.append(pie);
+    }
+    ul.append(li);
+  }
+  return [...out, ul];
+}
 function pinta_lado(){
   const n = v.d.agentes ? v.d.agentes.liv.encargos.length : 0;
   for(const b of $('mLados').children){ b.setAttribute('aria-pressed', String(b.dataset.lado === v.lado)); if(b.dataset.lado === 'liv') b.textContent = n ? 'LIV · ' + n : 'LIV'; }

@@ -68,7 +68,7 @@ class Api:
         self.accesos = {"500": {"102": "READ_WRITE"}}
         self.yo = {LLAVE_DE_LIV: {"id": "77", "name": "LIV", "email": "agent-900@agent.monday.com", "kind": "external_agent_detached_member"}}
         self.dueno, self.tareas, self.dichos, self.puesto = "", {}, {}, []
-        self.lento = 0.0
+        self.lento, self.n = 0.0, 5000
 
     # ───── lo que contesta cada consulta ─────
     def Agentes(self, q, v, quien):
@@ -154,7 +154,22 @@ class Api:
         return self._pon("comenta", v, quien)
 
     def Contesta(self, q, v, quien):
-        return self._pon("contesta", v, quien)
+        self._pon("contesta", v, quien)
+        self.n += 1
+        for d in (d for suyos in self.dichos.values() for d in suyos if d["id"] == v["p"]):
+            d["replies"].append({"id": str(self.n), "body": v["b"], "text_body": v["b"].replace("<br>", "\n"), "created_at": hace(0), "creator_id": "77" if quien == LLAVE_DE_LIV else "11", "creator": {"name": "LIV"}, "assets": []})
+        return {"create_update": {"id": str(self.n)}}
+
+    def Hilos(self, q, v, quien):
+        assert "limit" in q
+        return {"updates": [d for suyos in self.dichos.values() for d in suyos if d["id"] in v["u"]]}
+
+    def responde(self, padre, texto, quien=("11", "Ana Ruiz"), minutos=-1, archivos=()):
+        """Alguien contesta en una conversacion."""
+        self.n += 1
+        d = next(d for suyos in self.dichos.values() for d in suyos if d["id"] == padre)
+        d["replies"].append({"id": str(self.n), "body": f"<p>{texto}</p>", "text_body": texto, "created_at": hace(minutos), "creator_id": quien[0], "creator": {"name": quien[1]}, "assets": list(archivos)})
+        return str(self.n)
 
     def Estado(self, q, v, quien):
         for x in self.enteros.get(v["t"], {}).get("items", []):

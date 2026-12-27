@@ -97,23 +97,28 @@ def _faltas(reglas: dict, columnas: list[dict], celdas: dict, cambios: dict, nue
     return out
 
 
-def revisa(t: dict, tarea: str, columnas: list[dict], celdas: dict, cambios: dict, nueva: bool = False) -> list[str]:
-    """Los avisos que van en el permiso. La primera vez que hay alguno, para el cambio y lo dice."""
+def faltas(t: dict, columnas: list[dict], celdas: dict, cambios: dict, nueva: bool = False) -> list[str]:
+    """Lo que no cumple, sin parar nada. Menos en los de solo consulta: ahi no se cambia nunca."""
     reglas = _de(t)
     if reglas["consulta"]:
         raise Fallo(f"Su guía dice que «{t['nombre']}» es solo de consulta: ahí no cambio nada. Si hace falta, lo cambia la persona en Monday.", "GUIA_CONSULTA", 403)
-    faltas = _faltas(reglas, columnas, celdas, cambios, nueva)
-    if not faltas:
+    return _faltas(reglas, columnas, celdas, cambios, nueva)
+
+
+def revisa(t: dict, tarea: str, columnas: list[dict], celdas: dict, cambios: dict, nueva: bool = False) -> list[str]:
+    """Los avisos que van en el permiso. La primera vez que hay alguno, para el cambio y lo dice."""
+    son = faltas(t, columnas, celdas, cambios, nueva)
+    if not son:
         return []
-    clave, ahora = json.dumps([t["id"], tarea, sorted(cambios.items()), faltas], ensure_ascii=False), time.monotonic()
+    clave, ahora = json.dumps([t["id"], tarea, sorted(cambios.items()), son], ensure_ascii=False), time.monotonic()
     with _CERROJO:
         for vieja in [k for k, n in _AVISADO.items() if ahora - n > DURA]:
             _AVISADO.pop(vieja)
         avisado = clave in _AVISADO
         _AVISADO[clave] = ahora
     if avisado:
-        return faltas
-    raise Fallo("No se lo he pedido todavía, porque no cumple su guía: " + "; ".join(faltas) + ". Si el dato está en lo que te ha dado, complétalo y repite. "
+        return son
+    raise Fallo("No se lo he pedido todavía, porque no cumple su guía: " + "; ".join(son) + ". Si el dato está en lo que te ha dado, complétalo y repite. "
                 "Si no, pregúntaselo a la persona. Solo si ella te dice que siga así, repite el mismo cambio.", "GUIA_FALTA", 409)
 
 

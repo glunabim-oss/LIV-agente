@@ -77,8 +77,8 @@ def devuelve(van: list[dict]) -> None:
 
 
 def bloques(van: list[dict]) -> list[dict]:
-    return [{"type": "image", "source": {"type": "base64", "media_type": f["tipo"],
-                                         "data": base64.b64encode(f["datos"]).decode("ascii")}} for f in van]
+    return [{"type": "document" if f["tipo"] == "application/pdf" else "image",
+             "source": {"type": "base64", "media_type": f["tipo"], "data": base64.b64encode(f["datos"]).decode("ascii")}} for f in van]
 
 
 def dichas(van: list[dict]) -> str:

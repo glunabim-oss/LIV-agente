@@ -68,6 +68,10 @@ CONSULTAS: dict[str, tuple[str, ...]] = {
           column_values(types: [people]) { id ... on PeopleValue { persons_and_teams { id kind } } } } }
         updates(limit: 40) { id item_id body text_body created_at creator_id creator { name } item { name url }
           replies { id body text_body created_at creator_id creator { name } } } } }""",),
+    # Con la llave de la persona: la conversacion entera de unos comentarios, con sus archivos.
+    "hilos": ("""query Hilos($u: [ID!]) { updates(ids: $u, limit: 50) { id item_id text_body created_at creator_id creator { name }
+        assets { id name file_size public_url }
+        replies { id text_body created_at creator_id creator { name } assets { id name file_size public_url } } } }""",),
     "la_tarea": ("""query LaTarea($i: [ID!]) { items(ids: $i) { id name url board { id name } column_values { id text column { title } }
         updates(limit: 10) { text_body created_at creator { name } replies { text_body created_at creator { name } } } } }""",),
     "comenta": ("mutation Comenta($i: ID!, $b: String!) { create_update(item_id: $i, body: $b) { id } }",),

@@ -686,6 +686,15 @@ LIV como agente dentro de Monday
   Al acabar contesta allí, firmado por LIV, cuando apruebes el comentario.
 . Lo que cambie en otras tareas sale con tu nombre, no con el suyo.
 . A los otros agentes no les hace caso, para que no se contesten sin fin.
+. Pedírselo desde la tablet o el móvil: en «LIV», marca «Atenderme desde
+  Monday». Luego, en Monday, escribe en una tarea un comentario con @LIV: por
+  ejemplo, «@LIV llegó el pago, pásalo a Pagado», con el comprobante adjunto.
+  Te contesta ahí con lo que va a cambiar y no toca nada hasta que respondes
+  «hazlo». Con «no» lo deja, y con cualquier otra cosa lo corrige.
+  Solo te hace caso a ti: el «hazlo» de otra persona no vale. Solo cambia esa
+  tarea, nada de otros tableros, del correo ni de tu PC. Este PC tiene que
+  estar encendido, sin suspenderse y con LIV abierta; tarda unos minutos.
+  Lo que contesta lo ve cualquiera que vea la tarea.
 . «Quitar a LIV de Monday» borra el agente allí y su llave aquí.
 
 Un parte cada mañana: marca «Puedo mirarlo en tus rutinas» y pulsa «Poner un

@@ -434,7 +434,7 @@ def olvida_a_liv() -> None:
     llaves.quita("monday", "agente")
     if llaves.lee("monday"):
         llaves.guarda("monday", agente={})
-    _guarda(encargos={})
+    _guarda(encargos={}, remoto={})
     with _CERROJO:
         _NUEVAS.clear()
         _SIGUIENTE[0] = 0.0
@@ -484,8 +484,12 @@ def mira() -> int:
         raise Fallo("Aún no estoy en ningún tablero: elige en cuáles.", "MONDAY_NINGUNO", 409)
     got = _lista(monday_api.pide("encargos", llave, 60, t=suyos, n=TAREAS).get("boards"))
     yo, desde = d["usuario"], float(d.get("desde") or 0) - 600     # con margen, por si el reloj del PC va adelantado
+    from . import monday_remoto as remoto                      # el tambien usa este modulo
+    solo_lee = {t["id"] for t in _lista(d.get("tableros")) if t.get("lee")}
     # A otro agente no se le hace caso: dos agentes que se contestan no acaban nunca.
     callados = {yo} | {a["usuario"] for a in _los_vistos()} | {g["id"] for g in _lista(monday._mapa().get("gente")) if g.get("agente")}
+    # Si la persona quiere que se la atienda alli, lo suyo no espera en la ventana. Se pregunta antes del cerrojo.
+    suyos_ = {q for q in {str(c.get("creator_id") or "") for b in got for u in _lista(b.get("updates")) for c in [u, *_lista(u.get("replies"))]} - callados if q and remoto.es_suyo(q)}
     with _CERROJO:
         e = _los_encargos()
         vistos, nuevos = dict.fromkeys(e["vistos"]), []         # en su orden: se olvidan antes los mas viejos
@@ -511,6 +515,11 @@ def mira() -> int:
                         continue
                     if _me_nombra(str(c.get("body") or ""), yo):
                         tarea = u.get("item") if isinstance(u.get("item"), dict) else {}
+                        if str(c.get("creator_id") or "") in suyos_ and de["tablero"] not in solo_lee:
+                            if f"m:{c.get('id')}" not in vistos:
+                                vistos[f"m:{c.get('id')}"] = None
+                                remoto.recibe(str(u.get("id")), str(c.get("id")), _cuando(c.get("created_at")), tarea=str(u["item_id"]), nombre=_corto(tarea.get("name"), 200), url=str(tarea.get("url") or ""), **de)
+                            continue
                         pon(f"m:{c.get('id')}", como="mención", tarea=str(u["item_id"]), nombre=_corto(tarea.get("name"), 200), url=str(tarea.get("url") or ""),
                             texto=str(c.get("text_body") or "").strip()[:4000], quien=_corto((c.get("creator") or {}).get("name"), 80), padre=str(u.get("id") or ""), **de)
         todos = e["lista"] + nuevos
@@ -532,7 +541,8 @@ def _mira_aparte() -> bool:
     if not _UNO.acquire(blocking=False):
         return False
     _VA["liv"] = "Mirando si tengo encargos"
-    _SIGUIENTE[0] = time.time() + CADA
+    from . import monday_remoto as remoto
+    _SIGUIENTE[0] = time.time() + remoto.cada()
 
     def va():
         try:
@@ -555,6 +565,8 @@ def toca() -> list[dict]:
             _mira_aparte()
         else:
             _SIGUIENTE[0] = time.time() + 30
+    from . import monday_remoto as remoto
+    remoto.toca()
     with _CERROJO:
         out = list(_NUEVAS)
         _NUEVAS.clear()
@@ -587,7 +599,8 @@ def dice_encargos() -> str:
         return "LIV no está dentro de su Monday como agente. La persona la mete en la pestaña «Monday», en «LIV»."
     e = _los_encargos()
     son = [x for x in e["lista"] if x["estado"] == "nuevo"]
-    out = [f"ENCARGOS PENDIENTES QUE LE HAN PUESTO A LIV EN MONDAY: {len(son)}"]
+    from . import monday_remoto as remoto
+    out = [remoto.dice(), "", f"ENCARGOS PENDIENTES QUE LE HAN PUESTO A LIV EN MONDAY: {len(son)}"]
     for x in son:
         out.append(f"- n.º {x['n']} · {x['como']} · tarea «{x['nombre']}» [{x['tarea']}] · tablero «{x['donde']}» [{x['tablero']}]" + (f" · de {x['quien']}: {x['texto']}" if x["texto"] else ""))
     if son:
@@ -668,6 +681,7 @@ def responde(args: dict) -> str:
 def panel(cual=None) -> dict:
     va = _fresca()
     a, e, d = _todo().get("agentes") or {}, _los_encargos(), _liv()
+    from . import monday_remoto as remoto
     dentro, falla = None, ""
     if cual:
         try:
@@ -677,8 +691,8 @@ def panel(cual=None) -> dict:
     return {
         "va": va, "falla": a.get("falla") or "", "dentro": dentro, "falla_dentro": falla,
         "lista": [{k: x[k] for k in ("id", "usuario", "estado", "nombre", "papel", "corriendo")} | {"dice": x["meta"] or x["dice"]} for x in _los_vistos() if not _suya(x)],
-        "liv": {"dentro": esta_dentro(), "huerfana": bool(_huerfana()), "va": _VA.get("liv") or "", "dice": d.get("dice") or "", "usuario": d.get("usuario") or "",
-                "tableros": _lista(d.get("tableros")), "cada": CADA // 60, "visto": e["visto"], "falla": e["falla"],
+        "liv": {"remoto": remoto.panel(), "dentro": esta_dentro(), "huerfana": bool(_huerfana()), "va": _VA.get("liv") or "", "dice": d.get("dice") or "", "usuario": d.get("usuario") or "",
+                "tableros": _lista(d.get("tableros")), "cada": remoto.cada() // 60, "visto": e["visto"], "falla": e["falla"],
                 "encargos": [{k: x[k] for k in ("n", "como", "nombre", "donde", "texto", "quien", "llego", "url")} for x in reversed(e["lista"]) if x["estado"] == "nuevo"]}}
 
 
@@ -712,6 +726,12 @@ def desde_ventana(dato: dict) -> None:
         _mira_aparte()
     elif hace == "liv_deja":
         _marca(_encargo(dato.get("n"))["n"], "dejado")
+    elif hace == "liv_remoto":
+        from . import monday_remoto
+        monday_remoto.enciende(dato.get("si") is True)
+    elif hace == "liv_remoto_deja":
+        from . import monday_remoto
+        monday_remoto.deja(dato.get("padre"))
     elif hace == "liv_abre":
         monday._abre_url(_encargo(dato.get("n"))["url"])
     else:
@@ -725,3 +745,5 @@ def olvida() -> None:
         _NUEVAS.clear()
         _SIGUIENTE[0] = 0.0
         lugar.guarda(lugar.MONDAY_AGENTES, {})
+    from . import monday_remoto
+    monday_remoto.olvida()
