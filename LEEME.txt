@@ -158,7 +158,8 @@ LA PANTALLA
 Al abrir está ella sola, en el centro: te mira, gira la cabeza, parpadea y
 mueve la boca con la voz. Debajo, el micrófono; y cuando habla, en grande,
 lo que dice. «Escribir» abre la barra de escribir (o ponte a teclear sin
-más); «Callar», tocar su cara o Esc la callan.
+más); Intro lo manda y Mayúsculas+Intro salta de línea. «Callar», tocar su
+cara o Esc la callan.
 
 LIV ES UNA FIGURA EN TRES DIMENSIONES, de cuerpo entero. Debajo de ella
 eliges cuánto se ve: «Rostro», «Medio cuerpo» o «Cuerpo entero»; se acuerda
@@ -187,7 +188,9 @@ derecha «Ahora»: la orden, paso a paso.
 
 SEGÚN LO QUE LE PIDAS, LA VENTANA CAMBIA. Si le preguntas por tu agenda se
 abre el panel de la agenda; si por el correo, el del correo; y así. Ella se
-queda a un lado, en pequeño, con su voz. Abajo hay una pestaña para cada
+queda a un lado, en una columna estrecha: su cara, lo que dice, el micrófono,
+«Escribir» y «Callar». La columna solo se ensancha cuando hay algo que
+aprobar, para que lo leas bien. Abajo hay una pestaña para cada
 panel (su nombre, con una raya encima de la que está abierta), por si
 quieres abrirlo tú, y «LIV» (o Esc) vuelve con ella sola:
 - Agenda: el mes entero, con las citas en su día y las tareas que vencen.
@@ -220,7 +223,8 @@ quieres abrirlo tú, y «LIV» (o Esc) vuelve con ella sola:
   Claude, ni a internet, ni se guardan; con «ocultar» deja de mirarlas);
   las teclas de música y volumen y cuánto entra por el micrófono; con qué
   piensa, oye y habla; y lo gastado este mes en Claude y en ElevenLabs.
-- Conversación: todo lo hablado, entero, con cada cosa que ha hecho.
+- Conversación: todo lo hablado, entero, con cada cosa que ha hecho, y la
+  barra de escribir siempre debajo.
 
 Arriba a la derecha, «Ajustes»: el modelo, conversación nueva, la clave, el
 correo, la voz y cerrar.
@@ -260,9 +264,17 @@ QUÉ SABE HACER
 - Subir, bajar y silenciar el volumen; pausar y pasar canción; bloquear el PC.
 - Mirar tu pantalla y decirte qué hay.
 - Buscar en internet lo que sea actual: el tiempo, noticias, precios.
+- Leer una página, una ficha técnica o un catálogo en PDF: «¿qué caudal da
+  la caja VEX-300 según su ficha?».
 - Buscar y leer tus archivos: texto, PDF, Word, Excel y PowerPoint.
 - Mirar una foto, un plano escaneado o las páginas de un PDF.
 - Dejarte un archivo nuevo: texto, un Word o un Excel con sus fórmulas.
+- Cambiar un Word o un Excel que ya tienes, en una copia con la revisión
+  siguiente, y pasarlo a PDF: «en la memoria, pon 4.650 m3/h donde dice
+  4.200», «cambia el precio de la UTA y dime cómo queda el total».
+- Archivar un entregable en la carpeta de su proyecto, con su revisión.
+- Dejarte un WhatsApp escrito para que lo envíes, y resumir un chat que
+  exportes desde el teléfono.
 - Mirar tu correo, buscar en él, leértelo y guardar un adjunto.
 - Redactar un correo y enviarlo, solo si lo apruebas en la pantalla.
 - Llevar tu agenda: apuntar citas, avisarte antes y decirte qué tienes.
@@ -273,8 +285,8 @@ QUÉ SABE HACER
 - Grabar una reunión, pasarla a texto y levantar el acta, con los acuerdos
   y quién quedó en hacer qué: «¿qué quedamos en la reunión de ayer?».
 - Trabajar en tus programas: Monday, Gmail, Google Calendar y Meet, Revit,
-  AutoCAD, Blender y GELA. «¿Qué tareas quedan en Monday?», «¿cuánto pierde
-  un ducto de 110 con 90 m3/h en tres metros?».
+  AutoCAD, Blender, SketchUp y GELA. «¿Qué tareas quedan en Monday?»,
+  «¿cuánto pierde un ducto de 110 con 90 m3/h en tres metros?».
 - Pasar una cita a tu Outlook, o invitar a alguien por correo.
 - Recordar lo que le digas de ti, de una conversación a otra.
 - Acordarse de lo que hablasteis otros días: «¿en qué quedamos de…?».
@@ -320,13 +332,61 @@ Excel lleva números, fechas, porcentajes y fórmulas que Excel calcula al
 abrirlo. Por seguridad, en las fórmulas solo entran operaciones entre
 celdas y las funciones corrientes (SUMA, SI, BUSCARV...): una que abriera
 un programa, leyera otro archivo o llamara a internet queda como texto, y
-LIV te lo dice. No cambia un Word o un Excel que ya exista: hace uno
-nuevo.
+LIV te lo dice.
+
+CAMBIAR UNO QUE YA TIENES. Díselo como a una persona: «en la memoria del
+hospital cambia el caudal a 4.650», «añade una fila con la EN-02», «pon en
+B14 el precio nuevo». Cómo lo hace:
+- EL TUYO NO SE TOCA. Trabaja en una copia al lado, con la revisión
+  siguiente: de Memoria_Rev02 sale Memoria_Rev03. Si le pides más retoques
+  sigue en esa copia; si la has cambiado tú, hace otra.
+- Conserva el formato: letra, estilos, tablas, encabezados, imágenes. Lo que
+  añade copia el aspecto de lo de al lado.
+- O se hacen todos los cambios o ninguno, y te dice cuáles hizo.
+- En un Excel rehace las cuentas que dependen de lo cambiado y te dice a
+  cuánto pasan los totales. Al abrirlo, Excel las repasa todas. Lo que no
+  sabe calcular te lo dice, no lo inventa.
+- No escribe en celdas protegidas, ni encima de una fórmula sin decírtelo,
+  ni en documentos protegidos. No inserta filas en un Excel: usa las vacías.
+- Si el documento iba firmado, la copia sale sin la firma.
+- Guarda antes lo que tengas abierto: LIV lee lo que hay en el disco.
+- El PDF lo hace el Word o el Excel de tu PC (o LibreOffice).
+
+ARCHIVAR UN ENTREGABLE: «archiva la memoria como entregable del hospital».
+Guarda una copia en la carpeta «Entregables» del proyecto, con su revisión, y
+lo apunta en la bitácora. Te lo enseña antes y espera tu clic. Nunca pisa una
+revisión que ya está, no borra y no crea enlaces para compartir.
 
 No lee los formatos antiguos de Office (.doc, .xls, .ppt): guárdalos como
 .docx, .xlsx o .pptx. Tampoco PDF con contraseña, ni planos de AutoCAD o
 Revit. El lector de PDF se instala solo al abrir LIV con internet; ocupa
 menos de 1 MB.
+
+FICHAS Y CATÁLOGOS DE INTERNET
+------------------------------
+«Busca la ficha de la enfriadora tal y dime su potencia y su peso»: LIV la
+busca, la lee y te dice de dónde sale el dato. De un catálogo largo no lee
+todo: busca el modelo dentro y mira solo esas páginas. También puedes darle
+tú la dirección.
+
+Lo que no puede:
+- Ver lo que tienes abierto en Opera o en otro navegador, ni entrar en
+  páginas que piden usuario. Descarga el archivo y dile que lo lea.
+- Leer páginas que se dibujan solo en el navegador, o que no dejan entrar a
+  programas. Te lo dice, y puede abrírtela para que la veas tú.
+- Leer un catálogo escaneado (es una foto): bájalo y dile que lo mire.
+Un dato de una web puede estar viejo o mal: para una compra o un cálculo que
+firmas, compruébalo con el fabricante.
+
+WHATSAPP
+--------
+LIV no entra en tu WhatsApp: ni lo lee ni envía por ti. Hace dos cosas:
+- «Dile a Luis por WhatsApp que la visita es a las cuatro»: abre WhatsApp en
+  la conversación de Luis con el mensaje escrito. Lo repasas y pulsas enviar
+  tú. Luis tiene que estar en tus contactos con su teléfono.
+- «Resúmeme el chat de la obra»: en el teléfono abre ese chat, «Más»,
+  «Exportar chat», «Sin archivos», y guárdalo en tu PC (por correo o por
+  OneDrive). LIV lo lee y te saca acuerdos y pendientes.
 
 EL CORREO
 ---------
@@ -358,22 +418,33 @@ habla con el servidor donde está el buzón, no con ese programa.
 Antes de guardar nada LIV entra de verdad a leer y a enviar: si la clave no
 vale, lo dice y no guarda nada.
 
-EN EL PANEL DE CORREO (la pestaña "Correo", abajo), al abrir un correo:
-- LAS IMÁGENES se ven: las adjuntas y las pegadas en el texto (un plano, una
-  captura). Un clic en una la pone en grande; con las flechas pasas a la
-  siguiente y con Esc cierras. LIV solo enseña las que vienen dentro del
-  propio correo: nunca va a buscar una imagen a internet, así que quien te
-  escribe no se entera de que lo has abierto. Se ven sin guardarse en el
-  disco. Los adornos diminutos del texto no se enseñan, y de un correo se
-  ven hasta 30 imágenes.
+EN EL PANEL DE CORREO (la pestaña "Correo", abajo) lees y escribes sin
+hablar con LIV, y sin gastar créditos:
+- TUS CARPETAS: "Recibidos", "Enviados" y "Borradores". Al final de la lista,
+  "Ver más correos" trae los anteriores (hasta 200).
+- ESCRIBIR. Con "Escribir correo", o "Responder" y "Responder a todos" en uno
+  abierto. En «Para» pon una dirección o empieza un nombre y elige entre tus
+  contactos. "Enviar" lo manda en el momento: el clic es tuyo y no pasa por
+  Claude. "Guardar borrador" lo deja en tu carpeta de borradores. Lo que
+  escribes se queda ahí si miras otro correo, pero se pierde al cerrar LIV.
+  Si prefieres dictarlo, "Que lo escriba LIV".
+- EL CORREO SE VE CON SU FORMATO: negritas, tablas, enlaces y la firma de
+  quien escribe, con su logo. "Ver solo el texto" lo quita. Un enlace que dice
+  un sitio y lleva a otro lo avisa al lado. Los colores que no se leerían y los
+  tipos de letra de cada uno no se respetan.
+- LAS IMÁGENES que vienen dentro del correo se ven solas; un clic en una la
+  pone en grande, con las flechas pasas a la siguiente y con Esc cierras. Se
+  ven sin guardarse en el disco, hasta 30 por correo. Las que están en
+  internet NO se cargan solas, porque pedirlas le dice a quien te escribe que
+  lo has abierto: si quieres verlas, "Ver imágenes".
 - CADA ADJUNTO tiene dos botones. "Guardar" lo deja en
   Documentos\LIV\Adjuntos y "Abrir" lo guarda ahí y lo abre con el programa
   de tu PC (el PDF con tu lector, la hoja con Excel). "Guardar todos" los
   guarda de una vez y "Abrir carpeta" te lleva a donde están.
-- ADJUNTAR. Pulsa "Adjuntar archivos" o arrastra los archivos al panel, y
-  pídele el correo: «mándale esto a Luis». Van en el próximo correo que
-  envíe o deje en borradores, y los ves en la caja que pide tu permiso, donde
-  aún puedes quitar alguno o añadir otro. Caben 10 archivos y 20 MB por
+- ADJUNTAR. Pulsa "Adjuntar archivos" o arrastra los archivos al panel. Van
+  en el próximo correo: el que escribas tú ahí, o el que le pidas a LIV
+  («mándale esto a Luis»), que te los enseña en la caja que pide tu permiso,
+  donde aún puedes quitar alguno o añadir otro. Caben 10 archivos y 20 MB por
   correo. No se copian a ninguna carpeta: se quitan solos cuando el correo
   sale, o al cerrar LIV.
 
@@ -387,7 +458,7 @@ de la agenda no la llevan.
 Lo que hace y lo que no:
 - Leer no cambia nada en tu buzón: no marca los correos como leídos, no los
   mueve y no los borra. LIV no puede borrar correo.
-- ENVIAR ESPERA SIEMPRE TU CLIC. Antes de que salga ves en la pantalla el
+- LO QUE ESCRIBE LIV ESPERA SIEMPRE TU CLIC. Antes de que salga ves el
   correo entero: de quién, a quién, el asunto, el texto y los adjuntos. Si
   dices que no, no sale. Un correo de más de 10.000 letras no lo envía,
   porque no cabría entero a la vista: puede dejártelo como borrador.
@@ -472,32 +543,48 @@ servidores de correo de prueba, pero no abriéndolas en Outlook ni en Gmail.
 
 LAS TAREAS
 ----------
-Una tarea es algo que tienes que hacer. No es una cita (no tiene hora) ni
-un aviso (no salta sola): es tu lista de pendientes, con fecha límite si se
-la pones y el proyecto al que pertenece si lo dices.
+Una tarea es algo que tienes que hacer. Con el texto basta; además puede
+llevar día, hora, recordatorio, prioridad, proyecto, cada cuánto se repite y
+una nota.
 
 Díselo como te salga:
   «apúntame pedir presupuesto de la enfriadora para el viernes»
   «tengo que revisar las mediciones, es de la planta 2»
   «¿qué tengo pendiente?»   «¿qué tareas tengo de la planta 2?»
+  «recuérdame llamar a Luis mañana a las 10, es urgente»
+  «mañana a las 9 dime: hoy vence la oferta de la enfriadora»
+  «cada viernes, enviar el parte de obra»
   «ya mandé el acta»   «la del presupuesto pásala al lunes»
   «borra la tarea de las rejillas»
 No hace falta saberse el número: con unas palabras de la tarea LIV la
 encuentra, y si encajan varias te pregunta cuál.
 
-Se ven en la pestaña «Agenda», en su tarjeta: primero lo vencido y lo que
-tiene fecha. Ahí también se manejan sin hablar: la casilla la marca hecha
-(otro clic lo deshace), la × la borra, y arriba se escribe una nueva. Eso
-no pasa por Claude ni gasta créditos. Las que tienen fecha salen además en
-el calendario, en su día; y las de un proyecto, en su ficha, en la pestaña
-«Proyectos».
+EN LA PESTAÑA «AGENDA» tienen su tarjeta, y ahí se manejan sin hablar y sin
+gastar créditos. Escribe la tarea, elige lo que quieras y pulsa «Añadir
+tarea»:
+- EL DÍA es el que tengas marcado en el calendario: no hay que ponerlo otra
+  vez. Para otro día, púlsalo en el calendario. «quitar» la deja sin día.
+- LA HORA. Con hora, te avisa a esa hora si no eliges otra cosa.
+- RECORDÁRMELA: a su hora, 10 o 30 minutos antes, una hora antes, el día
+  antes, o el día y la hora que tú pongas. LIV lo dice en voz alta y la tarea
+  sigue pendiente. Tiene que estar abierta: si estaba cerrada, te lo dice al
+  abrirla.
+- TEXTO DEL RECORDATORIO: lo que quieres que LIV te diga en ese momento, con
+  tus palabras. Si lo dejas vacío, te dice la tarea.
+- PRIORIDAD: alta, normal o baja. Las altas salen marcadas y arriba.
+- PROYECTO, REPETIR Y NOTA, en «más opciones». Al marcar hecha una que se
+  repite, se apunta sola la siguiente.
+Un clic en una tarea la abre para cambiarla. La casilla la marca hecha (otro
+clic lo deshace) y la × la borra. Primero va lo vencido y lo de hoy, luego lo
+de prioridad alta y luego lo demás por fecha. Las que tienen fecha salen
+también en el calendario, y las de un proyecto, en su ficha.
 
 Cuando le preguntas qué tienes hoy, LIV te dice las citas y también lo
 que vence o ya ha vencido.
 
-Lo que no hace: no avisa sola de una tarea que vence (para eso, «avísame
-el viernes a las 9»), y no las pasa a Outlook ni a otra aplicación de
-tareas. Las hechas se guardan un tiempo (las últimas 80) y luego se van.
+Lo que no hace: no avisa de una tarea que vence si no tiene hora ni
+recordatorio, y no las pasa a Outlook ni a otra aplicación de tareas. Las
+hechas se guardan un tiempo (las últimas 80) y luego se van.
 
 LOS CONTACTOS
 -------------
@@ -640,10 +727,13 @@ El acta la escribe Claude: hace falta su clave. Cuesta unos céntimos, y la
 ficha dice cuánto. Sin clave se queda pasada a texto.
 
 Lo que conviene saber:
-- UNA VIDEOLLAMADA: el micrófono solo te oye a ti. Marca «Videollamada» y,
-  cuando la ventana pregunte qué compartir, elige la pantalla entera y marca
-  «Compartir también el audio del sistema». Está en pruebas: haz una de un
-  minuto antes de fiarte.
+- LA PANTALLA NO SE GRABA NUNCA, solo el sonido.
+- UNA VIDEOLLAMADA: el micrófono solo te oye a ti. Elige «Videollamada» en
+  vez de «En persona». Al grabar, el navegador pregunta qué compartir: elige
+  «Pantalla completa» y marca «Compartir también el audio del sistema». Lo
+  pide así para dejar oír a los demás; la imagen ni se mira ni se guarda.
+  Está en pruebas: haz una de un minuto antes de fiarte. Los pasos salen en
+  el propio panel.
 - Se guarda según se graba: si algo se corta, lo de hasta ahí no se pierde.
   No cierres la ventana mientras graba (te pregunta antes).
 - El texto lo escribe una máquina que oye. Se equivoca con nombres, cifras y
@@ -669,11 +759,33 @@ Los que ya se pueden conectar:
 - Revit (2019 a 2027) y AutoCAD (2022 a 2027): instalas su conector con el
   botón del panel y dejas abierto el modelo o el dibujo.
 - Blender: LIV instala el conector; tú activas «MCP for Blender» dentro.
+- SketchUp (el de escritorio, 2017 o más nuevo; la versión web no admite
+  complementos): cierra SketchUp, pulsa «Instalar conector» y ábrelo.
 - GELA, tu motor de ventilación y ductos: eliges su carpeta. Pide Node.js y
   el archivo «puente-liv.cjs», que va dentro de la carpeta de GELA. Las dos
   cosas, dentro de tu carpeta de usuario.
 El panel lista también los demás de tu flujo de trabajo, y dice de cada uno
-si LIV ya lo hace por su cuenta (OneDrive, Word, Excel) o por qué todavía no.
+si LIV ya lo hace por su cuenta (OneDrive, Word, Excel, WhatsApp, buscar y
+leer en internet) o por qué todavía no.
+
+El SII no está conectado: el conector que hay no es del SII y no está probado
+con LIV. Mientras, entra tú en el SII, descarga tu registro de compras y
+ventas (CSV) o tu F29 (PDF) y pídele que te lo resuma. No hace falta que le
+des tu clave, y no se la des. Lo que salga lo revisa tu contador.
+
+SketchUp, qué puedes pedirle:
+- «Revisa el modelo»: busca geometría suelta, piezas que no son sólidos,
+  escaladas, en espejo, repetidas o sin nombre, y medidas que parecen de
+  otra unidad. Solo te lo dice; no arregla nada por su cuenta.
+- «Pon un radiador de 600 por 800 a tres metros de la entrada»: hace el
+  equipo con piezas sencillas (cajas, cilindros, tubos y perfiles), en
+  milímetros, como un componente con su nombre. Antes ves cuánto mide y
+  pulsas «Hazlo». Si una pieza no queda cerrada o no mide lo pedido, no
+  pone nada. Todo lo que hace se deshace con Ctrl+Z, de una vez.
+- Copiarlo, moverlo, girarlo o borrarlo, y enseñarte cómo queda.
+- «Guarda una copia»: va a Documentos\LIV\SketchUp, sin pisar otra. Tu
+  archivo no lo guarda LIV: lo guardas tú.
+Son modelos para ver y coordinar: no llevan cálculo ni datos de fabricante.
 
 Cómo trabaja en ellos:
 - MIRAR lo hace al momento. CAMBIAR algo (crear, mover, borrar, guardar) te
@@ -754,6 +866,9 @@ contestarte: una captura de pantalla cuando le pides que mire, o un archivo
 cuando le pides que lo lea (su texto) o que lo mire (la imagen, o las
 páginas del PDF tal cual). Cuando pasa, en la pantalla sale marcado con una
 flecha. Si no quieres que algo salga, no se lo pidas con eso delante.
+Un correo que escribes tú en el panel va a tu servidor de correo y a nadie
+más. Si pulsas «Ver imágenes» en uno que te mandan, tu PC las pide al sitio
+donde están, y ese sitio ve que las has pedido.
 Tu agenda está en tu PC. A Claude van las citas que mira para contestarte,
 marcadas con la flecha; por correo sale solo la cita que apruebas enviar.
 Tus tareas, igual: están en tu PC y a Claude van cuando LIV las mira.
@@ -773,12 +888,20 @@ texto de la reunión sí va a Claude, para escribir el acta; y luego, el acta
 (o el trozo que busque) cuando le preguntas por ella, marcado con la flecha.
 En el modo "fluida" eso lo lee el modelo de ElevenLabs.
 Tus programas conectados: LIV habla con cada uno directamente. Con Monday y
-Google, por internet y cifrado, con tu llave; Revit, AutoCAD, Blender y GELA
-no salen de tu PC. A Claude le llega lo que LIV mira en ellos para
+Google, por internet y cifrado, con tu llave; Revit, AutoCAD, Blender,
+SketchUp y GELA no salen de tu PC. A Claude le llega lo que mira en ellos para
 contestarte (marcado con la flecha), nunca la llave. En el modo "fluida" lo
 mira Claude, y a ElevenLabs le llegan su respuesta y el resultado de lo que
 apruebas. Los conectores de Revit, AutoCAD y Blender los hacen otros: LIV los
 abre sin su recogida de datos de uso cuando se puede apagar.
+Una página o un PDF de internet que LIV lee: los pide tu PC al sitio donde
+están, sin decir quién eres ni enviar tus sesiones; ese sitio ve la dirección
+de tu conexión, como al abrirlo tú. El texto va a Claude. Si LIV ya ha leído
+algo escrito por otros (un correo, una web), una dirección que no había
+salido antes te la enseña y espera tu clic: podría llevar dentro algo tuyo.
+Un WhatsApp preparado: el mensaje lo escribe Claude y el número lo pone tu
+PC; los dos llegan a WhatsApp al abrirse. Un chat exportado que le pides leer
+va a Claude, marcado con la flecha: lleva lo que escribieron otras personas.
 El panel del tiempo, si le pones tu ciudad: el nombre que escribes y las
 coordenadas de esa ciudad van a Open-Meteo (open-meteo.com), un servicio
 gratuito para uso no comercial, sin cuenta ni clave. Sin ciudad puesta, ese
@@ -890,7 +1013,7 @@ con el mismo formato que usa la aplicación de escritorio de Claude:
                            "C:\\Proyectos"]}
   }}
 
-y vuelve a abrir LIV. La primera vez instala el cliente de conectores.
+y vuelve a abrir LIV.
 - Muchos conectores se lanzan con "npx" y necesitan tener Node.js instalado.
 - Lo que un conector puede CAMBIAR te pide permiso en pantalla, enseñándote
   exactamente qué va a mandar. Lo que solo lee, no pregunta. Si te fías del
@@ -913,7 +1036,8 @@ la cuenta de correo (correo.json), con su contraseña cifrada por Windows
 para tu usuario: copiada a otro PC no sirve. Y la imagen de tu firma
 (firma.png, firma.jpg o firma.gif, con firma.json). Las llaves de tus
 programas (conexiones.json), cifradas igual, lo que LIV ha hecho en ellos
-(conexiones.jsonl) y el conector de Blender (carpeta programas). También
+(conexiones.jsonl) y lo de Blender y SketchUp (carpeta programas). En
+SketchUp queda además el complemento de LIV; «Desconectar» lo quita. También
 el diario de
 lo hablado (diario.jsonl): lo que le dijiste y lo que contestó, para
 acordarse otro día; borrar ese archivo lo vacía. Y un registro de los

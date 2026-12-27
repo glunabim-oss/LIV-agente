@@ -11,6 +11,7 @@ from __future__ import annotations
 from . import agenda, contactos, correo, programas, proyectos, reuniones, tareas
 from .errores import Fallo
 
+DE_UNA = 25                      # correos que trae la ventana de una vez
 ABIERTO = "[La persona ha abierto en la ventana el correo"
 
 
@@ -31,11 +32,13 @@ def datos(dato: dict) -> dict:
         if dato.get("abre") is not None:
             # Un clic en un correo de la lista: se baja y se ensena. No se marca como leido.
             correo.lee(dato.get("abre"), str(dato.get("carpeta") or ""))
-        elif dato.get("refresca") or correo.visto()["lista"] is None:
-            correo.mira()
+        elif dato.get("sitio") or dato.get("refresca") or correo.visto()["lista"] is None:
+            # Otra carpeta (recibidos, enviados, borradores), mas correos de la misma o los que hayan llegado.
+            correo.mira(str(dato.get("sitio") or ""), cuantos=dato.get("cuantos") or DE_UNA, tope_max=correo.LISTA_VENTANA)
         visto = correo.visto()
         # Con el correo abierto va quien lo escribe y si ya es un contacto: la ventana ofrece guardarlo.
-        return {"cuenta": cuenta, **visto, "remitente": contactos.remitente(visto.get("abierto"))}
+        return {"cuenta": cuenta, **visto, "remitente": contactos.remitente(visto.get("abierto")),
+                "gente": contactos.para_escribir()}
     if cual == "contactos":
         return contactos.panel()
     if cual == "proyectos":

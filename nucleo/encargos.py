@@ -19,7 +19,7 @@ from __future__ import annotations
 import threading
 import time
 
-from . import lugar, nube, registro
+from . import lugar, nube, paginas, registro
 from .errores import Fallo
 
 A_LA_VEZ = 2               # encargos en marcha a la vez
@@ -28,7 +28,7 @@ TOPE = 1.00                # dolares por encargo, si la persona no ha dicho otro
 GUARDA = 12                # encargos de los que se acuerda la sesion
 LARGO = 4000               # letras de un encargo
 PUEDE = ("buscar_archivos", "leer_archivo", "mirar_archivo", "escribir_archivo", "habilidad", "tiempo_que_hace",
-         "avisos_puestos", "correo", "leer_correo", "agenda", "tareas")
+         "avisos_puestos", "correo", "leer_correo", "agenda", "tareas", "leer_pagina")
 ANTES = ("[ENCARGO APARTE. La persona te lo ha encargado y sigue con otra cosa: no puedes "
          "preguntarle ni pedirle permiso, y no puedes abrir programas ni ejecutar órdenes. Hazlo "
          "entero con las herramientas que tienes. Si el resultado es largo (un resumen, una lista, "
@@ -80,7 +80,8 @@ def _obrero(principal):
     from . import agente as cerebro            # aqui, que agente importa las herramientas y estas a este modulo
     de_fuera = (lambda: tuple(h for h in principal.extra() if not h.permiso)) if principal.extra else None
     return cerebro.Agente(cliente=principal._cliente,
-                          catalogo=tuple(h for h in principal.base if h.nombre in PUEDE),
+                          catalogo=tuple(paginas.sin_nadie(h) if h.nombre == "leer_pagina" else h
+                                         for h in principal.base if h.nombre in PUEDE),
                           modelo=principal.fondo, esfuerzo=principal.esfuerzo,
                           internet=principal.internet, extra=de_fuera, pasos=PASOS)
 

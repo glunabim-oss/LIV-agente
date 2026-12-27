@@ -776,12 +776,35 @@ class PiezasDelCorreoTests(Caso):
         self.assertIn("default-src 'self'", cabeceras["Content-Security-Policy"])
         codigo, cabeceras, cuerpo = self.pide("/api/correo_imagen", {"n": 1, "carpeta": self.ENTRADA, "k": 2})
         self.assertEqual((codigo, cabeceras["Content-Type"]), (200, "image/png"), "dice ser un archivo cualquiera y es un PNG")
-        for mala in (3, -1, "x", None):
+        for mala in (5, -1, "x", None):
             codigo, dicho = self.dice("correo_imagen", {"n": 1, "carpeta": self.ENTRADA, "k": mala})
             self.assertEqual((codigo, dicho["codigo"]), (404, "IMAGEN_NADA"), mala)
         self.assertEqual(self.pide("/api/correo_imagen", {"n": 1, "carpeta": self.ENTRADA, "k": 0}, llave=False)[0], 403)
         self.assertEqual(self.pide("/api/correo_imagen", {"n": 1, "carpeta": self.ENTRADA, "k": 0},
                                    origen="http://malo.test")[0], 403)
+
+    def test_what_she_writes_in_the_window_goes_out_and_claude_only_hears_that_it_did(self):
+        self.abre()
+        dato = {"para": "luis@acme.test", "asunto": "Rejillas", "texto": "El precio es secreto."}
+        self.assertEqual(self.pide("/api/correo_envia", dato, llave=False)[0], 403)
+        self.assertEqual(self.pide("/api/correo_envia", dato, origen="http://malo.test")[0], 403)
+        self.assertEqual(self.s.salida.enviados, [])
+        codigo, dicho = self.dice("correo_envia", dato)
+        self.assertEqual((codigo, dicho["dice"]), (200, "Enviado a luis@acme.test. Queda copia en «Enviados»."))
+        self.assertEqual(len(self.s.salida.enviados), 1)
+        notas = str(self.liv.agente().notas)
+        self.assertIn("«Rejillas»", notas)
+        self.assertNotIn("secreto", notas)
+        self.assertEqual(self.red.pedidos if hasattr(self.red, "pedidos") else [], [], "no ha pasado por Claude")
+        codigo, dicho = self.dice("correo_envia", {**dato, "asunto": ""})
+        self.assertEqual((codigo, dicho["codigo"]), (422, "CORREO_ASUNTO"))
+
+    def test_links_and_outside_pictures_go_by_their_number(self):
+        self.abre_el_correo()
+        for ruta, codigo in (("correo_remota", "IMAGEN_NADA"), ("correo_enlace", "ENLACE_NADA")):
+            dicho = self.dice(ruta, {"n": 1, "carpeta": self.ENTRADA, "k": "https://malo.test/x"})
+            self.assertEqual((dicho[0], dicho[1]["codigo"]), (404, codigo))
+        self.assertEqual(self.lanzado, [])
 
     def test_the_window_may_paint_its_own_pictures_and_none_from_outside(self):
         self.abre()

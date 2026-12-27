@@ -7,6 +7,8 @@
 <link rel="stylesheet" href="/cara.css">
 <script defer src="/oido.js"></script>
 <script defer src="/cara.js"></script>
+<script defer src="/tareas.js"></script>
+<script defer src="/carta.js"></script>
 <script defer src="/tablero.js"></script>
 <script defer src="/graba.js"></script>
 <script defer src="/reuniones.js"></script>
@@ -82,7 +84,7 @@
     <footer class="mando">
       <p class="aviso" id="aviso" role="alert" hidden></p>
       <div class="botones">
-        <button class="tecla" id="escribir" type="button" aria-controls="barra" aria-expanded="false">
+        <button class="tecla" id="escribir" type="button" title="Escribirle (también vale ponerte a teclear)" aria-controls="barra" aria-expanded="false">
           <svg class="dib" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.500 10h.01M10 10h.01M13.500 10h.01M17 10h.01M8 14h8"/></svg>Escribir</button>
         <button class="mic" id="mic" type="button" aria-label="Hablar con LIV">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -94,7 +96,7 @@
           <svg class="dib" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>Callar</button>
       </div>
       <form class="barra" id="barra">
-        <input id="dicho" placeholder="Escribe aquí lo que necesites" autocomplete="off" aria-label="Escribe a LIV">
+        <textarea id="dicho" rows="1" placeholder="Escribe aquí…" autocomplete="off" aria-label="Escribe a LIV"></textarea>
         <button class="envia" type="submit" aria-label="Enviar">
           <svg class="dib" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button>
       </form>
@@ -125,9 +127,44 @@
         </section>
         <section class="panel tareas" id="pTareas" aria-label="Tareas">
           <h3>Tareas <i id="nTareas"></i></h3>
-          <form class="busca" id="tareaNueva">
-            <input type="text" id="tareaTexto" maxlength="200" autocomplete="off" placeholder="Añadir una tarea…" aria-label="Tarea nueva">
-            <button type="submit">Añadir</button>
+          <form class="tarea-forma" id="tareaNueva" aria-label="Apuntar o cambiar una tarea">
+            <input type="text" id="tareaTexto" maxlength="200" autocomplete="off" placeholder="Añadir una tarea…" aria-label="Qué hay que hacer">
+            <div class="tarea-datos">
+              <div class="tarea-dia" title="Es el día que tienes elegido en el calendario. Para cambiarlo, pulsa otro día."><span>Día</span>
+                <p><b id="tareaDia" aria-live="polite"></b> <button type="button" id="tareaSinDia"></button></p></div>
+              <label>Hora <input type="time" id="tareaHora"></label>
+              <label class="entera">Recordármela <select id="tareaAviso"></select></label>
+              <div class="tarea-otro entera" id="tareaOtro" hidden>
+                <input type="date" id="tareaAvisoDia" aria-label="Día del recordatorio">
+                <input type="time" id="tareaAvisoHora" aria-label="Hora del recordatorio">
+              </div>
+              <label class="entera">Texto del recordatorio <textarea id="tareaMensaje" rows="1" maxlength="300" autocomplete="off" placeholder="Si lo dejas vacío, digo la tarea"></textarea></label>
+              <div class="tarea-nivel entera" id="tareaNivel" role="group" aria-label="Prioridad">
+                <span>Prioridad</span>
+                <button type="button" data-nivel="alta">Alta</button>
+                <button type="button" data-nivel="">Normal</button>
+                <button type="button" data-nivel="baja">Baja</button>
+              </div>
+              <button type="button" class="tarea-mas entera" id="tareaVerMas" aria-expanded="false" aria-controls="tareaMas">Proyecto, repetir y nota</button>
+              <div class="tarea-datos entera" id="tareaMas" hidden>
+                <label>Proyecto <select id="tareaObra"></select></label>
+                <label>Se repite <select id="tareaRepite">
+                  <option value="">No se repite</option>
+                  <option value="diaria">Cada día</option>
+                  <option value="laborables">De lunes a viernes</option>
+                  <option value="semanal">Cada semana</option>
+                  <option value="mensual">Cada mes</option>
+                  <option value="anual">Cada año</option>
+                </select></label>
+                <label class="entera">Nota <textarea id="tareaNota" rows="2" maxlength="600"></textarea></label>
+              </div>
+            </div>
+            <p class="callado cae" id="tareaDice" role="alert" hidden></p>
+            <div class="hacer">
+              <button type="submit" class="lleno" id="tareaPon">Añadir tarea</button>
+              <button type="button" id="tareaCancela" hidden>Cancelar</button>
+              <button type="button" class="borra" id="tareaBorra" hidden>Borrar</button>
+            </div>
           </form>
           <ul id="tareas"></ul>
         </section>
@@ -327,21 +364,25 @@
     <section class="tema" id="tReuniones" aria-label="Reuniones">
       <div class="cabeza">
         <h2>Reuniones</h2>
-        <span class="nota">Las grabo, las paso a texto y levanto el acta. Dime «graba la reunión» o «¿qué quedamos ayer?».</span>
+        <span class="nota">Grabo el sonido de tu reunión y te escribo el acta. La pantalla no se graba nunca.</span>
+        <div class="frases"><button type="button" id="jComo" hidden>Cómo funciona</button></div>
         <button type="button" class="vuelve" data-escena="ella">Volver con LIV</button>
       </div>
       <div class="cuerpo c-reuniones">
         <section class="panel junta-nueva" aria-label="Grabar una reunión">
           <div id="jGraba">
-            <h3>Grabar</h3>
+            <h3>Grabar una reunión</h3>
+            <div class="junta-tipo" role="radiogroup" aria-label="Cómo es la reunión">
+              <button type="button" role="radio" id="jSala" aria-checked="true"><b>En persona</b><span>Escucho por tu micrófono</span></button>
+              <button type="button" role="radio" id="jLlamada" aria-checked="false"><b>Videollamada</b><span>Tu micrófono y lo que suena en el PC</span></button>
+            </div>
             <div class="junta-datos">
               <input type="text" id="jTitulo" maxlength="80" autocomplete="off" placeholder="De qué es (si no, uso tu agenda)" aria-label="De qué es la reunión">
               <select id="jProyecto" aria-label="De qué proyecto es"></select>
-              <label class="junta-pc" title="El micrófono solo te oye a ti: así se oye también a los demás"><input type="checkbox" id="jPc"> Videollamada: graba también el PC</label>
             </div>
             <div class="hacer">
               <button type="button" class="lleno" id="jEmpieza">Grabar reunión</button>
-              <button type="button" id="jTrae" title="Del móvil, o de una llamada guardada">Traer audio…</button>
+              <button type="button" id="jTrae" title="Una grabación que ya tienes: del móvil, o de una llamada guardada">Traer audio…</button>
             </div>
             <input type="file" id="jArchivo" accept="audio/*,video/*,.m4a,.opus,.amr,.wma,.mkv" hidden>
           </div>
@@ -369,7 +410,15 @@
           <ul id="jLista"></ul>
         </section>
         <article class="panel obra junta" aria-label="Ficha de la reunión">
-          <p class="callado junta-nada" id="jNada">Aquí verás el acta: de qué se habló, qué se acordó y qué quedó pendiente, de quién y para cuándo.</p>
+          <!-- Como funciona, en el sitio del acta mientras no hay ninguna abierta. -->
+          <div class="junta-guia" id="jNada">
+            <h4 id="jGuiaTitulo">Cómo funciona</h4>
+            <ol id="jGuiaPasos"></ol>
+            <div class="junta-guia-pie">
+              <p><b>Qué obtienes</b>Un resumen, los acuerdos, y quién quedó en hacer qué y para cuándo. De ahí pasas los pendientes a tus tareas, guardas el Word o lo mandas por correo.</p>
+              <p><b>Qué se guarda</b>Solo el sonido, en este PC. Avisa a los demás de que grabas: yo no puedo hacerlo por ti.</p>
+            </div>
+          </div>
           <div class="obra-vista" id="jVista" hidden>
             <div class="obra-cabeza" id="jCabeza">
               <div class="obra-quien">
@@ -421,12 +470,18 @@
         <h2>Correo</h2>
         <span class="nota" id="correoDe"></span>
         <div class="frases">
-          <button type="button" id="correoRefresca" title="Volver a mirar la bandeja de entrada. No marca nada como leído.">Actualizar</button>
+          <button type="button" id="correoRefresca" title="Volver a mirar esta carpeta. No marca nada como leído.">Actualizar</button>
         </div>
         <button type="button" class="vuelve" data-escena="ella">Volver con LIV</button>
       </div>
       <div class="cuerpo c-correo">
         <section class="panel bandeja">
+          <button type="button" class="escribe-uno" id="correoEscribe" hidden>Escribir correo</button>
+          <div class="buzones" id="correoSitios" role="group" aria-label="Carpeta" hidden>
+            <button type="button" data-sitio="entrada" aria-pressed="true">Recibidos</button>
+            <button type="button" data-sitio="enviados" aria-pressed="false">Enviados</button>
+            <button type="button" data-sitio="borradores" aria-pressed="false">Borradores</button>
+          </div>
           <h3><span id="correoCarpeta">Bandeja de entrada</span> <i id="correoCuenta"></i></h3>
           <p class="callado" id="correoDice" hidden></p>
           <button type="button" class="mas" id="correoPon" hidden>Poner mi correo</button>
@@ -435,6 +490,23 @@
           <div class="lleva" id="correoLleva" hidden></div>
         </section>
         <article class="panel lectura" id="abierto" aria-live="polite"></article>
+        <!-- Escribir un correo: lo envia tu clic, sin pasar por Claude. -->
+        <form class="panel redacta" id="redacta" aria-label="Escribir un correo" autocomplete="off" hidden>
+          <div class="redacta-cabeza"><h4 id="rTitulo">Correo nuevo</h4><button type="button" class="mas" id="rCierra" title="Lo escrito se queda aquí">Cerrar</button></div>
+          <label class="redacta-fila"><span>Para</span><input type="text" id="rPara" maxlength="4000" spellcheck="false" placeholder="Un contacto o una dirección"><button type="button" class="mas" id="rVerCc">Añadir copia</button></label>
+          <label class="redacta-fila" hidden><span>Copia</span><input type="text" id="rCc" maxlength="4000" spellcheck="false" placeholder="A quién más"></label>
+          <div class="redacta-gente" id="rGente" hidden></div>
+          <label class="redacta-fila"><span>Asunto</span><input type="text" id="rAsunto" maxlength="300"></label>
+          <textarea id="rTexto" maxlength="100000" aria-label="Texto del correo" placeholder="Escribe aquí…"></textarea>
+          <label class="redacta-cita" id="rCitaFila" hidden><input type="checkbox" id="rCita" checked> Poner debajo el correo al que contestas</label>
+          <div class="lleva" id="rLleva"></div>
+          <p class="callado" id="rDice" role="status" hidden></p>
+          <div class="hacer">
+            <button type="submit" class="lleno" id="rEnvia">Enviar</button>
+            <button type="button" id="rBorrador" title="Queda en Borradores, en tu correo">Guardar borrador</button>
+            <button type="button" id="rDescarta">Descartar</button>
+          </div>
+        </form>
       </div>
     </section>
 

@@ -328,14 +328,17 @@ class CatalogoTests(unittest.TestCase):
                           "contactos", "apuntar_contacto", "cambiar_contacto", "borrar_contacto",
                           "proyectos", "apuntar_proyecto", "cambiar_proyecto", "anotar_proyecto", "borrar_proyecto",
                           "reuniones", "grabar_reunion", "reunion_de_archivo", "usar_acta",
-                          "programas", "usar_programa", "moverse"])
+                          "programas", "usar_programa",
+                          "editar_word", "editar_excel", "pdf_de_revision", "archivar_entregable",
+                          "preparar_whatsapp", "leer_chat", "leer_pagina", "moverse"])
         self.assertEqual(herramientas.para_claude(herramientas.CATALOGO),
                          herramientas.para_claude(herramientas.CATALOGO))
 
     def test_only_what_cannot_be_undone_needs_permission(self):
         self.assertEqual([h.nombre for h in herramientas.CATALOGO if h.permiso],
                          ["ejecutar", "borrar_lo_hablado", "rutina", "enviar_correo", "enviar_cita",
-                          "borrar_proyecto"])                                    # se lleva su bitácora, y no vuelve
+                          "borrar_proyecto",                                     # se lleva su bitácora, y no vuelve
+                          "archivar_entregable"])                                # escribe en la carpeta de un proyecto
 
     def test_what_leaves_the_pc_is_marked(self):
         self.assertEqual({h.nombre for h in herramientas.CATALOGO if h.sale},
@@ -349,7 +352,9 @@ class CatalogoTests(unittest.TestCase):
                           "proyectos",                                           # y sus proyectos, con lo que tienen dentro
                           "reuniones",                                           # lo que se dijo en ellas, y su acta
                           "reunion_de_archivo",                                  # su texto va a Claude, para el acta
-                          "usar_programa"})                                      # lo que hay en sus programas
+                          "usar_programa",                                       # lo que hay en sus programas
+                          "editar_word", "editar_excel",                         # dicen lo que había y los totales
+                          "leer_chat"})                                          # lo que escribieron en un chat
 
     def test_every_schema_is_valid_and_closed(self):
         for h in herramientas.CATALOGO:

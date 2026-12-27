@@ -261,10 +261,26 @@ test('Un título que no vale deja la casilla abierta, con lo escrito y el porqu�
 // ───── Grabar ─────
 test('«Grabar reunión» manda el título, el proyecto y si es una videollamada',async()=>{
   const v=await abre();
-  v.ids.jTitulo.value=' Obra planta 2 ';v.ids.jProyecto.value='4';v.ids.jPc.checked=true;
+  v.ids.jTitulo.value=' Obra planta 2 ';v.ids.jProyecto.value='4';v.ids.jLlamada.onclick();
   await v.ids.jEmpieza.onclick();
   assert.deepEqual(v.hecho,[['graba',{titulo:'Obra planta 2',proyecto:4,pc:true}]]);
-  assert.deepEqual([v.ids.jTitulo.value,v.ids.jProyecto.value,v.ids.jPc.checked],['','0',false],'eran de esta, no de la siguiente');
+  assert.deepEqual([v.ids.jTitulo.value,v.ids.jProyecto.value,v.ids.jLlamada.attrs['aria-checked']],['','0','false'],'eran de esta, no de la siguiente');
+});
+
+test('Elegir cómo es la reunión enseña sus pasos, también con un acta a la vista; al elegir una, vuelve su acta',async()=>{
+  const v=await abre();
+  assert.deepEqual([v.ids.jNada.hidden,v.ids.jVista.hidden,v.ids.jComo.hidden],[true,false,false],'hay un acta: los pasos están a un clic');
+  v.ids.jLlamada.onclick();
+  assert.deepEqual([v.ids.jNada.hidden,v.ids.jVista.hidden,v.ids.jLlamada.attrs['aria-checked'],v.ids.jSala.attrs['aria-checked']],[false,true,'true','false']);
+  // Lo que nadie adivina: por qué el navegador pregunta por la pantalla, qué hay que marcar, y que no se graba.
+  assert.match(v.ids.jGuiaPasos.textContent,/Pantalla completa.*Compartir también el audio del sistema.*la imagen no la miro ni la guardo/);
+  v.ids.jSala.onclick();
+  assert.match(v.ids.jGuiaTitulo.textContent,/en persona/);
+  assert.doesNotMatch(v.ids.jGuiaPasos.textContent,/Pantalla/);
+  v.ids.jLista.children[0].onclick();
+  assert.deepEqual([v.ids.jNada.hidden,v.ids.jVista.hidden],[true,false]);
+  v.ids.jComo.onclick();
+  assert.equal(v.ids.jNada.hidden,false);
 });
 
 test('Si no se puede grabar se dice ahí mismo, y se puede volver a probar',async()=>{
@@ -347,11 +363,11 @@ test('La pestaña dice si se graba o se trabaja en alguna, y nada si no pasa nad
 
 test('Sin ninguna reunión se dice cómo empezar; sin respuesta se queda lo que había',async()=>{
   const v=await abre(PANEL({reuniones:[],ficha:null}));
-  assert.match(v.lista()[0],/Graba la primera/);
+  assert.match(v.lista()[0],/graba la primera/);
   assert.deepEqual([v.ids.jNada.hidden,v.ids.jVista.hidden],[false,true]);
   v.pon(Error('caído'));
   await v.R.trae();
-  assert.match(v.lista()[0],/Graba la primera/);
+  assert.match(v.lista()[0],/graba la primera/);
 });
 
 test('La lista se busca por título, proyecto o fecha, sin tildes',async()=>{

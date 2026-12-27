@@ -12,8 +12,8 @@ import zlib
 from pathlib import Path
 from unittest import mock
 
-from nucleo import (contactos, correo, encargos, enlaces, fluida, google, lugar, programas, proyectos, reuniones, rutinas,
-                    tiempo)
+from nucleo import (contactos, correo, encargos, enlaces, fluida, google, lugar, paginas, programas, proyectos, reuniones,
+                    rutinas, tiempo)
 
 
 def _http():
@@ -46,7 +46,7 @@ def casa_de_prueba(caso):
                           ("MCP", raiz / "mcp.json"), ("CONEXIONES", raiz / "conexiones.json"),
                           ("ACTOS", raiz / "conexiones.jsonl"), ("PROGRAMAS", raiz / "programas"),
                           ("CAPTURAS", raiz / "capturas"), ("VENTANA", raiz / "ventana"),
-                          ("TABLERO", raiz / "tablero.json"),
+                          ("TABLERO", raiz / "tablero.json"), ("REVISIONES", raiz / "revisiones.json"),
                           ("PAQUETES", raiz / "paquetes")):
         parche = mock.patch.object(lugar, nombre, valor)
         parche.start()
@@ -64,7 +64,8 @@ def casa_de_prueba(caso):
         caso.addCleanup(parche.stop)
     # Lo ultimo mirado del correo y el ultimo contacto tocado viven en memoria: los de otra prueba no valen aqui.
     for modulo, nombre, valor in ((correo, "_VISTO", {}), (contactos, "_ULTIMO", {"n": None}),
-                                  (proyectos, "_ULTIMO", {"n": None, "vez": 0})):
+                                  (proyectos, "_ULTIMO", {"n": None, "vez": 0}),
+                                  (paginas, "_BAJADO", {}), (paginas, "_SABIDAS", {})):
         parche = mock.patch.object(modulo, nombre, valor)
         parche.start()
         caso.addCleanup(parche.stop)

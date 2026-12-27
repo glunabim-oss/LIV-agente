@@ -110,7 +110,9 @@ class ImagenesTests(Caso):
         # Dice ser un archivo cualquiera y es un PNG: se enseña como lo que es.
         self.assertEqual(correo.imagen(1, ENTRADA, "2"), (png(300, 200), "image/png"))
         self.assertEqual(len(self.buzon.pedido), antes, "no se ha vuelto al servidor de correo")
-        for mala in (3, -1, 99, "x", None):
+        # Los adornos van detrás: se pintan en su sitio del correo y no salen en la lista.
+        self.assertEqual({correo.imagen(1, ENTRADA, k)[1] for k in (3, 4)}, {"image/gif", "image/png"})
+        for mala in (5, -1, 99, "x", None):
             self.falla("IMAGEN_NADA", correo.imagen, 1, ENTRADA, mala)
 
     def test_nothing_that_is_not_in_the_list_can_be_asked_for_as_an_image(self):

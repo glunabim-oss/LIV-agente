@@ -87,6 +87,148 @@ class ApuntarTests(Base):
         self.pon("Una más")                       # al acabar una, cabe otra
 
 
+
+class OpcionesTests(Base):
+    """La hora, el recordatorio, la prioridad, cada cuanto vuelve y la nota."""
+
+    def una(self, n=1):
+        return next(t for t in self.todas() if t["id"] == n)
+
+    def cambia(self, n, **kw):
+        return tareas.cambia(n, ahora=AHORA, **kw)
+
+    def test_with_a_time_it_reminds_at_that_time_unless_told_otherwise(self):
+        dicho = self.pon("Llamar a Luis", "mañana", hora="10")
+        self.assertIn("para mañana a las 10:00", dicho)
+        self.assertIn("recordatorio mañana a las 10:00", dicho)
+        self.assertEqual((self.una()["hora"], self.una()["aviso"]), ("10:00", "2026-12-25T10:00"))
+        self.pon("Llamar a Ana", "mañana", hora="10:00", aviso="no")
+        self.assertEqual(self.una(2)["aviso"], "")
+
+    def test_the_time_alone_is_today_or_tomorrow_if_it_is_gone(self):
+        self.pon("Cerrar la obra", hora="19:30")
+        self.pon("Abrir la obra", hora="08:00")
+        self.assertEqual([t["para"] for t in self.todas()], ["2026-12-24", "2026-12-25"])
+
+    def test_the_ways_of_saying_when_to_remind(self):
+        for dicho, momento in (("09:00", "2026-12-28T09:00"), ("30 minutos antes", "2026-12-28T09:30"), ("1 hora antes", "2026-12-28T09:00"),
+                               ("media hora antes", "2026-12-28T09:30"), ("un día antes", "2026-12-27T10:00"), ("a su hora", "2026-12-28T10:00"),
+                               ("mañana a las 9", "2026-12-25T09:00"), ("2026-12-27 18:15", "2026-12-27T18:15"),
+                               ("2026-12-27T18:15", "2026-12-27T18:15"), ("mañana", "2026-12-25T09:00"), ("no", ""), ("", "")):
+            self.assertEqual(tareas._aviso(dicho, "2026-12-28", "10:00", AHORA), momento, dicho)
+        self.assertEqual(tareas._aviso("un día antes", "2026-12-28", "", AHORA), "2026-12-27T09:00", "sin hora, por la mañana")
+
+    def test_a_reminder_that_cannot_be_is_refused_and_nothing_is_written(self):
+        for dicho, para in (("cuando puedas", "2026-12-28"), ("2026-12-20 09:00", ""), ("30 minutos antes", ""), ("30 minutos antes", "2026-12-28")):
+            self.falla("TAREA_AVISO", self.pon, "Llamar", para, aviso=dicho)
+        self.falla("TAREA_PRIORIDAD", self.pon, "Llamar", prioridad="urgentísima")
+        self.falla("TAREA_REPITE", self.pon, "Llamar", repite="cuando llueva")
+        self.assertEqual(self.todas(), [])
+
+    def test_moving_the_task_moves_its_reminder(self):
+        self.pon("Visita", "2026-12-28", hora="10:00", aviso="30 minutos antes")
+        self.cambia(1, hora="16:00")
+        self.assertEqual(self.una()["aviso"], "2026-12-28T15:30")
+        self.cambia(1, para="2026-12-30")
+        self.assertEqual(self.una()["aviso"], "2026-12-30T15:30")
+        self.cambia(1, para="hoy", hora="18:10")
+        self.assertEqual(self.una()["aviso"], "", "ya habría pasado: no salta de golpe")
+        self.cambia(1, para="")
+        self.assertEqual((self.una()["para"], self.una()["hora"]), ("", ""), "sin día no hay hora")
+
+    def test_each_reminder_is_given_once_and_the_task_stays(self):
+        self.pon("Llamar a Luis", "mañana", hora="10:00", aviso="09:30", prioridad="alta")
+        self.pon("Otra", "mañana")
+        self.assertEqual(tareas.recuerda(dt.datetime(2026, 12, 25, 9, 29)), [])
+        (r,) = tareas.recuerda(dt.datetime(2026, 12, 25, 9, 30, 20))
+        self.assertEqual(r, {"tarea": 1, "texto": "Recordatorio: Llamar a Luis, para hoy a las 10:00. Es de prioridad alta.", "tarde": ""})
+        self.assertEqual(tareas.recuerda(dt.datetime(2026, 12, 25, 9, 31)), [], "una vez")
+        self.assertFalse(self.una()["hecha"])
+
+    def test_the_text_of_the_reminder_is_what_liv_says(self):
+        dice = tareas.pon("Llamar a Luis", "mañana", ahora=AHORA, hora="10", mensaje="Oye, llama a Luis: que traiga los planos")
+        self.assertIn("recordatorio mañana a las 10:00, diciendo «Oye, llama a Luis: que traiga los planos»", dice)
+        self.assertEqual(tareas.vistas(AHORA)["pendientes"][0]["mensaje"], "Oye, llama a Luis: que traiga los planos")
+        r, = tareas.recuerda(dt.datetime(2026, 12, 25, 10, 0))
+        self.assertEqual(r["texto"], "Oye, llama a Luis: que traiga los planos.")
+        with self.assertRaises(Fallo) as sin:
+            tareas.pon("Otra", ahora=AHORA, mensaje="Hola")
+        self.assertEqual(sin.exception.code, "TAREA_AVISO")
+        tareas.pon("Parte de obra", "mañana", ahora=AHORA, hora="11", mensaje="¿Y el parte?")
+        tareas.cambia(2, aviso="no", ahora=AHORA)
+        self.assertEqual([t["mensaje"] for t in tareas._todo()["tareas"]], ["Oye, llama a Luis: que traiga los planos", ""])
+
+    def test_editing_a_repeating_one_after_it_rang_does_not_silence_the_next(self):
+        hoy = dt.date.today().isoformat()
+        tareas._guarda({"siguiente": 2, "tareas": [tareas._sana({
+            "id": 1, "texto": "Parte", "para": hoy, "hora": "00:01", "aviso": hoy + "T00:01", "avisada": True,
+            "mensaje": "¿Y el parte?", "repite": "diaria"})]})
+        visto = tareas.vistas()["pendientes"][0]
+        self.assertEqual((visto["aviso"], visto["mensaje"]), ("", ""))
+        manda = {"n": 1, "texto": "Parte", "para": hoy, "hora": "00:01", "aviso": "", "mensaje": "", "prioridad": "alta",
+                 "repite": "diaria", "proyecto": "", "nota": ""}
+        tareas.desde_ventana(manda)
+        tareas.cambia(1, hecha=True)
+        otra = tareas._todo()["tareas"][-1]
+        self.assertEqual((otra["aviso"][11:], otra["avisada"], otra["mensaje"], otra["prioridad"]), ("00:01", False, "¿Y el parte?", "alta"))
+
+    def test_one_missed_with_the_pc_off_says_when_it_was(self):
+        self.pon("Llamar a Luis", "mañana", hora="10:00")
+        (r,) = tareas.recuerda(dt.datetime(2026, 12, 27, 8, 0))
+        self.assertIn("era para el viernes 25 de diciembre", r["texto"])
+        self.assertIn("viernes 25 de diciembre a las 10:00", r["tarde"])
+
+    def test_a_done_task_does_not_remind(self):
+        self.pon("Llamar a Luis", "mañana", hora="10:00")
+        self.cambia(1, hecha=True)
+        self.assertEqual(tareas.recuerda(dt.datetime(2026, 12, 25, 11, 0)), [])
+
+    def test_a_repeating_one_leaves_the_next_when_done_and_undoing_takes_it_back(self):
+        self.pon("Enviar el parte", "hoy", hora="19:00", repite="cada semana", aviso="18:30", nota="a la constructora")
+        self.cambia(1, hecha=True)
+        otra = self.una(2)
+        self.assertEqual((otra["texto"], otra["para"], otra["hora"], otra["aviso"], otra["repite"], otra["nota"], otra["hecha"]),
+                         ("Enviar el parte", "2026-12-31", "19:00", "2026-12-31T18:30", "semanal", "a la constructora", False))
+        self.cambia(1, hecha=False)
+        self.assertEqual([t["id"] for t in self.todas()], [1])
+
+    def test_the_next_date_of_each_way_of_repeating(self):
+        for repite, para, dia, toca in (("diaria", "2026-12-24", 0, "2026-12-25"), ("laborables", "2026-12-25", 0, "2026-12-28"),
+                                        ("semanal", "2026-12-10", 0, "2026-12-31"), ("mensual", "2026-12-31", 31, "2027-01-31"),
+                                        ("mensual", "2027-01-31", 31, "2027-02-28"), ("mensual", "2027-02-28", 31, "2027-03-31"),
+                                        ("anual", "2026-03-01", 1, "2027-03-01")):
+            self.assertEqual(tareas._siguiente({"repite": repite, "para": para, "dia": dia}, HOY), toca, (repite, para))
+
+    def test_what_matters_most_comes_first(self):
+        self.pon("Con fecha", "2026-12-26")
+        self.pon("Baja", prioridad="baja")
+        self.pon("Alta sin fecha", prioridad="alta")
+        self.pon("Hoy", "hoy")
+        self.assertEqual([t["texto"] for t in tareas.vistas(AHORA)["pendientes"]], ["Hoy", "Alta sin fecha", "Con fecha", "Baja"])
+
+    def test_the_window_sends_them_all_in_one_go_and_changes_them(self):
+        d = (dt.date.today() + dt.timedelta(days=3)).isoformat()
+        visto = tareas.desde_ventana({"pon": "Visita", "para": d, "hora": "10:00", "aviso": f"{d}T09:30", "prioridad": "alta",
+                                      "repite": "semanal", "nota": "llevar planos", "proyecto": "Torre Norte"})
+        (t,) = visto["pendientes"]
+        self.assertEqual((t["hora"], t["aviso"], t["prioridad"], t["cada"], t["nota"], t["proyecto"]),
+                         ("10:00", f"{d}T09:30", "alta", "cada semana", "llevar planos", "Torre Norte"))
+        (t,) = tareas.desde_ventana({"n": 1, "texto": "Visita de obra", "para": d, "hora": "", "aviso": "", "prioridad": "",
+                                     "repite": "", "nota": "", "proyecto": ""})["pendientes"]
+        self.assertEqual((t["texto"], t["hora"], t["aviso"], t["prioridad"], t["cada"], t["nota"], t["proyecto"]),
+                         ("Visita de obra", "", "", "", "", "", ""))
+        self.assertEqual(tareas.desde_ventana({"n": 1, "quita": True})["pendientes"], [])
+
+    def test_liv_can_use_every_option(self):
+        usa = lambda nombre, **args: herramientas.por_nombre()[nombre].hace(args)      # noqa: E731
+        manana = (dt.date.today() + dt.timedelta(days=1)).isoformat()
+        dicho = str(usa("apuntar_tarea", texto="Llamar a Luis", para=manana, hora="10:00", recordar="30 minutos antes", prioridad="alta"))
+        self.assertIn("prioridad alta", dicho)
+        self.assertIn("09:30", dicho)
+        self.assertIn("prioridad baja", str(usa("cambiar_tarea", numero=1, prioridad="baja", recordar="no")))
+        self.assertEqual(self.una()["aviso"], "")
+
+
 class CambiarTests(Base):
     def setUp(self):
         super().setUp()
@@ -202,13 +344,14 @@ class VentanaTests(Base):
         self.pon("Vencida", "2026-12-22")
         self.pon("Sin fecha")
         visto = tareas.vistas(AHORA)
+        nada = {"hora": "", "prioridad": "", "aviso": "", "mensaje": "", "salta": "", "repite": "", "cada": "", "nota": ""}
         self.assertEqual(visto["pendientes"], [
             {"n": 2, "texto": "Vencida", "para": "2026-12-22", "dias": -2, "plazo": "hace 2 días", "proyecto": "",
-             "hecha": False, "dicho": "n.º 2: Vencida · vencida hace 2 días"},
+             "hecha": False, "dicho": "n.º 2: Vencida · vencida hace 2 días", **nada},
             {"n": 1, "texto": "Para hoy", "para": "2026-12-24", "dias": 0, "plazo": "hoy", "proyecto": "Planta 2",
-             "hecha": False, "dicho": "n.º 1: Para hoy · para hoy · proyecto «Planta 2»"},
+             "hecha": False, "dicho": "n.º 1: Para hoy · para hoy · proyecto «Planta 2»", **nada},
             {"n": 3, "texto": "Sin fecha", "para": "", "dias": None, "plazo": "", "proyecto": "", "hecha": False,
-             "dicho": "n.º 3: Sin fecha"}])
+             "dicho": "n.º 3: Sin fecha", **nada}])
         self.assertEqual((visto["total"], visto["vencidas"], visto["hoy"], visto["hechas_hoy"]), (3, 1, 1, 0))
         json.dumps(visto)                         # todo lo que va a la ventana se puede mandar
 
@@ -372,6 +515,15 @@ class RutaTests(CasoServidor):
         self.assertEqual(self.dice("tarea", {"n": 9, "hecha": True})[1]["codigo"], "TAREA_NADA")
         self.assertEqual(self.dice("tarea", {})[1]["codigo"], "TAREA_ORDEN")
         self.assertEqual(self.dice("tablero")[1]["tareas"]["hechas_hoy"], 1)
+
+    def test_the_reminder_reaches_the_window_once_and_liv_knows_it(self):
+        self.abre()
+        ahora = dt.datetime.now()
+        tareas.pon("Llamar a Luis", ahora=ahora - dt.timedelta(minutes=2), aviso=(ahora - dt.timedelta(minutes=1)).strftime("%Y-%m-%d %H:%M"))
+        (aviso,) = json.loads(self.pide("/api/pulso")[2])["avisos"]
+        self.assertEqual((aviso["tarea"], aviso["texto"]), (1, "Recordatorio: Llamar a Luis."))
+        self.assertEqual(json.loads(self.pide("/api/pulso")[2])["avisos"], [])
+        self.assertIn("recordado la tarea n.º 1", str(self.liv.agente().notas))
 
     def test_the_month_the_window_asks_for_comes_with_its_tasks(self):
         self.abre()

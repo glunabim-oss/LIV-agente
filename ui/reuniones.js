@@ -33,7 +33,7 @@ const FRASES = 400;                              // frases de lo dicho que se pi
 
 const v = {vista:null, elegida:null, vez:null, busca:'', dice:'', forma:false, borra:'', reloj:0, pedido:0, pidiendo:0,
            ronda:0, modo:'acta', dicho:null, dicho_de:0, dicho_busca:'', dicho_pide:0, graba:null, sube:null, avisa:'',
-           proyectos:'', mandando:false};
+           proyectos:'', mandando:false, llamada:false, guia:false};
 let manos = null;
 
 /* ---------- pedir y mandar ---------- */
@@ -44,6 +44,7 @@ function toma(d){
   v.vista = d;
   v.vez = d.vez;
   if(!f || !antes || antes.id !== f.id){         // otra reunion a la vista: lo que se hacia con la anterior se deja
+    v.guia = false;
     v.borra = ''; v.forma = false; v.modo = 'acta'; v.dicho = null; v.dicho_busca = '';
     $('jDichoBusca').value = '';
   }else if(antes.estado !== f.estado) v.dicho = null;
@@ -82,9 +83,9 @@ async function manda(cuerpo){
 }
 function elige(n){
   const ya = la() && la().id === n;
-  v.elegida = n; v.dice = '';
+  v.elegida = n; v.dice = ''; v.guia = false;
   pinta_lista();
-  if(!ya) trae();
+  if(ya) pinta_ficha(); else trae();
 }
 // Lo que no se puede deshacer pide dos clics seguidos.
 function dos_clics(llave, hacer){
@@ -101,13 +102,38 @@ function dos_clics(llave, hacer){
 
 /* ---------- grabar, o traer un audio ---------- */
 function dice(texto){ v.avisa = texto || ''; pinta_graba(); }
+// En persona (el microfono) o una videollamada (tambien lo que suena en el PC). Lo que hay que hacer en cada
+// una se explica al lado, paso a paso: el navegador pide elegir una pantalla para dejar oir a los demas, y sin
+// saberlo parece que se graba la imagen.
+const PASOS = {
+  sala:[['Pulsa «Grabar reunión»', 'Deja el PC cerca de quienes hablan. Mientras grabo no escucho órdenes ni hablo.'],
+        ['Al acabar, pulsa «Terminar y levantar el acta»', 'La paso a texto y escribo el acta. Puedes seguir con otra cosa: te aviso.'],
+        ['Lee el acta aquí', 'Y si tienes una grabación del móvil, con «Traer audio…» hago lo mismo.']],
+  llamada:[['Entra en la llamada y pulsa «Grabar reunión»', 'Sirve con Teams, Meet, Zoom o WhatsApp: grabo lo que suena en el PC.'],
+           ['Edge te preguntará qué compartir', 'Elige «Pantalla completa», marca «Compartir también el audio del sistema» y acepta. Edge lo pide para dejarme oír a los demás; la imagen no la miro ni la guardo.'],
+           ['Al acabar, pulsa «Terminar y levantar el acta»', 'La paso a texto y escribo el acta. Te aviso cuando esté.']]};
+function pinta_guia(){
+  const pasos = v.llamada ? PASOS.llamada : PASOS.sala;
+  $('jSala').setAttribute('aria-checked', String(!v.llamada));
+  $('jLlamada').setAttribute('aria-checked', String(!!v.llamada));
+  $('jGuiaTitulo').textContent = v.llamada ? 'Cómo se graba una videollamada' : 'Cómo se graba una reunión en persona';
+  $('jGuiaPasos').replaceChildren(...pasos.map(([que, como]) => {
+    const li = crea('li', ''), datos = crea('div', '');
+    datos.append(crea('b', '', que), crea('span', '', como));
+    li.append(datos);
+    return li;
+  }));
+}
+function tipo(llamada){ v.llamada = llamada; pinta_guia(); }
+// Los pasos, en el sitio del acta: se ven al elegir como es la reunion, y se van al abrir una.
+function ensena(llamada){ v.guia = true; tipo(llamada); pinta_ficha(); }
 async function empieza(){
   dice('');
-  const o = {titulo:String($('jTitulo').value || '').trim(), proyecto:Number($('jProyecto').value) || 0, pc:!!$('jPc').checked};
+  const o = {titulo:String($('jTitulo').value || '').trim(), proyecto:Number($('jProyecto').value) || 0, pc:!!v.llamada};
   $('jEmpieza').disabled = true;
   try{
     const d = await manos.graba(o);
-    $('jTitulo').value = ''; $('jProyecto').value = '0'; $('jPc').checked = false;      // eran de esta, no de la siguiente
+    $('jTitulo').value = ''; $('jProyecto').value = '0'; tipo(false);      // eran de esta, no de la siguiente
     if(d) toma(d);
   }catch(e){ dice(en_llano(e, 'No he podido empezar a grabar.')); }
   $('jEmpieza').disabled = false;
@@ -142,7 +168,8 @@ function pinta_graba(){
     // Unos trozos en espera son normales; muchos, que este PC no contesta. No se pierden.
     $('jVivaDice').textContent = g.cerrando ? 'Guardando lo último…'
       : g.espera > 3 ? 'LIV tarda en guardar; lo grabado espera aquí y se manda solo.'
-      : (g.pc ? 'Grabo el micrófono y el sonido del PC. ' : 'Grabo con el micrófono de este PC. ') + 'Mientras tanto no escucho órdenes ni hablo.';
+      : (g.pc ? 'Grabo tu micrófono y lo que suena en el PC, sin imagen. No cierres el aviso de Edge de «compartiendo pantalla» hasta terminar. '
+              : 'Grabo con el micrófono de este PC. ') + 'Mientras tanto no escucho órdenes ni hablo.';
     $('jTermina').disabled = $('jDescarta').disabled = !!g.cerrando;
     $('jDescarta').textContent = v.borra === 'graba' ? '¿Tirar lo grabado?' : 'Descartar';
     return;
@@ -201,7 +228,7 @@ function pinta_lista(){
     li.onkeydown = e => { if(e.key === 'Enter') elige(r.id); };
     return li;
   }) : [crea('li', 'vacio', !d ? 'Mirando las reuniones…' : palabras.length ? 'Ninguna encaja con «' + v.busca.trim() + '».'
-             : 'Aún no hay ninguna. Graba la primera aquí arriba, o trae el audio de una que ya tuviste.')]));
+             : 'Aún no hay ninguna: graba la primera aquí arriba.')]));
 }
 
 /* ---------- la ficha ---------- */
@@ -258,9 +285,10 @@ async function pinta_dicho(f){
 }
 function pinta_ficha(){
   const f = la(), d = v.vista;
-  $('jNada').hidden = !!f;
-  $('jVista').hidden = !f;
-  if(!f) return;
+  $('jNada').hidden = !!f && !v.guia;
+  $('jVista').hidden = !f || v.guia;
+  $('jComo').hidden = !f || v.guia;
+  if(!f || v.guia) return;
   const trabaja = TRABAJA.includes(f.estado), graba_ = f.estado === 'grabando';
   $('jForma').hidden = !v.forma;
   $('jCabeza').hidden = v.forma;
@@ -344,6 +372,10 @@ function arranca(m){
   if(manos) return;
   manos = m;
   $('jEmpieza').onclick = empieza;
+  $('jSala').onclick = () => ensena(false);
+  $('jLlamada').onclick = () => ensena(true);
+  $('jComo').onclick = () => ensena(v.llamada);
+  pinta_guia();
   $('jTrae').onclick = () => $('jArchivo').click();
   $('jArchivo').onchange = () => { const a = ($('jArchivo').files || [])[0]; sube(a); $('jArchivo').value = ''; };
   $('jTermina').onclick = () => manos.grabaTermina();

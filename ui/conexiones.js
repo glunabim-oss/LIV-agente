@@ -69,6 +69,14 @@ const GUIA = {
     pagina:'Descargar Blender', mira:'La escena abierta, con una vista de cómo queda.',
     pide:'Modelar. En Blender todo cambio es un script: enciéndelo aquí abajo para poder usarlo.',
     nunca:'Generadores y servicios de pago de fuera.', scripts:'Dejar que proponga scripts de Python en Blender'},
+  sketchup:{pasos:{instalar:[
+      'Hace falta SketchUp de escritorio (2017 o más nuevo) y haberlo abierto alguna vez. La versión web no vale.',
+      'Cierra SketchUp y pulsa «Instalar conector»: pongo mi complemento en él.',
+      'Abre SketchUp con un modelo, vuelve aquí y pulsa «Conectar».'],
+      '':['Abre SketchUp con un modelo y pulsa «Conectar».', 'Si no contesta, ciérralo y vuelve a abrirlo. En «Extensiones» › «Administrador de extensiones» tiene que salir LIV, activada.']},
+    pagina:'Descargar SketchUp', mira:'El modelo abierto: medidas, sólidos, escalas y ejes, con una imagen de cómo queda.',
+    pide:'Poner equipos (radiadores, recuperadores, gabinetes…), copiarlos, moverlos, borrarlos y guardar una copia.',
+    nunca:'Código libre dentro de SketchUp, ni guardar encima de tu archivo.'},
   gela:{pasos:{
       carpeta:['Elige la carpeta donde tienes GELA: la que lleva dentro «gela-mc».'],
       nodo:['Descarga Node.js (20 o más nuevo) con el botón de abajo e instálalo.', 'Cierra LIV y vuelve a abrirla.'],

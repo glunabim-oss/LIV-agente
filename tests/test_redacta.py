@@ -117,6 +117,7 @@ class WordTests(unittest.TestCase):
                              "- Si falta más del 10 %, avisar.\n"
                              "- Otra lista, que vuelve a empezar.\n"
                              "- Y sigue.\n"
+                             "[Tabla 1]\n"
                              "Partida | Responsable | Plazo\n"
                              "Rejillas | Hidrotec | 15 de enero\n"
                              "Caudal & presión | 300 Pa <medidos> | \"en obra\"\n"
@@ -175,7 +176,7 @@ class WordTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as carpeta:
             ruta = Path(carpeta) / "raro.docx"
             ruta.write_bytes(redacta.word(raro))
-            self.assertEqual(documentos.lee(ruta), "# <título> & \"comillas\"\nUn nulo, una campana, un ]]> y un </w:t><w:br/> que no es etiqueta.\n<a> | &amp;")
+            self.assertEqual(documentos.lee(ruta), "# <título> & \"comillas\"\nUn nulo, una campana, un ]]> y un </w:t><w:br/> que no es etiqueta.\n[Tabla 1]\n<a> | &amp;")
 
     def test_the_same_text_gives_the_same_file(self):
         self.assertEqual(redacta.word(ACTA), self.datos)

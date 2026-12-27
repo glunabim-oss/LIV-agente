@@ -45,6 +45,14 @@ jobs:
           "$LIMPIO" -E -s -B -m nucleo.prepara
           "$LIMPIO" -E -s -B -c "from nucleo import nube, lugar; m = nube._sdk(); assert str(lugar.PAQUETES) in m.__file__, m.__file__; print('paquete', m.__version__, 'desde la carpeta de LIV')"
           "$LIMPIO" -E -s -B -c "from nucleo import comprobar, lugar; bien, dicho = comprobar.lector(); assert bien, dicho; import pypdf; assert str(lugar.PAQUETES) in pypdf.__file__, pypdf.__file__; print('lector de PDF:', dicho, 'desde la carpeta de LIV')"
+      - name: Instalar con LIV abierta no toca lo que esta en uso, y una instalacion rota se repara
+        shell: bash
+        # Paso en un PC de verdad: en Windows no se borra una libreria cargada, y quedaba a medias.
+        run: |
+          LIMPIO="$RUNNER_TEMP/limpio/bin/python"
+          if [ -f "$RUNNER_TEMP/limpio/Scripts/python.exe" ]; then LIMPIO="$RUNNER_TEMP/limpio/Scripts/python.exe"; fi
+          export LOCALAPPDATA="$RUNNER_TEMP/liv-en-uso"
+          "$LIMPIO" -E -s -B -m tests.paquetes_de_verdad
       - name: La comprobacion no se cae donde no hay nada
         shell: bash
         run: |
@@ -118,6 +126,13 @@ jobs:
           Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match '--app=http://127\.0\.0\.1' } |
             ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
           exit 0
+      - name: Un conector abre y contesta, con el Python y los paquetes que se ha traido LIV
+        shell: cmd
+        run: |
+          call instalar\python.cmd
+          if errorlevel 1 exit /b 1
+          "%LIVPY%" -E -s -B -m tests.conexion_de_verdad
+          if errorlevel 1 exit /b 1
       - name: La segunda vez no descarga nada, y un Python estropeado se repone solo
         shell: cmd
         run: |

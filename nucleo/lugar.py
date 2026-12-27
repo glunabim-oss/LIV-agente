@@ -42,6 +42,7 @@ CONTACTOS = AGENTE / "contactos.json"     # la gente con la que trabaja: su corr
 PROYECTOS = AGENTE / "proyectos.json"     # sus proyectos: cliente, entrega, gente, carpeta y bitacora
 REUNIONES = AGENTE / "reuniones.json"     # sus reuniones: cuando fueron, de que proyecto y su acta
 SALA = AGENTE / "reuniones"               # y la carpeta con su audio y lo que se dijo
+REVISIONES = AGENTE / "revisiones.json"   # las copias de Word y Excel que ha hecho LIV, y su huella
 PERSONALIDAD = AGENTE / "personalidad.txt"
 HABILIDADES = AGENTE / "habilidades"
 MCP = AGENTE / "mcp.json"
