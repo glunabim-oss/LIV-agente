@@ -11,10 +11,11 @@ from unittest import mock
 
 from nucleo import cype_mcp, documentos, edificius_mcp, gela_mcp, llaves, openbim, openbim_mcp, programas, redes
 from nucleo.errores import Fallo
-from tests import obra_ifc
+from tests import obra_ifc, test_openbim
 from tests.apoyo import casa_de_prueba, llama_a
-from tests.test_openbim import Caso, setUpModule, tearDownModule      # noqa: F401 - los modelos de siempre
+from tests.test_openbim import Caso
 
+setUpModule, tearDownModule = test_openbim.setUpModule, test_openbim.tearDownModule      # los modelos de siempre
 HAY = obra_ifc.HAY
 R = lambda v: ("IfcReal", float(v))      # noqa: E731
 RECT = {"ancho_mm": 600, "alto_mm": 400}
