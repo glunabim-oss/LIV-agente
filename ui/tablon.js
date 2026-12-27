@@ -15,7 +15,7 @@ const crea = (tag, clase, texto) => { const e = document.createElement(tag); if(
 const boton = (clase, texto, al) => { const b = crea('button', clase, texto); b.type = 'button'; b.onclick = al; return b; };
 const en_llano = e => String((e && e.message) || 'No se ha podido.').replace(/\s*\[[A-Z][A-Z0-9_]+\]$/, '');
 const RATO = 60000, CAMBIAN = ['status', 'date', 'people', 'numbers', 'text', 'long_text', 'checkbox'];
-const v = {id:'', d:null, lista:[], gente:[], busca:'', celda:'', plegados:new Set(), pide:0, visto:0, dice:'', senala:'', yendo:false, colores:{}};
+const v = {id:'', d:null, lista:[], gente:[], busca:'', celda:'', plegados:new Set(), todas:new Set(), ancho:0, pide:0, visto:0, dice:'', senala:'', yendo:false, colores:{}};
 let manos = null;
 
 /* ---------- pedirlo ---------- */
@@ -130,12 +130,53 @@ function celda(f, c){
   }
   const texto = c.tipo === 'date' && /^\d{4}-\d\d-\d\d/.test(x.t) ? x.t.slice(8, 10) + '/' + x.t.slice(5, 7) + '/' + x.t.slice(0, 4) : c.tipo === 'numbers' ? con_puntos(x.t) : x.t;
   if(!CAMBIAN.includes(c.tipo)){ td.append(crea('span', '', texto)); td.title = x.t; return td; }
-  const b = boton('mt-valor', texto, () => { v.celda = clave; pinta(); });
+  const b = boton('mt-valor', undefined, () => { v.celda = clave; pinta(); });
+  b.append(crea('span', '', texto));
   b.title = x.t || 'Poner ' + c.n;
   b.setAttribute('aria-label', c.n + ': ' + (texto || 'vacío') + '. Cambiar');
   if(c.tipo === 'status' && x.color){ b.style.backgroundColor = x.color; b.className += ' mt-color'; }
   td.append(b);
   return td;
+}
+
+/* ---------- que quepa sin moverse de lado ---------- */
+// De cada tipo: lo menos con que se lee, lo mas que merece, y cuanto importa si hay que elegir.
+const MEDIDA = {status:[84, 170, 6], people:[88, 180, 5], date:[88, 120, 5], file:[118, 300, 4], numbers:[74, 140, 4],
+  long_text:[96, 320, 3], text:[84, 260, 3], checkbox:[54, 90, 2]}, OTRA = [80, 200, 1];
+const lleno = (c, filas) => filas.some(f => { const x = f.celdas[c.id]; return x && (x.t || x.si || (x.archivos || []).length); });
+function pide_ancho(c, filas){                    // lo que ocuparia lo suyo en un renglon, entre su minimo y su maximo
+  const [poco, mucho] = MEDIDA[c.tipo] || OTRA;
+  let n = 0, palabra = 0;                        // `palabra`: lo que no se puede partir (un importe, un nombre)
+  for(const f of filas){
+    const x = f.celdas[c.id];
+    if(!x) continue;
+    if(c.tipo !== 'file' && c.tipo !== 'date' && x.t) palabra = Math.max(palabra, ...(c.tipo === 'numbers' ? con_puntos(x.t) : x.t).split(/\s+/).map(p => p.length));
+    n = Math.max(n, c.tipo === 'file' ? (x.archivos || []).slice(0, 2).join('').length*6.6 + 84 : c.tipo === 'date' ? 82 : ((c.tipo === 'numbers' ? con_puntos(x.t || '') : x.t) || '').length*7.4 + 20);
+  }
+  // El titulo puede ir en dos renglones, pero su palabra mas larga entera.
+  const titulo = Math.max(...c.n.split(/\s+/).map(p => p.length))*7.4 + 18;
+  const menos = Math.min(150, Math.max(poco, titulo, palabra*7.4 + 14));
+  return {menos, mas:Math.max(menos, Math.min(mucho, n, 1e4))};
+}
+/* Reparte `ancho` entre las columnas. Si no caben ni apretadas, se guardan las que menos dicen: primero las que estan
+   vacias, luego por lo que importa su tipo. Las guardadas se ensenan con un boton. */
+function reparte(columnas, filas, ancho, todas){
+  const largo = Math.max(0, ...filas.map(f => f.nombre.length))*7.3 + 34;
+  const nombre = {menos:Math.min(210, Math.max(150, largo)), mas:Math.min(380, Math.max(180, largo))};
+  let van = columnas.map((c, i) => ({c, i, ...pide_ancho(c, filas), vale:(lleno(c, filas) ? 10 : 0) + (MEDIDA[c.tipo] || OTRA)[2]}));
+  const suma = (k, l) => l.reduce((n, x) => n + x[k], nombre[k]);
+  if(!todas){
+    const fuera = [...van].sort((a, b) => a.vale - b.vale || b.i - a.i);
+    while(van.length > 1 && suma('menos', van) > ancho){ const q = fuera.shift(); van = van.filter(x => x !== q); }
+  }
+  const menos = suma('menos', van), mas = suma('mas', van), partes = [nombre, ...van];
+  const cuanto = mas > menos ? Math.max(0, Math.min(1, (ancho - menos)/(mas - menos))) : 1;
+  // Lo que sobra se reparte en proporcion; en enteros, y el pico para el nombre.
+  const estira = Math.max(1, ancho/Math.max(1, mas));
+  const px = partes.map(x => Math.floor((x.menos + (x.mas - x.menos)*cuanto)*(cuanto === 1 ? estira : 1)));
+  const total = px.reduce((a, b) => a + b, 0);
+  if(total < ancho) px[0] += ancho - total;
+  return {columnas:van.map(x => x.c), px, faltan:columnas.length - van.length, cabe:menos <= ancho};
 }
 
 /* ---------- pintarlo ---------- */
@@ -168,18 +209,30 @@ function grupo(g, filas, columnas){
   return cuerpo;
 }
 function pinta(){
-  const d = v.d && v.d.id === v.id ? v.d : null, elige = $('mtElige'), caja = $('mtTabla');
+  const d = v.d && v.d.id === v.id ? v.d : null, elige = $('mtElige'), caja = $('mtTabla'), mas_columnas = $('mtColumnas');
   $('mtDice').textContent = v.dice; $('mtDice').hidden = !v.dice;
   elige.replaceChildren(...v.lista.map(t => { const o = crea('option', '', t.nombre + (t.espacio ? ' · ' + t.espacio : '')); o.value = t.id; o.selected = t.id === v.id; return o; }));
   elige.value = v.id;
   $('mtAlDia').disabled = v.yendo; $('mtAlDia').textContent = v.yendo ? 'Mirando…' : 'Actualizar';
-  if(!d){ caja.replaceChildren(crea('p', 'vacio', v.yendo ? 'Trayendo el tablero de Monday…' : v.lista.length ? 'No he podido traerlo.' : 'Todavía no conozco ningún tablero.')); return; }
+  if(!d){ mas_columnas.hidden = true; caja.replaceChildren(crea('p', 'vacio', v.yendo ? 'Trayendo el tablero de Monday…' : v.lista.length ? 'No he podido traerlo.' : 'Todavía no conozco ningún tablero.')); return; }
+  const ancho = Math.floor(caja.clientWidth || 0), todas = v.todas.has(d.id);
+  const r = ancho ? reparte(d.columnas, d.filas, ancho, todas) : {columnas:d.columnas, px:null, faltan:0, cabe:true};
+  v.ancho = ancho;
+  mas_columnas.hidden = !r.faltan && !(todas && !r.cabe);
+  mas_columnas.textContent = r.faltan ? 'Ver ' + (r.faltan === 1 ? 'una columna' : r.faltan + ' columnas') + ' más' : 'Ajustar a la pantalla';
+  mas_columnas.title = r.faltan ? 'No caben: ' + d.columnas.filter(c => !r.columnas.includes(c)).map(c => c.n).join(', ') : '';
   const tabla = crea('table', 'mt'), cab = crea('thead'), tr = crea('tr'), primera = crea('th', 'mt-nombre', 'Tarea'), x = caja.scrollLeft, y = caja.scrollTop;
-  tr.append(primera, ...d.columnas.map(c => { const th = crea('th', 'mt-' + c.tipo, c.n); th.scope = 'col'; th.title = c.n; return th; }));
+  if(r.px){
+    const ajuste = crea('colgroup');
+    ajuste.append(...r.px.map(n => { const c = crea('col'); c.style.width = n + 'px'; return c; }));
+    tabla.append(ajuste);
+    tabla.style.width = r.px.reduce((a, b) => a + b, 0) + 'px';
+  }
+  tr.append(primera, ...r.columnas.map(c => { const th = crea('th', 'mt-' + c.tipo, c.n); th.scope = 'col'; th.title = c.n; th.replaceChildren(crea('span', '', c.n)); return th; }));
   cab.append(tr); tabla.append(cab);
   const por = new Map(d.grupos.map(g => [g.id, []]));
   for(const f of d.filas){ if(!por.has(f.grupo)) por.set(f.grupo, []); por.get(f.grupo).push(f); }
-  for(const [id, filas] of por) if(filas.length || !d.busca && !d.sigue) tabla.append(grupo(d.grupos.find(g => g.id === id) || {id, n:'', color:''}, filas, d.columnas));
+  for(const [id, filas] of por) if(filas.length || !d.busca && !d.sigue) tabla.append(grupo(d.grupos.find(g => g.id === id) || {id, n:'', color:''}, filas, r.columnas));
   const abajo = [];
   if(!d.filas.length) abajo.push(crea('p', 'vacio', d.busca ? 'Ninguna tarea con «' + d.busca + '».' : 'Este tablero no tiene tareas.'));
   if(d.sigue){ const b = boton('mt-mas', 'Traer más tareas', () => mas(b)); abajo.push(b); }
@@ -195,9 +248,12 @@ function arranca(m){
   manos = m;
   $('mtElige').onchange = () => abre($('mtElige').value);
   $('mtAlDia').onclick = () => trae(true);
+  $('mtColumnas').onclick = () => { if(!v.todas.delete(v.id)) v.todas.add(v.id); $('mtTabla').scrollLeft = 0; pinta(); };
+  // Al cambiar de tamano la ventana se vuelve a repartir; con una celda abierta no, que se perderia lo escrito.
+  if(typeof ResizeObserver === 'function') new ResizeObserver(() => { if(v.d && !v.celda && Math.abs($('mtTabla').clientWidth - v.ancho) > 1) pinta(); }).observe($('mtTabla'));
   $('mtFuera').onclick = () => { const t = v.lista.find(x => x.id === v.id); al_lado(v.d && v.d.id === v.id && v.d.url || t && t.url); };
   $('mtForma').onsubmit = e => { e.preventDefault(); v.busca = $('mtBusca').value.trim(); v.senala = ''; trae(true); };
   $('mtBusca').oninput = () => { if(!$('mtBusca').value && v.busca){ v.busca = ''; trae(true); } };
 }
-return Object.freeze({arranca, tableros, abre, trae, _:{v, pinta}});
+return Object.freeze({arranca, tableros, abre, trae, _:{v, pinta, reparte}});
 })();

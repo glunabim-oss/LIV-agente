@@ -260,3 +260,30 @@ test('Un encargo se hace solo cuando la persona lo pide, y lo que pone la tarea 
   v.boton('mLado','Quitar a LIV de Monday').onclick();
   assert.equal(v.hecho.at(-1)[1].hace,'liv_tablero','quitarla pregunta antes');
 });
+
+// Un tablero de `n` columnas de texto con algo escrito, más las que se digan.
+const ancho=(cols,filas=[{nombre:'Hospital de Talca',celdas:{}}])=>(px,todas)=>{const v=abre();return plano(v.T.reparte(cols,filas,px,todas))};
+const suma=r=>r.px.reduce((a,b)=>a+b,0);
+test('Las columnas llenan justo el ancho que hay, sin tener que moverse de lado',()=>{
+  const r=ancho([{id:'e',n:'Estado',tipo:'status'},{id:'m',n:'Monto',tipo:'numbers'},{id:'f',n:'Entrega',tipo:'date'}]);
+  for(const px of [520,700,1303,1771]){const x=r(px);assert.equal(suma(x),px);assert.equal(x.faltan,0)}
+});
+test('Si no caben se guardan primero las vacías y luego las que menos dicen, y se pueden pedir todas',()=>{
+  const cols=[...Array(12)].map((_,i)=>({id:'t'+i,n:'Texto'+i,tipo:'text'})).concat({id:'e',n:'Estado',tipo:'status'},{id:'p',n:'Pago',tipo:'status'});
+  const r=ancho(cols,[{nombre:'Torre',celdas:{t3:{t:'algo'},e:{t:'En curso'}}}]), x=r(560), que=x.columnas.map(c=>c.id);
+  assert.ok(que.includes('t3')&&que.includes('e'),que.join());
+  assert.equal(x.faltan,cols.length-que.length);assert.equal(suma(x),560);
+  const t=r(560,true);assert.equal(t.columnas.length,14);assert.ok(suma(t)>560);assert.equal(t.cabe,false);
+});
+test('Un importe nunca se parte: su columna mide lo que mide él',()=>{
+  const cols=[...Array(8)].map((_,i)=>({id:'m'+i,n:'Monto',tipo:'numbers'}));
+  const r=ancho(cols,[{nombre:'Torre',celdas:Object.fromEntries(cols.map(c=>[c.id,{t:'112500000'}]))}])(700);
+  assert.ok(r.px.slice(1).every(n=>n>=11*7.4+14-1),r.px.join());
+});
+test('El botón dice cuántas columnas faltan y las enseña',async()=>{
+  const v=await enTablero(v=>{v.ids.mtTabla.clientWidth=420});
+  const b=v.ids.mtColumnas, cabezas=()=>v.ids.mtTabla.todos(k=>k.tag==='thead')[0].children[0].children.length, antes=cabezas();
+  assert.equal(b.hidden,false);assert.match(b.textContent,/^Ver .* más$/);
+  b.onclick();assert.ok(cabezas()>antes);assert.equal(b.textContent,'Ajustar a la pantalla');
+  b.onclick();assert.equal(cabezas(),antes);
+});

@@ -597,12 +597,16 @@ columnas, estados, personas, agentes y automatizaciones. Solo mira, tarda unos
 minutos, no usa Claude y lo guarda en este PC. Lee a fondo hasta 80 tableros
 (25 en un plan gratis), empezando por los que más usas.
 
+Aquí LIV va pequeña, arriba a la derecha, para dejarle el sitio a los datos.
+
 Arriba eliges qué ver: «Resumen», cómo va todo, o «Tableros», un tablero
 entero como en Monday.
 
 En «Tableros»:
 - Están sus grupos, columnas y colores. Elige el tablero arriba y busca una
   tarea por su nombre.
+- Las columnas se ajustan a la pantalla. Si no caben todas, se ven las que más
+  dicen, y «Ver … columnas más» enseña el resto.
 - Pulsa un estado, una fecha, un responsable, un número o un texto para
   cambiarlo: se guarda en Monday en ese momento, igual que allí.
 - «Subir», en una columna de archivos, pone un archivo de tu PC.
