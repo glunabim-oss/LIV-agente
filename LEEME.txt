@@ -17,7 +17,7 @@ PARA EMPEZAR
    Claude si vale antes de guardarla; si la copiaste mal, te lo dice y te deja
    pegar otra. Para cambiarla más adelante: "Ajustes", arriba a la derecha,
    y ahí el botón "clave". En "Ajustes" están también el modelo, "nueva",
-   "correo", "voz" y "cerrar".
+   "correo y firma", "voz y oído" y "cerrar".
 4. Pulsa el micrófono, o Ctrl + Alt + Espacio desde cualquier programa, y habla.
    También puedes escribirle.
    El micrófono ya viene permitido en la ventana de LIV: no hay que aceptar
@@ -89,7 +89,7 @@ CÓMO HABLA. Con la voz de ElevenLabs puesta, LIV habla "natural": como una
 persona tranquila. Duda un instante ("Mm... a ver"), hace pausas y alguna vez
 se ríe bajito. Para eso escribe indicaciones para su voz, que la voz
 interpreta y que no se leen en la pantalla ni se guardan. En la conversación
-fluida va, además, con el modo expresivo de ElevenLabs. En el botón "voz"
+fluida habla igual. En el botón "voz"
 puedes elegir otra manera: "tal cual" (sin indicaciones), "tranquila" o
 "suave" (más sujeta y sin exclamaciones). Se oye al momento con "probar". Si
 el modelo de voz de tu cuenta no interpreta las indicaciones, LIV no las
@@ -97,49 +97,29 @@ escribe: habla relajada, sin dudas ni risas, y ese botón lo dice.
 
 LA CONVERSACIÓN FLUIDA (OPCIONAL, DE PAGO). Es el tercer modo del botón "voz":
 "fluida · se puede interrumpir". En los otros dos, LIV escucha, piensa y
-habla por turnos, y mientras habla no te oye. En este es una conversación de
-verdad: contesta enseguida y, si le hablas encima, se calla y te atiende. No
-lo hace LIV por su cuenta: lo lleva el servicio de agentes de ElevenLabs
-(ElevenLabs Agents), que ya lo tiene resuelto. LIV le pone su carácter, lo
-que sabe de ti y sus manos sobre el PC. Se pone así:
+habla por turnos, y mientras habla no te oye. En este el micrófono sigue
+abierto: si le hablas encima, se calla y te atiende.
+QUIÉN HACE QUÉ. Claude es la mente y las manos: entiende, decide y trabaja,
+con tu clave de Claude, igual que en los otros modos. ElevenLabs solo pone el
+oído (pasa tu voz a texto, en directo) y la voz. Se pone así:
 1. Pon tu clave de ElevenLabs en "voz profesional" (ver arriba). Tiene que
-   tener permiso para ElevenAgents: si la creaste con permisos sueltos, edítala
-   en elevenlabs.io (Developers, API Keys) y dale acceso a todo, o crea otra.
+   tener permiso para Text to Speech y Speech to Text: si la creaste con
+   permisos sueltos, edítala en elevenlabs.io (Developers, API Keys).
 2. Botón "voz", "fluida · se puede interrumpir".
 3. Pulsa el micrófono y habla. Para colgar, púlsalo otra vez.
-La primera vez tarda unos segundos: LIV crea en tu cuenta de ElevenLabs un
-agente llamado LIV con sus herramientas. Luego solo lo toca si algo cambia.
-Lo que cambia respecto a los otros modos:
-- Tu voz y lo que LIV dice pasan por ElevenLabs.
-- Se paga por minuto de conversación abierta (unos 8 céntimos de dólar), más
-  el modelo que piensa. El plan gratis trae 15 minutos al mes para probar.
-  Si te callas dos minutos, cuelga sola, y una conversación dura como mucho
-  media hora: para seguir, pulsa el micrófono otra vez. Si le dices que has
-  terminado («eso es todo», «hasta luego»), cuelga ella. Si la vuelves a
-  llamar antes de un cuarto de hora, sigue el hilo de lo último hablado.
-- Quien piensa es un Claude servido por ElevenLabs y cobrado en su factura,
-  no con tu clave de Claude. En el botón "voz" eliges cuál: el rápido contesta
-  antes; los otros razonan mejor y tardan y cuestan más. Por cada respuesta,
-  Sonnet cuesta unas 20 veces más que el rápido y Opus unas 40: con ellos el
-  modelo puede costar más que la propia línea.
-- Para mirar la pantalla y para buscar en internet, LIV sí usa tu clave de
-  Claude: sin ella, en este modo no puede hacer esas dos cosas.
+Si a la clave le falta el permiso para escucharte, LIV lo dice y te oye con
+el servicio de voz del navegador, por turnos.
+- CALLARLA NO PARA LO QUE HACE. Si la cortas a media frase, o pulsas «Callar»,
+  se calla y sigue trabajando.
+- Si te callas un par de minutos, cuelga sola. Si le dices que has terminado
+  («eso es todo», «hasta luego»), cuelga ella.
 - Lo que no se deshace sigue esperando tu clic, con la orden a la vista.
-Lo que escribes con la conversación abierta entra en ella como si lo dijeras.
-Si tu red no deja pasar la conexión directa (pasa en algunas oficinas), LIV
-espera unos quince segundos la primera vez y sigue sola por otra vía; lo dice
-en la pantalla y ya no vuelve a esperar hasta que la cierres.
-PARA CORTARLA A MEDIA FRASE. Háblale encima. Con auriculares ElevenLabs te
-oye limpio y la corta sola. Con altavoces el micrófono oye también la voz de
-LIV y puede que no te oiga: por eso, en cuanto se nota tu voz, LIV baja la
-suya un momento (pone "te escucho"). Si aun así sigue hablando, cállala a
-mano: tecla Esc, un clic en su cara o la tecla de llamada. No cuelga: se queda
-callada, te escucha, y lo siguiente que diga ya se oye. Esc y el clic en la
-cara la callan también en los otros dos modos.
-Si le baja la voz tres veces seguidas sin que nadie la corte (era ruido), deja
-de hacerlo hasta que cierres LIV. Cómo fue cada conversación (por qué vía,
-cuántas veces la cortaste, cuánto se oía el micrófono) queda en el registro
-de tu PC; COMPROBAR.cmd lo enseña.
+- El agente «LIV» que versiones de antes crearon en tu cuenta de ElevenLabs ya
+  no se usa: puedes borrarlo en su web.
+PARA CORTARLA A MEDIA FRASE. Háblale encima. Con auriculares va mejor: con
+altavoces el micrófono oye también la voz de LIV, y aunque descarta lo que
+reconoce como suyo puede tardar más en darse cuenta de que eres tú. También
+la callan la tecla Esc, un clic en su cara y la tecla de llamada.
 
 Lo que sigue es para el modo "en este PC". Con la ventana ya abierta, LIV
 mira qué PC es este (procesador, memoria y tarjeta gráfica) e instala sola el
@@ -190,9 +170,10 @@ derecha «Ahora»: la orden, paso a paso.
 
 SEGÚN LO QUE LE PIDAS, LA VENTANA CAMBIA. Si le preguntas por tu agenda se
 abre el panel de la agenda; si por el correo, el del correo; y así. Ella se
-queda a un lado, en una columna estrecha: su cara, lo que dice, el micrófono,
-«Escribir» y «Callar». La columna solo se ensancha cuando hay algo que
-aprobar, para que lo leas bien. Abajo hay una pestaña para cada
+queda a un lado, en una columna: se acerca, se aparta y hace gestos según lo
+que esté haciendo. Lo hablado no se ve ahí: «Leer lo que te he contestado» lo
+abre en «Trabajar». La columna se ensancha cuando hay algo que aprobar, para
+que lo leas bien. Abajo hay una pestaña para cada
 panel (su nombre, con una raya encima de la que está abierta), por si
 quieres abrirlo tú, y «LIV» (o Esc) vuelve con ella sola:
 - Agenda: el mes entero, con las citas en su día y las tareas que vencen.
@@ -215,21 +196,29 @@ quieres abrirlo tú, y «LIV» (o Esc) vuelve con ella sola:
 - Contactos: la gente con la que trabajas. La lista, con su buscador; la
   ficha de quien elijas, para cambiar sus datos, con lo último que te ha
   escrito; y quien te ha escrito y aún no está, para guardarlo con un clic.
-- Conexiones: tus programas de trabajo, cómo se conecta cada uno, qué puede
-  hacer LIV en él, y lo que ha hecho.
+- Conexiones: tus programas de trabajo, por tipo y con su logo. En la ficha de
+  cada uno: cómo se conecta, todo lo que LIV puede hacer en él (lo que solo
+  mira, lo que cambia con tu clic y lo que no usa nunca) y lo que ha hecho.
 - Archivos: los últimos que ha abierto, leído o escrito (un clic los abre),
   los encargos que hace aparte, con un botón para pararlos, y lo que más
   le pides abrir.
 - Tu PC: procesador, memoria, gráfica (si es NVIDIA), disco y red; los
   títulos de las ventanas abiertas (se leen y se enseñan aquí: no van a
   Claude, ni a internet, ni se guardan; con «ocultar» deja de mirarlas);
-  las teclas de música y volumen y cuánto entra por el micrófono; con qué
+  las teclas de música y volumen; con qué micrófono te oye y por dónde
+  suena, para elegirlos, probarlos y ajustarlos («Restablecer el sonido» lo
+  deja como venía; la voz gratis del navegador sale siempre por la salida de
+  Windows); con qué
   piensa, oye y habla; y lo gastado este mes en Claude y en ElevenLabs.
-- Conversación: todo lo hablado, entero, con cada cosa que ha hecho, y la
-  barra de escribir siempre debajo.
+- Trabajar: todo lo hablado, entero, con sus títulos, listas y tablas, y la
+  barra de escribir siempre debajo. Es donde trabajar con ella en un programa:
+  eliges a la derecha cuál (Revit, AutoCAD, SketchUp, Monday...) y ya no hace
+  falta decirlo en cada orden. Puedes mandarle imágenes: pégalas con Ctrl+V,
+  arrástralas o usa el botón de la imagen, hasta seis de una vez. Debajo del
+  programa queda lo último que ha hecho en él.
 
-Arriba a la derecha, «Ajustes»: el modelo, conversación nueva, la clave, el
-correo, la voz y cerrar.
+Arriba a la derecha, «Ajustes»: el modelo, conversación nueva, tu correo y tu
+firma, la voz, el micrófono y los altavoces, la clave y cerrar.
 
 El PC solo se mide mientras su panel está a la vista.
 
@@ -426,14 +415,17 @@ vale, lo dice y no guarda nada.
 
 EN EL PANEL DE CORREO (la pestaña "Correo", abajo) lees y escribes sin
 hablar con LIV, y sin gastar créditos:
-- TUS CARPETAS: "Recibidos", "Enviados" y "Borradores". Al final de la lista,
-  "Ver más correos" trae los anteriores (hasta 200).
+- TUS CARPETAS: "Recibidos", "Enviados" y "Borradores". La primera vez que
+  abres el panel LIV trae las tres, para que cambiar sea inmediato. Al final
+  de la lista, "Ver más correos" trae los anteriores (hasta 200).
 - ESCRIBIR. Con "Escribir correo", o "Responder" y "Responder a todos" en uno
   abierto. En «Para» pon una dirección o empieza un nombre y elige entre tus
   contactos. "Enviar" lo manda en el momento: el clic es tuyo y no pasa por
   Claude. "Guardar borrador" lo deja en tu carpeta de borradores. Lo que
   escribes se queda ahí si miras otro correo, pero se pierde al cerrar LIV.
   Si prefieres dictarlo, "Que lo escriba LIV".
+- EL FORMATO: negrita, cursiva, subrayado, tachado, listas, tamaño y color. Lo
+  que pegas de otro sitio entra como texto, sin su formato.
 - EL CORREO SE VE CON SU FORMATO: negritas, tablas, enlaces y la firma de
   quien escribe, con su logo. "Ver solo el texto" lo quita. Un enlace que dice
   un sitio y lleva a otro lo avisa al lado. Los colores que no se leerían y los
@@ -447,14 +439,15 @@ hablar con LIV, y sin gastar créditos:
   Documentos\LIV\Adjuntos y "Abrir" lo guarda ahí y lo abre con el programa
   de tu PC (el PDF con tu lector, la hoja con Excel). "Guardar todos" los
   guarda de una vez y "Abrir carpeta" te lleva a donde están.
-- ADJUNTAR. Pulsa "Adjuntar archivos" o arrastra los archivos al panel. Van
+- ADJUNTAR. Con un correo a medio escribir, pulsa "Adjuntar archivos". O
+  arrastra los archivos al panel, también sin haber empezado ninguno. Van
   en el próximo correo: el que escribas tú ahí, o el que le pidas a LIV
   («mándale esto a Luis»), que te los enseña en la caja que pide tu permiso,
   donde aún puedes quitar alguno o añadir otro. Caben 10 archivos y 20 MB por
   correo. No se copian a ninguna carpeta: se quitan solos cuando el correo
   sale, o al cerrar LIV.
 
-TU FIRMA CON IMAGEN. En "Ajustes", botón "correo", "poner imagen de firma":
+TU FIRMA CON IMAGEN. En "Ajustes", "Correo y firma", "poner imagen de firma":
 elige tu logo o tu firma escaneada (PNG, JPG o GIF). Va al pie de cada correo
 que LIV envía por ti o deja en borradores, y la caja de permiso lo avisa.
 Eliges el tamaño (pequeña, mediana o grande) y la puedes cambiar o quitar ahí
@@ -486,7 +479,6 @@ acaba.
 
 Un encargo aparte o una rutina pueden mirar y leer el correo («cada mañana a
 las 9 dime qué correo nuevo tengo»), pero no enviar nada.
-En el modo "fluida" hace falta también la clave de Claude para leer correo.
 
 Sin probar con una cuenta de verdad: está comprobado contra servidores de
 correo de prueba, no contra Hostinger, Gmail, Yahoo ni iCloud. Si al poner
@@ -872,7 +864,6 @@ Cómo trabaja en ellos:
 - Cada paso queda apuntado en «Lo que he hecho»: cuándo, en qué programa,
   para qué proyecto y cómo acabó.
 - Un encargo aparte o una rutina no pueden usar tus programas.
-- En la conversación «fluida» los usa Claude: hace falta su clave.
 
 ENCARGOS APARTE
 ---------------
@@ -925,9 +916,10 @@ sale de la máquina; en el modo "en línea" pasa por el servicio de voz del
 navegador, que es quien la convierte en texto y quien pone la voz de LIV.
 Con la voz profesional puesta, lo que LIV dice (su texto, no tu voz) viaja a
 ElevenLabs para volver en audio.
-En el modo "fluida", tu voz, lo que LIV dice y lo que hace con sus
-herramientas (lo que pide y el resultado) pasan por ElevenLabs, y por el
-modelo que ElevenLabs usa para pensar.
+En el modo "fluida" van a ElevenLabs tu voz, para volver en texto, y lo que
+LIV dice, para volver en audio. Nada más: lo que mira y lo que hace lo lee
+Claude, como en los otros modos. Las imágenes que le mandas en «Trabajar» van
+a Claude con tu mensaje; no se guardan en el disco.
 A Claude (Anthropic) va el texto de lo que dices y lo que LIV le enseña para
 contestarte: una captura de pantalla cuando le pides que mire, o un archivo
 cuando le pides que lo lea (su texto) o que lo mire (la imagen, o las
@@ -941,28 +933,24 @@ marcadas con la flecha; por correo sale solo la cita que apruebas enviar.
 Tus tareas, igual: están en tu PC y a Claude van cuando LIV las mira.
 Tus contactos, igual: están en tu PC y a Claude van cuando LIV los mira
 (salen marcados con la flecha). Al escribir a alguien por su nombre, la
-dirección la pone tu PC. En el modo "fluida", lo que LIV mira de tus
-contactos lo lee el modelo de ElevenLabs.
+dirección la pone tu PC.
 Tus proyectos, igual: están en tu PC. A Claude va la ficha del que LIV
 mira para contestarte (sale marcada con la flecha): sus tareas, sus citas,
 sus notas, de su gente el nombre, la empresa y la nota (no el correo ni el
 teléfono), y la ruta de su carpeta con el nombre de los últimos archivos
-tocados, no lo que hay dentro. En el modo "fluida" esa ficha la lee el
-modelo de ElevenLabs. Lo que haces con clics en su panel no sale.
+tocados, no lo que hay dentro. Lo que haces con clics en su panel no sale.
 Tus reuniones: el audio y el texto están en tu PC. Con «Este PC» el audio no
 sale nunca; con «ElevenLabs» va entero a ElevenLabs para volver en texto. El
 texto de la reunión sí va a Claude, para escribir el acta; y luego, el acta
 (o el trozo que busque) cuando le preguntas por ella, marcado con la flecha.
-En el modo "fluida" eso lo lee el modelo de ElevenLabs.
 Tus programas conectados: LIV habla con cada uno directamente. Con Monday y
 Google, por internet y cifrado, con tu llave; Revit, AutoCAD, Blender,
 SketchUp y GELA no salen de tu PC. A Claude le llega lo que mira en ellos para
 contestarte (marcado con la flecha), nunca la llave. Con Dalux y BIMcollab,
 igual que con Monday: por internet y cifrado, solo a sus direcciones. Los
 modelos IFC se miden en tu PC; a Claude van los resultados y la imagen de lo
-que te enseña, no el archivo. En el modo "fluida" lo
-mira Claude, y a ElevenLabs le llegan su respuesta y el resultado de lo que
-apruebas. Los conectores de Revit, AutoCAD y Blender los hacen otros: LIV los
+que te enseña, no el archivo. Los conectores de Revit, AutoCAD y Blender los
+hacen otros: LIV los
 abre sin su recogida de datos de uso cuando se puede apagar.
 Una página o un PDF de internet que LIV lee: los pide tu PC al sitio donde
 están, sin decir quién eres ni enviar tus sesiones; ese sitio ve la dirección
@@ -976,27 +964,21 @@ El panel del tiempo, si le pones tu ciudad: el nombre que escribes y las
 coordenadas de esa ciudad van a Open-Meteo (open-meteo.com), un servicio
 gratuito para uso no comercial, sin cuenta ni clave. Sin ciudad puesta, ese
 panel no pide nada a nadie. A Claude el nombre de tu ciudad le llega solo
-cuando le preguntas por el tiempo (sale marcado con la flecha). En el modo
-"fluida" a ElevenLabs le llegan los grados y el pronóstico, no el nombre.
+cuando le preguntas por el tiempo (sale marcado con la flecha).
 El diario de lo hablado se guarda en tu PC. A Claude le llegan, al empezar
 una conversación, los cuatro últimos intercambios; y cuando le preguntas por
 algo de otro día, lo que encuentra al buscarlo (sale marcado con la flecha).
-En el modo "fluida", lo que busca en el diario lo lee el modelo de ElevenLabs.
 Cuando llega un archivo a una carpeta vigilada, LIV lo dice con la voz
-que tengas puesta, y su nombre y su ruta le llegan al modelo (Claude, o el
-de ElevenLabs en el modo "fluida") la próxima vez que le hablas, para que
-«ábrelo» se entienda. El contenido del archivo no sale.
+que tengas puesta, y su nombre y su ruta le llegan a Claude la próxima vez que
+le hablas, para que «ábrelo» se entienda. El contenido del archivo no sale.
 El correo, si pones la cuenta: LIV habla directamente con el servidor de
 tu correo, cifrado, y con nadie más. A Claude le llega lo que le pides que
 mire: la lista (remitente, fecha y asunto) o el texto del correo que lee
 (sale marcado con la flecha). Los adjuntos no salen si no pides leerlos.
-En el modo "fluida" el correo lo lee Claude y a ElevenLabs le llega solo
-su respuesta; lo que LIV redacta para enviar sí pasa por ElevenLabs.
 Las imágenes de un correo se pintan en tu ventana desde tu PC, sin pedir
 nada a internet, y a Claude no van si no le pides que las mire.
 Lo que pones para adjuntar: a Claude le llega solo el nombre de cada archivo
-(para saber qué lleva el correo), no lo que hay dentro; en el modo "fluida"
-ese nombre le llega también al modelo de ElevenLabs. El archivo sale solo
+(para saber qué lleva el correo), no lo que hay dentro. El archivo sale solo
 hacia el servidor de tu correo, dentro del correo que apruebas.
 Tu imagen de firma viaja dentro de cada correo que LIV envía por ti, y a
 nadie más: ni a Claude ni a ElevenLabs.
@@ -1017,9 +999,7 @@ en tu cuenta de ElevenLabs. Si has puesto tu clave de ElevenLabs, debajo de
 lo de Claude se ve lo que llevas gastado allí: los créditos usados y los que
 da tu plan, una barra, los que quedan y cuándo se renuevan, tal como los
 cuenta ElevenLabs (cambia de color cuando queda poco). Con el botón "voz"
-se lee además qué plan tienes. Al colgar una conversación fluida, LIV
-escribe lo que duró, los créditos que costó y de qué son: cuántos de la
-línea y cuántos del modelo.
+se lee además qué plan tienes.
 Si en vez de la cifra pone una raya y "sin dato", a la clave le falta
 permiso para ver el consumo: pasa el ratón por encima y dice cómo dárselo.
 
@@ -1032,23 +1012,15 @@ silencio y la conversación ya era larga, empieza una nueva: recuerda lo
 último que hablasteis y lo que le pediste recordar, pero no el detalle de
 antes. En la pantalla sale "conversación nueva" cuando pasa.
 
-PARA GASTAR MENOS EN VOZ. La conversación fluida va como un taxímetro: cuenta
-el tiempo con la línea abierta, hables tú, hable LIV o esté pensando. Los
-silencios de más de diez segundos se cobran a una vigésima parte, según
-ElevenLabs. La voz profesional de los otros dos modos cobra solo las letras
-que LIV dice: escucharte y esperar no cuestan. Por eso:
+PARA GASTAR MENOS EN VOZ. ElevenLabs cobra dos cosas: las letras que LIV dice
+y, solo en la conversación fluida, el rato que el micrófono está abierto
+(unos 22 céntimos de dólar por hora; en los otros modos escucharte no cuesta).
+Lo que piensa Claude va aparte, con su clave, como siempre. Por eso:
 - LIV distingue una orden de una conversación. Si le mandas hacer algo, lo
-  hace y lo confirma con dos o tres palabras; lo demás lo tienes en la
-  pantalla. Si le preguntas algo o conversas, contesta con normalidad.
-- En la conversación fluida no te llama cuando te quedas callado (hablar
-  rompería el silencio, que es lo barato) y cuelga cuando te despides.
-- En la conversación fluida conviene el cerebro rápido: los otros
-  multiplican lo que cuesta el modelo. Lo difícil ya lo consulta a tu Claude
-  («pensar a fondo»), si tienes puesta su clave.
-- Para órdenes sueltas sale mucho más barato el modo «en línea» con la voz
-  profesional: ahí no corre el reloj, solo se paga lo que dice.
-La línea que LIV escribe al colgar dice también si habló alguna vez sin que
-le dijeras nada, que es gasto que sobra.
+  hace y lo confirma en una frase corta; lo demás lo tienes en la pantalla.
+  Las tablas y las listas las escribe, no las lee en voz alta.
+- La conversación fluida cuelga si te callas un par de minutos, o al
+  despedirte.
 
 SU CARÁCTER
 -----------
@@ -1135,8 +1107,6 @@ otra vez:
 - En un PC donde nunca estuvo, la carpeta es %LOCALAPPDATA%\GELA\LIV.
 - Los documentos nuevos van a Documentos\LIV. Los que ya escribió siguen en
   Documentos\ALPHA: ahí se quedan, o los mueves tú.
-- En tu cuenta de ElevenLabs, el agente «ALPHA» pasa a llamarse «LIV» solo,
-  la próxima vez que abras la conversación fluida. No se crea otro.
 - Sabe que antes se llamaba ALPHA: si la llamas así por costumbre, o ese
   nombre sale en lo que recuerda, entiende que es ella.
 - En pantalla es LIV; al hablar dice «Liv».
