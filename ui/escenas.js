@@ -39,7 +39,7 @@ const TEMAS = ['agenda', 'proyectos', 'reuniones', 'correo', 'contactos', 'conex
 let manos = null, escena = 'ella';
 
 /* ---------- cambiar de escena ---------- */
-function pon(nombre){
+function pon(nombre, callada){                   // `callada`: el correo se va a pedir aparte, con lo que hay que abrir
   if(!ESCENAS.includes(nombre)) return false;
   const cambia = nombre !== escena;
   if(cambia) cierra_visor();
@@ -49,7 +49,7 @@ function pon(nombre){
     b.setAttribute('aria-pressed', String(b.dataset.escena === nombre));
   if(!manos) return true;
   if(nombre === 'agenda'){ trae_mes(); if(cambia) manos.refresca(); }
-  else if(nombre === 'correo'){ if(cambia || !buzon.vista) trae_correo({}); }
+  else if(nombre === 'correo'){ if(!callada && (cambia || !buzon.vista)) trae_correo({}); }
   else if(nombre === 'contactos'){ if(cambia || (!gente.vista && !gente.pidiendo)) trae_contactos(); }
   else if(nombre === 'proyectos'){ if(cambia || (!obras.vista && !obras.pidiendo)) trae_proyectos(); }
   else if(nombre === 'reuniones'){ if(cambia) LivReuniones.trae(); }
@@ -70,11 +70,15 @@ function paso(ev){
   // Una tarea apuntada o marcada mientras se mira un proyecto es de la agenda, pero lo que cambia
   // es la ficha que se ve: la ventana se queda en ella.
   if(ev && ev.tarea && escena === 'proyectos'){ trae_proyectos(); return; }
+  if(ev && ev.ok && (tema === 'ella' || tema === 'charla')){ pon(tema); return; }      // «vuelve al principio»
   if(!TEMAS.includes(tema)) return;
+  if(tema === 'agenda') al_dia(ev.dia);          // el calendario, en el dia de lo que se acaba de tocar
+  const del_correo = tema === 'correo' && ev.correo && typeof ev.correo === 'object' ? ev.correo : null;
   // Si LIV toca un proyecto, se ensena ese: lo que se estuviera escribiendo en el formulario se deja.
   if(tema === 'proyectos'){ obras.nueva = false; obras.forma = false; }
-  if(tema === 'conexiones') LivConexiones.mira(ev.ve);          // y de los programas, el que acaba de usar
-  if(tema !== escena) pon(tema);
+  if(tema === 'conexiones') LivConexiones.mira(ev.programa || ev.ve);          // y de los programas, el que acaba de usar
+  if(del_correo){ if(tema !== escena) pon(tema, true); trae_correo(del_correo); }
+  else if(tema !== escena) pon(tema);
   else if(tema === 'agenda'){ trae_mes(); manos.refresca(); }
   else if(tema === 'proyectos') trae_proyectos();
   else if(tema === 'reuniones') LivReuniones.trae();
@@ -88,6 +92,12 @@ function paso(ev){
 const mes = {anio:0, mes:0, datos:null, tareas:{}, elegido:'', pedido:0};
 const MAS = 3;                                   // citas y tareas que caben en la casilla de un dia
 function este_mes(){ const hoy = new Date(); mes.anio = hoy.getFullYear(); mes.mes = hoy.getMonth() + 1; mes.elegido = iso(hoy); }
+function al_dia(dia){
+  if(!/^\d{4}-\d\d-\d\d$/.test(dia || '')) return;
+  const d = de_iso(dia);
+  if(d.getFullYear() !== mes.anio || d.getMonth() + 1 !== mes.mes){ mes.datos = null; mes.tareas = {}; }
+  mes.anio = d.getFullYear(); mes.mes = d.getMonth() + 1; mes.elegido = dia;
+}
 async function trae_mes(){
   if(!mes.anio) este_mes();
   const pedido = ++mes.pedido;

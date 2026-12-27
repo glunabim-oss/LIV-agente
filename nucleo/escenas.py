@@ -32,6 +32,8 @@ def datos(dato: dict) -> dict:
         if dato.get("abre") is not None:
             # Un clic en un correo de la lista: se baja y se ensena. No se marca como leido.
             correo.lee(dato.get("abre"), str(dato.get("carpeta") or ""))
+            if correo.visto()["lista"] is None:   # lo ha abierto LIV sin que nadie mirase antes el buzon
+                correo.mira(str(dato.get("carpeta") or ""), cuantos=DE_UNA, tope_max=correo.LISTA_VENTANA)
         elif dato.get("sitio") or dato.get("refresca") or correo.visto()["lista"] is None:
             # Otra carpeta (recibidos, enviados, borradores), mas correos de la misma o los que hayan llegado.
             correo.mira(str(dato.get("sitio") or ""), cuantos=dato.get("cuantos") or DE_UNA, tope_max=correo.LISTA_VENTANA)

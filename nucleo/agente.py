@@ -22,7 +22,7 @@ from collections import deque
 
 from . import herramientas as caja
 from . import diario as _diario
-from . import correo, habilidades, lugar, memoria, nube, paginas, personalidad, vozpro
+from . import correo, habilidades, lugar, memoria, nube, paginas, personalidad, vista, vozpro
 from .errores import Fallo
 from .habla import MARCAS, sin_marcas
 
@@ -87,6 +87,11 @@ te falta un dato para actuar, pregúntalo en una frase. Para saber algo actual \
 contestar de memoria. El tiempo que hace te lo da `tiempo_que_hace`, que lee el panel de \
 la persona al momento: búscalo en internet solo si pregunta por otro sitio o si esa \
 herramienta no te lo da.
+
+La ventana de LIV la manejas tú. Cuando apuntas, cambias o miras algo, se pone sola en su \
+panel y en su día. Si te pide ver algo —«muéstramela», «ábreme la agenda», «no la veo», \
+«vuelve al principio»—, enséñaselo con `mostrar`; nunca digas que no puedes cambiar lo que \
+sale en la pantalla.
 
 La herramienta `ejecutar` no hace nada hasta que la persona aprueba la orden en la \
 pantalla: cuando la uses, dile en una frase qué le pides aprobar y espera.
@@ -472,6 +477,7 @@ class Agente:
             emite(caja.con_tema({"t": "permiso", "n": self._numero, "ve": ve, "detalle": detalle[:DETALLE]}, mano))
             return ("NO ESTÁ HECHO. La orden se ha enseñado en la pantalla y espera a que la "
                     "persona la apruebe. Dile en una frase qué le pides aprobar y termina."), False
+        vista.limpia()
         try:
             salida = mano.hace(args)
         except Fallo as exc:
@@ -502,6 +508,7 @@ class Agente:
             emite({"t": "accion", "ve": ve + " · no", "ok": True})
             return {"usd": 0.0, "mes": nube.gasto()["usd"], "segundos": 0.0, "dijo": ""}
         fuera = ""
+        vista.limpia()
         try:
             salida, bien = mano.hace(args), True
             if mano.trae_ajeno(args):

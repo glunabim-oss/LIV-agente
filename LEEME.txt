@@ -245,6 +245,8 @@ QUÉ SABE HACER
 - Abrir programas, carpetas, archivos y páginas web.
 - Subir, bajar y silenciar el volumen; pausar y pasar canción; bloquear el PC.
 - Mirar tu pantalla y decirte qué hay.
+- Ponerte en su ventana lo que quieras ver: «muéstrame esa cita», «ábreme
+  enero», «enséñame el proyecto del hospital», «vuelve al principio».
 - Buscar en internet lo que sea actual: el tiempo, noticias, precios.
 - Leer una página, una ficha técnica o un catálogo en PDF: «¿qué caudal da
   la caja VEX-300 según su ficha?».
@@ -484,6 +486,9 @@ Díselo como se lo dirías a una persona:
   «pasa la del jueves a las 12»   «borra la del dentista»
 Al apuntar te repite el día de la semana y la hora, para que veas que es
 lo que querías, y te avisa si coincide con otra cita.
+
+Al apuntar, cambiar o buscar algo, el calendario se pone solo en ese día.
+Si no lo ves, dile «muéstramelo».
 
 El mes entero se ve en la pestaña «Agenda», que lleva al lado cuántas
 cosas tienes hoy. Diez minutos antes de cada cita con hora, LIV te

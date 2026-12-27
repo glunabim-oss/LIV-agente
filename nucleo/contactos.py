@@ -249,6 +249,14 @@ def quita(numero=None, busca=None) -> str:
     return f"Borrado el contacto n.º {c['id']}: {c['nombre']}."
 
 
+def ensena(cual) -> str:
+    """El que ensena la ventana, por su numero o su nombre. Devuelve como se llama."""
+    dicho = str(cual or "").strip()
+    c = _halla(_todo(), dicho) if dicho.lstrip("#").isdigit() else _halla(_todo(), busca=dicho)
+    _apunta_ultimo(c["id"])
+    return c["nombre"]
+
+
 def mira(busca=None) -> str:
     """Los contactos, para decirlos. Con `busca`, los que llevan eso en el nombre, la empresa, la direccion,
     el telefono o la nota."""

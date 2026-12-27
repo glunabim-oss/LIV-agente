@@ -16,7 +16,7 @@ import re
 import threading
 import time
 
-from . import agenda, lugar
+from . import agenda, lugar, vista
 from .errores import Fallo
 
 CERROJO = threading.Lock()
@@ -366,11 +366,13 @@ def pon(texto, para=None, proyecto=None, ahora: dt.datetime | None = None, **suy
         igual = next((t for t in todo["tareas"] if not t["hecha"] and agenda._plano(t["texto"]) == agenda._plano(dicho)
                       and (not nueva["para"] or (t["para"], t["hora"]) == (nueva["para"], nueva["hora"]))), None)
         if igual is not None:
+            vista.dia(igual["para"])
             return "Esa tarea ya estaba apuntada: " + describe(igual, ahora.date()) + "."
         nueva["id"] = todo["siguiente"]
         todo["tareas"].append(nueva)
         todo["siguiente"] += 1
         _guarda(todo)
+    vista.dia(nueva["para"])
     return "Tarea apuntada, " + describe(nueva, ahora.date()) + "."
 
 
@@ -413,6 +415,7 @@ def cambia(numero=None, busca=None, texto=None, para=None, proyecto=None, hecha=
         vuelve = f" La siguiente, {_plazo(nueva['para'], ahora.date())}." if nueva else ""
         return (f"Hecha, {describe(t, ahora.date())}." + vuelve
                 + (f" Quedan {quedan} pendientes." if quedan != 1 else " Queda 1 pendiente."))
+    vista.dia(t["para"])
     return "Cambiada, " + describe(t, ahora.date()) + "."
 
 

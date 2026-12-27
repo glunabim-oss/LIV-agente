@@ -582,6 +582,13 @@ def _sin_proyecto(linea: str) -> str:
     return re.sub(r" · proyecto «[^»]*»$", "", linea)
 
 
+def ensena(cual) -> str:
+    """El que ensena la ventana, por su numero o su nombre. Devuelve como se llama."""
+    p = _halla(_todo(), cual)
+    _apunta_ultimo(p["id"])
+    return p["nombre"]
+
+
 def dice(cual=None, cerrados=None) -> str:
     """Lo que ve Claude: sin decir cual, la lista; con un nombre o un numero, la ficha de ese."""
     return ficha(cual) if cual not in (None, "") and _palabras(cual) else mira(cerrados)

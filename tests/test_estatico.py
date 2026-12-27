@@ -272,7 +272,7 @@ class CatalogoTests(unittest.TestCase):
                           "reuniones", "grabar_reunion", "reunion_de_archivo", "usar_acta",
                           "programas", "usar_programa",
                           "editar_word", "editar_excel", "pdf_de_revision", "archivar_entregable",
-                          "preparar_whatsapp", "leer_chat", "leer_pagina"])
+                          "preparar_whatsapp", "leer_chat", "leer_pagina", "mostrar"])
         self.assertEqual(herramientas.para_claude(herramientas.CATALOGO),
                          herramientas.para_claude(herramientas.CATALOGO))
 

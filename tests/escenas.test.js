@@ -242,6 +242,31 @@ test('Si LIV toca la agenda con su panel ya a la vista, el mes se vuelve a pedir
   assert.equal(v.E.cual(),'agenda');
 });
 
+test('Lo que LIV apunta en otro mes lleva el calendario a su día, esté el panel abierto o no',async()=>{
+  const cita={'2027-01-04':[{n:1,titulo:'Llegada del mueble',hora:'09:00',fin:'20:00',lugar:'',repite:false}]};
+  const v=abre(p=>({mes:{mes:p.anio+'-'+String(p.mes).padStart(2,'0'),hoy:'2026-12-27',dias:p.mes===1&&p.anio===2027?cita:{}},tareas:{}}));
+  v.E.paso({tema:'agenda',ok:true,ve:'apuntar cita',dia:'2027-01-04'});await v.espera();
+  assert.equal(v.E.cual(),'agenda');
+  assert.deepEqual(v.pedido.at(-1),{cual:'agenda',anio:2027,mes:1});
+  assert.match(v.ids.diaNombre.textContent,/4 de enero/);
+  assert.match(v.ids.delDia.textContent,/Llegada del mueble/);
+  v.E.paso({tema:'agenda',ok:true,ve:'mostrar',dia:'2027-02-10'});await v.espera();
+  assert.match(v.ids.diaNombre.textContent,/10 de febrero/);
+  v.E.paso({tema:'agenda',ok:true,ve:'agenda',dia:'<b>'});await v.espera();
+  assert.match(v.ids.diaNombre.textContent,/10 de febrero/,'lo que no es un día no mueve nada');
+});
+test('«Vuelve al principio» y «la conversación entera» también se pueden pedir',()=>{
+  const v=abre();
+  v.E.paso({tema:'charla',ok:true,ve:'mostrar charla'});assert.equal(v.E.cual(),'charla');
+  v.E.paso({tema:'ella',ok:true,ve:'mostrar ella'});assert.equal(v.E.cual(),'ella');
+});
+test('Al enseñar un correo se pide ese, y una sola vez',async()=>{
+  const v=abre(()=>null);
+  v.E.paso({tema:'correo',ok:true,ve:'mostrar correo · 12',correo:{abre:12,carpeta:''}});await v.espera();
+  assert.equal(v.E.cual(),'correo');
+  assert.deepEqual(v.pedido,[{cual:'correo',abre:12,carpeta:''}]);
+});
+
 // ───── El correo ─────
 const CORREO=(n,quien,asunto,mas={})=>({n,quien,direccion:'x@prueba.test',asunto,cuando:'hoy 10:00',momento:0,leido:true,adjuntos:0,...mas});
 const LISTA=(correos,mas={})=>({carpeta:'Bandeja de entrada',total:correos.length,sin_leer:correos.filter(c=>!c.leido).length,

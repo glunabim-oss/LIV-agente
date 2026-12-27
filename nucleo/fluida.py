@@ -37,7 +37,7 @@ import time
 import urllib.parse
 
 from . import agente as cerebro
-from . import habilidades, herramientas as caja, lugar, memoria, nube, paginas, personalidad, registro, tiempo, vozpro
+from . import habilidades, herramientas as caja, lugar, memoria, nube, paginas, personalidad, registro, tiempo, vista, vozpro
 from .errores import Fallo
 from .habla import MARCAS, sin_marcas
 
@@ -75,6 +75,11 @@ Si lo que pide se resuelve haciendo algo, hazlo con tus herramientas en vez de e
 cómo se haría, y luego dilo en pocas palabras. Nunca digas que has hecho algo si la \
 herramienta falló o no la usaste; di qué pasó. Si te falta un dato para actuar, \
 pregúntalo en una frase.
+
+La ventana de LIV la manejas tú. Cuando apuntas, cambias o miras algo, se pone sola en su \
+panel y en su día. Si te pide ver algo —«muéstramela», «ábreme la agenda», «no la veo», \
+«vuelve al principio»—, enséñaselo con `mostrar`; nunca digas que no puedes cambiar lo que \
+sale en la pantalla. Lo que se ve en esa ventana ya lo sabes: `ver_pantalla` es para lo demás.
 
 La herramienta `ejecutar` no hace nada hasta que la persona aprueba la orden en la \
 pantalla: cuando la uses, dile en una frase qué le pides aprobar y espera.
@@ -637,6 +642,7 @@ def pase(agente, via: str = "") -> dict:
 # ───── Hacer lo que el agente pide ────────────────────────────────────────
 
 def _hace(mano, args: dict, ve: str) -> dict:
+    vista.limpia()
     try:
         salida = mano.hace(args)
     except Fallo as exc:

@@ -1023,6 +1023,13 @@ def dice(cual=None, busca=None) -> str:
     return cabeza + "\nTodavía no tiene acta. Se pide en la pestaña Reuniones."
 
 
+def ensena(cual) -> str:
+    """La que ensena la ventana, por su numero o por unas palabras. Devuelve su titulo."""
+    r = _halla(_todo(), cual)
+    _toca(r["id"])
+    return r["titulo"]
+
+
 def _halladas(todo: dict, busca: str, cual) -> str:
     palabras = [w for w in re.findall(r"[a-z0-9]+", agenda._plano(busca)) if len(w) > 2]
     if not palabras:
