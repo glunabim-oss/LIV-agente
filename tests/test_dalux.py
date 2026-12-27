@@ -425,6 +425,10 @@ class ArchivosTests(Caso):
             self.assertEqual(Path(ruta).read_bytes(), b"ISO-10303-2" if cual == "i1" else b"otro modelo")
         self.assertEqual(list((self.raiz / "Documentos").rglob("*.parte")), [])
 
+    def test_the_half_done_file_of_another_download_can_vanish_while_it_is_looked_at(self):
+        with mock.patch.object(Path, "glob", lambda carpeta, _p: [carpeta / "bajando-de-otra.parte"]):
+            self.assertTrue(Path(dalux_mcp.bajar("77", "i1")["guardado_en"]).is_file())
+
     def test_a_long_name_keeps_its_extension(self):
         self.dalux.rutas["/6.1" + P + "/file_areas/a1/files"][0]["data"]["fileName"] = "Modelo de climatización " * 7 + "Rev C03.ifc"
         self.assertTrue(dalux_mcp.bajar("77", "i1")["guardado_en"].endswith(".ifc"))

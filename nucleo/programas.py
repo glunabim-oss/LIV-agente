@@ -143,8 +143,25 @@ def _ojo_autocad(h, d) -> list[str]:
     return sale
 
 
+def _ojo_red(h, d) -> list[str]:
+    """Una red son muchas coordenadas: arriba, en una linea, que se va a dibujar."""
+    from . import redes
+    tramos = [t for t in d.get("tramos") or [] if isinstance(t, dict)]
+    if h not in ("crear_red", "preparar_ifc") or not tramos:
+        return []
+    try:
+        medidas = list(dict.fromkeys(filter(None, map(redes.seccion, tramos))))
+    except (TypeError, ValueError):
+        medidas = []                              # ya lo dira al hacerlo
+    equipos = len(d.get("equipos") or [])
+    return [f"{len(tramos)} {'tramo' if len(tramos) == 1 else 'tramos'}" + (f" y {equipos} {'equipo' if equipos == 1 else 'equipos'}" if equipos else "")
+            + (f", con secciones de {', '.join(medidas[:6])}" + ("…" if len(medidas) > 6 else "") if medidas else "") + "."]
+
+
 def _ojo_openbim(h, d) -> list[str]:
     """Que incidencia es cada numero: «la 3 a Closed» no dice nada a quien tiene que aprobarlo."""
+    if h == "crear_red":
+        return _ojo_red(h, d)
     if h != "responder_bcf":
         return []
     from . import bcf, openbim_mcp
@@ -313,19 +330,28 @@ PROGRAMAS: tuple[Programa, ...] = (
                 "OpenBIM. Para contestar: `responder_bcf` en OpenBIM, con los estados que dé `opciones`, y la persona importa "
                 "el archivo en BIMcollab. No des nada por cerrado: propón, y que lo revise ella. Los choques de Zoom no se "
                 "pueden lanzar desde fuera: se buscan con OpenBIM sobre los IFC."),
-    Programa("cype", 17, "CYPE", _ING, 4, "cálculo de instalaciones", "luego",
-             nota="Todavía no hay conector. Mientras, exporta el IFC desde CYPE y LIV lo revisa con OpenBIM."),
-    Programa("edificius", 18, "Edificius", _ING, 4, "arquitectura BIM", "luego",
-             nota="Todavía no hay conector. Mientras, exporta el IFC desde Edificius y LIV lo revisa con OpenBIM."),
+    Programa(
+        "cype", 17, "CYPE", _ING, 4, "leer lo que calcula CYPE y contrastarlo con GELA", "propio",
+        pagina="https://info.cype.com/es/tema/cype-menu-vinculacion-a-bimserver-center/", revisada="sus archivos IFC y su carpeta de proyectos (GELA, conector propio)",
+        lee=_j("estado proyectos proyecto resultados contrastar"), prueba=("estado", {}),
+        consejo="CYPE no se puede manejar desde fuera: ni abrir una obra ni lanzar su cálculo. No digas que lo haces. Lee lo que exporta: con `proyectos` si la "
+                "persona ha elegido su carpeta, o la ruta de un IFC cualquiera. Un listado en Word, PDF o texto se lee con tus herramientas de archivos, y sus tramos "
+                "se pasan a `contrastar`. Antes de contrastar pide la rugosidad. Que coincida con GELA no lo da por bueno: lo revisa la persona."),
+    Programa(
+        "edificius", 18, "Edificius", _ING, 4, "llevar y traer redes de ductos por IFC", "propio",
+        pagina="https://www.accasoftware.com/", revisada="IFC 2x3 (GELA, conector propio)",
+        lee=_j("estado revisar_exportacion datos_red comprobar_vuelta"), prueba=("estado", {}), avisa=_ojo_red,
+        consejo="El modelado nativo en Edificius está bloqueado: no hay API de ACCA. No digas que creas ductos en Edificius; preparas un IFC de referencia y la persona "
+                "lo mete. Las secciones salen de GELA o de la persona, no las inventes. Antes de entregarlo, busca choques con la estructura en OpenBIM."),
     Programa(
         "openbim", 19, "OpenBIM", _ING, 3, "revisar modelos IFC, buscar choques y leer o preparar incidencias BCF", "propio",
         pagina="https://ifcopenshell.org/", revisada="IfcOpenShell 0.9.0 e IfcTester 0.9.0 (LGPL), con conector de GELA",
         lee=_j("estado ver_modelo buscar_elementos ver_elemento cubicar comparar_modelos buscar_choques seguir_choques "
-               "ver_choques ver revisar_reglas leer_bcf cruzar_bcf imagen_bcf"), prueba=("estado", {}), avisa=_ojo_openbim,
+               "ver_choques ver revisar_reglas leer_bcf cruzar_bcf imagen_bcf revisar_red datos_red"), prueba=("estado", {}), avisa=_ojo_openbim,
         consejo="Trabaja con archivos IFC, BCF e IDS, exportados de Revit, CYPE, Edificius, Dalux, BIMcollab o Zoom: busca "
                 "antes su ruta con tus herramientas de archivos. Empieza por `ver_modelo`. En los choques acota siempre las "
                 "clases y cuenta también lo que no se ha podido mirar. Nunca cambia un modelo: propone, y el ajuste se hace "
-                "en su programa. Las medidas salen del modelo: si falta un dato, dilo y no lo estimes."),
+                "en su programa. Una red nueva se dibuja aparte con `crear_red`, con secciones de GELA o de la persona, y se le buscan choques antes de darla. Las medidas salen del modelo: si falta un dato, dilo y no lo estimes."),
 )
 POR_ID = {p.id: p for p in PROGRAMAS}
 CONECTA = tuple(p for p in PROGRAMAS if p.clase in ("remoto", "local", "propio"))
@@ -452,12 +478,17 @@ def _openbim_listo() -> bool:
     return lugar.lee(_openbim() / "liv.json", None) == {"paquetes": list(OPENBIM)}
 
 
-def _instala_openbim() -> None:
-    enlaces.ACTIVOS.cierra("openbim")
+# Los que leen IFC: comparten el mismo motor, instalado una vez.
+CON_IFC = ("openbim", "cype", "edificius")
+
+
+def _instala_openbim(p: Programa | None = None) -> None:
+    for cual in CON_IFC:                          # con uno abierto, Windows no deja cambiar sus archivos
+        enlaces.ACTIVOS.cierra(cual)
     paquetes.asegura("mcp")
     paquetes.cambia(_openbim(), ["--no-deps", *OPENBIM], "ifcopenshell")
     lugar.guarda(_openbim() / "liv.json", {"paquetes": list(OPENBIM)})
-    _prueba(POR_ID["openbim"])
+    _prueba(p or POR_ID["openbim"])
 
 
 def nodo() -> str:
@@ -522,7 +553,7 @@ def falta(p: Programa) -> str:
         return "cliente" if not bimcollab.hay_cliente() else "" if bimcollab.dado() else "permiso"
     if p.id == "dalux":
         return "" if llaves.hay(p.id, "token") and dalux_mcp.es_dalux(llaves.lee(p.id).get("base")) else "token"
-    if p.id == "openbim":
+    if p.id in CON_IFC:
         return "" if _openbim_listo() else "instalar"
     if p.id in ("revit", "autocad"):
         return "" if _exe(p.id).is_file() else "conector"
@@ -583,8 +614,8 @@ def _receta(p: Programa) -> dict:
                 "env": {"LIV_SKETCHUP_BUZON": str(_buzon_su())}}
     if p.id in ("dalux", "bimcollab"):
         return _propio(p.id + "_mcp")
-    if p.id == "openbim":
-        return _propio("openbim_mcp", _openbim())
+    if p.id in CON_IFC:
+        return _propio(p.id + "_mcp", _openbim())
     carpeta, _que = _gela()
     return {"command": sys.executable,
             "args": ["-E", "-s", "-B", "-c", paquetes.PONER + "; sys.path.insert(0, sys.argv.pop(1)); "
@@ -600,7 +631,8 @@ FALTA = {"token": "falta la llave de tu cuenta", "cliente": "faltan los datos de
          "luego": "todavía no hay conexión"}
 SU_FALTA = {("dalux", "token"): "faltan la dirección y la llave de tu empresa",
             ("bimcollab", "cliente"): "faltan los datos que te da BIMcollab", ("bimcollab", "permiso"): "falta que le des permiso en BIMcollab",
-            ("openbim", "instalar"): "falta instalarlo"}
+            ("openbim", "instalar"): "falta instalarlo", ("cype", "instalar"): "falta instalar el motor que lee modelos",
+            ("edificius", "instalar"): "falta instalar el motor que lee modelos"}
 
 
 def _dice_falta(p: Programa, que: str) -> str:
@@ -629,10 +661,10 @@ def _claro(p: Programa, fallo: Fallo) -> Fallo:
         return Fallo(_suyo(fallo), fallo.code, 502)
     if fallo.code == "ENLACE_LLAVE":
         return Fallo(f"{p.nombre} no acepta la llave guardada. Ponla otra vez en «Conexiones».", fallo.code, 401)
-    if p.id == "openbim" and fallo.code == "ENLACE_CAIDO":
+    if p.id in CON_IFC and fallo.code == "ENLACE_CAIDO":
         return Fallo("El motor de modelos se ha caído con ese archivo: seguramente trae una pieza mal hecha. Prueba a exportarlo "
                      "otra vez. Con los demás modelos puedo seguir.", fallo.code, 502)
-    if p.id == "openbim" and fallo.code == "ENLACE_LENTO":
+    if p.id in CON_IFC and fallo.code == "ENLACE_LENTO":
         return Fallo(f"{fallo} Acota lo que hay que mirar: una planta, un sistema o una clase.", fallo.code, 504)
     return fallo
 
@@ -1117,7 +1149,7 @@ def _fila(p: Programa) -> dict:
     dato, que = llaves.lee(p.id), falta(p)
     curso, quien = _curso(p)
     if _HACE.get(p.id):
-        estado, dicho = "yendo", {"conectando": "Conectando…", "instalando": "Instalando. Tarda un minuto…" if p.id != "openbim" else
+        estado, dicho = "yendo", {"conectando": "Conectando…", "instalando": "Instalando. Tarda un minuto…" if p.id not in CON_IFC else
                                  "Instalando: son unos 80 MB. Puede tardar unos minutos…"}[_HACE[p.id]]
     elif curso.get("estado") == "esperando" and que == "permiso":
         estado, dicho = "yendo", f"Acepta el permiso en la página de {quien} que se ha abierto en tu navegador."
@@ -1141,6 +1173,11 @@ def _fila(p: Programa) -> dict:
         if fila["carpeta"] and que != "carpeta" and _a_medias(Path(fila["carpeta"])):
             fila["aviso"] = ("Parte de GELA está solo en la nube, sin bajar a este PC. En el Explorador, botón derecho en "
                              "su carpeta y «Mantener siempre en este dispositivo».")
+    if p.id == "cype":
+        fila["carpeta"] = str(dato.get("carpeta") or "")
+        if not fila["carpeta"] and estado == "puesta":
+            fila["aviso"] = ("Ya puedo leer cualquier IFC que exportes. Para que vea también tus obras: en CYPE Menu pulsa el nombre de tu cuenta, «Ajustes», y en "
+                             "«Directorio de ficheros almacenados en caché local» pon una carpeta dentro de Documentos. Después elígela aquí.")
     if p.id in ("dalux", "bimcollab"):            # donde entra, que no es un secreto
         fila["carpeta"] = re.sub(r"^https://", "", str(dato.get("base" if p.id == "dalux" else "espacio") or ""))
     if p.id == "blender" and dato.get("complemento") is False:
@@ -1193,8 +1230,12 @@ def desde_ventana(dato: dict) -> dict:
         enlaces.ACTIVOS.cierra(p.id)
         bimcollab.pon_cliente(dato.get("espacio"), dato.get("cliente"), dato.get("secreto"))
         conecta(p)
-    elif hace == "instala" and p.id == "openbim":
-        _aparte(p, "instalando", _instala_openbim)
+    elif hace == "instala" and p.id in CON_IFC:
+        if any(_HACE.get(cual) == "instalando" for cual in CON_IFC):
+            raise Fallo("Ya lo estoy instalando: vale para OpenBIM, CYPE y Edificius a la vez.", "PROGRAMA_EN_ELLO", 409)
+        _aparte(p, "instalando", lambda: _instala_openbim(p))
+    elif hace == "carpeta" and p.id == "cype":
+        llaves.guarda(p.id, carpeta=str(proyectos._resuelve(dato.get("carpeta"))))
     elif hace == "cliente" and p.id in google.PERMISOS:
         google.pon_cliente(dato.get("cliente"), dato.get("secreto"))
         conecta(p)

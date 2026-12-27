@@ -6,8 +6,8 @@ con otro nombre si ya hay uno, y LIV pide permiso antes.
 
     estado · ver_modelo · buscar_elementos · ver_elemento · cubicar · comparar_modelos
     buscar_choques · seguir_choques · ver_choques · ver
-    revisar_reglas · leer_bcf · cruzar_bcf · imagen_bcf
-    preparar_reglas · preparar_bcf · responder_bcf · guardar_lista     (estas escriben)
+    revisar_reglas · leer_bcf · cruzar_bcf · imagen_bcf · revisar_red · datos_red
+    preparar_reglas · preparar_bcf · responder_bcf · guardar_lista · crear_red     (estas escriben)
 
 Tambien vale para otros asistentes: es un servidor MCP normal, por stdio.
 """
@@ -22,7 +22,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from . import archivos, bcf, choques, dibujo3d, documentos, lugar, medida, openbim, pc, redacta
+from . import VERSION, archivos, bcf, choques, dibujo3d, documentos, lugar, medida, openbim, pc, redacta, redes
 from .errores import Fallo
 
 ESPERA = 85                       # segundos que se espera un trabajo largo antes de decir «sigue»
@@ -61,6 +61,23 @@ def _hasta_donde_cabe(filas: list, base: dict, desde: int = 1, cuantas: int = 40
     sale = sale[:medida.caben(sale, base, max(1, int(cuantas or 40)))]
     quedan = len(filas) - (desde - 1) - len(sale)
     return {**base, **({"quedan": quedan, "sigue_en": f"desde: {desde + len(sale)}"} if quedan > 0 else {}), "lista": sale}
+
+
+# ───── Redes de ductos y tuberías ─────────────────────────────────────────
+
+def datos_red(archivo, cuales=None, campos=None, desde: int = 1, cuantos: int = 40) -> dict:
+    filas, base = redes.datos(openbim.abre(archivo), cuales, campos)
+    return _hasta_donde_cabe(filas, base, desde, cuantos)
+
+
+def crear_red(nombre: str, tramos, equipos=None, sistema="", uso="", plantas=None, referencia="", proyecto="", esquema="IFC4", radio_ancho=1.0,
+              carpeta: str = "OpenBIM") -> dict:
+    """La red, dibujada, guardada y vuelta a leer: lo que se cuenta es lo que hay en el archivo."""
+    dato, dicho = redes.crea(tramos, equipos, sistema=sistema, uso=uso, plantas=plantas, referencia=openbim.abre(referencia) if referencia else None,
+                             proyecto=proyecto, esquema=str(esquema or "IFC4").upper(), radio_ancho=radio_ancho, version=VERSION)
+    donde = archivos.nuevo(carpeta, nombre, ".ifc", dato)
+    leida = redes.revisa(openbim.abre(donde))
+    return {"guardado_en": donde, **dicho, "revisada": {k: leida[k] for k in ("continua", "uniones", "redes_separadas", "bocas_que_no_coinciden") if k in leida}}
 
 
 # ───── Modelos ──────────────────────────────────────────────────
@@ -593,14 +610,18 @@ def responder_bcf(archivo, cambios, autor: str = "") -> dict:
             "que_falta": "El archivo original no se ha tocado. Para que llegue a los demás hay que importarlo en su programa."}
 
 
-def guardar_lista(busqueda, nombre: str = "") -> dict:
-    """La lista entera de choques, en un Excel."""
-    hecho = choques.recuerda(busqueda)
-
+def excel(filas: list[list]) -> bytes:
+    """Unas filas, en un Excel. La primera es la cabecera."""
     def celda(v) -> str:
         texto = " ".join(str("" if v is None else v).replace("|", "/").split())
         texto = "'" + texto if texto.startswith("=") else texto        # un nombre de otro no es una formula
         return '"' + texto.replace('"', '""') + '"' if '"' in texto else texto
+    return redacta.excel("\n".join("\t".join(celda(v) for v in f) for f in filas))[0]
+
+
+def guardar_lista(busqueda, nombre: str = "") -> dict:
+    """La lista entera de choques, en un Excel."""
+    hecho = choques.recuerda(busqueda)
     cabeza = ["N", "Planta", "Elemento A", "Clase A", "GUID A", "Elemento B", "Clase B", "GUID B", "Se meten (mm)", "Volumen (dm3)", "Separación (mm)",
               "X (m)", "Y (m)", "Z (m)"]
     filas = [[c["n"], c["planta"], c["a"].get("nombre"), c["a"]["clase"], c["a"]["guid"], c["b"].get("nombre"), c["b"]["clase"], c["b"]["guid"],
@@ -608,12 +629,25 @@ def guardar_lista(busqueda, nombre: str = "") -> dict:
               c.get("volumen_dm3"), c.get("separacion_mm"), *c["punto_m"]] for c in hecho["choques"] + hecho["cerca"]]
     if not filas:
         raise Fallo("Esa búsqueda no encontró ningún choque: no hay nada que listar.", "OPENBIM_NADA", 404)
-    crudo, _ = redacta.excel("\n".join("\t".join(celda(v) for v in f) for f in [cabeza, *filas]))
+    crudo = excel([cabeza, *filas])
     return {"guardado_en": _guarda(nombre or f"Choques {hecho['a']['nombre']} - {hecho['b']['nombre']} {time.strftime('%Y-%m-%d')}", ".xlsx", crudo),
             "filas": len(filas)}
 
 
 # ───── El servidor ──────────────────────────────────────────────────
+
+DATOS_RED = (
+    "Cada tramo de ducto o tubería de un modelo IFC con su sección, largo, caudal, velocidad y pérdida, pasados a mm, m, m³/h, m/s y Pa. Dice qué "
+    "propiedad del archivo ha usado para cada dato (`campos_usados`) y cuáles otras podrían ser; si no es la buena, dila en `campos`: {caudal_m3h: "
+    "«Grupo.Nombre»}, y con su unidad si el archivo no la trae: «Grupo.Nombre [m3/h]». Lo que falta, falta: no lo estimes.")
+CREAR_RED = (
+    "`tramos`: [{id, desde: [x, y, z], hasta: [x, y, z] (en metros, en el sentido del aire), ancho_mm y alto_mm o diametro_mm, caudal_m3h, "
+    "velocidad_m_s, perdida_pa, material, planta}]. Los extremos que coinciden se unen, y ahí se ponen solos los codos, reducciones y derivaciones: un "
+    "tramo con un ramal se parte en dos en ese punto. `equipos`: [{id, tipo (" + ", ".join(redes.EQUIPOS) + "), en: [x, y, z] (su centro; en difusor y "
+    "rejilla, la boca), hacia: [dx, dy, dz] (por donde sale el aire), medidas_mm: [largo, ancho, alto], caudal_m3h, modelo}]. `uso`: " + ", ".join(redes.USOS) +
+    ". `plantas`: [{nombre, cota_m}], o `referencia`: un IFC del que copiarlas. `radio_ancho`: el radio de los codos entre su ancho. No inventes medidas ni "
+    "caudales: pídelos o calcúlalos antes con GELA.")
+
 
 def servidor():
     from mcp.server.mcpserver import Image, MCPServer
@@ -747,6 +781,23 @@ def servidor():
         "pedido."))
     def _responder(archivo: str, cambios: list[dict[str, Any]], autor: str = "") -> str:
         return dice(responder_bcf, archivo, cambios, autor)
+
+    @su.tool(name="revisar_red", annotations=mira, description=(
+        "Si una red de ductos o tuberías de un modelo IFC está entera: elementos sin bocas, sueltos o con un extremo abierto, bocas unidas que no "
+        "coinciden (más de `tolerancia_mm`), saltos de sección sin pieza, en cuántos trozos está y qué unidades declara el archivo. " + filtro))
+    def _revisar_red(archivo: str, cuales: dict[str, Any] | None = None, tolerancia_mm: float = 5) -> str:
+        return dice(lambda: redes.revisa(openbim.abre(archivo), cuales, tolerancia_mm))
+
+    @su.tool(name="datos_red", annotations=mira, description=DATOS_RED + " " + filtro)
+    def _datos_red(archivo: str, cuales: dict[str, Any] | None = None, campos: dict[str, str] | None = None, desde: int = 1, cuantos: int = 40) -> str:
+        return dice(datos_red, archivo, cuales, campos, desde, cuantos)
+
+    @su.tool(name="crear_red", annotations=escribe, description=(
+        "Dibuja una red nueva de ductos o tuberías en un IFC aparte. " + CREAR_RED + " `esquema`: IFC4 o IFC2X3."))
+    def _crear_red(nombre: str, tramos: list[dict[str, Any]], equipos: list[dict[str, Any]] | None = None, sistema: str = "", uso: str = "",
+                   plantas: list[dict[str, Any]] | None = None, referencia: str = "", proyecto: str = "", esquema: str = "IFC4",
+                   radio_ancho: float = 1.0) -> str:
+        return dice(crear_red, nombre, tramos, equipos, sistema, uso, plantas, referencia, proyecto, esquema, radio_ancho)
 
     @su.tool(name="guardar_lista", annotations=escribe, description="Guarda en un Excel la lista completa de choques. `busqueda`: su número.")
     def _guardar(busqueda: int, nombre: str = "") -> str:

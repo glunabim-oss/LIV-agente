@@ -15,9 +15,9 @@ from nucleo import conectores, enlaces, llaves, programas
 from nucleo.errores import Fallo
 
 
-def pide(herramienta, **datos):
+def pide(herramienta, programa="OpenBIM", **datos):
     """Por la misma puerta que usa el agente. Lo que devuelve un programa llega con un aviso delante."""
-    dicho = programas.usa({"programa": "OpenBIM", "herramienta": herramienta, "datos": datos})
+    dicho = programas.usa({"programa": programa, "herramienta": herramienta, "datos": datos})
     if isinstance(dicho, list):
         return dicho
     return json.loads(dicho.split("\n", 1)[1])
@@ -55,6 +55,18 @@ def main() -> None:
         reglas = pide("revisar_reglas", archivo=str(clima), reglas=[{"clase": "IfcDuctSegment", "propiedad": "GELA.Material"}])
         print("reglas:", json.dumps(reglas, ensure_ascii=False)[:260])
         Path(hecho["guardado_en"]).unlink()
+        # CYPE y Edificius usan el mismo motor: con OpenBIM puesto, se conectan sin instalar nada mas.
+        for cual in ("cype", "edificius"):
+            assert programas.falta(programas.POR_ID[cual]) == "", cual
+            programas._prueba(programas.POR_ID[cual])
+        red = pide("preparar_ifc", programa="Edificius", nombre="Red de prueba", tramos=[
+            {"id": "P1", "desde": [0, 0, 3], "hasta": [6, 0, 3], "ancho_mm": 600, "alto_mm": 400, "caudal_m3h": 4200},
+            {"id": "P2", "desde": [6, 0, 3], "hasta": [6, 5, 3], "ancho_mm": 600, "alto_mm": 400, "caudal_m3h": 4200}])
+        print("red:", red["guardado_en"], red["revisada"])
+        assert pide("comprobar_vuelta", programa="Edificius", enviado=red["guardado_en"], devuelto=red["guardado_en"])["perdidos"] == []
+        tramos = pide("resultados", programa="CYPE", archivo=red["guardado_en"])
+        assert [t["caudal_m3h"] for t in tramos["lista"]] == [4200, 4200], tramos
+        Path(red["guardado_en"]).unlink()
     finally:
         enlaces.ACTIVOS.cierra_todo()
         shutil.rmtree(obra, ignore_errors=True)
@@ -72,5 +84,5 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-    print("BIEN: OpenBIM se instala, mide, dibuja y prepara un BCF.")
+    print("BIEN: OpenBIM se instala, mide, dibuja y prepara un BCF; CYPE y Edificius abren con el mismo motor.")
     sys.exit(0)

@@ -96,8 +96,22 @@ const GUIA = {
       'Exporta a IFC desde Revit, CYPE o Edificius, en una carpeta de tu usuario.',
       'Y pídemelo: «busca los choques entre los ductos y la estructura del Hospital», «qué ha cambiado entre estas dos entregas».'],
       '':['Pulsa «Conectar».']},
-    mira:'Modelos IFC: qué llevan, cubicaciones, cambios entre entregas y choques medidos, con imagen. Reglas IDS. Incidencias BCF, y cuáles siguen chocando.',
-    pide:'Guardar un BCF, su respuesta, unas reglas o la lista en Excel, en Documentos\\LIV\\OpenBIM.', nunca:'Cambiar un modelo.'},
+    mira:'Modelos IFC: qué llevan, cubicaciones, cambios entre entregas y choques medidos, con imagen. Si una red de ductos está entera. Reglas IDS. Incidencias BCF, y cuáles siguen chocando.',
+    pide:'Guardar un BCF, su respuesta, unas reglas, la lista en Excel o una red de ductos nueva, en Documentos\\LIV\\OpenBIM.', nunca:'Cambiar un modelo.'},
+  cype:{instala:'Instalar', pasos:{instalar:[
+      'Pulsa «Instalar»: bajo el motor que lee los modelos de CYPE (unos 80 MB; es el mismo de OpenBIM y vale para los dos).',
+      'Exporta desde CYPE y pídemelo: «contrasta los ductos de este IFC con GELA», «qué cargas trae cada recinto».'],
+      '':['Pulsa «Conectar».']},
+    mira:'Los modelos y documentos que exporta CYPE, los datos de cada tramo y recinto, y la comparación con tu motor de GELA.',
+    pide:'Guardar la comparación en un Excel, en Documentos\\LIV\\CYPE.',
+    nunca:'Abrir una obra, cambiarla o lanzar su cálculo: CYPE no deja hacerlo desde fuera.'},
+  edificius:{instala:'Instalar', pasos:{instalar:[
+      'Pulsa «Instalar»: bajo el motor que lee modelos (unos 80 MB; es el mismo de OpenBIM y vale para los dos).',
+      'Y pídemelo: «prepara esta red de ductos para Edificius», «mira si el IFC que he sacado de Edificius está entero».'],
+      '':['Pulsa «Conectar».']},
+    mira:'Si la red que exporta Edificius está entera, los datos de cada tramo y qué se pierde a la ida y a la vuelta.',
+    pide:'Dibujar una red en un IFC de referencia, en Documentos\\LIV\\Edificius.',
+    nunca:'Tocar un proyecto EDF ni crear ductos nativos: ACCA no publica cómo hacerlo desde otro programa.'},
   gela:{pasos:{
       carpeta:['Elige la carpeta donde tienes GELA: la que lleva dentro «gela-mc».'],
       nodo:['Descarga Node.js (20 o más nuevo) con el botón de abajo e instálalo.', 'Cierra LIV y vuelve a abrirla.'],
@@ -248,7 +262,7 @@ function botones(p, g, cliente, otra){
   if(p.complemento === false && p.falta !== 'instalar') pon('lleno', 'Poner el complemento', () => manda({hace:'instala'}));
   if(p.estado === 'puesta'){
     pon('', 'Comprobar', () => manda({hace:'conecta'}));
-    if(p.id === 'gela') pon('', 'Cambiar carpeta…', abre_carpetas);
+    if(p.id === 'gela' || (p.id === 'cype' && !v.eligiendo)) pon('', p.id === 'cype' && !p.carpeta ? 'Elegir carpeta…' : 'Cambiar carpeta…', abre_carpetas);
     pon(v.borra ? 'cx-seguro' : '', v.borra ? 'Pulsa otra vez' : 'Desconectar', () => dos_clics(() => manda({hace:'desconecta'})));
     return salen;
   }
@@ -295,7 +309,7 @@ async function pinta_vista(p){
   $('xVista').hidden = !(la() && la().nombre === w.programa);
 }
 
-/* ---------- elegir la carpeta de GELA ---------- */
+/* ---------- elegir la carpeta de GELA o la de CYPE ---------- */
 async function mira_carpetas(ruta){
   const pedido = ++v.carpetasPedido;
   try{

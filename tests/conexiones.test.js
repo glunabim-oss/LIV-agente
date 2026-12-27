@@ -38,7 +38,9 @@ const PANEL=(cambia={},mas={})=>({programas:[
   P('bimcollab','BIMcollab','falta',{falta:'cliente'}),
   P('openbim','OpenBIM','falta',{falta:'instalar',pagina:''}),
   {id:'word',n:11,nombre:'Word',bloque:'',para:'informes',clase:'liv',estado:'liv',dice:'Escribe .docx.'},
-  {id:'cype',n:17,nombre:'CYPE',bloque:'',para:'cálculo',clase:'luego',estado:'luego',dice:'Sin conector.'},
+  P('cype','CYPE','falta',{falta:'instalar',carpeta:''}),
+  P('edificius','Edificius','falta',{falta:'instalar'}),
+  {id:'sii',n:12,nombre:'SII',bloque:'',para:'facturas',clase:'luego',estado:'luego',dice:'Sin conector.'},
 ].map(p=>({...p,...(cambia[p.id]||{})})),puestas:0,se_conectan:10,otros:[],vista:null,actos:[],...mas});
 
 async function abre(panel=PANEL(),{contesta,...otras}={}){
@@ -75,7 +77,7 @@ test('Los programas salen agrupados: lo conectado, lo que se puede conectar, lo 
   assert.deepEqual(v.ids.xLista.children.filter(e=>e.tag==='h5').map(e=>e.textContent),['Conectados','Para conectar','Ya lo hace LIV','Más adelante']);
   assert.equal(v.ids.xCuenta.textContent,'1 de 10');
   assert.equal(v.ids.xNombre.textContent,'Gmail','se abre por el primero que queda por conectar');
-  v.elige('CYPE');
+  v.elige('SII');
   assert.equal(v.ids.xComo.textContent,'Sin conector.');
   assert.deepEqual(v.botones(),[],'de lo que no se puede conectar no se ofrece nada');
   assert.equal(v.ids.xPuede.hidden,true);
@@ -297,5 +299,23 @@ test('Sin respuesta del PC se queda lo que había',async()=>{
   const v=await abre();
   v.pon(Error('sin red'));
   await v.C.trae();
-  assert.equal(v.filas().length,11);
+  assert.equal(v.filas().length,13);
+});
+
+test('CYPE conectado deja elegir su carpeta de proyectos, y dice que no lanza sus cálculos',async()=>{
+  const v=await abre(PANEL({cype:{estado:'puesta',falta:'',aviso:'Pon una carpeta dentro de Documentos.'}}));
+  v.elige('CYPE');
+  assert.match(v.ids.xPuede.textContent,/lanzar su cálculo/);
+  v.boton('Elegir carpeta…').onclick();
+  await v.espera();
+  assert.equal(v.ids.xElige.hidden,false);
+  assert.equal(v.boton('Elegir carpeta…'),undefined,'mientras se elige, no se ofrece otra vez');
+});
+test('Edificius dice que no crea ductos nativos',async()=>{
+  const v=await abre();
+  v.elige('Edificius');
+  assert.match(v.ids.xPuede.textContent,/ni crear ductos nativos/);
+  v.boton('Instalar').onclick();
+  await v.espera();
+  assert.deepEqual(v.mandado,[{programa:'edificius',hace:'instala'}]);
 });

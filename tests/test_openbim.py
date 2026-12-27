@@ -535,7 +535,7 @@ class ServidorTests(Caso):
         su = openbim_mcp.servidor()
         todas = asyncio.run(su.list_tools())
         escriben = {t.name for t in todas if not t.annotations.read_only_hint}
-        self.assertEqual(escriben, {"preparar_reglas", "preparar_bcf", "responder_bcf", "guardar_lista"})
+        self.assertEqual(escriben, {"preparar_reglas", "preparar_bcf", "responder_bcf", "guardar_lista", "crear_red"})
         self.assertEqual({t.name for t in todas} - escriben, set(programas.POR_ID["openbim"].lee))
         dado = asyncio.run(su.call_tool("ver_modelo", {"archivo": self.clima}))
         self.assertIn("Hospital de Talca", json.dumps(dado, default=lambda o: getattr(o, "__dict__", str(o)), ensure_ascii=False))
