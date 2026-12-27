@@ -6,11 +6,12 @@ alto el fallo entero, con todos los códigos, y acabó preguntando si le parecí
 import json
 import shutil
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from nucleo import agente, archivos, encargos, herramientas, proyectos
+from nucleo import agente, archivos, consumo, encargos, herramientas, lugar, proyectos
 from nucleo.errores import Fallo
 from nucleo.habla import CONFIRMA, Hablador
 from tests.apoyo import Red, casa_de_prueba, respuesta
@@ -34,6 +35,12 @@ class RecadoTests(unittest.TestCase):
         self.assertEqual([b["type"] for b in dicho], ["tool_result", "text"])          # el orden que pide la API
         self.assertIn("una sola frase de menos de doce palabras", dicho[1]["text"])
         self.assertTrue(paso["breve"])
+
+    def test_a_step_inside_a_program_carries_one_too(self):
+        """Pasó de verdad: en SketchUp y en Revit no había tope, y contaba en alto cada cosa que hacía."""
+        self.assertIn("No cuentes los pasos", herramientas.recado(["usar_programa"]))
+        paso = herramientas.con_tema({"t": "accion", "ok": False}, herramientas.por_nombre()["usar_programa"])
+        self.assertEqual(paso["breve"], "dato")
 
     def test_a_list_on_screen_is_not_read_aloud(self):
         dicho, paso = self.pide("tareas", {}, diario=True)
@@ -69,11 +76,68 @@ class TopeTests(unittest.TestCase):
         relleno = "Empecé por mirar todas las carpetas de tu nube una por una."
         self.assertGreater(len(larga) + len(relleno), CONFIRMA)
         self.assertEqual(self.dice(larga, relleno, relleno, "Y luego seguí con lo demás.", "¿Los pongo en marcha?"),
-                         [larga, relleno, "¿Los pongo en marcha?"])
+                         [larga, "¿Los pongo en marcha?"])
+        self.assertEqual(self.dice("Hecho.", "Mide sesenta por cuarenta.", relleno), ["Hecho. Mide sesenta por cuarenta."])
+        self.assertEqual(self.dice("Listo, caldera creada en el modelo.", relleno), ["Listo, caldera creada en el modelo."])
 
     def test_a_conversation_is_not_cut(self):
         frases = ["Esta es una frase larga de una explicación que se ha pedido con detalle."] * 6
         self.assertEqual(len(self.dice(*frases, breve=False)), 6)
+
+
+class PasosTests(unittest.TestCase):
+    """Lo que escribe entre paso y paso se lee: decirlo se paga."""
+
+    def habla(self, *cosas):
+        dichas = []
+        h = Hablador(lambda _e: None, lambda t: dichas.append(t) or b"x", lambda _a: 1)
+        for c in cosas:
+            h.alimenta(c) if isinstance(c, str) else c(h)
+        h.cierra()
+        h.hilo.join(5)
+        return dichas
+
+    def test_what_she_says_before_each_step_is_not_spoken(self):
+        self.assertEqual(self.habla("Voy a mirar el modelo.", Hablador.paso, "Ahora creo la caldera. ", Hablador.paso,
+                                    Hablador.breve, "Caldera creada."), ["Caldera creada."])
+
+    def test_if_that_was_the_whole_answer_it_is_spoken_at_the_end(self):
+        self.assertEqual(self.habla("Encantada, Luis.", Hablador.paso), ["Encantada, Luis."])
+
+    def test_a_long_answer_does_not_wait_until_the_end(self):
+        frase = "Esta es una frase larga de una explicación que se ha pedido con detalle. "
+        dicho = threading.Event()
+        h = Hablador(lambda _e: None, lambda _t: dicho.set() or b"x", lambda _a: 1)
+        h.alimenta(frase * 3)
+        self.assertTrue(dicho.wait(5))
+        h.cierra()
+
+    def test_when_she_is_to_keep_quiet_only_a_question_is_spoken(self):
+        self.assertEqual(self.habla("Voy.", Hablador.paso, lambda h: h.breve(0), "Hecho. ", "Mide sesenta por cuarenta."), [])
+        self.assertEqual(self.habla(lambda h: h.breve(0), "Hecho del todo. ", "¿Borro las otras dos?"), ["¿Borro las otras dos?"])
+        self.assertEqual(self.habla(lambda h: h.breve(0), "- una\n- dos\n"), [])
+
+
+class ConsumoTests(unittest.TestCase):
+    def setUp(self):
+        casa_de_prueba(self)
+
+    def test_it_says_where_voice_and_ear_go_and_what_is_left(self):
+        cuenta = {"usados": 21000, "tope": 30000, "vuelve": 0, "plan": "starter", "de_mas": 0.0, "moneda": "usd"}
+        with mock.patch.object(consumo.vozpro, "hay_clave", return_value=True), \
+                mock.patch.object(consumo.vozpro, "activa", return_value=True), \
+                mock.patch.object(consumo.vozpro, "consumo", return_value=cuenta), \
+                mock.patch.object(consumo.lugar, "modo", return_value="local"):
+            dice = herramientas.por_nombre()["consumo"].hace({})
+        for parte in ("Oído: en este PC, sin coste", "Voz: ElevenLabs", "21.000 créditos usados de 30.000", "70 %", "quedan 9.000", "Claude"):
+            self.assertIn(parte, dice)
+
+    def test_without_the_figure_it_says_why_instead_of_guessing(self):
+        with mock.patch.object(consumo.vozpro, "hay_clave", return_value=True), \
+                mock.patch.object(consumo.vozpro, "consumo", side_effect=Fallo("La clave no tiene permiso.", "SIN_PERMISO", 403)):
+            self.assertIn("no se ha podido mirar. La clave no tiene permiso.", consumo.dice())
+        lugar.CLAVE_VOZ.unlink(missing_ok=True)
+        self.assertIn("no hay clave puesta", consumo.dice())
 
 
 class EncargoTests(unittest.TestCase):

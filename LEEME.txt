@@ -1134,6 +1134,13 @@ y, solo en la conversación fluida, el rato que el micrófono está abierto
 Lo que piensa Claude va aparte, con su clave, como siempre. Por eso:
 - LIV distingue una orden de una conversación. Si le mandas hacer algo, lo
   hace y lo confirma en una frase corta; lo demás lo tienes en la pantalla.
+  Vale igual dentro de SketchUp, Revit o Monday. Lo que va haciendo entre
+  medias lo escribe, no lo dice.
+- Si prefieres que ni eso, en Ajustes, "Cuánto hablo al trabajar", pon "Nada
+  si sale bien". Si algo falla, espera tu permiso o te pregunta, lo dice.
+- Debajo de cada respuesta sale cuántas letras se han dicho con ElevenLabs.
+- Pregúntale "¿cuánto llevas gastado?" o "¿estás usando mi PC?": lo mira y te
+  da la cifra.
   Las tablas y las listas las escribe, no las lee en voz alta.
 - La conversación fluida cuelga si te callas un par de minutos, o al
   despedirte.

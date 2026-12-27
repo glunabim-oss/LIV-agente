@@ -227,6 +227,23 @@ class TurnoTests(Caso):
         self.assertNotIn("_dicha", [e["t"] for e in eventos], "lo de la caja negra salió a la pantalla")
         self.assertEqual([e for e in eventos if e["t"] == "voz"], [])
 
+    def test_at_work_she_says_one_short_sentence_or_nothing_if_asked_to_be_quiet(self):
+        orden = {"type": "tool_use", "id": "toolu_1", "name": "ejecutar", "input": {"orden": "Get-Date", "para_que": "ver la fecha"}}
+        t = lambda d: respuesta([{"type": "text", "text": d}])                                  # noqa: E731
+        largo = "Hecho, la fecha es la del equipo y está bien puesta. He abierto una consola. Luego he leído el reloj."
+        for callada, sale, dicho in ((False, "x", ["Hecho, la fecha es la del equipo y está bien puesta."]), (True, "x", []),
+                                     (True, Fallo("No va.", "PC_FALLO", 500), ["Hecho, la fecha es la del equipo y está bien puesta."])):
+            with self.subTest(callada=callada, sale=str(sale)):
+                self.abre(respuesta([{"type": "text", "text": "Voy a mirar el reloj."}, orden], "tool_use"), t("Lo tienes para aprobar."), t(largo))
+                self.assertIs(self.dice("voz_trabajo", {"callada": callada})[1]["callada_al_trabajar"], callada)
+                self.turno(dato={"texto": "qué día es"})
+                self.assertEqual(self.sentidos.dichas, ["Lo tienes para aprobar."])      # lo que espera un clic se dice siempre
+                self.sentidos.dichas.clear()
+                with mock.patch("nucleo.pc.ejecuta", side_effect=[sale]):
+                    eventos = self.turno("/api/permiso", dato={"n": 1, "si": True})
+                self.assertEqual(self.sentidos.dichas, dicho)
+                self.assertIn("Luego he leído el reloj.", "".join(e["d"] for e in eventos if e["t"] == "texto"))   # y se lee entero
+
     def test_permission_runs_through_the_same_door(self):
         orden = {"type": "tool_use", "id": "toolu_1", "name": "ejecutar",
                  "input": {"orden": "Get-Date", "para_que": "ver la fecha"}}
@@ -920,7 +937,7 @@ class TiemposTests(Caso):
         self.abre(respuesta([{"type": "text", "text": "Son las cinco de la tarde."}]))
         fin = self.turno(audio=b"RIFF-un-wav")[-1]
         self.assertEqual(sorted(fin["tiempos"]),
-                         ["audio", "escribe", "muda", "oido", "piensa", "total", "voz"])
+                         ["audio", "escribe", "letras", "muda", "oido", "piensa", "total", "voz"])
         self.assertIs(fin["tiempos"]["muda"], False)
         for parte in ("oido", "piensa", "escribe", "voz", "total"):
             self.assertIsInstance(fin["tiempos"][parte], float, parte)

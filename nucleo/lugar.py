@@ -161,6 +161,11 @@ def voz_pc() -> bool:
     return bool(ajustes().get("voz_pc"))
 
 
+def callada_al_trabajar() -> bool:
+    """La persona quiere que, si una orden sale bien, no la confirme en voz alta."""
+    return ajustes().get("callada_al_trabajar") is True
+
+
 def ajusta(**cambios) -> dict:
     now = ajustes()
     now.update(cambios)

@@ -36,7 +36,7 @@ class CaracterTests(Caso):
         self.assertLess(a.sistema.index("CUÁNTO HABLAS"), a.sistema.index("CÓMO ACTÚAS"))
         self.assertIn("hazlo y confírmalo con una sola frase de menos de doce palabras", a.sistema)
         self.assertIn("no lo leas entero", " ".join(a.sistema.split()))
-        self.assertIn("contesta con naturalidad, en una a tres frases", " ".join(a.sistema.split()))
+        self.assertIn("contesta con naturalidad y empieza por la respuesta: una frase, dos si hace falta", " ".join(a.sistema.split()))
         self.assertIn("Si dudas de cuál de las dos es, es una orden", a.sistema)
 
     def test_your_text_replaces_it_and_comment_lines_are_not_read(self):

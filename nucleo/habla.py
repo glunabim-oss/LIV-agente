@@ -13,7 +13,9 @@ import time
 
 FIN_DE_FRASE = re.compile(r"(?<=[.!?…])[\"»)]?\s+|\n+")
 CORTA = 12                 # una frase mas corta que esto se junta con la siguiente
-CONFIRMA = 140             # letras tras una orden: la frase que las pasa se acaba, y las siguientes no se dicen
+CONFIRMA = 20              # letras tras una orden: la frase que las pasa se acaba, y las siguientes no se dicen
+DATO = 160                 # y tras mirar algo en un programa: el dato que ha pedido, no el informe
+ESPERA = 120               # lo que escribe se retiene hasta aqui: mas corto, aun puede ser «voy a mirarlo»
 LARGA = 280                # y una mas larga se parte: la voz admite 600 letras
 SOBRA = re.compile(r"https?://\S+|[*_#`>|\[\]]")
 NOMBRE = re.compile(r"\bLIV\b")
@@ -159,6 +161,7 @@ class Hablador:
         self.callada = threading.Event()
         self.muda = False
         self.filtro, self.dichas = SoloLoDicho(), 0
+        self.espera, self.sobro = [], []   # lo retenido, y lo ultimo que se callo por ir antes de un paso
         self.queda = None                  # letras que aun se dicen, si lo que toca es confirmar una orden
         self.hilo = threading.Thread(target=self._habla, daemon=True, name="liv-habla")
         self.hilo.start()
@@ -183,17 +186,43 @@ class Hablador:
             if corte is None:
                 return
             frase, self.resto = self.resto[:corte.start()], self.resto[corte.end():]
+            self._retiene(frase)
+
+    def _retiene(self, frase: str) -> None:
+        """Lo que dice antes de un paso («voy a mirar el modelo») no hace falta oirlo, y se paga. Hasta que no
+        se ve que es una respuesta —acaba, o ya es larga— no se dice."""
+        if self.espera is None:
             self._encola(frase)
+            return
+        self.espera.append(frase)
+        if sum(map(len, self.espera)) > ESPERA:
+            self._suelta()
+
+    def _suelta(self) -> None:
+        van, self.espera = self.espera or [], None
+        for frase in van:
+            self._encola(frase)
+
+    def paso(self) -> None:
+        """Ha hecho algo: lo que escribio justo antes era contarlo. Se lee, no se dice."""
+        frase, self.resto = self.resto + self.filtro.resto(), ""
+        if self.espera is None:
+            self._encola(frase)                    # ya lo estaba diciendo: la frase se acaba
+        elif self.espera or frase.strip():
+            self.sobro = self.espera + [frase]
+        self.espera = []
 
     def corta(self) -> None:
         """Lo que quede, aunque no acabe en punto: el modelo ha parado de escribir."""
         frase, self.resto = self.resto + self.filtro.resto(), ""
+        self._suelta()
         self._encola(frase)
 
-    def breve(self) -> None:
+    def breve(self, tope: int = CONFIRMA) -> None:
         """Acaba de cumplir una orden: lo que diga desde aqui se confirma en corto. Lo que pase del tope se lee
-        en la pantalla y no se paga; una pregunta se dice siempre, que si no se quedaria esperando."""
-        self.queda = CONFIRMA
+        en la pantalla y no se paga; una pregunta se dice siempre, que si no se quedaria esperando. Con un tope
+        de cero, solo las preguntas."""
+        self.queda = tope
 
     def _encola(self, frase: str) -> None:
         if self.queda is not None:
@@ -207,7 +236,10 @@ class Hablador:
 
     def cierra(self) -> None:
         self.corta()
-        if not self.dichas and self.filtro.hubo:
+        if not self.dichas and self.queda != 0:
+            for frase in self.sobro:               # no dijo nada mas: aquello era la respuesta
+                self._encola(frase)
+        if not self.dichas and self.filtro.hubo and self.queda != 0:
             self.cola.put(ESCRITO)                 # todo era para leer: muda del todo pareceria que no ha contestado
         self.cola.put(None)
 
@@ -230,7 +262,9 @@ class Hablador:
                     audio = None
                 # Cuanto tardo esa frase y si salio: para la caja negra, no para la pantalla.
                 self.emite({"t": "_dicha", "s": round(time.monotonic() - empezo, 1),
-                            "ok": audio is not None, "letras": len(frase)})
+                            "ok": audio is not None, "letras": len(frase),
+                            # la voz de este PC da WAV y no cuesta; la de ElevenLabs, MP3, y cobra cada letra
+                            "paga": audio is not None and audio[:4] != b"RIFF"})
             if audio is None:
                 # Sin voz natural no se insiste: desde aqui, cada frase se le pasa a la
                 # pantalla para que la diga con la voz del sistema. Solo las que faltan:

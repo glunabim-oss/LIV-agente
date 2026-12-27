@@ -816,6 +816,29 @@ test('Cada turno enseña cuánto tardó cada parte',async()=>{
   assert.deepEqual(v.lineas().at(-1),['hace tiempos','te escuché 3,5 s · entenderte 0,8 s · pensar 2,1 s · escribir 1,2 s · voz 3,0 s · total 6,4 s · 0,012 $']);
 });
 
+test('Debajo de la respuesta salen las letras que ha cobrado ElevenLabs, y solo si las ha habido',async()=>{
+  let letras=38;
+  const v=await abre({turno:()=>[{t:'texto',d:'Hecho.'},{t:'fin',usd:0,mes:1.5,segundos:2,tiempos:{voz:1,letras,total:2}}]});
+  await v.escribe('crea la caldera');
+  assert.match(v.lineas().at(-1)[1],/voz 1,0 s · 38 letras de ElevenLabs · total/);
+  letras=0;
+  await v.escribe('otra');
+  assert.doesNotMatch(v.lineas().at(-1)[1],/letras/);
+});
+
+test('Cuánto habla al trabajar se elige en Ajustes, y si no se guarda vuelve a lo que había',async()=>{
+  let mal=false;
+  const v=await abre({voz_trabajo:c=>{if(mal)throw new Error('no');return {...ESTADO,callada_al_trabajar:c.callada}}});
+  assert.equal(v.ids.vozTrabajo.value,'');
+  v.ids.vozTrabajo.value='callada';
+  await v.ids.vozTrabajo.onchange();
+  assert.deepEqual(v.llamo('voz_trabajo').at(-1)[1],{callada:true});
+  assert.equal(v.ids.vozTrabajo.value,'callada');
+  mal=true;v.ids.vozTrabajo.value='';
+  await v.ids.vozTrabajo.onchange();
+  assert.equal(v.ids.vozTrabajo.value,'callada');
+});
+
 test('Un turno escrito no inventa un tiempo de oído',async()=>{
   const v=await abre({turno:()=>[{t:'texto',d:'Hola.'},
     {t:'fin',usd:0,mes:1.5,segundos:2,tiempos:{oido:0,piensa:1.5,voz:null,total:2}}]});

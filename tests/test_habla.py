@@ -33,7 +33,9 @@ class FrasesTests(unittest.TestCase):
     def test_the_first_sentence_does_not_wait_for_the_rest(self):
         primera = threading.Event()
         h = Hablador(lambda ev: None, lambda t: primera.set() or b"wav", lambda a: 1)
-        h.alimenta("Ya está hecho, Alberto. Y además ")
+        # Solo se retiene lo corto, que aún puede ser un «voy a mirarlo» antes de un paso.
+        h.alimenta("El caudal sale de multiplicar la sección del ducto por la velocidad del aire, y con esos datos te da mil "
+                   "doscientos metros cúbicos por hora. Y además ")
         self.assertTrue(primera.wait(2), "esperó a tener la respuesta entera")
         h.cierra()
 
@@ -182,7 +184,7 @@ class SinVozTests(unittest.TestCase):
         eventos = []
         h = Hablador(lambda ev: ev["t"] != "_dicha" and (eventos.append(ev), ev["t"] == "_voz_fin" and fin.set()), di,
                      lambda a: 1)
-        h.alimenta("Primera frase completa. Segunda frase completa. Tercera frase completa. ")
+        h.alimenta("Primera frase completa. " + "Segunda frase completa. " * 5)
         self.assertTrue(empezo.wait(2))           # ya está diciendo la primera
         h.calla()
         callar.set()

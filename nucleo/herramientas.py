@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Callable
 
 from .errores import Fallo
-from . import (agenda, archivos, avisos, contactos, correo, diario, edita, encargos, habilidades, memoria, paginas, pc, personalidad,
+from . import (agenda, archivos, avisos, consumo, contactos, correo, diario, edita, encargos, habilidades, memoria, paginas, pc, personalidad,
                monday, monday_agentes, monday_tablero, programas, proyectos, reuniones, rutinas,
                tablero, taller, tareas, tiempo, vista, whatsapp)
 
@@ -1157,6 +1157,12 @@ CATALOGO = (
          "comentario": {**TEXTO, "description": "Opcional. Un comentario en la tarea, solo si la persona lo pide."}},
         monday_tablero.sube, lambda a: f"Monday · subir a «{_corta(a.get('tarea'), 40)}»", ("tablero", "tarea", "archivo"),
         permiso=True, sale=True, ajeno=True, detalle=monday_tablero.detalle),
+    Herramienta(
+        "consumo",
+        "Lo que gasta LIV: los créditos de ElevenLabs usados y los que quedan, los dólares de Claude de este mes, y por dónde "
+        "pasan ahora su oído y su voz (este PC, el navegador o ElevenLabs). Llámala siempre que pregunte por gasto, créditos, "
+        "saldo o si está usando su PC o ElevenLabs: no contestes de memoria.",
+        {}, lambda a: consumo.dice(), lambda a: "mirar el consumo"),
 )
 
 # La busqueda en internet la hace Anthropic en sus servidores: aqui solo se pide.
@@ -1185,7 +1191,7 @@ TEMAS = {
 # `mostrar` no tiene un tema fijo: el que se le pida (nucleo/vista.py).
 SIN_TEMA = ("recordar", "olvidar", "habilidad", "guardar_habilidad", "borrar_habilidad", "cambiar_caracter",
             "pensar_a_fondo", "lo_hablado", "borrar_lo_hablado", "preparar_whatsapp", "leer_pagina",
-            "moverse", "mostrar")
+            "moverse", "mostrar", "consumo")
 _TEMA = {nombre: tema_ for tema_, nombres in TEMAS.items() for nombre in nombres}
 
 
@@ -1211,6 +1217,8 @@ proyectos_de_carpetas grabar_reunion reunion_de_archivo usar_acta editar_word ed
 archivar_entregable preparar_whatsapp moverse mostrar borrar_lo_hablado monday_anotar monday_subir""".split())
 # Las que dejan una lista en su panel: leersela en alto es repetir lo que tiene delante.
 A_LA_VISTA = frozenset("agenda tareas proyectos contactos correo buscar_archivos programas avisos_puestos rutinas encargos monday".split())
+# Un paso dentro de un programa (SketchUp, Revit, Monday): se trabaja con varios seguidos, y contarlos no hace falta.
+EN_PROGRAMA = "usar_programa"
 
 
 def recado(nombres) -> str:
@@ -1222,6 +1230,9 @@ def recado(nombres) -> str:
     if nombres & A_LA_VISTA:
         return ("[LIV: la persona tiene la lista en pantalla. No la leas: contesta solo a lo que ha preguntado, en una o dos "
                 "frases cortas. Si esto era un paso de una orden, sigue y hazla.]")
+    if EN_PROGRAMA in nombres:
+        return ("[LIV: si queda algo por hacer, hazlo ya, sin contarlo. Al acabar una orden, una sola frase de menos de doce "
+                "palabras; si te han preguntado algo, solo ese dato. No cuentes los pasos ni cómo lo has hecho.]")
     return ""
 
 
@@ -1238,6 +1249,8 @@ def con_tema(suceso: dict, mano, args=None) -> dict:
         de_que = "monday"                               # tiene panel propio: lo que se hace alli se ve alli
     if nombre in ORDENES and suceso.get("ok"):
         suceso = {**suceso, "breve": True}              # lo que se diga despues tiene un tope (nucleo/habla.py)
+    if nombre == EN_PROGRAMA:
+        suceso = {**suceso, "breve": "dato"}            # trabajando en un programa, se contesta con el dato
     if nombre == "mostrar":
         suceso = {**suceso, "pedido": True}             # lo ha pedido la persona: la ventana va aunque este trabajando
     if nombre in CON_BANDEJA:

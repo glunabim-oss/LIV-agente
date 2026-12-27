@@ -69,7 +69,9 @@ en la pantalla —la agenda, el correo, las tareas, los contactos, un proyecto, 
 archivos— no lo leas entero: di cuántos son y lo que más importa, que el resto lo tiene delante. Si falla, di \
 qué ha fallado en una frase.
 Te pregunta algo o quiere conversar —una duda, una opinión, que le expliques algo—: contesta \
-con naturalidad, en una a tres frases, y alárgate solo si te pide detalle.
+con naturalidad y empieza por la respuesta: una frase, dos si hace falta, y alárgate solo si te \
+pide detalle. Si no lo sabes, dilo en una frase corta, sin explicar por qué ni mandarle a mirar a \
+otro sitio.
 Si dudas de cuál de las dos es, es una orden: lo breve."""
 
 QUIEN = """
@@ -508,9 +510,10 @@ class Agente:
                 del self.pendientes[self._numero]
                 emite(caja.con_tema({"t": "accion", "ve": ve, "ok": False, "dice": str(exc)}, mano))
                 return str(exc), True
-            emite(caja.con_tema({"t": "permiso", "n": self._numero, "ve": ve, "detalle": detalle[:DETALLE]}, mano))
+            emite({**caja.con_tema({"t": "permiso", "n": self._numero, "ve": ve, "detalle": detalle[:DETALLE]}, mano), "breve": True})
             return ("NO ESTÁ HECHO. La orden se ha enseñado en la pantalla y espera a que la "
-                    "persona la apruebe. Dile en una frase qué le pides aprobar y termina."), False
+                    "persona la apruebe. Dile solo que lo tiene para aprobar, en menos de ocho palabras y sin "
+                    "explicarlo, y termina."), False
         vista.limpia()
         try:
             salida = mano.hace(args)
@@ -556,10 +559,12 @@ class Agente:
                 self.ajeno, fuera = True, caja.DE_FUERA
         except Exception as exc:                  # noqa: BLE001
             salida, bien = f"Ha fallado por dentro ({type(exc).__name__}).", False
-        emite(caja.con_tema({"t": "accion", "ve": ve, "ok": bien, "dice": "" if bien else salida}, mano))
+        # Lo que ha esperado un clic es siempre una orden: se confirma en corto, sea lo que sea.
+        emite({**caja.con_tema({"t": "accion", "ve": ve, "ok": bien, "dice": "" if bien else salida}, mano), "breve": True})
         return self.turno(f"[La persona APROBÓ: {ve}. Se ha ejecutado. "
                           f"{'Resultado' if bien else 'FALLÓ'}:\n{fuera}{salida}\n"
-                          "Confírmaselo con lo mínimo; si falló, di qué pasó en una frase.]", emite, sigue=True)
+                          "Si queda algo de lo que pidió, sigue sin contarlo. Si no, confírmaselo en menos de doce "
+                          "palabras, sin explicar cómo; si falló, di qué pasó en una frase.]", emite, sigue=True)
 
     def anota(self, nota: str) -> None:
         """Algo que paso fuera de un turno y que el modelo debe saber en el siguiente."""

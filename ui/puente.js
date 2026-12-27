@@ -200,6 +200,7 @@ const vozMiaPuesta=()=>!!(estado&&estado.modo==='linea'&&estado.voz_pc&&estado.v
 const NOMBRE_OIDO={small:'pequeño',medium:'mediano','large-v3':'grande'};
 const donde=d=>d==='cuda'?' · gráfica':d==='cpu'?' · procesador':'';
 const seg=s=>s.toFixed(1).replace('.',',')+' s';
+function pintaTrabajo(){$('vozTrabajo').value=estado&&estado.callada_al_trabajar?'callada':''}
 // Cuánto tardó cada parte del turno. «Va lento» sin esto no dice dónde.
 function tiempos(ev){
   const t=ev.tiempos;
@@ -215,6 +216,7 @@ function tiempos(ev){
       // Cargar no es fallar: mientras carga, habla la del navegador.
       :vozMiaPuesta()&&!estado.voz.viva&&!estado.voz.porque?'mi voz del PC: aún cargando':'voz natural: falló');
   else if(t.voz!=null)partes.push('voz '+seg(t.voz));
+  if(t.letras)partes.push(t.letras+' letras de ElevenLabs');
   partes.push('total '+seg(t.total));
   if(ev.usd)partes.push(ev.usd.toFixed(3).replace('.',',')+' $');
   di(partes.join(' · '),'hace').classList.add('tiempos');
@@ -291,6 +293,7 @@ function lentitud(){
 const lista=cosas=>cosas.length>1?cosas.slice(0,-1).join(', ')+' y '+cosas.at(-1):cosas[0];
 function pintaEstado(){
   miraCasa();
+  pintaTrabajo();
   const lista=$('modelo');
   if(!lista.childElementCount)for(const m of estado.modelos){
     const o=document.createElement('option');
@@ -1680,6 +1683,11 @@ $('barra').onsubmit=async e=>{
 };
 
 // ───── Cabecera ─────────────────────
+// Cuánto hablo cuando me mandas algo: cada letra que digo con ElevenLabs se paga.
+$('vozTrabajo').onchange=async()=>{
+  try{estado=await dame('voz_trabajo',{callada:$('vozTrabajo').value==='callada'})}catch(e){fallo(e)}
+  pintaTrabajo();
+};
 $('modelo').onchange=async()=>{
   try{estado=await dame('modelo',{modelo:$('modelo').value});pintaEstado();
       di('modelo cambiado · conversación nueva','hace')}

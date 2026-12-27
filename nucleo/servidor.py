@@ -25,7 +25,7 @@ from . import (VERSION, agenda, avisos, conectores, contactos, correo, diario, e
                tecla, tiempo, vozpro)
 from .agente import Agente
 from .errores import Fallo
-from .habla import Hablador, SinMarcas, nombra, sin_marcas
+from .habla import CONFIRMA, DATO, Hablador, SinMarcas, nombra, sin_marcas
 
 WEB = Path(__file__).resolve().parent.parent / "ui"
 ARCHIVOS = {
@@ -284,6 +284,7 @@ class Liv:
                "voz_pro": vozpro.estado(),
                "voz_navegador": str(lugar.ajustes().get("voz_navegador") or ""),
                "voz_pc": lugar.voz_pc(),
+               "callada_al_trabajar": lugar.callada_al_trabajar(),
                "velocidad": vozpro.ritmo(),
                "fluida": fluida.estado(),
                "instalando": instala.estado(),
@@ -415,6 +416,10 @@ class Puerta(BaseHTTPRequestHandler):
             if pedida != pedida:
                 raise Fallo("Esa velocidad no es un número.", "VELOCIDAD_RARA", 400)
             lugar.ajusta(velocidad=round(min(lugar.VELOCIDAD_MAX, max(lugar.VELOCIDAD_MIN, pedida)), 2))
+            self._responde(_json(a.estado()))
+        elif ruta == "voz_trabajo":
+            # Cuanto habla cuando cumple una orden: una frase corta, o nada si ha salido bien.
+            lugar.ajusta(callada_al_trabajar=dato.get("callada") is True)
             self._responde(_json(a.estado()))
         elif ruta == "voz_pc":
             # Hablar con la voz de este PC aunque se escuche en línea: la voz se
@@ -796,11 +801,20 @@ class Puerta(BaseHTTPRequestHandler):
                 evento = {**evento, "d": visto.pasa(evento["d"])}
                 if not evento["d"]:
                     continue                      # era una indicacion, o un trozo de una
-            elif tipo == "accion" and evento.get("breve"):
-                hablador.corta()                  # lo que dijo antes de hacerlo es otra cosa
-                hablador.breve()
+            elif tipo in ("accion", "permiso"):
+                hablador.paso()                   # lo que dijo antes de hacerlo no hace falta oirlo
+                if evento.get("breve") == "dato":
+                    if hablador.queda is None:
+                        hablador.breve(DATO)
+                elif evento.get("breve"):
+                    # Al trabajar, una frase; o ninguna, si la persona la quiere callada. Un fallo y lo que
+                    # espera su clic se dicen siempre: sin oirlo, no se enteraria.
+                    hecho = tipo == "accion" and evento.get("ok")
+                    hablador.breve(0 if hecho and lugar.callada_al_trabajar() else CONFIRMA)
+                elif hablador.queda is not None and not evento.get("ok"):
+                    hablador.breve()
             elif tipo == "sigue":
-                hablador.corta()
+                hablador.paso()
                 suelto = visto.resto()
             elif tipo == "_fin":
                 fin, acabo = evento["fin"], time.monotonic()
@@ -825,6 +839,7 @@ class Puerta(BaseHTTPRequestHandler):
                    "escribe": round(acabo - primera, 1) if acabo and primera else None,
                    "voz": round(voz - primera, 1) if voz and primera else None,
                    "muda": any(not f["ok"] for f in frases),
+                   "letras": sum(f["letras"] for f in frases if f["paga"]),
                    "total": round(time.monotonic() - empezo, 1)}
         if fin or fallo:
             agente = a.agente()

@@ -331,7 +331,7 @@ class CatalogoTests(unittest.TestCase):
                           "programas", "usar_programa",
                           "editar_word", "editar_excel", "pdf_de_revision", "archivar_entregable",
                           "preparar_whatsapp", "leer_chat", "leer_pagina", "moverse", "mostrar", "proyectos_de_carpetas", "monday",
-                          "monday_anotar", "monday_agente", "monday_responder", "monday_subir"])
+                          "monday_anotar", "monday_agente", "monday_responder", "monday_subir", "consumo"])
         self.assertEqual(herramientas.para_claude(herramientas.CATALOGO),
                          herramientas.para_claude(herramientas.CATALOGO))
 

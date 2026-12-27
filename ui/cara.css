@@ -394,6 +394,7 @@ body:not([data-escena="charla"]) .mandadas img{height:44px}
 .hace.sale::before{content:"↗";top:0;left:0;width:auto;height:auto;border-radius:0;background:none;color:var(--acento);font-size:12px}
 .falla{color:var(--aviso)}
 .hace.falla::before{background:var(--aviso)}
+.hace.sale.falla::before{background:none;color:var(--aviso)}
 .hace.tiempos{padding-left:0;font-size:12px;color:var(--tenue)}
 .hace.tiempos::before{content:none}
 /* Fuera de la conversacion entera se ve solo lo ultimo: lo que acabas de decir y lo que ella
