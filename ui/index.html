@@ -623,67 +623,66 @@
 
     <section class="tema" id="tCuaderno" aria-label="Cuaderno">
       <div class="cabeza">
+        <button type="button" class="cu-atras" id="cuAtras" hidden>Ver todo</button>
         <h2>Cuaderno</h2>
-        <span class="nota">Lo que se sabe de cada proyecto, cliente y equipo, enlazado. LIV apunta y consulta; tú también.</span>
+        <div class="cu-mandos" id="cuMandos">
+          <input type="search" id="cuBusca" maxlength="80" autocomplete="off" placeholder="Buscar un proyecto, un cliente o un equipo…" aria-label="Buscar en el cuaderno">
+          <div class="mo-vistas" id="cuFiltro" role="group" aria-label="Qué proyectos" hidden>
+            <button type="button" id="cuMarcha" aria-pressed="true">En marcha</button>
+            <button type="button" id="cuTodos" aria-pressed="false">Todos</button>
+          </div>
+          <button type="button" class="cu-otra" id="cuOtra">Nota nueva</button>
+        </div>
         <button type="button" class="vuelve" data-escena="ella">Volver con LIV</button>
       </div>
+      <p class="callado cae" id="cuDice" role="alert" hidden></p>
       <div class="cuerpo c-cuaderno">
-        <section class="panel cu-indice">
-          <h3>Notas <i id="cuCuenta"></i></h3>
-          <div class="busca">
-            <input type="search" id="cuBusca" maxlength="80" autocomplete="off" placeholder="Buscar una nota…" aria-label="Buscar una nota">
-            <button type="button" id="cuOtra" title="Empezar la nota de un equipo, un cliente o un tema">Nueva</button>
+        <div class="cu-todo" id="cuTodo">
+          <div class="cu-cabezas" id="cuCabezas"><span>Cliente</span><span>Proyecto</span><span>Equipos y criterios</span></div>
+          <div class="cu-lienzo" id="cuLienzo">
+            <svg id="cuHilos" aria-hidden="true"></svg>
+            <div class="cu-grupos" id="cuGrupos"></div>
+            <div class="cu-cosas" id="cuCosas"></div>
           </div>
-          <ul id="cuLista"></ul>
-          <div class="cu-donde">
-            <button type="button" class="mas" id="cuCarpeta" title="Son archivos de texto: puedes abrir esta carpeta con Obsidian">Abrir la carpeta</button>
-            <span id="cuDonde"></span>
-          </div>
-        </section>
-        <section class="panel cu-todo" id="cuMapaCaja">
-          <h3>Cómo se enlazan</h3>
-          <p class="cu-leyenda" aria-hidden="true"><span><i class="cu-punto cu-proyecto"></i>Proyectos</span><span><i class="cu-punto cu-cliente"></i>Clientes</span><span><i class="cu-punto cu-equipo"></i>Equipos</span><span><i class="cu-punto cu-tema"></i>Temas</span></p>
-          <p class="callado cae" id="cuDiceMapa" role="alert" hidden></p>
-          <p class="cu-vacio" id="cuVacio" hidden>El cuaderno está por empezar. Apunta un proyecto en «Proyectos», o dile a LIV algo que quieras tener a mano: «apunta que Hidrotec quiere los informes en PDF».</p>
-          <svg id="cuMapa" role="img" aria-label="Mapa de las notas y sus enlaces. Las mismas notas están en la lista."></svg>
-          <p class="cu-tope" id="cuTope" hidden></p>
-        </section>
-        <form class="panel cu-todo cu-forma" id="cuNueva" aria-label="Nota nueva" hidden>
+          <p class="cu-vacio" id="cuVacio" hidden></p>
+        </div>
+        <form class="panel cu-forma" id="cuNueva" aria-label="Nota nueva" hidden>
           <h3>Nota nueva</h3>
-          <label>De qué es<select id="cuClase"><option value="equipo">Un equipo</option><option value="cliente">Un cliente</option><option value="tema">Un tema</option></select></label>
+          <label>De qué es<select id="cuClase"><option value="equipo">Un equipo</option><option value="cliente">Un cliente</option><option value="tema">Un criterio</option></select></label>
           <label>Nombre<input type="text" id="cuNuevaNombre" maxlength="90" autocomplete="off" placeholder="Marca y modelo, el cliente, un criterio…"></label>
-          <label>Qué apuntar<textarea id="cuNuevaTexto" rows="4" maxlength="600"></textarea></label>
+          <label>Qué apuntar<textarea id="cuNuevaTexto" rows="3" maxlength="600"></textarea></label>
           <label>Por qué proyecto<select id="cuProyecto"></select></label>
-          <p class="callado cae" id="cuDiceNueva" role="alert" hidden></p>
           <div class="hacer"><button type="submit" class="lleno">Crear</button><button type="button" id="cuCancela">Cancelar</button></div>
         </form>
-        <section class="panel cu-hoja" id="cuNota" hidden>
-          <div class="cu-titulo"><h4 id="cuNombre"></h4><p id="cuDe"></p></div>
-          <p class="callado cae" id="cuDice" role="alert" hidden></p>
-          <div class="cu-lee" id="cuLee" tabindex="0"></div>
+        <div class="cu-nota" id="cuNota" hidden>
+          <div class="cu-ficha" id="cuFicha" tabindex="0"></div>
           <form class="cu-escribe" id="cuEscribe" hidden>
             <textarea id="cuTexto" aria-label="Lo tuyo en esta nota" spellcheck="true"></textarea>
-            <p class="cu-pista">Escribe [[el nombre de otra nota]] para enlazarla. La parte que LIV pone al día sola no se edita aquí.</p>
+            <p class="cu-pista">Escribe [[el nombre de otra nota]] para enlazarla. Lo que LIV pone al día sola no se edita aquí.</p>
             <div class="hacer"><button type="submit" class="lleno">Guardar</button><button type="button" id="cuDeja">Cancelar</button></div>
           </form>
-          <form class="busca cu-apunta" id="cuApunta"><input type="text" id="cuApunte" maxlength="600" autocomplete="off" aria-label="Apuntar en esta nota"><button type="submit">Apuntar</button></form>
-          <div class="cu-botones">
-            <button type="button" class="mas" id="cuEdita">Escribir en ella</button>
-            <button type="button" class="mas" id="cuAbre">Abrir el archivo</button>
-            <button type="button" class="mas" id="cuQuita">Quitar</button>
+          <div class="cu-pies">
+            <form class="busca cu-apunta" id="cuApunta"><input type="text" id="cuApunte" maxlength="600" autocomplete="off" aria-label="Apuntar en esta nota"><button type="submit">Apuntar</button></form>
+            <div class="cu-botones" id="cuHace">
+              <button type="button" id="cuEdita">Escribir en ella</button>
+              <button type="button" id="cuAbre">Abrir el archivo</button>
+              <button type="button" id="cuWeb">Abrir en Monday</button>
+              <button type="button" id="cuQuita">Quitar</button>
+            </div>
           </div>
-        </section>
-        <div class="lateral" id="cuLado" hidden>
-          <section class="panel">
-            <h3>Alrededor</h3>
-            <svg id="cuCerca" role="img" aria-label="Las notas enlazadas con esta"></svg>
-            <button type="button" class="mas" id="cuVerMapa">Ver el mapa entero</button>
-          </section>
-          <section class="panel" id="cuEntranCaja" hidden>
-            <h3>Enlazada con</h3>
-            <ul id="cuEntran"></ul>
-          </section>
         </div>
+      </div>
+      <div class="cu-fondo" id="cuFondo">
+        <div class="cu-monday" id="cuMonday" hidden>
+          <span id="cuMondayDice"></span>
+          <form id="cuMondayElige" hidden>
+            <label for="cuMondayCual">En qué tablero de Monday está la lista de tus proyectos</label>
+            <select id="cuMondayCual"></select>
+            <button type="submit">Traerlos</button><button type="button" id="cuMondayDeja">Cancelar</button>
+          </form>
+          <span class="cu-botones" id="cuMondayHace"><button type="button" id="cuMondayTrae">Actualizar</button><button type="button" id="cuMondayCambia">Cambiar</button></span>
+        </div>
+        <div class="cu-carpeta"><button type="button" id="cuCarpeta" title="Son archivos de texto: puedes abrir esta carpeta con Obsidian">Abrir la carpeta</button><span class="cu-ruta" id="cuDonde"></span></div>
       </div>
     </section>
 

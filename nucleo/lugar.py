@@ -51,6 +51,7 @@ BIMCOLLAB = AGENTE / "bimcollab.json"     # el permiso de BIMcollab: lo renueva 
 MONDAY = AGENTE / "monday.json"           # el mapa de su Monday y las notas de para que sirve cada cosa
 MONDAY_GUIA = AGENTE / "monday-guia.json"        # como se trabaja alli, escrito por la persona
 MONDAY_AGENTES = AGENTE / "monday-agentes.json"  # sus agentes de alli, y los encargos que le ponen a LIV
+MONDAY_PROYECTOS = AGENTE / "monday-proyectos.json"  # los proyectos que lleva alli, para el cuaderno
 MONDAY_ESTADO = AGENTE / "monday-estado.json"    # como iban sus tableros la ultima vez que se miraron
 ACTOS = AGENTE / "conexiones.jsonl"       # lo que LIV ha hecho en ellos: que, cuando y como acabo
 PROGRAMAS = AGENTE / "programas"          # los conectores que instala LIV, cada uno en su carpeta

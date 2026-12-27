@@ -1,6 +1,7 @@
 'use strict';
-/* El panel del cuaderno: la lista de notas, el mapa de como se enlazan, y la nota elegida, que se lee,
-   se apunta y se escribe aqui mismo. Las notas son archivos de texto de este PC.
+/* El panel del cuaderno. Se lee de izquierda a derecha: de quien es cada proyecto, como va y que lleva puesto,
+   unidos con hilos. Un clic en cualquier tarjeta abre su ficha, y ahi mismo se apunta o se escribe. Detras hay
+   archivos de texto de este PC.
 
    No habla con el servidor: el puente le presta las manos. Escenas.js lo llama cuando toca.
      LivCuaderno.arranca(manos)   una vez, al abrir
@@ -9,39 +10,80 @@
    Lo que pone en una nota entra siempre como texto (textContent), nunca como pagina. */
 const LivCuaderno = (() => {
 const $ = id => document.getElementById(id);
-const crea = (tag, clase, texto) => {
+const crea = (tag, clase, ...dentro) => {
   const e = document.createElement(tag);
   if(clase) e.className = clase;
-  if(texto !== undefined) e.textContent = texto;
+  for(const d of dentro) if(d !== undefined && d !== null && d !== '') e.append(typeof d === 'string' ? texto_(d) : d);
   return e;
 };
-const dibuja = (tag, datos) => {
+const texto_ = t => { const e = document.createElement('span'); e.textContent = t; return e; };
+const pon_texto = (tag, clase, t) => { const e = document.createElement(tag); if(clase) e.className = clase; e.textContent = t; return e; };
+const dibuja = (tag, datos, ...dentro) => {
   const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
   for(const k of Object.keys(datos || {})) e.setAttribute(k, String(datos[k]));
+  e.append(...dentro);
   return e;
 };
+const boton = (clase, al, ...dentro) => { const b = crea('button', clase, ...dentro); b.type = 'button'; b.onclick = al; return b; };
 const llano = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 const en_llano = (e, si_no) => String((e && e.message) || si_no).replace(/\s*\[[A-Z][A-Z0-9_]+\]$/, '');
-const CLASES = [['proyecto', 'Proyectos'], ['cliente', 'Clientes'], ['equipo', 'Equipos'], ['tema', 'Temas']];
-const EN_MAPA = 220;                             // notas que se dibujan: las mas enlazadas
-const CON_NOMBRE = 70;                           // con mas, solo llevan nombre las principales y la senalada
+const cuantas = (n, una, varias) => n + ' ' + (n === 1 ? una : varias);
+const siglas = nombre => {
+  const p = String(nombre || '').replace(/[^\p{L}\p{N} ]/gu, ' ').trim().split(/\s+/).filter(Boolean);
+  return ((p[0] || '·')[0] + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase();
+};
+const RONDA = 1500;
+const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const el_dia = iso => { const [a, m, d] = iso.split('-').map(Number); return new Date(a, m - 1, d); };
+const dia = iso => { const d = el_dia(iso); return d.getDate() + ' ' + MESES[d.getMonth()] + (d.getFullYear() === new Date().getFullYear() ? '' : ' ' + d.getFullYear()); };
+const faltan = iso => { const h = new Date(); return Math.round((el_dia(iso) - new Date(h.getFullYear(), h.getMonth(), h.getDate()))/86400000); };
+const plazo = iso => { const n = faltan(iso); return n === 0 ? 'es hoy' : n === 1 ? 'es mañana' : n > 0 ? 'faltan ' + n + ' días' : 'pasó hace ' + cuantas(-n, 'día', 'días'); };
 
-const v = {vista:null, elegida:null, vez:null, busca:'', edita:false, borra:false, nueva:false, dice:'', pedido:0, mandando:false};
+const v = {vista:null, elegida:null, vez:null, busca:'', todos:false, edita:false, borra:false, nueva:false, dice:'', pedido:0, mandando:false, cambia:false, ronda:0};
 let manos = null;
+
+/* ---------- los dibujos ---------- */
+// De que es un equipo se sabe por su nombre. Lo que no se reconoce lleva una caja.
+const DIBUJOS = [
+  [/caldera|calentador|quemador|calefactor/, ['M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.200 2-4 .3 1.500 1 2.200 1.800 2.500C10.500 8.500 11 5.500 12 3z']],
+  [/enfriadora|chiller|vrv|vrf|split|condensad|evaporad|aerotermia|bomba de calor|daikin|frio/, ['M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9', 'M9.500 4.500 12 7l2.500-2.500M9.500 19.500 12 17l2.500 2.500']],
+  [/extractor|ventilador|fancoil|turbina/, ['M12 12c-1-3-1-7 2-8 3 0 3 4-2 8zM12 12c3-1 7-1 8 2 0 3-4 3-8-2zM12 12c1 3 1 7-2 8-3 0-3-4 2-8zM12 12c-3 1-7 1-8-2 0-3 4-3 8 2z']],
+  [/bomba|valvula|estanque|deposito|agua|hidraul/, ['M12 3.500c3 4 5.500 6.800 5.500 10.200a5.500 5.500 0 0 1-11 0C6.500 10.300 9 7.500 12 3.500z']],
+  [/\buta\b|\buma\b|manejadora|recuperador|difusor|rejilla|ducto|conducto|climatizador|filtro/, ['M3 8h10.500a2.500 2.500 0 1 0-2.500-2.500M3 12h15a2.700 2.700 0 1 1-2.700 2.700M3 16h7.500a2.300 2.300 0 1 1-2.300 2.300']],
+];
+const CAJA = ['M12 3.500 20 8v8l-8 4.500L4 16V8zM4 8l8 4.500L20 8M12 12.500v8'], IDEA = ['M9 17.500h6M10 20.500h4M12 3.500a6 6 0 0 0-3.500 10.900c.6.5.9 1.200.9 2.100h5.200c0-.9.3-1.600.9-2.100A6 6 0 0 0 12 3.500z'];
+function icono(n){
+  const suyo = n.clase === 'tema' ? IDEA : (DIBUJOS.find(([que]) => que.test(llano(n.nombre))) || [0, CAJA])[1];
+  return crea('i', 'cu-icono cu-' + n.clase, dibuja('svg', {viewBox:'0 0 24 24', 'aria-hidden':'true'}, ...suyo.map(d => dibuja('path', {d}))));
+}
+// Cuanto lleva hecho: el aro se llena. Sin tareas no hay nada que medir.
+function aro(o, r){
+  const largo = 2*Math.PI*r, lado = 2*r + 8, hecho = o.total ? o.hechas/o.total : 0;
+  const t = dibuja('text', {x:lado/2, y:lado/2, dy:'.36em', 'text-anchor':'middle'});
+  t.textContent = Math.round(hecho*100) + '%';
+  return dibuja('svg', {class:'cu-aro', viewBox:'0 0 ' + lado + ' ' + lado, width:lado, height:lado, role:'img', 'aria-label':o.hechas + ' de ' + o.total + ' tareas hechas'},
+    dibuja('circle', {cx:lado/2, cy:lado/2, r}),
+    ...(hecho ? [dibuja('circle', {class:'cu-lleno', cx:lado/2, cy:lado/2, r, 'stroke-dasharray':(largo*hecho).toFixed(1) + ' ' + largo.toFixed(1), transform:'rotate(-90 ' + lado/2 + ' ' + lado/2 + ')'})] : []), t);
+}
 
 /* ---------- pedir y mandar ---------- */
 const la = () => (v.vista && v.vista.ficha) || null;
+const nota = id => v.vista.notas.find(n => n.id === id);
+const obra = id => v.vista.obras.find(o => o.id === id);
 function toma(d){
   if(!d || !Array.isArray(d.notas)) return;
   const antes = la();
   // Con una nota a medio escribir, lo que llegue no la pisa: al guardar se comprueba si cambio.
   if(v.edita && antes && d.ficha && d.ficha.id === antes.id) d = {...d, ficha:antes};
-  else if(!d.ficha || !antes || d.ficha.id !== antes.id){ v.edita = false; v.borra = false; v.dice = ''; $('cuApunte').value = ''; }
+  else if(!d.ficha || !antes || d.ficha.id !== antes.id){ v.edita = false; v.borra = false; v.dice = ''; $('cuApunte').value = ''; $('cuFicha').scrollTop = 0; }
   v.vista = d;
   v.vez = d.vez;
   v.elegida = d.ficha ? d.ficha.id : null;
   if(d.ficha) v.nueva = false;
   pinta();
+  // Mientras llegan los de Monday se mira como va; al acabar, se deja de mirar.
+  clearTimeout(v.ronda);
+  if(d.monday && d.monday.va) v.ronda = setTimeout(() => { if(manos.cual() === 'cuaderno') trae(); }, RONDA);
 }
 async function trae(){
   const n = ++v.pedido;
@@ -62,275 +104,235 @@ async function manda(cuerpo){
   }catch(e){ v.dice = en_llano(e, 'No se ha podido hacer.'); pinta(); return false; }
   finally{ v.mandando = false; }
 }
+const a_medias = () => v.edita && $('cuTexto').value !== (la() || {}).libre;
 function abre(id){
-  if(v.edita && !v.borra && $('cuTexto').value !== (la() || {}).libre && id !== v.elegida){
-    v.dice = 'Tienes esta nota a medio escribir: guárdala o cancela antes de abrir otra.'; pinta(); return;
-  }
+  if(a_medias()){ v.dice = 'Tienes esta nota a medio escribir: guárdala o cancela antes de abrir otra.'; pinta(); return; }
   v.edita = false; v.nueva = false; v.dice = '';
   v.elegida = id;
   return trae();
 }
-function al_mapa(){
+function al_principio(){
+  if(a_medias()){ v.dice = 'Tienes esta nota a medio escribir: guárdala o cancela.'; pinta(); return; }
   v.elegida = null; v.edita = false; v.nueva = false; v.borra = false; v.dice = '';
   if(v.vista) v.vista = {...v.vista, ficha:null};
   pinta();
 }
 
-/* ---------- la lista ---------- */
-function pinta_lista(){
-  const d = v.vista, filas = [], busca = llano(v.busca);
-  for(const [clase, titulo] of CLASES){
-    const suyas = d.notas.filter(n => n.clase === clase && (!busca || llano(n.nombre).includes(busca)))
-                         .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
-    if(!suyas.length) continue;
-    filas.push(crea('li', 'cu-clase', titulo));
-    for(const n of suyas){
-      const li = crea('li', 'cu-nota' + (n.id === v.elegida ? ' elegida' : ''));
-      const b = crea('button', '');
-      b.type = 'button';
-      b.append(crea('span', 'cu-punto cu-' + clase), crea('span', 'que', n.nombre));
-      b.title = n.nombre;
-      b.onclick = () => abre(n.id);
-      li.append(b);
-      filas.push(li);
-    }
-  }
-  if(!filas.length) filas.push(crea('li', 'vacio', busca ? 'Ninguna nota se llama así.' :
-    'Aquí saldrá una nota por cada proyecto y cliente que tengas en «Proyectos», y las que se vayan apuntando.'));
-  $('cuLista').replaceChildren(...filas);
-  $('cuCuenta').textContent = d.notas.length || '';
+/* ---------- las tarjetas ---------- */
+const TONO = {marcha:'En marcha', pausa:'En pausa', cerrado:'Cerrado'};
+function tarjeta(o){                             // un proyecto: como se llama, como va, para cuando y cuanto lleva
+  const linea = crea('span', 'cu-linea', pon_texto('span', 'cu-estado', o.estado ? o.estado[0].toUpperCase() + o.estado.slice(1) : TONO[o.tono]));
+  if(o.dia && o.tono !== 'cerrado') linea.append(pon_texto('span', faltan(o.dia) < 0 ? 'cu-ojo' : '', 'Entrega ' + dia(o.dia)));
+  if(o.tarde) linea.append(pon_texto('span', 'cu-ojo', cuantas(o.tarde, 'atrasada', 'atrasadas')));
+  const b = boton('cu-obra cu-' + o.tono, () => abre(o.id), crea('span', 'cu-dentro', pon_texto('b', '', o.nombre), linea), o.total ? aro(o, 17) : null);
+  b.title = o.nombre;
+  return b;
+}
+function cosa(n, pie){                           // un equipo o un criterio, con su dibujo
+  const b = boton('cu-cosa', () => abre(n.id), icono(n), crea('span', 'cu-dentro', pon_texto('b', '', n.nombre), pie ? pon_texto('span', 'cu-pie', pie) : null));
+  b.title = n.nombre;
+  return b;
+}
+function cliente(n){
+  const b = boton('cu-cliente', () => abre(n.id), pon_texto('i', 'cu-sigla', siglas(n.nombre)), pon_texto('b', '', n.nombre));
+  b.title = n.nombre;
+  return b;
 }
 
-/* ---------- el mapa ---------- */
-/* Cada nota tira de las que enlaza y empuja a las demas. Siempre sale igual con las mismas notas: con pocas
-   se prueban varios comienzos y se queda el que menos lineas cruza. */
-function coloca(nodos, pares){
-  let mejor = null;
-  for(let giro = 0; giro < (nodos.length <= 60 ? 6 : 1); giro++){
-    asienta(nodos, pares, giro);
-    const c = nodos.length <= 60 ? cruces(pares) : 0;
-    if(!mejor || c < mejor.c) mejor = {c, son:nodos.map(a => [a.x, a.y])};
-    if(!mejor.c) break;
-  }
-  if(mejor) nodos.forEach((a, i) => { [a.x, a.y] = mejor.son[i]; });
-}
-function cruces(pares){
-  const lado = (a, b, c) => Math.sign((b.x - a.x)*(c.y - a.y) - (b.y - a.y)*(c.x - a.x));
-  let n = 0;
-  for(let i = 0; i < pares.length; i++) for(let j = i + 1; j < pares.length; j++){
-    const [a, b] = pares[i], [c, d] = pares[j];
-    if(a !== c && a !== d && b !== c && b !== d && lado(a, b, c) !== lado(a, b, d) && lado(c, d, a) !== lado(c, d, b)) n++;
-  }
-  return n;
-}
-function asienta(nodos, pares, giro){
-  const n = nodos.length;
-  // De salida, cada una junto a la que la enlaza: desde la mas enlazada hacia fuera.
-  const une = new Map(nodos.map(a => [a, []]));
-  for(const [a, b] of pares){ une.get(a).push(b); une.get(b).push(a); }
-  const puestas = new Set(), orden = [...nodos].sort((a, b) => une.get(b).length - une.get(a).length);
-  let isla = 0;
-  for(const raiz of orden){
-    if(puestas.has(raiz)) continue;
-    const g0 = isla*2.4, r0 = isla ? 150 + 30*Math.sqrt(isla) : 0;
-    raiz.x = r0*Math.cos(g0); raiz.y = r0*Math.sin(g0); isla++;
-    puestas.add(raiz);
-    for(const cola = [raiz]; cola.length;){
-      const a = cola.shift(), hijas = une.get(a).filter(b => !puestas.has(b)), haz = a === raiz ? 6.283 : 2.4, hacia = a === raiz ? giro*1.1 : Math.atan2(a.y - raiz.y, a.x - raiz.x) - haz/2;
-      hijas.forEach((b, i) => {
-        const g = hacia + haz*(i + .5)/hijas.length + giro*.35*(i % 2 ? 1 : -1);
-        b.x = a.x + 90*Math.cos(g); b.y = a.y + 90*Math.sin(g);
-        puestas.add(b); cola.push(b);
-      });
-    }
-  }
-  const vueltas = n > 120 ? 130 : 260, largo = 92;
-  for(let k = 0; k < vueltas; k++){
-    const calor = 18*(1 - k/vueltas) + .4;
-    for(const a of nodos){ a.fx = -a.x*.035; a.fy = -a.y*.05; }
-    for(let i = 0; i < n; i++) for(let j = i + 1; j < n; j++){
-      const a = nodos[i], b = nodos[j], dx = a.x - b.x || .01*(i - j), dy = a.y - b.y || .01, d2 = Math.max(60, dx*dx*.45 + dy*dy), f = 5200/d2;
-      a.fx += dx*f/Math.sqrt(d2)*3; a.fy += dy*f/Math.sqrt(d2)*3; b.fx -= dx*f/Math.sqrt(d2)*3; b.fy -= dy*f/Math.sqrt(d2)*3;
-    }
-    for(const [a, b] of pares){
-      const dx = b.x - a.x, dy = b.y - a.y, d = Math.sqrt(dx*dx + dy*dy) || 1, f = (d - largo)*.07;
-      a.fx += dx/d*f; a.fy += dy/d*f; b.fx -= dx/d*f; b.fy -= dy/d*f;
-    }
-    for(const a of nodos){
-      const m = Math.sqrt(a.fx*a.fx + a.fy*a.fy) || 1, p = Math.min(m, calor);
-      a.x += a.fx/m*p; a.y += a.fy/m*p;
-    }
-  }
-}
-// `centro`: el id de la nota elegida; el mapa es entonces el de lo que la rodea.
-function mapa(svg, centro){
-  const d = v.vista, vecinos = d.notas.map(() => []);
-  for(const [a, b] of d.enlaces) if(vecinos[a] && vecinos[b]){ vecinos[a].push(b); vecinos[b].push(a); }
-  let van = d.notas.map((_, i) => i);
-  if(centro){ const c = d.notas.findIndex(n => n.id === centro); van = c < 0 ? [] : [c, ...vecinos[c].slice(0, 24)]; }
-  else if(van.length > EN_MAPA) van = van.sort((a, b) => vecinos[b].length - vecinos[a].length).slice(0, EN_MAPA);
-  const huella = JSON.stringify([centro || '', svg.clientWidth, svg.clientHeight, van.map(i => d.notas[i].id), d.enlaces]);
-  if(svg.huella === huella) return;
-  svg.huella = huella;
-  const de = new Map(), nodos = van.map(i => { const x = {i, nota:d.notas[i], une:vecinos[i].length, x:0, y:0}; de.set(i, x); return x; });
-  const pares = d.enlaces.filter(([a, b]) => de.has(a) && de.has(b)).map(([a, b]) => [de.get(a), de.get(b)]);
-  coloca(nodos, pares);
-  const W = svg.clientWidth || 800, H = svg.clientHeight || 500, mx = centro ? 60 : 90, my = centro ? 26 : 40;
-  const xs = nodos.map(a => a.x), ys = nodos.map(a => a.y);
-  const x0 = Math.min(0, ...xs), x1 = Math.max(0, ...xs), y0 = Math.min(0, ...ys), y1 = Math.max(0, ...ys);
-  let z = Math.min(1.7, (W - 2*mx)/Math.max(1, x1 - x0), (H - 2*my)/Math.max(1, y1 - y0));
-  // Lo que sobra a lo ancho se aprovecha: los nombres van tumbados.
-  const ancho = centro ? 1 : Math.max(1, Math.min(1.6, (W - 2*mx)/Math.max(1, x1 - x0)/z));
-  for(const a of nodos) a.x *= ancho;
-  let tx = W/2 - ancho*(x0 + x1)/2*z, ty = H/2 - (y0 + y1)/2*z;
-  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
-  const rayas = pares.map(([a, b]) => { const e = dibuja('line', {class:'cu-raya'}); e.une = [a, b]; return e; });
-  const todos = nodos.length <= CON_NOMBRE;
-  const bolas = nodos.map(a => {
-    const r = Math.min(13, 5 + 1.5*Math.sqrt(a.une)) + (a.nota.id === centro ? 3 : 0);
-    const nombre = a.nota.nombre.length > 30 ? a.nota.nombre.slice(0, 29).trimEnd() + '…' : a.nota.nombre;
-    const g = dibuja('g', {class:'cu-bola cu-' + a.nota.clase + (a.nota.id === centro ? ' cu-centro' : '') +
-      ((todos && !centro) || a.nota.id === centro || (!centro && a.nota.clase === 'proyecto') || (!centro && a.une > 4) ? '' : ' cu-muda')});
-    const t = dibuja('text', {y:r + 15}), titulo = dibuja('title');
-    t.textContent = nombre; titulo.textContent = a.nota.nombre;
-    g.rotulo = t;
-    g.append(titulo, dibuja('circle', {r:r + 8, class:'cu-tacto'}), dibuja('circle', {r}), t);
-    g.de = a;
-    g.onclick = () => { if(!svg.arrastrado && a.nota.id !== centro) abre(a.nota.id); };
-    g.onpointerenter = () => senala(a);
-    g.onpointerleave = () => senala(null);
-    return g;
+/* ---------- todo junto: cliente, proyecto y equipos, con sus hilos ---------- */
+let hilos = [], piezas = null;
+function pinta_todo(){
+  const d = v.vista, busca = llano(v.busca), casa = o => [o.nombre, (nota(o.cliente) || {}).nombre, ...o.con.map(i => (nota(i) || {}).nombre)].some(t => llano(t).includes(busca));
+  const van = d.obras.filter(o => (v.todos || busca || o.tono !== 'cerrado') && (!busca || casa(o)));
+  const cerrados = d.obras.filter(o => o.tono === 'cerrado').length, grupos = new Map();
+  for(const o of van){ if(!grupos.has(o.cliente)) grupos.set(o.cliente, []); grupos.get(o.cliente).push(o); }
+  // Un cliente sin proyectos a la vista sale si se busca, o al verlo todo.
+  for(const n of d.notas) if(n.clase === 'cliente' && !grupos.has(n.id) && (busca ? llano(n.nombre).includes(busca) : v.todos)) grupos.set(n.id, []);
+  piezas = {obras:new Map(), clientes:new Map(), cosas:new Map()};
+  const filas = [...grupos].map(([id, suyas]) => {
+    const c = id && nota(id) ? cliente(nota(id)) : pon_texto('span', 'cu-nadie', 'Sin cliente');
+    if(id) piezas.clientes.set(id, c);
+    return crea('div', 'cu-grupo', c, crea('div', 'cu-suyas', ...suyas.map(o => { const t = tarjeta(o); piezas.obras.set(o.id, t); return t; })));
   });
-  function senala(a){
-    svg.setAttribute('class', a ? 'cu-mira' : '');
-    const con = new Set(a ? [a.i, ...vecinos[a.i]] : []);
-    for(const g of bolas) g.classList.toggle('cu-cerca', con.has(g.de.i));
-    for(const l of rayas) l.classList.toggle('cu-cerca', !!a && l.une.includes(a));
+  const usos = new Map(d.notas.filter(n => n.clase === 'equipo' || n.clase === 'tema').map(n => [n.id, d.obras.filter(o => o.con.includes(n.id)).length]));
+  const cosas = [...usos].filter(([id, n]) => van.some(o => o.con.includes(id)) || (busca ? llano(nota(id).nombre).includes(busca) : !n || v.todos))
+    .map(([id, n]) => { const t = cosa(nota(id), n > 1 ? 'En ' + n + ' proyectos' : ''); piezas.cosas.set(id, t); return t; });
+  hilos = [];
+  for(const o of van){
+    if(piezas.clientes.has(o.cliente)) hilos.push({de:piezas.clientes.get(o.cliente), a:piezas.obras.get(o.id), son:[o.cliente, o.id]});
+    for(const i of o.con) if(piezas.cosas.has(i)) hilos.push({de:piezas.obras.get(o.id), a:piezas.cosas.get(i), son:[o.id, i]});
   }
-  function pon(){
-    for(const l of rayas){
-      const [a, b] = l.une;
-      l.setAttribute('x1', (a.x*z + tx).toFixed(1)); l.setAttribute('y1', (a.y*z + ty).toFixed(1));
-      l.setAttribute('x2', (b.x*z + tx).toFixed(1)); l.setAttribute('y2', (b.y*z + ty).toFixed(1));
-    }
-    for(const g of bolas){
-      const x = g.de.x*z + tx;
-      g.setAttribute('transform', 'translate(' + x.toFixed(1) + ' ' + (g.de.y*z + ty).toFixed(1) + ')');
-      // Junto a un borde, el nombre va hacia dentro: si no, se corta.
-      const medio = g.rotulo.textContent.length*3.4;
-      g.rotulo.setAttribute('text-anchor', x < medio && x > 0 ? 'start' : x > W - medio && x < W ? 'end' : 'middle');
-    }
+  for(const [id, e] of [...piezas.obras, ...piezas.clientes, ...piezas.cosas]){ e.onpointerenter = () => senala(id); e.onpointerleave = () => senala(null); e.onfocus = () => senala(id); e.onblur = () => senala(null); }
+  $('cuGrupos').replaceChildren(...filas);
+  $('cuCosas').replaceChildren(...cosas);
+  $('cuCabezas').hidden = !filas.length && !cosas.length;
+  $('cuVacio').hidden = !!(filas.length || cosas.length);
+  $('cuVacio').textContent = busca ? 'Nada se llama así.' : d.obras.length ? 'No hay proyectos en marcha. Pulsa «Todos» para ver los cerrados.'
+    : 'Aquí saldrá cada proyecto con su cliente y sus equipos. Apunta uno en «Proyectos», tráelos de Monday aquí debajo, o dile a LIV: «apunta que Hidrotec quiere los informes en PDF».';
+  $('cuMarcha').setAttribute('aria-pressed', String(!v.todos));
+  $('cuTodos').setAttribute('aria-pressed', String(v.todos));
+  $('cuFiltro').hidden = !cerrados;
+  hila();
+}
+// El hilo entero de una tarjeta: de un proyecto, su cliente y sus equipos; de un cliente o un equipo, sus proyectos y lo que llevan.
+function senala(id){
+  const con = new Set();
+  if(id){
+    con.add(id);
+    const suyas = piezas.obras.has(id) ? [id] : v.vista.obras.filter(o => o.cliente === id || o.con.includes(id)).map(o => o.id);
+    for(const x of suyas){ con.add(x); const o = obra(x); if(o.cliente && (x === id || o.con.includes(id))) con.add(o.cliente); if(x === id || o.cliente === id) for(const i of o.con) con.add(i); }
   }
-  svg.setAttribute('class', '');
-  svg.replaceChildren(...rayas, ...bolas);
-  pon();
-  let desde = null;
-  svg.onwheel = e => {
-    e.preventDefault();
-    const caja = svg.getBoundingClientRect(), x = e.clientX - caja.left, y = e.clientY - caja.top;
-    const nuevo = Math.min(5, Math.max(.15, z*Math.exp(-e.deltaY*.0015)));
-    tx = x - (x - tx)*nuevo/z; ty = y - (y - ty)*nuevo/z; z = nuevo;
-    pon();
-  };
-  svg.onpointerdown = e => { desde = {x:e.clientX, y:e.clientY, tx, ty}; svg.arrastrado = false; };
-  svg.onpointermove = e => {
-    if(!desde) return;
-    const dx = e.clientX - desde.x, dy = e.clientY - desde.y;
-    if(!svg.arrastrado && Math.abs(dx) + Math.abs(dy) < 5) return;
-    if(!svg.arrastrado && svg.setPointerCapture) svg.setPointerCapture(e.pointerId);
-    svg.arrastrado = true;
-    tx = desde.tx + dx; ty = desde.ty + dy;
-    pon();
-  };
-  svg.onpointerup = svg.onpointercancel = () => { desde = null; };
+  $('cuLienzo').classList.toggle('cu-mira', !!id);
+  for(const [x, e] of [...piezas.obras, ...piezas.clientes, ...piezas.cosas]) e.classList.toggle('cu-cerca', con.has(x));
+  for(const h of hilos) if(h.raya) h.raya.classList.toggle('cu-cerca', con.has(h.son[0]) && con.has(h.son[1]));
+}
+// Los equipos se ponen a la altura de los proyectos que los llevan, y se tienden los hilos.
+function hila(){
+  const caja = $('cuLienzo').getBoundingClientRect(), centro = e => { const r = e.getBoundingClientRect(); return r.top - caja.top + r.height/2; };
+  if(!piezas || !caja.width) return;
+  const estrecho = getComputedStyle($('cuCosas')).position !== 'absolute', cosas = [...piezas.cosas].map(([id, e]) => {
+    const suyas = v.vista.obras.filter(o => o.con.includes(id) && piezas.obras.has(o.id)).map(o => centro(piezas.obras.get(o.id)));
+    return {e, alto:e.getBoundingClientRect().height, y:suyas.length ? suyas.reduce((a, b) => a + b, 0)/suyas.length : 1e6};
+  }).sort((a, b) => a.y - b.y);
+  let fin = 0;
+  for(const c of cosas){
+    if(estrecho){ c.e.style.top = ''; continue; }
+    const y = Math.max(fin, c.y === 1e6 ? fin + 10 : c.y - c.alto/2);
+    c.e.style.top = Math.round(y) + 'px';
+    fin = y + c.alto + 10;
+  }
+  // Si se han ido acumulando hacia abajo, se suben lo que quepa.
+  const tope = Math.max($('cuGrupos').getBoundingClientRect().height, 0);
+  if(!estrecho && fin - 10 > tope){
+    let suelo = Math.max(tope, cosas.reduce((n, c) => n + c.alto + 10, -10));
+    for(const c of [...cosas].reverse()){ const y = Math.min(parseFloat(c.e.style.top), suelo - c.alto); c.e.style.top = Math.round(y) + 'px'; suelo = y - 10; }
+    fin = Math.max(tope, cosas.reduce((n, c) => n + c.alto + 10, 0));
+  }
+  $('cuLienzo').style.minHeight = estrecho ? '' : Math.ceil(fin) + 'px';
+  const svg = $('cuHilos'), alto = $('cuLienzo').getBoundingClientRect().height;
+  svg.setAttribute('viewBox', '0 0 ' + caja.width + ' ' + alto);
+  svg.setAttribute('width', caja.width); svg.setAttribute('height', alto);
+  svg.replaceChildren(...(estrecho ? [] : hilos.map(h => {
+    const a = h.de.getBoundingClientRect(), b = h.a.getBoundingClientRect();
+    const x1 = a.right - caja.left, y1 = a.top - caja.top + a.height/2, x2 = b.left - caja.left, y2 = b.top - caja.top + b.height/2, m = (x2 - x1)*.5;
+    h.raya = dibuja('path', {class:'cu-hilo', d:'M' + x1.toFixed(1) + ' ' + y1.toFixed(1) + 'C' + (x1 + m).toFixed(1) + ' ' + y1.toFixed(1) + ' ' + (x2 - m).toFixed(1) + ' ' + y2.toFixed(1) + ' ' + x2.toFixed(1) + ' ' + y2.toFixed(1)});
+    return h.raya;
+  })));
 }
 
-/* ---------- la nota ---------- */
+/* ---------- una ficha ---------- */
 function enlaza(nombre, dicho){
   const id = la() && la().salen[llano(nombre)];
   if(!id) return null;
-  const b = crea('button', 'cu-enlace', dicho);
-  b.type = 'button';
-  b.onclick = () => abre(id);
+  const b = boton('cu-enlace', () => abre(id));
+  b.textContent = dicho;
   return b;
 }
-function pinta_nota(){
-  const f = la();
-  $('cuNombre').textContent = f.nombre;
-  $('cuDe').textContent = f.proyecto ? 'Proyecto · su ficha, lo pendiente y la bitácora se ponen al día solas' :
-    {proyecto:'Proyecto', cliente:'Cliente', equipo:'Equipo', tema:'Tema'}[f.clase];
-  $('cuLee').hidden = v.edita;
+const lee = (caja, crudo) => { LivFormato.pinta(caja, crudo, enlaza); return caja; };
+function parte(titulo, clase, ...dentro){ return crea('section', 'cu-parte ' + (clase || ''), pon_texto('h4', '', titulo), ...dentro); }
+function pinta_ficha(){
+  const f = la(), w = f.vista, o = obra(f.id), izq = [], der = [];
+  const cabeza = crea('div', 'cu-titular', f.clase === 'cliente' ? pon_texto('i', 'cu-sigla', siglas(f.nombre)) : o ? null : icono(f));
+  const dueno = o && nota(o.cliente), nombre = crea('div', 'cu-dentro', pon_texto('h3', '', f.nombre));
+  cabeza.append(nombre);
+  if(o){
+    if(o.total) cabeza.append(crea('div', 'cu-dato', aro(o, 27), crea('span', '', pon_texto('b', '', o.hechas + ' de ' + o.total), 'tareas hechas')));
+    if(o.dia) cabeza.append(crea('div', 'cu-dato' + (o.tono !== 'cerrado' && faltan(o.dia) < 0 ? ' cu-ojo' : ''), crea('span', '', pon_texto('b', '', dia(o.dia)), o.tono === 'cerrado' ? 'entrega' : plazo(o.dia))));
+    const bajo = crea('p', 'cu-linea cu-' + o.tono, pon_texto('span', 'cu-estado', o.estado ? o.estado[0].toUpperCase() + o.estado.slice(1) : TONO[o.tono]), w.codigo ? pon_texto('span', '', w.codigo) : null);
+    if(dueno){ const b = boton('cu-enlace', () => abre(dueno.id)); b.textContent = dueno.nombre; bajo.append(b); }
+    nombre.append(bajo);
+    if(w.que) nombre.append(pon_texto('p', 'cu-que', w.que));
+  }else nombre.append(pon_texto('p', 'cu-linea', {cliente:'Cliente', equipo:'Equipo', tema:'Criterio', proyecto:'Proyecto'}[f.clase] + (w.obras.length ? (f.clase === 'cliente' ? ' · ' : ' · en ') + cuantas(w.obras.length, 'proyecto', 'proyectos') : '')));
+
+  if(w.faltan && w.faltan.length) izq.push(parte('Lo que falta', '', crea('ul', 'cu-faltan', ...w.faltan.map(t => {
+    const tarde = t.dia && faltan(t.dia) < 0;
+    return crea('li', '', crea('span', 'cu-dentro', pon_texto('b', '', t.que), t.mas ? pon_texto('span', 'cu-pie', t.mas) : null),
+      t.alta ? pon_texto('em', 'cu-alta', 'Urgente') : null, t.dia ? pon_texto('em', tarde ? 'cu-ojo' : '', (tarde ? 'Era el ' : '') + dia(t.dia)) : null);
+  }))));
+  if(!o && w.obras.length) izq.push(parte(f.clase === 'cliente' ? 'Sus proyectos' : 'Dónde se ha usado', '', crea('div', 'cu-rejilla', ...w.obras.map(i => tarjeta(obra(i))))));
+  if(w.pasado && w.pasado.length) izq.push(parte('Lo que ha pasado', '', crea('ol', 'cu-tiempo', ...w.pasado.map(a =>
+    crea('li', a.junta ? 'cu-junta' : '', pon_texto('em', '', dia(a.dia) + (a.junta ? ' · reunión' : '')), pon_texto('p', '', a.texto))))));
+  if(w.apuntes.length) izq.push(parte('Apuntes', '', crea('div', 'cu-papeles', ...w.apuntes.map(a => crea('div', 'cu-papel', lee(document.createElement('p'), a.texto), pon_texto('em', '', dia(a.dia)))))));
+  if(w.resto) izq.push(parte('Escrito a mano', '', lee(crea('div', 'cu-lee'), w.resto)));
+  // La nota de un proyecto que lleva LIV en otro PC, o que ya no esta: tal cual.
+  if(!o && f.clase === 'proyecto') izq.unshift(parte('La nota', '', lee(crea('div', 'cu-lee'), f.texto)));
+  if(w.con && w.con.length) der.push(parte('Qué lleva', '', crea('div', 'cu-pila', ...w.con.map(c => cosa(nota(c.id), c.porque)))));
+  if(w.gente.length) der.push(parte('Quién', '', crea('ul', 'cu-gente', ...w.gente.map(g => crea('li', '', pon_texto('i', 'cu-sigla', siglas(g.nombre)), crea('span', 'cu-dentro', pon_texto('b', '', g.nombre), g.es ? pon_texto('span', 'cu-pie', g.es) : null))))));
+  if(w.datos && w.datos.length) der.push(parte('En Monday', '', crea('dl', 'cu-datos', ...w.datos.flatMap(([k, t]) => [pon_texto('dt', '', k), pon_texto('dd', '', t)]))));
+  if(!izq.length) izq.push(pon_texto('p', 'cu-vacio', 'Todavía no hay nada apuntado aquí. Escríbelo abajo, o díselo a LIV.'));
+  $('cuFicha').replaceChildren(cabeza, crea('div', 'cu-cols' + (der.length ? '' : ' cu-sola'), crea('div', 'cu-col', ...izq), ...(der.length ? [crea('div', 'cu-col', ...der)] : [])));
+  $('cuFicha').hidden = v.edita;
   $('cuEscribe').hidden = !v.edita;
   $('cuApunta').hidden = v.edita;
   $('cuApunte').placeholder = f.proyecto ? 'Apuntar en su bitácora…' : 'Apuntar algo…';
-  if(!v.edita){
-    const vacia = !f.texto.replace(/^#+ .*$/gm, '').trim();
-    LivFormato.pinta($('cuLee'), vacia ? 'Todavía no hay nada apuntado.' : f.texto.replace(/^## Apuntes\s*$(?![\s\S]*\S)/m, ''), enlaza);
-  }
-  $('cuEdita').hidden = v.edita;
-  $('cuAbre').hidden = v.edita;
-  $('cuQuita').hidden = v.edita || !!f.proyecto;
+  $('cuHace').hidden = v.edita;
+  $('cuWeb').hidden = !f.web;
+  $('cuQuita').hidden = !!f.proyecto || !!f.monday;
   $('cuQuita').textContent = v.borra ? 'Pulsa otra vez para quitarla' : 'Quitar';
   $('cuQuita').classList.toggle('seguro', v.borra);
-  $('cuEntranCaja').hidden = !f.cerca.length;
-  $('cuEntran').replaceChildren(...f.cerca.map(n => {
-    const li = crea('li', 'cu-nota'), b = crea('button', '');
-    b.type = 'button';
-    b.append(crea('span', 'cu-punto cu-' + n.clase), crea('span', 'que', n.nombre));
-    b.onclick = () => abre(n.id);
-    li.append(b);
-    return li;
+}
+
+/* ---------- de donde salen los de Monday ---------- */
+const hace = s => { const m = Math.round((Date.now()/1000 - s)/60); return m < 2 ? 'ahora mismo' : m < 60 ? 'hace ' + m + ' min' : m < 1440 ? 'hace ' + Math.round(m/60) + ' h' : 'hace ' + Math.round(m/1440) + ' días'; };
+function pinta_monday(){
+  const m = v.vista.monday, elige = !!m && !m.sin_mapa && !m.va && (v.cambia || (!m.tablero && !m.no));
+  $('cuMonday').hidden = !m;
+  if(!m) return;
+  $('cuMondayElige').hidden = !elige;
+  $('cuMondayHace').hidden = elige || !!m.sin_mapa || m.va;
+  $('cuMondayTrae').hidden = !m.tablero;
+  $('cuMondayDeja').hidden = !v.cambia;
+  $('cuMondayCambia').textContent = m.tablero ? 'Cambiar' : 'Traer mis proyectos de Monday';
+  $('cuMondayDice').textContent = m.sin_mapa ? 'Para traer tus proyectos de Monday, primero deja que LIV lo recorra: está en la pestaña «Monday».'
+    : m.va ? 'Trayendo tus proyectos de Monday…' : m.mal ? 'De Monday no he podido traer lo último: ' + m.mal
+    : m.tablero && !elige ? cuantas(m.cuantos, 'proyecto', 'proyectos') + ' de Monday, de «' + m.tablero.nombre + '»' + (m.visto ? ', ' + hace(m.visto) : '') + '.' : '';
+  $('cuMondayDice').hidden = !$('cuMondayDice').textContent;
+  if(!elige || $('cuMondayCual').puesto === m.tableros.length) return;
+  $('cuMondayCual').puesto = m.tableros.length;   // no se rehace mientras se esta eligiendo
+  $('cuMondayCual').replaceChildren(...[...m.tableros, ...(m.tablero ? [{id:'', nombre:'No traer proyectos de Monday'}] : [])].map(t => {
+    const o = pon_texto('option', '', t.nombre + (t.espacio ? ' (' + t.espacio + ')' : ''));
+    o.value = t.id;
+    return o;
   }));
+  $('cuMondayCual').value = m.tablero ? m.tablero.id : m.sugerido || (m.tableros[0] || {id:''}).id;
 }
 
 function pinta(){
   const d = v.vista, f = la();
-  for(const id of ['cuDice', 'cuDiceNueva', 'cuDiceMapa']){
-    const suyo = (id === 'cuDice' && f) || (id === 'cuDiceNueva' && !f && v.nueva) || (id === 'cuDiceMapa' && !f && !v.nueva);
-    $(id).hidden = !suyo || !v.dice;
-    $(id).textContent = suyo ? v.dice : '';
-  }
+  const mal = d && !v.dice && !f && !v.nueva && d.mal.length ? 'No se ha podido escribir en ' + d.mal.map(n => '«' + n + '»').join(', ') + '. Si está abierta en otro programa, ciérrala.' : v.dice;
+  $('cuDice').hidden = !mal;
+  $('cuDice').textContent = mal;
   $('cuNota').hidden = !f;
-  $('cuLado').hidden = !f;
   $('cuNueva').hidden = !!f || !v.nueva;
-  $('cuMapaCaja').hidden = !!f || v.nueva;
-  $('cuVerMapa').hidden = !f && !v.nueva;
+  $('cuTodo').hidden = !!f || v.nueva;
+  $('cuAtras').hidden = !f && !v.nueva;
+  $('cuFondo').hidden = !!f || v.nueva;
+  $('cuMandos').hidden = !!f || v.nueva;
   if(!d) return;
-  if(d.mal && d.mal.length && !v.dice && !f && !v.nueva){
-    $('cuDiceMapa').hidden = false;
-    $('cuDiceMapa').textContent = 'No se ha podido escribir en ' + d.mal.map(n => '«' + n + '»').join(', ') + '. Si está abierta en otro programa, ciérrala.';
-  }
   $('cuDonde').textContent = d.carpeta;
   $('cuDonde').title = d.carpeta;
-  pinta_lista();
+  pinta_monday();
   const elige = $('cuProyecto'), puesto = elige.value;
-  elige.replaceChildren(...['', ...d.proyectos].map(p => { const o = crea('option', '', p || 'Ninguno'); o.value = p; return o; }));
+  elige.replaceChildren(...['', ...d.proyectos].map(p => { const o = pon_texto('option', '', p || 'Ninguno'); o.value = p; return o; }));
   elige.value = puesto;
-  if(f){ pinta_nota(); mapa($('cuCerca'), f.id); }
-  else if(!v.nueva){
-    $('cuVacio').hidden = !!d.notas.length;
-    $('cuMapa').hidden = !d.notas.length;
-    if(d.notas.length) mapa($('cuMapa'), null);
-    $('cuTope').hidden = d.notas.length <= EN_MAPA;
-    $('cuTope').textContent = 'Se dibujan las ' + EN_MAPA + ' más enlazadas de ' + d.notas.length + '.';
-  }
+  if(f) pinta_ficha();
+  else if(!v.nueva) pinta_todo();
 }
 
 function arranca(m){
   manos = m;
-  $('cuBusca').oninput = () => { v.busca = $('cuBusca').value; if(v.vista) pinta_lista(); };
-  $('cuVerMapa').onclick = al_mapa;
+  $('cuBusca').oninput = () => { v.busca = $('cuBusca').value; if(v.vista) pinta_todo(); };
+  $('cuMarcha').onclick = () => { v.todos = false; pinta(); };
+  $('cuTodos').onclick = () => { v.todos = true; pinta(); };
+  $('cuAtras').onclick = al_principio;
   $('cuCarpeta').onclick = () => manda({que:'carpeta', id:v.elegida});
-  $('cuOtra').onclick = () => {
-    if(v.edita){ v.dice = 'Tienes esta nota a medio escribir: guárdala o cancela.'; pinta(); return; }
-    al_mapa(); v.nueva = true; pinta(); $('cuNuevaNombre').focus();
-  };
+  $('cuOtra').onclick = () => { v.nueva = true; v.dice = ''; pinta(); $('cuNuevaNombre').focus(); };
   $('cuNueva').onsubmit = async e => {
     e.preventDefault();
     if(await manda({que:'apunta', clase:$('cuClase').value, nombre:$('cuNuevaNombre').value, texto:$('cuNuevaTexto').value, proyecto:$('cuProyecto').value}))
       $('cuNuevaNombre').value = $('cuNuevaTexto').value = $('cuProyecto').value = '';
   };
-  $('cuCancela').onclick = al_mapa;
+  $('cuCancela').onclick = al_principio;
   $('cuApunta').onsubmit = async e => {
     e.preventDefault();
     const texto = $('cuApunte').value.trim();
@@ -339,12 +341,14 @@ function arranca(m){
   $('cuEdita').onclick = () => { v.edita = true; v.borra = false; v.dice = ''; $('cuTexto').value = la().libre; pinta(); $('cuTexto').focus(); };
   $('cuDeja').onclick = () => { v.edita = false; v.dice = ''; trae(); };
   $('cuEscribe').onsubmit = e => { e.preventDefault(); return manda({que:'guarda', id:la().id, sello:la().sello, texto:$('cuTexto').value}); };
+  $('cuWeb').onclick = () => manda({que:'monday_abre', id:la().id});
+  $('cuMondayTrae').onclick = () => manda({que:'monday_trae', id:v.elegida});
+  $('cuMondayCambia').onclick = () => { v.cambia = true; $('cuMondayCual').puesto = 0; pinta(); };
+  $('cuMondayDeja').onclick = () => { v.cambia = false; pinta(); };
+  $('cuMondayElige').onsubmit = async e => { e.preventDefault(); if(await manda({que:'monday', tablero:$('cuMondayCual').value, id:v.elegida})){ v.cambia = false; pinta(); } };
   $('cuAbre').onclick = () => manda({que:'abre', id:la().id});
   $('cuQuita').onclick = () => { if(!v.borra){ v.borra = true; pinta(); return; } return manda({que:'quita', id:la().id}); };
-  if(typeof ResizeObserver === 'function'){
-    const mide = new ResizeObserver(() => { if(manos.cual() === 'cuaderno' && v.vista) la() ? mapa($('cuCerca'), la().id) : v.nueva || !v.vista.notas.length || mapa($('cuMapa'), null); });
-    mide.observe($('cuMapa')); mide.observe($('cuCerca'));
-  }
+  if(typeof ResizeObserver === 'function') new ResizeObserver(() => { if(v.vista && !la() && !v.nueva) hila(); }).observe($('cuTodo'));
 }
 return Object.freeze({arranca, trae});
 })();

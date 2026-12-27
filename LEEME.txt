@@ -834,14 +834,34 @@ Quién escribe qué:
 - LO DEMÁS ES TUYO. LIV añade renglones en «Apuntes», con su fecha, y no
   toca lo que escribas tú.
 
-Se ve en la pestaña «Cuaderno»: a la izquierda las notas; en medio, el mapa
-de cómo se enlazan (la rueda acerca, arrastrar mueve, un clic abre). Dentro
-de una nota, lo azul lleva a otra. Para enlazar tú, escribe el nombre entre
-dobles corchetes: [[Hospital de Talca]].
+LOS PROYECTOS DE TU MONDAY también tienen su nota, si lo tienes conectado y
+LIV ya lo ha recorrido. Los saca del tablero que los junta (una fila por
+proyecto) y les pone su cliente, su código, su estado, las demás columnas y,
+de los que están en marcha, las tareas abiertas de su propio tablero. Si no
+está claro qué tablero es, lo eliges al pie del panel; ahí mismo se actualiza,
+se cambia o se deja de traer. Se vuelven a mirar solos al abrir el panel, como
+mucho una vez por hora (cada seis con el plan gratis de Monday). Mirarlos no
+pasa por Claude ni cambia nada en Monday.
+- Un proyecto que está en LIV y en Monday (mismo código o mismo nombre)
+  tiene una sola nota, con lo de los dos.
+- No se copian correos ni teléfonos. Las demás columnas sí, y ahí puede
+  haber importes: tenlo en cuenta si compartes tu carpeta Documentos.
+- Si sale de ese tablero o desconectas Monday, su nota se va a .trash; si
+  habías escrito en ella, se queda.
+
+Se ve en la pestaña «Cuaderno» y se lee de izquierda a derecha: el cliente,
+sus proyectos y los equipos o criterios que lleva cada uno, unidos con un
+hilo. La tarjeta de un proyecto dice cómo va, para cuándo es, qué parte de
+sus tareas está hecha y si tiene alguna atrasada. Al pasar por encima de una
+tarjeta se enciende su hilo entero; con un clic se abre su ficha: lo que
+falta, lo que ha pasado, qué lleva y por qué, y quién está. Arriba se busca,
+y «Todos» enseña también los cerrados. En «Escribir en ella» pones lo tuyo;
+para enlazar otra nota, su nombre entre dobles corchetes:
+[[Hospital de Talca]].
 
 Son archivos de texto normales, en Documentos\LIV\Cuaderno. No necesitas
 nada más; y si usas Obsidian, ábrela allí con «Abrir carpeta como bóveda»
-y verás las mismas notas y el mismo mapa. Lo que escribas en Obsidian, LIV
+y verás las mismas notas y sus enlaces. Lo que escribas en Obsidian, LIV
 lo lee.
 
 Lo que conviene saber:
@@ -1129,7 +1149,8 @@ sus notas, de su gente el nombre, la empresa y la nota (no el correo ni el
 teléfono), y la ruta de su carpeta con el nombre de los últimos archivos
 tocados, no lo que hay dentro. Lo que haces con clics en su panel no sale.
 Tu cuaderno, igual: está en tu PC. A Claude va la nota que LIV mira o lo que
-encuentra al buscar (marcado con la flecha), y el nombre de las notas que
+encuentra al buscar (marcado con la flecha), con lo que venga de tu Monday si
+es de un proyecto de allí, y el nombre de las notas que
 tú nombras al hablar. Lo que escribes en su panel no sale.
 Tus reuniones: el audio y el texto están en tu PC. Con «Este PC» el audio no
 sale nunca; con «ElevenLabs» va entero a ElevenLabs para volver en texto. El
@@ -1277,24 +1298,22 @@ GELA\LIV tu carpeta es GELA\ALPHA: mira el apartado siguiente.)
 En %LOCALAPPDATA%\GELA\LIV\agente: la clave, lo que recuerda de ti, los
 avisos, tu agenda (agenda.json), tus tareas (tareas.json), tus contactos
 (contactos.json), tus proyectos con su bitácora (proyectos.json), tus
-reuniones (reuniones.json y la carpeta reuniones, con el audio y el texto
-de cada una), las rutinas, su carácter, tus habilidades
-y tus conectores. También
-la cuenta de correo (correo.json), con su contraseña cifrada por Windows
-para tu usuario: copiada a otro PC no sirve. Y la imagen de tu firma
-(firma.png, firma.jpg o firma.gif, con firma.json). El cuaderno no está
-aquí, sino en Documentos\LIV\Cuaderno. Las llaves de tus
-programas (conexiones.json), cifradas igual, lo que LIV ha hecho en ellos
-(conexiones.jsonl), lo que sabe de tu Monday (monday.json y
-monday-estado.json) y lo de Blender y SketchUp (carpeta programas). En
-SketchUp queda además el complemento de LIV; «Desconectar» lo quita. También
-el diario de
-lo hablado (diario.jsonl): lo que le dijiste y lo que contestó, para
-acordarse otro día; borrar ese archivo lo vacía. Y un registro de los
-últimos 300 turnos (turnos.jsonl): lo
-que entendió, lo que contestó y cuánto tardó cada parte. Sirve para saber
-por qué algo va lento o mal, no sale de tu PC, y COMPROBAR.cmd enseña los
-últimos. Borrar esa carpeta la deja como recién instalada.
+reuniones (reuniones.json y la carpeta reuniones, con el audio y el texto de
+cada una), las rutinas, su carácter, tus habilidades y tus conectores. También
+la cuenta de correo (correo.json), con su contraseña cifrada por Windows para
+tu usuario: copiada a otro PC no sirve. Y la imagen de tu firma (firma.png,
+firma.jpg o firma.gif, con firma.json). El cuaderno no está aquí, sino en
+Documentos\LIV\Cuaderno. Las llaves de tus programas (conexiones.json),
+cifradas igual, lo que LIV ha hecho en ellos (conexiones.jsonl), lo que sabe
+de tu Monday (monday.json, monday-estado.json y monday-proyectos.json) y lo de
+Blender y SketchUp (carpeta programas). En SketchUp queda además el
+complemento de LIV; «Desconectar» lo quita. También el diario de lo hablado
+(diario.jsonl): lo que le dijiste y lo que contestó, para acordarse otro día;
+borrar ese archivo lo vacía. Y un registro de los últimos 300 turnos
+(turnos.jsonl): lo que entendió, lo que contestó y cuánto tardó cada parte.
+Sirve para saber por qué algo va lento o mal, no sale de tu PC, y
+COMPROBAR.cmd enseña los últimos. Borrar esa carpeta la deja como recién
+instalada.
 
 La ventana se abre siempre en la misma dirección de tu propio PC
 (127.0.0.1, puerto 47821; si está ocupado, el 47822 o el 47823). No es una

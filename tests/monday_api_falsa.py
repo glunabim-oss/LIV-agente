@@ -199,6 +199,8 @@ class Api:
         return {"id": x["id"], "name": x["name"], "url": f"https://estudio.monday.com/boards/{t}/pulses/{x['id']}", "group": {"id": x["group"]}, "column_values": celdas, "board": {"id": t}}
 
     def Tablero(self, q, v, quien):
+        if len(v["t"]) > 1:
+            return {"boards": [b for t in v["t"] for b in self.Tablero(q, {**v, "t": [t]}, quien)["boards"]]}
         t = v["t"][0]
         if t not in self.enteros:
             return {"boards": []}

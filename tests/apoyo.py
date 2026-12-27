@@ -12,7 +12,7 @@ import zlib
 from pathlib import Path
 from unittest import mock
 
-from nucleo import (bimcollab, bimcollab_mcp, contactos, correo, dalux_mcp, cuaderno, encargos, enlaces, google, lugar, monday_api, paginas,
+from nucleo import (bimcollab, bimcollab_mcp, contactos, correo, dalux_mcp, cuaderno, encargos, enlaces, google, lugar, monday_api, monday_proyectos, paginas,
                     programas, proyectos, reuniones, rutinas, tiempo)
 
 
@@ -60,7 +60,7 @@ def casa_de_prueba(caso):
                           ("PERSONALIDAD", raiz / "personalidad.txt"), ("HABILIDADES", raiz / "habilidades"),
                           ("MCP", raiz / "mcp.json"), ("CONEXIONES", raiz / "conexiones.json"),
                           ("MONDAY", raiz / "monday.json"), ("MONDAY_ESTADO", raiz / "monday-estado.json"),
-                          ("MONDAY_AGENTES", raiz / "monday-agentes.json"), ("MONDAY_GUIA", raiz / "monday-guia.json"),
+                          ("MONDAY_AGENTES", raiz / "monday-agentes.json"), ("MONDAY_PROYECTOS", raiz / "monday-proyectos.json"), ("MONDAY_GUIA", raiz / "monday-guia.json"),
                           ("ACTOS", raiz / "conexiones.jsonl"), ("PROGRAMAS", raiz / "programas"),
                           ("BIMCOLLAB", raiz / "bimcollab.json"),
                           ("CAPTURAS", raiz / "capturas"), ("VENTANA", raiz / "ventana"),
@@ -73,9 +73,13 @@ def casa_de_prueba(caso):
     parche.start()
     caso.addCleanup(parche.stop)
     # El cuaderno vive en Documentos: en las pruebas, en su carpeta, y sin lo que recuerde de otra.
-    for nombre, valor in (("carpeta", lambda: raiz / "Cuaderno"), ("_VISTAS", {}), ("_SELLO", [None]), ("_MAL", []),
+    for nombre, valor in (("carpeta", lambda: raiz / "Cuaderno"), ("_VISTAS", {}), ("_SELLO", [None]), ("_HECHO", [None]), ("_MAL", []),
                           ("_ULTIMO", {"id": "", "vez": 0})):
         parche = mock.patch.object(cuaderno, nombre, valor)
+        parche.start()
+        caso.addCleanup(parche.stop)
+    for nombre, valor in (("_VA", {}), ("_VIEJO", [False]), ("_MIRADO", [0.0])):
+        parche = mock.patch.object(monday_proyectos, nombre, valor)
         parche.start()
         caso.addCleanup(parche.stop)
     # Los encargos aparte: los de otra prueba no cuentan, y al acabar esta se paran los suyos.

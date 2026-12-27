@@ -20,7 +20,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import (VERSION, agenda, avisos, conectores, contactos, correo, cuaderno, diario, encargos, escenas, fluida, habilidades, instala, lugar, maquina, monday, monday_agentes, monday_guia, monday_tablero, nube, programas, proyectos, registro, reuniones, rutinas, tareas,
+from . import (VERSION, agenda, avisos, conectores, contactos, correo, cuaderno, diario, encargos, escenas, fluida, habilidades, instala, lugar, maquina, monday, monday_agentes, monday_guia, monday_proyectos, monday_tablero, nube, programas, proyectos, registro, reuniones, rutinas, tareas,
                tablero, taller,
                tecla, tiempo, vozpro)
 from .agente import Agente
@@ -519,6 +519,7 @@ class Puerta(BaseHTTPRequestHandler):
             llamada = a.llamada.is_set()
             a.llamada.clear()
             try:
+                monday_proyectos.con_el_pulso()
                 cuaderno.si_cambia()
             except Exception:                  # noqa: BLE001 - el cuaderno no tumba la tecla ni los avisos
                 pass

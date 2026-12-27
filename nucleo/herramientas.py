@@ -75,7 +75,7 @@ class Herramienta:
 
 # Los paneles de la ventana, con el nombre que les da ui/escenas.js.
 PANELES = {"ella": "la pantalla principal", "agenda": "el calendario, las tareas y los avisos", "proyectos": "sus proyectos",
-           "cuaderno": "el cuaderno, con sus notas y el mapa", "reuniones": "las reuniones y sus actas", "correo": "su correo", "contactos": "sus contactos",
+           "cuaderno": "el cuaderno: cada cliente con sus proyectos y sus equipos", "reuniones": "las reuniones y sus actas", "correo": "su correo", "contactos": "sus contactos",
            "monday": "su Monday: cómo va cada tablero", "conexiones": "los programas conectados", "archivos": "los archivos y los encargos", "pc": "el equipo",
            "charla": "el sitio de trabajo, con la conversación entera y el programa con el que se está"}
 
@@ -1189,23 +1189,24 @@ CATALOGO = (
         lambda a: "guardar catálogo · " + paginas.ve(a).split(" · ", 1)[1], ("direccion",), recela=paginas.nueva, detalle=paginas.detalle),
     Herramienta(
         "cuaderno",
-        "Lee el cuaderno de la persona: una nota por proyecto, por cliente, por equipo y por tema, enlazadas "
-        "entre sí. Con `nota`, esa nota entera y cuáles la nombran; con `buscar`, dónde sale algo («qué "
+        "Lee el cuaderno de la persona: una nota por proyecto (los de LIV y los de su Monday, con sus tareas de "
+        "allí), por cliente, por equipo y por tema, enlazadas entre sí. Con `nota`, esa nota entera y cuáles la nombran; con `buscar`, dónde sale algo («qué "
         "recuperador usamos en…», «quién pidió…»); sin nada, qué notas hay. Mírala antes de contestar sobre "
         "un cliente o un equipo, o cuando una nota de LIV te diga que hay algo apuntado.",
         {"nota": {**TEXTO, "description": "Opcional. El nombre del proyecto, el cliente, el equipo o el tema."},
          "buscar": {**TEXTO, "description": "Opcional. Palabras que buscar en todas las notas."}},
         lambda a: cuaderno.mira(a.get("nota"), a.get("buscar")),
         lambda a: "cuaderno" + (" · " + _corta(a.get("nota") or a.get("buscar"), 40) if a.get("nota") or a.get("buscar") else ""),
-        sale=True),
+        sale=True, mancha=cuaderno.trae_ajeno),
     Herramienta(
         "apuntar_cuaderno",
         "Apunta un renglón, con la fecha de hoy, en la nota de un cliente (cómo trabaja, qué prefiere, qué exige), "
         "de un equipo (por qué se eligió, qué dio problemas, qué medida real tiene) o de un tema (un criterio, una "
         "norma, una manera de hacer). Si la nota no existe, se crea. Si es por un proyecto, dilo en `proyecto` y "
-        "quedan enlazados. Lo que se decide en un proyecto no va aquí: va con anotar_proyecto. Para corregir un "
+        "quedan enlazados. Lo que se decide en un proyecto va con anotar_proyecto; aquí, con clase «proyecto», solo si "
+        "ese proyecto está en su Monday y no en LIV. Para corregir un "
         "apunte, di en `en_lugar_de` unas palabras suyas y el texto nuevo; sin texto nuevo, se quita.",
-        {"clase": {"type": "string", "enum": list(cuaderno.SUYAS), "description": "De qué es la nota."},
+        {"clase": {"type": "string", "enum": list(cuaderno.CLASES), "description": "De qué es la nota."},
          "nota": {**TEXTO, "description": "Su nombre: el del cliente tal como está en sus proyectos, o la marca y el modelo del equipo."},
          "texto": {**TEXTO, "description": "Lo que queda apuntado, en una frase que se entienda dentro de un año."},
          "proyecto": {**TEXTO, "description": "Opcional. El proyecto por el que se apunta."},

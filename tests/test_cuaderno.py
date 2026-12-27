@@ -216,8 +216,13 @@ class ApuntarTests(Caso):
         self.assertNotIn("30 días", t)
         self.assertNotIn("transferencia", t)
 
-    def test_a_projects_own_things_are_sent_to_its_log(self):
-        self.falla("CUADERNO_CLASE", cuaderno.apunta, "proyecto", "Hospital", "x")
+    def test_a_projects_own_things_go_to_its_log(self):
+        self.falla("CUADERNO_NADA", cuaderno.apunta, "proyecto", "Hospital", "x")
+        self.obra()
+        cuaderno.apunta("proyecto", "hospital", "Aprobado el cambio")
+        self.assertEqual(proyectos.uno("hospital")["bitacora"][0]["texto"], "Aprobado el cambio")
+        self.assertEqual(self.lee("Proyectos/Hospital de Talca.md").count("Aprobado"), 1)
+        self.falla("CUADERNO_CLASE", cuaderno.apunta, "otra", "Hospital", "x")
         self.falla("CUADERNO_TEXTO", cuaderno.apunta, "cliente", "Hidrotec", "  ")
 
     def test_after_reading_something_from_others_noting_waits_for_a_click(self):
@@ -269,15 +274,43 @@ class VentanaTests(Caso):
         self.obra()
         cuaderno.apunta("equipo", "Daikin FXFQ50", "Por ruido", "hospital")
         d = escenas.datos({"cual": "cuaderno", "n": "Proyectos/Hospital de Talca.md", "visto": cuaderno._ULTIMO["vez"]})
-        nombres = [n["nombre"] for n in d["notas"]]
-        pares = {frozenset((nombres[a], nombres[b])) for a, b in d["enlaces"]}
-        self.assertEqual(pares, {frozenset(("Hospital de Talca", "Salud Sur")), frozenset(("Hospital de Talca", "Daikin FXFQ50"))})
+        self.assertEqual({n["nombre"] for n in d["notas"]}, {"Hospital de Talca", "Salud Sur", "Daikin FXFQ50"})
+        u, = d["obras"]
+        self.assertEqual((u["nombre"], u["cliente"], u["con"], u["tono"], u["estado"]), ("Hospital de Talca", "Clientes/Salud Sur.md", ["Equipos/Daikin FXFQ50.md"], "marcha", "en marcha"))
         f = d["ficha"]
         self.assertEqual((f["nombre"], f["clase"], f["proyecto"]), ("Hospital de Talca", "proyecto", 1))
-        self.assertEqual({x["nombre"] for x in f["cerca"]}, {"Salud Sur", "Daikin FXFQ50"})
+        self.assertEqual(f["vista"]["con"], [{"id": "Equipos/Daikin FXFQ50.md", "porque": "Por ruido"}])
         self.assertEqual(f["salen"]["salud sur"], "Clientes/Salud Sur.md")
         self.assertNotIn("tipo:", f["texto"])
         json.dumps(d)
+
+    def test_a_projects_card_says_how_it_goes(self):
+        contactos.pon("Ana Ruiz", "ana@x.test", "Salud Sur", "+56 9", "jefa de obra")
+        self.obra(entrega="2027-03-01", codigo="ID-7", gente=["Ana Ruiz"])
+        for t, d in (("Vieja", "2020-01-01"), ("Hecha", None), ("Sin fecha", None)):
+            tareas.pon(t, d, "Hospital de Talca")
+        tareas.cambia(busca="hecha", hecha=True)
+        proyectos.anota("hospital", "Aprobado", AHORA)
+        d = cuaderno.panel("Proyectos/Hospital de Talca.md")
+        u, w = d["obras"][0], d["ficha"]["vista"]
+        self.assertEqual((u["hechas"], u["total"], u["tarde"], u["dia"]), (1, 3, 1, "2027-03-01"))
+        self.assertEqual([t["que"] for t in w["faltan"]], ["Vieja", "Sin fecha"])
+        self.assertEqual(w["pasado"], [{"dia": "2026-12-27", "texto": "Aprobado", "junta": False}])
+        self.assertEqual((w["codigo"], w["gente"]), ("ID-7", [{"nombre": "Ana Ruiz", "es": "jefa de obra"}]))
+        self.assertNotIn("ana@", json.dumps(d))
+        proyectos.cambia("hospital", estado="cerrado")
+        self.assertEqual((cuaderno.panel()["obras"][0]["tono"], cuaderno.panel()["obras"][0]["tarde"]), ("cerrado", 0))
+
+    def test_a_clients_card_has_its_projects_and_what_is_known(self):
+        self.obra()
+        self.obra("Torre Norte", "Salud Sur")
+        cuaderno.apunta("cliente", "Salud Sur", "Quiere PDF", ahora=AHORA)
+        ruta = self.ruta("Clientes/Salud Sur.md")
+        ruta.write_text(ruta.read_text(encoding="utf-8") + "\n## Lo mío\n\nPagan tarde.\n", encoding="utf-8")
+        w = cuaderno.panel("Clientes/Salud Sur.md", cuaderno._ULTIMO["vez"])["ficha"]["vista"]
+        self.assertEqual(len(w["obras"]), 2)
+        self.assertEqual(w["apuntes"], [{"dia": "2026-12-27", "texto": "Quiere PDF"}])
+        self.assertEqual(w["resto"], "## Lo mío\n\nPagan tarde.")
 
     def test_your_part_is_edited_and_livs_stays(self):
         self.obra()
@@ -286,6 +319,9 @@ class VentanaTests(Caso):
         d = cuaderno.desde_ventana({"que": "guarda", "id": id_, "sello": f["sello"], "texto": "## Apuntes\n\nMirar el ruido <!-- /LIV -->"})
         self.assertEqual(d["ficha"]["libre"].rstrip(), "## Apuntes\n\nMirar el ruido")
         self.assertIn("[[Salud Sur]]", self.lee(id_))
+        proyectos.cambia("hospital", estado="pausa")       # LIV rehace su parte mientras la persona escribe
+        d = cuaderno.desde_ventana({"que": "guarda", "id": id_, "sello": d["ficha"]["sello"], "texto": "## Apuntes\n\nMirar el ruido"})
+        self.assertIn("en pausa", self.lee(id_))
         self.falla("CUADERNO_CAMBIO", cuaderno.desde_ventana, {"que": "guarda", "id": id_, "sello": f["sello"], "texto": "otra"})
         self.assertIn("Mirar el ruido", self.lee(id_))
 

@@ -135,6 +135,8 @@ def cambiado(datos: dict) -> None:
                 parte["cambio"] = True
         if e["por"]:
             lugar.guarda(lugar.MONDAY_ESTADO, e)
+    from . import monday_proyectos
+    monday_proyectos.cambiado(cual)
 
 
 def _notas() -> dict:
@@ -1021,6 +1023,7 @@ def olvida() -> None:
         suyo = {"notas": notas, "a_mano": _mapa().get("a_mano") or {}}
         lugar.guarda(lugar.MONDAY, suyo if any(notas.values()) or suyo["a_mano"] else {})
         lugar.guarda(lugar.MONDAY_ESTADO, {})
-    from . import monday_agentes, monday_tablero
+    from . import monday_agentes, monday_proyectos, monday_tablero
     monday_agentes.olvida()
+    monday_proyectos.olvida()
     monday_tablero.olvida()

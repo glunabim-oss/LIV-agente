@@ -742,7 +742,7 @@ body[data-escena="cuaderno"] #tCuaderno{display:flex}
 .c-agenda{grid-template-columns:minmax(0,2.1fr) minmax(290px,1.05fr) minmax(250px,1fr)}
 .c-correo{grid-template-columns:minmax(290px,.8fr) minmax(0,1.5fr)}
 .c-contactos{grid-template-columns:minmax(270px,.9fr) minmax(0,1.35fr) minmax(250px,.85fr)}
-.c-cuaderno{grid-template-columns:minmax(250px,.62fr) minmax(0,1.7fr) minmax(260px,.75fr)}
+.c-cuaderno{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 .c-proyectos{grid-template-columns:minmax(300px,.75fr) minmax(0,1.8fr) minmax(300px,.8fr)}
 .c-reuniones{grid-template-columns:minmax(300px,.62fr) minmax(0,1.6fr);grid-template-rows:auto minmax(0,1fr)}
 .c-reuniones .junta{grid-column:2;grid-row:1/3}
@@ -1334,80 +1334,153 @@ body.soltar .redacta .lleva{outline:2px dashed var(--acento);outline-offset:6px;
 .obra-parte h5 i{font-style:normal;font-weight:400;font-size:12.5px;letter-spacing:0;text-transform:none;color:var(--tenue)}
 .obra-parte .busca{flex:none;margin:0 0 10px}
 .obra-parte ul{flex:1;min-height:0;overflow-y:auto;padding-right:4px;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
-/* El cuaderno: la lista, el mapa de como se enlazan las notas, y la elegida con lo que la rodea. */
-.c-cuaderno{--cu-proyecto:#0069fe;--cu-cliente:#0b2147;--cu-equipo:#03b3fe;--cu-tema:#7d95b8}
-.cu-todo{grid-column:2/4}
-.cu-indice,.cu-todo,.cu-hoja{display:flex;flex-direction:column;flex:initial}
-.cu-indice[hidden],.cu-todo[hidden],.cu-hoja[hidden]{display:none}
-.cu-indice ul{flex:1;min-height:0;overflow-y:auto;margin:0 -8px;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
-.panel li.cu-clase{padding:14px 8px 5px;border:0;font-size:12.5px;font-weight:700;color:var(--rotulo)}
-.panel li.cu-clase:first-child{padding-top:8px}
-.panel li.cu-nota{padding:0;border:0}
-.cu-nota button{
-  width:100%;min-width:0;display:flex;align-items:center;gap:10px;padding:7px 8px;border:0;border-radius:9px;background:none;
-  font:inherit;font-size:14.5px;text-align:left;color:var(--suave);cursor:pointer;
+/* El cuaderno: de izquierda a derecha, el cliente, sus proyectos y lo que llevan, unidos con hilos. */
+#tCuaderno{--cu-hueco:clamp(48px,6vw,110px);--cu-quien:clamp(150px,14vw,210px);--cu-que:clamp(210px,20vw,300px);gap:12px;padding-bottom:12px}
+.cu-atras{
+  flex:none;display:flex;align-items:center;gap:8px;min-height:40px;padding:0 14px 0 10px;border:1px solid var(--borde);border-radius:12px;background:var(--tarjeta);
+  font:inherit;font-size:14px;font-weight:600;color:var(--enlace);cursor:pointer;
 }
-.cu-nota button:hover{background:var(--hueco);color:var(--texto)}
-.cu-nota.elegida button{background:#e3f0fd;color:var(--texto);font-weight:600}
-.cu-nota button:focus-visible,.cu-enlace:focus-visible{outline:2px solid var(--acento);outline-offset:-1px}
-.cu-punto{flex:none;width:9px;height:9px;border-radius:50%;background:currentColor}
-.cu-punto.cu-proyecto{color:var(--cu-proyecto)}.cu-punto.cu-cliente{color:var(--cu-cliente)}
-.cu-punto.cu-equipo{color:var(--cu-equipo)}.cu-punto.cu-tema{color:var(--cu-tema)}
-.cu-donde{flex:none;display:flex;align-items:baseline;gap:12px;padding-top:10px;font-size:12px;color:var(--tenue);min-width:0}
-.cu-donde .mas{flex:none;margin:0}
-.cu-donde span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl}
-.cu-todo{position:relative}
-.cu-leyenda{position:absolute;top:15px;right:18px;display:flex;gap:18px;font-size:12.5px;color:var(--apagado)}
-.cu-leyenda span{display:flex;align-items:center;gap:7px}
-.cu-vacio{margin:auto;max-width:46ch;font-size:15.5px;line-height:1.55;text-align:center;color:var(--apagado)}
-.cu-tope{font-size:12.5px;color:var(--tenue)}
-#cuMapa,#cuCerca{display:block;width:100%;touch-action:none;cursor:grab;user-select:none}
-#cuMapa{flex:1;min-height:0}
-#cuMapa[hidden]{display:none}
-#cuCerca{height:230px}
-.cu-raya{stroke:var(--borde-vivo);stroke-width:1.3;transition:opacity .15s}
-.cu-bola{cursor:pointer;transition:opacity .15s}
-.cu-bola circle{fill:currentColor;stroke:var(--tarjeta);stroke-width:2}
-.cu-bola .cu-tacto{fill:transparent;stroke:none}
-.cu-bola.cu-proyecto{color:var(--cu-proyecto)}.cu-bola.cu-cliente{color:var(--cu-cliente)}
-.cu-bola.cu-equipo{color:var(--cu-equipo)}.cu-bola.cu-tema{color:var(--cu-tema)}
-.cu-bola text{font-size:12.5px;fill:var(--suave);paint-order:stroke;stroke:var(--tarjeta);stroke-width:3.5px;stroke-linejoin:round}
-#cuCerca text{display:none}
-.cu-bola.cu-muda text{display:none}
-.cu-bola.cu-cerca text{display:inline;fill:var(--texto)}
-.cu-mira .cu-bola:not(.cu-cerca),.cu-mira .cu-raya:not(.cu-cerca){opacity:.18}
-.cu-mira .cu-raya.cu-cerca{stroke:var(--acento)}
-.cu-hoja{padding:22px 26px 16px;gap:12px}
-.cu-titulo h4{font-size:21px;font-weight:700;line-height:1.25;color:var(--texto);overflow-wrap:anywhere}
-.cu-titulo p{margin-top:3px;font-size:13px;color:var(--apagado)}
-.cu-lee{flex:1;min-height:0;overflow-y:auto;padding-right:8px;font-size:15.5px;line-height:1.6;color:var(--suave);white-space:pre-line;overflow-wrap:anywhere;
-  outline:0;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
+.cu-atras::before{content:"";width:8px;height:8px;border:solid currentColor;border-width:0 0 2px 2px;transform:translateX(2px) rotate(45deg)}
+.cu-atras:hover{background:var(--alza)}
+.cu-atras[hidden],.cu-mandos[hidden]{display:none}
+.cu-mandos{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding-left:10px}
+.cu-mandos input{
+  flex:1;max-width:380px;min-width:0;height:40px;padding:0 14px;border:1px solid var(--borde);border-radius:12px;background:var(--tarjeta);
+  font:inherit;font-size:14.5px;color:var(--texto);outline:0;
+}
+.cu-mandos input:focus{border-color:var(--acento)}
+.cu-otra{flex:none;min-height:40px;padding:0 14px;border:0;border-radius:12px;background:none;font:inherit;font-size:14px;font-weight:600;color:var(--enlace);cursor:pointer}
+.cu-otra:hover{background:var(--alza)}
+.cu-todo{min-height:0;overflow-y:auto;padding:0 8px 8px 2px;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
+.cu-todo[hidden],.cu-nota[hidden],.cu-forma[hidden],.cu-ficha[hidden]{display:none}
+.cu-cabezas,.cu-grupo{display:grid;grid-template-columns:var(--cu-quien) minmax(0,1fr);column-gap:var(--cu-hueco)}
+.cu-cabezas{
+  position:sticky;top:0;z-index:2;grid-template-columns:var(--cu-quien) minmax(0,1fr) var(--cu-que);padding:4px 0 12px;
+  background:linear-gradient(#fbfdff 78%,transparent);font-size:13px;font-weight:600;color:var(--apagado);
+}
+.cu-cabezas[hidden]{display:none}
+.cu-lienzo{position:relative}
+#cuHilos{position:absolute;inset:0;pointer-events:none}
+.cu-hilo{fill:none;stroke:#b9d3f0;stroke-width:1.8;transition:opacity .15s,stroke .15s}
+.cu-grupos{display:flex;flex-direction:column;gap:22px;margin-right:calc(var(--cu-que) + var(--cu-hueco))}
+.cu-suyas{display:flex;flex-direction:column;gap:9px;min-width:0}
+.cu-cosas{position:absolute;top:0;right:0;width:var(--cu-que)}
+.cu-cosas .cu-cosa{position:absolute;left:0;right:0}
+.cu-obra,.cu-cosa,.cu-cliente{
+  position:relative;display:flex;align-items:center;gap:12px;width:100%;min-width:0;border:1px solid var(--borde);background:var(--tarjeta);
+  font:inherit;text-align:left;color:var(--suave);cursor:pointer;transition:opacity .15s,border-color .15s,box-shadow .15s;
+}
+.cu-obra{min-height:64px;padding:9px 12px 9px 18px;border-radius:14px;box-shadow:0 1px 2px rgba(0,60,140,.05)}
+.cu-obra::before{content:"";position:absolute;left:7px;top:12px;bottom:12px;width:3.5px;border-radius:3px;background:var(--acento)}
+.cu-obra.cu-pausa::before{background:#a9bcd6}
+.cu-obra.cu-cerrado::before{background:var(--bien)}
+.cu-obra:hover,.cu-cosa:hover,.cu-cliente:hover{border-color:#8fbcf2;box-shadow:0 4px 14px rgba(0,60,140,.10)}
+.cu-obra:focus-visible,.cu-cosa:focus-visible,.cu-cliente:focus-visible,.cu-enlace:focus-visible,.cu-ficha:focus-visible{outline:2px solid var(--acento);outline-offset:1px}
+.cu-dentro{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.cu-obra b,.cu-cosa b,.cu-cliente b{overflow:hidden;text-overflow:ellipsis;font-weight:600;line-height:1.3;color:var(--texto)}
+.cu-obra b{font-size:15.5px;white-space:nowrap}
+.cu-linea{display:flex;flex-wrap:wrap;align-items:center;gap:2px 14px;font-size:13px;color:var(--apagado)}
+.cu-estado{font-weight:600;color:var(--enlace)}
+.cu-pausa .cu-estado{color:var(--apagado)}
+.cu-cerrado .cu-estado{color:var(--bien)}
+.cu-ojo{color:var(--aviso-hondo);font-weight:600}
+.cu-aro{flex:none}
+.cu-aro circle{fill:none;stroke:#e2ecf8;stroke-width:4}
+.cu-aro .cu-lleno{stroke:var(--acento);stroke-linecap:round}
+.cu-aro text{font-size:11px;font-weight:700;fill:var(--suave)}
+.cu-cerrado .cu-aro .cu-lleno{stroke:var(--bien)}
+.cu-cosa{min-height:50px;padding:7px 12px 7px 8px;border-radius:14px}
+.cu-cosa b{font-size:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.cu-pie{font-size:12.5px;line-height:1.4;color:var(--apagado)}
+.cu-icono{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:#e2f4fe;color:#0079b8}
+.cu-icono.cu-tema{background:#edf1f8;color:#4f6688}
+.cu-icono svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.cu-grupo>.cu-cliente,.cu-nadie{align-self:center}
+.cu-cliente{gap:11px;padding:7px 12px 7px 7px;border-radius:26px}
+.cu-cliente b{font-size:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.cu-nadie{font-size:13.5px;color:var(--tenue);padding-left:10px}
+.cu-sigla{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--texto);color:#fff;font-size:12.5px;font-style:normal;font-weight:700;letter-spacing:.03em}
+.cu-mira :is(.cu-obra,.cu-cosa,.cu-cliente):not(.cu-cerca){opacity:.32}
+.cu-mira .cu-hilo{opacity:.2}
+.cu-mira .cu-hilo.cu-cerca{opacity:1;stroke:var(--acento);stroke-width:2.2}
+.cu-vacio{max-width:54ch;margin:9vh auto 0;font-size:16px;line-height:1.6;text-align:center;color:var(--apagado)}
+.cu-vacio[hidden],.cu-fondo[hidden]{display:none}
+/* Una ficha: arriba, como va; debajo, lo que falta y lo que ha pasado, y al lado con que y quien. */
+.cu-nota{min-height:0;display:flex;flex-direction:column;gap:12px}
+.cu-ficha{flex:1;min-height:0;overflow-y:auto;padding:0 8px 4px 2px;outline:0;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
+.cu-titular{display:flex;align-items:center;gap:18px 30px;padding:18px 24px;border:1px solid var(--borde);border-radius:18px;background:linear-gradient(100deg,#fff 40%,#e9f4fe)}
+.cu-titular h3{font-size:25px;font-weight:700;letter-spacing:-.01em;line-height:1.2;color:var(--texto);overflow-wrap:anywhere}
+.cu-titular .cu-linea{font-size:14.5px;margin-top:3px}
+.cu-titular .cu-que{margin-top:3px;font-size:14.5px;color:var(--suave)}
+.cu-titular>.cu-sigla,.cu-titular>.cu-icono{width:58px;height:58px;font-size:19px;margin-right:-8px}
+.cu-titular>.cu-icono{border-radius:17px}
+.cu-titular>.cu-icono svg{width:32px;height:32px}
+.cu-dato{flex:none;display:flex;align-items:center;gap:12px;font-size:13px;color:var(--apagado)}
+.cu-dato>span{display:flex;flex-direction:column}
+.cu-dato b{font-size:19px;font-weight:700;line-height:1.25;color:var(--texto)}
+.cu-dato.cu-ojo,.cu-dato.cu-ojo b{color:var(--aviso-hondo)}
+.cu-dato .cu-aro circle{stroke-width:5.5}
+.cu-dato .cu-aro text{font-size:14px}
+.cu-cols{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(250px,1fr);gap:14px 26px;padding:20px 4px 6px}
+.cu-cols.cu-sola{grid-template-columns:minmax(0,1fr)}
+.cu-col{min-width:0;display:flex;flex-direction:column;gap:24px}
+.cu-parte h4{margin-bottom:10px;font-size:15px;font-weight:700;color:var(--texto)}
+.cu-faltan,.cu-gente{list-style:none}
+.cu-faltan li{display:flex;align-items:center;gap:14px;padding:9px 0 9px 24px;border-top:1px solid var(--borde);position:relative}
+.cu-faltan li:first-child{border-top:0}
+.cu-faltan li::before{content:"";position:absolute;left:4px;top:16px;width:8px;height:8px;border-radius:50%;background:#9dbde6}
+.cu-faltan b{font-size:14.5px;font-weight:500;line-height:1.4;color:var(--texto);overflow-wrap:anywhere}
+.cu-faltan em{flex:none;font-size:13px;font-style:normal;color:var(--apagado)}
+.cu-faltan em.cu-ojo{color:var(--aviso-hondo)}
+.cu-faltan .cu-alta{color:var(--alta);font-weight:600}
+.cu-tiempo{list-style:none;margin-left:6px;border-left:2px solid #cfe2f6}
+.cu-tiempo li{position:relative;padding:0 0 16px 20px}
+.cu-tiempo li:last-child{padding-bottom:0}
+.cu-tiempo li::before{content:"";position:absolute;left:-7px;top:4px;width:12px;height:12px;border-radius:50%;background:var(--acento);box-shadow:0 0 0 3px #fbfdff}
+.cu-tiempo .cu-junta::before{background:var(--texto)}
+.cu-tiempo em,.cu-papel em{font-size:12.5px;font-style:normal;font-weight:600;color:var(--rotulo)}
+.cu-tiempo p{font-size:14.5px;line-height:1.5;color:var(--suave);overflow-wrap:anywhere}
+.cu-papeles,.cu-rejilla{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:11px}
+.cu-papel{display:flex;flex-direction:column;justify-content:space-between;gap:9px;padding:13px 15px;border-radius:14px;background:var(--hueco)}
+.cu-papel p{font-size:14.5px;line-height:1.5;color:var(--texto);overflow-wrap:anywhere}
+.cu-pila{display:flex;flex-direction:column;gap:9px}
+.cu-gente{display:flex;flex-direction:column;gap:10px}
+.cu-gente li{display:flex;align-items:center;gap:11px}
+.cu-gente .cu-sigla{background:#dbe9f9;color:var(--texto)}
+.cu-gente b{font-size:14.5px;font-weight:600;color:var(--texto)}
+.cu-datos{display:grid;grid-template-columns:minmax(90px,auto) minmax(0,1fr);gap:7px 16px;font-size:14px}
+.cu-datos dt{color:var(--apagado)}
+.cu-datos dd{color:var(--texto);overflow-wrap:anywhere}
+.cu-lee{font-size:15px;line-height:1.6;color:var(--suave);white-space:pre-line;overflow-wrap:anywhere}
 .cu-lee.leida:has(>:is(p,ul,ol,h4,pre,.tabla)){white-space:normal}
 .cu-lee>*+*{margin-top:.7em}
-.cu-lee h4{margin-top:1.3em;font-size:15.5px;font-weight:700;color:var(--texto)}
-.cu-lee strong{font-weight:600;color:var(--rotulo)}
+.cu-lee h4{font-size:15px}
 .cu-lee :is(ul,ol){padding-left:1.25em}
-.cu-lee ul{list-style:disc}.cu-lee ol{list-style:decimal}
-.panel .cu-lee li{display:list-item;padding:2px 0;border:0;font-size:inherit;color:inherit}
-.panel .cu-lee li::marker{color:var(--borde-vivo)}
 .cu-enlace{display:inline;padding:0;border:0;background:none;font:inherit;color:var(--enlace);text-align:left;cursor:pointer}
 .cu-enlace:hover{text-decoration:underline;text-underline-offset:3px}
-.cu-apunta{flex:none;margin:0}
-.cu-botones{flex:none;display:flex;gap:20px}
-.cu-botones .mas{margin:0}
-.cu-botones #cuQuita{margin-left:auto}
-.cu-botones .seguro{color:var(--aviso)}
+.cu-pies{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px}
+.cu-apunta{flex:1 1 340px;margin:0}
+.cu-escribe[hidden],.cu-apunta[hidden],.cu-botones[hidden],.cu-monday[hidden],.cu-monday form[hidden],.cu-monday [hidden]{display:none}
+.cu-botones{display:flex;gap:20px}
+.cu-botones button,.cu-carpeta button,.cu-monday form button{padding:4px 0;border:0;background:none;font:inherit;font-size:13.5px;font-weight:600;color:var(--enlace);cursor:pointer}
+.cu-botones button:hover,.cu-carpeta button:hover,.cu-monday form button:hover{text-decoration:underline;text-underline-offset:3px}
+.cu-botones .seguro{color:var(--aviso-hondo)}
 .cu-escribe{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px}
-.cu-escribe[hidden],.cu-apunta[hidden]{display:none}
 .cu-escribe textarea{flex:1;min-height:180px}
-.cu-pista{font-size:12.5px;color:var(--tenue)}
-.cu-forma{gap:14px}
+.cu-pista{font-size:13px;color:var(--apagado)}
+.cu-forma{display:flex;flex-direction:column;gap:14px;overflow-y:auto}
 .cu-forma label{display:flex;flex-direction:column;gap:6px;max-width:560px;font-size:13px;font-weight:600;color:var(--rotulo)}
 .cu-forma :is(input,select,textarea),.cu-escribe textarea{
   padding:10px 13px;border:1px solid var(--borde);border-radius:11px;background:var(--hueco);font:inherit;font-size:15px;font-weight:400;line-height:1.5;
   color:var(--texto);resize:none;outline:0;
 }
 .cu-forma :is(input,select,textarea):focus,.cu-escribe textarea:focus{border-color:var(--acento);background:var(--tarjeta)}
+.cu-fondo{flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 26px;padding-top:9px;border-top:1px solid var(--borde);font-size:13px;color:var(--apagado)}
+.cu-monday,.cu-monday form,.cu-carpeta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;min-width:0}
+.cu-monday select{max-width:300px;padding:6px 9px;border:1px solid var(--borde-vivo);border-radius:9px;background:var(--tarjeta);font:inherit;font-size:13.5px;color:var(--texto)}
+.cu-carpeta{margin-left:auto;flex-wrap:nowrap}
+.cu-carpeta button{flex:none}
+.cu-ruta{max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;font-size:12.5px;color:var(--tenue)}
 /* Una nota de la bitacora: arriba, cuando fue y el boton de quitarla; debajo, lo que dice, entero y a todo lo ancho. */
 .panel li.apunte{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"cuando quita" "texto texto";gap:2px 10px;align-items:center}
 .panel li.apunte em{grid-area:cuando;margin:0;font-weight:600;color:var(--rotulo)}
@@ -2089,10 +2162,13 @@ button.mo-cifra:hover{background:var(--alza)}
   .persona{min-height:auto;overflow:visible}
   .persona .campos{flex:none;overflow:visible;margin-right:0;padding-right:0}
   .c-proyectos{grid-template-columns:minmax(0,1fr);overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
-  .c-cuaderno{grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;align-content:start;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
-  .c-cuaderno .cu-todo{grid-column:auto}
-  .cu-indice{max-height:320px}
-  #cuMapa{flex:none;height:420px}
+  .cu-cabezas{display:none}
+  .cu-grupo{grid-template-columns:minmax(0,1fr);row-gap:9px}
+  .cu-grupos{margin-right:0}
+  .cu-cosas{position:static;width:auto;display:grid;gap:9px;margin-top:22px}
+  .cu-cosas .cu-cosa{position:relative}
+  .cu-cols{grid-template-columns:minmax(0,1fr)}
+  .cu-titular{flex-wrap:wrap}
   .c-reuniones{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-auto-rows:max-content;align-content:start;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
   .c-reuniones .junta{grid-column:auto;grid-row:auto}
   .c-conexiones{grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;align-content:start;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
