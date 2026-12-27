@@ -794,7 +794,8 @@ def desconecta(p: Programa) -> str:
     if p.id == "monday":
         from . import monday
         monday.olvida()
-        return "He borrado la llave de este PC. Si quieres anularla del todo, regenérala en tu cuenta de Monday."
+        return ("He borrado la llave de este PC. Si quieres anularla del todo, regenérala en tu cuenta de Monday."
+                + (" El agente «LIV» sigue allí, sin llave: quítalo en su web, en «Agentes»." if dato.get("agente") else ""))
     if p.id == "dalux":
         return "He borrado la llave de este PC. Si quieres anularla del todo, se retira en Dalux, en las identidades de API."
     if not anulado:

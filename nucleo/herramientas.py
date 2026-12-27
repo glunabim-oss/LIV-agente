@@ -17,7 +17,7 @@ from typing import Callable
 
 from .errores import Fallo
 from . import (agenda, archivos, avisos, contactos, correo, diario, edita, encargos, habilidades, memoria, paginas, pc, personalidad,
-               monday, programas, proyectos, reuniones, rutinas,
+               monday, monday_agentes, programas, proyectos, reuniones, rutinas,
                tablero, taller, tareas, tiempo, vista, whatsapp)
 
 
@@ -1084,14 +1084,17 @@ CATALOGO = (
         "Monday, y para todo lo que pregunte de cómo va la empresa, un tablero, un agente o quién va cargado. «estado»: cómo van los "
         "tableros que sigue, lo atrasado, lo que vence esta semana, lo que no tiene responsable, lo parado, cómo estaba hace una semana y "
         "las automatizaciones que fallan. «mapa»: sus "
-        "espacios y tableros, para qué sirve cada uno, sus columnas y sus estados. «agentes»: los agentes de Monday, dónde están y "
-        "qué han cambiado. Con `tablero`, todo lo de ese: el boardId y el identificador de cada columna que hay que usar para "
+        "espacios y tableros, para qué sirve cada uno, sus columnas y sus estados. «agentes»: los agentes de Monday, qué hace cada uno, si "
+        "está activo y qué ha cambiado. «encargos»: lo que otras personas le han puesto a LIV allí. Con `tablero`, todo lo de ese: el boardId y el identificador de cada columna que hay que usar para "
         "escribir en él, y los estados exactos que admite. Los números son esos: no los cuentes ni los estimes tú.",
-        {"que": {**TEXTO, "enum": ["estado", "mapa", "agentes"], "description": "Qué quieres ver. Sin nada, «estado»."},
+        {"que": {**TEXTO, "enum": ["estado", "mapa", "agentes", "encargos"], "description": "Qué quieres ver. Sin nada, «estado»."},
          "tablero": {**TEXTO, "description": "Opcional. El nombre o el identificador de un tablero, para verlo a fondo con sus tareas abiertas."},
-         "persona": {**TEXTO, "description": "Opcional. Alguien del equipo, para ver todo lo que lleva."}},
-        lambda a: monday.dice(a.get("que"), a.get("tablero"), a.get("persona")),
-        lambda a: "Monday · " + (_corta(a.get("tablero") or a.get("persona"), 40) or {"mapa": "cómo está montado", "agentes": "tus agentes"}.get(str(a.get("que")), "cómo va todo")),
+         "persona": {**TEXTO, "description": "Opcional. Alguien del equipo, para ver todo lo que lleva."},
+         "agente": {**TEXTO, "description": "Opcional. Un agente de Monday, para verlo por dentro: sus instrucciones, sus trabajos y cómo le ha ido."},
+         "encargo": {"type": "integer", "description": "Opcional. El número de un encargo, para leer su tarea entera con sus comentarios."}},
+        lambda a: monday.dice(a.get("que"), a.get("tablero"), a.get("persona"), a.get("agente"), a.get("encargo")),
+        lambda a: "Monday · " + (_corta(a.get("tablero") or a.get("persona") or a.get("agente"), 40) or (f"el encargo n.º {a['encargo']}" if a.get("encargo") else "")
+                                 or {"mapa": "cómo está montado", "agentes": "tus agentes", "encargos": "lo que me han puesto"}.get(str(a.get("que")), "cómo va todo")),
         sale=True, ajeno=True),
     Herramienta(
         "monday_anotar",
@@ -1108,6 +1111,29 @@ CATALOGO = (
                               "está terminada, tal cual están escritos. De eso salen las cuentas de lo atrasado."}}}}},
         lambda a: monday.anota(a.get("notas")),
         lambda a: f"anotar de Monday · {len(a.get('notas') or [])} notas", ("notas",), permiso=True, detalle=monday.detalle_notas),
+    Herramienta(
+        "monday_agente",
+        "Maneja un agente de Monday de la persona: «lanzar» lo hace trabajar una vez ahora, «pausar» lo para hasta nuevo aviso, «activar» lo vuelve a "
+        "poner en marcha, «instrucciones» cambia sus instrucciones generales y «trabajo» cambia uno de sus trabajos (sus instrucciones, o encenderlo y "
+        "apagarlo). Antes de corregirlo, míralo por dentro con `monday` y `agente`. Las instrucciones se mandan ENTERAS, no solo lo que cambia: "
+        "conserva lo que no te hayan pedido tocar. La persona ve el antes y el después, y decide.",
+        {"agente": {**TEXTO, "description": "Su nombre o su identificador."},
+         "hace": {**TEXTO, "enum": list(monday_agentes.HACE), "description": "Qué se hace con él."},
+         "texto": {**TEXTO, "description": "En «instrucciones» y «trabajo»: las instrucciones nuevas, enteras."},
+         "trabajo": {**TEXTO, "description": "En «trabajo»: cuál, por su nombre o su identificador."},
+         "encendido": {"type": "boolean", "description": "En «trabajo»: encenderlo o apagarlo."}},
+        monday_agentes.haz, lambda a: f"Monday · {_corta(a.get('hace'), 14)} «{_corta(a.get('agente'), 40)}»", ("agente", "hace"),
+        permiso=True, sale=True, ajeno=True, detalle=monday_agentes.detalle),
+    Herramienta(
+        "monday_responder",
+        "Contesta en Monday, con el nombre de LIV, un encargo que le han puesto allí: deja un comentario en la tarea y, si procede, cambia su estado. "
+        "Úsala al terminar lo que la persona te haya pedido de ese encargo, contando lo hecho en pocas frases. Lo lee todo el que vea la tarea: no "
+        "pongas nada de otros tableros ni de la persona que ella no te haya dicho que cuentes.",
+        {"encargo": {"type": "integer", "description": "El número del encargo."},
+         "texto": {**TEXTO, "description": "El comentario, en texto normal."},
+         "estado": {**TEXTO, "description": "Opcional. El estado en que queda la tarea, tal cual está escrito en el tablero."}},
+        monday_agentes.responde, lambda a: f"Monday · contestar el encargo n.º {a.get('encargo')}", ("encargo", "texto"),
+        permiso=True, sale=True, detalle=monday_agentes.detalle_respuesta),
 )
 
 # La busqueda en internet la hace Anthropic en sus servidores: aqui solo se pide.
@@ -1128,7 +1154,7 @@ TEMAS = {
     "proyectos": ("proyectos", "proyectos_de_carpetas", "apuntar_proyecto", "cambiar_proyecto", "anotar_proyecto", "borrar_proyecto"),
     "reuniones": ("reuniones", "grabar_reunion", "reunion_de_archivo", "usar_acta"),
     "conexiones": ("programas", "usar_programa"),
-    "monday": ("monday", "monday_anotar"),
+    "monday": ("monday", "monday_anotar", "monday_agente", "monday_responder"),
     "archivos": ("buscar_archivos", "leer_archivo", "escribir_archivo", "mirar_archivo", "encargar", "encargos",
                  "editar_word", "editar_excel", "pdf_de_revision", "archivar_entregable", "leer_chat"),
     "pc": ("abrir", "equipo", "ver_pantalla", "ejecutar"),

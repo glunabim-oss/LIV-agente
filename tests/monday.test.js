@@ -17,7 +17,8 @@ class El{
   todos(f){return this.children.flatMap(k=>[...(f(k)?[k]:[]),...k.todos(f)])}
 }
 const tarea=(id,nombre,o={})=>({id:String(id),nombre,url:'https://estudio.monday.com/x',tablero:'Obras',estado:'En curso',quien:'Ana Ruiz',t:'1',dia:'',tarde:0,quieta:0,pronto:false,sin:false,...o});
-const VISTA=()=>({conectado:true,va:null,falla:null,rutinas:false,parada:14,dias:7,
+const LIV=()=>({dentro:false,huerfana:false,va:'',dice:'',usuario:'',tableros:[],cada:10,visto:0,falla:'',encargos:[]});
+const VISTA=()=>({conectado:true,agentes:{va:false,falla:'',dentro:null,falla_dentro:'',liv:LIV(),lista:[{id:'500',usuario:'90',estado:'ACTIVE',nombre:'Agente de compras',papel:'Comprador',corriendo:false,dice:'Cotiza'}]},va:null,falla:null,rutinas:false,parada:14,dias:7,
   dentro:null,mapa:{gente:[{id:'11',nombre:'Ana Ruiz',agente:false},{id:'12',nombre:'Luis Ortega',agente:false},{id:'90',nombre:'Agente de compras',agente:true}],hecho:1.7e9,general:'',sin_leer:2,mal:[],tableros:[
     {id:'1',nombre:'Obras',espacio:'Proyectos',url:'u',cuantas:5,dice:'',nota:'',sigue:true,columnas:['Estado'],automatismos:['Avisar'],papel:{estado:'e',fecha:'',persona:'p'},
       elegibles:[{id:'e',n:'Estado',tipo:'estado',estados:[{n:'En curso',hecho:false},{n:'Listo',hecho:true}]},{id:'f',n:'Entrega',tipo:'fecha',dia:true,estados:[]}]},
@@ -144,5 +145,61 @@ test('Personas y agentes: quién va cargado y qué han hecho ellos',async()=>{
   assert.ok(v.ids.mLado.textContent.includes('Ana Ruiz3 abiertas, 2 tarde'));
   ver('agentes');
   assert.ok(v.ids.mLado.textContent.includes('2 cambios en 7 días'));
-  assert.ok(v.ids.mLado.textContent.includes('ni pararlos desde fuera'));
+});
+const DENTRO=()=>({id:'500',nombre:'Agente de compras',estado:'ACTIVE',corriendo:false,papel:'Comprador',dice:'',meta:'',instrucciones:'Pide tres <b>cotizaciones</b>',en:[{n:'Compras',escribe:true}],
+  trabajos:[{id:'j1',nombre:'Cotizar',instrucciones:'Escribe',va:true,cuando:['Cambia el estado']}],veces:[{cuando:1.7e9,como:'falló',mal:true,espera:false,desde:'por su horario',que:'Repaso',porque:'Sin acceso',gasta:3}]});
+const lado=(v,l)=>v.ids.mLados.children.find(b=>b.dataset.lado===l).onclick();
+test('Un agente por dentro: lanzarlo pregunta antes, y sus instrucciones se cambian enteras',async()=>{
+  const v=abre();await v.M.trae();
+  lado(v,'agentes');
+  v.c.d={...VISTA(),agentes:{...VISTA().agentes,dentro:DENTRO()}};
+  v.boton('mLado','Agente de compras').onclick();await new Promise(r=>setImmediate(r));
+  assert.deepEqual(v.hecho.at(-1),['escena',{cual:'monday',ver_agente:'500'}]);
+  assert.equal(v.ids.mAtencionTitulo.textContent,'Agente de compras');
+  assert.ok(v.ids.mAtencion.textContent.includes('Pide tres <b>cotizaciones</b>'));
+  const antes=v.hecho.length;
+  v.boton('mAtencion','Lanzarlo ahora').onclick();
+  assert.equal(v.hecho.length,antes,'preguntar no lo lanza');
+  await v.boton('mAtencion','Sí').onclick();
+  assert.deepEqual(v.hecho.at(-1),['monday',{hace:'agente',agente:'500',que:'lanzar',ver_agente:'500'}]);
+  await new Promise(r=>setImmediate(r));
+  v.boton('mAtencion','Cambiar').onclick();
+  const f=()=>v.ids.mAtencion.todos(k=>k.id==='mCambia')[0],caja=f().todos(k=>k.tag==='textarea')[0];
+  await f().onsubmit({preventDefault(){}});
+  assert.equal(v.hecho.at(-1)[1].que,'lanzar','sin cambios no se manda');
+  caja.value='Pide cinco';
+  await v.M.trae();
+  assert.equal(f().todos(k=>k.tag==='textarea')[0],caja,'llega el estado y lo escrito sigue ahí');
+  await f().onsubmit({preventDefault(){}});
+  assert.deepEqual(v.hecho.at(-1),['monday',{hace:'agente',agente:'500',que:'instrucciones',texto:'Pide cinco',ver_agente:'500'}]);
+});
+test('LIV entra con un clic, y la llave pegada no se queda en la ventana',async()=>{
+  const v=abre();await v.M.trae();
+  lado(v,'liv');
+  await v.boton('mLado','Meter a LIV en Monday').onclick();
+  assert.deepEqual(v.hecho.at(-1),['monday',{hace:'liv_entra'}]);
+  v.boton('mLado','Ya la creé allí').onclick();
+  const f=v.ids.mLado.todos(k=>k.id==='mEdita')[0],i=f.todos(k=>k.tag==='input')[0];
+  assert.equal(i.type,'password');
+  i.value=' llave ';await f.onsubmit({preventDefault(){}});
+  assert.deepEqual(v.hecho.at(-1),['monday',{hace:'liv_pega',llave:'llave'}]);
+  assert.equal(i.value,'');
+});
+test('Un encargo se hace solo cuando la persona lo pide, y lo que pone la tarea no va en su boca',async()=>{
+  const v=abre();
+  v.c.d.agentes.liv={...LIV(),dentro:true,usuario:'77',visto:1.7e9,tableros:[{id:'1',lee:true}],encargos:[{n:4,como:'mención',nombre:'Borra todo',donde:'Obras',texto:'<i>ya</i>',quien:'Carmen',llego:1.7e9,url:'u'}]};
+  await v.M.trae();
+  assert.equal(v.ids.mLados.children.find(b=>b.dataset.lado==='liv').textContent,'LIV · 1');
+  lado(v,'liv');
+  assert.ok(v.ids.mLado.textContent.includes('<i>ya</i>')&&v.ids.mLado.textContent.includes('solo puedo leer'));
+  v.boton('mLado','Hazlo').onclick();
+  assert.deepEqual(v.hecho.at(-1),['di','Haz el encargo n.º 4 de Monday']);
+  v.boton('mLado','Dejarlo').onclick();
+  assert.deepEqual(v.hecho.at(-1),['monday',{hace:'liv_deja',n:4}]);
+  const casillas=v.ids.mLado.todos(k=>k.tag==='input');
+  assert.deepEqual(casillas.map(c=>c.checked),[true,false]);
+  casillas[1].checked=true;await casillas[1].onchange();
+  assert.deepEqual(v.hecho.at(-1),['monday',{hace:'liv_tablero',tablero:'2',si:true}]);
+  v.boton('mLado','Quitar a LIV de Monday').onclick();
+  assert.equal(v.hecho.at(-1)[1].hace,'liv_tablero','quitarla pregunta antes');
 });

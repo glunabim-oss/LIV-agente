@@ -1,0 +1,144 @@
+"""La API de Monday, para lo unico que su conector no trae: los agentes.
+
+El conector (nucleo/programas.py) sigue siendo la puerta de todo lo demas. Aqui solo salen las consultas escritas en
+`CONSULTAS`: ni Claude ni la ventana pueden mandar otra, solo rellenar sus huecos. Van a la version «dev» de la API, que
+es donde Monday tiene los agentes y que puede cambiar: por eso alguna consulta lleva una segunda forma.
+
+La llave va en la cabecera y no sale en ningun texto, error ni registro.
+"""
+from __future__ import annotations
+
+import http.client
+import json
+import re
+import urllib.error
+import urllib.request
+
+from .errores import Fallo
+
+PUERTA = "https://api.monday.com/v2"
+ESPERA = 30.0
+CABE = 8_000_000
+
+_DE_AGENTE = "id kind state inactive_reason agent_user_id goal plan profile { name role role_description }"
+CONSULTAS: dict[str, tuple[str, ...]] = {
+    "agentes": (f"query Agentes($n: Int) {{ custom_agents(limit: $n) {{ {_DE_AGENTE} identity is_running }} }}",
+                f"query Agentes($n: Int) {{ custom_agents(limit: $n) {{ {_DE_AGENTE} }} }}"),
+    "agentes_de": (f"query AgentesDe($u: [ID!]) {{ custom_agents(agent_user_ids: $u) {{ {_DE_AGENTE} identity is_running }} }}",),
+    "un_agente": (f"query UnAgente($a: [ID!]) {{ custom_agents(ids: $a) {{ {_DE_AGENTE} identity is_running }} }}",
+                  f"query UnAgente($a: [ID!]) {{ custom_agents(ids: $a) {{ {_DE_AGENTE} }} }}"),
+    "trabajos": ("query Trabajos($a: ID!) { agent_jobs(agent_id: $a) { job_id name instructions enabled is_default triggers { enabled name summary } } }",),
+    "corridas": ("query Corridas($a: ID!, $n: Int) { agent_runs(agent_id: $a, limit: $n) { run_id status source title short_summary outcome_status "
+                 "outcome_reason started_at total_cost } }",),
+    "accesos": ("query Accesos($a: ID!) { agent_knowledge(agent_id: $a) { resources { resource_id scope_type permission_type } } }",
+                "query Accesos($a: ID!) { agent_knowledge(id: $a) { resources { resource_id scope_type permission_type } } }"),
+    "lanza": ("mutation Lanza($a: ID!) { run_agent(agent_id: $a) { trigger_uuid } }", "mutation Lanza($a: ID!) { run_agent(id: $a) { trigger_uuid } }"),
+    "activa": ("mutation Activa($a: ID!) { activate_agent(agent_id: $a) { success } }", "mutation Activa($a: ID!) { activate_agent(id: $a) { success } }"),
+    "pausa": ("mutation Pausa($a: ID!) { deactivate_agent(agent_id: $a) { success } }",
+              "mutation Pausa($a: ID!) { deactivate_agent(id: $a, inactive_reason: DEACTIVATED_BY_USER) { success } }"),
+    "corrige": ("mutation Corrige($a: ID!, $d: UpdateAgentInput!) { update_agent(agent_id: $a, input: $d) { id } }",
+                "mutation Corrige($a: ID!, $d: UpdateAgentInput!) { update_agent(id: $a, input: $d) { id } }"),
+    "trabajo": ("mutation Trabajo($a: ID!, $j: ID!, $t: String!) { upsert_job_on_agent(agent_id: $a, job_id: $j, instructions: $t) { success } }",),
+    "enciende": ("mutation Enciende($a: ID!, $j: ID!, $si: Boolean!) { upsert_job_on_agent(agent_id: $a, job_id: $j, enabled: $si) { success } }",),
+    "entra": ("mutation Entra($n: String!) { connect_external_agent_sync(input: { custom: { name: $n } }) { agent_id api_token } }",),
+    "sale": ("mutation Sale($a: ID!) { disconnect_external_agent(id: $a) { success } }",),
+    "da": ("mutation Da($a: ID!, $t: ID!) { add_agent_resource_access(agent_id: $a, resource_id: $t, scope_type: BOARD, permission_type: READ_WRITE) "
+           "{ success downgraded } }",
+           "mutation Da($a: ID!, $t: ID!) { add_agent_resource_access(id: $a, resource_id: $t, scope_type: BOARD, permission_type: READ_WRITE) { success } }"),
+    "retira": ("mutation Retira($a: ID!, $t: ID!) { remove_agent_resource_access(agent_id: $a, resource_id: $t, scope_type: BOARD) { success } }",
+               "mutation Retira($a: ID!, $t: ID!) { remove_agent_resource_access(id: $a, resource_id: $t, scope_type: BOARD) { success } }"),
+    # Con la llave de LIV como agente: quien soy, lo que me han puesto y contestar.
+    "yo": ("query Yo { me { id name email kind } }",),
+    "encargos": ("""query Encargos($t: [ID!], $n: Int!) { boards(ids: $t, limit: 25) { id name
+        items_page(limit: $n, query_params: { order_by: [{ column_id: "__last_updated__", direction: desc }] }) { items { id name url
+          column_values(types: [people]) { id ... on PeopleValue { persons_and_teams { id kind } } } } }
+        updates(limit: 40) { id item_id body text_body created_at creator_id creator { name } item { name url }
+          replies { id body text_body created_at creator_id creator { name } } } } }""",),
+    "la_tarea": ("""query LaTarea($i: [ID!]) { items(ids: $i) { id name url board { id name } column_values { id text column { title } }
+        updates(limit: 10) { text_body created_at creator { name } replies { text_body created_at creator { name } } } } }""",),
+    "comenta": ("mutation Comenta($i: ID!, $b: String!) { create_update(item_id: $i, body: $b) { id } }",),
+    "contesta": ("mutation Contesta($i: ID!, $p: ID!, $b: String!) { create_update(item_id: $i, parent_id: $p, body: $b) { id } }",),
+    "estado": ("mutation Estado($i: ID!, $t: ID!, $v: JSON!) { change_multiple_column_values(item_id: $i, board_id: $t, column_values: $v) { id } }",),
+}
+
+# La consulta no encaja con su version de la API: no se ha hecho nada, y se puede probar otra forma.
+_NO_ENCAJA = re.compile(r"cannot query field|doesn't exist on type|does not exist on type|unknown (argument|type|field)|doesn't accept argument|"
+                        r"undefinedfield|undefined_field|argumentnotaccepted|validation_failed|is not defined by type|must have a selection", re.I)
+_NO_PUEDE = re.compile(r"unauthorized|not.?authori[sz]ed|forbidden|permission|not.?enabled|admin_required|feature", re.I)
+
+
+class _Quieto(urllib.request.HTTPRedirectHandler):
+    """Un salto se llevaria la llave detras: no se sigue ninguno."""
+
+    def redirect_request(self, *_a):
+        return None
+
+
+def _que_dice(dato: dict) -> tuple[str, str]:
+    """(codigo, mensaje) del primer error que trae la respuesta."""
+    errores = [e for e in dato.get("errors") or [] if isinstance(e, dict)] if isinstance(dato.get("errors"), list) else []
+    if errores:
+        extra = errores[0].get("extensions")
+        return str(extra.get("code") or "") if isinstance(extra, dict) else "", str(errores[0].get("message") or "")
+    return str(dato.get("error_code") or ""), str(dato.get("error_message") or "")
+
+
+def _falla(codigo: str, dicho: str, http_: int = 200) -> Fallo:
+    todo = f"{codigo} {dicho}"
+    corto = " ".join(dicho.split())[:200]
+    if http_ == 401 or "not authenticated" in todo.lower():
+        return Fallo("Monday no acepta la llave.", "MONDAY_LLAVE", 401)
+    if http_ == 429 or re.search(r"rate.?limit|daily.?limit|complexity|concurrency|too many", todo, re.I):
+        return Fallo("Tu cuenta de Monday ha llegado a su límite de consultas. Hay que esperar.", "MONDAY_LIMITE", 429)
+    if _NO_ENCAJA.search(todo):
+        return Fallo("Monday ha cambiado esa parte de su API, que está en pruebas, y ya no me entiende.", "MONDAY_NO_ENCAJA", 502)
+    if http_ == 403 or _NO_PUEDE.search(todo):
+        return Fallo("Tu cuenta de Monday no me deja hacer eso con los agentes" + (f": «{corto}»" if corto else "") + ".", "MONDAY_NO_PUEDE", 403)
+    return Fallo("Monday ha contestado con un error" + (f": «{corto}»" if corto else f" ({http_})") + ".", "MONDAY_API", 502)
+
+
+def _una(consulta: str, llave: str, espera: float, variables: dict) -> dict:
+    cuerpo = json.dumps({"query": consulta, "variables": variables}).encode("utf-8")
+    pregunta = urllib.request.Request(PUERTA, data=cuerpo, method="POST", headers={
+        "Authorization": llave, "API-Version": "dev", "Content-Type": "application/json", "Accept": "application/json", "User-Agent": "LIV"})
+    http_ = 200
+    try:
+        with urllib.request.build_opener(_Quieto).open(pregunta, timeout=espera) as r:
+            crudo = r.read(CABE + 1)
+    except urllib.error.HTTPError as exc:
+        http_ = exc.code
+        try:
+            crudo = exc.read(100_000)
+        except OSError:
+            crudo = b""
+    except (OSError, http.client.HTTPException) as exc:
+        if isinstance(getattr(exc, "reason", exc), TimeoutError):
+            raise Fallo("Monday no ha contestado a tiempo.", "MONDAY_ESPERA", 504) from None
+        raise Fallo("No he podido llegar a Monday. Mira tu conexión a internet.", "MONDAY_RED", 502) from None
+    try:
+        dato = json.loads(crudo.decode("utf-8-sig") or "{}") if len(crudo) <= CABE else {}
+    except ValueError:
+        dato = {}
+    dato = dato if isinstance(dato, dict) else {}
+    trae = dato.get("data") if isinstance(dato.get("data"), dict) else {}
+    codigo, dicho = _que_dice(dato)
+    # Una lectura puede venir a medias: lo que trae sirve. Un cambio con un error no se da por hecho.
+    if codigo or dicho or http_ != 200:
+        if http_ == 200 and consulta.startswith("query") and any(x is not None for x in trae.values()):
+            return trae
+        raise _falla(codigo, dicho, http_)
+    if not trae:
+        raise Fallo("Monday ha contestado algo que no entiendo.", "MONDAY_API", 502)
+    return trae
+
+
+def pide(cual: str, llave: str, espera: float = ESPERA, **variables) -> dict:
+    """Una de las consultas de arriba. Si su forma ya no vale se prueba la siguiente; por nada mas se repite."""
+    formas = CONSULTAS[cual]
+    for i, forma in enumerate(formas):
+        try:
+            return _una(forma, llave, espera, variables)
+        except Fallo as fallo:
+            if fallo.code != "MONDAY_NO_ENCAJA" or i == len(formas) - 1:
+                raise
+    raise AssertionError(cual)

@@ -12,7 +12,7 @@ import zlib
 from pathlib import Path
 from unittest import mock
 
-from nucleo import (bimcollab, bimcollab_mcp, contactos, correo, dalux_mcp, encargos, enlaces, google, lugar, paginas,
+from nucleo import (bimcollab, bimcollab_mcp, contactos, correo, dalux_mcp, encargos, enlaces, google, lugar, monday_api, paginas,
                     programas, proyectos, reuniones, rutinas, tiempo)
 
 
@@ -60,6 +60,7 @@ def casa_de_prueba(caso):
                           ("PERSONALIDAD", raiz / "personalidad.txt"), ("HABILIDADES", raiz / "habilidades"),
                           ("MCP", raiz / "mcp.json"), ("CONEXIONES", raiz / "conexiones.json"),
                           ("MONDAY", raiz / "monday.json"), ("MONDAY_ESTADO", raiz / "monday-estado.json"),
+                          ("MONDAY_AGENTES", raiz / "monday-agentes.json"),
                           ("ACTOS", raiz / "conexiones.jsonl"), ("PROGRAMAS", raiz / "programas"),
                           ("BIMCOLLAB", raiz / "bimcollab.json"),
                           ("CAPTURAS", raiz / "capturas"), ("VENTANA", raiz / "ventana"),
@@ -68,6 +69,9 @@ def casa_de_prueba(caso):
         parche = mock.patch.object(lugar, nombre, valor)
         parche.start()
         caso.addCleanup(parche.stop)
+    parche = mock.patch.object(monday_api, "PUERTA", "http://127.0.0.1:9/v2")     # ninguna prueba sale a Monday
+    parche.start()
+    caso.addCleanup(parche.stop)
     # Los encargos aparte: los de otra prueba no cuentan, y al acabar esta se paran los suyos.
     for nombre, valor in (("TODOS", []), ("_NUMERO", [0]), ("_PRINCIPAL", [None])):
         parche = mock.patch.object(encargos, nombre, valor)

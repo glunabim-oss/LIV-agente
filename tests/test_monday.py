@@ -325,11 +325,11 @@ class DecirTests(ConEmpresa):
             monday.dice(tablero="nada parecido")
         self.assertEqual(fallo.exception.code, "MONDAY_NO_HAY")
 
-    def test_the_agents_and_what_cannot_be_done_with_them(self):
+    def test_the_agents_are_told_even_if_they_cannot_be_seen_inside(self):
         self.aprende()
         dicho = monday.dice("agentes")
-        self.assertIn("«Agente de compras» [90]: sin anotar qué hace. 2 cambios (Compras: 2)", dicho)
-        self.assertIn("no deja ver desde fuera sus instrucciones", dicho)
+        self.assertIn("«Agente de compras» [persona 90]: sin anotar qué hace. 2 cambios (Compras: 2)", dicho)
+        self.assertIn("no se dejan ver ahora", dicho)
 
     def test_with_claude_the_step_opens_its_panel_and_what_it_reads_is_marked_as_foreign(self):
         self.aprende()

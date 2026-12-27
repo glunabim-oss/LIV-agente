@@ -1492,6 +1492,12 @@ button.mo-cifra:hover{background:var(--alza)}
 .mo-tarea>span{flex:none;font-size:13px;font-weight:600}
 .mo-quieta{color:var(--apagado)}
 .mo-pronto{color:var(--enlace)}
+.panel li.mo-agente .mo-activo{color:var(--enlace);font-weight:600}
+.mo-sitios{flex-direction:column}
+.mo-de-agente{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.mo-texto{margin:2px 0;font-size:14px;line-height:1.55;color:var(--texto);white-space:pre-wrap;overflow-wrap:anywhere}
+.mo-llave input{padding:9px 11px;border:1px solid var(--borde-vivo);border-radius:9px;background:var(--tarjeta);font-family:inherit;font-size:14px;color:var(--texto)}
+.c-monday .hacer>.callado{align-self:center;margin:0;font-size:13.5px}
 .panel li.mo-grupo{padding:14px 4px 6px;font-size:13px;font-weight:700;color:var(--rotulo)}
 .mo-entra{padding:0;border:0;background:none;text-align:left;font-size:14.5px;font-weight:600;line-height:1.35;color:var(--texto);overflow-wrap:anywhere;cursor:pointer}
 .mo-entra:hover{color:var(--enlace);text-decoration:underline;text-underline-offset:3px}

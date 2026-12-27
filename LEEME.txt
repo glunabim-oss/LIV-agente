@@ -611,7 +611,10 @@ Qué ves:
   responsable, y qué estados significan que está terminada.
 - «Personas»: cuántas tareas abiertas lleva cada uno. Pulsa un nombre para
   ver cuáles.
-- «Agentes»: los agentes de Monday, qué han cambiado y en qué tableros.
+- «Agentes»: los agentes de Monday, si están activos, qué han cambiado y en
+  qué tableros. Pulsa un nombre para verlo por dentro: sus instrucciones, sus
+  trabajos y cómo le ha ido las últimas veces.
+- «LIV»: LIV dentro de tu Monday, como un agente más (más abajo).
 - «Lo que sé»: para qué sirve cada tablero y cómo funciona todo junto. Lo
   corriges con un clic. «Que me pregunte» hace que LIV anote lo que ve claro
   y te pregunte el resto; lo que anote te lo enseña antes de guardarlo.
@@ -622,9 +625,26 @@ Se pone al día al abrir la pestaña si lo último tiene más de media hora
 Cualquier otro cambio en Monday se lo pides a LIV: te enseña el cambio y
 espera tu clic.
 
-Los agentes de Monday no se pueden parar ni editar desde LIV, ni se ven sus
-instrucciones: Monday solo lo permite en su web. Sí puede encargarles algo
-mencionándolos en una tarea, y tú puedes ponerlos de responsables.
+Los agentes de Monday
+. Desde «Agentes» puedes lanzar uno, pausarlo, activarlo, y cambiar sus
+  instrucciones o las de cada trabajo. También se lo puedes pedir a LIV: te
+  enseña cómo está y cómo quedaría, y espera tu clic.
+. Lanzarlo o activarlo gasta créditos de IA de tu cuenta de Monday.
+. Si alguien cambió las instrucciones mientras tanto, LIV no las pisa: avisa.
+. Monday tiene esta parte en pruebas. Si tu cuenta no la tiene, LIV lo dice y
+  el resto del panel sigue igual.
+
+LIV como agente dentro de Monday
+. En «LIV», pulsa «Meter a LIV en Monday». Se da de alta ella sola y guarda su
+  llave cifrada en este PC. Luego marca en qué tableros entra: en los demás no
+  ve nada.
+. En esos tableros pueden asignarle una tarea o nombrarla con @LIV en un
+  comentario. LIV lo mira cada 10 minutos, solo con LIV abierta, y te avisa.
+. No hace ningún encargo por su cuenta: pulsa «Hazlo» y lo trabaja contigo.
+  Al acabar contesta allí, firmado por LIV, cuando apruebes el comentario.
+. Lo que cambie en otras tareas sale con tu nombre, no con el suyo.
+. A los otros agentes no les hace caso, para que no se contesten sin fin.
+. «Quitar a LIV de Monday» borra el agente allí y su llave aquí.
 
 Un parte cada mañana: marca «Puedo mirarlo en tus rutinas» y pulsa «Poner un
 parte cada mañana». Con eso las rutinas y los encargos pueden mirar tu Monday

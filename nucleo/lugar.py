@@ -49,6 +49,7 @@ MCP = AGENTE / "mcp.json"
 CONEXIONES = AGENTE / "conexiones.json"   # los programas conectados; sus llaves van cifradas por Windows
 BIMCOLLAB = AGENTE / "bimcollab.json"     # el permiso de BIMcollab: lo renueva su conector, que es otro proceso
 MONDAY = AGENTE / "monday.json"           # el mapa de su Monday y las notas de para que sirve cada cosa
+MONDAY_AGENTES = AGENTE / "monday-agentes.json"  # sus agentes de alli, y los encargos que le ponen a LIV
 MONDAY_ESTADO = AGENTE / "monday-estado.json"    # como iban sus tableros la ultima vez que se miraron
 ACTOS = AGENTE / "conexiones.jsonl"       # lo que LIV ha hecho en ellos: que, cuando y como acabo
 PROGRAMAS = AGENTE / "programas"          # los conectores que instala LIV, cada uno en su carpeta

@@ -1746,8 +1746,9 @@ async function late(){
   }
   // Lo que hace sola: un archivo que llega a una carpeta vigilada, o una rutina que no ha podido saltar.
   for(const x of d.novedades||[]){
-    di((x.clase==='vigila'?'vigilancia · ':x.clase==='reunion'?'reunión · ':'rutina · ')+x.titulo,'hace');
+    di(x.clase==='monday'?'encargo · Monday':(x.clase==='vigila'?'vigilancia · ':x.clase==='reunion'?'reunión · ':'rutina · ')+x.titulo,'hace');
     if(x.clase==='reunion')cuentaReunion();
+    if(x.clase==='monday'&&LivEscenas.cual()==='monday')LivMonday.trae();   // el encargo aparece donde se está mirando
     di(x.texto,'dice');
     if(!ocupada)anuncia(x.texto);
     vigila();

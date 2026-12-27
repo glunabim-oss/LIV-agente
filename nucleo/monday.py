@@ -8,8 +8,8 @@ Dos cosas, las dos solo mirando y con su cuenta ya conectada en «Conexiones»:
 - `mira`: el estado de los tableros que se siguen: lo atrasado, lo que no tiene responsable, lo parado, la carga de
   cada uno, lo que han hecho los agentes y las automatizaciones que fallan. Las cuentas se hacen aqui.
 
-De los agentes de Monday, desde fuera se ve quienes son, en que tableros estan y que han cambiado. Sus instrucciones,
-no: su conector no las da, ni deja pararlos.
+De los agentes de Monday, aqui se ve quienes son, en que tableros estan y que han cambiado. Por dentro, y LIV como uno
+mas, en monday_agentes.py.
 
 Lo que hay escrito en Monday es de otras personas: va marcado como ajeno. Cambiar algo se hace con `usar_programa`,
 que lo ensena antes. Todo se queda en este PC.
@@ -695,18 +695,27 @@ def _dice_tablero(t: dict) -> str:
 
 
 def _dice_agentes() -> str:
-    m, e, notas = _mapa(), _al_dia(), _notas()["agente"]
-    ag = [g for g in _lista(m.get("gente")) if g.get("agente")]
+    m, notas = _mapa(), _notas()["agente"]
+    try:
+        e = _al_dia()
+    except Fallo as fallo:
+        if fallo.code != "MONDAY_NINGUNO":
+            raise
+        e = {}                                               # sin tableros que seguir no se sabe que cambian; lo demas, si
+    from . import monday_agentes                             # aqui: el tambien mira el mapa
+    yo = monday_agentes._liv().get("usuario")
+    ag = [g for g in _lista(m.get("gente")) if g.get("agente") and g["id"] != yo]
+    suyo = monday_agentes.dice_agentes()
     if not ag:
-        return "En su cuenta no veo ningún agente de Monday. Puede que actúen con el nombre de una persona, o que la llave no deje verlos."
+        return suyo
     out = [f"AGENTES DE MONDAY, y lo que han cambiado en {SEMANA} días en los tableros que se siguen:"]
     for g in ag:
         h = (e.get("agentes") or {}).get(g["id"])
         en = [t["nombre"] for t in _lista(m.get("tableros")) if g["id"] in t["estan"]]
-        out.append(f"- «{g['nombre']}» [{g['id']}]: " + (notas.get(g["id"]) or "sin anotar qué hace") + ". "
+        out.append(f"- «{g['nombre']}» [persona {g['id']}]: " + (notas.get(g["id"]) or "sin anotar qué hace") + ". "
                    + (f"{h['n']} cambios ({', '.join(f'{n}: {c}' for n, c in h['en'])}), el último {_hace(h['ultima'])}. " if h else "Ningún cambio. ")
                    + ("Está en: " + ", ".join(en[:12]) if en else "No está en ningún tablero leído"))
-    out.append("Monday no deja ver desde fuera sus instrucciones, ni pararlos o cambiarlos: eso se hace en su web.")
+    out += ["", suyo]
     return "\n".join(out)
 
 
@@ -767,10 +776,17 @@ def _cabe(texto: str) -> str:
     return texto[:corte] + "\n[NO CABE TODO: esto está cortado. Para lo que falte, pide un `tablero` o una `persona` en concreto.]"
 
 
-def dice(que=None, tablero=None, persona=None) -> str:
+def dice(que=None, tablero=None, persona=None, agente=None, encargo=None) -> str:
     """Lo que contesta la herramienta `monday`."""
     if not conectado():
         raise Fallo("Monday no está conectado. La persona lo conecta en «Conexiones», Monday.", "MONDAY_SIN_CUENTA", 409)
+    from . import monday_agentes                             # estas tres no necesitan el mapa
+    if encargo is not None:
+        return AJENO + _cabe(monday_agentes.dice_encargo(encargo))
+    if agente:
+        return AJENO + _cabe(monday_agentes.dice_uno(agente))
+    if pc.plano(str(que or "")) == "encargos":
+        return AJENO + _cabe(monday_agentes.dice_encargos())
     if not _mapa().get("hecho"):
         yendo = not empieza("aprender")
         return ("Estoy recorriendo su Monday por primera vez" + (", ya iba a medias" if yendo else "") + ": tarda unos minutos y se ve en la pestaña «Monday». "
@@ -783,7 +799,7 @@ def dice(que=None, tablero=None, persona=None) -> str:
         return AJENO + _cabe(_dice_persona(persona))
     que = pc.plano(str(que or "estado"))
     if que not in ("estado", "mapa", "agentes"):
-        raise Fallo("En `que` va «estado», «mapa» o «agentes».", "MONDAY_QUE", 400)
+        raise Fallo("En `que` va «estado», «mapa», «agentes» o «encargos».", "MONDAY_QUE", 400)
     return AJENO + _cabe({"estado": _dice_estado, "mapa": _dice_mapa, "agentes": _dice_agentes}[que]())
 
 
@@ -900,7 +916,7 @@ def en_claro(herramienta: str, datos: dict) -> list[str]:
         return []
 
 
-def panel(tablero=None, persona=None) -> dict:
+def panel(tablero=None, persona=None, agente=None) -> dict:
     m, notas = _mapa(), _notas()
     va = {k: _VA.get(k) for k in ("que", "paso", "n", "de")} if _VA else None
     if not conectado():
@@ -915,8 +931,10 @@ def panel(tablero=None, persona=None) -> dict:
                  else [a for a in _con_dueno() if str(persona) in a["quien"].split(", ")])
         dentro = {"tablero": str(tablero or ""), "persona": str(persona or ""), "tareas": sorted(suyas, key=_urge)[:GUARDA]}
     en = lambda g: [t["nombre"] for t in _lista(m.get("tableros")) if g["id"] in t["estan"]]          # noqa: E731
+    from . import monday_agentes
+    suyos = monday_agentes.panel(agente) if m.get("hecho") else None
     return {
-        "conectado": True, "dentro": dentro, "va": va, "falla": dict(_FALLO) if _FALLO and not va else None, "rutinas": en_rutinas(), "parada": PARADA, "dias": SEMANA,
+        "conectado": True, "agentes": suyos, "dentro": dentro, "va": va, "falla": dict(_FALLO) if _FALLO and not va else None, "rutinas": en_rutinas(), "parada": PARADA, "dias": SEMANA,
         "mapa": {"hecho": m["hecho"], "general": notas["general"], "sin_leer": len(m.get("sin_leer") or []), "mal": m.get("mal") or [],
                  "gente": [{"id": g["id"], "nombre": g["nombre"], "agente": bool(g.get("agente"))} for g in _lista(m.get("gente"))],
                  "tableros": [{**{k: t[k] for k in ("id", "nombre", "espacio", "url", "cuantas", "dice")}, "nota": notas["tablero"].get(t["id"], ""), "sigue": t["id"] in m["sigue"],
@@ -926,7 +944,7 @@ def panel(tablero=None, persona=None) -> dict:
                                "automatismos": None if t.get("automatismos") is None else [a["n"] for a in t["automatismos"] if a["va"]]} for t in _tableros()],
                  "agentes": [{"id": g["id"], "nombre": g["nombre"], "nota": notas["agente"].get(g["id"], ""), "en": en(g)[:12],
                               **({"n": h["n"], "ultima": h["ultima"], "donde": [n for n, _ in h["en"]]} if (h := (e.get("agentes") or {}).get(g["id"])) else {"n": 0})}
-                             for g in _lista(m.get("gente")) if g.get("agente")]} if m.get("hecho") else None,
+                             for g in _lista(m.get("gente")) if g.get("agente") and g["id"] != suyos["liv"]["usuario"]]} if m.get("hecho") else None,
         "estado": {k: e.get(k) for k in ("visto", "tableros", "atencion", "hay", "carga", "fallan", "mal", "antes")} if e.get("visto") else None}
 
 
@@ -936,6 +954,10 @@ def _abre_en_su_web(dato: dict) -> None:
         url = _busca(dato["tablero"])["url"]
     else:
         url = next((a["url"] for p in _partes() for a in p["tareas"] if a["id"] == str(dato.get("tarea"))), "")
+    _abre_url(url)
+
+
+def _abre_url(url: str) -> None:
     sitio = urlsplit(url)
     if sitio.scheme != "https" or not (sitio.hostname or "").endswith(".monday.com"):
         raise Fallo("No tengo su dirección en Monday.", "MONDAY_URL", 404)
@@ -943,9 +965,13 @@ def _abre_en_su_web(dato: dict) -> None:
 
 
 def desde_ventana(dato: dict) -> dict:
-    """Un clic en el panel. Lo unico que cambia algo en Monday es «cambia»: una tarea, a mano de la persona."""
+    """Un clic en el panel. Lo que cambia algo en Monday lo hace la persona con su mano: una tarea («cambia»), un agente
+    («agente»), o meter y sacar a LIV («liv_...»)."""
     hace = str(dato.get("hace") or "")
-    if hace in ("aprender", "mirar"):
+    if hace == "agente" or hace.startswith("liv_"):
+        from . import monday_agentes
+        monday_agentes.desde_ventana(dato)
+    elif hace in ("aprender", "mirar"):
         _FALLO.clear()
         empieza(hace)
     elif hace == "para":
@@ -972,7 +998,7 @@ def desde_ventana(dato: dict) -> dict:
         lugar.ajusta(monday_rutinas=dato.get("si") is True)
     else:
         raise Fallo("Eso no se puede hacer desde aquí.", "MONDAY_HACE", 400)
-    return panel(dato.get("ver_tablero"), dato.get("ver_persona"))
+    return panel(dato.get("ver_tablero"), dato.get("ver_persona"), dato.get("ver_agente"))
 
 
 def olvida() -> None:
@@ -984,3 +1010,5 @@ def olvida() -> None:
         suyo = {"notas": notas, "a_mano": _mapa().get("a_mano") or {}}
         lugar.guarda(lugar.MONDAY, suyo if any(notas.values()) or suyo["a_mano"] else {})
         lugar.guarda(lugar.MONDAY_ESTADO, {})
+    from . import monday_agentes
+    monday_agentes.olvida()

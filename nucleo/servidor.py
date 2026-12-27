@@ -20,7 +20,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import (VERSION, agenda, avisos, conectores, contactos, correo, diario, encargos, escenas, fluida, habilidades, instala, lugar, maquina, monday, nube, programas, proyectos, registro, reuniones, rutinas, tareas,
+from . import (VERSION, agenda, avisos, conectores, contactos, correo, diario, encargos, escenas, fluida, habilidades, instala, lugar, maquina, monday, monday_agentes, nube, programas, proyectos, registro, reuniones, rutinas, tareas,
                tablero, taller,
                tecla, tiempo, vozpro)
 from .agente import Agente
@@ -531,6 +531,10 @@ class Puerta(BaseHTTPRequestHandler):
             except Exception:                  # noqa: BLE001 - lo que hace sola no tumba la tecla ni los avisos
                 novedades = []
             novedades = novedades + reuniones.acabadas()       # y las actas que ya estan
+            try:
+                novedades = novedades + monday_agentes.toca()  # y los encargos que le ponen a LIV en Monday
+            except Exception:                  # noqa: BLE001 - Monday no tumba la tecla ni los avisos
+                pass
             for novedad in novedades:
                 a.agente().anota(novedad.pop("nota", "") or f"[LIV le ha dicho por su cuenta: {novedad['texto']}]")
             hechos = encargos.acabados()
@@ -664,7 +668,7 @@ class Puerta(BaseHTTPRequestHandler):
             # Lo que la persona pulsa en «Conexiones»: conectar, poner una llave, encender scripts.
             self._responde(_json(programas.desde_ventana(dato)))
         elif ruta == "monday":
-            # Un clic en el panel de Monday: recorrerlo, elegir tableros, escribir una nota, o cambiar una tarea a mano.
+            # Un clic en el panel de Monday: recorrerlo, elegir tableros, escribir una nota, o cambiar una tarea o un agente a mano.
             self._responde(_json(monday.desde_ventana(dato)))
         elif ruta == "conexion_imagen":
             crudo, tipo = programas.imagen(dato.get("n"))

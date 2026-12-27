@@ -11,7 +11,8 @@ aprendes tú con la persona, y se queda guardado.
 
 1. Llama a `monday` con «mapa». Si dice que lo está recorriendo por primera vez, dilo en una
    frase y para ahí: se sigue cuando acabe.
-2. Llama a `monday` con «agentes». De los tableros con más tareas o más automatizaciones, mira
+2. Llama a `monday` con «agentes», y mira por dentro con `agente` los que estén activos: sus
+   instrucciones dicen lo que hacen. De los tableros con más tareas o más automatizaciones, mira
    cada uno con `tablero`. No hace falta mirarlos todos.
 3. Deduce lo que esté claro por el nombre, la descripción, las columnas, los estados y las
    automatizaciones. Guárdalo de una vez con `monday_anotar`: una nota por tablero, y una

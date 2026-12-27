@@ -5,8 +5,8 @@
      LivMonday.arranca(manos)   una vez, al abrir
      LivMonday.trae()           pedirlo y pintarlo; mientras algo este en marcha se vuelve a pedir solo
 
-   Lo unico que cambia Monday desde aqui es «Guardar en Monday», en una tarea y a mano: su estado, quien la lleva o su
-   fecha. Lo demas se le pide a LIV, que lo ensena antes. Los nombres de las tareas, los
+   Lo que cambia Monday desde aqui lo hace la persona con su mano: una tarea (estado, responsable o fecha), un agente
+   (lanzarlo, pausarlo, sus instrucciones) o meter y sacar a LIV como agente. Lo demas se le pide a LIV, que lo ensena antes. Los nombres de las tareas, los
    tableros y la gente los escriben otros: van solo como texto. */
 const LivMonday = (() => {
 const $ = id => document.getElementById(id);
@@ -20,7 +20,7 @@ const boton = (clase, texto, al) => { const b = crea('button', clase, texto); b.
 const cuantas = (n, una, varias) => n + ' ' + (n === 1 ? una : varias);
 const en_llano = e => String((e && e.message) || 'No se ha podido.').replace(/\s*\[[A-Z][A-Z0-9_]+\]$/, '');
 const RONDA = 1500, DE_UNA = 60;
-const v = {d:null, ver:'todo', mira:null, toca:'', lado:'tableros', edita:'', dice:'', ronda:0, pide:0, tope:DE_UNA};
+const v = {d:null, ver:'todo', mira:null, toca:'', lado:'tableros', segura:'', edita:'', dice:'', ronda:0, pide:0, tope:DE_UNA};
 let manos = null;
 
 function hace(s){
@@ -35,7 +35,7 @@ function toma(d){
   v.d = d;
   pinta(false, true);
   clearTimeout(v.ronda);
-  if(d.va) v.ronda = setTimeout(() => { if(manos.cual() === 'monday') trae(); }, RONDA);
+  if(d.va || d.agentes && (d.agentes.va || d.agentes.liv.va)) v.ronda = setTimeout(() => { if(manos.cual() === 'monday') trae(); }, RONDA);
 }
 async function trae(){
   const n = ++v.pide;
@@ -144,6 +144,7 @@ function una_tarea(a, sin){                      // `sin`: lo que ya dice el tit
   return li;
 }
 function pinta_tareas(){
+  if(v.mira && v.mira.ver_agente) return pinta_agente();
   const e = v.d.estado, dentro = v.mira && v.d.dentro, filtro = dentro ? null : FILTROS[v.ver], de = dentro && (dentro.tablero ? el_tablero(dentro.tablero) : null);
   const todas = dentro ? dentro.tareas : filtro ? e.atencion.filter(filtro[1]) : e.atencion;
   $('mAtencionTitulo').textContent = dentro ? (de ? de.nombre : dentro.persona) : filtro ? filtro[0] : 'Piden atención';
@@ -167,9 +168,88 @@ function pinta_tareas(){
   $('mAtencion').replaceChildren(...filas);
 }
 function entra(que){                             // un tablero o una persona por dentro; sin nada, lo que pide atencion
-  v.mira = que; v.toca = ''; v.tope = DE_UNA;
+  v.mira = que; v.toca = ''; v.segura = ''; v.tope = DE_UNA;
   $('mAtencion').scrollTop = 0;
-  if(que) trae(); else pinta();
+  pinta();
+  if(que) trae();
+}
+
+/* ---------- un agente por dentro ---------- */
+const ESTADO_DE = {ACTIVE:'Activo', INACTIVE:'Pausado', ARCHIVED:'Archivado', FAILED:'Con un fallo'};
+function espera_boton(clase, texto, mientras, cuerpo){
+  const b = boton(clase, texto, async () => { b.disabled = true; b.textContent = mientras; if(!await manda(cuerpo)) pinta(true); });
+  return b;
+}
+function segura(cual, texto, pregunta, cuerpo){  // lo que gasta o no tiene vuelta se pregunta una vez, ahi mismo
+  if(v.segura !== cual) return [boton('', texto, () => { v.segura = cual; pinta(true); })];
+  const si = espera_boton('lleno', 'Sí', 'Un momento…', cuerpo), va = si.onclick;
+  si.onclick = () => { v.segura = ''; va(); };
+  return [crea('span', 'callado', pregunta), si, boton('', 'No', () => { v.segura = ''; pinta(true); })];
+}
+function llave(){
+  const forma = crea('form', 'mo-lee'), i = crea('input'), pie = crea('div', 'hacer'), va = crea('button', 'lleno', 'Guardar la llave');
+  forma.id = 'mEdita'; forma.className = 'mo-lee mo-llave';
+  i.type = 'password'; i.autocomplete = 'off'; i.maxLength = 3000; i.placeholder = 'Pega aquí su «API token»';
+  i.setAttribute('aria-label', 'La llave del agente LIV');
+  va.type = 'submit';
+  pie.append(va, boton('', 'Cancelar', () => { v.edita = ''; pinta(); }));
+  forma.append(crea('p', 'callado', 'En Monday: Agentes → «Trae tu propio agente» → «Custom agent», con el nombre LIV y sin dirección. Copia el «API token» que sale al final.'), i, pie);
+  forma.onsubmit = async e => { e.preventDefault(); const dicha = i.value.trim(); if(!dicha) return; i.value = ''; va.disabled = true; if(await manda({hace:'liv_pega', llave:dicha}, () => { v.edita = ''; })) return; va.disabled = false; };
+  return forma;
+}
+function escrito(clave, titulo, texto, cuerpo, mas = []){  // unas instrucciones: se leen, y se cambian enteras
+  const li = crea('li', 'mo-agente');
+  if(v.toca !== clave){
+    li.append(crea('p', 'mo-texto', texto || 'No tiene, o Monday no las deja ver.'));
+    const pie = crea('div', 'hacer');
+    pie.append(boton('', 'Cambiar', () => { v.toca = clave; pinta(); }), ...mas);
+    li.append(pie);
+    return li;
+  }
+  const forma = crea('form', 'mo-nota'), t = crea('textarea'), pie = crea('div', 'hacer'), va = crea('button', 'lleno', 'Guardar en Monday');
+  forma.id = 'mCambia'; t.value = texto; t.rows = 14; t.maxLength = 20000; va.type = 'submit';
+  t.setAttribute('aria-label', titulo);
+  pie.append(va, boton('', 'Cancelar', () => { v.toca = ''; pinta(); }));
+  forma.append(t, pie);
+  forma.onsubmit = async e => {
+    e.preventDefault();
+    if(!t.value.trim() || t.value === texto || va.disabled) return;
+    va.disabled = true; va.textContent = 'Guardando…';
+    if(await manda({...cuerpo, texto:t.value}, () => { v.toca = ''; })) return;
+    va.disabled = false; va.textContent = 'Guardar en Monday';
+  };
+  li.append(forma);
+  return li;
+}
+function pinta_agente(){
+  const d = v.d.agentes, a = d.dentro, filas = [], grupo = (t, ...k) => filas.push(crea('li', 'mo-grupo', t), ...k), nada = t => crea('li', 'vacio', t);
+  const conocido = d.lista.find(x => x.id === v.mira.ver_agente);
+  $('mAtencionTitulo').textContent = a ? a.nombre : conocido ? conocido.nombre : 'Agente';
+  $('mAtencionCuenta').textContent = '';
+  $('mTodas').hidden = false; $('mTodas').textContent = 'Volver a lo que pide atención';
+  if(!a || a.id !== v.mira.ver_agente){ $('mAtencion').replaceChildren(nada(d.falla_dentro || 'Mirándolo por dentro…')); return; }
+  const orden = que => ({hace:'agente', agente:a.id, que}), arriba = crea('li', 'mo-agente'), pie = crea('div', 'hacer');
+  arriba.append(crea('span', a.estado === 'ACTIVE' ? 'mo-activo' : 'mo-quieta', a.corriendo ? 'Trabajando ahora' : ESTADO_DE[a.estado] || a.estado));
+  for(const t of [a.papel, a.dice, a.meta]) if(t) arriba.append(crea('p', 'mo-texto', t));
+  if(a.estado === 'ACTIVE') pie.append(...segura('lanzar', 'Lanzarlo ahora', 'Trabajará una vez y gasta créditos de tu Monday. ¿Lo lanzo?', orden('lanzar')), espera_boton('', 'Pausarlo', 'Pausando…', orden('pausar')));
+  else pie.append(...segura('activar', 'Activarlo', 'Volverá a actuar solo y a gastar créditos de tu Monday. ¿Lo activo?', orden('activar')));
+  pie.append(boton('', 'Mejorarlo con LIV', () => manos.escribe('Mira por dentro el agente de Monday «' + a.nombre + '» y mejora sus instrucciones para que: ')));
+  arriba.append(pie);
+  filas.push(arriba);
+  grupo('Instrucciones', escrito('ins', 'Instrucciones de ' + a.nombre, a.instrucciones, orden('instrucciones')));
+  if(a.trabajos && a.trabajos.length) for(const j of a.trabajos){
+    const suyo = {...orden('trabajo'), trabajo:j.id};
+    grupo('Trabajo: ' + j.nombre + (j.va ? '' : ' (apagado)') + (j.cuando.length ? ' · salta con: ' + j.cuando.join('; ') : ''),
+      escrito('job:' + j.id, 'Instrucciones de ' + j.nombre, j.instrucciones, suyo, [espera_boton('', j.va ? 'Apagar este trabajo' : 'Encender este trabajo', 'Un momento…', {...suyo, encendido:!j.va})]));
+  }
+  grupo('Últimas veces', ...(!a.veces ? [nada('Tu cuenta no deja verlas.')] : !a.veces.length ? [nada('Todavía ninguna.')] : a.veces.map(r => {
+    const li = crea('li', 'mo-tarea'), que = crea('div', 'mo-que');
+    que.append(crea('b', '', r.que || 'Sin título'), crea('span', '', [hace(r.cuando), r.desde, r.gasta === null ? '' : r.gasta + ' créditos', r.mal ? r.porque : ''].filter(Boolean).join(' · ')));
+    li.append(que, crea('span', r.mal || r.espera ? 'mo-ojo' : 'mo-quieta', r.como));
+    return li;
+  })));
+  grupo('Tableros', nada(!a.en ? 'Tu cuenta no deja verlos.' : a.en.map(e => e.n + (e.escribe ? '' : ' (solo lee)')).join(', ') || 'Ninguno.'));
+  $('mAtencion').replaceChildren(...filas);
 }
 
 /* ---------- el lado: tableros, personas, agentes y lo que se sabe ---------- */
@@ -279,21 +359,75 @@ const LADO = {
     return [ul];
   },
   agentes(){
-    const a = v.d.mapa.agentes;
-    const pie = crea('p', 'callado', 'Monday no deja ver sus instrucciones ni pararlos desde fuera: eso se hace en su web. Sí puedo ver lo que cambian y encargarles algo mencionándolos en una tarea.');
-    if(!a.length) return [crea('p', 'callado', 'No veo agentes en tu cuenta. Puede que actúen con el nombre de una persona, o que tu llave no deje verlos.'), pie];
-    const ul = crea('ul');
-    for(const g of a){
-      const li = crea('li', 'mo-agente');
-      li.append(crea('b', '', g.nombre), crea('span', '', g.n ? cuantas(g.n, 'cambio', 'cambios') + ' en ' + v.d.dias + ' días, el último ' + hace(g.ultima) + ' · ' + g.donde.join(', ')
+    const d = v.d.agentes || {lista:[]}, del_mapa = v.d.mapa.agentes, out = [], ul = crea('ul');
+    if(d.falla) out.push(crea('p', 'callado', 'No puedo verlos por dentro: ' + d.falla));
+    else if(!d.lista.length && d.va) out.push(crea('p', 'callado', 'Pidiéndole a Monday tus agentes…'));
+    // Los que da su API, con lo que se les ha visto hacer en los tableros; y los que solo se conocen por el mapa.
+    const filas = [...d.lista.map(a => [a, del_mapa.find(g => g.id === a.usuario)]), ...del_mapa.filter(g => !d.lista.some(a => a.usuario === g.id)).map(g => [null, g])];
+    if(!filas.length && !out.length) return [crea('p', 'callado', 'No veo agentes en tu cuenta.')];
+    for(const [a, g] of filas){
+      const li = crea('li', 'mo-agente'), que = crea('div', 'mo-de-agente');
+      que.append(a ? boton('mo-entra', a.nombre, () => entra({ver_agente:a.id})) : crea('b', '', g.nombre));
+      if(a) que.append(crea('span', a.estado === 'ACTIVE' ? 'mo-activo' : 'mo-quieta', a.corriendo ? 'Trabajando' : ESTADO_DE[a.estado] || a.estado));
+      li.append(que);
+      if(a && (a.papel || a.dice)) li.append(crea('span', '', [a.papel, a.dice].filter(Boolean).join('. ').slice(0, 220)));
+      if(g) li.append(crea('span', '', g.n ? cuantas(g.n, 'cambio', 'cambios') + ' en ' + v.d.dias + ' días, el último ' + hace(g.ultima) + ' · ' + g.donde.join(', ')
         : 'Ningún cambio en ' + v.d.dias + ' días en los tableros que vigilo' + (g.en.length ? ' · está en ' + g.en.join(', ') : '')),
-        nota('agente', g.id, g.nota, 'No sé qué hace. Cuéntamelo', 'Qué hace ' + g.nombre));
+        nota('agente', g.id, g.nota, 'Añadir una nota mía', 'Nota de ' + g.nombre));
       ul.append(li);
     }
-    return [ul, pie];
+    return [...out, ul];
+  },
+  liv(){
+    const l = v.d.agentes.liv, out = [], p = t => crea('p', 'callado', t);
+    if(l.va) out.push(p(l.va + '…'));
+    if(!l.dentro){
+      const pie = crea('div', 'hacer');
+      out.push(crea('h4', '', 'LIV dentro de tu Monday'), p('Entra como un agente más, con su nombre. En los tableros que elijas podrán asignarle tareas o nombrarla con @LIV, y lo que conteste allí lo firma ella.'),
+        p('Miro si tengo encargos cada ' + l.cada + ' minutos, mientras esté abierta en este PC. No hago ninguno hasta que tú me lo digas.'));
+      if(l.huerfana){
+        out.push(p('En tu Monday ya hay un agente «LIV», pero no tengo su llave, y Monday solo la enseña una vez. Hay que quitarlo y volver a entrar.'));
+        pie.append(...segura('sale', 'Quitar ese agente', 'Se borra de tu Monday. ¿Seguro?', {hace:'liv_sale'}));
+      }else pie.append(espera_boton('lleno', 'Meter a LIV en Monday', 'Entrando, tarda hasta un minuto…', {hace:'liv_entra'}),
+        boton('', 'Ya la creé allí', () => { v.edita = v.edita === 'llave' ? '' : 'llave'; pinta(true); }));
+      out.push(pie);
+      if(v.edita === 'llave') out.push(llave());
+      return out;
+    }
+    if(l.dice) out.push(p(l.dice));
+    out.push(crea('h4', '', 'Me han encargado'));
+    if(!l.encargos.length) out.push(p(l.tableros.length ? 'Nada pendiente.' : 'Elige abajo en qué tableros entro.'));
+    else{
+      const ul = crea('ul');
+      for(const x of l.encargos){
+        const li = crea('li', 'mo-agente'), pie = crea('div', 'hacer');
+        li.append(crea('b', '', x.nombre || 'Una tarea'), crea('span', '', [x.donde, x.como === 'asignada' ? 'me la han asignado' : 'me nombra ' + (x.quien || 'alguien'), hace(x.llego)].join(' · ')));
+        if(x.texto) li.append(crea('p', 'mo-texto', x.texto));
+        // Solo el numero: lo que pone la tarea lo ha escrito otra gente, y no puede ir como si lo dijera la persona.
+        pie.append(boton('lleno', 'Hazlo', () => manos.di('Haz el encargo n.º ' + x.n + ' de Monday')), boton('', 'Dejarlo', () => manda({hace:'liv_deja', n:x.n})));
+        if(x.url) pie.append(boton('', 'Abrir', () => manda({hace:'liv_abre', n:x.n})));
+        li.append(pie); ul.append(li);
+      }
+      out.push(ul);
+    }
+    if(l.tableros.length) out.push(p((l.falla ? 'No he podido mirar: ' + l.falla : l.visto ? 'Mirado ' + hace(l.visto) + '. Miro cada ' + l.cada + ' minutos.' : 'Aún no he mirado.')));
+    out.push(crea('h4', '', 'En qué tableros entro'));
+    const caja = crea('div', 'mo-hechos mo-sitios'), suyos = new Map(l.tableros.map(t => [t.id, t]));
+    for(const t of [...v.d.mapa.tableros].sort((a, b) => suyos.has(b.id) - suyos.has(a.id) || b.sigue - a.sigue)){
+      const fila = crea('label'), i = crea('input');
+      i.type = 'checkbox'; i.checked = suyos.has(t.id); i.disabled = !!l.va;
+      i.onchange = async () => { i.disabled = true; if(!await manda({hace:'liv_tablero', tablero:t.id, si:i.checked})) pinta(true); };
+      fila.append(i, crea('span', '', t.nombre + (suyos.has(t.id) && suyos.get(t.id).lee ? ' (solo puedo leer: no es tuyo)' : '')));
+      caja.append(fila);
+    }
+    const pie = crea('div', 'hacer');
+    if(l.tableros.length) pie.append(boton('', 'Mirar ahora', () => manda({hace:'liv_mira'})));
+    pie.append(...segura('sale', 'Quitar a LIV de Monday', 'El agente se borra de tu Monday. ¿Seguro?', {hace:'liv_sale'}));
+    out.push(caja, pie);
+    return out;
   },
   saber(){
-    const m = v.d.mapa, faltan = m.tableros.filter(t => !t.nota).length + m.agentes.filter(a => !a.nota).length;
+    const m = v.d.mapa, faltan = m.tableros.filter(t => !t.nota).length;
     const pie = crea('div', 'hacer');
     pie.append(boton('lleno', 'Que me pregunte', () => manos.di('Aprende cómo trabajo en mi Monday: mira el mapa, anota lo que esté claro y pregúntame lo que no')),
       boton('', 'Recorrerlo otra vez', () => manda({hace:'aprender'})));
@@ -304,13 +438,14 @@ const LADO = {
         nota('tablero', t.id, t.nota, 'Para qué sirve: sin anotar', 'Para qué sirve ' + t.nombre));
       ul.append(li);
     }
-    return [crea('p', 'callado', 'Recorrido ' + hace(m.hecho) + '. ' + (faltan ? 'Me falta saber para qué sirven o qué hacen ' + faltan + '.' : 'Sé para qué sirve todo.')), pie,
+    return [crea('p', 'callado', 'Recorrido ' + hace(m.hecho) + '. ' + (faltan ? 'Me falta saber para qué sirven ' + cuantas(faltan, 'tablero', 'tableros') + '.' : 'Sé para qué sirve todo.')), pie,
       crea('h4', '', 'Cómo funciona todo junto'), nota('general', '', m.general, 'Las fases de un trabajo, quién aprueba, qué pasa de un tablero a otro', 'Cómo funciona tu Monday'),
       crea('h4', '', 'Cada tablero'), ul];
   },
 };
 function pinta_lado(){
-  for(const b of $('mLados').children) b.setAttribute('aria-pressed', String(b.dataset.lado === v.lado));
+  const n = v.d.agentes ? v.d.agentes.liv.encargos.length : 0;
+  for(const b of $('mLados').children){ b.setAttribute('aria-pressed', String(b.dataset.lado === v.lado)); if(b.dataset.lado === 'liv') b.textContent = n ? 'LIV · ' + n : 'LIV'; }
   const caja = $('mLado'), donde = caja.scrollTop;
   caja.replaceChildren(...LADO[v.lado]());
   caja.scrollTop = donde;
@@ -342,7 +477,8 @@ function pinta(fuerza, viene){
   $('mParte').hidden = !d.rutinas;
   $('mCifras').hidden = !e;
   // Con una tarea a medio cambiar, la lista espera: si no, se perderia lo elegido.
-  if(e){ pinta_cifras(); if(!(v.toca && $('mCambia') && viene)) pinta_tareas(); }
+  if(e) pinta_cifras();
+  if(e || v.mira && v.mira.ver_agente){ if(!(v.toca && $('mCambia') && viene)) pinta_tareas(); }
   else $('mAtencion').replaceChildren(crea('li', 'vacio', d.va ? 'Mirando tus tableros…' : 'Elige a la derecha los tableros que quieres que vigile.'));
 }
 
@@ -353,7 +489,7 @@ function arranca(m){
   $('mAlDia').onclick = () => manda({hace:'mirar'});
   $('mResumen').onclick = () => manos.di('¿Cómo va la empresa en Monday? Dime lo que más urge');
   $('mTodas').onclick = () => { if(!v.mira) v.ver = 'todo'; entra(null); };
-  for(const b of $('mLados').children) b.onclick = () => { v.lado = b.dataset.lado; v.edita = ''; pinta(); $('mLado').scrollTop = 0; };
+  for(const b of $('mLados').children) b.onclick = () => { v.lado = b.dataset.lado; v.edita = ''; v.segura = ''; pinta(); $('mLado').scrollTop = 0; };
   $('mRutinas').onchange = () => manda({hace:'rutinas', si:$('mRutinas').checked});
   $('mParte').onclick = () => manos.di('Ponme una rutina los días laborables a las 8:30: mira cómo va Monday y dime lo atrasado, lo que no tiene responsable y las automatizaciones que fallan');
 }

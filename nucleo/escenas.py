@@ -26,7 +26,7 @@ def datos(dato: dict) -> dict:
     if cual == "conexiones":
         return programas.panel()
     if cual == "monday":
-        return monday.panel(dato.get("ver_tablero"), dato.get("ver_persona"))
+        return monday.panel(dato.get("ver_tablero"), dato.get("ver_persona"), dato.get("ver_agente"))
     if cual == "correo":
         cuenta = correo.estado()
         if not cuenta["puesta"]:
