@@ -1172,9 +1172,21 @@ CATALOGO = (
         {"direccion": {**TEXTO, "description": "La dirección completa de la página, el PDF o la imagen."},
          "busca": {**TEXTO, "description": "Opcional. En un PDF, palabras que salen en la página que quieres ver («dimensiones»); en una página, "
                                            "el modelo, para elegir sus fotos."},
-         "paginas": {**TEXTO, "description": "Opcional, en un PDF: cuáles, como «4» o «1,4»."}},
-        lambda a: paginas.mira(a.get("direccion"), a.get("paginas"), a.get("busca")),
-        paginas.ve_mira, ("direccion",), ajeno=True, recela=paginas.nueva, detalle=paginas.detalle),
+         "paginas": {**TEXTO, "description": "Opcional, en un PDF: cuáles, como «4» o «1,4»."},
+         "acerca": {**TEXTO, "description": "Opcional, en un PDF: solo un trozo de la página, ampliado, para leer cotas pequeñas. Izquierda, "
+                                            "arriba, derecha y abajo en % de la página: «0 50 100 100» es la mitad de abajo."},
+         "fotos_de": {**TEXTO, "description": "En vez de `direccion`: fotos de una cosa corriente en una biblioteca abierta («butterfly valve», "
+                                              "mejor en inglés). Para saber cómo es algo que no es de una marca concreta."}},
+        lambda a: paginas.mira(a.get("direccion"), a.get("paginas"), a.get("busca"), a.get("acerca")) if a.get("direccion") else paginas.fotos_de(a.get("fotos_de")),
+        paginas.ve_mira, ajeno=True, recela=paginas.nueva_o_nada, detalle=paginas.detalle),
+    Herramienta(
+        "guardar_catalogo",
+        "Baja de internet un catálogo, una ficha en PDF o una foto y lo deja en Documentos\\LIV\\Catálogos del PC de la persona. Úsala cuando "
+        "te pida bajar o guardar uno, y con la ficha en la que te has basado al modelar un equipo. Solo PDF e imágenes; no pisa ninguno.",
+        {"direccion": {**TEXTO, "description": "La dirección completa del PDF o de la imagen. No te la inventes."},
+         "nombre": {**TEXTO, "description": "Opcional. Cómo se llamará, sin extensión: «Baxi Luna Duo-tec MP+ - ficha»."}},
+        lambda a: paginas.guarda(a.get("direccion"), a.get("nombre"), tablero.anota_archivo),
+        lambda a: "guardar catálogo · " + paginas.ve(a).split(" · ", 1)[1], ("direccion",), recela=paginas.nueva, detalle=paginas.detalle),
 )
 
 # La busqueda en internet la hace Anthropic en sus servidores: aqui solo se pide.
@@ -1202,7 +1214,7 @@ TEMAS = {
 }
 # `mostrar` no tiene un tema fijo: el que se le pida (nucleo/vista.py).
 SIN_TEMA = ("recordar", "olvidar", "habilidad", "guardar_habilidad", "borrar_habilidad", "cambiar_caracter",
-            "pensar_a_fondo", "lo_hablado", "borrar_lo_hablado", "preparar_whatsapp", "leer_pagina", "mirar_web",
+            "pensar_a_fondo", "lo_hablado", "borrar_lo_hablado", "preparar_whatsapp", "leer_pagina", "mirar_web", "guardar_catalogo",
             "moverse", "mostrar", "consumo")
 _TEMA = {nombre: tema_ for tema_, nombres in TEMAS.items() for nombre in nombres}
 

@@ -162,21 +162,46 @@ def _pdf(ruta: Path, paginas) -> str:
     return "\n\n".join([cabeza] + partes + cola)
 
 
-def _mira_pdf(ruta: Path, paginas) -> list:
+def _acerca(pagina, trozo) -> None:
+    """Deja de la pagina solo ese trozo (izquierda, arriba, derecha, abajo, en tanto por ciento), ampliado: para leer las cotas de un plano."""
+    partes = re.findall(r"\d+(?:[.,]\d+)?", str(trozo))
+    x0, y0, x1, y1 = (float(p.replace(",", ".")) for p in partes) if len(partes) == 4 else (0, 0, 0, 0)
+    if not (0 <= x0 < x1 <= 100 and 0 <= y0 < y1 <= 100 and x1 - x0 >= 5 and y1 - y0 >= 5):
+        raise Fallo("`acerca` son cuatro números en tanto por ciento de la página: izquierda, arriba, derecha, abajo. La mitad de abajo es "
+                    "«0 50 100 100».", "MIRA_ACERCA", 400)
+    from pypdf.generic import RectangleObject
+    if pagina.rotation:
+        pagina.transfer_rotation_to_content()
+    caja = pagina.cropbox
+    ancho, alto, izq, sube = float(caja.width), float(caja.height), float(caja.left), float(caja.top)
+    corte = RectangleObject((izq + ancho * x0 / 100, sube - alto * y1 / 100, izq + ancho * x1 / 100, sube - alto * y0 / 100))
+    for cual in ("mediabox", "cropbox", "trimbox", "bleedbox", "artbox"):
+        setattr(pagina, cual, corte)
+    pagina.scale_by(max(1.0, 1000 / max(float(corte.width), float(corte.height))))
+
+
+def _mira_pdf(ruta: Path, paginas, acerca="") -> list:
     lector, total = _lector(ruta)
     pedidas = trozos(paginas, total)
     ahora, resto = pedidas[:MIRA], pedidas[MIRA:]
     try:
-        if len(ahora) == total and ruta.stat().st_size <= PESO_PDF and not lector.is_encrypted:
+        if not acerca and len(ahora) == total and ruta.stat().st_size <= PESO_PDF and not lector.is_encrypted:
             datos = ruta.read_bytes()             # entero y pequeno: tal cual esta
         else:
             import pypdf
             escritor = pypdf.PdfWriter()
             for n in ahora:
-                escritor.add_page(lector.pages[n - 1])
+                suelta = lector.pages[n - 1]
+                for sobra in ("/Annots", "/B", "/StructParents"):
+                    suelta.pop(sobra, None)       # un enlace a otra pagina arrastraria el catalogo entero
+                puesta = escritor.add_page(suelta)
+                if acerca:
+                    _acerca(puesta, acerca)
             saco = io.BytesIO()
             escritor.write(saco)
             datos = saco.getvalue()
+    except Fallo:
+        raise
     except Exception as exc:                      # noqa: BLE001
         raise Fallo(f"No he podido separar esas páginas ({type(exc).__name__}).", "LEER_FALLO", 422) from exc
     if len(datos) > PESO_PDF:

@@ -1383,7 +1383,7 @@ def carpeta_adjuntos() -> Path:
     return (pc.carpeta("documentos") or archivos.casa()) / "LIV" / "Adjuntos"
 
 
-def _deja(nombre: str, datos: bytes, entero: bool = True) -> tuple[Path, bool]:
+def _deja(nombre: str, datos: bytes, entero: bool = True, base: Path | None = None) -> tuple[Path, bool]:
     """Un archivo venido de un correo, en Documentos\\LIV\\Adjuntos. Nunca pisa otro: si ya hay uno con
     ese nombre y es el mismo, byte a byte, vale ese; si es distinto, se guarda al lado con un numero.
     Devuelve donde ha quedado y si ya estaba."""
@@ -1395,7 +1395,7 @@ def _deja(nombre: str, datos: bytes, entero: bool = True) -> tuple[Path, bool]:
     if len(datos) > ADJUNTO:
         raise Fallo(f"«{nombre}» pesa {_peso(len(datos))}: es demasiado para guardarlo desde aquí.",
                     "ADJUNTO_GRANDE", 413)
-    base, clase = carpeta_adjuntos(), _clase(nombre)
+    base, clase = base or carpeta_adjuntos(), _clase(nombre)
     try:
         base.mkdir(parents=True, exist_ok=True)
         destino, n = base / nombre, 1

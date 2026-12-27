@@ -283,7 +283,7 @@ PROGRAMAS: tuple[Programa, ...] = (
              "hace falta tu clave. Lo revisa tu contador."),
     Programa(
         "sketchup", 9, "SketchUp", _DISENO, 2, "revisar el modelo abierto y poner equipos con permiso", "local",
-        pagina="https://www.sketchup.com/es/download/all", revisada="1.1.0 (propio de LIV)",
+        pagina="https://www.sketchup.com/es/download/all", revisada="1.2.0 (propio de LIV)",
         lee=_j("estado mirar_modelo revisar_modelo ver boceto"), prueba=("estado", {}), avisa=_ojo_sketchup,
         consejo="Todo en milímetros. Antes de poner nada mira el modelo (estado, mirar_modelo) y pide las medidas que "
                 "falten; si es un equipo de catálogo, sácalas de su ficha, no las inventes. Haz el equipo entero en un solo "

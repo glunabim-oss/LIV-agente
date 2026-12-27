@@ -10,7 +10,7 @@ import zlib
 from array import array
 
 VISTAS = {"frente": (0, -1, 0), "atras": (0, 1, 0), "derecha": (1, 0, 0), "izquierda": (-1, 0, 0), "planta": (0, 0, 1), "abajo": (0, 0, -1),
-          "iso": (0.62, -1, 0.5), "iso_abajo": (-0.62, -1, -0.62)}
+          "iso": (0.62, -1, 0.5), "iso_izquierda": (-0.62, -1, 0.5), "iso_atras": (0.62, 1, 0.5), "iso_abajo": (-0.62, -1, -0.62)}
 FONDO, LINEA = (244, 247, 250), 0.42
 LLANO = math.cos(math.radians(35))
 
@@ -41,7 +41,7 @@ def pinta(piezas: list[dict], desde: str, ancho: int = 560, alto: int = 720) -> 
     if abs(mira[2]) > 0.99:
         sube = (0.0, 1.0, 0.0)
         derecha = _cruz(sube, mira)
-    luz = _uno(tuple(sum(f * e for f, e in zip((0.35, 0.55, 0.9), ejes)) for ejes in zip(derecha, sube, mira)))
+    luz = _uno(tuple(sum(f * e for f, e in zip((0.35, 0.55 if mira[2] >= 0 else -0.55, 0.9), ejes)) for ejes in zip(derecha, sube, mira)))
     caras, vistos = [], []
     for n, p in enumerate(piezas):
         opaca = p.get("opacidad", 1.0) >= 0.95
@@ -64,7 +64,7 @@ def pinta(piezas: list[dict], desde: str, ancho: int = 560, alto: int = 720) -> 
             for (a, b), suyas in bordes.items():
                 if p.get("lineas", True) and (len(suyas) != 2 or not p.get("curva") or sum(x * y for x, y in zip(*suyas)) < LLANO):
                     if any(sum(x * y for x, y in zip(s, mira)) > 1e-6 for s in suyas):
-                        caras.append(((planos[a], planos[b]), tuple(int(c * LINEA) for c in color), opaca))
+                        caras.append(((planos[a], planos[b]), _raya(color), opaca))
     x0, x1 = min(q[0] for q in vistos), max(q[0] for q in vistos)
     y0, y1 = min(q[1] for q in vistos), max(q[1] for q in vistos)
     k = min((ancho - 40) / max(x1 - x0, 1e-6), (alto - 40) / max(y1 - y0, 1e-6))
@@ -80,6 +80,11 @@ def pinta(piezas: list[dict], desde: str, ancho: int = 560, alto: int = 720) -> 
         else:
             _cara(lienzo, hondo, suyos, color, ancho, alto, opaca)
     return lienzo
+
+
+def _raya(color) -> tuple:
+    """El color de las aristas: mas oscuro que la pieza; en una casi negra, mas claro, o no se veria."""
+    return tuple(int(c * LINEA) for c in color) if max(color) > 70 else tuple(min(255, int(c * 0.7 + 62)) for c in color)
 
 
 def _cara(lienzo, hondo, puntos, color, ancho, alto, opaca) -> None:

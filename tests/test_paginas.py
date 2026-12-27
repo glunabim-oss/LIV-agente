@@ -5,7 +5,12 @@ lo que se ve (y no lo escondido), que de un catalogo solo lleguen las paginas qu
 direccion que podria llevarse algo espere un clic.
 """
 import gzip
+import base64
 import http.server
+import io
+import json
+import random
+import tempfile
 import threading
 import types
 import unittest
@@ -224,6 +229,65 @@ class ConfianzaTests(Caso):
         self.assertEqual([b["type"] for b in ficha], ["text", "document", "text"])
         self.assertIn("página 2", ficha[-1]["text"])
         self.falla("PAGINA_NADA", paginas.mira, self.sitio + "/catalogo.pdf", busca="unicornio")
+
+    def test_one_page_does_not_drag_the_whole_catalogue(self):
+        import pypdf
+        from pypdf.annotations import Link
+        with tempfile.TemporaryDirectory() as sitio:
+            escritor = pypdf.PdfWriter(clone_from=DATOS / "largo.pdf")
+            for k in range(1, len(escritor.pages)):
+                escritor.add_annotation(0, Link(rect=(0, 0, 50, 50), target_page_index=k))
+            escritor.pages[1][pypdf.generic.NameObject("/Pesa")] = escritor._add_object(pypdf.generic.StreamObject())
+            escritor.pages[1]["/Pesa"].set_data(random.Random(1).randbytes(400_000))
+            ruta = Path(sitio) / "enlaces.pdf"
+            escritor.write(ruta)
+            visto = next(b for b in paginas.documentos._mira_pdf(ruta, "1") if b["type"] == "document")
+            self.assertLess(len(visto["source"]["data"]), 100_000)
+
+    def test_a_drawing_can_be_seen_closer(self):
+        import pypdf
+        visto = paginas.mira(self.sitio + "/catalogo.pdf", "2", "", "0 50 50 100")
+        dato = next(b for b in visto if b["type"] == "document")["source"]["data"]
+        lector = pypdf.PdfReader(io.BytesIO(base64.b64decode(dato)))
+        entera = pypdf.PdfReader(DATOS / "largo.pdf").pages[1].mediabox
+        caja = lector.pages[0].mediabox
+        self.assertEqual(len(lector.pages), 1)
+        self.assertAlmostEqual(float(caja.width) / float(caja.height), float(entera.width) / float(entera.height), places=2)
+        self.assertAlmostEqual(max(float(caja.width), float(caja.height)), 1000, delta=1)
+        for mal in ("abajo", "0 50 100", "50 0 20 100", "0 0 101 50", "10 10 12 12"):
+            self.falla("MIRA_ACERCA", paginas.mira, self.sitio + "/catalogo.pdf", "2", "", mal)
+
+    def test_a_catalogue_is_kept_for_the_person_and_nothing_else_is(self):
+        with tempfile.TemporaryDirectory() as doc, mock.patch.object(paginas.pc, "carpeta", return_value=Path(doc)):
+            dicho = paginas.guarda(self.sitio + "/catalogo.pdf", "Acme: UTA/X")
+            sitio = Path(doc) / "LIV" / "Catálogos" / "Acme UTA X.pdf"
+            self.assertIn(str(sitio), dicho)
+            self.assertEqual(sitio.read_bytes(), (DATOS / "largo.pdf").read_bytes())
+            self.assertIn("Ya estaba", paginas.guarda(self.sitio + "/catalogo.pdf", "Acme: UTA/X.pdf"))
+            self.sirve["/instala.pdf"] = (200, "application/pdf", b"MZ\x90 esto es un programa", {})
+            self.falla("PAGINA_TIPO", paginas.guarda, self.sitio + "/instala.pdf")
+            self.falla("PAGINA_TIPO", paginas.guarda, self.sitio + "/uta")
+            paginas.guarda(self.sitio + "/catalogo.pdf", "..\\..\\fuera")
+            self.assertEqual({p.parent for p in Path(doc).rglob("*.pdf")}, {sitio.parent}, "nunca sale de su carpeta")
+
+    def test_photos_of_something_common_come_from_an_open_library(self):
+        foto = b"\x89PNG\r\n\x1a\n" + b"\0\0\0\rIHDR" + (800).to_bytes(4, "big") * 2 + bytes(4000)
+        lista = {"query": {"pages": {"1": {"index": 2, "title": "File:Otra.png", "imageinfo": [{"thumburl": "https://upload.test/b.png", "width": 900, "height": 900}]},
+                                     "2": {"index": 1, "title": "File:Silla.png", "imageinfo": [{"thumburl": "https://upload.test/a.png", "width": 900, "height": 900}]},
+                                     "3": {"index": 3, "title": "File:Icono.png", "imageinfo": [{"thumburl": "https://upload.test/c.png", "width": 32, "height": 32}]}}}}
+        pedidas = []
+
+        def baja(direccion, *_):
+            pedidas.append(direccion)
+            ocupada = b'{"error":{"code":"cirrussearch-too-busy-error"}}'
+            return (ocupada if len(pedidas) == 1 else json.dumps(lista).encode(), "", "") if "api.php" in direccion else (foto, "", "")
+        with mock.patch.object(paginas.red, "baja", baja), mock.patch.object(paginas.time, "sleep"):
+            visto = herramientas.por_nombre()["mirar_web"].hace({"fotos_de": "office chair"})
+        self.assertEqual([b.get("text") for b in visto][1::2], ["Silla.png:", "Otra.png:"])
+        self.assertIn("office+chair", pedidas[1], "si está ocupada, se vuelve a pedir")
+        self.assertFalse(herramientas.por_nombre()["mirar_web"].recela({"fotos_de": "office chair"}))
+        with mock.patch.object(paginas.red, "baja", side_effect=OSError), mock.patch.object(paginas.time, "sleep"):
+            self.falla("PAGINA_NADA", paginas.fotos_de, "silla")
 
     def test_looking_at_an_unknown_address_with_something_foreign_read_waits_for_a_click(self):
         mano = herramientas.por_nombre()["mirar_web"]

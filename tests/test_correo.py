@@ -846,7 +846,7 @@ class ArnesTests(Caso):
                                                                       "apuntar_proyecto", "cambiar_proyecto", "anotar_proyecto",
                                                                       "grabar_reunion", "reunion_de_archivo", "usar_acta",
                                                                       "editar_word", "editar_excel", "pdf_de_revision",
-                                                                      "preparar_whatsapp", "leer_pagina", "mirar_web", "proyectos_de_carpetas"})
+                                                                      "preparar_whatsapp", "leer_pagina", "mirar_web", "guardar_catalogo", "proyectos_de_carpetas"})
         for nombre in ("correo", "leer_correo"):
             self.assertTrue(manos[nombre].sale, "lo que se lee va a Claude: se avisa")
         self.assertFalse(manos["guardar_borrador"].permiso)

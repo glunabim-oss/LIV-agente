@@ -92,6 +92,104 @@ class PiezasTests(Caso):
                     for a, b in zip(caja, mide):
                         self.assertAlmostEqual(a, b, delta=1.5)
 
+    def test_holes_transitions_spheres_and_rounds_close_too(self):
+        disco = [[100 * math.cos(2 * math.pi * k / 36), 100 * math.sin(2 * math.pi * k / 36)] for k in range(36)]
+        cuadro = [[0, 0, 20], [600, 0, 20], [600, 400, 20], [0, 400, 20]]
+        rejilla = {"medidas": [400, 30], "redondeo": 10, "en": [300, 60], "repite": {"veces": 7, "paso": [0, 45]}}
+        for dato, volumen in (
+                ({"forma": "prisma", "largo": 20, "perfil": disco, "huecos": [{"diametro": 100}, {"diametro": 18, "repite": {"veces": 8, "diametro": 160}}]}, 430_962),
+                ({"forma": "prisma", "largo": 5, "eje": "y", "perfil": cuadro, "huecos": [rejilla]}, 781_680),
+                ({"forma": "esfera", "diametro": 50}, 63_602), ({"forma": "esfera", "medidas": [20, 60, 8]}, 4_885),
+                ({"forma": "transicion", "largo": 300, "desde": {"medidas": [400, 250]}, "hasta": {"diametro": 200}}, 18_768_560),
+                ({"forma": "transicion", "largo": 300, "eje": "x", "desde": {"diametro": 200}, "hasta": {"medidas": [100, 300], "en": [50, -60]}}, None)):
+            with self.subTest(dato=str(dato)[:80]):
+                p, = su._en_ronda(dato, 1)
+                self.cierra(p)
+                if volumen:
+                    self.assertAlmostEqual(su.volumen(p["puntos"], p["caras"]), volumen, delta=volumen / 500)
+        for mal in ({"diametro": 60, "en": [10, 50]}, {"diametro": 500, "en": [300, 200]}, {"diametro": 60, "medidas": [1, 1]}, "redondo"):
+            self.falla("SKETCHUP_PIEZA", su._pieza, {"forma": "prisma", "largo": 5, "perfil": cuadro, "huecos": [mal]}, 1)
+        self.assertIn("se cruza con otro", self.falla("SKETCHUP_PIEZA", su._pieza, {"forma": "prisma", "largo": 5, "perfil": cuadro, "huecos": [
+            {"diametro": 60, "en": [100, 100]}, {"diametro": 20, "en": [100, 100]}]}, 1))
+
+    def test_curved_bodies_flat_bars_and_mirrored_halves_close_too(self):
+        cojin = {"forma": "secciones", "eje": "z", "secciones": [
+            {"a": 0, "medidas": [400, 380], "redondeo": 80}, {"a": 30, "medidas": [480, 460], "redondeo": 90}, {"a": 70, "medidas": [440, 430], "redondeo": 60}]}
+        voluta = {"forma": "secciones", "eje": "x", "secciones": [
+            {"a": 0, "diametro": 100}, {"a": 60, "medidas": [160, 220], "redondeo": 50, "en": [0, 20]}, {"a": 200, "perfil": [[0, 0], [90, 0], [90, 90, 20], [0, 90]]}]}
+        marco = [[-200, 0, 0], [200, 0, 0], [170, 0, 500], [-170, 0, 500]]
+        for dato, volumen in ((cojin, None), (voluta, None), ({**cojin, "recto": True}, None),
+                              ({"forma": "tuberia", "recorrido": [[0, 0, 0], [0, 0, 300], [200, 0, 300]], "medidas": [40, 10], "redondeo": 3, "codo": 60}, None),
+                              ({"forma": "tuberia", "recorrido": [[0, 0, 0], [0, 0, 300]], "medidas": [40, 10]}, 120_000),
+                              ({"forma": "tuberia", "recorrido": marco, "medidas": [30, 20], "redondeo": 5, "codo": 50, "cerrado": True}, None),
+                              ({"forma": "tuberia", "recorrido": marco, "diametro": 20, "cerrado": True}, None)):
+            with self.subTest(dato=str(dato)[:90]):
+                for p in su._en_ronda({**dato, "espejo": {"x": 700}}, 1):
+                    self.cierra(p)
+                    if volumen:
+                        self.assertAlmostEqual(su.volumen(p["puntos"], p["caras"]), volumen, delta=1)
+        curvo = su._pieza(cojin, 1)["puntos"]
+        self.assertEqual([round(f(p[0] for p in curvo)) for f in (min, max)], [-240, 240], "no se pasa de las secciones que se dieron")
+        uno, otro = su._en_ronda({"nombre": "pata", "forma": "caja", "medidas": [20, 20, 100], "en": [100, 0, 0], "espejo": "x",
+                                  "repite": {"veces": 2, "paso": [30, 50, 0]}}, 1)
+        self.assertEqual((otro["nombre"], sorted({p[0] for p in otro["puntos"]}), otro["copias"][1]), ("pata (espejo)", [-120, -100], [-30, 50, 0]))
+        for mal in ({**cojin, "espejo": "w"}, {**cojin, "secciones": cojin["secciones"][:1]}, {"forma": "texto", "texto": "A", "alto": 20, "espejo": "x"},
+                    {"forma": "tuberia", "recorrido": [[0, 0, 0], [100, 0, 0], [100, 100, 50]], "diametro": 10, "cerrado": True},
+                    {"forma": "tuberia", "recorrido": marco, "diametro": 10, "medidas": [10, 10]}):
+            self.falla("SKETCHUP_PIEZA", su._en_ronda, mal, 1)
+        dicho = self.falla("SKETCHUP_PIEZA", su._pieza, {"forma": "prisma", "largo": 30, "perfil": [[0, 0], [100, 0], [0, 8]], "canto": 5}, 1)
+        self.assertRegex(dicho, r"Con \d\.\d sí|Quítalo")
+
+    def test_sides_on_the_same_line_do_not_cross(self):
+        grifo = [[0, 0], [20, 0], [20, 22], [70, 22], [70, 50], [46, 50], [46, 60], [60, 60], [60, 70], [20, 70], [20, 60], [34, 60], [34, 50], [0, 50]]
+        self.cierra(su._pieza({"forma": "prisma", "largo": 5, "perfil": grifo}, 1))
+        for mal in ([[0, 0], [100, 0], [100, 50], [50, 0], [0, 50]], [[0, 0], [10, 10], [10, 0], [0, 10]], [[0, 0], [100, 0], [100, 50], [60, 50], [60, -20], [0, 50]]):
+            self.falla("SKETCHUP_PIEZA", su._pieza, {"forma": "prisma", "largo": 5, "perfil": mal}, 1)
+
+    def test_a_text_can_be_turned_within_its_face(self):
+        marca = {"nombre": "marca", "forma": "texto", "texto": "LARGO", "alto": 20, "cara": "frente", "en": [0, 0, 0]}
+        self.assertNotIn("gira", su._pieza(marca, 1))
+        recta, girada = (su._colores([su._pieza({**marca, **g}, 1)])[0]["puntos"] for g in ({}, {"gira": 90}))
+        mide = lambda puntos: [round(max(p[i] for p in puntos) - min(p[i] for p in puntos)) for i in (0, 2)]
+        self.assertEqual(mide(recta), mide(girada)[::-1])
+        self.assertIn("un solo número", self.falla("SKETCHUP_PIEZA", su._pieza, {**marca, "gira": [0, 90, 0]}, 1))
+
+    def test_a_row_can_go_around_too(self):
+        hechas = su._en_ronda({"nombre": "t", "forma": "cilindro", "diametro": 6, "largo": 3, "en": [100, 0, 0], "repite": [
+            {"veces": 3, "paso": [0, 0, 10]}, {"veces": 2, "paso": [5, 0, 0]}, {"veces": 4, "alrededor": "z"}]}, 1)
+        self.assertEqual((len(hechas), len(hechas[0]["copias"])), (4, 6))
+        self.assertEqual([[round(v) + 0 for v in c] for c in hechas[1]["copias"][:3]], [[0, 0, 0], [0, 5, 0], [0, 0, 10]])
+
+    def test_a_correction_can_be_a_single_field(self):
+        with tempfile.TemporaryDirectory() as sitio, mock.patch.dict(os.environ, {"LIV_SKETCHUP_BUZON": sitio}):
+            uno = su.boceto("X", [{"nombre": "a", "forma": "caja", "medidas": [100, 100, 100], "color": "#ff0000", "canto": 5}])[0]["boceto"]
+            dos = su.boceto(base=uno, piezas=[{"nombre": "a", "color": "#00ff00"}], vistas=["iso_izquierda", "iso_atras"])[0]["boceto"]
+            self.assertEqual(su._lee_boceto(dos)["piezas"], [{"nombre": "a", "forma": "caja", "medidas": [100, 100, 100], "color": "#00ff00", "canto": 5}])
+            tres = su.boceto(base=dos, piezas=[{"nombre": "a", "forma": "caja", "medidas": [50, 50, 50]}])[0]["boceto"]
+            self.assertNotIn("color", su._lee_boceto(tres)["piezas"][0], "con `forma`, la pieza es la nueva")
+
+    def test_every_wrong_piece_is_told_at_once(self):
+        dicho = self.falla("SKETCHUP_PIEZA", su.equipo, "X", [{"nombre": "a", "forma": "nube"}, {"nombre": "b", "forma": "caja", "medidas": [1, 1, 1]},
+                                                              {"nombre": "c", "forma": "cilindro", "diametro": 10}])
+        self.assertIn("2 piezas mal", dicho)
+        self.assertTrue("«a»" in dicho and "«c»" in dicho and "«b»" not in dicho, dicho)
+
+    def test_what_goes_in_a_circle_is_repeated_around(self):
+        perno = {"nombre": "perno", "forma": "cilindro", "diametro": 16, "largo": 40, "en": [80, 0, 0], "repite": {"veces": 8, "alrededor": "z"}}
+        dato = su.equipo("Brida", [perno, {"nombre": "disco", "forma": "cilindro", "diametro": 200, "largo": 20}])
+        self.assertEqual(([p["nombre"] for p in dato["piezas"]][:2], len(dato["piezas"])), (["perno 1", "perno 2"], 9))
+        for p in dato["piezas"]:
+            self.cierra(p)
+        tercero = [sum(q[i] for q in dato["piezas"][2]["puntos"]) / len(dato["piezas"][2]["puntos"]) for i in range(3)]
+        self.assertEqual([round(v) for v in tercero], [0, 80, 20])
+        with tempfile.TemporaryDirectory() as sitio, mock.patch.dict(os.environ, {"LIV_SKETCHUP_BUZON": sitio}):
+            uno = su.boceto("Brida", [perno, {"nombre": "disco", "forma": "cilindro", "diametro": 200, "largo": 20}])[0]
+            self.assertEqual(uno["piezas"], ["perno", "disco"], "se corrigen por el nombre que se les puso")
+            otro = su.boceto(base=uno["boceto"], quita=["disco"], solo=["perno"])[0]
+            self.assertEqual(otro["piezas"], ["perno"])
+        for mal in ({"veces": 1, "alrededor": "z"}, {"veces": 4, "alrededor": "w"}, {"veces": 4, "alrededor": "z", "paso": [1, 0, 0]}):
+            self.falla("SKETCHUP_PIEZA", su.equipo, "X", [{**perno, "repite": mal}])
+
     def test_a_rounding_that_does_not_fit_is_said_and_not_drawn_broken(self):
         for dato in ({"forma": "caja", "medidas": [10, 10, 3], "canto": 2}, {"forma": "cilindro", "diametro": 10, "largo": 50, "canto": 5},
                      {"forma": "prisma", "perfil": [[0, 0], [100, 0], [100, 4], [0, 4]], "largo": 50, "canto": 3},
@@ -142,11 +240,11 @@ class PiezasTests(Caso):
     def test_what_makes_no_sense_is_refused_before_touching_the_model(self):
         caja = {"forma": "caja", "medidas": [1, 1, 1]}
         for codigo, piezas in (
-                ("SKETCHUP_PIEZA", []), ("SKETCHUP_PIEZA", "caja"), ("SKETCHUP_PIEZA", [caja] * 201), ("SKETCHUP_PIEZA", [{"forma": "esfera"}]),
+                ("SKETCHUP_PIEZA", []), ("SKETCHUP_PIEZA", "caja"), ("SKETCHUP_PIEZA", [caja] * 201), ("SKETCHUP_PIEZA", [{"forma": "nube"}]),
                 ("SKETCHUP_PIEZA", [{**caja, "radio": 3}]), ("SKETCHUP_MEDIDA", [{"forma": "caja", "medidas": [0.6, 0.1, 0.8]}]),
                 ("SKETCHUP_MEDIDA", [{"forma": "caja", "medidas": [1, 1]}]), ("SKETCHUP_MEDIDA", [{"forma": "caja", "medidas": [1, True, 1]}]),
                 ("SKETCHUP_MEDIDA", [{"forma": "caja", "medidas": [1, float("nan"), 1]}]),
-                ("SKETCHUP_PIEZA", [{"forma": "tubo", "diametro": 50, "interior": 49, "largo": 10}]),
+                ("SKETCHUP_PIEZA", [{"forma": "tubo", "diametro": 50, "interior": 49.8, "largo": 10}]),
                 ("SKETCHUP_PIEZA", [{"forma": "prisma", "perfil": [[0, 0], [10, 10], [10, 0], [0, 10]], "largo": 10}]),
                 ("SKETCHUP_PIEZA", [{"forma": "prisma", "perfil": [[0, 0], [10, 0], [20, 0]], "largo": 10}]),
                 ("SKETCHUP_PIEZA", [{**caja, "color": "red"}]), ("SKETCHUP_PIEZA", [{**caja, "repite": {"veces": 700, "paso": [1, 0, 0]}}]),
@@ -233,7 +331,7 @@ class ModeloTests(ConSketchup):
         self.abre("mesa")
         piezas = [{"nombre": "cuerpo", "forma": "caja", "medidas": [450, 24, 760], "eje": "y", "redondeo": 8, "canto": 6, "color": "#f1f2f0"},
                   {"nombre": "visor", "forma": "caja", "medidas": [60, 3, 40], "en": [195, -3, 120], "opacidad": 0.4},
-                  {"nombre": "marca", "forma": "texto", "texto": "BAXI", "alto": 20, "relieve": 2, "en": [225, 0, 300]}]
+                  {"nombre": "marca", "forma": "texto", "texto": "BAXI", "alto": 20, "relieve": 2, "en": [225, 0, 300], "gira": 90}]
         vieja = su.crear("Caldera", [{"forma": "caja", "medidas": [450, 377, 766]}], [500, 100, 900], 90, "Clima")["puesto"]
         cual = su.boceto("Caldera", piezas)[0]["boceto"]
         nueva = su.crear(boceto_=cual, sustituye=vieja["id"])["puesto"]
@@ -244,8 +342,8 @@ class ModeloTests(ConSketchup):
         dentro = {o["nombre"]: o for o in su.mirar(nueva["id"])["objetos"]}
         self.assertEqual(len(dentro), 3)
         marca = next(o for n, o in dentro.items() if n not in ("cuerpo", "visor"))
-        self.assertEqual(marca["medidas_mm"], [56, 2, 20], "de pie y mirando al frente")
-        self.assertEqual(marca["esquina_mm"][1:], [-2, 290], "apoyada en el frontal y centrada")
+        self.assertEqual(marca["medidas_mm"], [20, 2, 56], "girada un cuarto, mirando al frente")
+        self.assertEqual(marca["esquina_mm"][1:], [-2, 272], "apoyada en el frontal y centrada, tambien girada")
         self.assertEqual([q["que"][:12] for q in su.revisar()["que_mirar"]], [], "lo que pone LIV pasa su propia revisión")
         self.assertIn("Mira el modelo otra vez", self.falla("SKETCHUP_NO", su.crear, boceto_=cual, sustituye=vieja["id"]))
         self.assertEqual(su.mirar()["total"], 3)
@@ -357,7 +455,7 @@ class DesdeLivTests(ConSketchup):
     def test_it_is_installed_used_and_taken_out(self):
         self.assertEqual((self.fila()["falta"], self.fila()["programa"]), ("instalar", "SketchUp 2024"))
         fila = self.pulsa("instala")
-        self.assertEqual((fila["estado"], fila["cerrado"], fila["version"]), ("puesta", True, "1.1.0"), fila["dice"])
+        self.assertEqual((fila["estado"], fila["cerrado"], fila["version"]), ("puesta", True, "1.2.0"), fila["dice"])
         # Abierto en la pantalla de bienvenida parece cerrado: se dice lo que falta, y el boceto sale igual.
         pide = {"programa": "SketchUp", "herramienta": "estado", "datos": {}}
         for va, dice in ((True, "Elige una plantilla"), (False, "SketchUp está cerrado"), (None, "cerrado o sin ningún modelo")):

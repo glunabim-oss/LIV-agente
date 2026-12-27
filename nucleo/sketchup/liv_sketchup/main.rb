@@ -13,7 +13,7 @@ require 'json'
 
 module GELA
   module LivSketchup
-    VERSION = '1.1.0'
+    VERSION = '1.2.0'
     CADA = 0.25                 # segundos entre una mirada al buzon y la siguiente
     LATIDO = 2.0                # segundos entre un «sigo aqui» y el siguiente
     TOPE = 3000                 # objetos que se cuentan de un modelo
@@ -328,7 +328,8 @@ module GELA
       hay.each { |e| caja.add(e.bounds) }
       medio = Geom::Transformation.new(Geom::Point3d.new(-caja.center.x, -caja.center.y, 0))
       ejes = (CARAS[pieza['cara']] || CARAS['frente']).map { |v| Geom::Vector3d.new(*v) }
-      Geom::Transformation.axes(punto(pieza['en']), *ejes) * medio
+      gira = Geom::Transformation.rotation(Geom::Point3d.new(0, 0, 0), Geom::Vector3d.new(0, 0, 1), pieza['gira'].to_f * Math::PI / 180)
+      Geom::Transformation.axes(punto(pieza['en']), *ejes) * gira * medio
     end
 
     def self.crea(datos)

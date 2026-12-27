@@ -167,20 +167,27 @@ def codos(recorrido, radio: float, minimo: float):
     return limpios, 0
 
 
-def tuberia(anillos, diametro: float) -> tuple[list, list]:
-    lados = 12 if diametro < 30 else 16 if diametro < 80 else 24
+def tuberia(anillos, diametro: float, seccion=None, cerrado: bool = False) -> tuple[list, list]:
+    """Un contorno que sigue los anillos: redondo o, con `seccion`, el que sea (a lo ancho, a lo alto). Cerrado: vuelve al principio."""
+    lados = len(seccion) if seccion else 12 if diametro < 30 else 16 if diametro < 80 else 24
     hacia = anillos[0][1]
-    u = _uno(_cruz(hacia, (0, 0, 1) if abs(hacia[2]) < 0.9 else (1, 0, 0)))
+    u = _uno(_cruz(hacia, (0, 0, 1) if abs(hacia[2]) < 0.9 else (0, 1, 0) if seccion else (1, 0, 0)))
     puntos, caras = [], []
     for centro, va in anillos:
         eje = _cruz(hacia, va)
         if _punto(eje, eje) > 1e-12:              # la referencia dobla con el tubo: si no, se retuerce
             u = _vuelta(u, _uno(eje), math.acos(max(-1.0, min(1.0, _punto(hacia, va)))))
         hacia, v = va, _cruz(va, u)
-        for a, b in redondo(diametro, lados):
+        for a, b in seccion or redondo(diametro, lados):
             puntos.append([round(centro[i] + u[i] * a + v[i] * b, 4) for i in range(3)])
+    if cerrado:                                   # el ultimo anillo es el primero otra vez
+        del puntos[-lados:]
+    todos = len(puntos)
     for s in range(len(anillos) - 1):
-        caras += [[s * lados + k, s * lados + (k + 1) % lados, (s + 1) * lados + (k + 1) % lados, (s + 1) * lados + k] for k in range(lados)]
+        caras += [[s * lados + k, s * lados + (k + 1) % lados, ((s + 1) * lados + (k + 1) % lados) % todos, ((s + 1) * lados + k) % todos]
+                  for k in range(lados)]
+    if cerrado:
+        return puntos, _hacia_fuera(puntos, caras)
     fin = (len(anillos) - 1) * lados
     caras += [list(range(lados - 1, -1, -1)), list(range(fin, fin + lados))]
     return puntos, _hacia_fuera(puntos, caras)
@@ -215,9 +222,13 @@ _LETRAS = {
     ":": "00000 01100 01100 00000 01100 01100 00000", " ": "00000 00000 00000 00000 00000 00000 00000"}
 
 
-def letras(texto: str, alto: float, cara: str, en, relieve: float) -> tuple[list, list]:
+def letras(texto: str, alto: float, cara: str, en, relieve: float, gira_: float = 0) -> tuple[list, list]:
     """El texto a cuadros, centrado en `en` y mirando hacia `cara`. `alto` es el de una mayuscula."""
     derecha, arriba, fuera = CARAS[cara]
+    if gira_:
+        g = math.radians(gira_)
+        derecha, arriba = (tuple(a * math.cos(g) + b * math.sin(g) for a, b in zip(derecha, arriba)),
+                           tuple(b * math.cos(g) - a * math.sin(g) for a, b in zip(derecha, arriba)))
     lado, puntos, caras = alto / 7, [], []
     ancho = (len(texto) * 6 - 1) * lado
     for i, letra in enumerate(texto.upper().translate(str.maketrans("ÁÉÍÓÚÜÑ", "AEIOUUN"))):
@@ -289,3 +300,190 @@ def encoge(perfil, mete: float) -> list[tuple] | None:
         if x * van[i][0] + y * van[i][1] < 0.1:
             return None
     return sale
+
+
+# ───── Agujeros, transiciones y esferas ──────────────────────────────
+
+def _cruce(o, a, b) -> float:
+    return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+
+def _dentro(p, a, b, c) -> bool:
+    return _cruce(a, b, p) >= -1e-9 and _cruce(b, c, p) >= -1e-9 and _cruce(c, a, p) >= -1e-9
+
+
+def dentro(p, contorno) -> bool:
+    cuenta = False
+    for a, b in zip(contorno, contorno[1:] + contorno[:1]):
+        if (a[1] > p[1]) != (b[1] > p[1]) and p[0] < a[0] + (p[1] - a[1]) * (b[0] - a[0]) / (b[1] - a[1]):
+            cuenta = not cuenta
+    return cuenta
+
+
+def tapa(contorno, huecos) -> list[list[int]] | None:
+    """Los triangulos de un contorno con agujeros: indices sobre todos los puntos seguidos. None si no sale.
+
+    El contorno va al derecho y los huecos al reves. Cada hueco se une al borde por un puente y luego se van cortando orejas."""
+    puntos = list(contorno) + [p for h in huecos for p in h]
+    va, desde, sitios = list(range(len(contorno))), len(contorno), []
+    for h in huecos:
+        sitios.append(list(range(desde, desde + len(h))))
+        desde += len(h)
+
+    def libre(a, b, lineas):
+        for c, d in lineas:
+            if len({a, b, c, d}) < 4 or puntos[c] in (puntos[a], puntos[b]) or puntos[d] in (puntos[a], puntos[b]):
+                continue
+            pa, pb, pc, pd = puntos[a], puntos[b], puntos[c], puntos[d]
+            if _cruce(pa, pb, pc) * _cruce(pa, pb, pd) <= 0 and _cruce(pc, pd, pa) * _cruce(pc, pd, pb) <= 0:
+                return False
+        return True
+    for n, h in sorted(enumerate(sitios), key=lambda s: -max(puntos[i][0] for i in s[1])):
+        k = max(range(len(h)), key=lambda i: puntos[h[i]][0])
+        lineas = list(zip(va, va[1:] + va[:1])) + [x for m in sitios for x in zip(m, m[1:] + m[:1])]
+        cerca = sorted(range(len(va)), key=lambda i: math.dist(puntos[va[i]], puntos[h[k]]))
+
+        def cabe(i):
+            # El puente tiene que salir hacia dentro del contorno, tambien si ese punto ya tiene otro puente.
+            antes, este, luego, va_a = puntos[va[i - 1]], puntos[va[i]], puntos[va[(i + 1) % len(va)]], puntos[h[k]]
+            izq, der = _cruce(este, luego, va_a) > 0, _cruce(antes, este, va_a) > 0
+            return (izq and der) if _cruce(antes, este, luego) > 0 else (izq or der)
+        i = next((i for i in cerca if cabe(i) and libre(va[i], h[k], lineas)), None)
+        if i is None:
+            return None
+        va = va[:i + 1] + h[k:] + h[:k + 1] + va[i:]
+    sale, atasco = [], 0
+    while len(va) > 3 and atasco < len(va):
+        mejor = None
+        for i in range(len(va)):
+            a, b, c = va[i - 1], va[i], va[(i + 1) % len(va)]
+            pa, pb, pc = puntos[a], puntos[b], puntos[c]
+            alto = _cruce(pa, pb, pc)
+            if alto <= 1e-7 or any(_dentro(puntos[q], pa, pb, pc) for q in va if puntos[q] not in (pa, pb, pc)):
+                continue
+            # La oreja menos afilada: SketchUp no hace caras como agujas.
+            calidad = alto / max(math.dist(pa, pb), math.dist(pb, pc), math.dist(pa, pc)) ** 2
+            if mejor is None or calidad > mejor[0]:
+                mejor = calidad, i, [a, b, c]
+        if mejor is None:
+            return None
+        sale.append(mejor[2])
+        va.pop(mejor[1])
+    return sale + [va] if len(va) == 3 and _cruce(*(puntos[i] for i in va)) > 1e-9 else None
+
+
+def con_huecos(contorno, huecos, largo: float, eje: str, en) -> tuple[list, list] | None:
+    """Un contorno levantado, con agujeros que lo atraviesan: bridas, placas, rejillas."""
+    contorno = contorno if area(contorno) > 0 else contorno[::-1]
+    huecos = [h if area(h) < 0 else h[::-1] for h in huecos]
+    triangulos = tapa(contorno, huecos)
+    if triangulos is None:
+        return None
+    planos = contorno + [p for h in huecos for p in h]
+    n, puntos = len(planos), []
+    for w in (0, largo):
+        for u, v in planos:
+            suelto = (u, v, w)
+            puntos.append([round(en[i] + suelto[EJES[eje][i]], 4) for i in range(3)])
+    caras = [t[::-1] for t in triangulos] + [[i + n for i in t] for t in triangulos]
+    desde = 0
+    for anillo in [contorno] + huecos:
+        m = len(anillo)
+        caras += [[desde + k, desde + (k + 1) % m, desde + (k + 1) % m + n, desde + k + n] for k in range(m)]
+        desde += m
+    return puntos, _hacia_fuera(puntos, caras)
+
+
+def reparte(contorno, cuantos: int) -> list[tuple]:
+    """El mismo contorno con mas puntos, conservando los suyos: parte siempre el lado mas largo."""
+    sale = list(contorno)
+    while len(sale) < cuantos:
+        i = max(range(len(sale)), key=lambda k: math.dist(sale[k], sale[(k + 1) % len(sale)]))
+        a, b = sale[i], sale[(i + 1) % len(sale)]
+        sale.insert(i + 1, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
+    return sale
+
+
+def transicion(uno, otro, largo: float, eje: str, en) -> tuple[list, list]:
+    """De un contorno a otro distinto: una reduccion, o un ducto rectangular que acaba en redondo."""
+    uno, otro = ([p for p in (c if area(c) > 0 else c[::-1])] for c in (uno, otro))
+    n = max(len(uno), len(otro), 24)
+    uno, otro = reparte(uno, n), reparte(otro, n)
+
+    def angulos(c):
+        x, y = (sum(p[i] for p in c) / len(c) for i in (0, 1))
+        ancho, alto = (max(p[i] for p in c) - min(p[i] for p in c) for i in (0, 1))
+        return [((p[0] - x) / ancho, (p[1] - y) / alto) for p in c]
+    a, b = angulos(uno), angulos(otro)
+    gira_ = min(range(n), key=lambda s: sum(math.dist(a[k], b[(k + s) % n]) ** 2 for k in range(n)))
+    otro = otro[gira_:] + otro[:gira_]
+    puntos = []
+    for contorno, w in ((uno, 0), (otro, largo)):
+        for u, v in contorno:
+            suelto = (u, v, w)
+            puntos.append([round(en[i] + suelto[EJES[eje][i]], 4) for i in range(3)])
+    caras = [list(range(n - 1, -1, -1)), list(range(n, 2 * n))]
+    for k in range(n):
+        q = (k + 1) % n
+        caras += [[k, q, q + n], [k, q + n, k + n]]
+    return puntos, _hacia_fuera(puntos, caras)
+
+
+def esfera(medidas, en) -> tuple[list, list]:
+    """Una esfera o un huevo, centrado en su punto: meridianos y paralelos, con caras planas."""
+    a, b, c = (m / 2 for m in medidas)
+    pasos = 12 if max(a, b, c) > 12 else 6
+    perfil = [(math.sin(math.pi * k / pasos), -math.cos(math.pi * k / pasos)) for k in range(pasos + 1)]
+    perfil[0], perfil[-1] = (0, -1.0), (0, 1.0)
+    puntos, caras = torno([(r * 100, h * 100) for r, h in perfil], "z", (0, 0, 0))
+    # torno elige sus lados por el tamano: con radio 100 son 24. Los planos siguen planos al estirar.
+    return [[round(en[0] + p[0] * a / 100, 4), round(en[1] + p[1] * b / 100, 4), round(en[2] + p[2] * c / 100, 4)] for p in puntos], caras
+
+
+def _suave(alturas, valores, w: float) -> float:
+    """Por donde pasa a la altura w una curva que toca todos los valores sin pasarse de ellos (cubica monotona)."""
+    n = len(alturas)
+    pasos = [alturas[k + 1] - alturas[k] for k in range(n - 1)]
+    sube = [(valores[k + 1] - valores[k]) / pasos[k] for k in range(n - 1)]
+    m = [sube[0]] + [0.0 if a * b <= 0 else 2 * a * b / (a + b) for a, b in zip(sube, sube[1:])] + [sube[-1]]
+    k = next((k for k in range(n - 1) if w <= alturas[k + 1]), n - 2)
+    t, h = (w - alturas[k]) / pasos[k], pasos[k]
+    return ((2 * t ** 3 - 3 * t ** 2 + 1) * valores[k] + (t ** 3 - 2 * t ** 2 + t) * h * m[k]
+            + (3 * t ** 2 - 2 * t ** 3) * valores[k + 1] + (t ** 3 - t ** 2) * h * m[k + 1])
+
+
+def piel(secciones, eje: str, en, trozos: int) -> tuple[list, list]:
+    """Una sola superficie que pasa por varios contornos distintos, cada uno a su altura: [(contorno, altura), ...]."""
+    alturas = [w for _, w in secciones]
+    hechos = [c if area(c) > 0 else c[::-1] for c, _ in secciones]
+    n = max(24, *(len(c) for c in hechos))
+    if len({len(c) for c in hechos}) > 1:
+        hechos = [reparte(c, n) for c in hechos]
+    while len(hechos[0]) < n:                     # el mismo lado en todos, para que casen
+        i = max(range(len(hechos[0])), key=lambda k: sum(math.dist(c[k], c[(k + 1) % len(c)]) for c in hechos))
+        for c in hechos:
+            a, b = c[i], c[(i + 1) % len(c)]
+            c.insert(i + 1, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
+
+    def sueltos(c):
+        x, y = (sum(p[i] for p in c) / n for i in (0, 1))
+        ancho, alto = (max(p[i] for p in c) - min(p[i] for p in c) for i in (0, 1))
+        return [((p[0] - x) / ancho, (p[1] - y) / alto) for p in c]
+    casados = [hechos[0]]
+    for c in hechos[1:]:
+        a, b = sueltos(casados[-1]), sueltos(c)
+        gira_ = min(range(n), key=lambda s: sum(math.dist(a[k], b[(k + s) % n]) ** 2 for k in range(n)))
+        casados.append(c[gira_:] + c[:gira_])
+    capas = [alturas[k] + (alturas[k + 1] - alturas[k]) * t / trozos for k in range(len(alturas) - 1) for t in range(trozos)] + [alturas[-1]]
+    puntos = []
+    for w in capas:
+        for k in range(n):
+            suelto = (*(_suave(alturas, [c[k][i] for c in casados], w) if trozos > 1 else casados[alturas.index(w)][k][i] for i in (0, 1)), w)
+            puntos.append([round(en[i] + suelto[EJES[eje][i]], 4) for i in range(3)])
+    fin = (len(capas) - 1) * n
+    caras = [list(range(n - 1, -1, -1)), list(range(fin, fin + n))]
+    for s in range(len(capas) - 1):
+        for k in range(n):
+            q = (k + 1) % n
+            caras += [[s * n + k, s * n + q, (s + 1) * n + q], [s * n + k, (s + 1) * n + q, (s + 1) * n + k]]
+    return puntos, _hacia_fuera(puntos, caras)

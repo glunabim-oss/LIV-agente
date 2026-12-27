@@ -259,8 +259,9 @@ QUÉ SABE HACER
 - Buscar en internet lo que sea actual: el tiempo, noticias, precios.
 - Leer una página, una ficha técnica o un catálogo en PDF: «¿qué caudal da
   la caja VEX-300 según su ficha?». Y ver sus fotos y sus planos.
-- Modelar en SketchUp un equipo de marca con su forma: busca su ficha, mira
-  sus fotos y su plano, y te lo dibuja.
+- Modelar en SketchUp lo que le pidas (una bomba, un difusor, una silla):
+  busca su catálogo, mira sus fotos y su plano, y te lo dibuja.
+- Bajarte ese catálogo a Documentos\LIV\Catálogos.
 - Buscar y leer tus archivos: texto, PDF, Word, Excel y PowerPoint.
 - Mirar una foto, un plano escaneado o las páginas de un PDF.
 - Dejarte un archivo nuevo: texto, un Word o un Excel con sus fórmulas.
@@ -365,6 +366,11 @@ FICHAS Y CATÁLOGOS DE INTERNET
 busca, la lee y te dice de dónde sale el dato. De un catálogo largo no lee
 todo: busca el modelo dentro y mira solo esas páginas. También puedes darle
 tú la dirección.
+
+«Bájame el catálogo»: lo deja en Documentos\LIV\Catálogos, sin pisar otro.
+Solo guarda PDF e imágenes. Si el plano tiene las cotas pequeñas, se acerca
+para leerlas. De algo corriente, sin marca, puede ver fotos en Wikimedia
+Commons: allí llega lo que busca («silla de oficina»), nada tuyo.
 
 Lo que no puede:
 - Ver lo que tienes abierto en Opera o en otro navegador, ni entrar en
@@ -909,13 +915,15 @@ SketchUp, qué puedes pedirle:
 - «Revisa el modelo»: busca geometría suelta, piezas que no son sólidos,
   escaladas, en espejo, repetidas o sin nombre, y medidas que parecen de
   otra unidad. Solo te lo dice; no arregla nada por su cuenta.
-- «Modela la caldera tal, detallada»: busca la ficha del fabricante, mira su
+- «Modela tal cosa, detallada»: vale para cualquier elemento, un equipo, una
+  válvula, una rejilla, un mueble. Busca la ficha del fabricante, mira su
   plano y sus fotos, hace un boceto, lo compara y lo corrige. Lo ves en
   «Trabajar» (un clic lo agranda) sin que tu modelo cambie. Cuando está,
   pulsas «Hazlo» una vez y queda como un componente con su nombre, en
-  milímetros. Sabe hacer cantos redondeados, relieves, mandos, tubos con
-  codos, textos y transparencias. Si no encuentra la ficha, mándale tú el
-  PDF o unas fotos.
+  milímetros. La ficha en la que se basa te la deja en Documentos. Si no la
+  encuentra, mándale tú el PDF o unas fotos.
+- Dile la marca y el modelo si los sabes. Si no, elige uno corriente y te
+  dice cuál.
 - «Mejora la que ya está»: la cambia por la nueva en su mismo sitio.
 - Si una pieza no queda cerrada o no mide lo pedido, no pone nada. Todo lo
   que hace se deshace con Ctrl+Z, de una vez.
