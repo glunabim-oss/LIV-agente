@@ -926,8 +926,9 @@ def detalle(args: dict) -> str:
     if proyecto:
         lineas.append("Proyecto: " + proyecto)
     if p.id == "monday":
-        from . import monday
-        lineas += monday.en_claro(herramienta, datos)
+        from . import monday, monday_reglas
+        ojos = monday_reglas.del_conector(datos) if como == "cambia" else []       # si no cumple su guia, de aqui no pasa
+        lineas += monday.en_claro(herramienta, datos) + ["OJO, según tu guía: " + x for x in ojos]
     if herramienta not in p.codigo | p.lee and herramienta not in p.segun:
         nota = next((_corto(t.description, 200) for t in enlace["herramientas"] if t.name == herramienta), "")
         if nota and p.clase == "propio":          # los de LIV lo dicen en su primera frase; lo demas es para el modelo
@@ -985,6 +986,9 @@ def usa(args: dict):
         monday.cambiado(datos)
         if any(t["id"] == str(datos.get("boardId") or "") for t in monday._tableros()):
             vista.pon(tablero=str(datos["boardId"]), tarea_de_monday=str(datos.get("itemId") or ""))     # se ve lo que acaba de cambiar
+        if isinstance(salida, str):
+            from . import monday_reglas
+            salida += monday_reglas.comprueba_conector(datos)
     if isinstance(salida, list):
         _ensena(p, herramienta, salida)
     if not p.ajeno:

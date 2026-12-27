@@ -650,6 +650,16 @@ En «Resumen»:
   parte de cada tablero antes de tocarlo, y sabe qué rellenar y en qué orden.
   Se queda en este PC; a Claude le va la parte que hace falta. Si algo ya no
   coincide con el tablero, sigue el tablero y te avisa.
+  Si la guía es de texto o Word con títulos, en el apartado de un tablero
+  puedes poner reglas que el programa comprueba solo, tal cual:
+    Antes de «Pagado»: Monto Cancelado, Fecha de Pago
+    A «Ganado» solo desde «Pre-Cierre»
+    No escribir en: Monto Bruto, Saldo Pendiente
+    Solo consulta
+  Si un cambio de LIV se salta una, no te lo pide: te dice qué falta. Si le
+  dices que siga, el aviso sale en el permiso. En los de solo consulta no
+  cambia nada. Después de cada cambio vuelve a leer la tarea para comprobarlo.
+  Lo que cambias tú con tu mano no se frena.
 
 Se pone al día al abrir la pestaña si lo último tiene más de media hora
 (cuatro horas en un plan gratis), y después de cada cambio que haga LIV.

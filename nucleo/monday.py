@@ -920,6 +920,12 @@ def en_claro(herramienta: str, datos: dict) -> list[str]:
         return []
 
 
+def _su_guia() -> dict | None:
+    from . import monday_reglas                              # el tambien mira el mapa
+    g = monday_guia.panel()
+    return {**g, "reglas": monday_reglas.cuantas()} if g else None
+
+
 def panel(persona=None, agente=None) -> dict:
     m, notas = _mapa(), _notas()
     va = {k: _VA.get(k) for k in ("que", "paso", "n", "de")} if _VA else None
@@ -937,7 +943,7 @@ def panel(persona=None, agente=None) -> dict:
     from . import monday_agentes
     suyos = monday_agentes.panel(agente) if m.get("hecho") else None
     return {
-        "conectado": True, "guia": monday_guia.panel(), "agentes": suyos, "dentro": dentro, "va": va, "falla": dict(_FALLO) if _FALLO and not va else None, "rutinas": en_rutinas(), "parada": PARADA, "dias": SEMANA,
+        "conectado": True, "guia": _su_guia(), "agentes": suyos, "dentro": dentro, "va": va, "falla": dict(_FALLO) if _FALLO and not va else None, "rutinas": en_rutinas(), "parada": PARADA, "dias": SEMANA,
         "mapa": {"hecho": m["hecho"], "general": notas["general"], "sin_leer": len(m.get("sin_leer") or []), "mal": m.get("mal") or [],
                  "gente": [{"id": g["id"], "nombre": g["nombre"], "agente": bool(g.get("agente"))} for g in _lista(m.get("gente"))],
                  "tableros": [{**{k: t[k] for k in ("id", "nombre", "espacio", "url", "cuantas", "dice")}, "nota": notas["tablero"].get(t["id"], ""), "sigue": t["id"] in m["sigue"],

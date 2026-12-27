@@ -19,7 +19,7 @@ import re
 import threading
 from pathlib import Path
 
-from . import archivos, correo, monday, monday_api, pc, taller, vista
+from . import archivos, correo, monday, monday_api, monday_reglas, pc, taller, vista
 from .errores import Fallo
 from .monday_agentes import COMENTARIO, _cambia, _corto, _lista, _tuya
 
@@ -244,7 +244,7 @@ def _busca_columna(columnas: list[dict], dicha) -> dict:
     return hay[0]
 
 
-def _plan(args: dict) -> dict:
+def _plan(args: dict, pide: bool = False) -> dict:
     """Todo lo que se va a hacer, comprobado antes de pedir permiso y otra vez antes de hacerlo."""
     t = monday._busca(args.get("tablero"))
     columnas = [_columna(c) for c in _lista(_pide_tablero(t, 1).get("columns")) if not c.get("archived")]
@@ -266,7 +266,10 @@ def _plan(args: dict) -> dict:
         c = _busca_columna(columnas, x.get("columna"))
         cambios.append({"c": c, "valor": _valor(c, x.get("valor")), "dice": _corto(x.get("valor"), 200), "antes": tarea["celdas"].get(c["id"], {}).get("t", "")})
     fijas = [c for c in columnas if c["id"] not in {x["c"]["id"] for x in cambios}]
-    return {"t": t, "tarea": tarea, "senas": _senas(tarea, fijas), "nombre": nombre, "datos": datos, "columna": columna, "cambios": cambios, "comentario": str(args.get("comentario") or "").strip()[:COMENTARIO]}
+    ojos = []
+    if pide:                                                  # al ir a pedir permiso; ya aprobado, no se vuelve a parar
+        ojos = monday_reglas.revisa(t, tarea["id"], columnas, monday_reglas._celdas(tarea), {x["c"]["id"]: x["dice"] for x in cambios})
+    return {"ojos": ojos, "t": t, "tarea": tarea, "senas": _senas(tarea, fijas), "nombre": nombre, "datos": datos, "columna": columna, "cambios": cambios, "comentario": str(args.get("comentario") or "").strip()[:COMENTARIO]}
 
 
 def _peso(n: int) -> str:
@@ -274,10 +277,11 @@ def _peso(n: int) -> str:
 
 
 def detalle(args: dict) -> str:
-    p = _plan(args)
+    p = _plan(args, True)
     out = ["En Monday, con tu cuenta. Tablero: «" + p["t"]["nombre"] + "»", f"Tarea: «{p['tarea']['nombre']}»" + (f" ({p['senas']})" if p["senas"] else ""),
            f"Subir: {p['nombre']} ({_peso(len(p['datos']))}) → " + (f"«{p['columna']['n']}»" if p["columna"] else "en un comentario")]
     out += [f"{x['c']['n']}: {x['antes'] or '(vacío)'} → {x['dice']}" for x in p["cambios"]]
+    out += ["OJO, según tu guía: " + x for x in p["ojos"]]
     return "\n".join(out + (["", "COMENTARIO, que verá quien pueda ver la tarea:", p["comentario"]] if p["comentario"] else []))
 
 
@@ -312,7 +316,8 @@ def sube(args: dict) -> str:
             hecho += "; comentario puesto"
     except Fallo as fallo:
         raise Fallo(f"{hecho}. Lo que faltaba no se ha hecho: {fallo} No vuelvas a subir el archivo: ya está.", fallo.code, fallo.status) from None
-    return hecho + "."
+    sabe = {x["c"]["id"]: x["dice"] for x in p["cambios"] if x["c"]["tipo"] not in ("people", "checkbox")}
+    return hecho + "." + monday_reglas.comprueba(p["tarea"]["id"], sabe, {x["c"]["id"]: x["c"]["n"] for x in p["cambios"]})
 
 
 def _sube(cual: str, apuntar: dict, p: dict, tipo: str, **datos) -> None:

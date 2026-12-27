@@ -85,7 +85,7 @@ function guia(){
   if(g) pie.append(boton('lleno', 'Compararla con mis tableros', () => manos.di('Lee mi guía de Monday y compárala con el mapa de mis tableros. Dime solo lo que ya no coincide, y propón las notas de para qué sirve cada uno')));
   pie.append(elige, entrada);
   if(g) pie.append(boton('', 'Quitarla', () => manda({hace:'guia_fuera'})));
-  return [crea('h4', '', 'Tu guía de uso'), crea('p', 'callado', g ? '«' + g.nombre + '», ' + cuantas(g.partes, 'apartado', 'apartados') + '. La leo antes de tocar un tablero. Si algo ya no coincide, sigo lo que hay en Monday y te lo digo.'
+  return [crea('h4', '', 'Tu guía de uso'), crea('p', 'callado', g ? '«' + g.nombre + '», ' + cuantas(g.partes, 'apartado', 'apartados') + (g.reglas ? ' y ' + cuantas(g.reglas, 'regla', 'reglas') + ' que compruebo antes de cada cambio' : '') + '. La leo antes de tocar un tablero. Si algo ya no coincide, sigo lo que hay en Monday y te lo digo.'
     : 'Si tienes un manual de cómo se trabaja en tu Monday, dámelo (PDF, Word o texto): qué se rellena, en qué orden y qué mueve cada estado.'), pie];
 }
 
