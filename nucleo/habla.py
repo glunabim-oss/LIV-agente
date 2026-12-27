@@ -73,6 +73,51 @@ class SinMarcas:
         return _MARCA_Y_HUECO.sub("", texto)
 
 
+# Lo que va con formato —una lista, una tabla, un titulo, codigo— es para leerlo: no se dice.
+_ESTRUCTURA = re.compile(r"\s*(?:#{1,6}\s|\||[-*•]\s|\d{1,3}[.)]\s|>\s|```)")
+_AUN_NO_SE_SABE = re.compile(r"\s*(?:#{1,6}|[-*•]|\d{1,3}[.)]?|`{1,2}|>)?")
+ESCRITO = "Te lo dejo escrito en la pantalla."
+
+
+class SoloLoDicho:
+    """De un texto que llega a trozos, solo los renglones que se dicen en voz alta.
+
+    Lo decide el principio de cada renglon, y hasta que se sabe se retiene. `hubo` dice si se ha callado algo.
+    """
+
+    def __init__(self):
+        self.principio, self.dice, self.codigo, self.hubo = "", None, False, False
+
+    def _decide(self, entero: bool) -> str:
+        if not entero and _AUN_NO_SE_SABE.fullmatch(self.principio):
+            return ""
+        texto, self.principio = self.principio, ""
+        valla = texto.lstrip().startswith("```")
+        self.dice = not (self.codigo or valla or _ESTRUCTURA.match(texto))
+        if valla:
+            self.codigo = not self.codigo
+        self.hubo = self.hubo or not self.dice
+        return texto if self.dice else ""
+
+    def pasa(self, trozo) -> str:
+        sale = []
+        for parte_ in re.split(r"(\n)", str(trozo or "")):
+            if parte_ == "\n":
+                sale += [self.resto(), "\n"]
+            elif parte_ and self.dice is None:
+                self.principio += parte_
+                sale.append(self._decide(False))
+            elif parte_ and self.dice:
+                sale.append(parte_)
+        return "".join(sale)
+
+    def resto(self) -> str:
+        """Se acaba el renglon: lo que quedara retenido."""
+        sale = self._decide(True) if self.dice is None and self.principio else ""
+        self.dice = None
+        return sale
+
+
 def limpia(texto: str) -> str:
     """Lo que se puede decir en voz alta: sin direcciones web ni signos de formato, con el nombre
     como se dice y con las indicaciones para la voz enteras (quien habla decide si las entiende)."""
@@ -113,12 +158,13 @@ class Hablador:
         self.cola: queue.Queue = queue.Queue()
         self.callada = threading.Event()
         self.muda = False
+        self.filtro, self.dichas = SoloLoDicho(), 0
         self.queda = None                  # letras que aun se dicen, si lo que toca es confirmar una orden
         self.hilo = threading.Thread(target=self._habla, daemon=True, name="liv-habla")
         self.hilo.start()
 
     def alimenta(self, trozo: str) -> None:
-        self.resto += trozo
+        self.resto += self.filtro.pasa(trozo)
         while True:
             corte = None
             for hallado in FIN_DE_FRASE.finditer(self.resto):
@@ -141,7 +187,7 @@ class Hablador:
 
     def corta(self) -> None:
         """Lo que quede, aunque no acabe en punto: el modelo ha parado de escribir."""
-        frase, self.resto = self.resto, ""
+        frase, self.resto = self.resto + self.filtro.resto(), ""
         self._encola(frase)
 
     def breve(self) -> None:
@@ -156,10 +202,13 @@ class Hablador:
             self.queda -= len(frase)
         for trozo in parte(frase):
             if re.search(r"\w", MARCA.sub("", trozo)):   # una indicacion suelta no es una frase
+                self.dichas += 1
                 self.cola.put(trozo)
 
     def cierra(self) -> None:
         self.corta()
+        if not self.dichas and self.filtro.hubo:
+            self.cola.put(ESCRITO)                 # todo era para leer: muda del todo pareceria que no ha contestado
         self.cola.put(None)
 
     def calla(self) -> None:

@@ -18,7 +18,7 @@ from typing import Callable
 from .errores import Fallo
 from . import (agenda, archivos, avisos, contactos, correo, diario, edita, encargos, habilidades, memoria, paginas, pc, personalidad,
                programas, proyectos, reuniones, rutinas,
-               tablero, tareas, tiempo, vista, whatsapp)
+               tablero, taller, tareas, tiempo, vista, whatsapp)
 
 
 @dataclass(frozen=True)
@@ -77,7 +77,7 @@ class Herramienta:
 PANELES = {"ella": "la pantalla principal", "agenda": "el calendario, las tareas y los avisos", "proyectos": "sus proyectos",
            "reuniones": "las reuniones y sus actas", "correo": "su correo", "contactos": "sus contactos",
            "conexiones": "los programas conectados", "archivos": "los archivos y los encargos", "pc": "el equipo",
-           "charla": "la conversación entera por escrito"}
+           "charla": "el sitio de trabajo, con la conversación entera y el programa con el que se está"}
 
 
 def _muestra(a: dict) -> str:
@@ -94,6 +94,9 @@ def _muestra(a: dict) -> str:
     mas = {}
     if panel in ("proyectos", "contactos", "reuniones") and cual:
         dicho += ": «" + {"proyectos": proyectos, "contactos": contactos, "reuniones": reuniones}[panel].ensena(cual) + "»"
+    elif panel == "charla" and cual:
+        mas["programa"] = programas.POR_ID[taller.elige(programas.de(cual).id)].nombre
+        dicho += ": " + mas["programa"]
     elif panel == "conexiones" and cual:
         mas["programa"] = programas.de(cual).nombre
         dicho += ": " + mas["programa"]
@@ -1057,7 +1060,8 @@ CATALOGO = (
                                          "de la semana. Para ver un mes, su día 1."},
          "cual": {**TEXTO, "description": "Opcional. Qué enseñar dentro: el n.º de la cita, del proyecto, del contacto, de la "
                                           "reunión o del correo, o unas palabras suyas (del correo, solo su n.º, o "
-                                          "«enviados», «borradores» o «entrada»). En conexiones, el programa."},
+                                          "«enviados», «borradores» o «entrada»). En conexiones, el programa; en charla, el programa con el que se va a "
+                                          "trabajar («vamos a trabajar en Revit»)."},
          "carpeta": {**TEXTO, "description": "Solo con un correo que no está en la entrada: su carpeta."}},
         _muestra, lambda a: "mostrar " + str(a.get("panel") or "") + (" · " + _corta(a.get("cual") or a.get("dia"), 40)
                                                                   if a.get("cual") or a.get("dia") else ""), ("panel",)),
@@ -1151,6 +1155,8 @@ def con_tema(suceso: dict, mano, args=None) -> dict:
     de_que = tema(nombre)
     if nombre in ORDENES and suceso.get("ok"):
         suceso = {**suceso, "breve": True}              # lo que se diga despues tiene un tope (nucleo/habla.py)
+    if nombre == "mostrar":
+        suceso = {**suceso, "pedido": True}             # lo ha pedido la persona: la ventana va aunque este trabajando
     if nombre in CON_BANDEJA:
         suceso = {**suceso, "bandeja": True}
     if nombre in DE_TAREAS:

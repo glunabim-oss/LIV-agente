@@ -1,0 +1,118 @@
+"""El sitio de trabajo: con que programa se esta y las imagenes que la persona le manda a LIV.
+
+Las imagenes las pega o las arrastra ella en la ventana, y van con lo siguiente que diga, hablando o
+escribiendo. Viven en memoria: no se guardan en el disco. A Claude le llegan antes que sus palabras.
+
+El programa elegido se le dice a Claude una vez, y otra si cambia: asi «mueve ese ducto» no necesita
+decir en cual.
+"""
+from __future__ import annotations
+
+import base64
+import threading
+
+from . import lugar, programas
+from .documentos import LADO, PESO_FOTO, _clase
+from .errores import Fallo
+
+CUANTAS = 6
+# Con los que se trabaja, por orden. Gmail y Calendar tienen su propio panel.
+OFICIO = ("revit", "autocad", "sketchup", "blender", "openbim", "cype", "edificius", "gela", "monday", "dalux", "bimcollab")
+_PUESTAS: list[dict] = []
+_NUMERO = [0]
+_CERROJO = threading.Lock()
+
+
+# ───── Las imagenes ───────────────────────────────────────────────────────
+
+def pon(datos: bytes, nombre: str = "") -> int:
+    datos = bytes(datos or b"")
+    clase = _clase(datos)
+    if clase is None:
+        raise Fallo("Eso no es una imagen que pueda mirar: vale PNG, JPG, WEBP o GIF.", "IMAGEN_TIPO", 415)
+    if len(datos) > PESO_FOTO or max(clase[1], clase[2]) > LADO:
+        raise Fallo("Esa imagen es demasiado grande.", "IMAGEN_GRANDE", 413)
+    nombre = " ".join("".join(c if c.isprintable() else " " for c in str(nombre or "")).split())[:80] or "imagen"
+    with _CERROJO:
+        if len(_PUESTAS) >= CUANTAS:
+            raise Fallo(f"Caben {CUANTAS} imágenes de una vez.", "IMAGEN_MUCHAS", 409)
+        _NUMERO[0] += 1
+        _PUESTAS.append({"n": _NUMERO[0], "nombre": nombre, "tipo": clase[0], "datos": datos})
+        return _NUMERO[0]
+
+
+def quita(n=None) -> None:
+    """Una, por su numero; sin numero, todas."""
+    with _CERROJO:
+        _PUESTAS[:] = [] if n is None else [f for f in _PUESTAS if str(f["n"]) != str(n)]
+
+
+def puestas() -> list[dict]:
+    with _CERROJO:
+        return [{"n": f["n"], "nombre": f["nombre"]} for f in _PUESTAS]
+
+
+def toma() -> list[dict]:
+    """Las que van con este turno. Dejan de estar puestas."""
+    with _CERROJO:
+        van, _PUESTAS[:] = list(_PUESTAS), []
+        return van
+
+
+def devuelve(van: list[dict]) -> None:
+    """El turno ha fallado: siguen puestas, para no tener que volver a pegarlas."""
+    with _CERROJO:
+        _PUESTAS[:0] = van
+
+
+def bloques(van: list[dict]) -> list[dict]:
+    return [{"type": "image", "source": {"type": "base64", "media_type": f["tipo"],
+                                         "data": base64.b64encode(f["datos"]).decode("ascii")}} for f in van]
+
+
+def dichas(van: list[dict]) -> str:
+    return ("[Te manda " + ("esta imagen" if len(van) == 1 else f"estas {len(van)} imágenes") + ": "
+            + ", ".join(f["nombre"] for f in van) + "]") if van else ""
+
+
+# ───── El programa ────────────────────────────────────────────────────────
+
+def elegido() -> str:
+    cual = str(lugar.ajustes().get("trabajo") or "")
+    return cual if cual in OFICIO else ""
+
+
+def elige(cual) -> str:
+    cual = str(cual or "")
+    if cual and cual not in OFICIO:
+        raise Fallo("Con ese programa no se trabaja desde aquí.", "TALLER_PROGRAMA", 400)
+    lugar.ajusta(trabajo=cual)
+    return cual
+
+
+def nota() -> str:
+    """Lo que se le cuenta a Claude de donde esta trabajando la persona. Vacio si no ha elegido programa."""
+    cual = elegido()
+    if not cual:
+        return ""
+    fila = programas._fila(programas.POR_ID[cual])
+    nombre = fila["nombre"]
+    if fila["estado"] != "puesta":
+        return (f"[Está trabajando con {nombre}, que aún no está conectado a LIV. Si pide algo de ahí, dile que lo conecte con el "
+                "botón «Conectar», a la derecha.]")
+    if fila.get("cerrado"):
+        return f"[Está trabajando con {nombre}. Está conectado, pero ahora no contesta: hay que tenerlo abierto con un archivo.]"
+    return (f"[Está trabajando con {nombre}, que está conectado. Lo que pida sin decir dónde es ahí: míralo y hazlo con "
+            "`programas` y `usar_programa`.]")
+
+
+def panel() -> dict:
+    cual = elegido()
+    filas = [programas._fila(programas.POR_ID[p]) for p in OFICIO]
+    vista = programas._VISTA
+    nombre = programas.POR_ID[cual].nombre if cual else ""
+    return {"programas": [{k: f[k] for k in ("id", "nombre", "estado", "dice", "cerrado") if k in f} for f in filas],
+            "elegido": cual, "imagenes": puestas(), "caben": CUANTAS,
+            "vista": {k: vista[k] for k in ("n", "programa", "accion")} if vista and vista["programa"] == nombre else None,
+            "actos": [{"cuando": str(a.get("cuando") or "")[11:16], "accion": str(a.get("accion") or ""), "como": a.get("como"),
+                       "bien": a.get("bien") is True} for a in programas.actos(8, cual)] if cual else []}

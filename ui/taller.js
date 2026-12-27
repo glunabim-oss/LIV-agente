@@ -1,0 +1,174 @@
+'use strict';
+/* El sitio de trabajo (la pestana «Trabajar»): con que programa se esta, lo ultimo que se ve de el, lo que
+   LIV ha hecho ahi, y las imagenes que se le mandan. Las imagenes valen en cualquier pestana: se pegan, se
+   arrastran o se eligen, se ven encima de la barra de escribir y van con lo siguiente que se diga.
+
+     LivTaller.arranca(manos)   una vez
+     LivTaller.trae()           volver a pedir como esta
+     LivTaller.recibe(archivos) imagenes para LIV; devuelve cuantas ha cogido
+     LivTaller.listas()         cuando han terminado de subir
+     LivTaller.van()            las que salen con este mensaje, para ensenarlas en el; dejan de estar puestas
+     LivTaller.puestas()        cuantas hay puestas o subiendo */
+const LivTaller=(()=>{
+const $=id=>document.getElementById(id);
+const crea=(tag,clase,texto)=>{const e=document.createElement(tag);if(clase)e.className=clase;if(texto!==undefined)e.textContent=texto;return e};
+const LADO=2000, PESA=3*1024*1024, VALEN=['image/png','image/jpeg','image/webp','image/gif'];
+// Por donde empezar en cada uno: lo que LIV puede hacer ahi de verdad.
+const FRASES={
+  revit:['¿Qué vista tengo abierta?','¿Qué tengo seleccionado?','Lista los ductos de esta vista con sus medidas'],
+  autocad:['¿Qué capas tiene este dibujo?','¿Qué bloques hay y cuántos de cada uno?'],
+  sketchup:['Enséñame el modelo','¿Qué medidas tiene lo que he seleccionado?'],
+  blender:['Enséñame cómo va la escena','¿Qué objetos hay?'],
+  openbim:['Busca los choques entre los ductos y la estructura','¿Qué ha cambiado entre las dos últimas entregas?'],
+  cype:['Contrasta los ductos de este IFC con GELA','¿Qué cargas trae cada recinto?'],
+  edificius:['Mira si la red de este IFC está entera'],
+  gela:['¿Qué proyectos tengo en GELA?','Calcula este tramo de ducto'],
+  monday:['¿Qué tengo pendiente en Monday?'],
+  dalux:['¿Qué incidencias hay abiertas en la obra?'],
+  bimcollab:['¿Qué incidencias tengo asignadas?'],
+};
+const COMO={mira:'miró',cambia:'cambió',script:'script'};
+let manos=null, vista=null, pedido=0, foto={n:0,url:''};
+const puestas=[];                                  // {n,nombre,url}, en el orden en que se pusieron
+const idas=new Map();                              // las que ya salieron, por si el turno falla y vuelven
+let suben=[], subiendo=0;
+
+/* ---------- las imagenes ---------- */
+const deFoto=a=>/^image\//.test((a&&a.type)||'')&&!/svg/.test(a.type);
+// Mas pequena si hace falta: lo que Claude mira no gana con mas de 2000 puntos, y tarda y cuesta mas.
+async function prepara(archivo){
+  if(VALEN.includes(archivo.type)&&archivo.type==='image/gif')return archivo;
+  let dibujo;
+  try{dibujo=await createImageBitmap(archivo)}
+  catch(e){throw Error('No he podido abrir «'+(archivo.name||'la imagen')+'».')}
+  const k=Math.min(1,LADO/Math.max(dibujo.width,dibujo.height));
+  if(k===1&&archivo.size<=PESA&&VALEN.includes(archivo.type)){dibujo.close();return archivo}
+  const lienzo=document.createElement('canvas');
+  lienzo.width=Math.max(1,Math.round(dibujo.width*k));lienzo.height=Math.max(1,Math.round(dibujo.height*k));
+  const pincel=lienzo.getContext('2d');
+  pincel.fillStyle='#fff';pincel.fillRect(0,0,lienzo.width,lienzo.height);
+  pincel.drawImage(dibujo,0,0,lienzo.width,lienzo.height);
+  dibujo.close();
+  // Un plano o una captura, en PNG, que no emborrona las lineas; si asi pesa demasiado, en JPG.
+  const saca=(tipo,calidad)=>new Promise(r=>lienzo.toBlob(r,tipo,calidad));
+  let sale=await saca('image/png');
+  if(!sale||sale.size>PESA)sale=await saca('image/jpeg',.9);
+  if(!sale)throw Error('No he podido preparar la imagen.');
+  return sale;
+}
+function recibe(archivos){
+  const van=[...(archivos||[])].filter(deFoto);
+  for(const a of van){
+    subiendo++;
+    const sube=(async()=>{
+      try{
+        const lista=await prepara(a), nombre=a.name&&!/^image\.png$/i.test(a.name)?a.name:'captura '+(idas.size+puestas.length+1);
+        const r=await manos.sube(lista,nombre);
+        puestas.push({n:r.n,nombre,url:URL.createObjectURL(lista)});
+      }catch(e){manos.fallo(e)}
+      finally{subiendo--;pintaPuestas()}
+    })();
+    suben.push(sube);
+    sube.then(()=>{suben=suben.filter(x=>x!==sube)});
+  }
+  if(van.length)pintaPuestas();
+  return van.length;
+}
+const listas=()=>Promise.all(suben);
+function pintaPuestas(){
+  const caja=$('imagenes');
+  caja.hidden=!puestas.length&&!subiendo;
+  caja.replaceChildren(...puestas.map(f=>{
+    const una=crea('span','una'), img=crea('img'), fuera=crea('button',undefined,'×');
+    img.src=f.url;img.alt=f.nombre;
+    fuera.type='button';fuera.title='Quitar «'+f.nombre+'»';
+    fuera.setAttribute('aria-label',fuera.title);
+    fuera.onclick=async()=>{
+      const i=puestas.indexOf(f);
+      if(i>=0)puestas.splice(i,1);
+      pintaPuestas();
+      try{await manos.quita(f.n)}catch(e){manos.fallo(e)}
+      URL.revokeObjectURL(f.url);
+    };
+    una.append(img,fuera);
+    return una;
+  }));
+  if(subiendo)caja.append(crea('span','sube','subiendo…'));
+}
+function van(){
+  const salen=puestas.splice(0);
+  for(const f of salen)idas.set(f.n,f);
+  if(salen.length)pintaPuestas();
+  return salen;
+}
+
+/* ---------- el programa ---------- */
+async function trae(cuerpo={}){
+  const este=++pedido;
+  let d;
+  try{d=await manos.pide(cuerpo)}catch(e){if(cuerpo.programa!==undefined)manos.fallo(e);return}
+  if(este!==pedido||!d||!d.programas)return;
+  vista=d;
+  // Un turno que fallo devuelve sus imagenes: siguen puestas.
+  for(const {n} of d.imagenes||[])if(idas.has(n)&&!puestas.some(f=>f.n===n)){puestas.push(idas.get(n));idas.delete(n)}
+  pintaPuestas();
+  pinta();
+}
+function pinta(){
+  const lista=$('tPrograma'), p=vista.programas.find(x=>x.id===vista.elegido);
+  const grupo=(rotulo,filas)=>{
+    if(!filas.length)return null;
+    const g=crea('optgroup');g.label=rotulo;
+    for(const f of filas){const o=crea('option',undefined,f.nombre);o.value=f.id;g.append(o)}
+    return g;
+  };
+  const ninguno=crea('option',undefined,'Ninguno en concreto');ninguno.value='';
+  lista.replaceChildren(...[ninguno,grupo('Conectados',vista.programas.filter(x=>x.estado==='puesta')),
+    grupo('Sin conectar',vista.programas.filter(x=>x.estado!=='puesta'))].filter(Boolean));
+  lista.value=vista.elegido||'';
+  const lista_ya=p&&p.estado==='puesta'&&!p.cerrado;
+  $('tEstado').className='como'+(lista_ya?' bien':p?' falta':'');
+  $('tEstado').textContent=!p?'Elige uno y no tendrás que decirme en cuál en cada orden.'
+    :lista_ya?'Conectado. Lo que cambie en '+p.nombre+' te lo enseño antes, y espera tu clic.'
+    :p.estado==='puesta'?p.dice:p.nombre+' aún no está conectado a LIV.';
+  $('tConecta').hidden=!p||p.estado==='puesta';
+  if(p)$('tConecta').textContent='Conectar '+p.nombre;
+  $('tFrases').replaceChildren(...(p&&p.estado==='puesta'?FRASES[p.id]||[]:[]).map(f=>{
+    const b=crea('button',undefined,f);b.type='button';b.onclick=()=>manos.di(f);return b}));
+  pintaVista();
+  $('tHecho').hidden=!(vista.actos||[]).length;
+  $('tActos').replaceChildren(...(vista.actos||[]).map(a=>{
+    const li=crea('li',a.bien?'':'mal');
+    li.append(crea('span','que',a.accion.replace(/_/g,' ')),crea('em',undefined,(a.bien?COMO[a.como]||'':'falló')+' · '+a.cuando));
+    return li;
+  }));
+}
+async function pintaVista(){
+  const w=vista.vista;
+  $('tVista').hidden=!w;
+  if(!w||foto.n===w.n)return;
+  foto.n=w.n;
+  let url;
+  try{url=await manos.foto(w.n)}catch(e){$('tVista').hidden=true;foto.n=0;return}
+  if(foto.n!==w.n){URL.revokeObjectURL(url);return}
+  if(foto.url)URL.revokeObjectURL(foto.url);
+  foto.url=url;
+  $('tFoto').src=url;$('tFoto').alt='Lo último que ha enseñado '+w.programa;
+}
+function arranca(m){
+  manos=m;
+  $('tPrograma').onchange=()=>trae({programa:$('tPrograma').value});
+  $('tConecta').onclick=()=>{if(vista&&vista.elegido)manos.conecta(vista.elegido)};
+  $('ponImagen').onclick=()=>$('eligeImagen').click();
+  $('eligeImagen').onchange=()=>{const f=[...($('eligeImagen').files||[])];$('eligeImagen').value='';
+    if(f.length&&!recibe(f))manos.fallo(Error('Eso no es una imagen.'))};
+  document.addEventListener('paste',e=>{
+    // En un formulario, pegar es cosa del formulario; en la barra o en cualquier otro sitio, la imagen es para LIV.
+    const en=e.target&&e.target.tagName;
+    if((en==='INPUT'||en==='TEXTAREA')&&e.target.id!=='dicho')return;
+    const f=[...((e.clipboardData&&e.clipboardData.files)||[])];
+    if(f.some(deFoto)){e.preventDefault();recibe(f);manos.barra()}
+  });
+}
+return Object.freeze({arranca,trae,recibe,listas,van,puestas:()=>puestas.length+subiendo});
+})();

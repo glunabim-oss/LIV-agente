@@ -62,6 +62,7 @@ async function abre(rutas={},{llave='#llave',estado={},prepara=()=>{}}={}){
   const busca=(en,id)=>{for(const k of en.children){if(typeof k==='string')continue;if(k.id===id)return k;const d=busca(k,id);if(d)return d}return null};
   const llamadas=[], cara=[], relojes=[], dichoSistema=[], teclas=[], tablero=[], escenas=[], acompanado=[], cabeceras=[], pedidas=[], reuniones=[];
   let manos=null;
+  const taller=[];
   const todas={estado:()=>({...ESTADO,...estado}),pulso:()=>({llamada:false,avisos:[]}),calla:()=>({}),
     voz_consumo:()=>CONSUMO,fluida_apunta:()=>({apuntado:true}),tablero:()=>PANELES,
     correo_bandeja:()=>LLEVA(),...rutas};
@@ -90,6 +91,9 @@ async function abre(rutas={},{llave='#llave',estado={},prepara=()=>{}}={}){
       termina:async p=>{pedidas.push(['termina',p]);caja.graba=null;caja.grabacion.cambia(null);caja.grabacion.fin({id:1,guardada:true,porque:'',faltan:0})},
       descarta:async()=>{pedidas.push(['descarta'])},trae:async(a,p)=>{pedidas.push(['trae',a.name,p])}},
     LivReuniones:new Proxy({},{get:(_,cual)=>(...datos)=>{reuniones.push([cual,...datos])}}),
+    // El sitio de trabajo, fingido: `caja.fotos` son las imágenes puestas para mandarle.
+    LivTaller:{arranca(){},trae:()=>taller.push('trae'),listas:async()=>{taller.push('listas')},puestas:()=>(caja.fotos||[]).length,
+      van:()=>{const van=caja.fotos||[];caja.fotos=[];return van},recibe:a=>{const van=a.filter(x=>/^image/.test(x.type));taller.push(['recibe',van.length]);return van.length}},
     LivOido:{abre:async()=>{},suelta(){},escucha:async()=>null,dicta:async()=>'',suelta_dictado(){},dictable:false},
     speechSynthesis:{getVoices:()=>[{lang:'es-ES'}],cancel(){},
       speak:u=>{dichoSistema.push(u.text);setTimeout(()=>u.onend(),1)}},
@@ -118,14 +122,14 @@ async function abre(rutas={},{llave='#llave',estado={},prepara=()=>{}}={}){
   caja.globalThis=caja;caja.window=caja;               // como en un navegador
   prepara(caja);
   vm.createContext(caja);
-  vm.runInContext(ui('puente.js')+'\n;globalThis.__=({ver:()=>({etapa,ocupada,viva,cerrada})})',caja);
+  vm.runInContext(ui('formato.js')+'\n'+ui('puente.js')+'\n;globalThis.__=({ver:()=>({etapa,ocupada,viva,cerrada})})',caja);
   await new Promise(r=>setTimeout(r,20));
   const lineas=()=>ids.hablado.children.map(k=>[[k.className,...k.nombres].join(' ').trim(),k.textContent]);
   const escribe=async t=>{ids.dicho.value=t;await ids.barra.onsubmit({preventDefault(){}})};
   const tecla=key=>{for(const [tipo,fn] of teclas)if(tipo==='keydown')fn({key})};
   // Lo que se suelta sobre la ventana, y lo demás que la página oye en el documento.
   const pasa=(tipo,ev)=>{for(const [t,fn] of teclas)if(t===tipo)fn(ev)};
-  return {ids,llamadas,cara,relojes,lineas,escribe,caja,dichoSistema,tecla,tablero,escenas,acompanado,manos:()=>manos,cabeceras,pasa,pedidas,reuniones,
+  return {taller,ids,llamadas,cara,relojes,lineas,escribe,caja,dichoSistema,tecla,tablero,escenas,acompanado,manos:()=>manos,cabeceras,pasa,pedidas,reuniones,
           escena:cual=>escenas.filter(c=>c[0]===cual).map(c=>c[1]===undefined?undefined:JSON.parse(JSON.stringify(c[1]))),
           // Lo que el puente manda a un panel. Pasado por JSON: nace en otro mundo (el de la VM) y no se compararia bien.
           panel:cual=>tablero.filter(c=>c[0]===cual).map(c=>c[1]===undefined?undefined:JSON.parse(JSON.stringify(c[1]))),
@@ -1672,6 +1676,36 @@ test('Si el ritmo no se puede guardar, se dice y la barra vuelve a donde estaba'
   assert.match(seccionRitmo(caja).textContent,/×1,15/);
 });
 
+test('Una imagen puesta sale con lo que dices, se ve en tu mensaje, y sola vale como «mira esto»',async()=>{
+  const v=await abre({turno:[{t:'texto',d:'Un ducto.'},FIN]&&(()=>[{t:'texto',d:'Un ducto.'},FIN])});
+  v.caja.fotos=[{n:1,nombre:'corte.png',url:'blob:1'}];
+  await v.escribe('¿qué es esto?');
+  const mio=v.ids.hablado.children[0];
+  assert.equal(mio.className,'pides');
+  assert.deepEqual(mio.children[0].children.map(i=>[i.src,i.alt]),[['blob:1','corte.png']]);
+  assert.deepEqual(v.taller,['listas','trae'],'espera a que suba, y al acabar mira si han vuelto');
+  v.caja.fotos=[{n:2,nombre:'b.png',url:'blob:2'}];
+  await v.escribe('');
+  assert.equal(v.llamo('turno')[1][1].texto,'Mira esto.');
+});
+test('Lo que escribe con formato sale con su estructura, y lo corto tal cual',async()=>{
+  const v=await abre({turno:()=>[{t:'texto',d:'Son dos:\n- **uno**\n'},{t:'texto',d:'- dos'},FIN]});
+  await v.escribe('dime');
+  const suyo=v.ids.hablado.children[1];
+  assert.deepEqual(suyo.children.map(k=>k.tag),['p','ul']);
+  assert.deepEqual(suyo.children[1].children.map(k=>k.textContent),['uno','dos']);
+  assert.deepEqual(v.lineas()[1][0],'dice leida');
+});
+test('Soltar una imagen fuera del correo es mandársela a LIV; otra cosa se explica',async()=>{
+  const v=await abre();
+  const suelta=files=>v.pasa('drop',{dataTransfer:{types:['Files'],files,items:[]},preventDefault(){}});
+  suelta([{name:'a.png',type:'image/png'}]);
+  assert.deepEqual(v.taller,[['recibe',1]]);
+  assert.deepEqual(v.escena('escribir'),[true]);
+  suelta([{name:'a.dwg',type:''}]);
+  assert.match(v.ids.aviso.textContent,/soltar imágenes.*dices cómo se llama/);
+});
+
 // ───── La conversación fluida: ElevenLabs oye y habla, Claude piensa y hace ─────────────────────
 // El oído en directo, de mentira: guarda con qué se abrió y deja a la prueba decir frases. Las cuentas
 // de qué es eco y qué eres tú son las de verdad.
@@ -2490,18 +2524,18 @@ const suelto=(archivos,mas={})=>{
       items:archivos.map(a=>({kind:'file',getAsFile:()=>a.carpeta?null:a,webkitGetAsEntry:()=>({isDirectory:!!a.carpeta,name:a.name})}))},...mas};
   return ev;
 };
-test('Soltar archivos en el panel de correo los adjunta; en otro sitio no hacen nada, y nunca sacan a LIV de su ventana',async()=>{
+test('Soltar archivos en el panel de correo los adjunta; en otro sitio no se adjuntan, y nunca sacan a LIV de su ventana',async()=>{
   const b=bandejaViva();
   const v=await abre({correo_bandeja:b.ruta},{estado:CON_CORREO});
   // En el panel principal: no se adjunta, pero el navegador tampoco abre el archivo en lugar de LIV.
   let ev=suelto([PLANO]);
   v.pasa('dragover',ev);
-  assert.deepEqual([ev.prevenido,ev.dataTransfer.dropEffect,v.caja.document.body.nombres.has('soltar')],[1,'none',false]);
+  assert.deepEqual([ev.prevenido,ev.dataTransfer.dropEffect,v.caja.document.body.nombres.has('soltar')],[1,'copy',false]);
   ev=suelto([PLANO]);
   v.pasa('drop',ev);await espera();
   assert.equal(ev.prevenido,1);
   assert.deepEqual(b.puestos,[]);
-  assert.equal(v.ids.aviso.textContent,'Para adjuntar un archivo a un correo, suéltalo en el panel de Correo.');
+  assert.match(v.ids.aviso.textContent,/Para adjuntar un archivo a un correo, suéltalo en el panel de Correo\./);
   // En el panel de correo: se marca dónde caen, y al soltar, suben.
   v.caja.escena='correo';
   ev=suelto([PLANO]);

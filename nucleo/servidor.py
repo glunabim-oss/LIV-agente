@@ -21,7 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from . import (VERSION, agenda, avisos, conectores, contactos, correo, diario, encargos, escenas, fluida, habilidades, instala, lugar, maquina, nube, programas, proyectos, registro, reuniones, rutinas, tareas,
-               tablero,
+               tablero, taller,
                tecla, tiempo, vozpro)
 from .agente import Agente
 from .errores import Fallo
@@ -38,6 +38,8 @@ ARCHIVOS = {
     "/graba.js": ("graba.js", "text/javascript"), "/reuniones.js": ("reuniones.js", "text/javascript"),
     # Las conexiones con los programas de la persona, y su panel.
     "/conexiones.js": ("conexiones.js", "text/javascript"),
+    # Lo que escribe, con su formato; y el sitio de trabajo: el programa y las imagenes que se le mandan.
+    "/formato.js": ("formato.js", "text/javascript"), "/taller.js": ("taller.js", "text/javascript"),
     # El oido en directo de la conversacion fluida, y su microfono.
     "/escucha.js": ("escucha.js", "text/javascript"), "/escucha-entra.js": ("escucha-entra.js", "text/javascript"),
     "/rostro.jpg": ("rostro.jpg", "image/jpeg"), "/cerrados.jpg": ("cerrados.jpg", "image/jpeg"),
@@ -436,6 +438,21 @@ class Puerta(BaseHTTPRequestHandler):
         elif ruta == "voz_consumo":
             # Lo gastado en ElevenLabs, contado por ElevenLabs: creditos usados y tope del plan.
             self._responde(_json(vozpro.consumo(bool(dato.get("fresco")))))
+        elif ruta == "taller":
+            # El sitio de trabajo: el programa elegido y como va. Con `programa`, se elige otro.
+            if "programa" in dato:
+                taller.elige(dato["programa"])
+            self._responde(_json(taller.panel()))
+        elif ruta == "taller_imagen":
+            # Una imagen para LIV, en el cuerpo; o quitar una (`quita`) o todas.
+            puesta = 0
+            if en_bytes:
+                puesta = taller.pon(cuerpo, urllib.parse.unquote(self.headers.get("X-Nombre") or ""))
+            elif dato.get("todas"):
+                taller.quita()
+            elif dato.get("quita") is not None:
+                taller.quita(dato["quita"])
+            self._responde(_json({"n": puesta, "imagenes": taller.puestas()}))
         elif ruta == "fluida_pase":
             self._responde(_json(fluida.pase()))
         elif ruta == "fluida_apunta":
@@ -684,7 +701,15 @@ class Puerta(BaseHTTPRequestHandler):
                     return {}
                 emite({"t": "oido", "d": dicho, "s": round(time.monotonic() - empezo, 1),
                        "audio": _dura(audio)})
-            return a.agente().turno(dicho, emite)
+            # Las imagenes que haya puesto en la ventana van con lo que diga. Si falla, siguen puestas.
+            van = taller.toma()
+            if not van:
+                return a.agente().turno(dicho, emite)
+            try:
+                return a.agente().turno(dicho, emite, imagenes=van)
+            except BaseException:
+                taller.devuelve(van)
+                raise
         self._fluye(trabajo)
 
     def _linea(self, evento) -> bool:

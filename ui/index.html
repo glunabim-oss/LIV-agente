@@ -14,6 +14,8 @@
 <script defer src="/graba.js"></script>
 <script defer src="/reuniones.js"></script>
 <script defer src="/conexiones.js"></script>
+<script defer src="/formato.js"></script>
+<script defer src="/taller.js"></script>
 <script defer src="/escenas.js"></script>
 <script defer src="/puente.js"></script>
 <script defer src="/video.js"></script>
@@ -112,6 +114,11 @@
           <svg class="dib" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>Callar</button>
       </div>
       <form class="barra" id="barra">
+        <!-- Las imagenes que se le mandan: van con lo siguiente que digas. -->
+        <div class="imagenes" id="imagenes" hidden></div>
+        <button class="imagen" id="ponImagen" type="button" title="Mandarle una imagen (también vale pegarla con Ctrl+V o arrastrarla)" aria-label="Mandarle una imagen">
+          <svg class="dib" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m5 17 4.500-4 3 2.500 3.500-3.500 4 4"/></svg></button>
+        <input type="file" id="eligeImagen" accept="image/*" multiple hidden aria-label="Imágenes para LIV">
         <textarea id="dicho" rows="1" placeholder="Escribe aquí…" autocomplete="off" aria-label="Escribe a LIV"></textarea>
         <button class="envia" type="submit" aria-label="Enviar">
           <svg class="dib" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button>
@@ -655,9 +662,25 @@
       </div>
     </section>
 
-    <!-- La conversacion entera no tiene panel propio: es lo dicho (#hablado), a lo grande. -->
+    <!-- El sitio de trabajo: lo dicho (#hablado), entero y a lo grande, y a su derecha el programa con el que se esta. -->
+    <aside class="taller" id="taller" aria-label="El programa con el que trabajas">
+      <div class="programa">
+        <label for="tPrograma">Trabajo con</label>
+        <select id="tPrograma"></select>
+        <p class="como" id="tEstado" aria-live="polite"></p>
+        <button type="button" id="tConecta" hidden></button>
+        <div class="prueba" id="tFrases"></div>
+      </div>
+      <figure id="tVista" hidden><figcaption>Lo que se ve</figcaption><img id="tFoto" alt=""></figure>
+      <div class="hecho" id="tHecho" hidden><h3>Lo que he hecho aquí</h3><ul id="tActos"></ul></div>
+    </aside>
+    <ol class="empieza" id="empieza">
+      <li><b>Elige el programa</b> a la derecha: Revit, AutoCAD, SketchUp, Blender…</li>
+      <li><b>Mándame imágenes</b> si hacen falta: pégalas con Ctrl+V, arrástralas aquí o usa el botón de la imagen.</li>
+      <li><b>Dime qué hago</b>, hablando o escribiendo. Lo que vaya a cambiar te lo enseño antes, con sus botones.</li>
+    </ol>
     <div class="cabeza c-charla" id="cabezaCharla">
-      <h2>Conversación</h2>
+      <h2>Trabajar</h2>
       <button type="button" class="vuelve" data-escena="ella">Volver con LIV</button>
     </div>
   </div>
@@ -688,7 +711,7 @@
     <button type="button" data-escena="conexiones" aria-pressed="false">Conexiones</button>
     <button type="button" data-escena="archivos" aria-pressed="false">Archivos <b id="cArchivos" hidden></b></button>
     <button type="button" data-escena="pc" aria-pressed="false">Tu PC</button>
-    <button type="button" data-escena="charla" aria-pressed="false">Conversación</button>
+    <button type="button" data-escena="charla" aria-pressed="false">Trabajar</button>
   </nav>
 
   <!-- Una imagen del correo, grande. Se cierra con Esc, con su boton o tocando fuera. -->

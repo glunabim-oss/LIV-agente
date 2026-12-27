@@ -55,7 +55,7 @@ function pon(nombre, callada){                   // `callada`: el correo se va a
   else if(nombre === 'reuniones'){ if(cambia) LivReuniones.trae(); }
   else if(nombre === 'conexiones'){ if(cambia) LivConexiones.trae(); }
   // La conversacion se abre por lo ultimo que se dijo.
-  else if(nombre === 'charla'){ if(cambia){ $('hablado').scrollTop = $('hablado').scrollHeight; manos.refresca(); } }
+  else if(nombre === 'charla'){ if(cambia){ $('hablado').scrollTop = $('hablado').scrollHeight; manos.refresca(); LivTaller.trae(); } }
   else if(cambia && nombre !== 'ella') manos.refresca();
   return true;
 }
@@ -70,8 +70,15 @@ function paso(ev){
   // Una tarea apuntada o marcada mientras se mira un proyecto es de la agenda, pero lo que cambia
   // es la ficha que se ve: la ventana se queda en ella.
   if(ev && ev.tarea && escena === 'proyectos'){ trae_proyectos(); return; }
-  if(ev && ev.ok && (tema === 'ella' || tema === 'charla')){ pon(tema); return; }      // «vuelve al principio»
+  if(ev && ev.ok && (tema === 'ella' || tema === 'charla')){
+    const estaba = escena;
+    pon(tema);                                   // «vuelve al principio», «vamos a trabajar en Revit»
+    if(tema === 'charla' && estaba === 'charla') LivTaller.trae();
+    return;
+  }
   if(!TEMAS.includes(tema)) return;
+  // Trabajando en un programa, lo que hace ahi se ve sin salir: solo se va a Conexiones si se pide.
+  if(escena === 'charla' && tema === 'conexiones' && !ev.pedido){ LivTaller.trae(); return; }
   if(tema === 'agenda') al_dia(ev.dia);          // el calendario, en el dia de lo que se acaba de tocar
   const del_correo = tema === 'correo' && ev.correo && typeof ev.correo === 'object' ? ev.correo : null;
   // Si LIV toca un proyecto, se ensena ese: lo que se estuviera escribiendo en el formulario se deja.

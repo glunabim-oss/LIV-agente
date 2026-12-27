@@ -5,6 +5,7 @@
    No habla con el servidor: el puente le presta las manos. Escenas.js lo llama cuando toca.
      LivConexiones.arranca(manos)   una vez, al abrir
      LivConexiones.trae()           pedir como esta todo
+     LivConexiones.elige(id)        abrir uno: su guia para conectarlo
      LivConexiones.mira(ve)         LIV acaba de usar un programa («Monday · create_item»): se ensena ese
 
    Las llaves que se escriben aqui van a este PC y no vuelven: ni se guardan en la ventana ni el
@@ -402,5 +403,5 @@ function arranca(m){
   };
   $('xEligeCierra').onclick = () => { cierra_carpetas(); pinta_ficha(); };
 }
-return Object.freeze({arranca, trae, mira, _:{v, GUIA}});
+return Object.freeze({arranca, trae, mira, elige, _:{v, GUIA}});
 })();

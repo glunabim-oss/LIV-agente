@@ -22,7 +22,7 @@ from collections import deque
 
 from . import herramientas as caja
 from . import diario as _diario
-from . import correo, habilidades, lugar, memoria, nube, paginas, personalidad, vista, vozpro
+from . import correo, habilidades, lugar, memoria, nube, paginas, personalidad, taller, vista, vozpro
 from .errores import Fallo
 from .habla import MARCAS, sin_marcas
 
@@ -75,10 +75,18 @@ Si dudas de cuál de las dos es, es una orden: lo breve."""
 QUIEN = """
 
 CÓMO HABLAS
-Todo lo que escribes se lee en voz alta, así que escribe como se habla: frases cortas y \
-naturales, en español. Sin listas, sin asteriscos, sin títulos, sin emojis y sin leer \
-direcciones web. Las cifras, como se dicen. No termines ofreciendo más ayuda ni repitiendo \
-lo que te acaba de decir.""" + CUANTO + """
+Lo que escribes en frases se dice en voz alta, así que escribe como se habla: frases cortas y \
+naturales, en español. Las cifras, como se dicen. Sin emojis y sin leer direcciones web. No \
+termines ofreciendo más ayuda ni repitiendo lo que te acaba de decir.
+Lo que es para leer va con estructura. Si la respuesta tiene varios elementos, pasos, medidas o \
+una comparación, empieza con una frase que la resuma, que es lo único que se oye, y debajo, en \
+renglones aparte, escribe lo demás con formato: una lista con guiones, una lista numerada si el \
+orden importa, una tabla con barras (| así |) para comparar datos, «## Título» solo si hay varias \
+partes, y **negrita** en el dato que importa. Eso se lee en la pantalla y no se dice, así que ahí \
+caben los detalles. Nunca metas una enumeración larga dentro de un párrafo. Una confirmación o \
+una respuesta corta va sin formato.
+Habla de lo que ve la persona, no de tus tripas: los nombres de tus herramientas y los códigos de \
+error no se dicen.""" + CUANTO + """
 
 CÓMO ACTÚAS
 Si lo que pide se resuelve haciendo algo, hazlo con tus herramientas en vez de explicar \
@@ -256,6 +264,7 @@ class Agente:
         self.sistema = sistema
         self.ajeno = False                        # nada de fuera leido todavia en esta conversacion
         self.bandeja = correo.SIN_NADA            # de lo que hay para adjuntar, aun no se le ha contado nada
+        self.donde = ""                           # ni con que programa se esta trabajando
         propios = {h.nombre for h in self.base}
         try:
             de_fuera = tuple(h for h in (self.extra() if self.extra else ())
@@ -314,11 +323,12 @@ class Agente:
 
     # ───── Un turno ───────────────────────────────────────────────────────
 
-    def turno(self, dicho: str, emite, sigue: bool = False) -> dict:
+    def turno(self, dicho: str, emite, sigue: bool = False, imagenes=()) -> dict:
         """Lo que pide la persona, hasta la respuesta. `emite` recibe lo que va pasando.
 
         `sigue` es para lo que continua algo ya empezado (una orden que acabas de
         aprobar): ahi no se empieza conversacion nueva aunque haya pasado un rato.
+        `imagenes` son las que manda con esto (taller.py).
         """
         dicho = str(dicho or "").strip()
         if not dicho:
@@ -326,7 +336,7 @@ class Agente:
         if not self.cerrojo.acquire(blocking=False):
             raise Fallo("Todavia estoy con lo anterior.", "OCUPADA", 409)
         try:
-            return self._turno(dicho, emite, sigue)
+            return self._turno(dicho, emite, sigue, imagenes)
         finally:
             self.ultima = time.monotonic()
             self.cerrojo.release()
@@ -345,7 +355,7 @@ class Agente:
             return "pausa larga"
         return ""
 
-    def _turno(self, dicho, emite, sigue=False) -> dict:
+    def _turno(self, dicho, emite, sigue=False, imagenes=()) -> dict:
         motivo = "" if sigue else self._toca_nueva()
         if motivo:
             self.nueva()
@@ -363,9 +373,16 @@ class Agente:
         if sello != self.bandeja:
             self.bandeja = sello
             notas.append(correo.nota_bandeja() or "[La persona ya no tiene archivos puestos para adjuntar.]")
+        # Con que programa esta, si lo ha elegido, y si ha cambiado desde la ultima vez.
+        donde = taller.nota() if self.lleva_diario else ""
+        if donde != self.donde:
+            self.donde = donde
+            notas.append(donde or "[Ya no está trabajando con un programa en concreto.]")
+        if imagenes:
+            notas.append(taller.dichas(imagenes))
         paginas.conoce_texto(dicho)               # las direcciones que dice la persona se pueden leer
         texto = "\n".join([ahora_dicho()] + notas + [dicho])
-        bloque = {"type": "text", "text": texto}
+        nuevos = taller.bloques(imagenes) + [{"type": "text", "text": texto}]
         # Para poder volver atras si el turno falla.
         marca = len(self.mensajes)
         colgando = bool(self.mensajes) and self.mensajes[-1]["role"] == "user"
@@ -373,9 +390,9 @@ class Agente:
             # Quedaron resultados de herramientas sin respuesta: lo nuevo va detras
             # de ellos en el mismo mensaje, que es el orden que pide la API.
             largo = len(self.mensajes[-1]["content"])
-            self.mensajes[-1]["content"].append(bloque)
+            self.mensajes[-1]["content"].extend(nuevos)
         else:
-            self.mensajes.append({"role": "user", "content": [bloque]})
+            self.mensajes.append({"role": "user", "content": nuevos})
         hechos, usd, respuesta = [], 0.0, ""
         self.de_mas = 0.0
         try:

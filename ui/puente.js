@@ -22,7 +22,7 @@ let vozFuera=false, vozHasta=-1e9, loDicho='';
 const REBOTE=350;                 // lo que tarda en llegar al micrófono lo último que sonó
 const ellaSuena=()=>vozFuera||performance.now()-vozHasta<REBOTE;
 const recuerdaDicho=t=>{loDicho=(loDicho+t).slice(-2500)};
-let parrafo=null, callada=false;
+let parrafo=null, crudo='', callada=false;
 let pista=Promise.resolve(), sonando=null, salida=null, avisoReloj=null;
 
 // ───── Hablar con el servidor ─────────────────────
@@ -138,9 +138,9 @@ const INDICACION=/\[[A-Za-z][A-Za-z ]{0,28}[A-Za-z]\](?!\()[ \t]?/g;
 const sinMarcas=t=>String(t==null?'':t).replace(INDICACION,'').replace(/[ \t]{2,}/g,' ').trim();
 function di(texto,clase='dice'){
   document.body.classList.add('hablando');
-  const p=document.createElement('p');
+  const p=document.createElement(clase==='dice'?'div':'p');
   p.className=clase;
-  p.textContent=texto;
+  if(clase==='dice')LivFormato.pinta(p,texto);else p.textContent=texto;
   const hilo=$('hablado');
   hilo.append(p);
   while(hilo.childElementCount>80)hilo.firstElementChild.remove();
@@ -556,7 +556,8 @@ const aceptaSueltos=()=>correoPuesto()&&(LivEscenas.cual()==='correo'||esperaUnC
 function sobreLaVentana(e){
   if(!traeArchivos(e))return;
   e.preventDefault();
-  e.dataTransfer.dropEffect=aceptaSueltos()?'copy':'none';
+  // En el correo, lo que sueltas se adjunta; en cualquier otro sitio, una imagen es para que LIV la vea.
+  e.dataTransfer.dropEffect='copy';
   document.body.classList.toggle('soltar',aceptaSueltos());
 }
 function sueltaEnLaVentana(e){
@@ -564,7 +565,10 @@ function sueltaEnLaVentana(e){
   e.preventDefault();
   document.body.classList.remove('soltar');
   if(!aceptaSueltos()){
-    aviso(correoPuesto()?'Para adjuntar un archivo a un correo, suéltalo en el panel de Correo.':'Para adjuntar archivos, pon antes tu correo: botón «correo».');
+    if(LivEscenas.cual()==='correo'&&!correoPuesto()){aviso('Para adjuntar archivos, pon antes tu correo: botón «correo».');return}
+    if(LivTaller.recibe([...(e.dataTransfer.files||[])])){LivEscenas.escribir(true);return}
+    aviso('Aquí puedes soltar imágenes, para que las mire. '+(correoPuesto()?'Para adjuntar un archivo a un correo, suéltalo en el panel de Correo. ':'')
+      +'Un documento de este PC lo leo si me dices cómo se llama.');
     return;
   }
   const archivos=[];
@@ -1264,11 +1268,12 @@ function calla(){
 // ───── Lo que va pasando en un turno ─────────────────────
 function pasa(ev){
   switch(ev.t){
-    case 'oido': di(ev.d,'pides'); pon('pensando'); break;
+    case 'oido': di(ev.d,'pides'); ensenaMandadas(porEnsenar); porEnsenar=[]; pon('pensando'); break;
     case 'nada': break;                                   // no se oyó nada: se sigue escuchando
     case 'texto':
-      if(!parrafo)parrafo=di('','dice');
-      parrafo.textContent+=ev.d;recuerdaDicho(ev.d);
+      if(!parrafo){parrafo=di('','dice');crudo=''}
+      crudo+=ev.d;recuerdaDicho(ev.d);
+      LivFormato.pinta(parrafo,crudo);
       acompana(parrafo.textContent);
       // Una respuesta que no cabe entera bajo ella es para leerla: se hace a un lado y deja sitio.
       // Y si es de verdad larga, la letra baja a tamaño de lectura.
@@ -1341,6 +1346,17 @@ function permiso(ev,alDecidir){
   $('hablado').scrollTop=$('hablado').scrollHeight;
 }
 
+// Las imágenes que han salido con un mensaje, debajo de él. Hablando, se espera a saber qué se ha dicho.
+let porEnsenar=[];
+function ensenaMandadas(fotos){
+  if(!fotos.length)return;
+  const suyos=[...$('hablado').children].filter(k=>k.className==='pides'), donde=suyos[suyos.length-1];
+  if(!donde)return;
+  const tira=document.createElement('span');
+  tira.className='mandadas';
+  for(const f of fotos){const img=document.createElement('img');img.src=f.url;img.alt=f.nombre;tira.append(img)}
+  donde.append(tira);
+}
 // Un turno entero: mandar, leer lo que pasa, y esperar a que acabe de hablar.
 async function turno(ruta,cuerpo,audio=false){
   if(ocupada||cerrada)return;
@@ -1350,12 +1366,20 @@ async function turno(ruta,cuerpo,audio=false){
   despierta();
   aviso();
   pon(audio?'entendiendo':'pensando');
+  let mandadas=[];
   try{
+    if(ruta==='turno'){
+      // Lo que le mandas va con lo que dices: se espera a que suba y se ve en tu mensaje.
+      await LivTaller.listas();
+      mandadas=LivTaller.van();
+      if(audio)porEnsenar=mandadas;else ensenaMandadas(mandadas);
+    }
     await fluye(ruta,cuerpo,audio);
     await pista;
   }catch(e){fallo(e)}
   finally{
-    ocupada=false;
+    ocupada=false;porEnsenar=[];
+    if(mandadas.length||LivEscenas.cual()==='charla')LivTaller.trae();
     if(!viva)pon('reposo');
     else if(oreja)pon('escuchando');
     // Tras un turno ya se sabe con qué corre la voz y el oído: se enseña, y se avisa si va mal.
@@ -1583,7 +1607,7 @@ document.addEventListener('drop',sueltaEnLaVentana);
 $('dicho').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('barra').requestSubmit()}};
 $('barra').onsubmit=async e=>{
   e.preventDefault();
-  const q=$('dicho').value.trim();
+  const q=$('dicho').value.trim()||(LivTaller.puestas()?'Mira esto.':'');
   if(!q||cerrada)return;
   if(oreja){
     // Con la conversación fluida abierta, lo escrito entra en ella como si lo hubieras dicho.
@@ -1832,6 +1856,14 @@ const MANOS={
 async function arranca(){
   LivTablero.arranca(MANOS);
   LivEscenas.arranca(MANOS);
+  LivTaller.arranca({
+    pide:cuerpo=>dame('taller',cuerpo),
+    sube:async(imagen,nombre)=>(await pide('taller_imagen',imagen,'application/octet-stream',{'X-Nombre':encodeURIComponent(nombre)})).json(),
+    quita:n=>dame('taller_imagen',{quita:n}),
+    foto:MANOS.programaImagen,di:MANOS.di,fallo:e=>aviso(sinCodigo(e),true),
+    barra:()=>LivEscenas.escribir(true),
+    conecta:cual=>{LivEscenas.pon('conexiones');LivConexiones.elige(cual)},
+  });
   pon('reposo');
   if(!llave){aviso('Abre LIV con INICIAR_LIV.cmd y usa la ventana que aparece.',true);return}
   try{estado=await dame('estado')}
