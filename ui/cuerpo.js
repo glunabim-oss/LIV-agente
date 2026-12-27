@@ -3,7 +3,8 @@
    piensa, habla moviendo los labios con la voz y acompana lo que dice con los brazos y las manos.
 
    Aqui no se decide nada de lo que hace: como se mueve lo dice ui/gestos.js (LivGestos), cuadro a
-   cuadro. Esto carga el modelo (ui/liv.glb y sus imagenes), le pone su aspecto y lo pinta en su
+   cuadro, con las capturas de movimiento de una persona (ui/movimientos.*), que se traen aqui; si no
+   llegan, o tardan, con lo calculado. Esto carga el modelo (ui/liv.glb y sus imagenes), le pone su aspecto y lo pinta en su
    lienzo (#figura), encima del retrato. Hacia fuera no cambia nada: todos siguen hablando con
    LivCara. Cuando el cuerpo esta listo se lo dice (LivCara.cuerpo(motor)), y es ella quien le pasa
    en que esta, cuanto suena la voz y a donde atiende, y deja de pintar el retrato. Si el equipo no
@@ -17,15 +18,18 @@
 
    Lo que la persona le pide que haga (LivCara.gesto) se hace por orden y donde se vea: si se la ve
    demasiado cerca, la camara se aparta lo justo mientras dura, y vuelve. La lente y lo elegido no cambian.
+   La camara la acompana ademas con suavidad: al cambiar el peso de pierna la cabeza se va unos centimetros, y de
+   cerca se saldria del centro.
 
    El aspecto es el de la hoja de diseno: lo pintado (la chaqueta, el cuello, el pantalon, las botas, el
    pelo) va con sus colores tal cual, sin luz; la piel, los ojos y la boca, con una luz que no esta en la
    escena, la lleva cada material: claro lo que mira a quien la ve (ui/liv-aspecto.json). El pelo lleva un
    dibujo por cada vista de la hoja (de frente, de lado y de espaldas) y se mezclan segun desde donde se
    mire su cabeza: asi, vista desde cada sitio, es la hoja. El mismo aspecto, con los mismos numeros, es el
-   del visor del taller (taller/modelo/visor/aspecto.js): si se toca uno, se toca el otro. Aqui hay tres cosas
-   de mas, porque ella se mueve y alli esta quieta: no se pintan las laminas sueltas del pelo, sus claros
-   dejan ver pelo y no la ventana, y dentro de la boca hay sombra.
+   del visor del taller (taller/modelo/visor/aspecto.js): si se toca uno, se toca el otro. Aqui hay cuatro cosas
+   de mas, porque ella se mueve y alli esta quieta: las manos llevan su luz (en alto se ponian pardas), no se pintan las laminas sueltas del pelo, sus claros
+   dejan ver pelo y no la ventana, y dentro de la boca hay sombra (y los dientes de arriba bajan un poco: al
+   hablar han de verse).
 
    three.js viaja con LIV en un solo archivo (ui/three.js, que deja LivTres): la ventana no pide nada
    a internet. El modelo puede cambiar (mas o menos puntos, imagenes de otro tamano, el pelo hecho de
@@ -33,6 +37,7 @@
 const LivCuerpo = (() => {
 const lienzo = document.getElementById('figura'), selector = document.getElementById('encuadres');
 const MALLA = '/liv.glb', ASPECTO = '/liv-aspecto.json', POSTURA = '/liv-postura-hoja.json';
+const CAPTURAS = '/movimientos.json', CAPTURAS_DATOS = '/movimientos.bin';      // como se mueve una persona de verdad; si no llegan, se mueve con lo calculado
 // De cada material del modelo, su imagen. Un material que no este aqui no se pinta.
 const IMAGENES = {
   cara: '/liv-cara.jpg', piel: '/liv-piel.jpg', ojos: '/liv-ojos.jpg', dientes: '/liv-dientes.jpg', lengua: '/liv-lengua.jpg',
@@ -43,6 +48,7 @@ const VISTAS = {frente: '/liv-pelo-frente.jpg', lado: '/liv-pelo-lado.jpg', espa
 const RECORTADO = /pelo|pestanas/, TELA = /chaqueta|cuello|pantalon|botas/, PINTADO = /chaqueta|cuello|pantalon|botas|pelo/, BOCA = /dientes|lengua/;
 const ENCUADRES = ['rostro', 'medio', 'entero'], RECUERDO = 'liv-encuadre';
 const ESPERA = 25000;                   // ms: lo mas que se espera al modelo; si tarda mas, se queda el retrato
+const ESPERA_CAPTURAS = 3000;           // ms: y a las capturas, cuando el modelo ya ha llegado: sin ellas tambien se mueve, y no se la tiene esperando
 const DENSIDAD = 2, PUNTOS = 2.4e6;     // puntos del lienzo por punto de pantalla, como mucho; y puntos en total
 const LENTISIMA = 58, AGUANTE = 8;      // ms entre cuadros (menos de 17 por segundo) que ya no valen, y los segundos seguidos que se aguantan asi
 const ANGULO = 22;                      // grados que abarca la camara de arriba abajo: un objetivo largo, que no deforma
@@ -52,6 +58,9 @@ const PEDIDO_VALE = 30000, A_LA_VEZ = 3; // ms: lo que se guarda un gesto pedido
 const REPITE = 1.5;                     // segundos: el mismo gesto pedido otra vez antes de esto es el mismo encargo, dicho dos veces
 const APARTADA = .6, SE_QUEDA = .45;    // cuanto del viaje de la camara ha de llevar para empezar un gesto pedido, y los segundos que se queda al acabar
 const HACEN_FALTA = {rostro: 0, medio: 100, entero: 190};      // puntos de alto que ha de tener la lente para apartarse a ese encuadre: mas chica, ella se quedaria en nada
+/* La camara la acompana: si carga el peso en una pierna o se inclina, la cabeza se va de donde estaba. De cerca se le nota mucho
+   (se saldria de la lente), y entera, nada. Llega tarde y despacio, como quien la sigue con la mano. */
+const ACOMPANA = {rostro: .92, medio: .45, entero: .12}, TARDA_EN_SEGUIR = .42;
 const FRASE_CALLA = .4, FRASE_TARDE = 1.6;      // segundos sin que crezca una frase a medias para darla por buena, y los que hay, ya hablando, para hacer su gesto
 // Quien pide menos movimiento en su sistema: ni vaivenes ni gestos por su cuenta, y la camara no viaja: cambia.
 const CALMA = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -71,10 +80,17 @@ varying vec3 vArriba;
 attribute float hondo;     // de los dientes de delante (0) a donde ya no llega la luz (1)
 varying float vHondo;
 #endif
+#ifdef MANOS
+attribute float mano;      // lo que un punto es de las manos (1) o del cuello (0)
+varying float vMano;
+#endif
 void main(){
   vUv = uv;
 #ifdef BOCA
   vHondo = hondo;
+#endif
+#ifdef MANOS
+  vMano = mano;
 #endif
   #include <beginnormal_vertex>
   #include <morphinstance_vertex>
@@ -117,6 +133,10 @@ varying vec3 vArriba;
 #ifdef BOCA
 varying float vHondo;
 #endif
+#ifdef MANOS
+uniform vec3 luz_manos;    // la luz de las manos: s0, k y lo de mirar al suelo
+varying float vMano;
+#endif
 void main(){
   vec3 n = normalize(vNormal);
   float cara = gl_FrontFacing ? 1. : reves;
@@ -157,10 +177,14 @@ void main(){
   if(t.a < corte) discard;
 #endif
 #ifdef BOCA
-  t.rgb *= mix(vec3(.60, .63, .74), vec3(.035, .04, .075), smoothstep(0., 1., vHondo));      // dentro de la boca hay sombra, y azulada, como las suyas
+  t.rgb *= mix(vec3(.84, .86, .95), vec3(.05, .045, .085), smoothstep(0., 1., vHondo));      // dentro de la boca hay sombra, y azulada, como las suyas
 #endif
   float frente = clamp(dot(n, v), 0., 1.);
-  float l = (luz.x + (1. - luz.x)*pow(frente, luz.y))*(luz.z + (1. - luz.z)*smoothstep(-.6, .4, dot(n, vArriba)));
+  vec3 le_da = luz;
+#ifdef MANOS
+  le_da = mix(luz, luz_manos, vMano);
+#endif
+  float l = (le_da.x + (1. - le_da.x)*pow(frente, le_da.y))*(le_da.z + (1. - le_da.z)*smoothstep(-.6, .4, dot(n, vArriba)));
   l *= claridad*cara*(1. - parpado*smoothstep(.02, .42, dot(n, vArriba)));
   float destello = brillo*pow(max(dot(n, normalize(v + normalize(vec3(.32, .5, 1.)))), 0.), 220.);
 #ifdef PELO
@@ -185,6 +209,7 @@ function material(T, nombre, textura, aspecto){
       reves: {value: vistas ? 1 : nombre === 'pelo' ? .8 : .62},
     },
   });
+  if(nombre === 'piel'){ m.defines = {MANOS: 1}; m.uniforms.luz_manos = {value: new T.Vector3(...LUZ_MANOS)}; }
   if(BOCA.test(nombre)) m.defines = {BOCA: 1};
   if(vistas){
     m.defines = {PELO: 1};
@@ -200,10 +225,32 @@ function material(T, nombre, textura, aspecto){
   }
   return m;
 }
+/* Las manos llevan su luz. La de la piel esta sacada de un rostro, que mira a quien lo mira; una mano es toda bordes, y al
+   levantarla casi nada de ella mira de frente: con la misma luz se ponia parda, un tercio mas oscura que la cara. Con esta, el
+   color de la mano y el de la cara son el mismo, cuelgue o gesticule. */
+const LUZ_MANOS = [.71, 2.8, .96];
+// A cada punto de la piel se le apunta cuanto es de las manos: lo que tiran de el los huesos de la mano y de los dedos.
+function apunta_manos(T, malla){
+  const {skinIndex, skinWeight, position} = malla.geometry.attributes, mano = new Float32Array(position.count);
+  if(malla.isSkinnedMesh) for(let i = 0; i < mano.length; i++) for(let q = 0; q < 4; q++) if(/Hand/.test(malla.skeleton.bones[skinIndex.getComponent(i, q)].name)) mano[i] += skinWeight.getComponent(i, q);
+  malla.geometry.setAttribute('mano', new T.BufferAttribute(mano, 1));
+}
 /* La boca por dentro. La luz de cada punto sale de hacia donde mira, y con eso solo la lengua y los dientes saldrian
    tan claros como la piel: una mancha plana al abrir. A cada punto suyo se le apunta lo hondo que esta, detras de los
    dientes de delante: a un par de centimetros ya no llega la luz. `m` es un metro de ella. */
 const HONDO = .024;
+/* Los dientes de arriba del modelo acaban justo donde el labio: al hablar no asomaban nunca, y lo que se veia era un
+   hueco negro, con los de abajo asomados. Los de arriba (los que la mandibula no se lleva al abrirse) bajan un par de
+   milimetros y los de abajo algo mas, que en quien habla apenas se ven. */
+const ASOMA = .0028, SE_ESCONDE = .0036;
+const escala_de = (T, malla) => new T.Vector3().setFromMatrixScale(malla.matrixWorld).y || 1;      // el modelo puede venir en metros o en centimetros
+function asoma(malla, m){
+  const donde = malla.geometry.attributes.position, abre = (malla.geometry.morphAttributes.position || [])[(malla.morphTargetDictionary || {}).jawOpen];
+  if(!abre || !malla.geometry.morphTargetsRelative) return;
+  let mas = 0; for(let i = 0; i < abre.count; i++) mas = Math.max(mas, Math.abs(abre.getY(i)));
+  for(let i = 0; i < donde.count; i++) donde.setY(i, donde.getY(i) - (Math.abs(abre.getY(i)) < mas*.01 ? ASOMA : SE_ESCONDE)*m);
+  donde.needsUpdate = true;
+}
 function ahonda(T, mallas, m){
   const punto = new T.Vector3(), z = mallas.map(malla => {
     const sale = new Float32Array(malla.geometry.attributes.position.count);
@@ -258,6 +305,11 @@ async function trae(ruta, como){
   if(!r.ok) throw new Error(ruta + ': ' + r.status);
   return r[como]();
 }
+// Lo que devuelva `algo`, si llega antes de `ms`; si no, null.
+function antes_de(ms, algo){
+  let reloj_ = 0;
+  return Promise.race([algo, new Promise(si => { reloj_ = setTimeout(() => si(null), ms); })]).finally(() => clearTimeout(reloj_));
+}
 // Que la grafica acabe lo que tiene encargado, sin esperarla parados: mientras, la ventana sigue a lo suyo. Con la
 // ventana oculta no se espera: no hay a quien estorbar, y alli los relojes van a uno por segundo (no llegaria a tiempo).
 async function acaba(gl){
@@ -286,7 +338,7 @@ async function viste(vale = () => true){
 const sin_prefijo = n => String(n || '').replace(/^mixamorig:?/, '');
 
 /* ---------- lo que hay cuando esta lista ---------- */
-let T = null, pintor = null, escena = null, camara = null, animador = null, reposo = null, postura = null, punto = null;
+let T = null, pintor = null, escena = null, camara = null, animador = null, reposo = null, postura = null, capturas = null, punto = null;
 let huesos = {}, cadera = null, cadera0 = null, con_formas = [], suelo = 0;
 const texturas = new Map();             // de cada imagen que lleva el modelo, su textura
 let medidas = null;                     // el suelo, la cadera, los ojos y la coronilla: de ahi salen los encuadres
@@ -294,8 +346,10 @@ let montada = false, viva = false, rendida = false, a_mano = false, pide = 0;
 let fase = 'espera', fuerza = 0, mira = {x: 0, y: 0};
 let reloj = 0;                          // los segundos que lleva moviendose
 let frase = {texto: '', servida: true, crece: false, llego: 0, cambio: 0, empezo: -1};      // lo que va diciendo: por si su principio pide un gesto
+let dicha = '';                         // hasta donde se le ha contado ya a quien la mueve
 let elegido = 'rostro', toma = 'rostro', toma_vista = 0;
 const vista = {arriba: 0, alto: 1}, viaje = {de: null, a: null, t: 1};
+const sigue = {x: 0, y: 0, vx: 0, vy: 0}, cara = [0, 0, 0];      // lo que la camara se ha movido para acompanarla; y donde tiene la cara, desde su sitio
 let pedidos = [], prestada = '', acabo = 0;     // lo que se le ha pedido hacer y aun espera; el encuadre que se toma mientras lo hace; y cuando acabo
 let ultimo = {nombre: '', cuando: -9};
 let forma = null, forma_vista = -9;     // lo que recorta la lente (recorte), y cuando se midio
@@ -328,9 +382,16 @@ function mueve_camara(dt){
     camara.lookAt(fija.hacia[0], fija.hacia[1], fija.hacia[2]);
     return;
   }
-  const y = vista.arriba - vista.alto/2, lejos = vista.alto/2/Math.tan(ANGULO*Math.PI/360);
-  camara.position.set(medidas.x, y, medidas.z + lejos);
-  camara.lookAt(medidas.x, y, medidas.z);
+  // lo que la acompana va con lo cerca que esta: un muelle sin rebote, que no depende de los cuadros por segundo
+  const cerca = lejania(), cuanto = cerca < .5 ? ACOMPANA.rostro + (ACOMPANA.medio - ACOMPANA.rostro)*cerca*2 : ACOMPANA.medio + (ACOMPANA.entero - ACOMPANA.medio)*(cerca*2 - 1);
+  const w = 2/TARDA_EN_SEGUIR, e = Math.exp(-w*dt);
+  for(const [q, v, a] of [['x', 'vx', cara[0]*cuanto], ['y', 'vy', cara[1]*cuanto*.8]]){
+    const d = sigue[q] - a, j = sigue[v] + d*w;
+    sigue[q] = a + e*(d + j*dt); sigue[v] = e*(sigue[v] - j*w*dt);
+  }
+  const x = medidas.x + sigue.x, y = vista.arriba - vista.alto/2 + sigue.y, lejos = vista.alto/2/Math.tan(ANGULO*Math.PI/360);
+  camara.position.set(x, y, medidas.z + lejos);
+  camara.lookAt(x, y, medidas.z);
 }
 function encuadra(nombre, de_golpe){
   const a = encuadre(nombre);
@@ -369,9 +430,11 @@ function recorte(){
     return Math.max(0, Math.min(centro - Math.max(muerde(ai, y), muerde(bi, h - y)), w - Math.max(muerde(ad, y), muerde(bd, h - y)) - centro));
   };
 }
-// Cuanto se ve a cada lado de ella, en el mundo, a una altura y a una distancia: por la camara, y por lo que recorta la lente.
+/* Cuanto se ve a cada lado de ella, en el mundo, a una altura y a una distancia: por la camara, y por lo que recorta la lente. Si la
+   camara va de un encuadre a otro, lo que se vera al llegar: lo que haga con las manos es para alli, y no ha de irlas encogiendo por el camino. */
 function se_ve(y, z){
-  const t = Math.tan(ANGULO*Math.PI/360), medio = Math.max(1e-6, vista.alto/2 - (z - medidas.z)*t), baja = vista.arriba - vista.alto/2 + medio - y;
+  const {arriba, alto: abarca} = viaje.t < 1 ? viaje.a : vista;
+  const t = Math.tan(ANGULO*Math.PI/360), medio = Math.max(1e-6, abarca/2 - (z - medidas.z)*t), baja = arriba + sigue.y - abarca/2 + medio - y;
   if(baja < 0 || baja > medio*2) return 0;
   return (forma ? Math.min(ancho/2, forma(baja/(medio*2)*alto)) : ancho/2)/alto*medio*2;
 }
@@ -392,6 +455,7 @@ function mide(){
    llega a trozos no se juzga por el primero (con un "No" no se sabe si niega o si no lo sabe): se espera a la primera
    pausa, o a que deje de crecer. Y si justo entonces esta acabando otro gesto, se le da un momento. */
 function atiende_la_frase(){
+  if(frase.texto !== dicha){ dicha = frase.texto; animador.lee(dicha); }
   if(pedidos.length || animador.pedido()) frase.servida = true;       // hace lo que se le ha pedido: lo que diga mientras tanto no le pide otra cosa
   if(frase.servida || fase !== 'habla') return;
   if(frase.empezo < 0) frase.empezo = reloj;
@@ -442,11 +506,14 @@ function avanza(dt){
   atiende_lo_pedido();
   atiende_la_frase();
   if(reloj - forma_vista > .1){ forma_vista = reloj; forma = recorte(); }
-  const pose = animador.paso(dt, {fase, voz: fuerza, mira, encuadre: lejania(), ancho: se_ve});
+  entrada.fase = fase; entrada.voz = fuerza; entrada.encuadre = lejania(); entrada.pedido = pedidos.length > 0; entrada.centro = medidas.x + sigue.x;
+  const pose = animador.paso(dt, entrada);
   pon_postura(pose);
   for(const m of con_formas) for(let i = 0; i < m.nombres.length; i++) m.pesos[i] = pose.formas[m.nombres[i]] || 0;
+  for(let i = 0; i < 3; i++) cara[i] = pose.cara[i];
   mueve_camara(dt);
 }
+const entrada = {fase: 'espera', voz: 0, mira, encuadre: 0, ancho: se_ve, pedido: false, centro: 0};
 const pinta = () => pintor.render(escena, camara);
 
 /* Un cuadro. Como el retrato: en espera, a 30 por segundo; al atender, a 60; y si el equipo no da, a 30
@@ -501,18 +568,21 @@ const motor = Object.freeze({
   },
   // Lo que la persona pide que haga: true si lo va a hacer. Con "menos movimiento", los que son puro movimiento no.
   gesto(nombre){
-    if(!viva || !animador.puede(nombre)) return false;
+    if(!motor.puede(nombre)) return false;
     if(nombre === ultimo.nombre && reloj - ultimo.cuando < REPITE) return true;
-    if(pedidos.length >= A_LA_VEZ) return false;
     ultimo = {nombre, cuando: reloj};
     pedidos.push({nombre, llego: performance.now()});
     return true;
   },
+  // Si ese gesto, pedido ahora, lo haria: el mismo si o no que daria pedirselo, sin pedirselo.
+  puede: nombre => viva && animador.puede(nombre) && (nombre === ultimo.nombre && reloj - ultimo.cuando < REPITE || pedidos.length < A_LA_VEZ),
+  // Si, con la lente tan grande como esta ahora, ese gesto se veria: los de brazos necesitan que quepa de medio cuerpo.
+  cabe: nombre => LivGestos.se_ve(nombre) === 'rostro' || !LivGestos.GESTOS.includes(nombre) || (lienzo.clientHeight || alto) >= HACEN_FALTA.medio,
   encuadre: nombre => nombre === undefined ? elegido : elige(nombre),
   cabeza: () => animador.cabeza(),
   boca: () => animador.boca(),
   rostro(){                             // donde tiene la cara en la ventana: desde ahi se mide a donde atiende
-    const r = lienzo.getBoundingClientRect(), p = punto.set(medidas.x, medidas.ojos, medidas.z).project(camara);
+    const r = lienzo.getBoundingClientRect(), p = punto.set(medidas.x + cara[0], medidas.ojos + cara[1], medidas.z + cara[2]).project(camara);
     return {x: r.left + (p.x + 1)/2*r.width, y: r.top + (1 - p.y)/2*r.height};
   },
 });
@@ -600,8 +670,10 @@ async function arranca(){
     // Un clic en ella la calla, como en el retrato: se le pasa al lienzo de debajo, que es quien lo atiende.
     lienzo.addEventListener('click', () => { const retrato = document.getElementById('nucleo'); if(retrato) retrato.click(); });
 
-    const [aspecto, dicha, crudo] = await Promise.all([trae(ASPECTO, 'json'), trae(POSTURA, 'json').catch(() => null), trae(MALLA, 'arrayBuffer')]);
-    postura = dicha;
+    const llegan = Promise.all([trae(CAPTURAS, 'json'), trae(CAPTURAS_DATOS, 'arrayBuffer')]).then(([clips, datos]) => LivGestos.movimientos(clips, datos)).catch(() => null);      // no estan, o vienen cortadas, o son de otra version: lo calculado
+    const [aspecto, suya, crudo] = await Promise.all([trae(ASPECTO, 'json'), trae(POSTURA, 'json').catch(() => null), trae(MALLA, 'arrayBuffer')]);
+    postura = suya;
+    capturas = await antes_de(ESPERA_CAPTURAS, llegan);
     const gltf = await new Promise((si, no) => new LivTres.GLTFLoader().parse(crudo, '', si, no));
     escena = new T.Scene(); escena.add(gltf.scene);
     const mallas = [];
@@ -648,7 +720,9 @@ async function arranca(){
     if(!animador) throw new Error('no se como mover este esqueleto');
     const ojos = (ojo.y + otro.y)/2;
     medidas = {suelo, tope: caja.max.y, cadera: pc.y, manos: pc.y, ojos, x: (ojo.x + otro.x)/2, z: (ojo.z + otro.z)/2, m: (ojos - caja.min.y)/1.414};
+    for(const malla of mallas) if(malla.material.name === 'dientes') asoma(malla, medidas.m/escala_de(T, malla));
     ahonda(T, mallas.filter(malla => malla.visible && BOCA.test(malla.material.name)), medidas.m);
+    for(const malla of mallas) if(malla.material.name === 'piel') apunta_manos(T, malla);
     camara = new T.PerspectiveCamera(ANGULO, 1, .05*medidas.m, 60*medidas.m);
     punto = new T.Vector3();
     // El pelo por vistas se pinta segun desde donde se mire la cabeza: se mira justo antes de pintarlo.
@@ -700,7 +774,7 @@ function donde_cuelgan(){
   return Math.min(...Object.keys(huesos).filter(n => /Hand/.test(n)).map(n => huesos[n].getWorldPosition(donde).y));
 }
 function crea_animador(azar){
-  animador = LivGestos.crea(reposo, {azar, calma: CALMA, postura, suelo});
+  animador = LivGestos.crea(reposo, {azar, calma: CALMA, postura, suelo, movimientos: capturas});
 }
 arranca();
 

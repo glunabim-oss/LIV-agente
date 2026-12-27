@@ -342,6 +342,41 @@ test('En una ventana donde solo cabe su rostro no se dice que se la ve entera',a
   assert.equal(v.lineas()[2][0],'hace');
 });
 
+test('Lo que diga la hoja de estilos manda: si no cabe, ni gesto ni encuadre se quedan apuntados; y si cabe, no se dice que no',async()=>{
+  const con=async(toma,paso,{escena='ella',cabe=()=>true,puede=null}={})=>{
+    const v=await abre({turno:()=>[{...MUEVE,...paso},FIN]}), pedido=conFigura(v);
+    v.caja.LivCara.cabe=n=>{pedido.push('cabe '+n);return cabe(n)};
+    if(puede)v.caja.LivCara.puede=puede;
+    v.caja.document.body.dataset={encuadre:'medio'};
+    v.caja.document.querySelector=q=>q==='.lente'?{}:null;
+    v.caja.getComputedStyle=()=>({getPropertyValue:n=>n==='--toma'?' '+toma:''});
+    v.ids.encuadres.offsetHeight=0;            // escondido el selector (un formulario abierto, por ejemplo): eso no quiere decir que no quepa
+    v.caja.escena=escena;
+    await v.escribe('muévete');
+    return {pedido:pedido.filter(x=>!x.startsWith('dice')),linea:v.lineas()[1],escena:v.escena('pon')};
+  };
+  let r=await con('entero');
+  assert.deepEqual(r.pedido,['encuadre entero','gesto gira']);
+  assert.equal(r.linea[0],'hace','cabe, y se dijo que no');
+  r=await con('rostro');
+  assert.deepEqual(r.pedido,['encuadre entero','encuadre medio'],'vuelve a lo que tenía, y no hace el gesto donde no se ve');
+  assert.match(r.linea[1],/ventana tan pequeña/);
+  // Un gesto suelto, junto a un panel donde se la ve tan chica que no se vería: vuelve con ella. Y si ya está con ella, se dice.
+  const chica=()=>false, solo={encuadre:undefined,gesto:'saluda'};
+  r=await con('rostro',solo,{escena:'agenda',cabe:chica});
+  assert.deepEqual(r.escena,['ella']);
+  assert.ok(r.pedido.includes('gesto saluda')&&r.linea[0]==='hace');
+  r=await con('rostro',solo,{cabe:chica});
+  assert.deepEqual([r.linea[0],r.escena,r.pedido.includes('gesto saluda')],['hace falla',[],false]);
+  r=await con('rostro',solo,{escena:'agenda'});
+  assert.deepEqual([r.linea[0],r.escena],['hace',[]],'se ve: el panel se queda');
+  // Y si se sabe que no lo va a hacer (sin efectos de animación, o con la cola llena), el panel que se está mirando no se quita para decir que no.
+  r=await con('rostro',solo,{escena:'agenda',cabe:chica,puede:()=>false});
+  assert.deepEqual([r.linea[0],r.escena,r.pedido.includes('gesto saluda')],['hace falla',[],false]);
+  r=await con('rostro',solo,{escena:'agenda',cabe:chica,puede:()=>true});
+  assert.deepEqual([r.linea[0],r.escena],['hace',['ella']]);
+});
+
 test('Una acción que falla se ve como fallo, con su motivo',async()=>{
   const v=await abre({turno:()=>[{t:'accion',ve:'abrir · revit',ok:false,dice:'No encuentro eso.',sale:false},FIN]});
   await v.escribe('abre revit');

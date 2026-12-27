@@ -338,7 +338,8 @@ test('La boca abre con la voz y cierra del todo al callar, suene fuerte o floja 
     assert.ok(Math.max(...hablando.map(s=>s.boca))>.85,`${caso}: llega a abrirse del todo`);
     assert.ok(parte(hablando,s=>s.boca>.5)>.2,`${caso}: pasa un buen rato abierta: ${parte(hablando,s=>s.boca>.5).toFixed(2)}`);
     // Lo que se ve: la mandíbula baja y los labios toman su forma; y lo que devuelve cada cuadro es lo que dice boca().
-    assert.ok(Math.max(...hablando.map(s=>s.labios.jawOpen))>.2,`${caso}: la mandíbula baja`);
+    // (la mandíbula baja con cada vocal, poco: lo que se abre de verdad, en milímetros, se mide en cuerpo.test.js, con la malla)
+    assert.ok(Math.max(...hablando.map(s=>s.labios.jawOpen))>.05,`${caso}: la mandíbula baja`);
     assert.ok(Math.max(...hablando.map(s=>s.abre))>.6,`${caso}: los labios toman la forma de lo que dice`);
     assert.ok(serie.every(s=>s.sale===s.boca));
     // En los silencios, cerrada: ni la boca ni ninguna forma de los labios.
@@ -862,7 +863,8 @@ test('Los gestos que se le pueden pedir son los que son, y de cada uno se sabe d
     const graba=con=>{
       const a=G.crea(reposo,{azar:azar(31)}), voz=charla(6);
       let nota=[];
-      const s=corre(a,10,t=>({fase,voz:fase==='habla'?voz(t):0,encuadre:1}),s=>nota.push(copia(s.giros)),{actos:con?[[3,pedido(g)]]:[]});
+      // (acabado, sigue un momento pendiente de quien se lo pidió, y luego vuelve a lo suyo: se le da tiempo)
+      const s=corre(a,16,t=>({fase,voz:fase==='habla'?voz(t):0,encuadre:1}),s=>nota.push(copia(s.giros)),{actos:con?[[3,pedido(g)]]:[]});
       return {fin:copia(s),nota,haciendo:a.haciendo()};
     };
     const con=graba(true), sin=graba(false), difiere=(a,b)=>Math.max(...Object.keys(a).map(n=>E.entre(a[n],b[n])));
@@ -910,7 +912,7 @@ function pisadas(serie){
 
 test('Da una vuelta entera sobre sí misma y queda de frente: la cabeza sale la última y llega la primera',()=>{
   for(const fase of ['espera','piensa','habla']){
-    const v=recorre('gira',{fase}), de=(que,grados)=>v.find(s=>s[que]>=grados).t, fin=v.at(-1), sin=recorre('',{fase,dura:G._.GESTOS.gira.dura}).at(-1);
+    const dura=G._.GESTOS.gira.dura+6, v=recorre('gira',{fase,dura}), de=(que,grados)=>v.find(s=>s[que]>=grados).t, fin=v.at(-1), sin=recorre('',{fase,dura}).at(-1);      // (con tiempo para volver a lo suyo)
     for(const que of ['cadera','pecho','cabeza'])assert.ok(Math.abs(fin[que]-360-sin[que])<.01,`${fase}: ${que}, una vuelta entera (${fin[que].toFixed(1)} grados)`);
     assert.ok(Math.abs(fin.cadera-360)<.5&&Math.abs(fin.pies.I-360)<.5&&Math.abs(fin.pies.D-360)<.5,`${fase}: y queda de frente`);
     // la cadera va siempre hacia el mismo lado, y no se para a medias
@@ -933,7 +935,7 @@ test('Da una vuelta entera sobre sí misma y queda de frente: la cabeza sale la 
 
 test('Al dar la vuelta da pasos: el pie que apoya no resbala, el otro va por el aire, y ninguno se hunde ni pisa al otro',()=>{
   const p=pisadas(recorre('gira'));
-  assert.deepEqual(p.pasos,{I:4,D:4});
+  assert.deepEqual(p.pasos,{I:5,D:5});
   assert.equal(p.sin_apoyo,0,'siempre hay un pie quieto en el suelo');
   assert.ok(p.anda>1,'y los pies se mueven de verdad');
   assert.ok(p.resbala<p.anda*.05,`pegados al suelo resbalan ${(p.resbala*100).toFixed(1)} cm, de los ${(p.anda*100).toFixed(0)} que andan`);

@@ -70,6 +70,11 @@ ARCHIVOS = {
     "/liv-pantalon.jpg": ("liv-pantalon.jpg", "image/jpeg"), "/liv-botas.jpg": ("liv-botas.jpg", "image/jpeg"),
     "/liv-aspecto.json": ("liv-aspecto.json", "application/json"),
     "/liv-postura-hoja.json": ("liv-postura-hoja.json", "application/json"),
+    # Como se mueve: capturas de personas de verdad, llevadas a su esqueleto (que clips hay, y sus datos).
+    # De donde salen y su licencia, en ui/movimientos.LICENCIA.txt. Las lee ui/gestos.js. No son del modelo
+    # (de lo que empieza por «liv-» se ocupa taller/trae_modelo.py): valen para cualquiera con estos huesos.
+    "/movimientos.json": ("movimientos.json", "application/json"),
+    "/movimientos.bin": ("movimientos.bin", "application/octet-stream"),
 }
 # La ventana solo habla con este servidor y, en la conversacion fluida, con ElevenLabs.
 NORMA = ("default-src 'self'; frame-ancestors 'none'; base-uri 'none'; "
@@ -326,7 +331,7 @@ class Puerta(BaseHTTPRequestHandler):
             self._responde(b"No existe.", "text/plain; charset=utf-8", 404)
             return
         nombre, tipo = hallado
-        texto = not tipo.startswith(("image/", "font/", "model/")) or tipo == "image/svg+xml"
+        texto = tipo.startswith(("text/", "application/json", "image/svg+xml"))
         self._responde((WEB / nombre).read_bytes(), tipo + ("; charset=utf-8" if texto else ""))
 
     def do_POST(self):

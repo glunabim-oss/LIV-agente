@@ -552,6 +552,10 @@ return Object.freeze({
   boca(){ return cuerpo ? cuerpo.boca() : boca; },      // cuanto abre ahora, de 0 a 1
   dice(texto){ if(cuerpo && typeof cuerpo.dice === 'function') cuerpo.dice(texto); },
   gesto(nombre){ return !!cuerpo && typeof cuerpo.gesto === 'function' && cuerpo.gesto(nombre) === true; },
+  // Si se le pidiera ese gesto ahora, si lo haria. No se lo pide.
+  puede(nombre){ return !!cuerpo && typeof cuerpo.gesto === 'function' && (typeof cuerpo.puede !== 'function' || cuerpo.puede(nombre) === true); },
+  // Si, tal y como se la ve ahora, ese gesto se veria: junto a un panel puede ser tan chica que no. Sin figura no hay nada que decir.
+  cabe(nombre){ return !cuerpo || typeof cuerpo.cabe !== 'function' || cuerpo.cabe(nombre) !== false; },
   encuadre(nombre){ return cuerpo && typeof cuerpo.encuadre === 'function' ? cuerpo.encuadre(nombre) : false; },
   // Su figura de cuerpo entero ocupa el sitio del retrato (o, con null, lo deja). Dice si se la ha aceptado.
   cuerpo(motor){

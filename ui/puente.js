@@ -80,8 +80,9 @@ const oyeNivel=v=>{LivCara.voz(v);LivTablero.micro(v)};
 const acompana=texto=>{if(typeof LivCara.dice==='function')LivCara.dice(String(texto||'').slice(0,120))};
 // Lo que le has pedido que haga con su cuerpo («date la vuelta», «ponte de cuerpo entero»): primero cuánto se ve de ella
 // y luego el gesto, que así se hace donde se va a ver. Junto a un panel está siempre en pequeño y de cara: para verla de
-// medio cuerpo o entera hay que volver con ella; por un gesto solo, el panel se queda. Si no se ha podido ver, no se ha
-// hecho: devuelve el paso ya como fallado, y así se lee en la pantalla y así se le cuenta a quien habla.
+// medio cuerpo o entera hay que volver con ella; por un gesto solo, el panel se queda, salvo que a su lado sea tan chica que
+// el gesto no se vería. Si no se ha podido ver, no se ha hecho: devuelve el paso ya como fallado, y así se lee en la
+// pantalla y así se le cuenta a quien habla.
 const SIN_FIGURA='ahora mismo solo se ve mi retrato, y el retrato no hace eso';
 const EN_CALMA='con los efectos de animación de Windows quitados, eso no lo hago';
 const NO_CABE='en una ventana tan pequeña solo se me ve el rostro: agrándala';
@@ -89,15 +90,31 @@ function noPuede(){                 // por qué ha dicho que no: su figura, si e
   if(!(document.body.dataset||{}).encuadre)return SIN_FIGURA;
   return typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches?EN_CALMA:'aún estoy con lo que me has pedido antes';
 }
+// Lo que la hoja de estilos deja ver de ella ahora mismo: en una ventana pequeña dice «rostro», se elija lo que se elija.
+function loQueCabe(){
+  const lente=typeof document.querySelector==='function'&&document.querySelector('.lente');
+  const dice=lente&&typeof getComputedStyle==='function'?String(getComputedStyle(lente).getPropertyValue('--toma')||'').trim():'';
+  return dice||($('encuadres').offsetHeight===0?'rostro':'');
+}
 function muevete(ev){
   if(!ev.ok||!(ev.gesto||ev.encuadre))return ev;
   const hace=(cual,nombre)=>!nombre||(typeof LivCara[cual]==='function'&&!!LivCara[cual](nombre));
   const no=dice=>({...ev,ok:false,dice});
+  const antes=(document.body.dataset||{}).encuadre, con_ella=LivEscenas.cual()==='ella';
   if(!hace('encuadre',ev.encuadre))return no(SIN_FIGURA);
-  const lejos=!!ev.encuadre&&ev.encuadre!=='rostro';
-  if(lejos&&LivEscenas.cual()!=='ella')LivEscenas.pon('ella');
-  if(!hace('gesto',ev.gesto))return no(noPuede());
-  return lejos&&$('encuadres').offsetHeight===0?no(NO_CABE):ev;      // sin sitio, la hoja de estilos esconde el selector y deja el rostro
+  if(ev.encuadre&&ev.encuadre!=='rostro'){
+    if(!con_ella)LivEscenas.pon('ella');
+    const cabe=loQueCabe();
+    if(cabe&&cabe!==ev.encuadre){                                    // no cabe: ni se hace, ni se queda apuntado para otro día
+      if(antes)LivCara.encuadre(antes);
+      return no(NO_CABE);
+    }
+  } else if(ev.gesto&&typeof LivCara.cabe==='function'&&!LivCara.cabe(ev.gesto)){
+    if(con_ella)return no(NO_CABE);
+    if(typeof LivCara.puede==='function'&&!LivCara.puede(ev.gesto))return no(noPuede());      // el panel que se está mirando no se quita para decir luego que no
+    LivEscenas.pon('ella');
+  }
+  return hace('gesto',ev.gesto)?ev:no(noPuede());
 }
 function pon(nombre){
   etapa=nombre;

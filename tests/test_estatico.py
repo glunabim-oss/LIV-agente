@@ -150,6 +150,16 @@ class PaginaTests(unittest.TestCase):
         self.assertIn("SIL OPEN FONT LICENSE Version 1.1", licencia)
         self.assertIn("Selawik", licencia)
 
+    def test_the_captured_movements_travel_with_their_licence(self):
+        # Las capturas de movimiento son de otros: viajan con quien las hizo y con el texto entero de su licencia.
+        licencia = " ".join((UI / "movimientos.LICENCIA.txt").read_text(encoding="utf-8").split())
+        for trozo in ("Rocketbox", "MIT License", "Copyright (c) 2020 Microsoft", "Permission is hereby granted, free of charge",
+                      "The above copyright notice and this permission notice shall be included", 'THE SOFTWARE IS PROVIDED "AS IS"',
+                      "DEALINGS IN THE SOFTWARE."):
+            self.assertIn(trozo, licencia)
+        for contado in ("LEEME.txt", "README.md"):
+            self.assertIn("movimientos.LICENCIA.txt", (RAIZ / contado).read_text(encoding="utf-8"), contado)
+
     def test_the_window_wears_the_brand(self):
         # La cabecera lleva el logo de GELA Engineering Lab, con su nombre para quien no ve la imagen.
         pagina = (UI / "index.html").read_text(encoding="utf-8")

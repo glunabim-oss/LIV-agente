@@ -24,7 +24,7 @@ const espera=ms=>new Promise(si=>setTimeout(si,ms));
 // hoja de estilos. `sitio`: dónde cae el lienzo en una ventana de 1280 de ancho. `lente`: quien lo recorta, {w, h, radios}: lo
 // redondas que son sus esquinas, tal y como las calcula la ventana. `con_cara`: con ui/cara.js de verdad, y no una fingida.
 // `calma`: quien la usa pide menos movimiento.
-async function monta({aspecto=ASPECTO,falta=[],sin_webgl2=false,oculta=false,toma='rostro',sitio={left:0,top:0,width:400,height:500},lente=null,con_cara=false,calma=false}={}){
+async function monta({aspecto=ASPECTO,falta=[],sin_webgl2=false,oculta=false,toma='rostro',sitio={left:0,top:0,width:400,height:500},lente=null,con_cara=false,calma=false,falta_algo=[],cuelga=[],plazo=0}={}){
   const ve={pedidas:[],subidas:[],cerradas:0,abiertas:0,cuadros:[],cara:[],relojes:0,escena:null,camara:null,guardado:{},toma};
   const oyentes={}, soltadas=new WeakSet();
   let contexto_perdido=false;
@@ -43,7 +43,7 @@ async function monta({aspecto=ASPECTO,falta=[],sin_webgl2=false,oculta=false,tom
   const papel=()=>({width:720,height:880,addEventListener(){},getBoundingClientRect:()=>sitio,getContext:t=>t==='2d'?nada():null});       // los lienzos del retrato
   const caja={console,Math,TextDecoder,URL,AbortController,performance,clearTimeout,devicePixelRatio:1,innerWidth:1280,
     getComputedStyle:quien=>({...(quien&&quien.estilo),getPropertyValue:n=>n==='--toma'?ve.toma:''}),
-    setTimeout:(fn,ms)=>{ve.relojes++;const r=setTimeout(fn,ms);if(ms>1000)r.unref();return r},
+    setTimeout:(fn,ms)=>{ve.relojes++;const r=setTimeout(fn,plazo&&ms>1000&&ms<10000?plazo:ms);if(ms>1000)r.unref();return r},
     document:{hidden:oculta,body:{dataset},documentElement:{},createElement:papel,getElementById:id=>id==='figura'?lienzo:id==='nucleo'&&con_cara?papel():null},
     matchMedia:()=>({matches:calma}),addEventListener(){},innerHeight:800,Image:class{},
     requestAnimationFrame:()=>1,cancelAnimationFrame(){},
@@ -51,7 +51,8 @@ async function monta({aspecto=ASPECTO,falta=[],sin_webgl2=false,oculta=false,tom
     LivCara:{cuerpo(motor){ve.cara.push(motor?'ocupa':'deja');return true}},
     fetch:async ruta=>{
       ve.pedidas.push(ruta);
-      if(falta.includes(ruta))return {ok:false,status:404};
+      if(falta.includes(ruta)||falta_algo.includes(ruta))return {ok:false,status:404};
+      if(cuelga.includes(ruta))return new Promise(()=>{});
       const d=ruta==='/liv-aspecto.json'?Buffer.from(JSON.stringify(aspecto)):lee(ruta.slice(1));
       return {ok:true,json:async()=>JSON.parse(d.toString('utf8')),blob:async()=>({ruta}),
               // nacido en la VM: three mira si es un ArrayBuffer, y uno de fuera no lo es del suyo
@@ -224,6 +225,51 @@ test('dentro de la boca hay sombra: los dientes de delante, a la luz, y cuanto m
   assert.ok(Math.min(...de(lengua))>.1,'y ni la punta llega a la luz de los dientes');
 });
 
+// Lo que abre la boca, medido en la malla de su cara con las formas del cuadro puestas: el hueco entre los labios por el centro, lo ancho
+// que queda de comisura a comisura, y a qué altura cae el labio de arriba, en milímetros.
+function mide_la_boca(T,mallas){
+  const [cara]=mallas.cara, p=cara.geometry.attributes.position, v=new T.Vector3(), centro=[], todos=[];
+  const jaw=cara.geometry.morphAttributes.position[cara.morphTargetDictionary.jawOpen], estira=cara.geometry.morphAttributes.position[cara.morphTargetDictionary.mouthStretchLeft];
+  for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i);if(y>1.43&&y<1.5&&z>.09){if(Math.abs(x)<.006)centro.push(i);if(Math.abs(x)<.05)todos.push(i)}}
+  // las comisuras: donde más tira de la cara la boca al estirarse hacia un lado
+  let I=-1,D=-1,mas=0;for(const i of todos){const e=Math.hypot(estira.getX(i),estira.getY(i),estira.getZ(i));if(e>mas){mas=e;I=i}}
+  let cerca=Infinity;for(const i of todos){const d=Math.hypot(p.getX(i)+p.getX(I),p.getY(i)-p.getY(I),p.getZ(i)-p.getZ(I));if(d<cerca){cerca=d;D=i}}
+  const pon=(i,pesos)=>{v.fromBufferAttribute(p,i);pesos.forEach((w,k)=>{if(w){const m=cara.geometry.morphAttributes.position[k];v.x+=m.getX(i)*w;v.y+=m.getY(i)*w;v.z+=m.getZ(i)*w}});return v};
+  // el borde de cada labio: con la mandíbula abajo del todo, los puntos que quedan a un lado y a otro del hueco
+  const abierta=cara.morphTargetInfluences.map((_,k)=>k===cara.morphTargetDictionary.jawOpen?1:0);
+  const ys=centro.map(i=>{pon(i,abierta);return [v.y,v.z,i]}).filter(q=>q[1]>.1).sort((a,b)=>a[0]-b[0]);
+  let corte=1;for(let i=1;i<ys.length;i++)if(ys[i][0]-ys[i-1][0]>ys[corte][0]-ys[corte-1][0])corte=i;
+  const alto=ys.filter((q,k)=>k>=corte&&q[0]<ys[corte][0]+.002).map(q=>q[2]), bajo=ys.filter((q,k)=>k<corte&&q[0]>ys[corte-1][0]-.002).map(q=>q[2]);
+  return ()=>{
+    const w=cara.morphTargetInfluences, arriba=Math.min(...alto.map(i=>pon(i,w).y)), abajo=Math.max(...bajo.map(i=>pon(i,w).y));
+    return {hueco:(arriba-abajo)*1000,arriba,ancho:Math.abs(pon(I,w).x-pon(D,w).x)*1000};
+  };
+}
+test('Al hablar la boca se abre lo que se abre al hablar: con tope, redondeándose y estirándose, con los dientes de arriba a la vista, y cierra al callar',async()=>{
+  const medidas=JSON.parse(fs.readFileSync(path.join(__dirname,'datos/voz-medidas.json'),'utf8')).archivo;
+  for(const gana of [1,2.4]){
+    const {cuerpo,T,mallas}=await monta({toma:'rostro'}), _=cuerpo._, boca=mide_la_boca(T,mallas);
+    _.a_mano();_.semilla(7);
+    for(let i=0;i<30;i++)_.cuadro(1/30);
+    const cerrada=boca(), dura=Math.min(medidas.serie.length*medidas.cada,9), abre=[];
+    _.motor.estado('habla');
+    for(let t=0;t<dura;t+=1/30){_.motor.voz(Math.min(1,(medidas.serie[Math.floor(t/medidas.cada)]||0)*gana));_.cuadro(1/30);abre.push(boca())}
+    const de=abre.map(b=>b.hueco).sort((a,b)=>a-b), p=k=>de[Math.floor(de.length*k)], anchos=abre.map(b=>b.ancho);
+    assert.ok(cerrada.hueco<.2,`callada, cerrada (${cerrada.hueco.toFixed(1)} mm)`);
+    assert.ok(p(.999)<10,`con la voz por ${gana}: se abre ${p(.999).toFixed(1)} mm`);
+    assert.ok(p(.9)>2.5,`con la voz por ${gana}: y se ve que habla (${p(.9).toFixed(1)} mm)`);
+    assert.ok(Math.max(...anchos)-Math.min(...anchos)>4,`los labios se estiran y se redondean: de ${Math.min(...anchos).toFixed(1)} a ${Math.max(...anchos).toFixed(1)} mm de ancho`);
+    // Los dientes de arriba, los que no baja la mandíbula: su borde asoma por debajo del labio en lo que más se abre.
+    const [d]=mallas.dientes, q=d.geometry.attributes.position, baja=d.geometry.morphAttributes.position[d.morphTargetDictionary.jawOpen];
+    let borde=Infinity;for(let i=0;i<q.count;i++)if(Math.abs(q.getX(i))<.012&&q.getZ(i)>.095&&Math.abs(baja.getY(i))<1e-4)borde=Math.min(borde,q.getY(i));
+    const asoma=abre.filter(b=>b.hueco-cerrada.hueco>3).map(b=>(b.arriba-borde)*1000);
+    assert.ok(asoma.length&&asoma.reduce((a,b)=>a+b,0)/asoma.length>2,`se le ven los dientes de arriba (${(asoma.reduce((a,b)=>a+b,0)/asoma.length).toFixed(1)} mm)`);
+    // Una pausa, sin dejar de estar hablando: la cierra.
+    _.motor.voz(0);for(let i=0;i<12;i++)_.cuadro(1/30);
+    assert.ok(boca().hueco-cerrada.hueco<1,`en una pausa cierra (${(boca().hueco-cerrada.hueco).toFixed(1)} mm)`);
+  }
+});
+
 test('de medio cuerpo se le ven las manos enteras cuando le cuelgan: el borde no las corta por la muñeca',async()=>{
   for(const sitio of [undefined,{left:60,top:0,width:440,height:552}]){
     const {ve,T,cuerpo}=await monta({toma:'medio',...(sitio?{sitio}:{})});
@@ -364,7 +410,18 @@ test('con la ventana oculta no se espera a la gráfica: allí los relojes van a 
   const con=await monta({oculta:true}), sin=await monta();
   assert.equal(con.cuerpo.lista(),true);
   assert.ok(sin.ve.relojes>=sin.ve.subidas.length,'a la vista, sí: una espera por imagen al menos');
-  assert.equal(con.ve.relojes,1,'oculta, solo el reloj de lo más que se espera al modelo');
+  assert.equal(con.ve.relojes,2,'oculta, solo los de lo más que se espera al modelo y a las capturas');
+});
+
+test('Si las capturas no llegan, o no contestan nunca, sale igual y se mueve con lo calculado',async()=>{
+  for(const [caso,opciones] of [['no están',{falta_algo:['/movimientos.json']}],['no contestan',{cuelga:['/movimientos.bin']}]]){
+    const t=Date.now(), {cuerpo}=await monta({...opciones,plazo:300}), _=cuerpo._;
+    assert.equal(cuerpo.lista(),true,caso);
+    assert.ok(Date.now()-t<4000,`${caso}: tarda ${Date.now()-t} ms`);
+    assert.equal(_.animador().clip(),null,caso);
+    _.a_mano();
+    assert.deepEqual(pasa(cuerpo,5,{actos:[[.2,pide('saluda')]]}),['saluda'],caso);
+  }
 });
 
 test('los huesos que el taller exige al traer un modelo son los que hacen falta para moverla',async()=>{
@@ -445,7 +502,7 @@ test('LivCara.gesto y LivCara.encuadre: lo que se le pide llega a su figura, y d
   for(const no of ['vuela','',undefined,null,7,'constructor','Saluda'])assert.equal(cara.gesto(no),false,String(no));
   assert.equal(cara.gesto('saluda'),true);
   assert.deepEqual(pasa(cuerpo,5),['saluda'],'y lo hace');
-  for(const g of gestos.GESTOS){assert.equal(cara.gesto(g),true,g);assert.deepEqual(pasa(cuerpo,9),[g])}
+  for(const g of gestos.GESTOS){assert.equal(cara.gesto(g),true,g);assert.deepEqual(pasa(cuerpo,11),[g])}      // (bailar, como lo hizo la persona de la captura, dura más de ocho segundos)
   // El encuadre, como con los botones: se queda elegido y se recuerda.
   for(const nombre of ['entero','rostro','medio']){
     assert.equal(cara.encuadre(nombre),nombre);
@@ -538,28 +595,28 @@ test('Lo que elige la persona mientras tanto manda, y una lente que cambia de si
   pasa(cuerpo,2,{actos:[[0,pide('baila')]]});
   assert.equal(_.medidas().toma,'entero');
   ve.toma='rostro';
-  pasa(cuerpo,6);
+  pasa(cuerpo,11);
   assert.equal(_.medidas().toma,'rostro');
 });
 
 test('Lo que se le pide lo hace de uno en uno y por orden, una vez, y mientras no hace otro por lo que dice',async()=>{
   const {cuerpo}=await monta({toma:'entero',lente:{w:224,h:400,radios:['112px']}}), _=cuerpo._;
   _.a_mano();
-  const hizo=pasa(cuerpo,14,{actos:[
+  const hizo=pasa(cuerpo,22,{actos:[
     [0,m=>{m.estado('habla');m.voz(.4)}],[.1,m=>m.dice('Lo siento.')],
     [.8,pide('saluda')],[.9,pide('saluda')],                                     // dos veces seguidas es una
-    [1,pide('reverencia')],[1.1,pide('aplaude')],[1.2,pide('niega')],[1.3,m=>assert.equal(m.gesto('pulgar'),false,'con tres a la espera ya no le caben más')],
+    [1,pide('reverencia')],[1.1,pide('aplaude')],[1.2,pide('niega')],[1.3,m=>{assert.equal(m.puede('pulgar'),false);assert.equal(m.gesto('pulgar'),false,'con tres a la espera ya no le caben más')}],
     [2,m=>m.dice('Hecho.')],[5,m=>m.dice('Hola.')],[9,m=>m.dice('Gracias.')]]});
   assert.deepEqual(hizo,['encoge','saluda','reverencia','aplaude','niega']);
   // Un rato después, vuelve a acompañar lo que dice; y lo mismo, pedido otra vez, se hace otra vez.
-  assert.deepEqual(pasa(cuerpo,14,{actos:[[4,m=>m.dice('Hecho.')],[9,pide('aplaude')]]}),['pulgar','aplaude']);
+  assert.deepEqual(pasa(cuerpo,18,{actos:[[4,m=>m.dice('Hecho.')],[9,pide('aplaude')]]}),['pulgar','aplaude']);
 });
 
 test('Con menos movimiento: la vuelta y el baile dan false, y lo demás se hace sin que viaje la cámara',async()=>{
   const {cuerpo,cara,dataset}=await monta({con_cara:true,calma:true,lente:{w:400,h:400,radios:['50%']}}), _=cuerpo._;
   _.a_mano();
-  assert.equal(cara.gesto('gira'),false);
-  assert.equal(cara.gesto('baila'),false);
+  for(const g of ['gira','baila'])assert.deepEqual([cara.puede(g),cara.gesto(g)],[false,false],g);
+  assert.equal(cara.puede('saluda'),true,'y se sabe sin pedírselo');
   assert.equal(cara.gesto('saluda'),true);
   const vistos=new Set();
   assert.deepEqual(pasa(cuerpo,5,{mira(){vistos.add(_.medidas().vista.alto.toFixed(4))}}),['saluda']);
@@ -585,6 +642,59 @@ test('Al dar la vuelta entera, el pelo pasa por todos sus dibujos sin saltos ni 
   for(const k of manda)assert.ok(Math.max(...serie.map(p=>p[k]))>.95,`el dibujo ${k} llega a verse entero`);
 });
 
+test('Que la cámara se acerque o se aleje no le tira de los brazos',async()=>{
+  for(const [de,a] of [['medio','rostro'],['rostro','medio'],['entero','rostro'],['entero','medio']])for(const fase of ['espera','habla']){
+    const {cuerpo,ve,T}=await monta({toma:de,lente:{w:380,h:380,radios:['190px','190px','190px']}}), _=cuerpo._, huesos={}, donde=new T.Vector3(), caso=`de ${de} a ${a}, en ${fase}`;
+    _.a_mano();_.semilla(5);
+    ve.escena.traverse(o=>{if(o.isBone)huesos[o.name.replace(/^mixamorig:?/,'')]=o});
+    let antes=null, va=null, peor={dv:0}, corre=0;
+    pasa(cuerpo,5,{hz:60,actos:[[0,m=>m.estado(fase)],[2.5,()=>_.encuadra(a)]],mira(t){
+      _.motor.voz(fase==='habla'?(Math.sin(t*18)+1)*.35:0);
+      const P=['LeftHand','RightHand','LeftForeArm','RightForeArm'].map(n=>huesos[n].getWorldPosition(donde).toArray()), V=antes&&P.map((p,k)=>p.map((x,q)=>(x-antes[k][q])*60));
+      if(va&&t>2.5)V.forEach((v,k)=>{corre=Math.max(corre,Math.hypot(...v));const dv=Math.hypot(...v.map((x,q)=>x-va[k][q]));if(dv>peor.dv)peor={dv,t}});
+      antes=P;va=V;
+    }});
+    assert.ok(peor.dv<.6,`${caso}: cambian ${peor.dv.toFixed(2)} m/s en un cuadro, a los ${((peor.t||0)-2.5).toFixed(2)} s`);
+    assert.ok(corre<(fase==='habla'?1.8:.6),`${caso}: van a ${corre.toFixed(1)} m/s`);
+  }
+});
+
+test('Hablando un minuto no se repite, y de medio cuerpo salen todos sus gestos: los amplios, más pegados a ella',async()=>{
+  const {cuerpo}=await monta({toma:'medio',lente:{w:480,h:600,radios:['240px','240px','34px']}}), _=cuerpo._, todos=new Set();
+  _.a_mano();
+  const TEXTOS=['Tienes tres correos nuevos, y uno es del banco.','He mirado tu agenda de hoy: por la mañana hay una reunión y por la tarde queda libre, así que podrías terminar el informe.','¿Quieres que lo mande ya?'];
+  for(const semilla of [14,27,40,53]){
+    const a=_.semilla(semilla), dichas=[];
+    let antes=null, s=semilla, hasta=0, nivel=0;
+    const azar=()=>(s=(s*1103515245+12345)%2147483648)/2147483648;
+    pasa(cuerpo,60,{mira(t,i){
+      if(i%210===0)a.lee(TEXTOS[(i/210+semilla)%3]);
+      if(t>hasta){hasta=t+.12+azar()*.12;nivel=azar()<.1?0:.35+azar()*.5}
+      _.motor.estado('habla');_.motor.voz(nivel);
+      const c=a.clip();if(c.papel==='frase'&&c.nombre!==antes)dichas.push(c.nombre.replace(/-i$/,''));antes=c.papel==='frase'?c.nombre:null;
+    }});
+    const veces=Math.max(...dichas.map(c=>dichas.filter(d=>d===c).length));
+    assert.ok(dichas.length>=9&&new Set(dichas).size>=dichas.length*.75&&veces<3,`semilla ${semilla}: ${dichas.join(' ')}`);
+    dichas.forEach(c=>todos.add(c));
+  }
+  assert.ok(todos.size>=16,`en cuatro minutos, ${todos.size} gestos distintos`);
+});
+
+test('Las manos son de la misma piel que la cara, también en alto: llevan su luz, y el cuello la de la cara',async()=>{
+  const {mallas}=await monta(), [piel]=mallas.piel, mano=piel.geometry.attributes.mano, u=piel.material.uniforms;
+  assert.ok(piel.material.defines.MANOS);
+  const de=/Hand/, es=[0,0];
+  for(let i=0;i<mano.count;i++){
+    let peso=-1, hueso=0;for(let k=0;k<4;k++){const w=piel.geometry.attributes.skinWeight.getComponent(i,k);if(w>peso){peso=w;hueso=piel.geometry.attributes.skinIndex.getComponent(i,k)}}
+    const suya=de.test(piel.skeleton.bones[hueso].name);es[+suya]++;
+    assert.ok(suya?mano.getX(i)>.3:mano.getX(i)<.6,`el punto ${i}, de ${piel.skeleton.bones[hueso].name}: ${mano.getX(i)}`);
+  }
+  assert.ok(es[0]>100&&es[1]>1000);
+  // La media de lo que recibe un punto, mire a donde mire (de frente a de lado): en la mano, más pareja que en la cara.
+  const luz=v=>{let l=0;for(let i=0;i<50;i++)l+=v.x+(1-v.x)*Math.pow(Math.cos((i+.5)/50*Math.PI/2),v.y);return l/50*(1+v.z)/2};
+  assert.ok(luz(u.luz_manos.value)>luz(u.luz.value)*1.12,`${luz(u.luz_manos.value).toFixed(2)} y ${luz(u.luz.value).toFixed(2)}`);
+});
+
 test('En los gestos nuevos nada se mete donde no debe: ni las manos una en otra o en la ropa, ni los pies en el suelo o uno en otro',async()=>{
   const {cuerpo,ve,T,mallas}=await monta({toma:'entero',lente:{w:224,h:400,radios:['112px']}}), _=cuerpo._;
   _.a_mano();_.semilla(7);
@@ -593,18 +703,22 @@ test('En los gestos nuevos nada se mete donde no debe: ni las manos una en otra 
     tronco:trozo(T,ropa,/^(Hips|Spine|Neck|(Left|Right)(UpLeg|Leg|Foot))/),botaI:trozo(T,mallas.botas,/^Left/),botaD:trozo(T,mallas.botas,/^Right/)};
   const suelo=Math.min(...[...trozos.botaI.pon(),...trozos.botaD.pon()].map(p=>p[1]));
   const DEDOS=[['manoI','manoD'],['manoD','manoI'],['manoI','tronco'],['manoD','tronco'],['manoI','mangaD'],['manoD','mangaI'],['mangaI','tronco'],['mangaD','tronco']], PIES=[['botaI','botaD'],['botaD','botaI']];
-  for(const [gesto,pares,topes] of [['aplaude',DEDOS,2],['baila',[...DEDOS,...PIES],2],['reverencia',DEDOS,2],['gira',[...DEDOS,...PIES],2]]){
-    let peor={mm:0}, bajo=Infinity, juntas=Infinity;
+  // Lo que se admite, en milímetros. Las mangas cuelgan pegadas a la chaqueta, como en cualquiera, y detrás de ella no se ve lo que se
+  // apoyan; una mano se apoya en la otra al aplaudir, y en la cadera al bailar. Lo que no puede es atravesar nada.
+  const MANGA={aplaude:16,baila:30,reverencia:18,gira:17}, MANO={aplaude:4,baila:3,reverencia:2,gira:2};
+  const cuanto=(a,b,gesto)=>a.startsWith('bota')?2:a.startsWith('manga')?MANGA[gesto]:gesto==='baila'&&b==='tronco'?11:MANO[gesto];
+  for(const [gesto,pares] of [['aplaude',DEDOS],['baila',[...DEDOS,...PIES]],['reverencia',DEDOS],['gira',[...DEDOS,...PIES]]]){
+    let peor={mm:0,pasa:-Infinity}, bajo=Infinity, juntas=Infinity;
     const usa=[...new Set(pares.flat())];
-    pasa(cuerpo,_.animador()?8:0,{hz:60,actos:[[.1,pide(gesto)]],mira(t,i){
+    pasa(cuerpo,10,{hz:60,actos:[[.1,pide(gesto)]],mira(t,i){
       if(!_.animador().haciendo()||i%(gesto==='aplaude'?2:5))return;
       ve.escena.updateMatrixWorld(true);
       for(const n of usa)trozos[n].pon();
-      for(const [a,b] of pares){const mm=mete(trozos[a],trozos[b]);if(mm>peor.mm)peor={mm,a,b,t}}
+      for(const [a,b] of pares){const mm=mete(trozos[a],trozos[b]), de_mas=mm-cuanto(a,b,gesto);if(de_mas>peor.pasa)peor={mm,a,b,t,pasa:de_mas}}
       if(pares.length>DEDOS.length)for(const p of [...trozos.botaI,...trozos.botaD])bajo=Math.min(bajo,p[1]);
       if(gesto==='aplaude'){const x=c=>{let v=c==='manoI'?Infinity:-Infinity;for(const p of trozos[c])v=c==='manoI'?Math.min(v,p[0]):Math.max(v,p[0]);return v};juntas=Math.min(juntas,x('manoI')-x('manoD'))}
     }});
-    assert.ok(peor.mm<=topes,`${gesto}: ${peor.a} se mete ${peor.mm.toFixed(1)} mm en ${peor.b} (a los ${(peor.t||0).toFixed(2)} s)`);
+    assert.ok(peor.pasa<=0,`${gesto}: ${peor.a} se mete ${peor.mm.toFixed(1)} mm en ${peor.b} (a los ${(peor.t||0).toFixed(2)} s)`);
     if(bajo<Infinity)assert.ok(bajo>suelo-.006,`${gesto}: las suelas no atraviesan el suelo (${((suelo-bajo)*1000).toFixed(1)} mm)`);
     if(gesto==='aplaude')assert.ok(juntas<.012,`y al aplaudir las palmas llegan a tocarse (${(juntas*1000).toFixed(0)} mm)`);
   }

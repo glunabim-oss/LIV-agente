@@ -46,7 +46,11 @@ class ArchivosTests(unittest.TestCase):
         for ruta in pedidos:
             self.assertIn(ruta, servidor.ARCHIVOS, ruta + " se pide y no se sirve")
         suyos = {ruta for ruta in servidor.ARCHIVOS if ruta.startswith("/liv-") or ruta == "/liv.glb"}
-        self.assertEqual(suyos, pedidos, "se sirve algo del modelo que nadie pide")
+        # Como se mueve no es del modelo: son capturas, y siguen ahi cuando se trae otro. Por eso no se llaman «liv-»: el
+        # taller pediria que vinieran con cada modelo, y uno de los de siempre no las trae.
+        capturas = {"/movimientos.json", "/movimientos.bin"}
+        self.assertLessEqual(capturas, pedidos)
+        self.assertEqual(suyos, pedidos - capturas, "se sirve algo del modelo que nadie pide")
         # Los que trae el taller son esos mismos: ni uno se queda sin renovar al cambiar de modelo.
         self.assertEqual({"/" + nombre for nombre in trae_modelo.SUYOS}, suyos)
         # Y en ui/ no queda ninguno de un modelo de antes.
