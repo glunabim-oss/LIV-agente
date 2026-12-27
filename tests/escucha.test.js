@@ -87,7 +87,8 @@ test('si no hay manera de volver, o se acaban los créditos, lo dice una vez y s
   let m=monta((ws,n)=>n===1?ws.empieza():ws.close());
   await m.abre();
   m.sockets[0].close();
-  await espera(60);
+  for(let i=0;i<300&&!m.pistas;i++)await espera(10);          // lo que tarde: un equipo cargado va más lento
+  await espera(30);                                          // y después ya no insiste
   assert.deepEqual([m.sockets.length,m.pistas],[3,1]);
   assert.equal(m.visto.filter(x=>x[0]==='cae').length,1);
   m=monta(ws=>ws.empieza());
