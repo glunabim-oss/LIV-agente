@@ -44,7 +44,7 @@
 
   <div class="escenario">
     <!-- Ella: su retrato dentro de la lente, lo que esta haciendo y la onda de su voz. Encima del retrato van
-         sus clips de video (#clips), y debajo, cuanto se ve de ella (#encuadres). -->
+         sus clips de video (#clips), y debajo, cuanto se ve de ella y de que color (#encuadres). -->
     <section class="ella" aria-label="LIV">
       <div class="lente">
         <svg class="anillos" viewBox="0 0 470 470" fill="none" aria-hidden="true">
@@ -54,6 +54,12 @@
             <path d="M382 382a208 208 0 0 1 -92 54" stroke="#0069fe" stroke-width="4" stroke-linecap="round"/>
           </g>
         </svg>
+        <!-- En azul: cada punto conserva su claridad y toma el color que le toca en --retrato (cara.css), el mismo
+             de su retrato. Las tablas las rellena video.js. -->
+        <svg class="tinte" width="0" height="0" aria-hidden="true"><filter id="en-azul" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
+          <feColorMatrix values=".299 .587 .114 0 0  .299 .587 .114 0 0  .299 .587 .114 0 0  0 0 0 1 0"/>
+          <feComponentTransfer><feFuncR id="azul-r" type="table"/><feFuncG id="azul-g" type="table"/><feFuncB id="azul-b" type="table"/></feComponentTransfer>
+        </filter></svg>
         <div class="estela atras" aria-hidden="true"><i class="haz"></i><i class="base"></i><i class="motas"></i><b class="o1"><i></i></b><b class="o2"><i></i></b><b class="o3"><i></i></b></div>
         <div class="aro"><div class="cristal"><canvas id="nucleo" width="720" height="880" aria-hidden="true"></canvas><div id="clips" aria-hidden="true"></div></div></div>
         <div class="estela adelante" aria-hidden="true"><b class="o1"><i></i></b><b class="o2"><i></i></b><b class="o3"><i></i></b></div>
@@ -61,10 +67,11 @@
       <div class="estado" id="estado" role="status" aria-live="polite"></div>
       <div class="onda" id="onda" aria-hidden="true"></div>
       <ul class="lecturas" id="lecturas" aria-hidden="true"></ul>
-      <div class="encuadres" id="encuadres" role="group" aria-label="Cuánto se ve de LIV">
+      <div class="encuadres" id="encuadres" role="group" aria-label="Cuánto se ve de LIV y de qué color">
         <button type="button" data-encuadre="rostro" aria-pressed="true">Rostro</button>
         <button type="button" data-encuadre="medio" aria-pressed="false">Medio cuerpo</button>
         <button type="button" data-encuadre="entero" aria-pressed="false">Cuerpo entero</button>
+        <button type="button" data-color="azul" aria-pressed="false" title="Verla en azul o con sus colores">Azul</button>
       </div>
     </section>
 

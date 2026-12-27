@@ -41,6 +41,7 @@ const GESTOS = {
   baila:   '/clip-cuerpo-baila.webm',
 };
 const ENCUADRES = ['rostro', 'medio', 'entero'], RECUERDO = 'liv-encuadre';
+const COLORES = ['natural', 'azul'], RECUERDO_COLOR = 'liv-color';
 const DE_CUERPO = /^\/clip-cuerpo-/;     // los que la muestran entera
 const MINIMO = 100;                      // puntos de alto de la lente para que un gesto de cuerpo se vea
 const SUENA = .035;                      // por debajo de esto, su voz no suena
@@ -53,7 +54,7 @@ const CALMA = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-m
 const videos = {};                       // ruta -> <video>, los que ya se pueden ver
 let fase = 'espera', nivel = 0, sono = -9, gesto = '';
 let puesto = null, que = '', visto = '', capa = 0, cambio = -9, viva = false;
-let elegido = 'rostro', plano = 'rostro', leido = -9;
+let color = 'natural', elegido = 'rostro', plano = 'rostro', leido = -9;
 const reloj = () => performance.now()/1000;
 
 const suena = () => fase === 'habla' && reloj() - sono < CALLA;
@@ -143,6 +144,7 @@ const motor = Object.freeze({
   // Si, con la lente tan grande como esta ahora, ese gesto se veria.
   cabe: nombre => !DE_CUERPO.test(GESTOS[nombre] || '') || caja.clientHeight >= MINIMO,
   encuadre: nombre => entera() && (nombre === undefined ? elegido : elige(nombre)),
+  color: nombre => nombre === undefined ? color : pinta(nombre),
   mira(){}, atiende(){}, clava(){},                               // un clip no se vuelve a mirar nada
   cabeza: () => ({giro: 0, cabeceo: 0, ladeo: 0, ojos: 0, grados: 0}),
   boca: () => que === 'habla' ? nivel : 0,
@@ -153,10 +155,29 @@ function elige(nombre){
   if(!ENCUADRES.includes(nombre)) return elegido;
   elegido = nombre;
   try{ localStorage.setItem(RECUERDO, nombre); }catch(e){}        // sin sitio donde recordarlo, vale hasta cerrar
-  if(selector) for(const b of selector.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.encuadre === nombre));
+  if(selector) for(const b of selector.querySelectorAll('button')) if(b.dataset.encuadre) b.setAttribute('aria-pressed', String(b.dataset.encuadre === nombre));
   // Con esto la hoja de estilos ensena los botones y le da su forma a la lente.
   if(viva && entera()){ document.body.dataset.encuadre = nombre; leido = -9; mira(); }
   return elegido;
+}
+
+/* ---------- de que color ----------
+   Son los mismos clips: en azul pasan por un filtro, con los tonos de su retrato. */
+function pinta(nombre){
+  if(!COLORES.includes(nombre)) return color;
+  color = nombre;
+  try{ localStorage.setItem(RECUERDO_COLOR, nombre); }catch(e){}
+  if(selector) for(const b of selector.querySelectorAll('button')) if(b.dataset.color) b.setAttribute('aria-pressed', String(b.dataset.color === nombre));
+  document.body.dataset.color = nombre;
+  return color;
+}
+function tine(){
+  const tabla = typeof LivCara.tabla === 'function' && LivCara.tabla();
+  if(tabla) ['r', 'g', 'b'].forEach((c, k) => {
+    const donde = document.getElementById('azul-' + c), valores = [];
+    for(let v = 0; v < 256; v += 5) valores.push((tabla[v*3 + k]/255).toFixed(3));
+    if(donde) donde.setAttribute('tableValues', valores.join(' '));
+  });
 }
 
 /* ---------- traerlos ----------
@@ -180,6 +201,7 @@ async function trae(ruta){
 function ocupa(){
   if(typeof LivCara !== 'object' || !LivCara.cuerpo(motor)) return;
   viva = true;
+  tine();
   pon(toca());
   document.body.dataset.video = '';                               // la hoja de estilos la ensena y quita el retrato
   setInterval(mira, PULSO);
@@ -204,9 +226,11 @@ async function arranca(){
   }
 }
 try{ elige(localStorage.getItem(RECUERDO) || 'rostro'); }catch(e){}
+try{ pinta(localStorage.getItem(RECUERDO_COLOR) || 'natural'); }catch(e){}
 if(selector) selector.addEventListener('click', e => {
   const b = e.target && e.target.closest ? e.target.closest('button') : null;
   if(b && b.dataset.encuadre) elige(b.dataset.encuadre);
+  if(b && b.dataset.color) pinta(color === b.dataset.color ? 'natural' : b.dataset.color);
 });
 arranca();
 

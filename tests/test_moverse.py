@@ -50,6 +50,10 @@ class NombresTests(unittest.TestCase):
         self.assertEqual(list(herramientas.ENCUADRES), botones)
         self.assertEqual(MOVERSE.pide["encuadre"]["enum"], botones)
 
+    def test_the_colours_offered_are_the_ones_of_the_window(self):
+        dichos = re.search(r"const COLORES = \[([^\]]+)\]", (UI / "video.js").read_text(encoding="utf-8")).group(1)
+        self.assertEqual(MOVERSE.pide["color"]["enum"], re.findall(r"\w+", dichos))
+
 
 class HerramientaTests(unittest.TestCase):
     def test_it_is_told_when_to_use_it_and_when_not(self):
@@ -76,7 +80,7 @@ class HerramientaTests(unittest.TestCase):
 
     def test_what_she_cannot_do_is_said(self):
         for args, codigo in (({"gesto": "voltereta"}, "MOVERSE_GESTO"), ({"encuadre": "pies"}, "MOVERSE_ENCUADRE"),
-                             ({"gesto": "gira", "encuadre": "pies"}, "MOVERSE_ENCUADRE"),
+                             ({"gesto": "gira", "encuadre": "pies"}, "MOVERSE_ENCUADRE"), ({"color": "verde"}, "MOVERSE_COLOR"),
                              ({}, "MOVERSE_QUE"), ({"gesto": " ", "encuadre": None}, "MOVERSE_QUE")):
             with self.subTest(args), self.assertRaises(Fallo) as mal:
                 MOVERSE.hace(args)
@@ -85,6 +89,7 @@ class HerramientaTests(unittest.TestCase):
     def test_the_step_reads_as_what_was_asked(self):
         self.assertEqual(MOVERSE.ve({"gesto": "saluda"}), "moverse · saludar")
         self.assertEqual(MOVERSE.ve({"gesto": "gira", "encuadre": "entero"}), "moverse · de cuerpo entero, dar una vuelta")
+        self.assertEqual(MOVERSE.ve({"color": "azul"}), "moverse · en azul")
         self.assertEqual(MOVERSE.ve({"gesto": "voltereta"}), "moverse · voltereta")
         self.assertEqual(MOVERSE.ve({}), "moverse · sin decir cómo")
 
@@ -107,6 +112,10 @@ class TurnoTests(CasoAgente):
 
     def test_what_was_not_asked_is_not_there(self):
         self.assertNotIn("encuadre", self.mueve({"gesto": "gira", "encuadre": ""})[0])
+
+    def test_only_the_colour(self):
+        paso, _ = self.mueve({"color": "azul"})
+        self.assertEqual((paso["color"], "gesto" in paso, "encuadre" in paso), ("azul", False, False))
 
     def test_only_the_framing(self):
         paso, _ = self.mueve({"encuadre": "entero"})

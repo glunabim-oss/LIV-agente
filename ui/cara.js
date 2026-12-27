@@ -23,7 +23,8 @@
    Y lo que la persona le pide que haga:
      LivCara.gesto(nombre)      uno de LivGestos.GESTOS (saluda, gira, reverencia...): true si su figura lo va a hacer
      LivCara.encuadre(nombre)   'rostro', 'medio' o 'entero', como con los botones: devuelve el que queda elegido
-   Las dos dan false si quien esta es el retrato: ni hace gestos ni se le puede ver mas que la cara. */
+     LivCara.color(nombre)      'natural' o 'azul': igual
+   Dan false si quien esta es el retrato: ni hace gestos, ni se le puede ver mas que la cara, y siempre va en azul. */
 const LivCara = (() => {
 const lienzo = document.getElementById('nucleo'), pincel = lienzo.getContext('2d');
 
@@ -557,6 +558,8 @@ return Object.freeze({
   // Si, tal y como se la ve ahora, ese gesto se veria: junto a un panel puede ser tan chica que no. Sin figura no hay nada que decir.
   cabe(nombre){ return !cuerpo || typeof cuerpo.cabe !== 'function' || cuerpo.cabe(nombre) !== false; },
   encuadre(nombre){ return cuerpo && typeof cuerpo.encuadre === 'function' ? cuerpo.encuadre(nombre) : false; },
+  color(nombre){ return cuerpo && typeof cuerpo.color === 'function' ? cuerpo.color(nombre) : false; },
+  tabla: () => TABLA,                                  // de cada claridad (0 a 255), su color en azul: r, g, b
   // Su figura de cuerpo entero ocupa el sitio del retrato (o, con null, lo deja). Dice si se la ha aceptado.
   cuerpo(motor){
     if(!motor){ cuerpo = null; return true; }

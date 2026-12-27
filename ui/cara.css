@@ -7,9 +7,9 @@
    escenas.js.
 
    Si se pueden ver, en vez del retrato estan sus clips de video (video.js), y
-   se elige cuanto se ve de ella: el rostro; o de medio cuerpo o
-   entera, y entonces va a todo lo alto y lo que dice pasa a su lado. Los clips no traen
-   fondo, y la lente deja paso a una estela de luz (.estela). Lo elegido lo dice <body data-encuadre="...">; sin el, nada cambia.
+   se elige cuanto se ve de ella: el rostro, en la lente de siempre; o de medio cuerpo o
+   entera, y entonces va a todo lo alto, sin lente, y lo que dice pasa a su lado. Los clips no
+   traen fondo: entera, esta de pie en una estela de luz (.estela). Lo elegido lo dice <body data-encuadre="...">; sin el, nada cambia.
 
    La estetica sale del logo de GELA y de la ventana de acceso de su programa: fondo claro,
    casi blanco; el marino (#002047) y el cian (#03b3fe) del logo; botones con el degradado
@@ -207,17 +207,14 @@ body[data-video] #clips{opacity:1;pointer-events:auto}
 #clips video.cuerpo{object-position:50% 0;transform:scale(1.35);transform-origin:50% 3%}
 body[data-escena="ella"][data-encuadre="entero"] #clips video.cuerpo{transform:none}
 body[data-video] #nucleo{opacity:0;transition:opacity .5s}
-/* Sus clips no traen fondo: no va en una lente, sino de pie en una estela de luz, como un holograma. Sin aro,
-   sin cristal y sin arcos; donde el clip se acaba (el busto, la cadera) se deshace en la luz de la base. */
-body[data-video][data-escena] .lente .anillos{opacity:0}
-body[data-video][data-escena] .lente .aro{width:100%;height:100%;padding:0;background:none;box-shadow:none;border-radius:0}
-body[data-video][data-escena] .lente .cristal{background:none;border-radius:0}
-body[data-video] #clips{overflow:hidden;isolation:isolate;-webkit-mask-image:linear-gradient(#000 76%,transparent 97%);mask-image:linear-gradient(#000 76%,transparent 97%)}
-body[data-video][data-escena="ella"][data-encuadre="entero"] #clips{-webkit-mask-image:none;mask-image:none}
+/* En azul, los mismos clips: solo cambian de color (el filtro esta en index.html). */
+body[data-color="azul"] #clips{filter:url(#en-azul)}
+.tinte{position:absolute;width:0;height:0}
+/* De cuerpo entero no va en una lente, sino de pie en una estela de luz, como un holograma: sus clips no traen
+   fondo. Se ve solo ahi (lo dice, mas abajo, la parte de «cuerpo entero»). */
 /* La estela va en dos capas, la misma por detras y por delante de ella: de cada orbita, la de detras ensena la
    mitad del fondo y la de delante la de aqui. Asi le da la vuelta. Todo es girar y mover: no repinta nada. */
-.estela{--suelo:88%;--eje:50%;--ancho:100%;--g:3.4%;position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .6s}
-body[data-video] .estela{opacity:1}
+.estela{--suelo:92.5%;--eje:47.5%;--ancho:100%;--g:3.4%;position:absolute;inset:0;pointer-events:none;display:none}
 .estela > *{position:absolute;left:var(--eje);display:block}
 .estela .haz{
   bottom:calc(100% - var(--suelo));width:calc(var(--ancho)*.94);height:86%;transform:translateX(-50%);
@@ -256,16 +253,6 @@ body[data-video] .estela{opacity:1}
 /* La tercera sale cuando esta contigo: escucha, piensa o habla. */
 .estela .o3{--d:calc(var(--ancho)*1.02);--y:calc(var(--suelo) - 20%);--t:3.6s;--ladeo:6deg;opacity:0}
 body.activa .estela .o3{opacity:1}
-body[data-escena="ella"][data-encuadre="entero"] .estela{--suelo:92.5%;--eje:47.5%}
-/* De cerca no esta de pie en nada: la luz le sale por detras, redonda, y el cuello del traje se pierde en ella. */
-body:not([data-escena="ella"]) .estela,body[data-escena="ella"]:is(:not([data-encuadre]),[data-encuadre="rostro"]) .estela{--suelo:90%}
-body:not([data-escena="ella"]) .estela .haz,body[data-escena="ella"]:is(:not([data-encuadre]),[data-encuadre="rostro"]) .estela .haz{
-  bottom:-13%;width:126%;height:126%;border-radius:50%;-webkit-mask-image:none;mask-image:none;
-  background:radial-gradient(closest-side,rgba(3,179,254,.46) 40%,rgba(3,160,254,.22) 68%,rgba(3,179,254,.06) 86%,transparent)}
-body:not([data-escena="ella"]) .estela .base,body[data-escena="ella"]:is(:not([data-encuadre]),[data-encuadre="rostro"]) .estela .base{opacity:.45}
-/* Y las cintas, a la altura del cuello: mas arriba le cruzarian la boca. */
-body:not([data-escena="ella"]) .estela .o2,body[data-escena="ella"]:is(:not([data-encuadre]),[data-encuadre="rostro"]) .estela .o2{--y:calc(var(--suelo) + 1%);--ladeo:-3deg}
-body:not([data-escena="ella"]) .estela .o3,body[data-escena="ella"]:is(:not([data-encuadre]),[data-encuadre="rostro"]) .estela .o3{--y:calc(var(--suelo) - 3%);--ladeo:3deg;--d:calc(var(--ancho)*1.18)}
 body.suena #clips{cursor:pointer}
 
 /* ----- de cuerpo entero ----- */
@@ -289,6 +276,7 @@ body[data-encuadre] #nucleo{opacity:0;transition:opacity .5s}
   content:"";position:absolute;left:12px;right:calc(12px + .16em);bottom:4px;height:1px;
   background:var(--acento-claro);transform:scaleX(0);transition:transform .25s;
 }
+.encuadres button[data-color]{margin-left:14px}
 .encuadres button:hover{color:var(--texto)}
 .encuadres button[aria-pressed="true"]{color:var(--texto);font-weight:700}
 .encuadres button[aria-pressed="true"]::after{transform:scaleX(1)}
@@ -1544,6 +1532,12 @@ body.soltar .redacta .lleva{outline:2px dashed var(--acento);outline-offset:6px;
   body[data-escena="ella"][data-encuadre="medio"] .lente{--toma:medio}
   body[data-escena="ella"][data-encuadre="entero"] .lente{--toma:entero}
   body[data-escena="ella"]:is([data-encuadre="medio"],[data-encuadre="entero"]) .lente{width:var(--ancha);height:var(--alta);flex:0 1 auto;min-height:0}
+  /* Ni aro ni cristal: de medio cuerpo va suelta y se desvanece a la cadera; entera, de pie en su estela. */
+  body[data-escena="ella"]:is([data-encuadre="medio"],[data-encuadre="entero"]) .anillos{opacity:0}
+  body[data-escena="ella"]:is([data-encuadre="medio"],[data-encuadre="entero"]) .aro{width:100%;height:100%;padding:0;background:none;box-shadow:none;border-radius:0}
+  body[data-escena="ella"]:is([data-encuadre="medio"],[data-encuadre="entero"]) .cristal{background:none;border-radius:0}
+  body[data-escena="ella"][data-encuadre="medio"] #clips{-webkit-mask-image:linear-gradient(#000 80%,transparent 99%);mask-image:linear-gradient(#000 80%,transparent 99%)}
+  body[data-video][data-escena="ella"][data-encuadre="entero"] .estela{display:block}
   /* Lo que dice, a su lado y centrado a lo alto; mientras no haya nada dicho, el mando solo, a media altura. */
   body[data-escena="ella"]:is([data-encuadre="medio"],[data-encuadre="entero"]) main{width:100%;justify-content:safe center}
   body[data-escena="ella"]:is([data-encuadre="medio"],[data-encuadre="entero"]) .mando{width:100%}

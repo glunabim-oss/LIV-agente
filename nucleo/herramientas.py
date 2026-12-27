@@ -101,11 +101,12 @@ def _equipo(args) -> str:
 # ENCUADRES en ui/video.js, que es quien se ve: han de ser los mismos.
 GESTOS = {"asiente": "asentir", "sonrie": "sonreír", "saluda": "saludar", "gira": "dar una vuelta", "baila": "bailar"}
 ENCUADRES = {"rostro": "de cerca", "medio": "de medio cuerpo", "entero": "de cuerpo entero"}
+COLORES = {"natural": "con mis colores", "azul": "en azul"}
 
 
 def _movimiento(args) -> dict:
-    """Lo que se le pide a su cuerpo: el encuadre y el gesto que vengan dichos, y nada mas."""
-    dicho = {campo: str((args or {}).get(campo) or "").strip().lower() for campo in ("encuadre", "gesto")}
+    """Lo que se le pide a su cuerpo: el encuadre, el color y el gesto que vengan dichos, y nada mas."""
+    dicho = {campo: str((args or {}).get(campo) or "").strip().lower() for campo in ("encuadre", "color", "gesto")}
     return {campo: valor for campo, valor in dicho.items() if valor}
 
 
@@ -113,11 +114,13 @@ def _moverse(args) -> str:
     """Comprueba lo pedido. Aqui no se mueve nada: el paso se lo lleva a la ventana (ver con_tema)."""
     pide = _movimiento(args)
     if not pide:
-        raise Fallo("Falta decir qué gesto hago o cuánto se ve de mí.", "MOVERSE_QUE", 400)
+        raise Fallo("Falta decir qué gesto hago, cuánto se ve de mí o de qué color.", "MOVERSE_QUE", 400)
     if "gesto" in pide and pide["gesto"] not in GESTOS:
         raise Fallo("Ese movimiento no lo sé hacer.", "MOVERSE_GESTO", 404)
     if "encuadre" in pide and pide["encuadre"] not in ENCUADRES:
         raise Fallo("Solo se me puede ver de cerca, de medio cuerpo o de cuerpo entero.", "MOVERSE_ENCUADRE", 404)
+    if "color" in pide and pide["color"] not in COLORES:
+        raise Fallo("Solo se me puede ver con mis colores o en azul.", "MOVERSE_COLOR", 404)
     return ("Lo haces ahora en la ventana; si en este PC no se puede, la ventana se lo dice a la persona. "
             "Acompáñalo con dos palabras como mucho, sin describirlo.")
 
@@ -125,7 +128,7 @@ def _moverse(args) -> str:
 def _que_movimiento(args) -> str:
     pide = _movimiento(args)
     return _corta(", ".join(nombres.get(pide[campo], pide[campo]) for campo, nombres in
-                            (("encuadre", ENCUADRES), ("gesto", GESTOS)) if campo in pide), 60)
+                            (("encuadre", ENCUADRES), ("color", COLORES), ("gesto", GESTOS)) if campo in pide), 60)
 
 
 def _encargos(args) -> str:
@@ -995,7 +998,9 @@ CATALOGO = (
                    "Opcional. `asiente`, decir que sí con la cabeza; `gira`, una vuelta entera hasta quedar de frente."},
          "encuadre": {**TEXTO, "enum": list(ENCUADRES), "description":
                       "Opcional. Cuánto se ve de ti, y así se queda. Solo si pide verte más o menos: "
-                      "para un gesto no hace falta."}},
+                      "para un gesto no hace falta."},
+         "color": {**TEXTO, "enum": list(COLORES), "description":
+                   "Opcional. «Ponte en azul», `azul`; «vuelve a tus colores», `natural`. Así se queda."}},
         _moverse, lambda a: "moverse · " + (_que_movimiento(a) or "sin decir cómo")),
 )
 
@@ -1043,7 +1048,7 @@ DE_TAREAS = ("tareas", "apuntar_tarea", "cambiar_tarea", "borrar_tarea")
 def con_tema(suceso: dict, mano, args=None) -> dict:
     """Ese suceso, con el tema de la herramienta si lo tiene. Sin tema, tal cual.
 
-    El de `moverse`, si ha salido bien, lleva ademas el gesto y el encuadre pedidos (de `args`):
+    El de `moverse`, si ha salido bien, lleva ademas el gesto, el encuadre y el color pedidos (de `args`):
     quien lo hace es la ventana, y se entera por ahi.
     """
     nombre = getattr(mano, "nombre", "")

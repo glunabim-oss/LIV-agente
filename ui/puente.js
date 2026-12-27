@@ -98,11 +98,11 @@ function loQueCabe(){
   return dice||($('encuadres').offsetHeight===0?'rostro':'');
 }
 function muevete(ev){
-  if(!ev.ok||!(ev.gesto||ev.encuadre))return ev;
+  if(!ev.ok||!(ev.gesto||ev.encuadre||ev.color))return ev;
   const hace=(cual,nombre)=>!nombre||(typeof LivCara[cual]==='function'&&!!LivCara[cual](nombre));
   const no=dice=>({...ev,ok:false,dice});
   const antes=(document.body.dataset||{}).encuadre, con_ella=LivEscenas.cual()==='ella';
-  if(!hace('encuadre',ev.encuadre))return no(SIN_FIGURA);
+  if(!hace('encuadre',ev.encuadre)||!hace('color',ev.color))return no(SIN_FIGURA);
   if(ev.encuadre&&ev.encuadre!=='rostro'){
     if(!con_ella)LivEscenas.pon('ella');
     const cabe=loQueCabe();

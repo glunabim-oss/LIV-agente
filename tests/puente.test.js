@@ -268,6 +268,7 @@ const conFigura=(v,puede=()=>true)=>{
   const pedido=[];
   Object.assign(v.caja.LivCara,{gesto:n=>{pedido.push('gesto '+n);return puede('gesto',n)},
     encuadre:n=>{pedido.push('encuadre '+n);return puede('encuadre',n)&&n},
+    color:n=>{pedido.push('color '+n);return puede('color',n)&&n},
     dice:t=>{if(t)pedido.push('dice '+t)}});
   return pedido;
 };
@@ -285,12 +286,12 @@ test('Lo que le pides a su cuerpo se lo hace su figura: primero cuánto se ve, l
 });
 
 test('Solo se le pide a su figura lo que viene dicho, y nada de un paso que ha fallado o que no es suyo',async()=>{
-  const v=await abre({turno:()=>[{...MUEVE,encuadre:undefined,gesto:'saluda'},{...MUEVE,gesto:undefined,encuadre:'rostro'},
+  const v=await abre({turno:()=>[{...MUEVE,encuadre:undefined,gesto:'saluda'},{...MUEVE,gesto:undefined,encuadre:'rostro'},{...MUEVE,gesto:undefined,encuadre:undefined,color:'azul'},
     {...MUEVE,ok:false,dice:'Ese movimiento no lo sé hacer.'},{t:'accion',ve:'abrir · Revit',ok:true,sale:false},FIN]});
   const pedido=conFigura(v);
   await v.escribe('salúdame de cerca');
-  assert.deepEqual(pedido,['gesto saluda','encuadre rostro']);
-  assert.deepEqual(v.lineas()[3],['hace falla',MUEVE.ve+' · Ese movimiento no lo sé hacer.']);
+  assert.deepEqual(pedido,['gesto saluda','encuadre rostro','color azul']);
+  assert.deepEqual(v.lineas()[4],['hace falla',MUEVE.ve+' · Ese movimiento no lo sé hacer.']);
 });
 
 test('Si su figura no está, lo que le pides no se da por hecho: se lee que el retrato no lo hace',async()=>{
