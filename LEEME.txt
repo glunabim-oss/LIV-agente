@@ -258,7 +258,9 @@ QUÉ SABE HACER
   enero», «enséñame el proyecto del hospital», «vuelve al principio».
 - Buscar en internet lo que sea actual: el tiempo, noticias, precios.
 - Leer una página, una ficha técnica o un catálogo en PDF: «¿qué caudal da
-  la caja VEX-300 según su ficha?».
+  la caja VEX-300 según su ficha?». Y ver sus fotos y sus planos.
+- Modelar en SketchUp un equipo de marca con su forma: busca su ficha, mira
+  sus fotos y su plano, y te lo dibuja.
 - Buscar y leer tus archivos: texto, PDF, Word, Excel y PowerPoint.
 - Mirar una foto, un plano escaneado o las páginas de un PDF.
 - Dejarte un archivo nuevo: texto, un Word o un Excel con sus fórmulas.
@@ -369,7 +371,11 @@ Lo que no puede:
   páginas que piden usuario. Descarga el archivo y dile que lo lea.
 - Leer páginas que se dibujan solo en el navegador, o que no dejan entrar a
   programas. Te lo dice, y puede abrírtela para que la veas tú.
-- Leer un catálogo escaneado (es una foto): bájalo y dile que lo mire.
+Si lo que importa es cómo es algo (un plano acotado, un esquema, un equipo que
+va a modelar), LIV mira las fotos de la página o las páginas del PDF tal como
+son, también las escaneadas. En la pantalla sale «mirar» y el sitio. Mirar
+gasta más que leer.
+
 Un dato de una web puede estar viejo o mal: para una compra o un cálculo que
 firmas, compruébalo con el fabricante.
 
@@ -903,15 +909,24 @@ SketchUp, qué puedes pedirle:
 - «Revisa el modelo»: busca geometría suelta, piezas que no son sólidos,
   escaladas, en espejo, repetidas o sin nombre, y medidas que parecen de
   otra unidad. Solo te lo dice; no arregla nada por su cuenta.
-- «Pon un radiador de 600 por 800 a tres metros de la entrada»: hace el
-  equipo con piezas sencillas (cajas, cilindros, tubos y perfiles), en
-  milímetros, como un componente con su nombre. Antes ves cuánto mide y
-  pulsas «Hazlo». Si una pieza no queda cerrada o no mide lo pedido, no
-  pone nada. Todo lo que hace se deshace con Ctrl+Z, de una vez.
+- «Modela la caldera tal, detallada»: busca la ficha del fabricante, mira su
+  plano y sus fotos, hace un boceto, lo compara y lo corrige. Lo ves en
+  «Trabajar» (un clic lo agranda) sin que tu modelo cambie. Cuando está,
+  pulsas «Hazlo» una vez y queda como un componente con su nombre, en
+  milímetros. Sabe hacer cantos redondeados, relieves, mandos, tubos con
+  codos, textos y transparencias. Si no encuentra la ficha, mándale tú el
+  PDF o unas fotos.
+- «Mejora la que ya está»: la cambia por la nueva en su mismo sitio.
+- Si una pieza no queda cerrada o no mide lo pedido, no pone nada. Todo lo
+  que hace se deshace con Ctrl+Z, de una vez.
+- Tarda unos minutos y gasta más que hablar: lo hace Opus, aunque tengas
+  puesto «Auto», y sigue con Opus hasta que empieces otra conversación.
+- Tras actualizar LIV, cierra SketchUp y ábrelo: el conector es nuevo.
 - Copiarlo, moverlo, girarlo o borrarlo, y enseñarte cómo queda.
 - «Guarda una copia»: va a Documentos\LIV\SketchUp, sin pisar otra. Tu
   archivo no lo guarda LIV: lo guardas tú.
-Son modelos para ver y coordinar: no llevan cálculo ni datos de fabricante.
+Son modelos para ver y coordinar, no planos de fabricación: lo que el
+fabricante no acota va por proporción, y LIV te dice qué partes son.
 
 OpenBIM, qué puedes pedirle (con el IFC dentro de tu carpeta de usuario):
 - «¿Qué lleva este modelo?», «suma los metros de ducto por medida»: las
@@ -1108,7 +1123,8 @@ Arriba puedes cambiar de modelo: Opus es el más capaz,
 Sonnet cuesta la mitad y Haiku muy poco. Con «Auto» conversa con Haiku,
 que contesta al momento, y consulta a Opus solo lo que pide pensar despacio
 (un cálculo, normativa, un análisis); en «Ahora» sale el paso «pensar a
-fondo» cuando lo hace. Los encargos aparte, en «Auto», los hace Opus.
+fondo» cuando lo hace. Los encargos aparte, en «Auto», los hace Opus. Y
+también dibujar en SketchUp, Revit, AutoCAD o Blender.
 La voz profesional y la conversación fluida van aparte: las cobra ElevenLabs,
 en tu cuenta de ElevenLabs. Si has puesto tu clave de ElevenLabs, debajo de
 lo de Claude se ve lo que llevas gastado allí: los créditos usados y los que

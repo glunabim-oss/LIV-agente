@@ -4,12 +4,13 @@
     mirar_modelo      los grupos y componentes, con sus medidas
     revisar_modelo    lo que esta mal: geometria suelta, no solidos, escalas, ejes, medidas raras
     ver               una imagen del modelo
-    crear_equipo      un componente hecho de piezas (cajas, cilindros, tubos, prismas), en milimetros
+    boceto            el dibujo de un equipo hecho de piezas, sin tocar el modelo: para verlo y corregirlo
+    crear_equipo      ese equipo, puesto como un componente en el modelo, en milimetros
     colocar           mas copias de un componente que ya esta en el modelo
     mover, borrar     lo que esta suelto en el modelo
     guardar_copia     una copia .skp en Documentos\\LIV\\SketchUp; el archivo de la persona no se guarda
 
-Las piezas se calculan aqui (puntos y caras) y el complemento, dentro de SketchUp, solo las dibuja y
+Las piezas se calculan aqui (formas3d.py: puntos y caras) y el complemento, dentro de SketchUp, solo las dibuja y
 comprueba que cada una es un solido cerrado. No hay forma de mandarle codigo.
 
 Con el complemento se habla por papeles en una carpeta de la persona, sin puertos ni red: ver
@@ -27,15 +28,15 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import archivos, pc
+from . import archivos, boceto3d, formas3d, pc
+from .formas3d import CARAS, EJES, volumen
 from .errores import Fallo
 
 VIVO = 9                          # segundos sin latir para darlo por cerrado (late cada dos)
 PLAZO = 40                        # algo menos de lo que LIV espera (enlaces.llama)
-PIEZAS, COPIAS, SITIOS = 80, 600, 100
+PIEZAS, COPIAS, SITIOS, TRIANGULOS = 200, 600, 100, 60_000
 CHICO, GRANDE = 1, 100_000        # mm de una pieza: SketchUp no hace caras de menos de un milimetro
 VISTAS = ("actual", "iso", "planta", "frente", "atras", "derecha", "izquierda")
-EJES = {"x": (2, 0, 1), "y": (0, 2, 1), "z": (0, 1, 2)}     # donde cae cada coordenada (u, v, largo)
 UNIDADES = {0: "pulgadas", 1: "pies", 2: "mm", 3: "cm", 4: "m"}
 _NUMERO = itertools.count(1)
 
@@ -122,6 +123,8 @@ def limpia() -> None:
         try:
             if re.match(r"(pide|hace|dice|vista|vivo)-|.*\.tmp$", ruta.name) and time.time() - ruta.stat().st_mtime > 600:
                 ruta.unlink()
+            elif ruta.name.startswith("boceto-") and time.time() - ruta.stat().st_mtime > 7 * 24 * 3600:
+                ruta.unlink()
         except OSError:
             continue
 
@@ -143,10 +146,6 @@ def _tres(valor, que: str, menos: float = -10 * GRANDE, mas: float = 10 * GRANDE
     return [_numero(v, f"{que} ({eje})", menos, mas) for v, eje in zip(valor, "xyz")]
 
 
-def _area(perfil) -> float:
-    return sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(perfil, perfil[1:] + perfil[:1])) / 2
-
-
 def _cruza(perfil) -> bool:
     """Si el contorno se toca o se corta a si mismo."""
     def lado(a, b, c):
@@ -160,22 +159,6 @@ def _cruza(perfil) -> bool:
             if lado(a, b, c) * lado(a, b, d) <= 0 and lado(c, d, a) * lado(c, d, b) <= 0:
                 return True
     return False
-
-
-def _redondo(diametro: float, segmentos: int) -> list[tuple]:
-    return [(diametro / 2 * math.cos(2 * math.pi * k / segmentos), diametro / 2 * math.sin(2 * math.pi * k / segmentos))
-            for k in range(segmentos)]
-
-
-def volumen(puntos, caras) -> float:
-    total = 0.0
-    for cara in caras:
-        a = puntos[cara[0]]
-        for i in range(1, len(cara) - 1):
-            b, c = puntos[cara[i]], puntos[cara[i + 1]]
-            total += (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0])
-                      + a[2] * (b[0] * c[1] - b[1] * c[0]))
-    return total / 6
 
 
 def _levanta(perfil, largo: float, eje: str, en, hueco=None) -> tuple[list, list]:
@@ -200,63 +183,152 @@ def _levanta(perfil, largo: float, eje: str, en, hueco=None) -> tuple[list, list
     return puntos, caras
 
 
+MEDIDAS = {"caja": ("medidas", "eje", "redondeo", "canto", "grosor"), "cilindro": ("diametro", "diametro_final", "largo", "eje", "canto"),
+           "tubo": ("diametro", "interior", "largo", "eje"), "prisma": ("perfil", "largo", "eje", "canto"), "torno": ("perfil", "eje"),
+           "tuberia": ("recorrido", "diametro", "codo"), "texto": ("texto", "alto", "cara", "relieve", "negrita")}
+
+
 def _pieza(dato: dict, n: int) -> dict:
     if not isinstance(dato, dict):
         raise Fallo("Cada pieza es un objeto con su `forma` y sus medidas.", "SKETCHUP_PIEZA", 400)
     nombre = " ".join(str(dato.get("nombre") or f"pieza {n}").split())[:60]
     forma, que = pc.plano(str(dato.get("forma") or "")).strip(), f"«{nombre}»"
-    conocidos = {"nombre", "forma", "color", "repite", "en", *{
-        "caja": ("medidas",), "cilindro": ("diametro", "largo", "eje"), "tubo": ("diametro", "interior", "largo", "eje"),
-        "prisma": ("perfil", "largo", "eje")}.get(forma, ())}
-    if forma not in ("caja", "cilindro", "tubo", "prisma"):
-        raise Fallo(f"{que}: la forma es caja, cilindro, tubo o prisma.", "SKETCHUP_PIEZA", 400)
-    sobran = sorted(set(dato) - conocidos)
+    if forma not in MEDIDAS:
+        raise Fallo(f"{que}: la forma es {', '.join(MEDIDAS)}.", "SKETCHUP_PIEZA", 400)
+    sobran = sorted(set(dato) - {"nombre", "forma", "color", "opacidad", "repite", "en", "gira", *MEDIDAS[forma]})
     if sobran:
         raise Fallo(f"{que}: una pieza de forma {forma} no lleva {', '.join(sobran)}.", "SKETCHUP_PIEZA", 400)
     en = _tres(dato.get("en") or [0, 0, 0], f"La posición de {que}")
     eje = str(dato.get("eje") or "z").lower()
     if eje not in EJES:
         raise Fallo(f"{que}: el eje es x, y o z.", "SKETCHUP_PIEZA", 400)
-    hueco = None
-    if forma == "caja":
-        a, b, largo = _tres(dato.get("medidas"), f"Las medidas de {que}", CHICO, GRANDE)
-        perfil, eje = [(0, 0), (a, 0), (a, b), (0, b)], "z"
+    sale = {"nombre": nombre, "forma": forma}
+    if forma == "texto":
+        sale.update(_texto(dato, que, en))
     else:
-        largo = _numero(dato.get("largo"), f"El largo de {que}", CHICO, GRANDE)
-        if forma == "prisma":
-            crudo = dato.get("perfil")
-            if not isinstance(crudo, list) or not 3 <= len(crudo) <= 100 or any(
-                    not isinstance(p, (list, tuple)) or len(p) != 2 for p in crudo):
-                raise Fallo(f"{que}: el perfil son entre 3 y 100 puntos [a, b], en milímetros.", "SKETCHUP_PIEZA", 400)
-            perfil = [tuple(_numero(v, f"Un punto del perfil de {que}") for v in p) for p in crudo]
-            if perfil[0] == perfil[-1]:
-                perfil.pop()
-            if any(math.dist(a, b) < CHICO for a, b in zip(perfil, perfil[1:] + perfil[:1])):
-                raise Fallo(f"{que}: hay dos puntos del perfil a menos de 1 mm.", "SKETCHUP_PIEZA", 400)
-            if len(perfil) < 3 or abs(_area(perfil)) < 1 or _cruza(perfil):
-                raise Fallo(f"{que}: el perfil se cruza consigo mismo o no encierra nada.", "SKETCHUP_PIEZA", 400)
-        else:
-            diametro = _numero(dato.get("diametro"), f"El diámetro de {que}", 3, GRANDE)
-            interior = diametro
-            if forma == "tubo":
-                interior = _numero(dato.get("interior"), f"El diámetro interior de {que}", 3, GRANDE)
-                if diametro - interior < 2 * CHICO:
-                    raise Fallo(f"{que}: entre el diámetro ({diametro:g}) y el interior ({interior:g}) queda menos de 1 mm de "
-                                "pared.", "SKETCHUP_PIEZA", 400)
-            lados = max(6, min(48 if diametro > 400 else 24, int(interior * 2)))
-            perfil = _redondo(diametro, lados)
-            hueco = _redondo(interior, lados) if forma == "tubo" else None
-    puntos, caras = _levanta(perfil, largo, eje, en, hueco)
-    sale = {"nombre": nombre, "forma": forma, "puntos": puntos, "caras": caras, "curva": forma in ("cilindro", "tubo")}
+        puntos, caras, curva = _solido(dato, forma, que, en, eje)
+        if dato.get("gira") not in (None, [], [0, 0, 0]):
+            puntos = formas3d.gira(puntos, _tres(dato["gira"], f"El giro de {que}", -360, 360), en)
+        sale.update(puntos=puntos, caras=caras, curva=curva)
     color = dato.get("color")
     if color not in (None, ""):
         if not re.fullmatch(r"#[0-9a-fA-F]{6}", str(color)):
             raise Fallo(f"{que}: el color va como #d9dde2.", "SKETCHUP_PIEZA", 400)
         sale["color"] = str(color).lower()
+    if dato.get("opacidad") is not None:
+        sale["opacidad"] = _numero(dato["opacidad"], f"La opacidad de {que}", 0.05, 1)
     copias = _copias(dato.get("repite"), que)
     if copias:
         sale["copias"] = copias
     return sale
+
+
+def _solido(dato, forma, que, en, eje) -> tuple[list, list, bool]:
+    canto = _numero(dato.get("canto") or 0, f"El canto de {que}", 0, GRANDE)
+    if forma == "tuberia":
+        return _tuberia(dato, que, en)
+    if forma == "torno":
+        crudo = dato.get("perfil")
+        if not isinstance(crudo, list) or not 2 <= len(crudo) <= 100 or any(not isinstance(p, (list, tuple)) or len(p) != 2 for p in crudo):
+            raise Fallo(f"{que}: el perfil de un torno son entre 2 y 100 puntos [radio, altura].", "SKETCHUP_PIEZA", 400)
+        perfil = [(_numero(r, f"Un radio de {que}", 0), _numero(h, f"Una altura de {que}")) for r, h in crudo]
+        if any(r == 0 for r, _ in perfil[1:-1]) or any(0 < r < 0.5 for r, _ in perfil):
+            raise Fallo(f"{que}: solo la primera y la última punta del perfil pueden estar en el eje (radio 0); las demás, a 0,5 mm o más.",
+                        "SKETCHUP_PIEZA", 400)
+        cerrado = ([(0.0, perfil[0][1])] if perfil[0][0] else []) + perfil + ([(0.0, perfil[-1][1])] if perfil[-1][0] else [])
+        if any(math.dist(a, b) < 0.3 for a, b in zip(perfil, perfil[1:])) or abs(formas3d.area(cerrado)) < 1 or _cruza(cerrado):
+            raise Fallo(f"{que}: el perfil se cruza consigo mismo, no encierra nada o tiene dos puntos casi juntos.", "SKETCHUP_PIEZA", 400)
+        return (*formas3d.torno(perfil, eje, en), True)
+    if forma == "caja":
+        tres = _tres(dato.get("medidas"), f"Las medidas de {que}", CHICO, GRANDE)
+        a, b, largo = (tres[EJES[eje].index(k)] for k in range(3))
+        redondeo = _numero(dato.get("redondeo") or 0, f"El redondeo de {que}", 0, min(a, b) / 2)
+        if redondeo:
+            redondeo = max(1.0, min(redondeo, min(a, b) / 2 - 0.25))
+        if dato.get("grosor") is not None:
+            pared = _numero(dato["grosor"], f"El grosor de {que}", CHICO, max(CHICO, min(a, b) / 2 - 0.5))
+            trozos = formas3d.cuartos(redondeo)
+            return (*_levanta(formas3d.rectangulo(a, b, redondeo, 0, trozos), largo, eje, en,
+                              formas3d.rectangulo(a, b, redondeo, pared, trozos)), redondeo > 0)
+        canto = _cabe(canto, min(a, b, largo), que)
+        return (*formas3d.pila([(formas3d.rectangulo(a, b, redondeo, m, formas3d.cuartos(redondeo)), w)
+                                for m, w in formas3d.escalones(largo, canto)], eje, en), redondeo > 0 or canto > 0)
+    largo = _numero(dato.get("largo"), f"El largo de {que}", CHICO, GRANDE)
+    if forma == "prisma":
+        perfil = _perfil(dato.get("perfil"), que)
+        capas = [(formas3d.encoge(perfil, m), w) for m, w in formas3d.escalones(largo, _cabe(canto, 2 * GRANDE, que, largo))]
+        if any(c is None or _cruza(c) for c, _ in capas):
+            raise Fallo(f"{que}: con un canto de {canto:g} mm desaparece algún lado del perfil. Pon uno menor.", "SKETCHUP_PIEZA", 400)
+        return (*formas3d.pila(capas, eje, en), True)
+    diametro = _numero(dato.get("diametro"), f"El diámetro de {que}", 2, GRANDE)
+    if forma == "tubo":
+        interior = _numero(dato.get("interior"), f"El diámetro interior de {que}", 2, GRANDE)
+        if diametro - interior < 2 * CHICO:
+            raise Fallo(f"{que}: entre el diámetro ({diametro:g}) y el interior ({interior:g}) queda menos de 1 mm de pared.",
+                        "SKETCHUP_PIEZA", 400)
+        lados = _lados(diametro, interior)
+        return (*_levanta(formas3d.redondo(diametro, lados), largo, eje, en, formas3d.redondo(interior, lados)), True)
+    final = _numero(dato.get("diametro_final") or diametro, f"El diámetro final de {que}", 2, GRANDE)
+    canto = _cabe(canto, min(diametro, final, largo), que)
+    lados = _lados(max(diametro, final), min(diametro, final))
+    return (*formas3d.pila([(formas3d.redondo(diametro + (final - diametro) * w / largo - 2 * m, lados), w)
+                            for m, w in formas3d.escalones(largo, canto)], eje, en), True)
+
+
+def _lados(mayor: float, menor: float) -> int:
+    return max(6, min(48 if mayor > 400 else 24, int(menor * 2)))
+
+
+def _cabe(canto: float, menor: float, que: str, largo: float = 0) -> float:
+    if canto and (canto > menor / 2 - 0.25 or (largo and canto > largo / 2 - 0.1)):
+        raise Fallo(f"{que}: un canto de {canto:g} mm no cabe: tiene que ser menos de la mitad de su lado más corto.", "SKETCHUP_PIEZA", 400)
+    return canto
+
+
+def _perfil(crudo, que: str) -> list[tuple]:
+    if not isinstance(crudo, list) or not 3 <= len(crudo) <= 100 or any(not isinstance(p, (list, tuple)) or len(p) not in (2, 3) for p in crudo):
+        raise Fallo(f"{que}: el perfil son entre 3 y 100 puntos [a, b], o [a, b, radio] para redondear esa esquina, en milímetros.",
+                    "SKETCHUP_PIEZA", 400)
+    perfil = [tuple(_numero(v, f"Un punto del perfil de {que}") for v in p) for p in crudo]
+    if perfil[0][:2] == perfil[-1][:2]:
+        perfil.pop()
+    if any(math.dist(a[:2], b[:2]) < CHICO for a, b in zip(perfil, perfil[1:] + perfil[:1])):
+        raise Fallo(f"{que}: hay dos puntos del perfil a menos de 1 mm.", "SKETCHUP_PIEZA", 400)
+    if len(perfil) >= 3:
+        perfil = formas3d.esquinas(perfil)
+    # Donde acaba una curva y empieza la otra puede quedar el mismo punto dos veces.
+    perfil = [p for i, p in enumerate(perfil) if math.dist(p, perfil[i - 1]) > 0.05]
+    if len(perfil) < 3 or abs(formas3d.area(perfil)) < 1 or _cruza(perfil):
+        raise Fallo(f"{que}: el perfil se cruza consigo mismo o no encierra nada.", "SKETCHUP_PIEZA", 400)
+    return perfil
+
+
+def _tuberia(dato, que, en) -> tuple[list, list, bool]:
+    crudo = dato.get("recorrido")
+    if not isinstance(crudo, list) or not 2 <= len(crudo) <= 60:
+        raise Fallo(f"{que}: el recorrido son entre 2 y 60 puntos [x, y, z], en milímetros.", "SKETCHUP_PIEZA", 400)
+    diametro = _numero(dato.get("diametro"), f"El diámetro de {que}", 2, GRANDE)
+    van = [[p + q for p, q in zip(_tres(p, f"Un punto de {que}"), en)] for p in crudo]
+    if any(math.dist(a, b) < CHICO for a, b in zip(van, van[1:])):
+        raise Fallo(f"{que}: hay dos puntos del recorrido a menos de 1 mm.", "SKETCHUP_PIEZA", 400)
+    anillos, mal = formas3d.codos(van, _numero(dato.get("codo") or diametro * 1.5, f"El radio de codo de {que}", 1, GRANDE), diametro * 0.55)
+    if anillos is None:
+        raise Fallo(f"{que}: en el punto {mal + 1} del recorrido no cabe el codo: los tramos son muy cortos para su diámetro, o vuelve "
+                    "sobre sí mismo.", "SKETCHUP_PIEZA", 400)
+    return (*formas3d.tuberia(anillos, diametro), True)
+
+
+def _texto(dato, que, en) -> dict:
+    texto = " ".join(str(dato.get("texto") or "").split())[:40]
+    if not texto:
+        raise Fallo(f"{que}: falta el `texto`.", "SKETCHUP_PIEZA", 400)
+    if dato.get("gira"):
+        raise Fallo(f"{que}: un texto no lleva `gira`: di en qué `cara` va.", "SKETCHUP_PIEZA", 400)
+    cara = pc.plano(str(dato.get("cara") or "frente")).strip()
+    if cara not in CARAS:
+        raise Fallo(f"{que}: la cara es {', '.join(CARAS)}.", "SKETCHUP_PIEZA", 400)
+    return {"texto": texto, "alto": _numero(dato.get("alto"), f"El alto de {que}", 4, 5000), "cara": cara, "en": en,
+            "relieve": _numero(dato.get("relieve") or 1, f"El relieve de {que}", 0.5, 500), "negrita": dato.get("negrita") is True}
 
 
 def _copias(repite, que: str) -> list | None:
@@ -287,7 +359,12 @@ def equipo(nombre, piezas, en=None, giro=0, etiqueta=None, descripcion=None) -> 
     hechas = [_pieza(p, n) for n, p in enumerate(piezas, 1)]
     if sum(len(p.get("copias") or [0]) for p in hechas) > COPIAS:
         raise Fallo(f"Son más de {COPIAS} piezas contando las repetidas. Simplifícalo.", "SKETCHUP_PIEZA", 400)
-    esquinas = [[q + (c[i] if c else 0) for i, q in enumerate(p)] for h in hechas for p in h["puntos"]
+    if sum(sum(len(c) - 2 for c in p.get("caras") or []) * len(p.get("copias") or [0]) for p in hechas) > TRIANGULOS:
+        raise Fallo("Tiene demasiado detalle para que SketchUp vaya bien. Quita piezas repetidas o pon menos curvas.", "SKETCHUP_PIEZA", 400)
+    solidas = [h for h in hechas if h["forma"] != "texto"]
+    if not solidas:
+        raise Fallo("Un equipo no puede ser solo un texto.", "SKETCHUP_PIEZA", 400)
+    esquinas = [[q + (c[i] if c else 0) for i, q in enumerate(p)] for h in solidas for p in h["puntos"]
                 for c in _extremos(h.get("copias"))]
     caja = [[round(f(e[i] for e in esquinas), 4) for i in range(3)] for f in (min, max)]
     dato = {"nombre": nombre, "piezas": hechas, "caja": caja, "en": _tres(en or [0, 0, 0], "La posición"),
@@ -311,13 +388,15 @@ def _medidas(caja) -> str:
     return " × ".join(f"{round(b - a, 1):g}" for a, b in zip(*caja)) + " mm" if caja else "sin medidas"
 
 
-def ojo(herramienta: str, datos: dict) -> list[str]:
+def ojo(herramienta: str, datos: dict, buzon: Path | None = None) -> list[str]:
     """Lo que la persona tiene que ver de un vistazo antes de aprobar."""
     try:
         if herramienta == "crear_equipo":
-            e = equipo(datos.get("nombre"), datos.get("piezas"), datos.get("en"), datos.get("giro"), datos.get("etiqueta"))
+            suyo = _lee_boceto(datos["boceto"], buzon) if datos.get("boceto") else datos
+            e = equipo(datos.get("nombre") or suyo.get("nombre"), suyo.get("piezas"), datos.get("en"), datos.get("giro"), datos.get("etiqueta"))
             cuantas = sum(len(p.get("copias") or [0]) for p in e["piezas"])
-            return [f"añade al modelo abierto «{e['nombre']}», de {_medidas(e['caja'])} (ancho × fondo × alto), con {cuantas} "
+            hace = f"cambia el n.º {datos['sustituye']} del modelo por" if datos.get("sustituye") else "añade al modelo abierto"
+            return [f"{hace} «{e['nombre']}», de {_medidas(e['caja'])} (ancho × fondo × alto), con {cuantas} "
                     f"pieza{'s' if cuantas != 1 else ''}. Se deshace con Ctrl+Z."] + _tamano(e["caja"])
         if herramienta == "colocar":
             n = len(datos.get("sitios") or [])
@@ -435,7 +514,9 @@ def _revisa(v: dict) -> list[dict]:
         if m["espejado"]:
             apunta("están en espejo", f, de)
         recto = min(m["giro"] % 90, 90 - m["giro"] % 90) < 0.02
-        if m["inclinado"] or not recto:
+        # De pie o tumbado un cuarto de vuelta justo (un texto en el frontal) sigue estando en los ejes.
+        en_ejes = all(min(abs(x), abs(abs(x) - 1)) < 0.0003 for i in (0, 4, 8) for x in f["matriz"][i:i + 3])
+        if (m["inclinado"] or not recto) and not en_ejes:
             apunta("están girados fuera de los ejes; mira si es a propósito", f, de,
                    "inclinado" if m["inclinado"] else f"{m['giro']:g}°")
         if SIN_NOMBRE.fullmatch((f["nombre"] or f["definicion"]).strip()):
@@ -444,7 +525,7 @@ def _revisa(v: dict) -> list[dict]:
             mayor = max(b - a for a, b in zip(*caja))
             if mayor < 10 or mayor > 200_000:
                 apunta("tienen una medida rara: ¿metros tomados por milímetros, o al revés?", f, de, _medidas(caja))
-        clave = (de, f["definicion"], tuple(round(x, 3) for x in f["matriz"]))
+        clave = (de, f["definicion"], tuple(round(x, 3) for x in f["matriz"]), tuple(round(x, 1) for p in caja or [] for x in p))
         if clave in puestos:
             apunta("están repetidos, uno encima de otro", f, de)
         puestos[clave] = f
@@ -496,8 +577,91 @@ def _ids(ids) -> list[int]:
     return list(dict.fromkeys(ids))
 
 
-def crear(nombre, piezas, en=None, giro=0, etiqueta=None, descripcion=None, ventana=None) -> dict:
+# ───── Bocetos ─────────────────────────────────────────────
+#
+# Un boceto es un equipo apuntado en un papel, que se dibuja pero no se pone. Cada cambio es un boceto nuevo:
+# el que la persona aprueba no puede cambiar despues.
+
+def _lee_boceto(cual, buzon: Path | None = None) -> dict:
+    if not re.fullmatch(r"b\d{1,15}", str(cual)):
+        raise Fallo("Un boceto se dice por su número, como «b12».", "SKETCHUP_BOCETO", 400)
+    try:
+        dato = json.loads(((buzon or _buzon()) / f"boceto-{cual}.json").read_text(encoding="utf-8"))
+        return dato if isinstance(dato, dict) else {}
+    except (OSError, ValueError) as exc:
+        raise Fallo(f"El boceto {cual} ya no está. Hazlo otra vez.", "SKETCHUP_BOCETO", 404) from exc
+
+
+def _colores(hechas) -> list[dict]:
+    salen = []
+    for h in hechas:
+        h = dict(h)
+        color = h.get("color") or "#e8ebee"
+        h["color"] = tuple(int(color[i:i + 2], 16) for i in (1, 3, 5))
+        if h["forma"] == "texto":
+            h["puntos"], h["caras"] = formas3d.letras(h["texto"], h["alto"], h["cara"], h["en"], h["relieve"])
+            h["lineas"] = False
+        salen.append(h)
+    return salen
+
+
+def boceto(nombre=None, piezas=None, base=None, quita=None, vistas=None, solo=None, descripcion=None) -> tuple[dict, bytes]:
+    """Apuntarlo y dibujarlo. Con `base`, las piezas son las que cambian o se anaden: se reconocen por su nombre."""
+    if base:
+        antes = _lee_boceto(base)
+        nuevas = piezas or []
+        if not isinstance(nuevas, list) or any(not isinstance(p, dict) or not p.get("nombre") for p in nuevas):
+            raise Fallo("Al cambiar un boceto, cada pieza lleva el `nombre` de la que cambia, o uno nuevo si se añade.", "SKETCHUP_BOCETO", 400)
+        fuera, suyas = {str(q) for q in quita or []}, {str(p["nombre"]): p for p in nuevas}
+        habia = [str(p.get("nombre")) for p in antes["piezas"]]
+        faltan = sorted(fuera - set(habia))
+        if faltan:
+            raise Fallo(f"En ese boceto no hay ninguna pieza que se llame {', '.join(faltan)}.", "SKETCHUP_BOCETO", 404)
+        piezas = [suyas.pop(str(p.get("nombre")), p) for p in antes["piezas"] if str(p.get("nombre")) not in fuera] + \
+                 [p for p in nuevas if str(p["nombre"]) in suyas]
+        nombre, descripcion = nombre or antes["nombre"], descripcion or antes.get("descripcion")
+    dato = equipo(nombre, piezas, descripcion=descripcion)
+    nombres = [p["nombre"] for p in dato["piezas"]]
+    if len(set(nombres)) < len(nombres):
+        raise Fallo("Hay dos piezas con el mismo nombre: ponles nombres distintos, que con ellos se corrigen.", "SKETCHUP_BOCETO", 400)
+    quiere = [pc.plano(str(v)).strip() for v in vistas or ["frente", "iso"]][:3]
+    if any(v not in boceto3d.VISTAS for v in quiere):
+        raise Fallo("Las vistas son: " + ", ".join(boceto3d.VISTAS) + ".", "SKETCHUP_VISTA", 400)
+    dibuja = [h for h in dato["piezas"] if not solo or h["nombre"] in solo]
+    if not dibuja:
+        raise Fallo("En `solo` van nombres de piezas de este boceto.", "SKETCHUP_BOCETO", 400)
+    imagen = boceto3d.png([boceto3d.pinta(_colores(dibuja), v) for v in quiere])
+    cual = f"b{int(time.time() * 1000)}{next(_NUMERO) % 10}"
+    _buzon().mkdir(parents=True, exist_ok=True)
+    provisional = _buzon() / f"boceto-{cual}.tmp"
+    provisional.write_text(json.dumps({"nombre": dato["nombre"], "piezas": [{**p, "nombre": n} for p, n in zip(piezas, nombres)],
+                                       "descripcion": dato.get("descripcion", "")}, ensure_ascii=False), encoding="utf-8")
+    os.replace(provisional, _buzon() / f"boceto-{cual}.json")
+    return {"boceto": cual, "medidas_mm": _medidas(dato["caja"]), "piezas": nombres, "vistas": quiere,
+            "ahora": "Compáralo con las fotos y el plano. Si algo no se parece, corrígelo con `base` y solo las piezas que cambian. "
+                     "Cuando esté bien, crear_equipo con este `boceto`."}, imagen
+
+
+NUEVO = "1.1.0"                   # desde este complemento hay textos, transparencias y sustituir
+
+
+def _al_dia(ventana) -> None:
+    dicho = str(_cual(ventana).get("complemento") or "0")
+    if [int(x) for x in re.findall(r"\d+", dicho)[:3]] < [1, 1, 0]:
+        raise Fallo("SketchUp sigue con el complemento de antes de actualizar LIV. Que la persona cierre SketchUp y lo vuelva a abrir; el "
+                    "boceto queda guardado.", "SKETCHUP_VIEJO", 409)
+
+
+def crear(nombre=None, piezas=None, en=None, giro=0, etiqueta=None, descripcion=None, ventana=None, boceto_=None, sustituye=None) -> dict:
+    if boceto_:
+        suyo = _lee_boceto(boceto_)
+        nombre, piezas, descripcion = nombre or suyo["nombre"], suyo["piezas"], descripcion or suyo.get("descripcion")
     dato = equipo(nombre, piezas, en, giro, etiqueta, descripcion)
+    if sustituye is not None:
+        dato["sustituye"] = _ids([sustituye])[0]
+        dato["mismo_sitio"] = en is None
+    if sustituye is not None or any(p["forma"] == "texto" or p.get("opacidad", 1) < 1 for p in dato["piezas"]):
+        _al_dia(ventana)
     puesto = _dicho(_pide("crea", dato, ventana))
     puesto.pop("solido", None)
     return {"puesto": puesto, "piezas": sum(len(p.get("copias") or [0]) for p in dato["piezas"]),
@@ -590,17 +754,37 @@ def servidor():
     def _ver(desde: str = "actual", ids: list[int] | None = None, ventana: int | None = None):
         return Image(data=hace(ver, desde, ids, ventana), format="png")
 
+    @su.tool(name="boceto", annotations=mira, description=(
+        "Dibuja un equipo SIN tocar el modelo y te devuelve su imagen, para que lo compares con las fotos y el plano y lo corrijas las veces "
+        "que haga falta antes de pedir permiso. Empieza siempre por aquí. TODO EN MILÍMETROS, alrededor del punto de inserción [0, 0, 0]: x = "
+        "ancho, y = fondo (el frente mira hacia -y), z = alto. Para corregir: `base` (el número del boceto anterior), en `piezas` solo las que "
+        "cambian o se añaden (por su nombre) y en `quita` las que sobran. `vistas`, hasta tres: frente, atras, derecha, izquierda, planta, abajo, "
+        "iso, iso_abajo. `solo`: nombres de piezas, para verlas de cerca.\n"
+        "Cada pieza: `nombre` (único), `forma`, `en` [x, y, z], `color` #rrggbb, `opacidad` 0-1 y, si hace falta, `gira` [gx, gy, gz] en grados y "
+        "`repite` {veces, paso: [x, y, z]} (una lista de dos hace una cuadrícula). Formas:\n"
+        "- caja: `medidas` [ancho, fondo, alto]; `en` es su esquina más baja. `eje`: hacia dónde se levanta (z). `redondeo`: radio de las cuatro "
+        "aristas que van con el eje. `canto`: radio con que se redondean los bordes de sus dos tapas. `grosor`: la deja hueca, como un marco. Un "
+        "frontal de chapa: eje y, redondeo 12, canto 4.\n"
+        "- cilindro: `diametro`, `largo`, `eje`, `en` = centro de su base; `diametro_final` hace un cono; `canto`.\n"
+        "- tubo: como el cilindro, con `interior`.\n"
+        "- prisma: `perfil` [[a, b] o [a, b, radio], …] y `largo` por `eje`; el radio redondea esa esquina; `canto`. Con eje z el perfil es [x, "
+        "y]; con x, [y, z]; con y, [x, z]. Para paneles y relieves de cualquier contorno.\n"
+        "- torno: `perfil` [[radio, altura], …] que da la vuelta al `eje`: mandos, manómetros, bridas, purgadores.\n"
+        "- tuberia: `recorrido` [[x, y, z], …], `diametro` y `codo` (radio de curva). Los codos salen solos.\n"
+        "- texto: `texto`, `alto`, `cara` (frente, atras, derecha, izquierda, arriba, abajo), `relieve`, `negrita`; `en` es su centro."))
+    def _boceto(nombre: str = "", piezas: list[dict[str, Any]] | None = None, base: str = "", quita: list[str] | None = None,
+                vistas: list[str] | None = None, solo: list[str] | None = None, descripcion: str = ""):
+        dicho, imagen = hace(boceto, nombre, piezas, base, quita, vistas, solo, descripcion)
+        return [json.dumps(dicho, ensure_ascii=False), Image(data=imagen, format="png")]
+
     @su.tool(name="crear_equipo", annotations=pone, description=(
-        "Crea un equipo como un solo componente hecho de piezas y lo pone en el modelo. TODO EN MILÍMETROS. El equipo se "
-        "dibuja alrededor de su punto de inserción [0, 0, 0] (x = ancho, y = fondo, z = alto) y `en` dice dónde va ese punto "
-        "en el modelo; `giro`, grados sobre la vertical. Cada pieza: `nombre`, `forma`, `en` [x, y, z], `color` #rrggbb y: "
-        "caja: `medidas` [ancho, fondo, alto], `en` es su esquina más baja. cilindro: `diametro`, `largo`, `eje` x|y|z, `en` "
-        "es el centro de su base. tubo: igual, con `interior` (diámetro). prisma: `perfil` [[a, b], …] y `largo` por `eje` "
-        "(con eje z el perfil es [x, y]; con x, [y, z]; con y, [x, z]). `repite`: {veces, paso: [x, y, z]}, para aletas o "
-        "lamas; una lista de dos hace una cuadrícula. Si una pieza no queda como sólido cerrado, no se pone nada."))
-    def _crear(nombre: str, piezas: list[dict[str, Any]], en: list[float] | None = None, giro: float = 0,
-               etiqueta: str = "", descripcion: str = "", ventana: int | None = None) -> str:
-        return dice(crear, nombre, piezas, en, giro, etiqueta, descripcion, ventana)
+        "Pone un equipo en el modelo como un solo componente. `boceto`: el número que dio la herramienta boceto cuando ya se parece a lo que es; "
+        "o, para algo muy simple, `nombre` y `piezas` como allí. `en` [x, y, z] en mm dice dónde va su punto de inserción; `giro`, grados sobre la "
+        "vertical. `sustituye`: el id de uno que ya está puesto, para dejar este en su lugar en vez de otro al lado; úsalo siempre que sea "
+        "una versión mejor del mismo. Si una pieza no queda como sólido cerrado, no se pone nada."))
+    def _crear(nombre: str = "", piezas: list[dict[str, Any]] | None = None, en: list[float] | None = None, giro: float = 0,
+               etiqueta: str = "", descripcion: str = "", ventana: int | None = None, boceto: str = "", sustituye: int | None = None) -> str:
+        return dice(crear, nombre, piezas, en, giro, etiqueta, descripcion, ventana, boceto, sustituye)
 
     @su.tool(name="colocar", annotations=pone, description=(
         "Pone más copias de un componente que ya está en el modelo. `equipo`: su nombre exacto; `sitios`: [{en: [x, y, z] "

@@ -7,7 +7,7 @@ module GELA
   module LivSketchup
     unless file_loaded?(__FILE__)
       extension = SketchupExtension.new('LIV', 'liv_sketchup/main')
-      extension.version = '1.0.0'
+      extension.version = '1.1.0'
       extension.creator = 'GELA Engineering Lab'
       extension.description = 'Deja que LIV mire el modelo abierto y ponga equipos en él, con permiso.'
       Sketchup.register_extension(extension, true)

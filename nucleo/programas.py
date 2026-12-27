@@ -181,7 +181,7 @@ def _ojo_openbim(h, d) -> list[str]:
 
 def _ojo_sketchup(h, d) -> list[str]:
     from . import sketchup_mcp                    # aqui: solo hace falta al ir a cambiar un modelo
-    return sketchup_mcp.ojo(h, d)
+    return sketchup_mcp.ojo(h, d, _buzon_su())
 
 
 # ───── El registro ────────────────────────────────────────────────────────
@@ -283,8 +283,8 @@ PROGRAMAS: tuple[Programa, ...] = (
              "hace falta tu clave. Lo revisa tu contador."),
     Programa(
         "sketchup", 9, "SketchUp", _DISENO, 2, "revisar el modelo abierto y poner equipos con permiso", "local",
-        pagina="https://www.sketchup.com/es/download/all", revisada="1.0.0 (propio de LIV)",
-        lee=_j("estado mirar_modelo revisar_modelo ver"), prueba=("estado", {}), avisa=_ojo_sketchup,
+        pagina="https://www.sketchup.com/es/download/all", revisada="1.1.0 (propio de LIV)",
+        lee=_j("estado mirar_modelo revisar_modelo ver boceto"), prueba=("estado", {}), avisa=_ojo_sketchup,
         consejo="Todo en milímetros. Antes de poner nada mira el modelo (estado, mirar_modelo) y pide las medidas que "
                 "falten; si es un equipo de catálogo, sácalas de su ficha, no las inventes. Haz el equipo entero en un solo "
                 "crear_equipo, con pocas piezas y un nombre que diga qué es y su medida; las aletas y lamas, con `repite`. "
@@ -1006,6 +1006,19 @@ def ve(args: dict) -> str:
     except Fallo:
         nombre = _corto(args.get("programa"), 30) or "programa"
     return nombre + " · " + (_corto(args.get("herramienta"), 48) or "?")
+
+
+def tiene(herramienta: str) -> bool:
+    """Si es una herramienta de algun programa conectado, y no de LIV."""
+    return any(herramienta in p.lee or herramienta in fichas.HACE.get(p.id, {}) for p in POR_ID.values())
+
+
+def cual(nombre) -> str:
+    """El id de un programa por como lo llama la persona, o vacio."""
+    try:
+        return de(nombre).id
+    except Fallo:
+        return ""
 
 
 def es_ajeno(args: dict) -> bool:

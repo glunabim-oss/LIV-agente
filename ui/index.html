@@ -773,7 +773,7 @@
         <button type="button" id="tConecta" hidden></button>
         <div class="prueba" id="tFrases"></div>
       </div>
-      <figure id="tVista" hidden><figcaption>Lo que se ve</figcaption><img id="tFoto" alt=""></figure>
+      <figure id="tVista" hidden><figcaption>Lo que se ve</figcaption><button type="button" id="tAmplia" title="Verlo grande"><img id="tFoto" alt=""></button></figure>
       <div class="hecho" id="tHecho" hidden><h3>Lo que he hecho aquí</h3><ul id="tActos"></ul></div>
     </aside>
     <ol class="empieza" id="empieza">
@@ -819,6 +819,7 @@
 
   <!-- Una imagen del correo, grande. Se cierra con Esc, con su boton o tocando fuera. -->
   <!-- Los ajustes que son un formulario: se abren aqui encima, en su apartado, y no en la conversacion. -->
+  <dialog class="amplia" id="tGrande" aria-label="Lo que ha enseñado el programa, en grande"><button type="button" id="tEncoge" title="Clic o Esc para cerrar"><img id="tFotoGrande" alt=""></button></dialog>
   <dialog class="ajuste" id="ajuste" aria-labelledby="ajusteQue">
     <div class="ajuste-cabeza"><h2 id="ajusteQue">Ajustes</h2><button type="button" class="vuelve" id="ajusteCierra">Cerrar</button></div>
     <nav class="ajuste-lados" id="ajusteLados" aria-label="Apartados">

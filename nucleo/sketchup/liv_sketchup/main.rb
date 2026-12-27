@@ -13,7 +13,7 @@ require 'json'
 
 module GELA
   module LivSketchup
-    VERSION = '1.0.0'
+    VERSION = '1.1.0'
     CADA = 0.25                 # segundos entre una mirada al buzon y la siguiente
     LATIDO = 2.0                # segundos entre un «sigo aqui» y el siguiente
     TOPE = 3000                 # objetos que se cuentan de un modelo
@@ -294,13 +294,15 @@ module GELA
       end
     end
 
-    def self.material(color)
-      return nil unless color
-      nombre = "LIV #{color}"
+    def self.material(color, opacidad)
+      return nil unless color || opacidad
+      color ||= '#ffffff'
+      nombre = opacidad ? "LIV #{color} #{(opacidad.to_f * 100).round}%" : "LIV #{color}"
       m = modelo.materials[nombre]
       return m if m
       m = modelo.materials.add(nombre)
       m.color = Sketchup::Color.new(*color.delete('#').scan(/../).map { |c| c.to_i(16) })
+      m.alpha = opacidad.to_f if opacidad
       m
     end
 
@@ -311,12 +313,37 @@ module GELA
         Geom::Transformation.rotation(origen, Geom::Vector3d.new(0, 0, 1), giro.to_f * Math::PI / 180)
     end
 
+    # Hacia donde mira un texto: su derecha, su arriba y hacia donde sale.
+    CARAS = { 'frente' => [[1, 0, 0], [0, 0, 1], [0, -1, 0]], 'atras' => [[-1, 0, 0], [0, 0, 1], [0, 1, 0]],
+              'derecha' => [[0, 1, 0], [0, 0, 1], [1, 0, 0]], 'izquierda' => [[0, -1, 0], [0, 0, 1], [-1, 0, 0]],
+              'arriba' => [[1, 0, 0], [0, 1, 0], [0, 0, 1]], 'abajo' => [[-1, 0, 0], [0, 1, 0], [0, 0, -1]] }
+
+    # Un texto en relieve, centrado en su punto. Las letras las hace SketchUp.
+    def self.texto(entities, pieza)
+      bien = entities.add_3d_text(pieza['texto'], TextAlignLeft, 'Arial', pieza['negrita'] ? true : false, false,
+                                  pieza['alto'].to_f.mm, 0.0, 0.0, true, pieza['relieve'].to_f.mm)
+      hay = entities.to_a
+      raise Aviso, "SketchUp no ha podido escribir «#{pieza['texto']}»." if !bien || hay.empty?
+      caja = Geom::BoundingBox.new
+      hay.each { |e| caja.add(e.bounds) }
+      medio = Geom::Transformation.new(Geom::Point3d.new(-caja.center.x, -caja.center.y, 0))
+      ejes = (CARAS[pieza['cara']] || CARAS['frente']).map { |v| Geom::Vector3d.new(*v) }
+      Geom::Transformation.axes(punto(pieza['en']), *ejes) * medio
+    end
+
     def self.crea(datos)
+      vieja = datos['sustituye'] ? mios([datos['sustituye']])[0] : nil
       equipo = modelo.definitions.add(datos['nombre'])
       equipo.description = datos['descripcion'].to_s
+      textos = []
       datos['piezas'].each do |pieza|
         copias = pieza['copias']
-        if copias
+        if pieza['forma'] == 'texto'
+          una = modelo.definitions.add("#{equipo.name} - #{pieza['nombre']}")
+          va = texto(una.entities, pieza)
+          textos += (copias || [[0, 0, 0]]).map { |c| [una, Geom::Transformation.new(punto(c)) * va, pieza] }
+          next
+        elsif copias
           una = modelo.definitions.add("#{equipo.name} - #{pieza['nombre']}")
           solido(una.entities, pieza)
           puestas = copias.map { |c| equipo.entities.add_instance(una, Geom::Transformation.new(punto(c))) }
@@ -326,7 +353,7 @@ module GELA
           grupo.name = pieza['nombre']
           puestas = [grupo]
         end
-        pinta = material(pieza['color'])
+        pinta = material(pieza['color'], pieza['opacidad'])
         puestas.each { |e| e.material = pinta } if pinta
         next if puestas[0].manifold?
         raise Aviso, "«#{pieza['nombre']}» no ha quedado como un sólido cerrado, así que no he puesto nada. Revisa sus medidas."
@@ -336,8 +363,20 @@ module GELA
       quiere = datos['caja']
       justa = hay && [0, 1].all? { |i| [0, 1, 2].all? { |j| (hay[i][j] - quiere[i][j]).abs < 0.5 } }
       raise Aviso, 'El equipo no ha salido con las medidas pedidas, así que no he puesto nada.' unless justa
-      puesto = modelo.entities.add_instance(equipo, sitio(datos['en'], datos['giro']))
+      # Los textos, despues de comprobar las medidas: sus letras son de SketchUp y no se saben de antemano.
+      textos.each do |una, donde, pieza|
+        puesto = equipo.entities.add_instance(una, donde)
+        pinta = material(pieza['color'], pieza['opacidad'])
+        puesto.material = pinta if pinta
+      end
+      equipo.invalidate_bounds
+      donde = vieja && datos['mismo_sitio'] ? vieja.transformation : sitio(datos['en'], datos['giro'])
+      puesto = modelo.entities.add_instance(equipo, donde)
       puesto.layer = modelo.layers.add(datos['etiqueta']) if datos['etiqueta']
+      if vieja
+        puesto.layer = vieja.layer unless datos['etiqueta']
+        modelo.entities.erase_entities([vieja])
+      end
       ficha(puesto)
     end
 

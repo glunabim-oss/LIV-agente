@@ -22,13 +22,16 @@ from collections import deque
 
 from . import herramientas as caja
 from . import diario as _diario
-from . import correo, habilidades, lugar, memoria, nube, paginas, personalidad, taller, vista, vozpro
+from . import correo, habilidades, lugar, memoria, nube, paginas, personalidad, programas, taller, vista, vozpro
 from .errores import Fallo
 from .habla import MARCAS, sin_marcas
 
 PASOS = 16                 # vueltas de herramientas por turno, como mucho
 PASOS_PROGRAMA = 24        # las mismas, si en el turno se trabaja en un programa conectado: mirar un tablero son varias
 DETALLE = 12_000           # letras de lo que se ensena al pedir permiso: un correo cabe entero
+PASOS_DISENO = 40          # y si se dibuja: buscar la ficha, mirarla, y varias vueltas de boceto
+SITIO_DISENO = 32_000      # un equipo de sesenta piezas no cabe en lo de hablar
+DISENO = {"sketchup", "revit", "autocad", "blender"}
 SITIO = 4000               # tokens que se le dejan generar por vuelta
 LLENA = 150_000            # con la conversacion asi de larga, se empieza otra
 PAUSA = 45 * 60            # tras este rato sin hablar, se empieza otra
@@ -212,6 +215,7 @@ def por_recelo(ve: str, args: dict) -> str:
 
 class Agente:
     ajeno = False                      # si en esta conversacion se ha leido algo escrito por otros
+    disena = False                     # si en esta conversacion se dibuja en un programa de diseno
     _en_programa = False               # si en este turno se trabaja en un programa conectado
 
     def __init__(self, cliente=None, catalogo=caja.CATALOGO, modelo: str = "",
@@ -243,15 +247,24 @@ class Agente:
         self.gastado = 0.0                 # en esta sesion
         self.nueva()
 
+    def _a_disenar(self) -> None:
+        """Dibujar pide la cabeza capaz, tiempo para pensar y sitio. Y se queda asi hasta la conversacion siguiente: ir y
+        venir entre dos modelos paga la conversacion entera cada vez."""
+        if not self.disena:
+            self.disena = True
+            self._reparte()
+
     def _reparte(self) -> None:
         auto = self.elegido == nube.AUTO
-        self.modelo = nube.RAPIDO if auto else self.elegido
+        self.modelo = nube.RAPIDO if auto and not self.disena else nube.CAPAZ if auto else self.elegido
         self.fondo = nube.CAPAZ if auto else self.elegido
 
     # ───── La conversacion ────────────────────────────────────────────────
 
     def nueva(self) -> None:
         """Empezar una conversacion: aqui, y solo aqui, se fijan instrucciones y herramientas."""
+        self.disena = False
+        self._reparte()
         # El orden importa para la cache: lo que menos cambia, primero.
         sistema = (ERES + personalidad.texto() + QUIEN.replace(SABES, "")
                    # Solo quien habla con la persona, y solo si su voz lo va a interpretar.
@@ -310,9 +323,9 @@ class Agente:
     def _pide(self, al_texto):
         """Una llamada al modelo. El texto llega a trozos; al final, el mensaje entero."""
         cuerpo = dict(
-            model=self.modelo, max_tokens=self.sitio, system=self.sistema,
+            model=self.modelo, max_tokens=max(self.sitio, SITIO_DISENO) if self.disena else self.sitio, system=self.sistema,
             messages=self.mensajes,
-            output_config={"effort": self.esfuerzo},
+            output_config={"effort": "high" if self.disena and self.esfuerzo in ("low", "medium") else self.esfuerzo},
             # Lo ya enviado se guarda en cache y se paga a la veinteava parte:
             # instrucciones, herramientas y toda la conversacion anterior.
             cache_control={"type": "ephemeral"},
@@ -388,6 +401,8 @@ class Agente:
         if donde != self.donde:
             self.donde = donde
             notas.append(donde or "[Ya no está trabajando con un programa en concreto.]")
+        if donde and taller.elegido() in DISENO:
+            self._a_disenar()
         if imagenes:
             notas.append(taller.dichas(imagenes))
         paginas.conoce_texto(dicho)               # las direcciones que dice la persona se pueden leer
@@ -407,7 +422,7 @@ class Agente:
         self.de_mas = 0.0
         try:
             vueltas, self._en_programa = 0, False
-            while vueltas < (max(self.pasos, PASOS_PROGRAMA) if self._en_programa else self.pasos):
+            while vueltas < self._tope():
                 vueltas += 1
                 final = self._pide(lambda trozo: emite({"t": "texto", "d": trozo}))
                 gasto = nube.coste(getattr(final, "usage", None), self.modelo)
@@ -489,7 +504,13 @@ class Agente:
             resultados.append(resultado)
         return resultados
 
+    def _tope(self) -> int:
+        return max(self.pasos, PASOS_DISENO if self._en_programa and self.disena else PASOS_PROGRAMA if self._en_programa else 0)
+
     def _una(self, mano, args, emite, hechos, nombre):
+        if mano is None and "usar_programa" in self.manos and programas.tiene(nombre):
+            return (f"«{nombre}» es de un programa conectado, no tuya: pídela con usar_programa, con el programa, "
+                    f"herramienta «{nombre}» y sus datos."), True
         if mano is None:
             emite({"t": "accion", "ve": nombre, "ok": False, "dice": "no sé hacer eso"})
             return f"No existe la herramienta {nombre}.", True
@@ -499,6 +520,8 @@ class Agente:
         recelo = not espera and self.ajeno and recela(mano, args)
         if mano.nombre in ("programas", "usar_programa"):
             self._en_programa = True
+            if programas.cual(args.get("programa")) in DISENO:
+                self._a_disenar()
         if espera or recelo:
             self._numero += 1
             self.pendientes[self._numero] = (mano, args)

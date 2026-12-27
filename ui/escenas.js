@@ -1179,7 +1179,7 @@ function tecla(e){
   // Ponerse a escribir abre la barra: no hace falta buscar el boton.
   const en = e.target && e.target.tagName;
   if(e.key && e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey && !ESCRIBE_EN.includes(en)
-     && !(e.target && e.target.isContentEditable) && !$('ajuste').open) escribir(true);
+     && !(e.target && e.target.isContentEditable) && !$('ajuste').open && !$('tGrande').open) escribir(true);
 }
 
 function arranca(m){

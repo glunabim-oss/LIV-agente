@@ -199,7 +199,15 @@ def _clase(datos: bytes):
     if datos[:6] in (b"GIF87a", b"GIF89a") and len(datos) >= 10:
         return "image/gif", int.from_bytes(datos[6:8], "little"), int.from_bytes(datos[8:10], "little")
     if datos[:4] == b"RIFF" and datos[8:12] == b"WEBP":
-        return "image/webp", 0, 0
+        ancho = alto = 0
+        if datos[12:16] == b"VP8X" and len(datos) >= 30:
+            ancho, alto = (int.from_bytes(datos[i:i + 3], "little") + 1 for i in (24, 27))
+        elif datos[12:16] == b"VP8 " and len(datos) >= 30:
+            ancho, alto = (int.from_bytes(datos[i:i + 2], "little") & 0x3FFF for i in (26, 28))
+        elif datos[12:16] == b"VP8L" and len(datos) >= 25:
+            junto = int.from_bytes(datos[21:25], "little")
+            ancho, alto = (junto & 0x3FFF) + 1, (junto >> 14 & 0x3FFF) + 1
+        return "image/webp", ancho, alto
     if datos[:3] == b"\xff\xd8\xff":
         i = 2
         while i + 9 < len(datos):                 # de marca en marca hasta la que dice el tamano

@@ -6,6 +6,7 @@ principio a fin, que cada pieza quede como un sólido cerrado, que un cambio sea
 manera de mandarle código.
 """
 import json
+import math
 import os
 import re
 import shutil
@@ -18,7 +19,7 @@ from importlib.util import find_spec
 from pathlib import Path
 from unittest import mock
 
-from nucleo import enlaces, lugar, pc, programas
+from nucleo import boceto3d, enlaces, lugar, pc, programas
 from nucleo import sketchup_mcp as su
 from nucleo.errores import Fallo
 from tests.apoyo import casa_de_prueba
@@ -57,6 +58,79 @@ class PiezasTests(Caso):
                             self.assertAlmostEqual(min(q[i] for q in p["puntos"]), cotas[0][i], places=3)
                             self.assertAlmostEqual(max(q[i] for q in p["puntos"]), cotas[1][i], places=3)
 
+    def cierra(self, p):
+        lados = Counter((a, b) for c in p["caras"] for a, b in zip(c, c[1:] + c[:1]))
+        self.assertTrue(all(n == 1 and lados[(b, a)] == 1 for (a, b), n in lados.items()), "no cierra")
+        self.assertGreater(su.volumen(p["puntos"], p["caras"]), 0, "mira hacia dentro")
+        for c in p["caras"]:                      # y cada cara es plana: SketchUp no admite otra cosa
+            q = [p["puntos"][i] for i in c]
+            n = boceto3d._normal(q)
+            fuera = max(abs(sum(n[k] * (r[k] - q[0][k]) for k in range(3))) for r in q)
+            self.assertLess(fuera, 0.01, "una cara no es plana")
+            self.assertGreater(min(math.dist(a, b) for a, b in zip(q, q[1:] + q[:1])), 0.03, "una arista que SketchUp no vería")
+
+    def test_rounded_shapes_close_with_flat_faces_and_keep_their_size(self):
+        frontal = [[52, 174, 6], [225, 191, 600], [398, 174, 6], [390, 92, 10], [225, 70, 600], [60, 92, 10]]
+        for dato, mide in (
+                ({"forma": "caja", "medidas": [450, 24, 760], "eje": "y", "redondeo": 8, "canto": 6}, [450, 24, 760]),
+                ({"forma": "caja", "medidas": [40, 40, 10], "redondeo": 20}, [40, 40, 10]),
+                ({"forma": "caja", "medidas": [40, 60, 10], "canto": 2}, [40, 60, 10]),
+                ({"forma": "caja", "medidas": [300, 20, 200], "eje": "y", "redondeo": 10, "grosor": 15}, [300, 20, 200]),
+                ({"forma": "cilindro", "diametro": 60, "largo": 30, "canto": 5, "eje": "x"}, [30, 60, 60]),
+                ({"forma": "cilindro", "diametro": 100, "diametro_final": 60, "largo": 80}, [100, 100, 80]),
+                ({"forma": "prisma", "perfil": frontal, "largo": 20, "canto": 4, "eje": "y"}, None),
+                ({"forma": "torno", "perfil": [[0, 0], [30, 0], [30, 10], [12, 14], [12, 40], [0, 46]]}, [60, 60, 46]),
+                ({"forma": "torno", "perfil": [[30, 0], [30, 10], [10, 12]], "eje": "y"}, [60, 12, 60]),
+                ({"forma": "tuberia", "diametro": 125, "codo": 90, "recorrido": [[0, 0, 0], [0, 0, 200], [-200, 0, 200]]}, [262.5, 125, 262.5]),
+                ({"forma": "tuberia", "diametro": 20, "recorrido": [[0, 0, 0], [0, 0, 100], [100, 0, 100], [100, 80, 100], [180, 80, 20]]}, None),
+                ({"forma": "caja", "medidas": [100, 10, 10], "gira": [0, 0, 90]}, [10, 100, 10])):
+            with self.subTest(dato=str(dato)[:80]):
+                p = su._pieza(dato, 1)
+                self.cierra(p)
+                if mide:
+                    caja = [max(q[i] for q in p["puntos"]) - min(q[i] for q in p["puntos"]) for i in range(3)]
+                    for a, b in zip(caja, mide):
+                        self.assertAlmostEqual(a, b, delta=1.5)
+
+    def test_a_rounding_that_does_not_fit_is_said_and_not_drawn_broken(self):
+        for dato in ({"forma": "caja", "medidas": [10, 10, 3], "canto": 2}, {"forma": "cilindro", "diametro": 10, "largo": 50, "canto": 5},
+                     {"forma": "prisma", "perfil": [[0, 0], [100, 0], [100, 4], [0, 4]], "largo": 50, "canto": 3},
+                     {"forma": "torno", "perfil": [[10, 0], [0, 5], [10, 10]]}, {"forma": "torno", "perfil": [[10, 0], [10, 0]]},
+                     {"forma": "tuberia", "diametro": 50, "recorrido": [[0, 0, 0], [0, 0, 20], [20, 0, 20]]},
+                     {"forma": "tuberia", "diametro": 10, "recorrido": [[0, 0, 0], [0, 0, 50], [0, 0, 0]]},
+                     {"forma": "texto", "texto": " ", "alto": 10}, {"forma": "texto", "texto": "A", "alto": 10, "cara": "lado"}):
+            with self.subTest(dato=str(dato)[:80]):
+                self.falla("SKETCHUP_PIEZA", su._pieza, dato, 1)
+
+    def test_a_sketch_is_seen_corrected_by_name_and_then_placed_as_approved(self):
+        with tempfile.TemporaryDirectory() as sitio, mock.patch.dict(os.environ, {"LIV_SKETCHUP_BUZON": sitio}):
+            uno, dibujo = su.boceto("Caldera", [{"nombre": "cuerpo", "forma": "caja", "medidas": [450, 377, 763]},
+                                                {"nombre": "mando", "forma": "cilindro", "eje": "y", "diametro": 40, "largo": 20, "en": [225, -20, 120]},
+                                                {"nombre": "marca", "forma": "texto", "texto": "BAXI", "alto": 30, "en": [225, 0, 300]}])
+            self.assertTrue(dibujo.startswith(b"\x89PNG"))
+            self.assertEqual(uno["medidas_mm"], "450 × 397 × 763 mm")
+            otro, distinto = su.boceto(base=uno["boceto"], quita=["marca"], piezas=[
+                {"nombre": "mando", "forma": "cilindro", "eje": "y", "diametro": 60, "largo": 23, "en": [225, -23, 120]},
+                {"nombre": "gas", "forma": "tubo", "diametro": 26, "interior": 20, "largo": 30, "en": [127, 282, -30]}])
+            self.assertEqual((otro["piezas"], otro["medidas_mm"]), (["cuerpo", "mando", "gas"], "450 × 400 × 793 mm"))
+            self.assertNotEqual(dibujo, distinto)
+            self.assertEqual(len(su._lee_boceto(uno["boceto"])["piezas"]), 3, "el primero no cambia: puede estar esperando permiso")
+            dice, = su.ojo("crear_equipo", {"boceto": otro["boceto"], "sustituye": 7}, Path(sitio))
+            self.assertIn("cambia el n.º 7 del modelo por «Caldera», de 450 × 400 × 793 mm", dice)
+            self.assertIn("mando", self.falla("SKETCHUP_BOCETO", su.boceto, "X", [{"nombre": "a", "forma": "caja", "medidas": [9, 9, 9]}], solo=["mando"])
+                          + "mando")
+            self.falla("SKETCHUP_BOCETO", su.boceto, base=uno["boceto"], quita=["no está"])
+            self.falla("SKETCHUP_BOCETO", su.boceto, base="../../algo")
+            self.falla("SKETCHUP_VISTA", su.boceto, base=uno["boceto"], vistas=["dentro"])
+
+    def test_the_sketch_shows_what_is_in_front_and_hides_what_is_behind(self):
+        cubo = {"forma": "caja", "medidas": [100, 100, 100]}
+        rojo, azul = {**cubo, "nombre": "a", "color": "#ff0000"}, {**cubo, "nombre": "b", "color": "#0000ff", "en": [0, 200, 0]}
+        for vista, gana in (("frente", 0), ("atras", 2)):
+            lienzo = boceto3d.pinta(su._colores(su.equipo("X", [rojo, azul])["piezas"]), vista, 200, 200)
+            medio = lienzo[100][300:303]
+            self.assertEqual(max(range(3), key=lambda i: medio[i]), gana, vista)
+
     def test_the_box_counts_every_copy(self):
         e = su.equipo("Radiador", RADIADOR)
         self.assertEqual(e["caja"], [[0, 0, 100], [800, 90, 700]])
@@ -68,7 +142,7 @@ class PiezasTests(Caso):
     def test_what_makes_no_sense_is_refused_before_touching_the_model(self):
         caja = {"forma": "caja", "medidas": [1, 1, 1]}
         for codigo, piezas in (
-                ("SKETCHUP_PIEZA", []), ("SKETCHUP_PIEZA", "caja"), ("SKETCHUP_PIEZA", [caja] * 81), ("SKETCHUP_PIEZA", [{"forma": "esfera"}]),
+                ("SKETCHUP_PIEZA", []), ("SKETCHUP_PIEZA", "caja"), ("SKETCHUP_PIEZA", [caja] * 201), ("SKETCHUP_PIEZA", [{"forma": "esfera"}]),
                 ("SKETCHUP_PIEZA", [{**caja, "radio": 3}]), ("SKETCHUP_MEDIDA", [{"forma": "caja", "medidas": [0.6, 0.1, 0.8]}]),
                 ("SKETCHUP_MEDIDA", [{"forma": "caja", "medidas": [1, 1]}]), ("SKETCHUP_MEDIDA", [{"forma": "caja", "medidas": [1, True, 1]}]),
                 ("SKETCHUP_MEDIDA", [{"forma": "caja", "medidas": [1, float("nan"), 1]}]),
@@ -154,6 +228,34 @@ class ModeloTests(ConSketchup):
         self.assertEqual((segundo["medidas_mm"], segundo["en_mm"]), ([800, 90, 600], [0, 5000, 0]))
         self.assertEqual(self.diario.read_text(encoding="utf-8").split("\n")[1:3], ["hecho: LIV: crear Radiador 600x800", "hecho: LIV: colocar Radiador 600x800"])
         self.assertEqual(su.revisar()["que_mirar"], [])
+
+    def test_a_better_version_takes_the_place_of_the_old_one(self):
+        self.abre("mesa")
+        piezas = [{"nombre": "cuerpo", "forma": "caja", "medidas": [450, 24, 760], "eje": "y", "redondeo": 8, "canto": 6, "color": "#f1f2f0"},
+                  {"nombre": "visor", "forma": "caja", "medidas": [60, 3, 40], "en": [195, -3, 120], "opacidad": 0.4},
+                  {"nombre": "marca", "forma": "texto", "texto": "BAXI", "alto": 20, "relieve": 2, "en": [225, 0, 300]}]
+        vieja = su.crear("Caldera", [{"forma": "caja", "medidas": [450, 377, 766]}], [500, 100, 900], 90, "Clima")["puesto"]
+        cual = su.boceto("Caldera", piezas)[0]["boceto"]
+        nueva = su.crear(boceto_=cual, sustituye=vieja["id"])["puesto"]
+        self.assertEqual((nueva["en_mm"], nueva["giro"], nueva["etiqueta"]), ([500, 100, 900], 90, "Clima"))
+        quedan = su.mirar()["objetos"]
+        self.assertEqual(len(quedan), 3)
+        self.assertNotIn(vieja["id"], [o["id"] for o in quedan])
+        dentro = {o["nombre"]: o for o in su.mirar(nueva["id"])["objetos"]}
+        self.assertEqual(len(dentro), 3)
+        marca = next(o for n, o in dentro.items() if n not in ("cuerpo", "visor"))
+        self.assertEqual(marca["medidas_mm"], [56, 2, 20], "de pie y mirando al frente")
+        self.assertEqual(marca["esquina_mm"][1:], [-2, 290], "apoyada en el frontal y centrada")
+        self.assertEqual([q["que"][:12] for q in su.revisar()["que_mirar"]], [], "lo que pone LIV pasa su propia revisión")
+        self.assertIn("Mira el modelo otra vez", self.falla("SKETCHUP_NO", su.crear, boceto_=cual, sustituye=vieja["id"]))
+        self.assertEqual(su.mirar()["total"], 3)
+
+    def test_an_old_add_on_asks_to_reopen_sketchup(self):
+        self.abre("mesa")
+        with mock.patch.object(su, "_cual", return_value={"complemento": "1.0.0"}):
+            dice = self.falla("SKETCHUP_VIEJO", su.crear, "X", [{"forma": "caja", "medidas": [9, 9, 9], "opacidad": 0.5}])
+        self.assertIn("vuelva a abrir", dice)
+        self.assertEqual(su.mirar()["total"], 2)
 
     def test_moving_turning_and_deleting_only_touch_what_is_loose_and_unlocked(self):
         self.abre("mesa")
@@ -255,7 +357,7 @@ class DesdeLivTests(ConSketchup):
     def test_it_is_installed_used_and_taken_out(self):
         self.assertEqual((self.fila()["falta"], self.fila()["programa"]), ("instalar", "SketchUp 2024"))
         fila = self.pulsa("instala")
-        self.assertEqual((fila["estado"], fila["cerrado"], fila["version"]), ("puesta", True, "1.0.0"), fila["dice"])
+        self.assertEqual((fila["estado"], fila["cerrado"], fila["version"]), ("puesta", True, "1.1.0"), fila["dice"])
         self.abre("mesa")
         self.assertNotIn("cerrado", self.pulsa("conecta"))
         dado = programas.usa({"programa": "SketchUp", "herramienta": "mirar_modelo", "datos": {}})
@@ -267,6 +369,13 @@ class DesdeLivTests(ConSketchup):
         self.assertIn("OJO: añade al modelo abierto «Radiador 600x800», de 800 × 90 × 600 mm", detalle)
         self.assertIn('"medidas": [50, 90, 600]', detalle)
         self.assertIn("sólido cerrado", programas.usa(orden))
+        dibuja = {"programa": "SketchUp", "herramienta": "boceto", "datos": {"nombre": "Radiador", "piezas": RADIADOR}}
+        self.assertFalse(programas._pide_permiso(dibuja), "dibujarlo no toca su modelo")
+        visto = programas.usa(dibuja)
+        self.assertEqual([b["source"]["media_type"] for b in visto if b["type"] == "image"], ["image/png"])
+        cual = re.search(r'"boceto": "(b\d+)"', " ".join(b["text"] for b in visto if b["type"] == "text")).group(1)
+        self.assertIn("«Radiador», de 800 × 90 × 600 mm", programas.detalle({**orden, "datos": {"boceto": cual}}))
+        self.assertIn("sólido cerrado", programas.usa({**orden, "datos": {"boceto": cual}}))
         foto = programas.usa({"programa": "SketchUp", "herramienta": "ver", "datos": {"desde": "iso"}})
         imagen, = [b for b in foto if b["type"] == "image"]
         self.assertEqual(imagen["source"]["media_type"], "image/png")

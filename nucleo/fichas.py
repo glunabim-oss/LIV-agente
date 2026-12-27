@@ -102,7 +102,7 @@ HACE = {
         "render_cloud": "Renderizar en la nube, de pago"},
     "sketchup": {
         "estado": "El modelo abierto y sus unidades", "mirar_modelo": "Grupos, componentes y medidas", "revisar_modelo": "Sólidos, escalas y ejes mal puestos",
-        "ver": "Una imagen del modelo"},
+        "ver": "Una imagen del modelo", "boceto": "Dibujar un equipo antes de ponerlo", "crear_equipo": "Poner un equipo en el modelo"},
     "gela": {
         "gela.list_modules": "Los módulos de cálculo", "gela.get_project_context": "Abrir un proyecto de GELA y leerlo",
         "gela.validate_inputs": "Revisar que los datos estén completos", "gela.run_calculation": "Calcular ductos, codos, tes, secciones o un proyecto",

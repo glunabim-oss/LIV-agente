@@ -20,7 +20,7 @@ module Geom
   class Point3d < Vector3d; end
   class BoundingBox
     def initialize; @p = []; end
-    def add(*p); @p.concat(p.flatten); self; end
+    def add(*p); p.flatten.each { |q| @p.concat(q.is_a?(BoundingBox) ? q.corners : [q]) }; self; end
     def empty?; @p.empty?; end
     def min; Point3d.new(*[:x, :y, :z].map { |e| @p.map(&e).min }); end
     def max; Point3d.new(*[:x, :y, :z].map { |e| @p.map(&e).max }); end
@@ -40,6 +40,9 @@ module Geom
       c, s = Math.cos(a), Math.sin(a) * (v.z < 0 ? -1 : 1)
       new([c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, p.x - c * p.x + s * p.y, p.y - s * p.x - c * p.y, 0, 1])
     end
+    def self.axes(o, x, y, z)
+      new([x.x, x.y, x.z, 0, y.x, y.y, y.z, 0, z.x, z.y, z.z, 0, o.x, o.y, o.z, 1])
+    end
     def *(o)
       a = to_a
       if o.is_a?(Transformation)
@@ -53,7 +56,7 @@ end
 
 module Sketchup
   Color = Struct.new(:red, :green, :blue)
-  Material = Struct.new(:name, :color)
+  Material = Struct.new(:name, :color, :alpha)
   Layer = Struct.new(:name)
 
   class Entity
@@ -69,9 +72,11 @@ module Sketchup
   class Edge < Drawingelement
     attr_accessor :soft, :smooth
     attr_reader :faces
-    def initialize; @faces = []; end
+    def initialize(*puntas); @faces, @puntas = [], puntas; end
+    def bounds; Geom::BoundingBox.new.add(*@puntas); end
   end
   class Face < Drawingelement
+    def bounds; Geom::BoundingBox.new.add(*puntos); end
     attr_reader :puntos
     def initialize(puntos)
       @puntos = puntos
@@ -94,10 +99,18 @@ module Sketchup
       cara = mete(Face.new(puntos))
       llave = lambda { |p| [p.x, p.y, p.z].map { |v| (v * 1000).round } }
       puntos.each_with_index do |p, i|
-        k = [llave.call(p), llave.call(puntos[(i + 1) % puntos.length])].sort
-        (@lados[k] ||= mete(Edge.new)).faces << cara
+        q = puntos[(i + 1) % puntos.length]
+        k = [llave.call(p), llave.call(q)].sort
+        (@lados[k] ||= mete(Edge.new(p, q))).faces << cara
       end
       cara
+    end
+    # Una letra es una caja: aqui importa donde cae el texto, no como es.
+    def add_3d_text(texto, _alinea, _letra, _negrita, _cursiva, alto, _tolerancia, z, _relleno, relieve)
+      a, b, c = alto * 0.7 * texto.length, alto, z + relieve
+      p = [[0, 0, z], [a, 0, z], [a, b, z], [0, b, z], [0, 0, c], [a, 0, c], [a, b, c], [0, b, c]].map { |q| Geom::Point3d.new(*q) }
+      [[3, 2, 1, 0], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]].each { |i| add_face(i.map { |k| p[k] }) }
+      true
     end
     def add_group; mete(Group.new(ComponentDefinition.new('Group#1', true), Geom::Transformation.new)); end
     def add_instance(d, t); mete(ComponentInstance.new(d, t)); end
@@ -202,6 +215,7 @@ module Sketchup
   def self.quita; @o.onQuit; end
   def self.register_extension(e, carga); load File.join($complementos, e.path + '.rb') if carga; true; end
 end
+TextAlignLeft = 0
 class SketchupExtension
   attr_accessor :version, :creator, :description, :name, :path
   def initialize(n, p); @name, @path = n, p; end

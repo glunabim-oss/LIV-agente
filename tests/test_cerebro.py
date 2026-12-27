@@ -65,6 +65,42 @@ class RepartoTests(Caso):
         self.assertNotIn(nube.AUTO, nube.PRECIOS, "«auto» no es un modelo: nunca viaja a la API")
 
 
+class DisenoTests(Caso):
+    """Modelar un equipo no es charlar: pide el capaz, pensar y sitio para escribir muchas piezas."""
+    MIRA = {"type": "tool_use", "id": "toolu_p", "name": "programas", "input": {"programa": "SketchUp"}}
+
+    def test_from_the_moment_it_draws_the_capable_one_does_it_with_room_and_care(self):
+        a = self.agente(respuesta([self.MIRA], "tool_use"), respuesta([T("Hecho.")]), respuesta([T("De nada.")]), modelo="auto")
+        a.turno("modela una caldera", self.visto.append)
+        antes, luego = self.red.pedidos
+        self.assertEqual((antes["model"], antes["output_config"], antes["max_tokens"]), ("claude-haiku-5-5", {"effort": "low"}, 4000))
+        self.assertEqual((luego["model"], luego["output_config"], luego["max_tokens"]), ("claude-opus-5-6", {"effort": "high"}, 32_000))
+        a.turno("gracias", self.visto.append)
+        self.assertEqual(self.red.pedidos[2]["model"], "claude-opus-5-6", "cambiar a cada frase pagaría la conversación entera")
+        a.nueva()
+        self.assertEqual((a.modelo, a.disena), ("claude-haiku-5-5", False))
+
+    def test_other_programs_do_not_change_it_and_a_model_chosen_by_hand_stays(self):
+        monday = {**self.MIRA, "input": {"programa": "Monday"}}
+        a = self.agente(respuesta([monday], "tool_use"), respuesta([T("Hecho.")]), modelo="auto")
+        a.turno("mira mi Monday", self.visto.append)
+        self.assertEqual({p["model"] for p in self.red.pedidos}, {"claude-haiku-5-5"})
+        a = self.agente(respuesta([self.MIRA], "tool_use"), respuesta([T("Hecho.")]), modelo="claude-sonnet-5-6")
+        a.turno("modela una caldera", self.visto.append)
+        self.assertEqual([p["model"] for p in self.red.pedidos], ["claude-sonnet-5-6"] * 2)
+        self.assertEqual(self.red.pedidos[1]["output_config"], {"effort": "high"})
+
+    def test_a_tool_of_a_program_asked_for_directly_is_put_right_without_bothering_anyone(self):
+        suelta = {"type": "tool_use", "id": "toolu_e", "name": "crear_equipo", "input": {}}
+        a = self.agente(respuesta([suelta], "tool_use"), respuesta([T("Voy.")]))
+        a.turno("modela una caldera", self.visto.append)
+        self.assertIn("pídela con usar_programa", json.dumps(self.red.pedidos[1]["messages"][-1], ensure_ascii=False))
+        self.assertEqual([e for e in self.visto if e["t"] == "accion"], [])
+
+    def test_there_is_a_skill_that_says_how(self):
+        self.assertIn("modelar-equipo", self.agente().sistema)
+
+
 class ConsultaTests(Caso):
     def test_an_easy_question_never_reaches_the_capable_one(self):
         a = self.agente(respuesta([T("Las once y media.")]), modelo="auto")

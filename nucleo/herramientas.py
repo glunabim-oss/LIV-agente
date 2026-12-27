@@ -1163,6 +1163,18 @@ CATALOGO = (
         "pasan ahora su oído y su voz (este PC, el navegador o ElevenLabs). Llámala siempre que pregunte por gasto, créditos, "
         "saldo o si está usando su PC o ElevenLabs: no contestes de memoria.",
         {}, lambda a: consumo.dice(), lambda a: "mirar el consumo"),
+    Herramienta(
+        "mirar_web",
+        "Ve lo que hay en internet, no solo su texto: las fotos de una página, las páginas de un PDF tal como son (planos "
+        "acotados, tablas, esquemas) o una imagen. Úsala cuando importe cómo es algo: antes de modelar o dibujar un equipo, para leer un "
+        "plano de un manual o reconocer una pieza. Busca primero la dirección en internet; no te la inventes. En un PDF largo, di "
+        "`busca` o `paginas`: enséñate solo las que hagan falta, que cada una gasta.",
+        {"direccion": {**TEXTO, "description": "La dirección completa de la página, el PDF o la imagen."},
+         "busca": {**TEXTO, "description": "Opcional. En un PDF, palabras que salen en la página que quieres ver («dimensiones»); en una página, "
+                                           "el modelo, para elegir sus fotos."},
+         "paginas": {**TEXTO, "description": "Opcional, en un PDF: cuáles, como «4» o «1,4»."}},
+        lambda a: paginas.mira(a.get("direccion"), a.get("paginas"), a.get("busca")),
+        paginas.ve_mira, ("direccion",), ajeno=True, recela=paginas.nueva, detalle=paginas.detalle),
 )
 
 # La busqueda en internet la hace Anthropic en sus servidores: aqui solo se pide.
@@ -1190,7 +1202,7 @@ TEMAS = {
 }
 # `mostrar` no tiene un tema fijo: el que se le pida (nucleo/vista.py).
 SIN_TEMA = ("recordar", "olvidar", "habilidad", "guardar_habilidad", "borrar_habilidad", "cambiar_caracter",
-            "pensar_a_fondo", "lo_hablado", "borrar_lo_hablado", "preparar_whatsapp", "leer_pagina",
+            "pensar_a_fondo", "lo_hablado", "borrar_lo_hablado", "preparar_whatsapp", "leer_pagina", "mirar_web",
             "moverse", "mostrar", "consumo")
 _TEMA = {nombre: tema_ for tema_, nombres in TEMAS.items() for nombre in nombres}
 

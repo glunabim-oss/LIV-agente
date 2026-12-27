@@ -1,0 +1,65 @@
+---
+name: modelar-equipo
+description: Modelar en 3D un equipo real con detalle (caldera, bomba, fancoil, válvula, mueble) en SketchUp, Blender, Revit o AutoCAD, a partir de su ficha, su plano y sus fotos. Úsala siempre que pidan modelar o dibujar un equipo de una marca, o dejarlo más detallado.
+---
+
+# Modelar un equipo de verdad
+
+Lo que se espera es que quien conozca el equipo lo reconozca al verlo. Una caja con las medidas correctas no vale.
+Trabaja sin ir contándolo: al principio una frase corta («Busco la ficha y lo modelo») y nada más hasta el permiso.
+
+## 1. Mira cómo es antes de dibujar nada
+
+1. Si la persona ha mandado fotos o una ficha, empieza por ahí.
+2. Busca en internet la marca y el modelo exactos con «ficha técnica», «manual de instalación» o «dimensiones» (y en el
+   idioma del fabricante: «scheda tecnica», «installation manual», «datasheet»). Prefiere la web del fabricante.
+3. Con `leer_pagina` y `busca` («dimensiones», el modelo) encuentra en qué página del PDF está el plano acotado.
+4. Con `mirar_web` **mira** esa página y la portada, o la página del producto: el plano da las medidas y las fotos dan la forma.
+   Las medidas de texto solas engañan; no modeles sin haber visto el equipo si hay alguna imagen a mano.
+5. Si un sitio no deja leerlo, prueba con otro. Si no hay imágenes de ese modelo, usa las de la misma serie y dilo.
+
+## 2. Haz la lista de lo que se ve
+
+Antes de la primera pieza ten claro, con medida y sitio: el cuerpo; el frontal y sus relieves; panel de mandos, pantalla,
+botones y marca; rejillas, uniones y tornillería grande; patas o soportes; y cada conexión (agua, gas, humos, condensados,
+electricidad) con su diámetro y su cota. Lo que el plano no acota, sácalo por proporción sobre una medida conocida del
+mismo dibujo. No te inventes conexiones.
+
+## 3. Dibuja, mira y corrige
+
+En SketchUp, con `usar_programa` y la herramienta `boceto`: no toca el modelo y te devuelve la imagen.
+
+- Una pieza por cada cosa que se distingue. Entre 20 y 60 suele ser lo justo para un equipo.
+- Nada de aristas vivas donde el equipo no las tiene: `redondeo` y `canto` en carcasas y frontales; `prisma` con radios para
+  los contornos y relieves; `torno` para mandos, bridas y purgadores; `tuberia` para tubos con codo; `texto` para la marca.
+- Colores como los de la foto. Mejor piezas que se tocan o se meten un poco una en otra que caras en el mismo plano.
+- Compara la imagen con la foto punto por punto: proporciones, contornos, dónde está cada cosa, qué falta. Corrige con
+  `base` y solo las piezas que cambian. Haz al menos dos vueltas, y mira también las vistas donde están las conexiones.
+- Si una zona pequeña no se aprecia, `solo` con sus piezas la enseña de cerca.
+
+En otro programa, usa lo que tenga para ver lo que llevas y sigue el mismo orden.
+
+## 4. Ponlo
+
+`crear_equipo` con el `boceto`. Si ya había una versión peor del mismo equipo en el modelo, `sustituye` con su id: no dejes
+varias al lado. Si hay varias tuyas de antes, cambia una y ofrece borrar las otras. Espera su permiso; es uno solo.
+
+## 5. Cuéntalo corto
+
+Una frase con lo que hay puesto. En pantalla, sin leerlo en voz alta: de qué documento salen las medidas, qué partes son por proporción y
+qué no has podido encontrar.
+
+## Un ejemplo de cómo se dicen las piezas (frontal de un equipo mural de 450 × 760)
+
+```json
+[{"nombre": "carcasa", "forma": "caja", "medidas": [450, 350, 760], "en": [0, 25, 0], "redondeo": 3, "color": "#d5d8da"},
+ {"nombre": "frontal", "forma": "caja", "medidas": [450, 24, 758], "en": [0, 1, 1], "eje": "y", "redondeo": 8, "canto": 6, "color": "#f1f2f0"},
+ {"nombre": "relieve", "forma": "prisma", "eje": "y", "largo": 12, "canto": 5, "en": [0, -8, 0], "color": "#f1f2f0",
+  "perfil": [[20, 720], [430, 720], [380, 640, 60], [350, 180], [330, 40, 30], [120, 40, 30], [100, 180], [70, 640, 60]]},
+ {"nombre": "mando", "forma": "torno", "eje": "y", "en": [225, -26, 120], "color": "#3b4045", "perfil": [[14, 0], [17, 3], [17, 18]]},
+ {"nombre": "salida de humos", "forma": "tuberia", "diametro": 125, "codo": 85, "recorrido": [[225, 150, 760], [225, 150, 900], [90, 150, 900]]},
+ {"nombre": "marca", "forma": "texto", "texto": "MARCA", "alto": 18, "relieve": 2, "negrita": true, "cara": "frente", "en": [225, -8, 215]}]
+```
+
+Lo que va delante tiene menos `y`: el frontal acaba en y = 1, el relieve sale hasta -8 y lo que se apoya en él empieza ahí. Un `torno` o un
+`cilindro` crece hacia +y desde su punto: para que un mando sobresalga, ponlo a la distancia que sale, en negativo.

@@ -1657,7 +1657,7 @@ $('mic').onclick=()=>{if(viva)cuelga();else{sinEscucha=false;conversa()}};
 // Tocar la cara mientras habla o trabaja la hace callar.
 $('nucleo').onclick=()=>{callaYa()};
 // Esc la calla si está hablando; si no, vuelve con ella desde el panel que se esté viendo.
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!enHoja()&&!(etapa==='respondiendo'&&callaYa()))LivEscenas.vuelve()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!enHoja()&&!$('tGrande').open&&!(etapa==='respondiendo'&&callaYa()))LivEscenas.vuelve()});
 document.addEventListener('dragover',sobreLaVentana);
 document.addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('soltar')});
 document.addEventListener('drop',sueltaEnLaVentana);

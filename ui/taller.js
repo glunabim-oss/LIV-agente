@@ -153,11 +153,13 @@ async function pintaVista(){
   if(foto.n!==w.n){URL.revokeObjectURL(url);return}
   if(foto.url)URL.revokeObjectURL(foto.url);
   foto.url=url;
-  $('tFoto').src=url;$('tFoto').alt='Lo último que ha enseñado '+w.programa;
+  $('tFoto').src=$('tFotoGrande').src=url;$('tFoto').alt='Lo último que ha enseñado '+w.programa;
 }
 function arranca(m){
   manos=m;
   $('tPrograma').onchange=()=>trae({programa:$('tPrograma').value});
+  $('tAmplia').onclick=()=>$('tGrande').showModal();
+  $('tEncoge').onclick=()=>$('tGrande').close();
   $('tConecta').onclick=()=>{if(vista&&vista.elegido)manos.conecta(vista.elegido)};
   $('ponImagen').onclick=()=>$('eligeImagen').click();
   $('eligeImagen').onchange=()=>{const f=[...($('eligeImagen').files||[])];$('eligeImagen').value='';

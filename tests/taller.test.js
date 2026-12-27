@@ -94,6 +94,8 @@ test('se ve lo último que ha enseñado el programa y lo que LIV ha hecho en él
   const v=abre(PANEL({elegido:'revit',vista:{n:7,programa:'Revit',accion:'get_view_image'},
     actos:[{cuando:'10:02',accion:'move_element',como:'cambia',bien:true},{cuando:'10:01',accion:'x',como:'mira',bien:false}]}));
   await v.T.trae();await espera();
-  assert.deepEqual([v.ids.tVista.hidden,v.ids.tFoto.src],[false,'blob:vista7']);
+  assert.deepEqual([v.ids.tVista.hidden,v.ids.tFoto.src,v.ids.tFotoGrande.src],[false,'blob:vista7','blob:vista7']);
+  let abierta=0;v.ids.tGrande.showModal=()=>{abierta++};v.ids.tGrande.close=()=>{abierta--};
+  v.ids.tAmplia.onclick();assert.equal(abierta,1,'un clic la agranda');v.ids.tEncoge.onclick();assert.equal(abierta,0);
   assert.deepEqual(v.ids.tActos.children.map(li=>li.children.map(c=>c.textContent)),[['move element','cambió · 10:02'],['x','falló · 10:01']]);
 });
