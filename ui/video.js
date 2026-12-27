@@ -101,15 +101,16 @@ function pon(cual){
   if(nuevo === antes && !antes.ended) return;                     // ya se esta viendo: que siga
   try{ nuevo.currentTime = 0; }catch(e){}
   if(nuevo !== antes){
+    const funde = corte ? 0 : FUNDE;                             // apagada no hay nada que fundir
     puesto = nuevo; cambio = reloj();
     nuevo.style.transition = 'none'; nuevo.style.opacity = antes ? '0' : '1'; nuevo.style.zIndex = String(++capa);
     void nuevo.offsetWidth;                                       // que el fundido salga de cero
-    nuevo.style.transition = 'opacity ' + FUNDE + 's linear'; nuevo.style.opacity = '1';
+    nuevo.style.transition = 'opacity ' + funde + 's linear'; nuevo.style.opacity = '1';
     // Los clips no traen fondo: el de debajo asomaria por donde el nuevo no llega, asi que se va tambien, con
     // la mitad del nuevo ya dentro. Sigue hasta el final: parado a medio fundir se notaria. Y se rebobina ya,
     // para que al volver no asome por donde iba.
     if(antes){
-      antes.style.transition = 'opacity ' + FUNDE + 's linear ' + FUNDE/2 + 's'; antes.style.opacity = '0';
+      antes.style.transition = 'opacity ' + funde + 's linear ' + funde/2 + 's'; antes.style.opacity = '0';
       setTimeout(() => {
         if(puesto === antes) return;
         antes.pause();
@@ -208,7 +209,7 @@ function dirige(){
   }
   if(corte === 'enciende'){                                       // se enciende cuando ya esta el clip que toca
     const cual = toca();
-    if(reloj() - desde > 1 || visto === (GESTOS[cual] ? cual : plano + ' ' + cual) && reloj() - cambio > FUNDE) enciende();
+    if(reloj() - desde > 1 || visto === (GESTOS[cual] ? cual : plano + ' ' + cual) && reloj() - cambio > .03) enciende();
     return false;
   }
   if(elegido !== 'varia' || CALMA || !caben) return false;
