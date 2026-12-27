@@ -664,7 +664,7 @@ class Puerta(BaseHTTPRequestHandler):
             # Lo que la persona pulsa en «Conexiones»: conectar, poner una llave, encender scripts.
             self._responde(_json(programas.desde_ventana(dato)))
         elif ruta == "monday":
-            # Un clic en el panel de Monday: recorrerlo, elegir tableros, escribir una nota. No cambia nada alli.
+            # Un clic en el panel de Monday: recorrerlo, elegir tableros, escribir una nota, o cambiar una tarea a mano.
             self._responde(_json(monday.desde_ventana(dato)))
         elif ruta == "conexion_imagen":
             crudo, tipo = programas.imagen(dato.get("n"))

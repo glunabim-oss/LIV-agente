@@ -1082,14 +1082,16 @@ CATALOGO = (
         "monday",
         "Lo que LIV sabe del Monday de la persona, ya recorrido y con las cuentas hechas. Llámala SIEMPRE antes de usar_programa con "
         "Monday, y para todo lo que pregunte de cómo va la empresa, un tablero, un agente o quién va cargado. «estado»: cómo van los "
-        "tableros que sigue, lo atrasado, lo que no tiene responsable, lo parado y las automatizaciones que fallan. «mapa»: sus "
+        "tableros que sigue, lo atrasado, lo que vence esta semana, lo que no tiene responsable, lo parado, cómo estaba hace una semana y "
+        "las automatizaciones que fallan. «mapa»: sus "
         "espacios y tableros, para qué sirve cada uno, sus columnas y sus estados. «agentes»: los agentes de Monday, dónde están y "
         "qué han cambiado. Con `tablero`, todo lo de ese: el boardId y el identificador de cada columna que hay que usar para "
         "escribir en él, y los estados exactos que admite. Los números son esos: no los cuentes ni los estimes tú.",
         {"que": {**TEXTO, "enum": ["estado", "mapa", "agentes"], "description": "Qué quieres ver. Sin nada, «estado»."},
-         "tablero": {**TEXTO, "description": "Opcional. El nombre o el identificador de un tablero, para verlo a fondo."}},
-        lambda a: monday.dice(a.get("que"), a.get("tablero")),
-        lambda a: "Monday · " + (_corta(a.get("tablero"), 40) or {"mapa": "cómo está montado", "agentes": "tus agentes"}.get(str(a.get("que")), "cómo va todo")),
+         "tablero": {**TEXTO, "description": "Opcional. El nombre o el identificador de un tablero, para verlo a fondo con sus tareas abiertas."},
+         "persona": {**TEXTO, "description": "Opcional. Alguien del equipo, para ver todo lo que lleva."}},
+        lambda a: monday.dice(a.get("que"), a.get("tablero"), a.get("persona")),
+        lambda a: "Monday · " + (_corta(a.get("tablero") or a.get("persona"), 40) or {"mapa": "cómo está montado", "agentes": "tus agentes"}.get(str(a.get("que")), "cómo va todo")),
         sale=True, ajeno=True),
     Herramienta(
         "monday_anotar",

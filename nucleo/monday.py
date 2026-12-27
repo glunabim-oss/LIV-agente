@@ -35,6 +35,7 @@ TABLEROS_GRATIS = 25
 SIGUE = 12                      # tableros que se siguen de fabrica
 SIGUE_MAX = 25
 PAGINA, PAGINAS = 500, 2        # tareas que se leen de cada tablero
+GUARDA = 300                    # tareas abiertas que se guardan de cada tablero, lo mas urgente primero
 PARADA = 14                     # dias sin tocarla para decir que una tarea esta parada
 SEMANA = 7
 VIEJO, VIEJO_GRATIS = 30 * 60, 4 * 3600      # segundos: lo mirado hace mas que esto se vuelve a mirar
@@ -45,7 +46,8 @@ _CERROJO = threading.RLock()
 _VA: dict = {}                  # {"que": "aprender"|"mirar", "paso", "n", "de", "para"}
 _FALLO: dict = {}               # lo ultimo que no salio: {"que", "dice"}
 
-HECHO = re.compile(r"^(list[oa]|hech[oa]|terminad|completad|finaliz|cerrad|entregad|resuelt|aprobad|done|complete|closed)", re.I)
+# Entero: «Listo para revisar» no esta terminado, ni «Lista de espera».
+HECHO = re.compile(r"^(list[oa]|hech[oa]|(terminad|completad|finalizad|cerrad|entregad)[oa]|resuelt[oa]|done|completed?|closed|finished)\W*$", re.I)
 DE_ESTADO = re.compile(r"estado|status|situaci|avance|etapa", re.I)
 DE_FECHA = re.compile(r"entrega|venc|plazo|l[ií]mite|due|deadline|fin\b|t[eé]rmino|compromiso", re.I)
 DE_PERSONA = re.compile(r"respons|encarg|asignad|due[nñ]|owner|person", re.I)
@@ -70,16 +72,21 @@ def _por() -> dict:
     """Lo ultimo visto de cada tablero, y aparte las automatizaciones que fallan."""
     got = lugar.lee(lugar.MONDAY_ESTADO, {})
     got = got if isinstance(got, dict) else {}
-    return {"por": got["por"] if isinstance(got.get("por"), dict) else {}, "fallan": got.get("fallan"), "mal": got.get("mal") or []}
+    return {"por": got["por"] if isinstance(got.get("por"), dict) else {}, "fallan": got.get("fallan"), "mal": got.get("mal") or [],
+            "dias": got["dias"] if isinstance(got.get("dias"), dict) else {}}
+
+
+def _partes() -> list[dict]:
+    por = _por()["por"]
+    return [por[i] for i in _mapa().get("sigue") or [] if isinstance(por.get(i), dict) and isinstance(por[i].get("tareas"), list)]
 
 
 def _estado() -> dict:
     """Todo junto, solo de los tableros que se siguen. `visto` es lo mas viejo que hay dentro."""
-    guardado, sigue = _por(), _mapa().get("sigue") or []
-    partes = [guardado["por"][i] for i in sigue if isinstance(guardado["por"].get(i), dict)]
+    guardado, partes = _por(), _partes()
     if not partes:
         return {}
-    atencion = sorted((a for p in partes for a in p["atencion"]), key=lambda a: (-a["tarde"], bool(a["quien"]), -a["quieta"]))
+    todas = [a for p in partes for a in p["tareas"] if a["tarde"] or a["pronto"] or a["sin"] or a["quieta"]]
     carga, tarde, agentes = Counter(), Counter(), {}
     for p in partes:
         carga.update(p["carga"])
@@ -91,16 +98,31 @@ def _estado() -> dict:
             uno["ultima"] = max(uno["ultima"], h["ultima"])
     for uno in agentes.values():
         uno["en"] = sorted(uno["en"], key=lambda e: -e[1])[:4]
-    return {"visto": min(p["visto"] for p in partes), "tableros": [p["fila"] for p in partes], "atencion": atencion[:200], "hay": sum(p["hay"] for p in partes),
-            "carga": [{"n": n, "c": c, "tarde": tarde[n]} for n, c in carga.most_common(30)], "agentes": agentes, "fallan": guardado["fallan"],
-            "mal": [t["nombre"] for t in _lista(_mapa().get("tableros")) if t["id"] in guardado["mal"] and t["id"] in sigue]}
+    return {"visto": min(p["visto"] for p in partes), "tableros": [p["fila"] for p in partes], "atencion": sorted(todas, key=_urge)[:300], "hay": len(todas),
+            "carga": [{"n": n, "c": c, "tarde": tarde[n]} for n, c in carga.most_common(30)], "agentes": agentes, "fallan": guardado["fallan"], "antes": _antes(guardado, partes),
+            "mal": [t["nombre"] for t in _lista(_mapa().get("tableros")) if t["id"] in guardado["mal"] and t["id"] in (_mapa().get("sigue") or [])]}
+
+
+def _suma(partes: list[dict]) -> dict:
+    filas = [p["fila"] for p in partes]
+    return {"abiertas": sum(f["total"] - f["hechas"] for f in filas if f["mide"]), **{k: sum(f[k] for f in filas) for k in ("atrasadas", "sin", "paradas")}}
+
+
+def _antes(guardado: dict, partes: list[dict]) -> dict | None:
+    """Como estaba hace una semana (entre 5 y 10 dias), si entonces se seguian los mismos tableros: si no, no se compara."""
+    hoy, sigue = dt.date.today(), sorted(p["fila"]["id"] for p in partes)
+    for hace in (7, 6, 8, 5, 9, 10):
+        foto = guardado["dias"].get((hoy - dt.timedelta(days=hace)).isoformat())
+        if isinstance(foto, dict) and foto.get("de") == sigue:
+            return {"hace": hace, **{k: foto[k] for k in ("abiertas", "atrasadas", "sin", "paradas")}}
+    return None
 
 
 def _faltan() -> list[str]:
     """Los tableros que se siguen y que hay que volver a mirar: sin ver, vistos hace rato, o que LIV acaba de cambiar."""
     m, por, ahora = _mapa(), _por()["por"], time.time()
     rato = VIEJO_GRATIS if str((m.get("cuenta") or {}).get("plan") or "").lower() == "free" else VIEJO
-    return [i for i in m.get("sigue") or [] if not isinstance(por.get(i), dict) or por[i].get("cambio") or ahora - por[i]["visto"] > rato]
+    return [i for i in m.get("sigue") or [] if not isinstance(por.get(i), dict) or "tareas" not in por[i] or por[i].get("cambio") or ahora - por[i]["visto"] > rato]
 
 
 def cambiado(datos: dict) -> None:
@@ -415,9 +437,9 @@ def _cuenta(t: dict, tareas: list[dict], hoy: dt.date, ahora: float) -> dict:
     papel = t["papel"]
     estados = next((c.get("estados") or [] for c in t["columnas"] if c["id"] == papel["estado"]), [])
     fin = {pc.plano(e["n"]) for e in estados if e["hecho"]}
-    fila = {"id": t["id"], "nombre": t["nombre"], "espacio": t["espacio"], "url": t["url"], "total": len(tareas), "hechas": 0,
-            "atrasadas": 0, "sin": 0, "paradas": 0, "mide": bool(papel["estado"] and fin), "fecha": bool(papel["fecha"]), "persona": bool(papel["persona"])}
-    por, atencion, carga, tardan = Counter(), [], Counter(), Counter()
+    fila = {"id": t["id"], "nombre": t["nombre"], "espacio": t["espacio"], "url": t["url"], "total": len(tareas), "hechas": 0, "atrasadas": 0, "pronto": 0,
+            "sin": 0, "paradas": 0, "mide": bool(papel["estado"] and fin), "fecha": bool(papel["fecha"]), "persona": bool(papel["persona"])}
+    por, abiertas, carga, tardan = Counter(), [], Counter(), Counter()
     for x in tareas:
         v = x.get("column_values") if isinstance(x.get("column_values"), dict) else {}
         como = _linea(v.get(papel["estado"]) if isinstance(v.get(papel["estado"]), str) else "", 60)
@@ -425,25 +447,30 @@ def _cuenta(t: dict, tareas: list[dict], hoy: dt.date, ahora: float) -> dict:
         if fila["mide"] and pc.plano(como) in fin:
             fila["hechas"] += 1
             continue
-        if not fila["mide"]:
-            continue                                         # sin saber que esta acabado, no se dice que algo va tarde
         quien = v.get(papel["persona"]) if papel["persona"] else ""
         nombres = [_linea(n, 60) for n in quien.split(",") if n.strip()] if isinstance(quien, str) else []
-        for n in nombres:
-            carga[n] += 1
         dia = _dia(v.get(papel["fecha"])) if papel["fecha"] else None
-        tarde = (hoy - dia).days if dia and dia < hoy else 0
+        una = {"id": str(x.get("id") or ""), "t": t["id"], "nombre": _linea(x.get("name"), 140), "url": str(x.get("url") or ""), "tablero": t["nombre"], "estado": como,
+               "quien": ", ".join(nombres), "dia": dia.isoformat() if dia else "", "tarde": 0, "pronto": False, "quieta": 0, "sin": False}
+        abiertas.append(una)
+        if not fila["mide"]:
+            continue                                         # sin saber que esta acabado, no se dice que algo va tarde
+        carga.update(nombres)
+        falta = (dia - hoy).days if dia else None
         quieta = int((ahora - _cuando(x.get("updated_at"))) // 86400) if _cuando(x.get("updated_at")) else 0
-        fila["atrasadas"] += tarde > 0
-        tardan.update(nombres if tarde else [])
-        fila["sin"] += bool(papel["persona"]) and not nombres
-        fila["paradas"] += quieta >= PARADA
-        if tarde or quieta >= PARADA or (papel["persona"] and not nombres):
-            atencion.append({"id": str(x.get("id") or ""), "nombre": _linea(x.get("name"), 140), "url": str(x.get("url") or ""), "tablero": t["nombre"],
-                             "estado": como, "quien": ", ".join(nombres), "dia": dia.isoformat() if dia else "", "tarde": tarde, "quieta": quieta if quieta >= PARADA else 0})
+        una.update(tarde=max(0, -falta) if falta is not None else 0, pronto=falta is not None and 0 <= falta <= SEMANA,
+                   quieta=quieta if quieta >= PARADA else 0, sin=bool(papel["persona"]) and not nombres)
+        tardan.update(nombres if una["tarde"] else [])
+        for cuenta, si in (("atrasadas", una["tarde"]), ("pronto", una["pronto"]), ("sin", una["sin"]), ("paradas", una["quieta"])):
+            fila[cuenta] += bool(si)
     fila["estados"] = [{"n": n, "c": c, "hecho": pc.plano(n) in fin} for n, c in por.most_common(12)]
-    atencion.sort(key=lambda a: (-a["tarde"], bool(a["quien"]), -a["quieta"]))
-    return {"visto": ahora, "fila": fila, "atencion": atencion[:200], "hay": len(atencion), "carga": dict(carga), "tarde": dict(tardan), "agentes": {}}
+    abiertas.sort(key=_urge)
+    return {"visto": ahora, "fila": fila, "tareas": abiertas[:GUARDA], "carga": dict(carga), "tarde": dict(tardan), "agentes": {}}
+
+
+def _urge(a: dict) -> tuple:
+    """Lo mas atrasado, lo que vence antes, lo que no lleva nadie y lo mas parado, por ese orden."""
+    return (-a["tarde"], not a["pronto"], a["dia"] if a["pronto"] else "", not a["sin"], -a["quieta"])
 
 
 def _tareas_de(t: dict) -> tuple[list[dict], bool]:
@@ -522,6 +549,12 @@ def _apunta_vistas(partes: dict, mal: list, **mas) -> None:
         e["por"].update(partes)
         e["mal"] = list(mal)
         lugar.guarda(lugar.MONDAY_ESTADO, {**e, **mas})
+        partes_ = _partes()
+        if mas and len(partes_) == len(_mapa().get("sigue") or []):      # al acabar, la foto del dia: para comparar con la semana pasada
+            hoy = dt.date.today()
+            e["dias"][hoy.isoformat()] = {"de": sorted(p["fila"]["id"] for p in partes_), **_suma(partes_)}
+            corte = (hoy - dt.timedelta(days=60)).isoformat()
+            lugar.guarda(lugar.MONDAY_ESTADO, {**e, **mas, "dias": {d: f for d, f in e["dias"].items() if d >= corte}})
 
 
 def _de_monday(marca) -> float:
@@ -624,7 +657,7 @@ def _dice_mapa() -> str:
     if notas["general"]:
         out.append("CÓMO FUNCIONA: " + notas["general"])
     for w in _lista(m.get("espacios")):
-        suyos = [t for t in _tableros() if t["espacio"] == w["nombre"]]
+        suyos = sorted((t for t in _tableros() if t["espacio"] == w["nombre"]), key=lambda t: t["id"] not in m.get("sigue", []))
         if not suyos:
             continue
         out.append(f"\nESPACIO «{w['nombre']}»" + (f": {w['dice']}" if w.get("dice") else ""))
@@ -677,12 +710,38 @@ def _dice_agentes() -> str:
     return "\n".join(out)
 
 
+def _dice_tarea(a: dict) -> str:
+    return (f"- [{a['id']}] «{a['nombre']}» · {a['tablero']} · {a['estado'] or 'sin estado'} · {a['quien'] or 'SIN RESPONSABLE'}"
+            + (f" · {a['tarde']} días tarde ({a['dia']})" if a["tarde"] else f" · vence el {a['dia']}" if a["dia"] else "") + (f" · {a['quieta']} días sin tocar" if a["quieta"] else ""))
+
+
+def _con_dueno() -> list[dict]:
+    """Las tareas abiertas que se le cuentan a alguien: solo de tableros donde se sabe que esta terminado, como la carga."""
+    return [a for p in _partes() if p["fila"]["mide"] for a in p["tareas"] if a["quien"]]
+
+
+def _dice_persona(quien) -> str:
+    """Lo que lleva alguien en los tableros que se siguen."""
+    pedido = pc.plano(str(quien or ""))
+    _al_dia()
+    todas = _con_dueno()
+    nombres = {n for a in todas for n in a["quien"].split(", ") if n}
+    son = {n for n in nombres if pc.plano(n) == pedido} or {n for n in nombres if pedido and pedido in pc.plano(n)}
+    if len(son) != 1:
+        raise Fallo("Hay varias personas así: " + ", ".join(sorted(son)[:8]) + ". Di cuál." if son else
+                    f"Nadie llamado «{_linea(quien, 60)}» lleva tareas abiertas. Las llevan: " + (", ".join(sorted(nombres)[:20]) or "nadie") + ".", "MONDAY_NO_HAY", 404)
+    suyas = sorted((a for a in todas if son & set(a["quien"].split(", "))), key=_urge)
+    return "\n".join([f"LO QUE LLEVA «{son.pop()}»: {len(suyas)} tareas abiertas"] + [_dice_tarea(a) for a in suyas[:80]])
+
+
 def _dice_estado() -> str:
     e = _al_dia()
     filas = _lista(e.get("tableros"))
     suma = lambda k: sum(f[k] for f in filas)                    # noqa: E731
     out = [f"ESTADO · mirado {_hace(e.get('visto'))} · {len(filas)} tableros · abiertas {sum(f['total'] - f['hechas'] for f in filas if f['mide'])} · atrasadas {suma('atrasadas')} · "
-           f"sin responsable {suma('sin')} · paradas {PARADA} días o más {suma('paradas')}"]
+           f"vencen en {SEMANA} días {suma('pronto')} · sin responsable {suma('sin')} · paradas {PARADA} días o más {suma('paradas')}"]
+    if e.get("antes"):
+        out.append(f"HACE {e['antes']['hace']} DÍAS: abiertas {e['antes']['abiertas']}, atrasadas {e['antes']['atrasadas']}, sin responsable {e['antes']['sin']}, paradas {e['antes']['paradas']}")
     for f in filas:
         out.append(f"- «{f['nombre']}»: " + (f"{f['hechas']} de {f['total']} terminadas, {f['atrasadas']} atrasadas, {f['sin']} sin responsable, {f['paradas']} paradas" if f["mide"]
                    else f"{f['total']} tareas; no se sabe cuáles están terminadas") + " · " + ", ".join(f"{x['n']} {x['c']}" for x in f["estados"][:8])
@@ -690,8 +749,7 @@ def _dice_estado() -> str:
     if e.get("atencion"):
         out.append(f"PIDEN ATENCIÓN ({e['hay']}), las primeras:")
         for a in e["atencion"][:40]:
-            out.append(f"- [{a['id']}] «{a['nombre']}» · {a['tablero']} · {a['estado'] or 'sin estado'} · {a['quien'] or 'SIN RESPONSABLE'}"
-                       + (f" · {a['tarde']} días tarde ({a['dia']})" if a["tarde"] else "") + (f" · {a['quieta']} días sin tocar" if a["quieta"] else ""))
+            out.append(_dice_tarea(a))
     if e.get("carga"):
         out.append("CARGA (abiertas): " + ", ".join(f"{c['n']} {c['c']}" + (f" ({c['tarde']} tarde)" if c["tarde"] else "") for c in e["carga"][:15]))
     if e.get("fallan") and e["fallan"]["n"]:
@@ -701,7 +759,15 @@ def _dice_estado() -> str:
     return "\n".join(out)
 
 
-def dice(que=None, tablero=None) -> str:
+def _cabe(texto: str) -> str:
+    """Sin cortar callando: si no cabe todo, se dice, y como ver lo que falta."""
+    if len(texto) <= CABE:
+        return texto
+    corte = texto.rfind("\n", 0, CABE)
+    return texto[:corte] + "\n[NO CABE TODO: esto está cortado. Para lo que falte, pide un `tablero` o una `persona` en concreto.]"
+
+
+def dice(que=None, tablero=None, persona=None) -> str:
     """Lo que contesta la herramienta `monday`."""
     if not conectado():
         raise Fallo("Monday no está conectado. La persona lo conecta en «Conexiones», Monday.", "MONDAY_SIN_CUENTA", 409)
@@ -710,11 +776,15 @@ def dice(que=None, tablero=None) -> str:
         return ("Estoy recorriendo su Monday por primera vez" + (", ya iba a medias" if yendo else "") + ": tarda unos minutos y se ve en la pestaña «Monday». "
                 "Díselo y sigue con otra cosa; no lo vuelvas a llamar en este turno.")
     if tablero:
-        return AJENO + _dice_tablero(_busca(tablero))[:CABE]
+        t = _busca(tablero)
+        suyas = next((p["tareas"] for p in _partes() if p["fila"]["id"] == t["id"]), [])
+        return AJENO + _cabe(_dice_tablero(t) + (f"\nABIERTAS ({len(suyas)}):\n" + "\n".join(_dice_tarea(a) for a in suyas[:80]) if suyas else ""))
+    if persona:
+        return AJENO + _cabe(_dice_persona(persona))
     que = pc.plano(str(que or "estado"))
     if que not in ("estado", "mapa", "agentes"):
         raise Fallo("En `que` va «estado», «mapa» o «agentes».", "MONDAY_QUE", 400)
-    return AJENO + {"estado": _dice_estado, "mapa": _dice_mapa, "agentes": _dice_agentes}[que]()[:CABE]
+    return AJENO + _cabe({"estado": _dice_estado, "mapa": _dice_mapa, "agentes": _dice_agentes}[que]())
 
 
 # ───── Las notas ──────────────────────────────────────────────────────────
@@ -781,7 +851,56 @@ def en_rutinas() -> bool:
     return lugar.ajustes().get("monday_rutinas") is True
 
 
-def panel() -> dict:
+def _cambia_tarea(dato: dict) -> None:
+    """Un cambio que la persona hace con su mano en el panel: el estado, quien la lleva o la fecha. Pasa por la misma puerta
+    y queda en el mismo registro que lo que hace LIV."""
+    t, tarea = _busca(dato.get("tablero")), str(dato.get("tarea") or "")
+    if not any(a["id"] == tarea for p in _partes() if p["fila"]["id"] == t["id"] for a in p["tareas"]) or not tarea.isdigit():
+        raise Fallo("Esa tarea ya no está ahí. Vuelve a mirar el tablero.", "MONDAY_TAREA", 404)
+    tipos, valores = {c["id"]: c for c in t["columnas"]}, {}
+    if "estado" in dato:
+        suyos = [e["n"] for e in tipos.get(t["papel"]["estado"], {}).get("estados") or []]
+        if dato["estado"] not in suyos:
+            raise Fallo("Ese estado no existe en el tablero.", "MONDAY_ESTADOS", 400)
+        valores[t["papel"]["estado"]] = {"label": dato["estado"]}
+    if "quien" in dato:
+        uno = next((g for g in _lista(_mapa().get("gente")) if g["id"] == str(dato["quien"])), None)
+        if uno is None or not t["papel"]["persona"]:
+            raise Fallo("Esa persona no está en tu Monday.", "MONDAY_GENTE", 400)
+        valores[t["papel"]["persona"]] = {"personsAndTeams": [{"id": int(uno["id"]), "kind": "agent" if uno["agente"] else "person"}]}
+    if "dia" in dato:
+        dia, suya = str(dato["dia"]), tipos.get(t["papel"]["fecha"])
+        if suya is None or suya["tipo"] != "date" or not re.fullmatch(r"\d{4}-\d\d-\d\d", dia) or _dia(dia) is None:
+            raise Fallo("Esa fecha no se puede poner desde aquí.", "MONDAY_FECHA", 400)
+        valores[suya["id"]] = {"date": dia}
+    if not valores:
+        raise Fallo("No has cambiado nada.", "MONDAY_NADA", 400)
+    programas.usa({"programa": "Monday", "herramienta": "change_item_column_values",
+                   "datos": {"boardId": int(t["id"]), "itemId": int(tarea), "columnValues": json.dumps(valores, ensure_ascii=False)}})
+
+
+def en_claro(herramienta: str, datos: dict) -> list[str]:
+    """Lo que se le va a hacer a una tarea, con los nombres que la persona conoce y no con los de dentro. Vacio si no se sabe decir:
+    lo exacto va siempre debajo."""
+    try:
+        t = next(t for t in _tableros() if t["id"] == str(datos.get("boardId") or ""))
+        tarea = next((a["nombre"] for p in _partes() for a in p["tareas"] if a["id"] == str(datos.get("itemId") or "")), "")
+        out = [f"Tablero: «{t['nombre']}»"] + ([f"Tarea: «{tarea or datos['itemId']}»"] if datos.get("itemId") else [])
+        crudo = datos.get("columnValues")
+        crudo = json.loads(crudo) if isinstance(crudo, str) else crudo
+        titulos, gente = {c["id"]: c["titulo"] for c in t["columnas"]}, {g["id"]: g["nombre"] for g in _lista(_mapa().get("gente"))}
+        for cual, x in (crudo or {}).items():
+            if isinstance(x, dict) and isinstance(x.get("personsAndTeams"), list):
+                x = ", ".join(gente.get(str(q.get("id")), str(q.get("id"))) for q in x["personsAndTeams"])
+            elif isinstance(x, dict):
+                x = x.get("label") or x.get("date") or (f"{x['from']} a {x['to']}" if "from" in x and "to" in x else "") or x.get("text") or json.dumps(x, ensure_ascii=False)
+            out.append(f"{titulos.get(cual, cual)} → {_linea(x, 200) or '(vacío)'}")
+        return out
+    except (StopIteration, ValueError, TypeError, AttributeError, KeyError):
+        return []
+
+
+def panel(tablero=None, persona=None) -> dict:
     m, notas = _mapa(), _notas()
     va = {k: _VA.get(k) for k in ("que", "paso", "n", "de")} if _VA else None
     if not conectado():
@@ -790,19 +909,25 @@ def panel() -> dict:
     if m.get("hecho") and not va and not _FALLO and _faltan():
         empieza("poner al dia")                               # al abrirlo con lo de ayer, se pone al dia solo
         va = {k: _VA.get(k) for k in ("que", "paso", "n", "de")} if _VA else None
+    dentro = None
+    if tablero or persona:
+        suyas = ([a for p in _partes() for a in p["tareas"] if a["t"] == str(tablero)] if tablero
+                 else [a for a in _con_dueno() if str(persona) in a["quien"].split(", ")])
+        dentro = {"tablero": str(tablero or ""), "persona": str(persona or ""), "tareas": sorted(suyas, key=_urge)[:GUARDA]}
     en = lambda g: [t["nombre"] for t in _lista(m.get("tableros")) if g["id"] in t["estan"]]          # noqa: E731
     return {
-        "conectado": True, "va": va, "falla": dict(_FALLO) if _FALLO and not va else None, "rutinas": en_rutinas(), "parada": PARADA, "dias": SEMANA,
+        "conectado": True, "dentro": dentro, "va": va, "falla": dict(_FALLO) if _FALLO and not va else None, "rutinas": en_rutinas(), "parada": PARADA, "dias": SEMANA,
         "mapa": {"hecho": m["hecho"], "general": notas["general"], "sin_leer": len(m.get("sin_leer") or []), "mal": m.get("mal") or [],
+                 "gente": [{"id": g["id"], "nombre": g["nombre"], "agente": bool(g.get("agente"))} for g in _lista(m.get("gente"))],
                  "tableros": [{**{k: t[k] for k in ("id", "nombre", "espacio", "url", "cuantas", "dice")}, "nota": notas["tablero"].get(t["id"], ""), "sigue": t["id"] in m["sigue"],
                                "columnas": [c["titulo"] for c in t["columnas"] if c["tipo"] not in ("name", "subtasks")],
-                               "papel": t["papel"], "elegibles": [{"id": c["id"], "n": c["titulo"], "tipo": PARA.get(c["tipo"]), "estados": c.get("estados") or []}
+                               "papel": t["papel"], "elegibles": [{"id": c["id"], "n": c["titulo"], "tipo": PARA.get(c["tipo"]), "dia": c["tipo"] == "date", "estados": c.get("estados") or []}
                                                                   for c in t["columnas"] if c["tipo"] in PARA],
                                "automatismos": None if t.get("automatismos") is None else [a["n"] for a in t["automatismos"] if a["va"]]} for t in _tableros()],
                  "agentes": [{"id": g["id"], "nombre": g["nombre"], "nota": notas["agente"].get(g["id"], ""), "en": en(g)[:12],
                               **({"n": h["n"], "ultima": h["ultima"], "donde": [n for n, _ in h["en"]]} if (h := (e.get("agentes") or {}).get(g["id"])) else {"n": 0})}
                              for g in _lista(m.get("gente")) if g.get("agente")]} if m.get("hecho") else None,
-        "estado": {k: e.get(k) for k in ("visto", "tableros", "atencion", "hay", "carga", "fallan", "mal")} if e.get("visto") else None}
+        "estado": {k: e.get(k) for k in ("visto", "tableros", "atencion", "hay", "carga", "fallan", "mal", "antes")} if e.get("visto") else None}
 
 
 def _abre_en_su_web(dato: dict) -> None:
@@ -810,7 +935,7 @@ def _abre_en_su_web(dato: dict) -> None:
     if dato.get("tablero"):
         url = _busca(dato["tablero"])["url"]
     else:
-        url = next((a["url"] for a in _lista(_estado().get("atencion")) if a["id"] == str(dato.get("tarea"))), "")
+        url = next((a["url"] for p in _partes() for a in p["tareas"] if a["id"] == str(dato.get("tarea"))), "")
     sitio = urlsplit(url)
     if sitio.scheme != "https" or not (sitio.hostname or "").endswith(".monday.com"):
         raise Fallo("No tengo su dirección en Monday.", "MONDAY_URL", 404)
@@ -818,7 +943,7 @@ def _abre_en_su_web(dato: dict) -> None:
 
 
 def desde_ventana(dato: dict) -> dict:
-    """Un clic en el panel. Nada de esto cambia nada en Monday."""
+    """Un clic en el panel. Lo unico que cambia algo en Monday es «cambia»: una tarea, a mano de la persona."""
     hace = str(dato.get("hace") or "")
     if hace in ("aprender", "mirar"):
         _FALLO.clear()
@@ -837,6 +962,8 @@ def desde_ventana(dato: dict) -> dict:
             _guarda(sigue=sigue)
     elif hace == "lee":
         _corrige(_busca(dato.get("tablero")), dato.get("papel"), dato.get("hechos") if isinstance(dato.get("hechos"), list) else [])
+    elif hace == "cambia":
+        _cambia_tarea(dato)
     elif hace == "abre":
         _abre_en_su_web(dato)
     elif hace == "nota":
@@ -845,7 +972,7 @@ def desde_ventana(dato: dict) -> dict:
         lugar.ajusta(monday_rutinas=dato.get("si") is True)
     else:
         raise Fallo("Eso no se puede hacer desde aquí.", "MONDAY_HACE", 400)
-    return panel()
+    return panel(dato.get("ver_tablero"), dato.get("ver_persona"))
 
 
 def olvida() -> None:

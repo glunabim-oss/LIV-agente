@@ -16,15 +16,15 @@ class El{
   set textContent(v){this._t=String(v);this.children=[]}
   todos(f){return this.children.flatMap(k=>[...(f(k)?[k]:[]),...k.todos(f)])}
 }
-const tarea=(id,nombre,o={})=>({id:String(id),nombre,url:'https://estudio.monday.com/x',tablero:'Obras',estado:'En curso',quien:'Ana Ruiz',dia:'',tarde:0,quieta:0,...o});
+const tarea=(id,nombre,o={})=>({id:String(id),nombre,url:'https://estudio.monday.com/x',tablero:'Obras',estado:'En curso',quien:'Ana Ruiz',t:'1',dia:'',tarde:0,quieta:0,pronto:false,sin:false,...o});
 const VISTA=()=>({conectado:true,va:null,falla:null,rutinas:false,parada:14,dias:7,
-  mapa:{hecho:1.7e9,general:'',sin_leer:2,mal:[],tableros:[
-    {id:'1',nombre:'Obras',espacio:'Proyectos',url:'u',cuantas:5,dice:'',nota:'',sigue:true,columnas:['Estado'],automatismos:['Avisar'],papel:{estado:'e',fecha:'',persona:''},
-      elegibles:[{id:'e',n:'Estado',tipo:'estado',estados:[{n:'En curso',hecho:false},{n:'Listo',hecho:true}]},{id:'f',n:'Entrega',tipo:'fecha',estados:[]}]},
+  dentro:null,mapa:{gente:[{id:'11',nombre:'Ana Ruiz',agente:false},{id:'12',nombre:'Luis Ortega',agente:false},{id:'90',nombre:'Agente de compras',agente:true}],hecho:1.7e9,general:'',sin_leer:2,mal:[],tableros:[
+    {id:'1',nombre:'Obras',espacio:'Proyectos',url:'u',cuantas:5,dice:'',nota:'',sigue:true,columnas:['Estado'],automatismos:['Avisar'],papel:{estado:'e',fecha:'',persona:'p'},
+      elegibles:[{id:'e',n:'Estado',tipo:'estado',estados:[{n:'En curso',hecho:false},{n:'Listo',hecho:true}]},{id:'f',n:'Entrega',tipo:'fecha',dia:true,estados:[]}]},
     {id:'2',nombre:'<img src=x onerror=1>',espacio:'Proyectos',url:'u',cuantas:3,dice:'',nota:'De prueba',sigue:false,columnas:[],automatismos:null}],
     agentes:[{id:'90',nombre:'Agente de compras',nota:'',en:['Obras'],n:2,ultima:1.7e9,donde:['Obras']}]},
   estado:{visto:1.7e9,tableros:[{id:'1',nombre:'Obras',total:5,hechas:1,atrasadas:2,sin:1,paradas:1,mide:true,estados:[]}],hay:3,mal:[],
-    atencion:[tarea(1,'Planos',{tarde:12}),tarea(2,'Memoria',{tarde:1}),tarea(3,'Visita',{quien:'',quieta:20})],
+    atencion:[tarea(1,'Planos',{tarde:12}),tarea(2,'Memoria',{tarde:1}),tarea(3,'Visita',{quien:'',sin:true,quieta:20})],
     carga:[{n:'Ana Ruiz',c:3,tarde:2},{n:'Luis Ortega',c:1,tarde:0}],fallan:{n:2,porque:[{d:'Falta la columna',c:2}]}}});
 function abre(){
   const ids=Object.fromEntries([...html.matchAll(/\bid="([^"]+)"/g)].map(([,id])=>[id,new El()])),hecho=[],relojes=[];
@@ -39,7 +39,7 @@ function abre(){
 }
 test('Las cifras suman lo que hay, y al pulsar una se ven solo esas tareas',async()=>{
   const v=abre();await v.M.trae();
-  assert.deepEqual(v.ids.mCifras.children.map(c=>c.firstChild.textContent),['4','2','1','1','2']);
+  assert.deepEqual(v.ids.mCifras.children.map(c=>c.firstChild.textContent),['4','2','0','1','1','2']);
   assert.equal(v.ids.mAtencion.children.length,3);
   v.ids.mCifras.children[1].onclick();
   assert.deepEqual(v.ids.mAtencion.children.map(l=>l.children[1].textContent),['12 días tarde','1 día tarde']);
@@ -49,7 +49,7 @@ test('Las cifras suman lo que hay, y al pulsar una se ven solo esas tareas',asyn
 });
 test('Sin permiso para ver las automatizaciones no se dice que van bien',async()=>{
   const v=abre();v.c.d.estado.fallan=null;await v.M.trae();
-  assert.equal(v.ids.mCifras.children.length,4);
+  assert.equal(v.ids.mCifras.children.length,5);
 });
 test('Lo escrito por otros entra como texto',async()=>{
   const v=abre();await v.M.trae();
@@ -59,7 +59,8 @@ test('Lo escrito por otros entra como texto',async()=>{
 });
 test('Pedir algo de una tarea deja la frase empezada: no cambia nada sola',async()=>{
   const v=abre();await v.M.trae();
-  v.boton('mAtencion','Pedir a LIV').onclick();
+  v.boton('mAtencion','Cambiar').onclick();
+  v.boton('mAtencion','Pedir otra cosa a LIV').onclick();
   assert.deepEqual(v.hecho.at(-1),['escribe','En Monday, con la tarea «Planos» del tablero «Obras»: ']);
   v.boton('mAtencion','Abrir').onclick();
   assert.deepEqual(v.hecho.at(-1),['monday',{hace:'abre',tarea:'1'}]);
@@ -78,6 +79,41 @@ test('Una nota a medio escribir aguanta que llegue el estado, y si no se guarda 
   assert.equal(v.ids.mLado.todos(k=>k.tag==='textarea')[0].value,'Cada obra');
   assert.equal(v.ids.mDice.textContent,'No se ha podido guardar.');
 });
+test('Una tarea se cambia con la mano, y solo se manda lo que cambia',async()=>{
+  const v=abre();await v.M.trae();
+  v.boton('mAtencion','Cambiar').onclick();
+  const f=()=>v.ids.mAtencion.todos(k=>k.id==='mCambia')[0],[estado,quien]=f().todos(k=>k.tag==='select'),guarda=()=>v.boton('mAtencion','Guardar en Monday');
+  assert.equal(guarda().disabled,true,'sin cambiar nada no se guarda');
+  assert.deepEqual(quien.children.map(o=>o.textContent),['Ana Ruiz','Ana Ruiz','Luis Ortega','Agente de compras (agente)']);
+  quien.value='12';quien.onchange();
+  estado.value='Listo';estado.onchange();estado.value='En curso';estado.onchange();
+  const esta=f();await v.M.trae();
+  assert.equal(f(),esta,'llega el estado y lo elegido sigue ahí');
+  v.c.falla='Monday ha dicho que no. [X_Y]';
+  await f().onsubmit({preventDefault(){}});
+  assert.deepEqual(v.hecho.at(-1),['monday',{hace:'cambia',tablero:'1',tarea:'1',quien:'12'}]);
+  assert.equal(v.ids.mDice.textContent,'Monday ha dicho que no.');
+  v.c.falla=null;
+  v.boton('mAtencion','Cambiar').onclick();v.boton('mAtencion','Cambiar').onclick();
+  const otro=f().todos(k=>k.tag==='select')[0];otro.value='Listo';otro.onchange();
+  await f().onsubmit({preventDefault(){}});
+  assert.deepEqual(v.hecho.at(-1),['monday',{hace:'cambia',tablero:'1',tarea:'1',estado:'Listo'}]);
+  assert.equal(f(),undefined,'guardado, se cierra');
+});
+test('Un tablero por dentro va por estados, y se vuelve a lo que pide atención',async()=>{
+  const v=abre();await v.M.trae();
+  v.c.d={...VISTA(),dentro:{tablero:'1',persona:'',tareas:[tarea(7,'Sin nada',{estado:''}),tarea(8,'Una',{pronto:true,dia:'2020-01-05'})]}};
+  v.boton('mLado','Obras').onclick();await new Promise(r=>setImmediate(r));
+  assert.deepEqual(v.hecho.at(-1),['escena',{cual:'monday',ver_tablero:'1'}]);
+  assert.deepEqual(v.ids.mAtencion.children.filter(l=>l.className==='mo-grupo').map(l=>l.textContent),['En curso · 1','Sin estado · 1']);
+  assert.equal(v.ids.mAtencionTitulo.textContent,'Obras');
+  v.ids.mTodas.onclick();
+  assert.equal(v.ids.mAtencionTitulo.textContent,'Piden atención');
+});
+test('Con la foto de hace una semana se dice si va a más o a menos',async()=>{
+  const v=abre();v.c.d.estado.antes={hace:7,abiertas:6,atrasadas:1,sin:1,paradas:1};await v.M.trae();
+  assert.deepEqual(v.ids.mCifras.children.map(c=>c.children[2].textContent).slice(0,4),['2 menos que hace 7 días','1 más que hace 7 días','en 7 días','igual que hace 7 días']);
+});
 test('Se corrige qué columna es cuál y qué estados son «terminado»',async()=>{
   const v=abre();await v.M.trae();
   v.boton('mLado','Ajustar').onclick();
@@ -87,7 +123,7 @@ test('Se corrige qué columna es cuál y qué estados son «terminado»',async()
   assert.deepEqual(marcas.map(i=>i.checked),[false,true]);
   marcas[0].checked=true;
   await f.onsubmit({preventDefault(){}});
-  assert.deepEqual(v.hecho.at(-1),['monday',{hace:'lee',tablero:'1',papel:{estado:'e',fecha:'f',persona:''},hechos:['En curso','Listo']}]);
+  assert.deepEqual(v.hecho.at(-1),['monday',{hace:'lee',tablero:'1',papel:{estado:'e',fecha:'f',persona:'p'},hechos:['En curso','Listo']}]);
   assert.equal(v.ids.mLado.todos(k=>k.tag==='form').length,0);
 });
 test('Mientras aprende se ve por dónde va y se vuelve a preguntar; sin conectar, lleva a Conexiones',async()=>{

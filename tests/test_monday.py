@@ -25,6 +25,7 @@ class LeerTests(unittest.TestCase):
         self.assertEqual(hechos({"labels": {"0": "En curso", "7": "Entregado"}, "done_colors": [7]}), ["Entregado"])
         self.assertEqual(hechos({"settings": {"labels": {"0": "Working", "1": {"label": "Done"}}}}), ["Done"])
         self.assertEqual(hechos({"labels": ["Pendiente", "Hecho", "No iniciado"]}), ["Hecho"])
+        self.assertEqual(hechos({"labels": ["Lista de espera", "Listo para revisar", "Hecho a medias", "Listo", "Entregada ✅"]}), ["Listo", "Entregada ✅"])
         self.assertEqual(hechos({"labels": {"0": "Contacto", "1": "Oferta"}}), [], "si no se sabe, no se inventa")
         for raro in (None, [], {"labels": 3}, "x"):
             self.assertEqual(monday._estados(raro), [])
@@ -100,8 +101,9 @@ class AprenderTests(ConEmpresa):
         self.assertEqual([compras[k] for k in ("total", "hechas", "atrasadas", "sin", "paradas")], [3, 1, 1, 0, 0])
         self.assertFalse(filas["Oportunidades"]["mide"])
         self.assertEqual(filas["Oportunidades"]["paradas"], 0, "sin saber qué está terminado no se dice que algo va tarde")
-        self.assertEqual([(a["nombre"][:14], a["tarde"]) for a in e["atencion"]],
-                         [("Planos de duct", 12), ("Rejillas de im", 6), ("Memoria de cál", 3), ("Visita a la Na", 0)])
+        self.assertEqual([(a["nombre"][:14], a["tarde"], a["pronto"]) for a in e["atencion"]],
+                         [("Planos de duct", 12, False), ("Rejillas de im", 6, False), ("Memoria de cál", 3, False), ("Visita a la Na", 0, True)])
+        self.assertEqual(obras["pronto"], 1)
         self.assertEqual({c["n"]: (c["c"], c["tarde"]) for c in e["carga"]}, {"Luis Ortega": (2, 2), "Ana Ruiz": (2, 1), "Carmen": (2, 1)})
         self.assertEqual(e["fallan"], {"n": 2, "porque": [{"d": "La columna ya no existe", "c": 2}]})
         agentes = {a["nombre"]: a for a in monday.panel()["mapa"]["agentes"]}
@@ -211,6 +213,75 @@ class SeguirTests(ConEmpresa):
         self.assertNotIn("Hospital de Talca", lugar.MONDAY.read_text(encoding="utf-8") + lugar.MONDAY_ESTADO.read_text(encoding="utf-8"))
         self.assertEqual(monday._notas()["general"], "Primero obra, luego compras.")
         self.assertEqual(monday.panel(), {"conectado": False, "va": None})
+
+
+class CambiarTests(ConEmpresa):
+    """Lo que la persona cambia con su mano en el panel."""
+
+    def cambia(self, **dato):
+        with mock.patch.object(programas, "usa", wraps=programas.usa) as usa:
+            p = monday.desde_ventana({"hace": "cambia", "tablero": "101", "tarea": "1", **dato})
+        return p, json.loads(usa.call_args.args[0]["datos"]["columnValues"])
+
+    def test_a_task_is_changed_with_the_official_format_and_seen_changed(self):
+        self.aprende()
+        p, mandado = self.cambia(estado="Listo", ver_tablero="101")
+        self.assertEqual(mandado, {"estado": {"label": "Listo"}})
+        self.assertEqual(p["dentro"]["tablero"], "101")
+        self.quieta_ya()
+        self.assertNotIn("1", [a["id"] for a in monday.panel("101")["dentro"]["tareas"]])
+        acto = next(a for a in programas.actos(20, "monday") if a["accion"] == "change_item_column_values")
+        self.assertEqual((acto["como"], acto["bien"]), ("cambia", True), "queda en «Lo que he hecho»")
+
+    def test_an_agent_is_assigned_as_an_agent_and_a_person_as_a_person(self):
+        self.aprende()
+        self.assertEqual(self.cambia(quien="13", dia="2027-01-15")[1], {"resp": {"personsAndTeams": [{"id": 13, "kind": "person"}]}, "entrega": {"date": "2027-01-15"}})
+        self.quieta_ya()
+        self.assertEqual(self.cambia(quien="90")[1], {"resp": {"personsAndTeams": [{"id": 90, "kind": "agent"}]}})
+
+    def test_what_is_not_in_the_board_is_refused_before_reaching_monday(self):
+        self.aprende()
+        for malo in ({}, {"estado": "Inventado"}, {"quien": "777"}, {"dia": "mañana"}, {"dia": "2026-02-31"}, {"tarea": "999", "estado": "Listo"},
+                     {"tablero": "102", "tarea": "21", "dia": "2027-01-15"}):      # un cronograma tiene dos fechas: por aquí no
+            with self.assertRaises(Fallo, msg=malo):
+                monday.desde_ventana({"hace": "cambia", "tablero": "101", "tarea": "1", **malo})
+        self.assertNotIn("change_item_column_values", [q for q, _ in self.pedido()])
+
+    def test_asking_permission_uses_the_names_the_person_knows(self):
+        self.aprende()
+        args = self.orden("change_item_column_values", {"boardId": 101, "itemId": 1, "columnValues": json.dumps(
+            {"estado": {"label": "Listo"}, "resp": {"personsAndTeams": [{"id": 12, "kind": "person"}]}, "entrega": {"date": "2027-01-15"}})})
+        dicho = programas.detalle(args)
+        for algo in ("Tablero: «Obras en curso»", "Tarea: «Planos de ductos del Hospital de Talca»", "Estado → Listo", "Responsable → Luis Ortega", "Entrega → 2027-01-15", '"itemId": 1'):
+            self.assertIn(algo, dicho)
+        for raro in ({}, {"boardId": 5}, {"boardId": 101, "columnValues": "no es json"}, {"boardId": 101, "columnValues": "[1]"}):
+            self.assertEqual(monday.en_claro("x", raro), [])
+
+
+class SemanaTests(ConEmpresa):
+    def test_last_week_is_compared_only_with_the_same_boards(self):
+        self.aprende()
+        e = lugar.lee(lugar.MONDAY_ESTADO, {})
+        hoy = monday.dt.date.today()
+        self.assertEqual(e["dias"][hoy.isoformat()], {"de": ["101", "102", "201"], "abiertas": 6, "atrasadas": 3, "sin": 1, "paradas": 1})
+        e["dias"][(hoy - monday.dt.timedelta(days=6)).isoformat()] = {"de": ["101", "102", "201"], "abiertas": 9, "atrasadas": 1, "sin": 0, "paradas": 1}
+        lugar.guarda(lugar.MONDAY_ESTADO, e)
+        self.assertEqual(monday.panel()["estado"]["antes"], {"hace": 6, "abiertas": 9, "atrasadas": 1, "sin": 0, "paradas": 1})
+        self.assertIn("HACE 6 DÍAS: abiertas 9, atrasadas 1", monday.dice())
+        self.assertIsNone(monday.desde_ventana({"hace": "sigue", "tablero": "201", "si": False})["estado"]["antes"])
+
+    def test_a_big_account_is_never_cut_in_silence(self):
+        self.aprende()
+        with mock.patch.object(monday, "CABE", 400):
+            self.assertIn("NO CABE TODO", monday.dice("mapa"))
+
+    def test_what_someone_carries(self):
+        self.aprende()
+        self.assertIn("LO QUE LLEVA «Luis Ortega»: 2 tareas abiertas", monday.dice(persona="luis"))
+        with self.assertRaises(Fallo) as fallo:
+            monday.dice(persona="Nadie Así")
+        self.assertIn("Las llevan: Ana Ruiz, Carmen, Luis Ortega", str(fallo.exception))
+        self.assertEqual(len(monday.panel(None, "Ana Ruiz")["dentro"]["tareas"]), 2)
 
 
 class NotasTests(ConEmpresa):

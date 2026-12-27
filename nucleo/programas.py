@@ -924,6 +924,9 @@ def detalle(args: dict) -> str:
     lineas = [f"Programa: {p.nombre}", f"Acción: {herramienta}" + (" (script libre)" if como == "script" else "")]
     if proyecto:
         lineas.append("Proyecto: " + proyecto)
+    if p.id == "monday":
+        from . import monday
+        lineas += monday.en_claro(herramienta, datos)
     if herramienta not in p.codigo | p.lee and herramienta not in p.segun:
         nota = next((_corto(t.description, 200) for t in enlace["herramientas"] if t.name == herramienta), "")
         if nota and p.clase == "propio":          # los de LIV lo dicen en su primera frase; lo demas es para el modelo
