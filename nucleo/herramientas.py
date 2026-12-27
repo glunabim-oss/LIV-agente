@@ -97,31 +97,35 @@ def _equipo(args) -> str:
     return pc.bloquear() if accion == "bloquear" else pc.tecla(accion, args.get("veces") or 1)
 
 
-# Lo que LIV sabe hacer si se lo piden, y como se dice en pantalla. Son los nombres de GESTOS en
-# ui/video.js, que es quien se ve: han de ser los mismos.
-GESTOS = {"asiente": "asentir", "sonrie": "sonreír"}
+# Lo que LIV sabe hacer si se lo piden, y como se dice en pantalla. Son los nombres de GESTOS y de
+# ENCUADRES en ui/video.js, que es quien se ve: han de ser los mismos.
+GESTOS = {"asiente": "asentir", "sonrie": "sonreír", "saluda": "saludar", "gira": "dar una vuelta", "baila": "bailar"}
+ENCUADRES = {"rostro": "de cerca", "medio": "de medio cuerpo", "entero": "de cuerpo entero"}
 
 
 def _movimiento(args) -> dict:
-    """El gesto que se le pide, si viene dicho, y nada mas."""
-    gesto = str((args or {}).get("gesto") or "").strip().lower()
-    return {"gesto": gesto} if gesto else {}
+    """Lo que se le pide a su cuerpo: el encuadre y el gesto que vengan dichos, y nada mas."""
+    dicho = {campo: str((args or {}).get(campo) or "").strip().lower() for campo in ("encuadre", "gesto")}
+    return {campo: valor for campo, valor in dicho.items() if valor}
 
 
 def _moverse(args) -> str:
     """Comprueba lo pedido. Aqui no se mueve nada: el paso se lo lleva a la ventana (ver con_tema)."""
     pide = _movimiento(args)
     if not pide:
-        raise Fallo("Falta decir qué gesto hago.", "MOVERSE_QUE", 400)
-    if pide["gesto"] not in GESTOS:
+        raise Fallo("Falta decir qué gesto hago o cuánto se ve de mí.", "MOVERSE_QUE", 400)
+    if "gesto" in pide and pide["gesto"] not in GESTOS:
         raise Fallo("Ese movimiento no lo sé hacer.", "MOVERSE_GESTO", 404)
+    if "encuadre" in pide and pide["encuadre"] not in ENCUADRES:
+        raise Fallo("Solo se me puede ver de cerca, de medio cuerpo o de cuerpo entero.", "MOVERSE_ENCUADRE", 404)
     return ("Lo haces ahora en la ventana; si en este PC no se puede, la ventana se lo dice a la persona. "
             "Acompáñalo con dos palabras como mucho, sin describirlo.")
 
 
 def _que_movimiento(args) -> str:
     pide = _movimiento(args)
-    return _corta(GESTOS.get(pide["gesto"], pide["gesto"]), 60) if pide else ""
+    return _corta(", ".join(nombres.get(pide[campo], pide[campo]) for campo, nombres in
+                            (("encuadre", ENCUADRES), ("gesto", GESTOS)) if campo in pide), 60)
 
 
 def _encargos(args) -> str:
@@ -982,14 +986,17 @@ CATALOGO = (
         paginas.ve, ("direccion",), ajeno=True, recela=paginas.nueva, detalle=paginas.detalle),
     Herramienta(
         "moverse",
-        "Hace un gesto con la cara: en la ventana la persona te ve el rostro, en vídeo. Úsala solo cuando "
-        "te lo pida («sonríe», «di que sí con la cabeza»). No la uses por tu cuenta: hablar, escuchar y "
-        "pensar te salen solos. No se te ven las manos ni el cuerpo: si te pide un movimiento que no está "
-        "en la lista (saludar, darte la vuelta, bailar), dile con naturalidad que ese no lo sabes hacer y "
-        "ofrécele alguno de los que sí; no digas que lo has hecho.",
+        "Mueve tu cuerpo: en la ventana la persona te ve, en vídeo. Úsala solo cuando te lo pida: que hagas "
+        "un gesto («salúdame», «sonríe», «baila»; para «enséñame el traje», `gira`) o que se te vea más o "
+        "menos («ponte de cuerpo entero», «acércate»). No la uses por tu cuenta: hablar, escuchar y pensar "
+        "te salen solos. Si te pide un movimiento que no está en la lista, dile con naturalidad que ese no "
+        "lo sabes hacer y ofrécele alguno de los que sí; no digas que lo has hecho.",
         {"gesto": {**TEXTO, "enum": list(GESTOS), "description":
-                   "`asiente`, decir que sí con la cabeza; `sonrie`, sonreír."}},
-        _moverse, lambda a: "moverse · " + (_que_movimiento(a) or "sin decir cómo"), ("gesto",)),
+                   "Opcional. `asiente`, decir que sí con la cabeza; `gira`, una vuelta entera hasta quedar de frente."},
+         "encuadre": {**TEXTO, "enum": list(ENCUADRES), "description":
+                      "Opcional. Cuánto se ve de ti, y así se queda. Solo si pide verte más o menos: "
+                      "para un gesto no hace falta."}},
+        _moverse, lambda a: "moverse · " + (_que_movimiento(a) or "sin decir cómo")),
 )
 
 # La busqueda en internet la hace Anthropic en sus servidores: aqui solo se pide.
@@ -1036,8 +1043,8 @@ DE_TAREAS = ("tareas", "apuntar_tarea", "cambiar_tarea", "borrar_tarea")
 def con_tema(suceso: dict, mano, args=None) -> dict:
     """Ese suceso, con el tema de la herramienta si lo tiene. Sin tema, tal cual.
 
-    El de `moverse`, si ha salido bien, lleva ademas el gesto pedido (de `args`): quien lo hace es
-    la ventana, y se entera por ahi.
+    El de `moverse`, si ha salido bien, lleva ademas el gesto y el encuadre pedidos (de `args`):
+    quien lo hace es la ventana, y se entera por ahi.
     """
     nombre = getattr(mano, "nombre", "")
     de_que = tema(nombre)

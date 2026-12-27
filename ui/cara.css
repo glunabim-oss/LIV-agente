@@ -6,7 +6,7 @@
    un lado, pequena, con su voz. Que escena se ve lo dice <body data-escena="...">, que pone
    escenas.js.
 
-   Si el equipo puede, en vez del retrato esta su figura en tres dimensiones (cuerpo.js), y
+   Si se pueden ver, en vez del retrato estan sus clips de video (video.js), y
    se elige cuanto se ve de ella: el rostro, en la lente de siempre; o de medio cuerpo o
    entera, y entonces la lente se alarga en un arco a todo lo alto y lo que dice pasa a su
    lado. Lo elegido lo dice <body data-encuadre="...">; sin el, nada cambia.
@@ -202,7 +202,60 @@ body.activa .onda{opacity:1}
 #clips{position:absolute;inset:0;opacity:0;pointer-events:none;transition:opacity .5s}
 #clips video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 body[data-video] #clips{opacity:1;pointer-events:auto}
+/* Los de cuerpo entero son altos (9:16): enteros solo caben en la lente alargada. En la redonda y de medio cuerpo se
+   ven mas cerca, de la cabeza a la cadera: es donde pasa lo que hace. */
+#clips video.cuerpo{object-position:50% 0;transform:scale(1.35);transform-origin:50% 3%}
+body[data-escena="ella"][data-encuadre="entero"] #clips video.cuerpo{transform:none}
 body[data-video] #nucleo{opacity:0;transition:opacity .5s}
+/* Sus clips no traen fondo: no va en una lente, sino de pie en una estela de luz, como un holograma. Sin aro,
+   sin cristal y sin arcos; donde el clip se acaba (el busto, la cadera) se deshace en la luz de la base. */
+body[data-video][data-escena] .lente .anillos{opacity:0}
+body[data-video][data-escena] .lente .aro{width:100%;height:100%;padding:0;background:none;box-shadow:none;border-radius:0}
+body[data-video][data-escena] .lente .cristal{background:none;border-radius:0}
+body[data-video] #clips{overflow:hidden;isolation:isolate;-webkit-mask-image:linear-gradient(#000 76%,transparent 97%);mask-image:linear-gradient(#000 76%,transparent 97%)}
+body[data-video][data-escena="ella"][data-encuadre="entero"] #clips{-webkit-mask-image:none;mask-image:none}
+/* La estela va en dos capas, la misma por detras y por delante de ella: de cada orbita, la de detras ensena la
+   mitad del fondo y la de delante la de aqui. Asi le da la vuelta. Todo es girar y mover: no repinta nada. */
+.estela{--suelo:88%;--eje:50%;--ancho:100%;--g:3.4%;position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .6s}
+body[data-video] .estela{opacity:1}
+.estela > *{position:absolute;left:var(--eje);display:block}
+.estela .haz{
+  bottom:calc(100% - var(--suelo));width:calc(var(--ancho)*.94);height:86%;transform:translateX(-50%);
+  background:linear-gradient(to top,rgba(3,179,254,.50),rgba(3,150,254,.20) 34%,rgba(3,179,254,.07) 70%,transparent);
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 34%,#000 66%,transparent);mask-image:linear-gradient(90deg,transparent,#000 34%,#000 66%,transparent);
+}
+.estela .base{
+  top:var(--suelo);width:calc(var(--ancho)*1.24);aspect-ratio:1;transform:translate(-50%,-50%) scaleY(.23);border-radius:50%;
+  background:radial-gradient(closest-side,rgba(255,255,255,.95) 0,rgba(120,220,255,.85) 26%,rgba(3,179,254,.50) 52%,rgba(0,105,254,.16) 76%,transparent);
+}
+.estela .motas{
+  bottom:calc(100% - var(--suelo));width:calc(var(--ancho)*.96);height:80%;transform:translateX(-50%);overflow:hidden;
+  -webkit-mask-image:linear-gradient(transparent,#000 40%,#000 90%,transparent);mask-image:linear-gradient(transparent,#000 40%,#000 90%,transparent);
+}
+.estela .motas::before{
+  content:"";position:absolute;inset:0 0 -220px;animation:sube 9s linear infinite;
+  background:
+    radial-gradient(circle at 12px 40px,#03b3fe 0 1.6px,transparent 2.4px) 0 0/110px 220px,
+    radial-gradient(circle at 70px 150px,#0069fe 0 1.2px,transparent 2px) 0 0/110px 220px,
+    radial-gradient(circle at 96px 90px,#6fd6ff 0 2px,transparent 3px) 0 0/110px 220px;
+}
+@keyframes sube{to{transform:translateY(-220px)}}
+.estela b{top:var(--y);width:var(--d);aspect-ratio:1;transform:translate(-50%,-50%) rotate(var(--ladeo,0deg)) scaleY(.23);transition:opacity .5s}
+.estela.detras b{clip-path:inset(-6% -6% 50% -6%)}
+.estela.delante b{clip-path:inset(50% -6% -6% -6%)}
+.estela b i,.estela b i::after{
+  position:absolute;inset:0;border-radius:50%;
+  background:conic-gradient(transparent 0 30%,rgba(0,105,254,.25) 48%,#0a8bff 78%,#35c6ff 94%,#eafaff 99.4%,transparent);
+  -webkit-mask-image:radial-gradient(closest-side,transparent calc(100% - var(--g)),#000 calc(100% - var(--g) + 1px));
+  mask-image:radial-gradient(closest-side,transparent calc(100% - var(--g)),#000 calc(100% - var(--g) + 1px));
+}
+.estela b i{animation:gira var(--t) linear infinite}
+.estela .o1{--d:calc(var(--ancho)*1.10);--y:var(--suelo);--t:7s}
+.estela .o2{--d:calc(var(--ancho)*.98);--y:calc(var(--suelo) - 9%);--t:5.2s;--ladeo:-5deg}
+/* La tercera sale cuando esta contigo: escucha, piensa o habla. */
+.estela .o3{--d:calc(var(--ancho)*1.02);--y:calc(var(--suelo) - 20%);--t:3.6s;--ladeo:6deg;opacity:0}
+body.activa .estela .o3{opacity:1}
+body[data-escena="ella"][data-encuadre="entero"] .estela{--suelo:92.5%;--eje:47.5%}
 body.suena #clips{cursor:pointer}
 
 /* ----- de cuerpo entero ----- */
@@ -1458,9 +1511,11 @@ body.soltar .redacta .lleva{outline:2px dashed var(--acento);outline-offset:6px;
 @media (min-width:860px) and (min-height:600px){
   body[data-encuadre][data-escena="ella"] .encuadres{display:flex}
   body[data-encuadre][data-escena="ella"]:has(#hablado .llave) .encuadres{display:none}
-  /* El selector ocupa su renglon debajo de ella: la lente le cede ese alto. */
+  /* El selector ocupa su renglon debajo de ella: la lente le cede ese alto, y algo mas si hay un aviso. */
+  body{--renglon:36px}
+  body:has(#aviso:not([hidden])){--renglon:80px}
   body[data-encuadre][data-escena="ella"]{
-    --lente:clamp(180px,min(calc(100vh - var(--cabe-alto) - var(--tira) - 36px),calc(100vw - var(--cabe-ancho))),560px)}
+    --lente:clamp(180px,min(calc(100vh - var(--cabe-alto) - var(--tira) - var(--renglon)),calc(100vw - var(--cabe-ancho))),560px)}
   /* El arco. De alto, lo que deja la ventana; de ancho, segun la toma: de medio cuerpo caben los brazos al
      hablar, y entera es mas esbelta. En una ventana estrecha manda el ancho: a su lado ha de caber lo que dice. */
   body[data-escena="ella"][data-encuadre="medio"]{--talle:.8}
@@ -1709,6 +1764,7 @@ body.soltar .redacta .lleva{outline:2px dashed var(--acento);outline-offset:6px;
 @media (prefers-reduced-motion:reduce){
   main>*,.flota,.tema{animation:none}
   .anillos .arcos{animation:none}
+  .estela b i,.estela .motas::before{animation:none}
   .mic.oyendo{animation:none}
   .lente,.ella,.aro,.cristal{transition:none}
   .saldos{animation:none}

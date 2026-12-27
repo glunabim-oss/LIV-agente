@@ -168,9 +168,13 @@ calla. Los labios se mueven, pero no calcan cada palabra. Los clips vienen con
 LIV: verlos no gasta créditos ni internet. Si no se pueden ver, LIV se queda
 con su retrato de siempre y todo lo demás sigue igual. Si en Windows tienes
 quitados los efectos de animación, mientras espera se queda quieta.
-TAMBIÉN HACE DOS GESTOS SI SE LOS PIDES: «sonríe» y «di que sí con la
-cabeza». Solo se le ve el rostro: si le pides otra cosa (que salude con la
-mano, que se dé la vuelta), te dice que no la sabe hacer.
+SE LA VE COMO UN HOLOGRAMA, en una estela de luz que se anima cuando te escucha,
+piensa o habla.
+DEBAJO DE ELLA ELIGES CUÁNTO SE LE VE: rostro, medio cuerpo o cuerpo entero,
+y se queda así para la próxima vez. También puedes pedírselo: «ponte de cuerpo
+entero». En una ventana pequeña, o junto a un panel, se le ve el rostro.
+HACE GESTOS SI SE LOS PIDES: «salúdame», «date la vuelta», «baila», «sonríe» y
+«di que sí con la cabeza». Si le pides otro, te dice que no lo sabe hacer.
 Su figura en tres dimensiones, con sus movimientos, viene guardada con el
 programa pero no se usa (de quién son los movimientos y su licencia, en
 ui\movimientos.LICENCIA.txt).
@@ -293,7 +297,7 @@ QUÉ SABE HACER
 - Avisarte cuando llega un archivo a una carpeta.
 - Avisarte a una hora o dentro de un rato.
 - Ejecutar una orden en el PC, solo si la apruebas en la pantalla.
-- Sonreír o asentir si se lo pides: «sonríe», «di que sí con la cabeza».
+- Moverse si se lo pides: «salúdame», «date la vuelta», «baila», «sonríe».
 
 TUS DOCUMENTOS
 --------------

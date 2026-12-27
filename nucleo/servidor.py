@@ -60,6 +60,11 @@ ARCHIVOS = {
     "/clip-espera.webm": ("clip-espera.webm", "video/webm"), "/clip-oye.webm": ("clip-oye.webm", "video/webm"),
     "/clip-piensa.webm": ("clip-piensa.webm", "video/webm"), "/clip-habla.webm": ("clip-habla.webm", "video/webm"),
     "/clip-espera2.webm": ("clip-espera2.webm", "video/webm"), "/clip-habla2.webm": ("clip-habla2.webm", "video/webm"),
+    "/clip-cuerpo-espera.webm": ("clip-cuerpo-espera.webm", "video/webm"),
+    "/clip-cuerpo-habla.webm": ("clip-cuerpo-habla.webm", "video/webm"),
+    "/clip-cuerpo-saluda.webm": ("clip-cuerpo-saluda.webm", "video/webm"),
+    "/clip-cuerpo-gira.webm": ("clip-cuerpo-gira.webm", "video/webm"),
+    "/clip-cuerpo-baila.webm": ("clip-cuerpo-baila.webm", "video/webm"),
     "/clip-asiente.webm": ("clip-asiente.webm", "video/webm"), "/clip-sonrie.webm": ("clip-sonrie.webm", "video/webm"),
     # LIV de cuerpo entero (ui/cuerpo.js): como se mueve (gestos.js), three.js, que viaja con ella en un solo
     # archivo, y el modelo: la malla con su esqueleto y las formas de la cara (sin imagenes dentro), una imagen
