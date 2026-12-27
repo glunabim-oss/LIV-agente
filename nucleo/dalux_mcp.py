@@ -705,8 +705,11 @@ def bajar(proyecto, archivo) -> dict:
     try:
         carpeta.mkdir(parents=True, exist_ok=True)
         for vieja in carpeta.glob("bajando-*.parte"):          # de una bajada que se corto a medias
-            if time.time() - vieja.stat().st_mtime > 3600:
-                vieja.unlink(missing_ok=True)
+            try:
+                if time.time() - vieja.stat().st_mtime > 3600:
+                    vieja.unlink(missing_ok=True)
+            except OSError:                       # era de otra bajada, que acaba de terminar
+                continue
         with _abre(_pon(CONTENIDO, obra=obra["projectId"], area=f["areaId"], archivo=f.get("fileId"), revision=f.get("fileRevisionId")),
                    "application/octet-stream") as papel, medias.open("wb") as hoja:
             while True:

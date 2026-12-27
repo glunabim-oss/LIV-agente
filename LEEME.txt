@@ -768,6 +768,8 @@ Los que ya se pueden conectar:
   cosas, dentro de tu carpeta de usuario.
 - OpenBIM: para modelos IFC e incidencias BCF, vengan del programa que
   vengan. No pide cuenta: pulsas «Instalar» (unos 80 MB) y ya está.
+- CYPE y Edificius: usan el mismo motor que OpenBIM. Si ya lo instalaste,
+  solo pulsas «Conectar».
 - Dalux: con la dirección de la API de tu empresa y una llave. Las dos salen
   de los ajustes de la empresa en Dalux, en las identidades de API. Si no
   las ves, pide a tu contacto en Dalux que active la API.
@@ -810,7 +812,29 @@ OpenBIM, qué puedes pedirle (con el IFC dentro de tu carpeta de usuario):
   en Documentos\LIV\OpenBIM. Lo importas tú en BIMcollab, Zoom o Revit.
 - «¿Cuáles de estas incidencias siguen chocando?»: cruza un BCF con los
   modelos de ahora. Para contestar escribe una copia; el original no se toca.
+- «¿Está entera la red de ductos?»: uniones, extremos abiertos y saltos de
+  sección. «Dibuja esta red en un IFC»: con las medidas que le digas.
 LIV no cambia ningún modelo: el ajuste lo haces en tu programa.
+
+CYPE, qué puedes pedirle:
+- «Contrasta los ductos de este IFC con GELA»: vuelve a calcular cada tramo
+  recto con tu motor y te dice cuáles coinciden, cuáles no y cuáles no se
+  pueden comparar. Te pedirá la rugosidad que pusiste en CYPE. Necesita GELA
+  conectado. Si CYPE no pone los datos en el IFC, sirve un listado suyo.
+- «¿Qué cargas trae cada recinto?» y «guarda la comparación en un Excel».
+- Para que vea tus obras sin decirle el archivo: en CYPE Menu pulsa el nombre
+  de tu cuenta, «Ajustes», y en «Directorio de ficheros almacenados en caché
+  local» pon una carpeta dentro de Documentos. Luego elígela en el panel.
+LIV NO ABRE CYPE NI LANZA SUS CÁLCULOS: CYPE no permite hacerlo desde fuera.
+Que un tramo coincida con GELA no lo da por bueno: lo revisa una persona.
+
+Edificius, qué puedes pedirle:
+- «Mira si el IFC que he sacado de Edificius está entero».
+- «Prepárame esta red para Edificius»: un IFC 2x3 en Documentos\LIV\Edificius
+  que metes tú con «Objeto IFC», para trazar encima la red nativa.
+- «Compara lo que envié con lo que ha vuelto»: qué se perdió por el camino.
+LIV NO CREA DUCTOS NATIVOS NI TOCA UN PROYECTO EDF: ACCA no publica cómo
+hacerlo desde otro programa.
 
 Dalux y BIMcollab, qué puedes pedirles:
 - «¿Cómo va el hospital en Dalux?»: abiertas, vencidas, paradas y de quién.

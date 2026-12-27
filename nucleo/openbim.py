@@ -103,6 +103,7 @@ class Modelo:
         self._por: dict[str, dict] = {}
         self._uniones: dict[str, set] | None = None
         self.mallas: dict = {}                    # lo llena choques.py
+        self.bocas = None                         # lo llena redes.py
         self._cerrojo = threading.RLock()
 
     @property
@@ -348,9 +349,12 @@ def _simbolo(modelo: Modelo, medida) -> str:
     try:
         unidad = util.get_property_unit(modelo.ifc.by_id(int(medida)), modelo.ifc)
         dicho = util.get_unit_symbol(unidad) if unidad is not None and not unidad.is_a("IfcMonetaryUnit") else ""
+        if "?" in dicho:                          # lleva horas o minutos, y la biblioteca no los sabe nombrar
+            from . import redes
+            dicho = UNIDADES.get(dicho) or redes.simbolo(unidad)
     except Exception:                             # noqa: BLE001 - sin unidad se dice el numero solo
         return ""
-    return UNIDADES.get(dicho, "" if "?" in dicho else dicho)
+    return UNIDADES.get(dicho, dicho)
 
 
 def _valor(v):

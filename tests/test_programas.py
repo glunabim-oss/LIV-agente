@@ -41,7 +41,7 @@ class RegistroTests(unittest.TestCase):
         self.assertEqual(PROGRAMAS[-1].id, "openbim", "el 19 no está en su lista: es la capa que su informe pide para los otros")
         self.assertEqual([p.id for p in PROGRAMAS if p.etapa == 1],
                          ["monday", "gmail", "calendar", "revit", "autocad", "blender", "gela"])
-        self.assertEqual([p.id for p in PROGRAMAS if p.clase == "luego"], ["sii", "cype", "edificius"], "lo que queda por conectar")
+        self.assertEqual([p.id for p in PROGRAMAS if p.clase == "luego"], ["sii"], "lo que queda por conectar")
 
     def test_no_tool_is_in_two_lists_and_every_address_is_encrypted(self):
         for p in PROGRAMAS:
@@ -136,7 +136,7 @@ class RecetaTests(unittest.TestCase):
             faltan = {p.id: programas.falta(p) for p in programas.CONECTA}
         self.assertEqual(faltan, {"monday": "token", "gmail": "cliente", "calendar": "cliente", "revit": "conector",
                                   "autocad": "conector", "blender": "instalar", "sketchup": "instalar", "gela": "carpeta",
-                                  "dalux": "token", "bimcollab": "cliente", "openbim": "instalar"})
+                                  "dalux": "token", "bimcollab": "cliente", "openbim": "instalar", "cype": "instalar", "edificius": "instalar"})
         self.assertTrue(set(faltan.values()) <= set(programas.FALTA))
 
 
