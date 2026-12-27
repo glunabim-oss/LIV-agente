@@ -358,6 +358,16 @@ class DesdeLivTests(ConSketchup):
         self.assertEqual((self.fila()["falta"], self.fila()["programa"]), ("instalar", "SketchUp 2024"))
         fila = self.pulsa("instala")
         self.assertEqual((fila["estado"], fila["cerrado"], fila["version"]), ("puesta", True, "1.1.0"), fila["dice"])
+        # Abierto en la pantalla de bienvenida parece cerrado: se dice lo que falta, y el boceto sale igual.
+        pide = {"programa": "SketchUp", "herramienta": "estado", "datos": {}}
+        for va, dice in ((True, "Elige una plantilla"), (False, "SketchUp está cerrado"), (None, "cerrado o sin ningún modelo")):
+            with mock.patch.object(pc, "corre", return_value=va), self.assertRaises(Fallo) as fallo:
+                programas.usa(pide)
+            self.assertEqual(fallo.exception.code, "PROGRAMA_CERRADO")
+            self.assertIn(dice, str(fallo.exception))
+            self.assertIn("la ficha y el boceto se pueden ir haciendo", str(fallo.exception))
+        programas.usa({"programa": "SketchUp", "herramienta": "boceto", "datos": {"nombre": "Radiador", "piezas": RADIADOR}})
+        self.assertTrue(self.fila()["cerrado"], "dibujar el boceto no quiere decir que SketchUp esté")
         self.abre("mesa")
         self.assertNotIn("cerrado", self.pulsa("conecta"))
         dado = programas.usa({"programa": "SketchUp", "herramienta": "mirar_modelo", "datos": {}})

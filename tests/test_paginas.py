@@ -106,7 +106,7 @@ class PaginaTests(Caso):
         self.sirve.update({"/js": (200, "text/html", b"<div id=app></div><script>pinta()</script>", {}), "/no": (403, "text/html", b"x", {}),
                            "/zip": (200, "application/zip", b"PK\x03\x04", {})})
         self.assertIn("se dibuja en el navegador", paginas.lee(self.sitio + "/js"))
-        self.assertIn("La persona sí puede verlo", self.falla("PAGINA_CERRADA", paginas.lee, self.sitio + "/no"))
+        self.assertIn("Prueba con otra dirección; si no hay más, la persona sí puede verlo", self.falla("PAGINA_CERRADA", paginas.lee, self.sitio + "/no"))
         self.falla("PAGINA_TIPO", paginas.lee, self.sitio + "/zip")
         self.falla("PAGINA_NADA", paginas.lee, self.sitio + "/nada")
         self.falla("PAGINA_SITIO", paginas.lee, "http://127.0.0.1:9/")
@@ -218,6 +218,8 @@ class ConfianzaTests(Caso):
         self.assertNotIn("/dibujo.svg", pedidas)
         self.assertEqual(paginas.mira(self.sitio + "/principal.png")[1]["type"], "image")
         self.falla("PAGINA_NADA", paginas.mira, self.sitio + "/vacia")
+        self.sirve["/tienda"] = (200, "text/html", rb'<html><script>var p={"foto":"\/principal.png","x":"\/no-esta.jpg"}</script></html>', {})
+        self.assertEqual([b["type"] for b in paginas.mira(self.sitio + "/tienda")], ["text", "text", "image"])
         ficha = paginas.mira(self.sitio + "/catalogo.pdf", paginas="2")
         self.assertEqual([b["type"] for b in ficha], ["text", "document", "text"])
         self.assertIn("página 2", ficha[-1]["text"])

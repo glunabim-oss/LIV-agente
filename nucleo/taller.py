@@ -112,7 +112,9 @@ def nota() -> str:
         return (f"[Está trabajando con {nombre}, que aún no está conectado a LIV. Si pide algo de ahí, dile que lo conecte con el "
                 "botón «Conectar», a la derecha.]")
     if fila.get("cerrado"):
-        return f"[Está trabajando con {nombre}. Está conectado, pero ahora no contesta: hay que tenerlo abierto con un archivo.]"
+        return (f"[Está trabajando con {nombre}. Está conectado, pero ahora no contesta: hay que tenerlo abierto con un archivo."
+                + (" Si pide modelar un equipo, no esperes por eso: carga la habilidad `modelar-equipo`, busca la ficha y ve haciendo el boceto."
+                   if cual == "sketchup" else "") + "]")
     return (f"[Está trabajando con {nombre}, que está conectado. Lo que pida sin decir dónde es ahí: míralo y hazlo con "
             "`programas` y `usar_programa`."
             + (" Si es modelar un equipo o una pieza, carga antes la habilidad `modelar-equipo`." if cual in ("sketchup", "blender", "revit", "autocad") else "")

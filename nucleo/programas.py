@@ -685,7 +685,23 @@ def _cerrado(p: Programa, dicho) -> bool:
     return p.id in CERRADO and bool(CERRADO[p.id].search(_corto(dicho, 4000)))
 
 
-def _esta_cerrado(p: Programa) -> Fallo:
+ADELANTA = " Mientras, la ficha y el boceto se pueden ir haciendo: no lo necesitan."
+
+
+def _esta_cerrado(p: Programa, mira: bool = False) -> Fallo:
+    """Lo que hay que hacer para que conteste. Con `mira`, se comprueba si el programa esta en marcha (tarda un poco)."""
+    if p.id == "sketchup":
+        # En la pantalla de bienvenida aun no ha cargado los complementos: parece cerrado y no lo esta.
+        va = pc.corre("SketchUp.exe") if mira else None
+        if va and not _complemento_su():
+            dice = "SketchUp está abierto, pero le falta el complemento de LIV. Pulsa «Instalar conector» en Conexiones y vuelve a abrirlo."
+        elif va:
+            dice = ("SketchUp está abierto, pero aún sin ningún modelo: está en la pantalla de bienvenida o con un cuadro abierto. "
+                    "Elige una plantilla (mejor en milímetros) o abre tu archivo.")
+        else:
+            dice = ("SketchUp está cerrado. " if va is False else "SketchUp no contesta: está cerrado o sin ningún modelo abierto. ") + \
+                   "Ábrelo y elige una plantilla (mejor en milímetros) o tu archivo."
+        return Fallo(dice + (ADELANTA if mira else ""), "PROGRAMA_CERRADO", 409)
     return Fallo(f"El conector funciona, pero {p.nombre} no contesta: está cerrado o le falta el complemento. Ábrelo y "
                  "vuelve a probar.", "PROGRAMA_CERRADO", 409)
 
@@ -961,9 +977,9 @@ def usa(args: dict):
     try:
         salida = _mcp()._resultado(enlaces.ACTIVOS.llama(p.id, herramienta, datos), CABE)
         if _cerrado(p, salida):                   # el de Blender lo cuenta como si fuera una respuesta
-            raise _esta_cerrado(p)
+            raise _esta_cerrado(p, True)
     except Fallo as fallo:
-        fallo = _esta_cerrado(p) if _cerrado(p, str(fallo)) else _claro(p, fallo)
+        fallo = fallo if fallo.code == "PROGRAMA_CERRADO" else _esta_cerrado(p, True) if _cerrado(p, str(fallo)) else _claro(p, fallo)
         if fallo.code == "PROGRAMA_CERRADO":
             llaves.guarda(p.id, cerrado=True)
         apunta(p, herramienta, como, False, proyecto, enlace["version"], datos, str(fallo), time.monotonic() - empezo)
@@ -972,7 +988,7 @@ def usa(args: dict):
         raise fallo from None
     if p.id == "openbim" and herramienta in ("buscar_choques", "seguir_choques"):
         enlaces.ACTIVOS.aguanta(p.id, 2 * 3600 if isinstance(salida, str) and '"en_marcha"' in salida[:400] else 0)
-    if p.clase == "local" and llaves.lee(p.id).get("cerrado"):
+    if p.clase == "local" and herramienta != "boceto" and llaves.lee(p.id).get("cerrado"):    # un boceto sale con el programa cerrado
         llaves.guarda(p.id, cerrado=False, contesta="")
     if p.id == "revit":
         if herramienta == "stage_sql":

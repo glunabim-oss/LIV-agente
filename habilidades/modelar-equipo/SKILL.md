@@ -8,6 +8,9 @@ description: Modelar en 3D un equipo real con detalle (caldera, bomba, fancoil, 
 Lo que se espera es que quien conozca el equipo lo reconozca al verlo. Una caja con las medidas correctas no vale.
 Trabaja sin ir contándolo: al principio una frase corta («Busco la ficha y lo modelo») y nada más hasta el permiso.
 
+**No empieces mirando si el programa está abierto, ni te pares si no contesta.** En SketchUp, los pasos 1, 2 y 3 (la ficha, las fotos y el
+boceto) se hacen igual con él cerrado; solo el 4 lo necesita.
+
 ## 1. Mira cómo es antes de dibujar nada
 
 1. Si la persona ha mandado fotos o una ficha, empieza por ahí.
@@ -16,7 +19,9 @@ Trabaja sin ir contándolo: al principio una frase corta («Busco la ficha y lo 
 3. Con `leer_pagina` y `busca` («dimensiones», el modelo) encuentra en qué página del PDF está el plano acotado.
 4. Con `mirar_web` **mira** esa página y la portada, o la página del producto: el plano da las medidas y las fotos dan la forma.
    Las medidas de texto solas engañan; no modeles sin haber visto el equipo si hay alguna imagen a mano.
-5. Si un sitio no deja leerlo, prueba con otro. Si no hay imágenes de ese modelo, usa las de la misma serie y dilo.
+5. Si un sitio no deja leerlo, no te rindas: ve al siguiente resultado o busca con otras palabras, al menos cuatro o cinco sitios.
+   Los recopiladores (manualslib, archiexpo, e-catalog) suelen cerrar la puerta: mejor el PDF en la web del fabricante, también la de otro país, o
+   la de un distribuidor. Si no hay imágenes de ese modelo, usa las de la misma serie y dilo.
 
 ## 2. Haz la lista de lo que se ve
 
@@ -40,6 +45,9 @@ En SketchUp, con `usar_programa` y la herramienta `boceto`: no toca el modelo y 
 En otro programa, usa lo que tenga para ver lo que llevas y sigue el mismo orden.
 
 ## 4. Ponlo
+
+Ahora sí, `estado`. Si SketchUp no contesta, dile en una frase qué le falta («Tengo el boceto listo: abre un modelo en SketchUp y dime») y
+termina; el boceto queda guardado. Cuando te diga que ya está, sigue desde aquí con ese mismo `boceto`.
 
 `crear_equipo` con el `boceto`. Si ya había una versión peor del mismo equipo en el modelo, `sustituye` con su id: no dejes
 varias al lado. Si hay varias tuyas de antes, cambia una y ofrece borrar las otras. Espera su permiso; es uno solo.

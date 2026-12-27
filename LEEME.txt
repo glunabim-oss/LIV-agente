@@ -922,6 +922,9 @@ SketchUp, qué puedes pedirle:
 - Tarda unos minutos y gasta más que hablar: lo hace Opus, aunque tengas
   puesto «Auto», y sigue con Opus hasta que empieces otra conversación.
 - Tras actualizar LIV, cierra SketchUp y ábrelo: el conector es nuevo.
+- En la pantalla de bienvenida de SketchUp, elige una plantilla o abre tu
+  archivo: hasta entonces no puede contestar a LIV. El boceto sí lo va
+  haciendo.
 - Copiarlo, moverlo, girarlo o borrarlo, y enseñarte cómo queda.
 - «Guarda una copia»: va a Documentos\LIV\SketchUp, sin pisar otra. Tu
   archivo no lo guarda LIV: lo guardas tú.

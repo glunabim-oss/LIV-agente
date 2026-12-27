@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import base64
 import dataclasses
+import html
 import html.parser
 import http.client
 import re
@@ -241,7 +242,7 @@ def _baja(direccion: str) -> tuple[bytes, str, str]:
         datos, tipo, final = red.baja(direccion, PESA_PDF, "text/html,application/pdf,text/plain;q=0.9,*/*;q=0.5", 15, 90)
     except urllib.error.HTTPError as exc:
         if exc.code in (401, 403, 429, 503):
-            raise Fallo(f"{sitio} no deja que lo lea un programa ({exc.code}). La persona sí puede verlo: ofrécele abrirlo.",
+            raise Fallo(f"{sitio} no deja que lo lea un programa ({exc.code}). Prueba con otra dirección; si no hay más, la persona sí puede verlo: ofrécele abrirlo.",
                         "PAGINA_CERRADA", 502) from exc
         raise Fallo(f"Esa página no está en {sitio} ({exc.code}).", "PAGINA_NADA", 404) from exc
     except TimeoutError as exc:
@@ -394,7 +395,11 @@ def _bloque(datos: bytes, clase) -> dict:
 
 def _fotos(datos: bytes, tipo: str, final: str, busca) -> list:
     pagina = _Imagenes(final)
-    pagina.feed(_letras(datos, tipo))
+    crudo = _letras(datos, tipo)
+    pagina.feed(crudo)
+    # Las tiendas que se dibujan en el navegador llevan sus fotos en el codigo, no en etiquetas.
+    for m in list(re.finditer(r"""["'(]((?:https?:)?(?:\\?/){1,2}[^"'()\s<>]{4,400}?\.(?:jpe?g|png|webp))(?=["')?])""", crudo, re.I))[:400]:
+        pagina._pon(html.unescape(m.group(1).replace("\\/", "/")))
     palabras = _palabras(busca)
 
     def puntos(una):

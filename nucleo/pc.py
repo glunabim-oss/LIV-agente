@@ -243,6 +243,18 @@ def abrir(que: str, al_abrir=None) -> str:
     return ABIERTO[clase].format(nombre=nombre, donde=donde)
 
 
+def corre(programa: str) -> bool | None:
+    """Si ese programa («SketchUp.exe») esta en marcha. None si no se puede saber."""
+    if os.name != "nt":
+        return None
+    try:
+        dicho = subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {programa}", "/NH", "/FO", "CSV"], capture_output=True,
+                               timeout=10, creationflags=SIN_VENTANA).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return programa.lower().encode() in dicho.lower()
+
+
 # ───── Las teclas ─────────────────────────────────────────────────────────
 
 TECLAS = {"subir_volumen": 0xAF, "bajar_volumen": 0xAE, "silenciar": 0xAD,
