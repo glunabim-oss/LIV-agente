@@ -69,6 +69,26 @@ function pinta_va(){
   $('mVaBarra').max = va.de || 1;
   if(va.de) $('mVaBarra').value = va.n; else $('mVaBarra').removeAttribute('value');
 }
+/* ---------- su guia ---------- */
+async function da_guia(a, b){
+  const n = ++v.pide;
+  v.dice = ''; b.disabled = true; b.textContent = 'Leyéndola…';
+  try{ const d = await manos.guia(a); if(n === v.pide) toma(d); }
+  catch(e){ v.dice = en_llano(e); pinta(); }
+}
+function guia(){
+  const g = v.d.guia, entrada = crea('input'), pie = crea('div', 'hacer');
+  const elige = boton('', g ? 'Cambiarla' : 'Darle mi guía', () => entrada.click());
+  entrada.type = 'file'; entrada.accept = '.pdf,.docx,.md,.txt'; entrada.hidden = true;
+  entrada.setAttribute('aria-label', 'Tu guía de Monday');
+  entrada.onchange = () => { const a = entrada.files && entrada.files[0]; if(a) da_guia(a, elige); };
+  if(g) pie.append(boton('lleno', 'Compararla con mis tableros', () => manos.di('Lee mi guía de Monday y compárala con el mapa de mis tableros. Dime solo lo que ya no coincide, y propón las notas de para qué sirve cada uno')));
+  pie.append(elige, entrada);
+  if(g) pie.append(boton('', 'Quitarla', () => manda({hace:'guia_fuera'})));
+  return [crea('h4', '', 'Tu guía de uso'), crea('p', 'callado', g ? '«' + g.nombre + '», ' + cuantas(g.partes, 'apartado', 'apartados') + '. La leo antes de tocar un tablero. Si algo ya no coincide, sigo lo que hay en Monday y te lo digo.'
+    : 'Si tienes un manual de cómo se trabaja en tu Monday, dámelo (PDF, Word o texto): qué se rellena, en qué orden y qué mueve cada estado.'), pie];
+}
+
 const FILTROS = {
   tarde:['Atrasadas', a => a.tarde > 0], pronto:['Vencen esta semana', a => a.pronto], sin:['Sin responsable', a => a.sin], quieta:['Paradas', a => a.quieta > 0],
 };
@@ -434,7 +454,7 @@ const LADO = {
   saber(){
     const m = v.d.mapa, faltan = m.tableros.filter(t => !t.nota).length;
     const pie = crea('div', 'hacer');
-    pie.append(boton('lleno', 'Que me pregunte', () => manos.di('Aprende cómo trabajo en mi Monday: mira el mapa, anota lo que esté claro y pregúntame lo que no')),
+    pie.append(boton(v.d.guia ? '' : 'lleno', 'Que me pregunte', () => manos.di('Aprende cómo trabajo en mi Monday: mira el mapa, anota lo que esté claro y pregúntame lo que no')),
       boton('', 'Recorrerlo otra vez', () => manda({hace:'aprender'})));
     const ul = crea('ul');
     for(const t of [...m.tableros].sort((a, b) => b.sigue - a.sigue)){
@@ -443,7 +463,7 @@ const LADO = {
         nota('tablero', t.id, t.nota, 'Para qué sirve: sin anotar', 'Para qué sirve ' + t.nombre));
       ul.append(li);
     }
-    return [crea('p', 'callado', 'Recorrido ' + hace(m.hecho) + '. ' + (faltan ? 'Me falta saber para qué sirven ' + cuantas(faltan, 'tablero', 'tableros') + '.' : 'Sé para qué sirve todo.')), pie,
+    return [crea('p', 'callado', 'Recorrido ' + hace(m.hecho) + '. ' + (faltan ? 'Me falta saber para qué sirven ' + cuantas(faltan, 'tablero', 'tableros') + '.' : 'Sé para qué sirve todo.')), pie, ...guia(),
       crea('h4', '', 'Cómo funciona todo junto'), nota('general', '', m.general, 'Las fases de un trabajo, quién aprueba, qué pasa de un tablero a otro', 'Cómo funciona tu Monday'),
       crea('h4', '', 'Cada tablero'), ul];
   },

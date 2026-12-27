@@ -26,7 +26,7 @@ from collections import Counter
 
 from urllib.parse import urlsplit
 
-from . import enlaces, llaves, lugar, pc, programas
+from . import enlaces, llaves, lugar, monday_guia, pc, programas
 from .errores import Fallo
 
 ESPACIOS = 40                   # espacios de trabajo que se recorren
@@ -656,6 +656,8 @@ def _dice_mapa() -> str:
     out = [f"MAPA DE SU MONDAY · recorrido {_hace(m['hecho'])} · plan {m.get('cuenta', {}).get('plan') or 'desconocido'}"]
     if notas["general"]:
         out.append("CÓMO FUNCIONA: " + notas["general"])
+    if g := monday_guia.panel():
+        out.append(f"HAY UNA GUÍA de la persona, «{g['nombre']}»: cómo se trabaja en cada tablero. Se lee con que=«guia».")
     for w in _lista(m.get("espacios")):
         suyos = sorted((t for t in _tableros() if t["espacio"] == w["nombre"]), key=lambda t: t["id"] not in m.get("sigue", []))
         if not suyos:
@@ -785,6 +787,8 @@ def dice(que=None, tablero=None, persona=None, agente=None, encargo=None) -> str
         return AJENO + _cabe(monday_agentes.dice_encargo(encargo))
     if agente:
         return AJENO + _cabe(monday_agentes.dice_uno(agente))
+    if pc.plano(str(que or "")) == "guia":
+        return monday_guia.dice(tablero)
     if pc.plano(str(que or "")) == "encargos":
         return AJENO + _cabe(monday_agentes.dice_encargos())
     if not _mapa().get("hecho"):
@@ -794,12 +798,12 @@ def dice(que=None, tablero=None, persona=None, agente=None, encargo=None) -> str
     if tablero:
         t = _busca(tablero)
         suyas = next((p["tareas"] for p in _partes() if p["fila"]["id"] == t["id"]), [])
-        return AJENO + _cabe(_dice_tablero(t) + (f"\nABIERTAS ({len(suyas)}):\n" + "\n".join(_dice_tarea(a) for a in suyas[:80]) if suyas else ""))
+        return AJENO + _cabe(_dice_tablero(t) + (f"\nABIERTAS ({len(suyas)}):\n" + "\n".join(_dice_tarea(a) for a in suyas[:80]) if suyas else "")) + monday_guia.de_un_tablero(t["nombre"], t.get("carpeta") or "")
     if persona:
         return AJENO + _cabe(_dice_persona(persona))
     que = pc.plano(str(que or "estado"))
     if que not in ("estado", "mapa", "agentes"):
-        raise Fallo("En `que` va «estado», «mapa», «agentes» o «encargos».", "MONDAY_QUE", 400)
+        raise Fallo("En `que` va «estado», «mapa», «agentes», «encargos» o «guia».", "MONDAY_QUE", 400)
     return AJENO + _cabe({"estado": _dice_estado, "mapa": _dice_mapa, "agentes": _dice_agentes}[que]())
 
 
@@ -933,7 +937,7 @@ def panel(persona=None, agente=None) -> dict:
     from . import monday_agentes
     suyos = monday_agentes.panel(agente) if m.get("hecho") else None
     return {
-        "conectado": True, "agentes": suyos, "dentro": dentro, "va": va, "falla": dict(_FALLO) if _FALLO and not va else None, "rutinas": en_rutinas(), "parada": PARADA, "dias": SEMANA,
+        "conectado": True, "guia": monday_guia.panel(), "agentes": suyos, "dentro": dentro, "va": va, "falla": dict(_FALLO) if _FALLO and not va else None, "rutinas": en_rutinas(), "parada": PARADA, "dias": SEMANA,
         "mapa": {"hecho": m["hecho"], "general": notas["general"], "sin_leer": len(m.get("sin_leer") or []), "mal": m.get("mal") or [],
                  "gente": [{"id": g["id"], "nombre": g["nombre"], "agente": bool(g.get("agente"))} for g in _lista(m.get("gente"))],
                  "tableros": [{**{k: t[k] for k in ("id", "nombre", "espacio", "url", "cuantas", "dice")}, "nota": notas["tablero"].get(t["id"], ""), "sigue": t["id"] in m["sigue"],
@@ -993,6 +997,8 @@ def desde_ventana(dato: dict) -> dict:
         _abre_en_su_web(dato)
     elif hace == "nota":
         anota([{"de": dato.get("de"), "cual": dato.get("cual"), "nota": dato.get("nota")}])
+    elif hace == "guia_fuera":
+        monday_guia.quita()
     elif hace == "rutinas":
         lugar.ajusta(monday_rutinas=dato.get("si") is True)
     else:

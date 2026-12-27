@@ -212,14 +212,28 @@ def _la_tarea(t: dict, dicha) -> dict:
             return una
     if not dicha:
         raise Fallo("Dime en qué tarea.", "MONDAY_TAREA", 400)
-    hay = _pagina(_pide_tablero(t, 25, dicha))[0]
+    visto = _pide_tablero(t, 25, dicha)
+    hay = _pagina(visto)[0]
     justas = [f for f in hay if pc.plano(f["nombre"]) == pc.plano(dicha)]
     hay = justas or hay
     if len(hay) == 1:
         return hay[0]
     if not hay:
         raise Fallo(f"En «{t['nombre']}» no hay ninguna tarea con «{dicha}». Prueba con menos palabras o en otro tablero.", "MONDAY_TAREA", 404)
-    raise Fallo("Hay varias así: " + ", ".join(f"«{f['nombre']}» [{f['id']}]" for f in hay[:10]) + ". Pregunta cuál es.", "MONDAY_VARIAS", 409)
+    # Dos cuotas del mismo proyecto se llaman igual: se dice en que se distinguen.
+    columnas = [c for c in map(_columna, [c for c in _lista(visto.get("columns")) if not c.get("archived")]) if c["tipo"] in SENAS
+                and len({f["celdas"].get(c["id"], {}).get("t", "") for f in hay}) > 1]
+    raise Fallo("Hay varias así: " + "; ".join(f"«{f['nombre']}» [{f['id']}]" + _senas(f, columnas, " (", ")") for f in hay[:10])
+                + ". Si lo que te ha dicho la persona o el archivo deja claro cuál es, usa su número; si no, pregúntale.", "MONDAY_VARIAS", 409)
+
+
+SENAS = ("status", "numbers", "date", "text", "dropdown")
+
+
+def _senas(fila: dict, columnas: list[dict], antes: str = "", detras: str = "") -> str:
+    """Lo que distingue a una tarea de otra que se llama igual: su cuota, su estado, su importe."""
+    suyas = [f"{c['n']}: {_corto(t, 40)}" for c in columnas if c["tipo"] in SENAS and (t := fila["celdas"].get(c["id"], {}).get("t"))][:5]
+    return antes + ", ".join(suyas) + detras if suyas else ""
 
 
 def _busca_columna(columnas: list[dict], dicha) -> dict:
@@ -251,7 +265,8 @@ def _plan(args: dict) -> dict:
     for x in _lista(args.get("cambios"))[:10]:
         c = _busca_columna(columnas, x.get("columna"))
         cambios.append({"c": c, "valor": _valor(c, x.get("valor")), "dice": _corto(x.get("valor"), 200), "antes": tarea["celdas"].get(c["id"], {}).get("t", "")})
-    return {"t": t, "tarea": tarea, "nombre": nombre, "datos": datos, "columna": columna, "cambios": cambios, "comentario": str(args.get("comentario") or "").strip()[:COMENTARIO]}
+    fijas = [c for c in columnas if c["id"] not in {x["c"]["id"] for x in cambios}]
+    return {"t": t, "tarea": tarea, "senas": _senas(tarea, fijas), "nombre": nombre, "datos": datos, "columna": columna, "cambios": cambios, "comentario": str(args.get("comentario") or "").strip()[:COMENTARIO]}
 
 
 def _peso(n: int) -> str:
@@ -260,7 +275,7 @@ def _peso(n: int) -> str:
 
 def detalle(args: dict) -> str:
     p = _plan(args)
-    out = ["En Monday, con tu cuenta. Tablero: «" + p["t"]["nombre"] + "»", f"Tarea: «{p['tarea']['nombre']}»",
+    out = ["En Monday, con tu cuenta. Tablero: «" + p["t"]["nombre"] + "»", f"Tarea: «{p['tarea']['nombre']}»" + (f" ({p['senas']})" if p["senas"] else ""),
            f"Subir: {p['nombre']} ({_peso(len(p['datos']))}) → " + (f"«{p['columna']['n']}»" if p["columna"] else "en un comentario")]
     out += [f"{x['c']['n']}: {x['antes'] or '(vacío)'} → {x['dice']}" for x in p["cambios"]]
     return "\n".join(out + (["", "COMENTARIO, que verá quien pueda ver la tarea:", p["comentario"]] if p["comentario"] else []))

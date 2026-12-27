@@ -646,6 +646,10 @@ En «Resumen»:
 - «Lo que sé»: para qué sirve cada tablero y cómo funciona todo junto. Lo
   corriges con un clic. «Que me pregunte» hace que LIV anote lo que ve claro
   y te pregunte el resto; lo que anote te lo enseña antes de guardarlo.
+  «Darle mi guía» acepta tu manual de uso (PDF, Word o texto): LIV lee la
+  parte de cada tablero antes de tocarlo, y sabe qué rellenar y en qué orden.
+  Se queda en este PC; a Claude le va la parte que hace falta. Si algo ya no
+  coincide con el tablero, sigue el tablero y te avisa.
 
 Se pone al día al abrir la pestaña si lo último tiene más de media hora
 (cuatro horas en un plan gratis), y después de cada cambio que haga LIV.

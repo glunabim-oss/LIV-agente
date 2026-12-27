@@ -1885,6 +1885,7 @@ const MANOS={
   tabla:cuerpo=>dame('monday_tabla',cuerpo),
   archivo:async(donde,a)=>(await pide('monday_archivo',a,'application/octet-stream',{'X-Tablero':donde.tablero,'X-Tarea':donde.tarea,
     'X-Columna':encodeURIComponent(donde.columna),'X-Nombre':encodeURIComponent(a.name)})).json(),
+  guia:async a=>(await pide('monday_guia',a,'application/octet-stream',{'X-Nombre':encodeURIComponent(a.name)})).json(),
   // Las reuniones: grabar, traer un audio, y lo que se hace con su acta. El audio va de la ventana a este PC.
   reunion:cuerpo=>dame('reunion',cuerpo),
   graba:o=>grabaReunion(o),

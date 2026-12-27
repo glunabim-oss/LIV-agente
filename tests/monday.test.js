@@ -38,7 +38,7 @@ function abre(){
     tabla:async x=>{hecho.push(['tabla',plano(x)]);if(c.falla)throw new Error(c.falla);return x.tarea?{fila:c.fila}:x.sigue?c.mas:c.tabla},archivo:async(x,a)=>{hecho.push(['archivo',plano(x),a.name]);return {fila:c.fila}}};
   const [M,T]=vm.runInNewContext(ui('tablon.js')+'\n'+ui('monday.js')+'\n;[LivMonday,LivTablon._]',{document:doc,console,setTimeout:(f,ms)=>relojes.push([f,ms]),clearTimeout(){},window:{screen:{availWidth:2000,availHeight:1000,availLeft:0,availTop:0},open:(...x)=>hecho.push(['abre',...x])}});
   M.arranca(manos);
-  return {M,T,ids,hecho,relojes,c,boton:(d,t)=>ids[d].todos(k=>k.tag==='button'&&k.textContent===t)[0]};
+  return {M,T,ids,hecho,relojes,c,manos,boton:(d,t)=>ids[d].todos(k=>k.tag==='button'&&k.textContent===t)[0]};
 }
 test('Las cifras suman lo que hay, y al pulsar una se ven solo esas tareas',async()=>{
   const v=abre();await v.M.trae();
@@ -286,4 +286,17 @@ test('El botón dice cuántas columnas faltan y las enseña',async()=>{
   assert.equal(b.hidden,false);assert.match(b.textContent,/^Ver .* más$/);
   b.onclick();assert.ok(cabezas()>antes);assert.equal(b.textContent,'Ajustar a la pantalla');
   b.onclick();assert.equal(cabezas(),antes);
+});
+
+test('Tu guía se da en «Lo que sé», y ahí se compara, se cambia o se quita',async()=>{
+  const v=abre(), saber=()=>v.ids.mLados.children.find(b=>b.dataset.lado==='saber').onclick();
+  v.manos.guia=async a=>{v.hecho.push(['guia',a.name]);v.c.d={...v.c.d,guia:{nombre:'<b>guía</b>.pdf',puesta:1.7e9,partes:17}};return v.c.d};
+  await v.M.trae();saber();
+  assert.ok(v.boton('mLado','Darle mi guía'));assert.equal(v.boton('mLado','Quitarla'),undefined);
+  const e=v.ids.mLado.todos(k=>k.tag==='input'&&k.type==='file')[0];
+  e.files=[{name:'guía.pdf'}];e.onchange();await quieto();
+  assert.deepEqual(v.hecho.at(-1),['guia','guía.pdf']);
+  assert.ok(v.ids.mLado.textContent.includes('«<b>guía</b>.pdf», 17 apartados'));
+  v.boton('mLado','Compararla con mis tableros').onclick();assert.equal(v.hecho.at(-1)[0],'di');
+  v.boton('mLado','Quitarla').onclick();await quieto();assert.equal(v.hecho.at(-1)[1].hace,'guia_fuera');
 });

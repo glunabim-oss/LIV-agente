@@ -20,7 +20,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import (VERSION, agenda, avisos, conectores, contactos, correo, diario, encargos, escenas, fluida, habilidades, instala, lugar, maquina, monday, monday_agentes, monday_tablero, nube, programas, proyectos, registro, reuniones, rutinas, tareas,
+from . import (VERSION, agenda, avisos, conectores, contactos, correo, diario, encargos, escenas, fluida, habilidades, instala, lugar, maquina, monday, monday_agentes, monday_guia, monday_tablero, nube, programas, proyectos, registro, reuniones, rutinas, tareas,
                tablero, taller,
                tecla, tiempo, vozpro)
 from .agente import Agente
@@ -367,7 +367,7 @@ class Puerta(BaseHTTPRequestHandler):
             largo = int(self.headers.get("Content-Length") or 0)
         except ValueError:
             largo = -1
-        if not 0 <= largo <= (SUBE if self.path in ("/api/correo_bandeja", "/api/monday_archivo") else CABE):
+        if not 0 <= largo <= (SUBE if self.path in ("/api/correo_bandeja", "/api/monday_archivo", "/api/monday_guia") else CABE):
             self.close_connection = True
             raise Fallo("Eso es demasiado grande.", "GRANDE", 413)
         return self.rfile.read(largo) if largo else b""
@@ -680,6 +680,12 @@ class Puerta(BaseHTTPRequestHandler):
             if not en_bytes:
                 raise Fallo("Falta el archivo.", "SUBE_VACIO", 400)
             self._responde(_json(monday_tablero.sube_de_ventana(*donde, cuerpo)))
+        elif ruta == "monday_guia":
+            # Su guia de como se trabaja en su Monday: se lee aqui y se guarda en este PC.
+            if not en_bytes:
+                raise Fallo("Falta el archivo.", "SUBE_VACIO", 400)
+            monday_guia.pon(urllib.parse.unquote(self.headers.get("X-Nombre") or ""), cuerpo)
+            self._responde(_json(monday.panel()))
         elif ruta == "conexion_imagen":
             crudo, tipo = programas.imagen(dato.get("n"))
             self._responde(crudo, tipo)
