@@ -331,7 +331,7 @@ class CatalogoTests(unittest.TestCase):
                           "programas", "usar_programa",
                           "editar_word", "editar_excel", "pdf_de_revision", "archivar_entregable",
                           "preparar_whatsapp", "leer_chat", "leer_pagina", "moverse", "mostrar", "proyectos_de_carpetas", "monday",
-                          "monday_anotar", "monday_agente", "monday_responder"])
+                          "monday_anotar", "monday_agente", "monday_responder", "monday_subir"])
         self.assertEqual(herramientas.para_claude(herramientas.CATALOGO),
                          herramientas.para_claude(herramientas.CATALOGO))
 
@@ -341,7 +341,7 @@ class CatalogoTests(unittest.TestCase):
                           "borrar_proyecto",                                     # se lleva su bitácora, y no vuelve
                           "archivar_entregable",                                 # escribe en la carpeta de un proyecto
                           "monday_anotar",                                       # lo que dará por sabido de su Monday
-                          "monday_agente", "monday_responder"])                  # cambian algo allí
+                          "monday_agente", "monday_responder", "monday_subir"])  # cambian algo allí
 
     def test_what_leaves_the_pc_is_marked(self):
         self.assertEqual({h.nombre for h in herramientas.CATALOGO if h.sale},
@@ -356,7 +356,7 @@ class CatalogoTests(unittest.TestCase):
                           "reuniones",                                           # lo que se dijo en ellas, y su acta
                           "reunion_de_archivo",                                  # su texto va a Claude, para el acta
                           "usar_programa",                                       # lo que hay en sus programas
-                          "monday", "monday_agente", "monday_responder",         # y cómo va su Monday
+                          "monday", "monday_agente", "monday_responder", "monday_subir",  # y cómo va su Monday
                           "editar_word", "editar_excel",                         # dicen lo que había y los totales
                           "leer_chat"})                                          # lo que escribieron en un chat
 

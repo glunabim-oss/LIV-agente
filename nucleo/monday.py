@@ -916,7 +916,7 @@ def en_claro(herramienta: str, datos: dict) -> list[str]:
         return []
 
 
-def panel(tablero=None, persona=None, agente=None) -> dict:
+def panel(persona=None, agente=None) -> dict:
     m, notas = _mapa(), _notas()
     va = {k: _VA.get(k) for k in ("que", "paso", "n", "de")} if _VA else None
     if not conectado():
@@ -926,10 +926,9 @@ def panel(tablero=None, persona=None, agente=None) -> dict:
         empieza("poner al dia")                               # al abrirlo con lo de ayer, se pone al dia solo
         va = {k: _VA.get(k) for k in ("que", "paso", "n", "de")} if _VA else None
     dentro = None
-    if tablero or persona:
-        suyas = ([a for p in _partes() for a in p["tareas"] if a["t"] == str(tablero)] if tablero
-                 else [a for a in _con_dueno() if str(persona) in a["quien"].split(", ")])
-        dentro = {"tablero": str(tablero or ""), "persona": str(persona or ""), "tareas": sorted(suyas, key=_urge)[:GUARDA]}
+    if persona:
+        suyas = [a for a in _con_dueno() if str(persona) in a["quien"].split(", ")]
+        dentro = {"persona": str(persona), "tareas": sorted(suyas, key=_urge)[:GUARDA]}
     en = lambda g: [t["nombre"] for t in _lista(m.get("tableros")) if g["id"] in t["estan"]]          # noqa: E731
     from . import monday_agentes
     suyos = monday_agentes.panel(agente) if m.get("hecho") else None
@@ -998,7 +997,7 @@ def desde_ventana(dato: dict) -> dict:
         lugar.ajusta(monday_rutinas=dato.get("si") is True)
     else:
         raise Fallo("Eso no se puede hacer desde aquí.", "MONDAY_HACE", 400)
-    return panel(dato.get("ver_tablero"), dato.get("ver_persona"), dato.get("ver_agente"))
+    return panel(dato.get("ver_persona"), dato.get("ver_agente"))
 
 
 def olvida() -> None:
@@ -1010,5 +1009,6 @@ def olvida() -> None:
         suyo = {"notas": notas, "a_mano": _mapa().get("a_mano") or {}}
         lugar.guarda(lugar.MONDAY, suyo if any(notas.values()) or suyo["a_mano"] else {})
         lugar.guarda(lugar.MONDAY_ESTADO, {})
-    from . import monday_agentes
+    from . import monday_agentes, monday_tablero
     monday_agentes.olvida()
+    monday_tablero.olvida()

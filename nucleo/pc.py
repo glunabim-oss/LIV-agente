@@ -41,6 +41,7 @@ CARPETAS = {
     "escritorio": ("Desktop", "Escritorio"), "documentos": ("Documents", "Documentos"),
     "descargas": ("Downloads", "Descargas"), "imagenes": ("Pictures", "Imágenes"),
     "musica": ("Music", "Música"), "videos": ("Videos", "Vídeos"),
+    "capturas": ("Pictures/Screenshots", "Pictures/Capturas de pantalla", "Imágenes/Capturas de pantalla", "Imágenes/Screenshots"),
 }
 
 
@@ -48,7 +49,7 @@ CARPETAS = {
 # carpeta de antes puede seguir en el disco, vacia.
 _REGISTRO = r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders"
 _APUNTADAS = {"escritorio": "Desktop", "documentos": "Personal", "descargas": "{374DE290-123F-4565-9164-39C4925E467B}",
-              "imagenes": "My Pictures", "musica": "My Music", "videos": "My Video"}
+              "imagenes": "My Pictures", "capturas": "{B7BEDE81-DF94-4682-A7D8-57A52620B86F}", "musica": "My Music", "videos": "My Video"}
 # Un archivo de OneDrive que se ve en la carpeta pero no se ha bajado: Windows lo marca con uno de estos.
 _SIN_BAJAR = 0x1000 | 0x40000 | 0x400000
 

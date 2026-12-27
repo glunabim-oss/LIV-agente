@@ -119,7 +119,7 @@ async function abre(rutas={},{llave='#llave',estado={},prepara=()=>{}}={}){
   };
   caja.Audio=class{
     constructor(){caja.sonidos=(caja.sonidos||[]);caja.sonidos.push(this)}
-    play(){if(caja.autoFin)setTimeout(()=>this.onended(),2);return Promise.resolve()}
+    play(){caja.elQueSuena=this;if(caja.autoFin)setTimeout(()=>this.onended(),2);return Promise.resolve()}
     pause(){if(this.onpause)this.onpause()}
   };
   caja.autoFin=true;
@@ -442,6 +442,22 @@ test('Lo que no se deshace enseña la orden entera y espera el clic',async()=>{
   assert.deepEqual(decididos,[{n:7,si:true}]);
   assert.ok(!v.ids.hablado.children.includes(caja),'la caja sigue ahí: se podría pulsar dos veces');
   assert.deepEqual(v.lineas().at(-1),['hace','cerrar Chrome']);
+});
+
+test('Un «hazlo» pulsado antes de que acabe su frase no se pierde: se cumple al terminar',async()=>{
+  const decididos=[];
+  let caja;
+  const v=await abre({turno:()=>[{t:'permiso',n:4,ve:'subir',detalle:'x'},{t:'voz',n:1},FIN],voz:()=>wav(),permiso:c=>{decididos.push(c);return [FIN]}});
+  v.caja.autoFin=false;                       // sigue hablando
+  const turno=v.escribe('súbelo');
+  for(let i=0;i<200&&!(caja&&v.caja.elQueSuena);i++){await new Promise(r=>setImmediate(r));caja=v.ids.hablado.children.find(k=>k.className==='permiso')}
+  assert.equal(v.ver().ocupada,true);
+  const si=caja.children.filter(k=>k.tag==='button')[0], clic=si.onclick();
+  assert.equal(si.disabled,true);
+  assert.deepEqual(decididos,[]);
+  v.caja.autoFin=true;v.caja.elQueSuena.onended();
+  await turno;await clic;
+  assert.deepEqual(decididos,[{n:4,si:true}]);
 });
 
 test('«Déjalo» manda que no',async()=>{

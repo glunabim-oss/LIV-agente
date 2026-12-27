@@ -17,7 +17,7 @@ from typing import Callable
 
 from .errores import Fallo
 from . import (agenda, archivos, avisos, contactos, correo, diario, edita, encargos, habilidades, memoria, paginas, pc, personalidad,
-               monday, monday_agentes, programas, proyectos, reuniones, rutinas,
+               monday, monday_agentes, monday_tablero, programas, proyectos, reuniones, rutinas,
                tablero, taller, tareas, tiempo, vista, whatsapp)
 
 
@@ -100,6 +100,10 @@ def _muestra(a: dict) -> str:
     elif panel == "conexiones" and cual:
         mas["programa"] = programas.de(cual).nombre
         dicho += ": " + mas["programa"]
+    elif panel == "monday" and cual:
+        t = monday._busca(cual)
+        mas["tablero"] = t["id"]
+        dicho += ": el tablero «" + t["nombre"] + "»"
     elif panel == "correo":
         if not correo.estado()["puesta"]:
             raise Fallo("El correo no está puesto. Se pone en Ajustes, «correo».", "MOSTRAR", 409)
@@ -301,12 +305,13 @@ CATALOGO = (
         "buscar_archivos",
         "Busca archivos y carpetas del usuario por nombre (todas las palabras tienen que "
         "aparecer). Sin `donde` mira en escritorio, documentos y descargas. Devuelve rutas "
-        "completas, lo más reciente primero.",
-        {"nombre": {**TEXTO, "description": "Palabras del nombre."},
+        "completas, lo más reciente primero. Con `donde` y sin nombre, da lo último de esa carpeta: "
+        "«capturas» para el pantallazo que acaba de hacer, «descargas» para lo que acaba de bajar.",
+        {"nombre": {**TEXTO, "description": "Palabras del nombre. Vacío, lo último de `donde`."},
          "donde": {**TEXTO, "description": "Carpeta donde buscar: escritorio, documentos, "
                                            "descargas… o una ruta completa. Opcional."}},
         lambda a: archivos.buscar(a.get("nombre", ""), a.get("donde") or ""),
-        lambda a: "buscar archivos · " + _corta(a.get("nombre")), ("nombre",)),
+        lambda a: "buscar archivos · " + (_corta(a.get("nombre")) or "lo último de " + _corta(a.get("donde"), 40))),
     Herramienta(
         "leer_archivo",
         "Lee un archivo del usuario por su ruta completa y te da su texto: texto y código, PDF, "
@@ -1061,7 +1066,7 @@ CATALOGO = (
                                          "de la semana. Para ver un mes, su día 1."},
          "cual": {**TEXTO, "description": "Opcional. Qué enseñar dentro: el n.º de la cita, del proyecto, del contacto, de la "
                                           "reunión o del correo, o unas palabras suyas (del correo, solo su n.º, o "
-                                          "«enviados», «borradores» o «entrada»). En conexiones, el programa; en charla, el programa con el que se va a "
+                                          "«enviados», «borradores» o «entrada»). En monday, el tablero. En conexiones, el programa; en charla, el programa con el que se va a "
                                           "trabajar («vamos a trabajar en Revit»)."},
          "carpeta": {**TEXTO, "description": "Solo con un correo que no está en la entrada: su carpeta."}},
         _muestra, lambda a: "mostrar " + str(a.get("panel") or "") + (" · " + _corta(a.get("cual") or a.get("dia"), 40)
@@ -1134,6 +1139,23 @@ CATALOGO = (
          "estado": {**TEXTO, "description": "Opcional. El estado en que queda la tarea, tal cual está escrito en el tablero."}},
         monday_agentes.responde, lambda a: f"Monday · contestar el encargo n.º {a.get('encargo')}", ("encargo", "texto"),
         permiso=True, sale=True, detalle=monday_agentes.detalle_respuesta),
+    Herramienta(
+        "monday_subir",
+        "Sube un archivo a una tarea de Monday y, con el mismo permiso, cambia sus columnas y la comenta. Es la buena para «llegó el pago de este "
+        "proyecto, súbelo»: el comprobante a la tarea y el estado a pagado, de una vez. Antes mira el archivo (la imagen que te ha mandado ya la ves; "
+        "uno de su PC, con `mirar_archivo`) y comprueba que el nombre, el importe o la factura cuadran con la tarea; si algo no cuadra, dilo y no subas nada. "
+        "Los estados tienen que ser los del tablero, tal cual.",
+        {"tablero": {**TEXTO, "description": "El tablero, por su nombre o su número."},
+         "tarea": {**TEXTO, "description": "La tarea, por su número o por unas palabras de su nombre."},
+         "archivo": {**TEXTO, "description": "«imagen» para la última que te ha mandado en la ventana («imagen 2» si mandó varias), o la ruta completa de un archivo de su PC."},
+         "columna": {**TEXTO, "description": "Opcional. La columna de archivos, si el tablero tiene más de una."},
+         "cambios": {"type": "array", "description": "Opcional. Lo que además cambia en esa tarea.", "items": {"type": "object", "properties": {
+             "columna": {**TEXTO, "description": "Su título o su identificador."},
+             "valor": {**TEXTO, "description": "Un estado del tablero, una fecha como 2027-01-04, una persona, un número o un texto."}},
+             "required": ["columna", "valor"], "additionalProperties": False}},
+         "comentario": {**TEXTO, "description": "Opcional. Un comentario en la tarea, solo si la persona lo pide."}},
+        monday_tablero.sube, lambda a: f"Monday · subir a «{_corta(a.get('tarea'), 40)}»", ("tablero", "tarea", "archivo"),
+        permiso=True, sale=True, ajeno=True, detalle=monday_tablero.detalle),
 )
 
 # La busqueda en internet la hace Anthropic en sus servidores: aqui solo se pide.
@@ -1154,7 +1176,7 @@ TEMAS = {
     "proyectos": ("proyectos", "proyectos_de_carpetas", "apuntar_proyecto", "cambiar_proyecto", "anotar_proyecto", "borrar_proyecto"),
     "reuniones": ("reuniones", "grabar_reunion", "reunion_de_archivo", "usar_acta"),
     "conexiones": ("programas", "usar_programa"),
-    "monday": ("monday", "monday_anotar", "monday_agente", "monday_responder"),
+    "monday": ("monday", "monday_anotar", "monday_agente", "monday_responder", "monday_subir"),
     "archivos": ("buscar_archivos", "leer_archivo", "escribir_archivo", "mirar_archivo", "encargar", "encargos",
                  "editar_word", "editar_excel", "pdf_de_revision", "archivar_entregable", "leer_chat"),
     "pc": ("abrir", "equipo", "ver_pantalla", "ejecutar"),
@@ -1185,7 +1207,7 @@ borrar_habilidad cambiar_caracter encargar rutina vigilar_carpeta guardar_adjunt
 apuntar_cita cambiar_cita borrar_cita cita_a_calendario enviar_cita apuntar_tarea cambiar_tarea borrar_tarea
 apuntar_contacto cambiar_contacto borrar_contacto apuntar_proyecto cambiar_proyecto anotar_proyecto borrar_proyecto
 proyectos_de_carpetas grabar_reunion reunion_de_archivo usar_acta editar_word editar_excel pdf_de_revision
-archivar_entregable preparar_whatsapp moverse mostrar borrar_lo_hablado monday_anotar""".split())
+archivar_entregable preparar_whatsapp moverse mostrar borrar_lo_hablado monday_anotar monday_subir""".split())
 # Las que dejan una lista en su panel: leersela en alto es repetir lo que tiene delante.
 A_LA_VISTA = frozenset("agenda tareas proyectos contactos correo buscar_archivos programas avisos_puestos rutinas encargos monday".split())
 

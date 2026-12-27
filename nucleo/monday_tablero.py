@@ -1,0 +1,328 @@
+"""Un tablero de Monday entero, como se ve alli: sus grupos, sus columnas y sus colores.
+
+La web de Monday no se deja poner dentro de otra ventana, asi que el tablero se pide a su API y lo pinta LIV
+(ui/tablon.js). Aqui ademas:
+
+- cambiar una celda: lo hace la persona con su mano, como en Monday;
+- subir un archivo a una tarea y, con el mismo permiso, dejarla en otro estado y comentarla: «llego el pago, subelo».
+  El archivo es una imagen que la persona ha mandado en la ventana o un archivo suyo de este PC.
+
+Va con la llave de la persona: Monday no deja subir archivos a los agentes. Todo cambio queda en el registro.
+Los nombres y los textos los escriben otros: son datos, nunca ordenes.
+"""
+from __future__ import annotations
+
+import html
+import json
+import mimetypes
+import re
+import threading
+from pathlib import Path
+
+from . import archivos, correo, monday, monday_api, pc, taller, vista
+from .errores import Fallo
+from .monday_agentes import COMENTARIO, _cambia, _corto, _lista, _tuya
+
+FILAS = 200                      # tareas de una vez
+COLUMNAS = 40
+PESA = 50 * 1024 * 1024          # Monday admite 500 MB; esto es de sobra para un comprobante o un plano
+CELDA = 2_000                    # letras de una celda de texto
+OCULTAS = ("name", "subtasks", "button", "item_assignees")
+_ID = re.compile(r"^[A-Za-z0-9_-]{1,100}$")
+_COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
+_VISTAS: dict[str, set[str]] = {}                # las tareas que se han ensenado de cada tablero: solo esas se tocan con un clic
+_COLUMNAS: dict[str, list[dict]] = {}            # y sus columnas, como estaban al ensenarlo
+_CERROJO = threading.Lock()
+
+
+# ───── Leerlo ─────────────────────────────────────────────────────────────
+
+def _color(x) -> str:
+    return str(x) if _COLOR.match(str(x or "")) else ""
+
+
+def _celda(c: dict) -> dict:
+    """Lo que se ve de una celda. `t`, el texto; lo demas, solo si lo tiene."""
+    texto = c.get("display_value") if c.get("display_value") is not None else c.get("text")
+    una = {"t": str(texto or "")[:CELDA]}
+    estilo = c.get("label_style") if isinstance(c.get("label_style"), dict) else {}
+    if una["t"] and _color(estilo.get("color")):
+        una["color"] = estilo["color"]
+    if c.get("type") == "file":
+        una["archivos"] = [_corto(f.get("name"), 120) or "archivo" for f in _lista(c.get("files"))][:20]
+        una["t"] = ""
+    if c.get("type") == "checkbox":
+        una["si"] = c.get("checked") is True
+    return una
+
+
+def _fila(x: dict) -> dict:
+    grupo = x.get("group") if isinstance(x.get("group"), dict) else {}
+    return {"id": str(x.get("id") or ""), "nombre": _corto(x.get("name"), 300), "url": str(x.get("url") or ""), "grupo": str(grupo.get("id") or ""),
+            "celdas": {str(c.get("id")): _celda(c) for c in _lista(x.get("column_values"))}}
+
+
+def _columna(c: dict) -> dict:
+    una = {"id": str(c.get("id") or ""), "n": _corto(c.get("title"), 80), "tipo": str(c.get("type") or "")}
+    if una["tipo"] == "status":
+        una["estados"] = [e["n"] for e in monday._estados(c.get("settings"))]
+    return una
+
+
+def _pagina(got: dict) -> tuple[list[dict], str]:
+    hoja = got.get("items_page") if isinstance(got.get("items_page"), dict) else {}
+    return [f for f in map(_fila, _lista(hoja.get("items"))) if f["id"]], str(hoja.get("cursor") or "")
+
+
+def _pide_tablero(t: dict, cuantas: int, busca: str = "") -> dict:
+    filtro = {"rules": [{"column_id": "name", "compare_value": [busca], "operator": "contains_text"}]} if busca else None
+    hay = _lista(monday_api.pide("tablero", _tuya(), t=[t["id"]], n=cuantas, q=filtro).get("boards"))
+    if not hay:
+        raise Fallo("Monday no me da ese tablero. Puede que lo hayan archivado o que ya no tengas acceso.", "MONDAY_TABLERO", 404)
+    return hay[0]
+
+
+def ver(cual, busca="", sigue="") -> dict:
+    """Un tablero para la ventana. Con `sigue`, las tareas que vienen despues."""
+    t, busca = monday._busca(cual), _corto(busca, 100)
+    if sigue:
+        got = monday_api.pide("sigue_tablero", _tuya(), c=str(sigue)[:4000], n=FILAS).get("next_items_page")
+        filas, cursor = _pagina({"items_page": got})
+        b = None
+    else:
+        b = _pide_tablero(t, FILAS, busca)
+        filas, cursor = _pagina(b)
+    with _CERROJO:
+        _VISTAS.setdefault(t["id"], set()).update(f["id"] for f in filas)
+    out = {"id": t["id"], "nombre": t["nombre"], "url": t["url"], "filas": filas, "sigue": cursor, "busca": busca}
+    if b is None:
+        return out
+    columnas = [_columna(c) for c in _lista(b.get("columns")) if not c.get("archived") and c.get("type") not in OCULTAS]
+    _COLUMNAS[t["id"]] = columnas
+    return {**out, "nombre": _corto(b.get("name"), 120) or t["nombre"], "columnas": columnas[:COLUMNAS], "de_mas": max(0, len(columnas) - COLUMNAS),
+            "grupos": [{"id": str(g.get("id")), "n": _corto(g.get("title"), 80), "color": _color(g.get("color"))} for g in _lista(b.get("groups")) if not g.get("archived")]}
+
+
+# ───── Cambiarlo ──────────────────────────────────────────────────────────
+
+def _valor(c: dict, dicho) -> object:
+    """Lo que se le manda a Monday para dejar una celda asi. Solo lo que se sabe escribir sin perder nada."""
+    tipo, dicho = c["tipo"], str(dicho if dicho is not None else "").strip()
+    if tipo == "status":
+        suyo = next((e for e in c.get("estados") or [] if pc.plano(e) == pc.plano(dicho)), None)
+        if not dicho or suyo is None:
+            raise Fallo(f"En «{c['n']}» no hay ningún estado «{_corto(dicho, 60)}». Los que hay: " + ", ".join(c.get("estados") or ["ninguno"]) + ".", "MONDAY_ESTADOS", 400)
+        return {"label": suyo}
+    if tipo == "date":
+        if not re.fullmatch(r"\d{4}-\d\d-\d\d", dicho) or monday._dia(dicho) is None:
+            raise Fallo("La fecha va como 2027-01-04.", "MONDAY_FECHA", 400)
+        return {"date": dicho}
+    if tipo == "people":
+        gente = _lista(monday._mapa().get("gente"))
+        uno = [g for g in gente if g["id"] == dicho] or [g for g in gente if pc.plano(g["nombre"]) == pc.plano(dicho)]
+        if len(uno) != 1:
+            raise Fallo(f"En tu Monday no encuentro a «{_corto(dicho, 60)}».", "MONDAY_GENTE", 400)
+        return {"personsAndTeams": [{"id": int(uno[0]["id"]), "kind": "agent" if uno[0].get("agente") else "person"}]}
+    if tipo == "numbers":
+        if not re.fullmatch(r"-?\d{1,18}([.,]\d{1,8})?", dicho):
+            raise Fallo("El número va solo con cifras, sin puntos de miles: 1250000 o 12,5.", "MONDAY_NUMERO", 400)
+        return dicho.replace(",", ".")
+    if tipo == "text":
+        return dicho[:CELDA]
+    if tipo == "long_text":
+        return {"text": dicho[:CELDA]}
+    if tipo == "checkbox":
+        return {"checked": "true"} if pc.plano(dicho) in ("si", "true", "1") else None
+    raise Fallo(f"La columna «{c['n']}» no sé cambiarla desde aquí.", "MONDAY_COLUMNA", 400)
+
+
+def _pon(t: dict, tarea: dict, valores: dict, dice: dict) -> None:
+    _cambia("estado", "cambiar una tarea", _tuya(), apuntar={"tablero": t["nombre"], "tarea": tarea["nombre"], "id": tarea["id"], **dice},
+            i=tarea["id"], t=t["id"], v=json.dumps(valores, ensure_ascii=False))
+    monday.cambiado({"boardId": t["id"]})
+
+
+def _las_filas(ids: list[str]) -> list[dict]:
+    return [_fila(x) | {"tablero": str((x.get("board") or {}).get("id") or "")} for x in _lista(monday_api.pide("filas", _tuya(), i=ids).get("items"))]
+
+
+def _se_ve(t: dict, tarea) -> str:
+    tarea = str(tarea or "")
+    if tarea not in _VISTAS.get(t["id"], ()):
+        raise Fallo("Esa tarea ya no está ahí. Vuelve a mirar el tablero.", "MONDAY_TAREA", 404)
+    return tarea
+
+
+def cambia_celda(dato: dict) -> dict:
+    """La mano de la persona en una celda. Devuelve la tarea como queda en Monday."""
+    t = monday._busca(dato.get("tablero"))
+    tarea = _se_ve(t, dato.get("tarea"))
+    c = next((c for c in _columnas(t) if c["id"] == str(dato.get("columna") or "")), None)
+    if c is None:
+        raise Fallo("Esa columna ya no está en el tablero.", "MONDAY_COLUMNA", 404)
+    valor = _valor(c, dato.get("valor"))
+    _pon(t, {"id": tarea, "nombre": _corto(dato.get("nombre"), 160)}, {c["id"]: valor}, {c["n"]: _corto(dato.get("valor"), 200)})
+    return {"fila": next(iter(_las_filas([tarea])), None)}
+
+
+def _columnas(t: dict) -> list[dict]:
+    """Las que se le han ensenado; si no, las del mapa."""
+    return _COLUMNAS.get(t["id"]) or [{"id": c["id"], "n": c["titulo"], "tipo": c["tipo"], **({"estados": [e["n"] for e in c["estados"]]} if c.get("estados") else {})} for c in t["columnas"]]
+
+
+# ───── Subir un archivo ───────────────────────────────────────────────────
+
+def _el_archivo(dicho) -> tuple[str, bytes]:
+    """(nombre, datos). «imagen» es la ultima que ha mandado la persona en la ventana; «imagen 2», la segunda de esas."""
+    dicho = str(dicho or "").strip()
+    cual = re.fullmatch(r"(?:la )?imagen(?:\s+(\d))?", dicho, re.I)
+    if cual:
+        suyas = taller.ultimas()
+        if not suyas:
+            raise Fallo("La persona no ha mandado ninguna imagen en esta conversación. Puede estar en su PC: mira lo último de «capturas» o «descargas».", "SUBE_NADA", 404)
+        n = int(cual[1]) if cual[1] else len(suyas)
+        if not 1 <= n <= len(suyas):
+            raise Fallo(f"Solo ha mandado {len(suyas)}.", "SUBE_NADA", 404)
+        f = suyas[n - 1]
+        punto = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "image/gif": ".gif"}.get(f["tipo"], "")
+        nombre = f["nombre"] if f["nombre"].lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".gif")) else f["nombre"] + punto
+        return nombre, f["datos"]
+    if not dicho:
+        raise Fallo("Dime qué archivo.", "SUBE_NADA", 400)
+    real = archivos._dentro(Path(dicho.strip('"')))
+    if not real.is_file():
+        raise Fallo("Ese archivo no existe.", "SUBE_NADA", 404)
+    if correo._clase(real.name) in correo.PELIGROSOS:
+        raise Fallo("Los programas no los subo a Monday.", "SUBE_TIPO", 415)
+    if real.stat().st_size > PESA:
+        raise Fallo(f"Ese archivo pasa de {PESA // 1024 // 1024} MB.", "SUBE_GRANDE", 413)
+    archivos.baja(real)
+    try:
+        return real.name, real.read_bytes()
+    except OSError as exc:
+        raise Fallo(f"No he podido leer el archivo ({type(exc).__name__}).", "SUBE_LEER", 502) from exc
+
+
+def _la_tarea(t: dict, dicha) -> dict:
+    """Una tarea por su numero o por unas palabras de su nombre. Si hay varias no se elige."""
+    dicha = _corto(dicha, 200)
+    if re.fullmatch(r"\d{5,20}", dicha):
+        una = next((f for f in _las_filas([dicha]) if f["tablero"] == t["id"]), None)
+        if una:
+            return una
+    if not dicha:
+        raise Fallo("Dime en qué tarea.", "MONDAY_TAREA", 400)
+    hay = _pagina(_pide_tablero(t, 25, dicha))[0]
+    justas = [f for f in hay if pc.plano(f["nombre"]) == pc.plano(dicha)]
+    hay = justas or hay
+    if len(hay) == 1:
+        return hay[0]
+    if not hay:
+        raise Fallo(f"En «{t['nombre']}» no hay ninguna tarea con «{dicha}». Prueba con menos palabras o en otro tablero.", "MONDAY_TAREA", 404)
+    raise Fallo("Hay varias así: " + ", ".join(f"«{f['nombre']}» [{f['id']}]" for f in hay[:10]) + ". Pregunta cuál es.", "MONDAY_VARIAS", 409)
+
+
+def _busca_columna(columnas: list[dict], dicha) -> dict:
+    dicha = str(dicha or "").strip()
+    hay = [c for c in columnas if c["id"] == dicha] or [c for c in columnas if pc.plano(c["n"]) == pc.plano(dicha)]
+    if len(hay) != 1:
+        raise Fallo(f"No hay una columna «{_corto(dicha, 60)}». Las que hay: " + ", ".join(f"{c['n']} [{c['id']}]" for c in columnas) + ".", "MONDAY_COLUMNA", 404)
+    return hay[0]
+
+
+def _plan(args: dict) -> dict:
+    """Todo lo que se va a hacer, comprobado antes de pedir permiso y otra vez antes de hacerlo."""
+    t = monday._busca(args.get("tablero"))
+    columnas = [_columna(c) for c in _lista(_pide_tablero(t, 1).get("columns")) if not c.get("archived")]
+    tarea = _la_tarea(t, args.get("tarea"))
+    nombre, datos = _el_archivo(args.get("archivo"))
+    if not datos:
+        raise Fallo("Ese archivo está vacío.", "SUBE_VACIO", 400)
+    de_archivos = [c for c in columnas if c["tipo"] == "file"]
+    if args.get("columna"):
+        columna = _busca_columna(columnas, args["columna"])
+        if columna["tipo"] != "file":
+            raise Fallo(f"«{columna['n']}» no es una columna de archivos.", "MONDAY_COLUMNA", 400)
+    elif len(de_archivos) > 1:
+        raise Fallo("Hay varias columnas de archivos: " + ", ".join(f"{c['n']} [{c['id']}]" for c in de_archivos) + ". Di en `columna` cuál.", "MONDAY_COLUMNA", 409)
+    else:
+        columna = de_archivos[0] if de_archivos else None           # sin ninguna, va en un comentario
+    cambios = []
+    for x in _lista(args.get("cambios"))[:10]:
+        c = _busca_columna(columnas, x.get("columna"))
+        cambios.append({"c": c, "valor": _valor(c, x.get("valor")), "dice": _corto(x.get("valor"), 200), "antes": tarea["celdas"].get(c["id"], {}).get("t", "")})
+    return {"t": t, "tarea": tarea, "nombre": nombre, "datos": datos, "columna": columna, "cambios": cambios, "comentario": str(args.get("comentario") or "").strip()[:COMENTARIO]}
+
+
+def _peso(n: int) -> str:
+    return f"{n / 1048576:.1f} MB".replace(".", ",") if n >= 1048576 else f"{max(1, n // 1024)} KB"
+
+
+def detalle(args: dict) -> str:
+    p = _plan(args)
+    out = ["En Monday, con tu cuenta. Tablero: «" + p["t"]["nombre"] + "»", f"Tarea: «{p['tarea']['nombre']}»",
+           f"Subir: {p['nombre']} ({_peso(len(p['datos']))}) → " + (f"«{p['columna']['n']}»" if p["columna"] else "en un comentario")]
+    out += [f"{x['c']['n']}: {x['antes'] or '(vacío)'} → {x['dice']}" for x in p["cambios"]]
+    return "\n".join(out + (["", "COMENTARIO, que verá quien pueda ver la tarea:", p["comentario"]] if p["comentario"] else []))
+
+
+def _comenta(p: dict, texto: str) -> str:
+    cuerpo = html.escape(texto, quote=False).replace("\r", "").replace("\n", "<br>")
+    return str(_cambia("comenta", "comentar", _tuya(), apuntar={"tarea": p["tarea"]["nombre"], "texto": texto}, i=p["tarea"]["id"], b=cuerpo).get("id") or "")
+
+
+def sube(args: dict) -> str:
+    """Sube el archivo y, solo si ha llegado, cambia la tarea. Lo que quede a medias se dice tal cual."""
+    p = _plan(args)
+    apuntar = {"tablero": p["t"]["nombre"], "tarea": p["tarea"]["nombre"], "archivo": p["nombre"], "bytes": len(p["datos"])}
+    tipo = mimetypes.guess_type(p["nombre"])[0] or "application/octet-stream"
+    if p["columna"]:
+        _sube("sube", apuntar, p, tipo, i=p["tarea"]["id"], c=p["columna"]["id"])
+        donde = f"en «{p['columna']['n']}»"
+    else:
+        dicho = _comenta(p, p["comentario"] or p["nombre"])
+        try:
+            _sube("sube_a_comentario", apuntar, p, tipo, i=dicho)
+        except Fallo as fallo:
+            raise Fallo(f"El comentario está puesto, pero el archivo no se ha subido: {fallo}", fallo.code, fallo.status) from None
+        donde = "en un comentario"
+    vista.pon(tablero=p["t"]["id"], tarea_de_monday=p["tarea"]["id"])
+    hecho = f"Subido «{p['nombre']}» a «{p['tarea']['nombre']}», {donde}"
+    try:
+        if p["cambios"]:
+            _pon(p["t"], p["tarea"], {x["c"]["id"]: x["valor"] for x in p["cambios"]}, {x["c"]["n"]: x["dice"] for x in p["cambios"]})
+            hecho += "; " + ", ".join(f"«{x['c']['n']}» queda en «{x['dice']}»" for x in p["cambios"])
+        if p["comentario"] and p["columna"]:
+            _comenta(p, p["comentario"])
+            hecho += "; comentario puesto"
+    except Fallo as fallo:
+        raise Fallo(f"{hecho}. Lo que faltaba no se ha hecho: {fallo} No vuelvas a subir el archivo: ya está.", fallo.code, fallo.status) from None
+    return hecho + "."
+
+
+def _sube(cual: str, apuntar: dict, p: dict, tipo: str, **datos) -> None:
+    _cambia(cual, "subir un archivo", _tuya(), monday_api.ESPERA_ARCHIVO, apuntar, archivo=(p["nombre"], p["datos"], tipo), **datos)
+    monday.cambiado({"boardId": p["t"]["id"]})
+
+
+def sube_de_ventana(tablero, tarea, columna, nombre: str, datos: bytes) -> dict:
+    """La persona elige un archivo en una celda del tablero: lo sube su mano, sin pasar por Claude."""
+    t = monday._busca(tablero)
+    tarea = _se_ve(t, tarea)
+    c = _busca_columna(_columnas(t), columna)
+    nombre = _corto(nombre, 160) or "archivo"
+    if c["tipo"] != "file":
+        raise Fallo("Esa columna no es de archivos.", "MONDAY_COLUMNA", 400)
+    if not datos:
+        raise Fallo("Ese archivo está vacío.", "SUBE_VACIO", 400)
+    if correo._clase(nombre) in correo.PELIGROSOS:
+        raise Fallo("Los programas no los subo a Monday.", "SUBE_TIPO", 415)
+    p = {"t": t, "nombre": nombre, "datos": datos}
+    _sube("sube", {"tablero": t["nombre"], "tarea": tarea, "archivo": nombre, "bytes": len(datos)}, p, mimetypes.guess_type(nombre)[0] or "application/octet-stream", i=tarea, c=c["id"])
+    return {"fila": next(iter(_las_filas([tarea])), None)}
+
+
+def olvida() -> None:
+    with _CERROJO:
+        _VISTAS.clear()
+        _COLUMNAS.clear()

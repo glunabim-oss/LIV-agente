@@ -3,6 +3,9 @@ con la forma del esquema oficial (github.com/mondaycom/mcp, schema.dev.graphql).
 
     with abierta() as api:      # api.url, api.pedido, api.agentes...
 """
+import copy
+import email
+import email.policy
 import json
 import re
 import threading
@@ -23,8 +26,32 @@ def agente(ident, usuario, nombre, estado="ACTIVE", **mas):
             "is_running": False, "profile": {"name": nombre, "role": None, "role_description": None}, **mas}
 
 
+COLORES = {"Pendiente": "#fdab3d", "Pagado": "#00c875", "Facturado": "#579bfc", "En curso": "#fdab3d", "Listo": "#00c875", "Detenido": "#df2f4a"}
+
+
+def un_tablero(nombre, columnas, grupos, filas):
+    """`columnas`: (id, titulo, tipo, estados). `filas`: (id, nombre, grupo, {columna: texto})."""
+    return {"name": nombre, "columns": [{"id": "name", "title": "Name", "type": "name", "archived": False, "settings": {}}] + [
+                {"id": i, "title": t, "type": tipo, "archived": False, "settings": {"labels": [{"label": e, "is_done": e in ("Pagado", "Listo")} for e in es]} if es else {}}
+                for i, t, tipo, *resto in columnas for es in [resto[0] if resto else ()]],
+            "groups": [{"id": g, "title": t, "color": c, "archived": False} for g, t, c in grupos],
+            "items": [{"id": i, "name": n, "group": g, "celdas": dict(c)} for i, n, g, c in filas]}
+
+
+COBROS = un_tablero("Obras en curso",
+    [("estado", "Estado", "status", ("En curso", "Listo", "Detenido")), ("pago", "Pago", "status", ("Pendiente", "Facturado", "Pagado")), ("resp", "Responsable", "people"),
+     ("entrega", "Entrega", "date"), ("monto", "Monto", "numbers"), ("comp", "Comprobantes", "file"), ("nota", "Notas", "text"), ("rel", "Cliente", "board_relation"), ("ok", "Aprobado", "checkbox")],
+    [("g1", "Este mes", "#579bfc"), ("g2", "Próximos", "#a25ddc"), ("g3", "Terminados", "#00c875")],
+    [("10001", "Hospital de Talca", "g1", {"estado": "En curso", "pago": "Facturado", "resp": "Ana Ruiz", "entrega": "2027-01-15", "monto": "4500000", "rel": "Salud Sur"}),
+     ("10002", "Nave Hidrotec", "g1", {"estado": "Detenido", "pago": "Pendiente", "resp": "Luis Ortega", "entrega": "2027-01-08", "monto": "1800000", "rel": "Hidrotec", "comp": ["orden.pdf"]}),
+     ("10003", "Torre Norte", "g2", {"estado": "En curso", "pago": "Pendiente", "monto": "9200000", "nota": "Falta la memoria"}),
+     ("10004", "Torre Norte, etapa 2", "g2", {"pago": "Pendiente"}), ("10005", "Clínica Sur", "g3", {"estado": "Listo", "pago": "Pagado", "ok": True, "comp": ["pago-1.png", "pago-2.png"]})])
+COMPRAS = un_tablero("Compras", [("estado", "Estado", "status", ("En curso", "Listo"))], [("g1", "Pedidos", "#579bfc")], [("20001", "Rejillas de impulsión", "g1", {"estado": "En curso"})])
+
+
 class Api:
     def __init__(self):
+        self.enteros, self.subido, self.de_una = {"101": copy.deepcopy(COBROS), "102": copy.deepcopy(COMPRAS)}, [], 500
         self.pedido, self.falla, self.vieja, self.sin_identity = [], {}, False, False
         self.agentes = {
             "500": agente("500", "90", "Agente de compras", identity="Pide tres cotizaciones por compra.\nAvisa a Carmen.", goal="Que ninguna compra se retrase",
@@ -130,7 +157,58 @@ class Api:
         return self._pon("contesta", v, quien)
 
     def Estado(self, q, v, quien):
+        for x in self.enteros.get(v["t"], {}).get("items", []):
+            if x["id"] == v["i"]:
+                for c, valor in json.loads(v["v"]).items():
+                    if isinstance(valor, dict) and "personsAndTeams" in valor:
+                        valor = {"text": {11: "Ana Ruiz", 12: "Luis Ortega"}.get(valor["personsAndTeams"][0]["id"], "Alguien")}
+                    x["celdas"][c] = bool(valor) if c == "ok" else (valor.get("label") or valor.get("date") or valor.get("text")) if isinstance(valor, dict) else valor
         return self._pon("estado", v, quien)
+
+    # ───── un tablero entero, y subir archivos ─────
+    def _item(self, t, x):
+        b, lisa = self.enteros[t], self.vieja
+        celdas = []
+        for c in b["columns"][1:]:
+            valor = x["celdas"].get(c["id"])
+            una = {"id": c["id"], "type": c["type"], "text": valor if isinstance(valor, str) else ""}
+            if c["type"] == "status" and valor and not lisa:
+                una["label_style"] = {"color": COLORES[valor]}
+            if c["type"] == "board_relation":
+                una.update(text=None, display_value=valor or "")
+            if c["type"] == "file":
+                una["files"] = [{"__typename": "FileAssetValue", "name": n} for n in valor or []]
+            if c["type"] == "checkbox":
+                una["checked"] = bool(valor)
+            celdas.append(una)
+        return {"id": x["id"], "name": x["name"], "url": f"https://estudio.monday.com/boards/{t}/pulses/{x['id']}", "group": {"id": x["group"]}, "column_values": celdas, "board": {"id": t}}
+
+    def Tablero(self, q, v, quien):
+        t = v["t"][0]
+        if t not in self.enteros:
+            return {"boards": []}
+        b = self.enteros[t]
+        busca = ((v.get("q") or {}).get("rules") or [{"compare_value": [""]}])[0]["compare_value"][0].lower()
+        hay, n = [x for x in b["items"] if busca in x["name"].lower()], min(v["n"], self.de_una)
+        return {"boards": [{"id": t, "name": b["name"], "columns": b["columns"], "groups": b["groups"],
+                            "items_page": {"cursor": f"{t}|{n}" if len(hay) > n else None, "items": [self._item(t, x) for x in hay[:n]]}}]}
+
+    def SigueTablero(self, q, v, quien):
+        t, desde = v["c"].split("|")
+        return {"next_items_page": {"cursor": None, "items": [self._item(t, x) for x in self.enteros[t]["items"][int(desde):]]}}
+
+    def Filas(self, q, v, quien):
+        return {"items": [self._item(t, x) for t, b in self.enteros.items() for x in b["items"] if x["id"] in v["i"]]}
+
+    def Sube(self, q, v, quien):
+        self.subido.append(("columna", v["i"], v["c"], *v["file"]))
+        x = next(x for b in self.enteros.values() for x in b["items"] if x["id"] == v["i"])
+        x["celdas"][v["c"]] = [*(x["celdas"].get(v["c"]) or []), v["file"][0]]
+        return {"add_file_to_column": {"id": "700"}}
+
+    def SubeAComentario(self, q, v, quien):
+        self.subido.append(("comentario", v["i"], "", *v["file"]))
+        return {"add_file_to_update": {"id": "701"}}
 
     # ───── ayudas para las pruebas ─────
     def asigna(self, tablero, ident, nombre, a="77"):
@@ -150,7 +228,7 @@ class Api:
             time.sleep(self.lento)
         if quien not in (self.dueno, LLAVE_DE_LIV) or cabeceras.get("API-Version") != "dev":
             return 401, {"errors": [{"message": "Not Authenticated"}]}
-        if self.vieja and "agent_id: $a" in dato["query"] or self.sin_identity and " identity" in dato["query"]:
+        if self.vieja and ("agent_id: $a" in dato["query"] or "label_style" in dato["query"]) or self.sin_identity and " identity" in dato["query"]:
             return 200, {"errors": [{"message": "Unknown argument or field for this version. Cannot query field.", "extensions": {"code": "GRAPHQL_VALIDATION_FAILED"}}]}
         if nombre in self.falla:
             http, codigo, dicho = self.falla[nombre]
@@ -168,7 +246,19 @@ def abierta(dueno):
 
     class Puerta(BaseHTTPRequestHandler):
         def do_POST(self):                                    # noqa: N802
-            http, dato = api.contesta(self.headers, json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+            crudo, tipo = self.rfile.read(int(self.headers["Content-Length"])), self.headers["Content-Type"]
+            if self.path.endswith("/file"):                    # multipart, como lo manda la libreria oficial
+                partes = {p.get_param("name", header="content-disposition"): p for p in
+                          email.message_from_bytes(b"Content-Type: " + tipo.encode() + b"\r\n\r\n" + crudo, policy=email.policy.HTTP).iter_parts()}
+                campos = {k: p.get_payload(decode=True) for k, p in partes.items()}
+                variables = json.loads(campos["variables"])
+                (cual, [donde]), = json.loads(campos["map"]).items()
+                assert donde == "variables.file" and variables["file"] is None
+                variables["file"] = (re.search(rb'name="0"; filename="([^"]*)"', crudo)[1].decode(), campos[cual], partes[cual].get_content_type())
+                pregunta = {"query": campos["query"].decode(), "variables": variables}
+            else:
+                pregunta = json.loads(crudo)
+            http, dato = api.contesta(self.headers, pregunta)
             cuerpo = json.dumps(dato).encode()
             self.send_response(http)
             self.send_header("Content-Length", str(len(cuerpo)))

@@ -1,0 +1,203 @@
+'use strict';
+/* Un tablero de Monday entero, como se ve alli: grupos, columnas y colores. La web de Monday no se deja poner dentro
+   de otra ventana, asi que esto lo pinta LIV con lo que da su API; y la de verdad se abre al lado con un boton.
+
+     LivTablon.arranca(manos)      una vez
+     LivTablon.tableros(lista,gente)  los que hay para elegir, y quien puede llevar una tarea
+     LivTablon.abre(id,tarea)      ensenar ese (y senalar una tarea); siempre lo vuelve a pedir
+     LivTablon.trae()              pedir el que haya, si no esta o lleva un rato
+
+   Pulsar una celda la cambia en Monday en el momento: es la mano de la persona, igual que alli. Lo que escriben otros
+   (tareas, estados, nombres) va solo como texto. */
+const LivTablon = (() => {
+const $ = id => document.getElementById(id);
+const crea = (tag, clase, texto) => { const e = document.createElement(tag); if(clase) e.className = clase; if(texto !== undefined) e.textContent = texto; return e; };
+const boton = (clase, texto, al) => { const b = crea('button', clase, texto); b.type = 'button'; b.onclick = al; return b; };
+const en_llano = e => String((e && e.message) || 'No se ha podido.').replace(/\s*\[[A-Z][A-Z0-9_]+\]$/, '');
+const RATO = 60000, CAMBIAN = ['status', 'date', 'people', 'numbers', 'text', 'long_text', 'checkbox'];
+const v = {id:'', d:null, lista:[], gente:[], busca:'', celda:'', plegados:new Set(), pide:0, visto:0, dice:'', senala:'', yendo:false, colores:{}};
+let manos = null;
+
+/* ---------- pedirlo ---------- */
+async function trae(ya){
+  if(!v.id){ const t = v.lista.find(x => x.sigue) || v.lista[0]; if(!t) return pinta(); v.id = t.id; }
+  if(!ya && v.d && v.d.id === v.id && Date.now() - v.visto < RATO) return pinta();
+  const n = ++v.pide, id = v.id, busca = v.busca;
+  v.yendo = true; v.dice = '';
+  pinta();
+  try{
+    const d = await manos.tabla({tablero:id, busca});
+    if(n !== v.pide) return;
+    v.d = d; v.visto = Date.now(); v.celda = '';
+    colorea(d.filas);
+  }catch(e){ if(n !== v.pide) return; v.dice = en_llano(e); }
+  v.yendo = false;
+  pinta();
+  if(v.senala){ const f = $('mEntero').querySelector && $('mEntero').querySelector('.mt-esta'); if(f) f.scrollIntoView({block:'center'}); }
+}
+async function mas(b){
+  const n = v.pide;
+  b.disabled = true; b.textContent = 'Trayendo…';
+  try{
+    const d = await manos.tabla({tablero:v.id, sigue:v.d.sigue});
+    if(n !== v.pide) return;
+    const ya = new Set(v.d.filas.map(f => f.id));
+    v.d.filas.push(...d.filas.filter(f => !ya.has(f.id))); v.d.sigue = d.sigue;
+    colorea(d.filas);
+  }catch(e){ v.dice = en_llano(e); }
+  pinta();
+}
+function abre(id, tarea){
+  if(String(id) !== v.id){ v.d = null; v.busca = ''; $('mtBusca').value = ''; v.plegados.clear(); }
+  v.id = String(id); v.senala = String(tarea || ''); v.celda = '';
+  if(v.senala && v.busca){ v.busca = ''; $('mtBusca').value = ''; }
+  return trae(true);
+}
+const colorea = filas => { for(const f of filas) for(const [c, x] of Object.entries(f.celdas)) if(x.color) (v.colores[c] = v.colores[c] || {})[x.t] = x.color; };
+
+/* ---------- cambiar una celda ---------- */
+async function guarda(f, c, que, td){
+  v.celda = '';
+  td.replaceChildren(crea('span', 'mt-callada', 'Guardando…'));
+  v.dice = '';
+  try{ cambia_fila(f, await que()); }
+  catch(e){ v.dice = en_llano(e); }
+  pinta();
+}
+function cambia_fila(f, d){
+  const i = v.d ? v.d.filas.findIndex(x => x.id === f.id) : -1;
+  if(i >= 0 && d && d.fila){ v.d.filas[i] = d.fila; colorea([d.fila]); }
+}
+const pon = (f, c, valor, td) => guarda(f, c, () => manos.tabla({tablero:v.id, tarea:f.id, nombre:f.nombre, columna:c.id, valor}), td);
+function editor(f, c, x, td){
+  const cierra = () => { if(v.celda){ v.celda = ''; pinta(); } };
+  let campo;
+  if(c.tipo === 'status' || c.tipo === 'people'){
+    campo = crea('select');
+    const hay = c.tipo === 'status' ? (c.estados || []).map(e => [e, e]) : v.gente.map(g => [g.id, g.nombre + (g.agente ? ' (agente)' : '')]);
+    const suyo = c.tipo === 'status' && hay.some(h => h[0] === x.t);
+    if(!suyo){ const o = crea('option', '', x.t || 'Elige…'); o.value = ''; campo.append(o); }
+    for(const [valor, texto] of hay){
+      const o = crea('option', '', texto), color = (v.colores[c.id] || {})[texto];
+      o.value = valor; o.selected = suyo && valor === x.t;
+      if(color && c.tipo === 'status'){ o.style.backgroundColor = color; o.style.color = '#fff'; }
+      campo.append(o);
+    }
+    campo.onchange = () => { if(campo.value) pon(f, c, campo.value, td); };
+  }else{
+    campo = crea('input');
+    campo.type = c.tipo === 'date' ? 'date' : 'text';
+    campo.value = c.tipo === 'date' ? x.t.slice(0, 10) : x.t;
+    campo.onkeydown = e => { if(e.key === 'Enter'){ e.preventDefault(); if(campo.value !== x.t && (campo.value || c.tipo.includes('text'))) pon(f, c, campo.value, td); else cierra(); } };
+    if(c.tipo === 'date') campo.onchange = () => { if(/^\d{4}-\d\d-\d\d$/.test(campo.value) && campo.value >= '2000') campo.dataset.listo = '1'; };
+  }
+  campo.setAttribute('aria-label', c.n + ' de ' + f.nombre);
+  // Al salir de una fecha elegida se guarda; de lo demas, se deja como estaba.
+  campo.onblur = () => { if(v.celda !== f.id + '|' + c.id) return; if(campo.dataset.listo && campo.value !== x.t.slice(0, 10)) pon(f, c, campo.value, td); else cierra(); };
+  const al_tecla = campo.onkeydown;
+  campo.onkeydown = e => { if(e.key === 'Escape'){ e.stopPropagation(); cierra(); } else if(al_tecla) al_tecla(e); };
+  return campo;
+}
+function archivos(f, c, x, td){
+  const caja = crea('div', 'mt-archivos'), entrada = crea('input'), b = boton('mt-pone', 'Subir', () => entrada.click());
+  for(const n of (x.archivos || []).slice(0, 3)){ const s = crea('span', '', n); s.title = n; caja.append(s); }
+  if((x.archivos || []).length > 3) caja.append(crea('span', '', 'y ' + (x.archivos.length - 3) + ' más'));
+  entrada.type = 'file'; entrada.hidden = true;
+  entrada.onchange = () => { const a = entrada.files && entrada.files[0]; if(a) guarda(f, c, () => manos.archivo({tablero:v.id, tarea:f.id, columna:c.id}, a), td); };
+  b.setAttribute('aria-label', 'Subir un archivo a ' + c.n + ' de ' + f.nombre);
+  caja.append(b, entrada);
+  return caja;
+}
+// 4500000 se lee 4.500.000. Lo que no sea un numero pelado (con su moneda, un porcentaje) se deja como viene.
+const con_puntos = t => /^-?\d+(\.\d+)?$/.test(t) ? t.replace('.', ',').replace(/\d+/, n => n.replace(/\B(?=(\d{3})+$)/g, '.')) : t;
+function celda(f, c){
+  const x = f.celdas[c.id] || {t:''}, td = crea('td', 'mt-' + c.tipo), clave = f.id + '|' + c.id;
+  if(c.tipo === 'file'){ td.append(archivos(f, c, x, td)); return td; }
+  if(v.celda === clave){
+    const campo = editor(f, c, x, td);
+    td.append(campo);
+    td.className += ' mt-abierta';
+    setTimeout(() => { campo.focus(); try{ if(campo.showPicker && campo.type !== 'text') campo.showPicker(); }catch(e){} }, 0);
+    return td;
+  }
+  if(c.tipo === 'checkbox'){
+    const i = crea('input');
+    i.type = 'checkbox'; i.checked = !!x.si;
+    i.setAttribute('aria-label', c.n + ' de ' + f.nombre);
+    i.onchange = () => pon(f, c, i.checked ? 'si' : 'no', td);
+    td.append(i);
+    return td;
+  }
+  const texto = c.tipo === 'date' && /^\d{4}-\d\d-\d\d/.test(x.t) ? x.t.slice(8, 10) + '/' + x.t.slice(5, 7) + '/' + x.t.slice(0, 4) : c.tipo === 'numbers' ? con_puntos(x.t) : x.t;
+  if(!CAMBIAN.includes(c.tipo)){ td.append(crea('span', '', texto)); td.title = x.t; return td; }
+  const b = boton('mt-valor', texto, () => { v.celda = clave; pinta(); });
+  b.title = x.t || 'Poner ' + c.n;
+  b.setAttribute('aria-label', c.n + ': ' + (texto || 'vacío') + '. Cambiar');
+  if(c.tipo === 'status' && x.color){ b.style.backgroundColor = x.color; b.className += ' mt-color'; }
+  td.append(b);
+  return td;
+}
+
+/* ---------- pintarlo ---------- */
+function al_lado(url){                           // la web de verdad, en su ventana, ocupando la derecha de la pantalla
+  if(!/^https:\/\/[a-z0-9-]+\.monday\.com\//i.test(url || '')){ v.dice = 'No tengo su dirección en Monday.'; return pinta(); }
+  const s = window.screen, ancho = Math.round(s.availWidth*.6);
+  window.open(url, '_blank', 'popup,noopener,noreferrer,width=' + ancho + ',height=' + s.availHeight + ',left=' + ((s.availLeft || 0) + s.availWidth - ancho) + ',top=' + (s.availTop || 0));
+}
+function grupo(g, filas, columnas){
+  const cuerpo = crea('tbody'), tr = crea('tr', 'mt-grupo'), th = crea('th'), plegado = v.plegados.has(g.id);
+  const b = boton('', (plegado ? '▸ ' : '▾ ') + (g.n || 'Sin grupo'), () => { if(plegado) v.plegados.delete(g.id); else v.plegados.add(g.id); pinta(); });
+  b.setAttribute('aria-expanded', String(!plegado));
+  if(g.color) b.style.color = g.color;
+  th.append(b, crea('i', '', String(filas.length)));
+  th.scope = 'rowgroup';
+  const resto = crea('td'); resto.colSpan = columnas.length;
+  tr.append(th, resto);
+  cuerpo.append(tr);
+  if(!plegado) for(const f of filas){
+    const fila = crea('tr', f.id === v.senala ? 'mt-esta' : ''), nombre = crea('th', 'mt-nombre'), que = crea('div');
+    nombre.scope = 'row';
+    if(g.color) nombre.style.borderLeftColor = g.color;
+    const n = crea('span', '', f.nombre); n.title = f.nombre;
+    que.append(n, boton('mt-pide', 'Pedir a LIV', () => manos.escribe('En Monday, con la tarea «' + f.nombre + '» del tablero «' + v.d.nombre + '»: ')));
+    if(f.url) que.append(boton('mt-pide', 'Abrir', () => al_lado(f.url)));
+    nombre.append(que);
+    fila.append(nombre, ...columnas.map(c => celda(f, c)));
+    cuerpo.append(fila);
+  }
+  return cuerpo;
+}
+function pinta(){
+  const d = v.d && v.d.id === v.id ? v.d : null, elige = $('mtElige'), caja = $('mtTabla');
+  $('mtDice').textContent = v.dice; $('mtDice').hidden = !v.dice;
+  elige.replaceChildren(...v.lista.map(t => { const o = crea('option', '', t.nombre + (t.espacio ? ' · ' + t.espacio : '')); o.value = t.id; o.selected = t.id === v.id; return o; }));
+  elige.value = v.id;
+  $('mtAlDia').disabled = v.yendo; $('mtAlDia').textContent = v.yendo ? 'Mirando…' : 'Actualizar';
+  if(!d){ caja.replaceChildren(crea('p', 'vacio', v.yendo ? 'Trayendo el tablero de Monday…' : v.lista.length ? 'No he podido traerlo.' : 'Todavía no conozco ningún tablero.')); return; }
+  const tabla = crea('table', 'mt'), cab = crea('thead'), tr = crea('tr'), primera = crea('th', 'mt-nombre', 'Tarea'), x = caja.scrollLeft, y = caja.scrollTop;
+  tr.append(primera, ...d.columnas.map(c => { const th = crea('th', 'mt-' + c.tipo, c.n); th.scope = 'col'; th.title = c.n; return th; }));
+  cab.append(tr); tabla.append(cab);
+  const por = new Map(d.grupos.map(g => [g.id, []]));
+  for(const f of d.filas){ if(!por.has(f.grupo)) por.set(f.grupo, []); por.get(f.grupo).push(f); }
+  for(const [id, filas] of por) if(filas.length || !d.busca && !d.sigue) tabla.append(grupo(d.grupos.find(g => g.id === id) || {id, n:'', color:''}, filas, d.columnas));
+  const abajo = [];
+  if(!d.filas.length) abajo.push(crea('p', 'vacio', d.busca ? 'Ninguna tarea con «' + d.busca + '».' : 'Este tablero no tiene tareas.'));
+  if(d.sigue){ const b = boton('mt-mas', 'Traer más tareas', () => mas(b)); abajo.push(b); }
+  if(d.de_mas) abajo.push(crea('p', 'callado', 'Tiene ' + d.de_mas + ' columnas más, que se ven en Monday.'));
+  caja.replaceChildren(tabla, ...abajo);
+  caja.scrollLeft = x; caja.scrollTop = y;
+}
+function tableros(lista, gente){
+  v.lista = [...lista].sort((a, b) => b.sigue - a.sigue);
+  v.gente = gente;
+}
+function arranca(m){
+  manos = m;
+  $('mtElige').onchange = () => abre($('mtElige').value);
+  $('mtAlDia').onclick = () => trae(true);
+  $('mtFuera').onclick = () => { const t = v.lista.find(x => x.id === v.id); al_lado(v.d && v.d.id === v.id && v.d.url || t && t.url); };
+  $('mtForma').onsubmit = e => { e.preventDefault(); v.busca = $('mtBusca').value.trim(); v.senala = ''; trae(true); };
+  $('mtBusca').oninput = () => { if(!$('mtBusca').value && v.busca){ v.busca = ''; trae(true); } };
+}
+return Object.freeze({arranca, tableros, abre, trae, _:{v, pinta}});
+})();

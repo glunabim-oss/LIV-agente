@@ -17,6 +17,7 @@
 <script defer src="/conexiones.js"></script>
 <script defer src="/formato.js"></script>
 <script defer src="/taller.js"></script>
+<script defer src="/tablon.js"></script>
 <script defer src="/monday.js"></script>
 <script defer src="/escenas.js"></script>
 <script defer src="/puente.js"></script>
@@ -332,6 +333,10 @@
     <section class="tema" id="tMonday" aria-label="Monday">
       <div class="cabeza">
         <h2>Monday</h2>
+        <div class="mo-vistas" id="mVistas" role="group" aria-label="Qué ver" hidden>
+          <button type="button" data-vista="resumen" aria-pressed="true">Resumen</button>
+          <button type="button" data-vista="tablero" aria-pressed="false">Tableros</button>
+        </div>
         <span class="nota" id="mNota"></span>
         <div class="frases" id="mFrases" hidden><button type="button" id="mResumen">Cómo va la empresa</button><button type="button" id="mAlDia">Volver a mirar</button></div>
         <button type="button" class="vuelve" data-escena="ella">Volver con LIV</button>
@@ -365,6 +370,16 @@
             <button type="button" id="mParte" hidden>Poner un parte cada mañana</button>
           </div>
         </section>
+      </div>
+      <div class="cuerpo mo-entero" id="mEntero" hidden>
+        <div class="mt-barra">
+          <select id="mtElige" aria-label="Qué tablero"></select>
+          <form id="mtForma"><input type="search" id="mtBusca" maxlength="100" placeholder="Buscar una tarea" aria-label="Buscar una tarea en este tablero"></form>
+          <button type="button" id="mtAlDia">Actualizar</button>
+          <button type="button" id="mtFuera">Abrir Monday al lado</button>
+        </div>
+        <p class="callado cae" id="mtDice" role="alert" hidden></p>
+        <div class="mt-caja" id="mtTabla" tabindex="0" role="region" aria-label="El tablero"></div>
       </div>
     </section>
 

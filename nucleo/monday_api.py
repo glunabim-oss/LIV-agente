@@ -1,4 +1,4 @@
-"""La API de Monday, para lo unico que su conector no trae: los agentes.
+"""La API de Monday, para lo que su conector no trae: los agentes, un tablero entero con sus colores, y subir archivos.
 
 El conector (nucleo/programas.py) sigue siendo la puerta de todo lo demas. Aqui solo salen las consultas escritas en
 `CONSULTAS`: ni Claude ni la ventana pueden mandar otra, solo rellenar sus huecos. Van a la version «dev» de la API, que
@@ -13,15 +13,29 @@ import json
 import re
 import urllib.error
 import urllib.request
+import uuid
 
 from .errores import Fallo
 
 PUERTA = "https://api.monday.com/v2"
 ESPERA = 30.0
+ESPERA_ARCHIVO = 180.0
 CABE = 8_000_000
 
 _DE_AGENTE = "id kind state inactive_reason agent_user_id goal plan profile { name role role_description }"
+# Una tarea con sus celdas como se ven. La segunda forma, sin lo que mas puede cambiar: los colores y las formulas.
+_CELDA = ("id type text ... on MirrorValue { display_value } ... on BoardRelationValue { display_value } ... on CheckboxValue { checked } "
+          "... on FileValue { files { __typename ... on FileAssetValue { name } ... on FileLinkValue { name } } }")
+_FILA = "id name url group { id } column_values { " + _CELDA + " ... on StatusValue { label_style { color } } ... on FormulaValue { display_value } }"
+_FILA_LISA = "id name url group { id } column_values { id type text ... on FileValue { files { __typename ... on FileAssetValue { name } } } }"
+_TABLERO = ("query Tablero($t: [ID!], $n: Int!, $q: ItemsQuery) { boards(ids: $t) { id name columns { id title type archived settings } "
+            "groups { id title color archived } items_page(limit: $n, query_params: $q) { cursor items { %s } } } }")
 CONSULTAS: dict[str, tuple[str, ...]] = {
+    "tablero": (_TABLERO % _FILA, _TABLERO % _FILA_LISA),
+    "sigue_tablero": tuple("query SigueTablero($c: String!, $n: Int!) { next_items_page(cursor: $c, limit: $n) { cursor items { %s } } }" % f for f in (_FILA, _FILA_LISA)),
+    "filas": tuple("query Filas($i: [ID!]) { items(ids: $i) { board { id } %s } }" % f for f in (_FILA, _FILA_LISA)),
+    "sube": ("mutation Sube($i: ID!, $c: String!, $file: File!) { add_file_to_column(item_id: $i, column_id: $c, file: $file) { id } }",),
+    "sube_a_comentario": ("mutation SubeAComentario($i: ID!, $file: File!) { add_file_to_update(update_id: $i, file: $file) { id } }",),
     "agentes": (f"query Agentes($n: Int) {{ custom_agents(limit: $n) {{ {_DE_AGENTE} identity is_running }} }}",
                 f"query Agentes($n: Int) {{ custom_agents(limit: $n) {{ {_DE_AGENTE} }} }}"),
     "agentes_de": (f"query AgentesDe($u: [ID!]) {{ custom_agents(agent_user_ids: $u) {{ {_DE_AGENTE} identity is_running }} }}",),
@@ -93,14 +107,29 @@ def _falla(codigo: str, dicho: str, http_: int = 200) -> Fallo:
     if _NO_ENCAJA.search(todo):
         return Fallo("Monday ha cambiado esa parte de su API, que está en pruebas, y ya no me entiende.", "MONDAY_NO_ENCAJA", 502)
     if http_ == 403 or _NO_PUEDE.search(todo):
-        return Fallo("Tu cuenta de Monday no me deja hacer eso con los agentes" + (f": «{corto}»" if corto else "") + ".", "MONDAY_NO_PUEDE", 403)
+        return Fallo("Tu cuenta de Monday no me deja hacer eso" + (f": «{corto}»" if corto else "") + ".", "MONDAY_NO_PUEDE", 403)
     return Fallo("Monday ha contestado con un error" + (f": «{corto}»" if corto else f" ({http_})") + ".", "MONDAY_API", 502)
 
 
-def _una(consulta: str, llave: str, espera: float, variables: dict) -> dict:
-    cuerpo = json.dumps({"query": consulta, "variables": variables}).encode("utf-8")
-    pregunta = urllib.request.Request(PUERTA, data=cuerpo, method="POST", headers={
-        "Authorization": llave, "API-Version": "dev", "Content-Type": "application/json", "Accept": "application/json", "User-Agent": "LIV"})
+def _formulario(consulta: str, variables: dict, archivo: tuple[str, bytes, str]) -> tuple[bytes, str]:
+    """El cuerpo de una subida, como lo hace la libreria oficial (@mondaydotcomorg/api): query, variables, map y el archivo."""
+    nombre, datos, tipo = archivo
+    raya = "liv" + uuid.uuid4().hex
+    limpio = "".join(c for c in nombre if c.isprintable()).replace("\\", "_").replace('"', "%22") or "archivo"
+    partes = []
+    for campo, valor in (("query", consulta), ("variables", json.dumps({**variables, "file": None})), ("map", json.dumps({"0": ["variables.file"]}))):
+        partes.append(f'--{raya}\r\nContent-Disposition: form-data; name="{campo}"\r\n\r\n{valor}\r\n'.encode("utf-8"))
+    partes.append(f'--{raya}\r\nContent-Disposition: form-data; name="0"; filename="{limpio}"\r\nContent-Type: {tipo}\r\n\r\n'.encode("utf-8") + datos + b"\r\n")
+    return b"".join(partes) + f"--{raya}--\r\n".encode("ascii"), "multipart/form-data; boundary=" + raya
+
+
+def _una(consulta: str, llave: str, espera: float, variables: dict, archivo=None) -> dict:
+    if archivo is None:
+        cuerpo, tipo = json.dumps({"query": consulta, "variables": variables}).encode("utf-8"), "application/json"
+    else:
+        cuerpo, tipo = _formulario(consulta, variables, archivo)
+    pregunta = urllib.request.Request(PUERTA + ("/file" if archivo else ""), data=cuerpo, method="POST", headers={
+        "Authorization": llave, "API-Version": "dev", "Content-Type": tipo, "Accept": "application/json", "User-Agent": "LIV"})
     http_ = 200
     try:
         with urllib.request.build_opener(_Quieto).open(pregunta, timeout=espera) as r:
@@ -132,12 +161,12 @@ def _una(consulta: str, llave: str, espera: float, variables: dict) -> dict:
     return trae
 
 
-def pide(cual: str, llave: str, espera: float = ESPERA, **variables) -> dict:
+def pide(cual: str, llave: str, espera: float = ESPERA, archivo=None, **variables) -> dict:
     """Una de las consultas de arriba. Si su forma ya no vale se prueba la siguiente; por nada mas se repite."""
     formas = CONSULTAS[cual]
     for i, forma in enumerate(formas):
         try:
-            return _una(forma, llave, espera, variables)
+            return _una(forma, llave, espera, variables, archivo)
         except Fallo as fallo:
             if fallo.code != "MONDAY_NO_ENCAJA" or i == len(formas) - 1:
                 raise

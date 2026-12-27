@@ -4,6 +4,7 @@
 
      LivMonday.arranca(manos)   una vez, al abrir
      LivMonday.trae()           pedirlo y pintarlo; mientras algo este en marcha se vuelve a pedir solo
+     LivMonday.mira(id, tarea)  ensenar ese tablero entero (ui/tablon.js), al volver a pedirlo
 
    Lo que cambia Monday desde aqui lo hace la persona con su mano: una tarea (estado, responsable o fecha), un agente
    (lanzarlo, pausarlo, sus instrucciones) o meter y sacar a LIV como agente. Lo demas se le pide a LIV, que lo ensena antes. Los nombres de las tareas, los
@@ -20,7 +21,7 @@ const boton = (clase, texto, al) => { const b = crea('button', clase, texto); b.
 const cuantas = (n, una, varias) => n + ' ' + (n === 1 ? una : varias);
 const en_llano = e => String((e && e.message) || 'No se ha podido.').replace(/\s*\[[A-Z][A-Z0-9_]+\]$/, '');
 const RONDA = 1500, DE_UNA = 60;
-const v = {d:null, ver:'todo', mira:null, toca:'', lado:'tableros', segura:'', edita:'', dice:'', ronda:0, pide:0, tope:DE_UNA};
+const v = {d:null, vista:'resumen', ver:'todo', mira:null, toca:'', lado:'tableros', segura:'', edita:'', dice:'', ronda:0, pide:0, tope:DE_UNA};
 let manos = null;
 
 function hace(s){
@@ -35,13 +36,23 @@ function toma(d){
   v.d = d;
   pinta(false, true);
   clearTimeout(v.ronda);
-  if(d.va || d.agentes && (d.agentes.va || d.agentes.liv.va)) v.ronda = setTimeout(() => { if(manos.cual() === 'monday') trae(); }, RONDA);
+  if(d.va || d.agentes && (d.agentes.va || d.agentes.liv.va)) v.ronda = setTimeout(() => { if(manos.cual() === 'monday') pide(); }, RONDA);
 }
-async function trae(){
+async function pide(){
   const n = ++v.pide;
   try{ const d = await manos.escena({cual:'monday', ...v.mira}); if(n === v.pide) toma(d); }
   catch(e){ if(n === v.pide){ v.dice = en_llano(e); pinta(); } }
 }
+function trae(){
+  if(v.vista === 'tablero' && v.d && v.d.mapa) LivTablon.trae();
+  return pide();
+}
+function vista(cual){
+  v.vista = cual;
+  pinta();
+  if(cual === 'tablero') LivTablon.trae();
+}
+function mira(id, tarea){ v.vista = 'tablero'; pinta(); LivTablon.abre(id, tarea); }
 async function manda(cuerpo, al_ir_bien){
   const n = ++v.pide;
   v.dice = '';
@@ -52,7 +63,7 @@ async function manda(cuerpo, al_ir_bien){
 /* ---------- lo de arriba ---------- */
 function pinta_va(){
   const va = v.d && v.d.va;
-  $('mVa').hidden = !va;
+  $('mVa').hidden = !va || v.vista === 'tablero' && !!v.d.mapa;     // con el tablero delante no lo empuja
   if(!va) return;
   $('mVaDice').textContent = va.paso + (va.de ? ' · ' + va.n + ' de ' + va.de : '');
   $('mVaBarra').max = va.de || 1;
@@ -84,7 +95,7 @@ function pinta_cifras(){
   caja.replaceChildren(...filas);
 }
 
-/* ---------- las tareas: lo que pide atencion, o un tablero o una persona por dentro ---------- */
+/* ---------- las tareas: lo que pide atencion, o una persona por dentro ---------- */
 const el_tablero = id => v.d.mapa.tableros.find(t => t.id === id);
 function por_que(a){                             // lo que mas pesa de una tarea, en dos palabras
   if(a.tarde) return ['mo-ojo', cuantas(a.tarde, 'día', 'días') + ' tarde'];
@@ -134,7 +145,7 @@ function editor(a){                              // cambiar una tarea con la man
 }
 function una_tarea(a, sin){                      // `sin`: lo que ya dice el titulo no se repite en cada fila
   const li = crea('li', 'mo-tarea'), que = crea('div', 'mo-que'), [clase, texto] = por_que(a), mano = crea('div', 'mo-mano');
-  que.append(crea('b', '', a.nombre), crea('span', '', [sin === 'tablero' ? '' : a.tablero, sin === 'tablero' ? '' : a.estado, sin === 'persona' ? '' : a.quien || 'sin responsable'].filter(Boolean).join(' · ')));
+  que.append(crea('b', '', a.nombre), crea('span', '', [a.tablero, a.estado, sin === 'persona' ? '' : a.quien || 'sin responsable'].filter(Boolean).join(' · ')));
   const b = boton('', 'Cambiar', () => { v.toca = v.toca === a.id ? '' : a.id; pinta(); });
   b.setAttribute('aria-expanded', String(v.toca === a.id));
   mano.append(b);
@@ -145,19 +156,13 @@ function una_tarea(a, sin){                      // `sin`: lo que ya dice el tit
 }
 function pinta_tareas(){
   if(v.mira && v.mira.ver_agente) return pinta_agente();
-  const e = v.d.estado, dentro = v.mira && v.d.dentro, filtro = dentro ? null : FILTROS[v.ver], de = dentro && (dentro.tablero ? el_tablero(dentro.tablero) : null);
+  const e = v.d.estado, dentro = v.mira && v.d.dentro, filtro = dentro ? null : FILTROS[v.ver];
   const todas = dentro ? dentro.tareas : filtro ? e.atencion.filter(filtro[1]) : e.atencion;
-  $('mAtencionTitulo').textContent = dentro ? (de ? de.nombre : dentro.persona) : filtro ? filtro[0] : 'Piden atención';
+  $('mAtencionTitulo').textContent = dentro ? dentro.persona : filtro ? filtro[0] : 'Piden atención';
   $('mAtencionCuenta').textContent = todas.length ? String(dentro || filtro ? todas.length : e.hay) : '';
   $('mTodas').hidden = !filtro && !dentro;
   $('mTodas').textContent = dentro ? 'Volver a lo que pide atención' : 'Ver todas';
-  let filas;
-  if(de){                                        // un tablero va por estados, en el orden que tienen en Monday
-    const c = de.elegibles.find(x => x.id === de.papel.estado), orden = c ? c.estados.map(x => x.n) : [], por = new Map();
-    for(const n of [...orden, '']) por.set(n, []);
-    for(const a of todas.slice(0, v.tope)){ if(!por.has(a.estado)) por.set(a.estado, []); por.get(a.estado).push(a); }
-    filas = [...por].filter(([, suyas]) => suyas.length).flatMap(([n, suyas]) => [crea('li', 'mo-grupo', (n || 'Sin estado') + ' · ' + suyas.length), ...suyas.map(a => una_tarea(a, 'tablero'))]);
-  }else filas = todas.slice(0, v.tope).map(a => una_tarea(a, dentro ? 'persona' : ''));
+  const filas = todas.slice(0, v.tope).map(a => una_tarea(a, dentro ? 'persona' : ''));
   if(!filas.length) filas.push(crea('li', 'vacio', dentro ? 'No tiene tareas abiertas.' : e.tableros.some(f => f.mide) ? (filtro ? 'Ninguna.' : 'Nada atrasado, ni a punto de vencer, ni parado, ni sin responsable.')
     : 'En estos tableros no sé qué está terminado, así que no puedo decir qué va tarde. Dímelo a la derecha, en «Ajustar».'));
   if(todas.length > v.tope){
@@ -167,7 +172,7 @@ function pinta_tareas(){
   }
   $('mAtencion').replaceChildren(...filas);
 }
-function entra(que){                             // un tablero o una persona por dentro; sin nada, lo que pide atencion
+function entra(que){                             // una persona o un agente por dentro; sin nada, lo que pide atencion
   v.mira = que; v.toca = ''; v.segura = ''; v.tope = DE_UNA;
   $('mAtencion').scrollTop = 0;
   pinta();
@@ -329,7 +334,7 @@ const LADO = {
       c.setAttribute('aria-label', 'Vigilar ' + t.nombre);
       c.onchange = () => manda({hace:'sigue', tablero:t.id, si:c.checked});
       l.append(c);
-      de.append(t.sigue && f ? boton('mo-entra', t.nombre, () => entra({ver_tablero:t.id})) : crea('b', '', t.nombre), crea('span', '', !t.sigue ? t.espacio + ' · ' + cuantas(t.cuantas, 'tarea', 'tareas') : !f ? 'Sin mirar todavía'
+      de.append(boton('mo-entra', t.nombre, () => mira(t.id)), crea('span', '', !t.sigue ? t.espacio + ' · ' + cuantas(t.cuantas, 'tarea', 'tareas') : !f ? 'Sin mirar todavía'
         : f.mide ? f.hechas + ' de ' + f.total + ' terminadas' + (f.atrasadas ? ' · ' + cuantas(f.atrasadas, 'atrasada', 'atrasadas') : '')
         : cuantas(f.total, 'tarea', 'tareas') + ' · no sé cuáles están terminadas'));
       if(t.sigue) de.append(barra(f));
@@ -461,7 +466,10 @@ function pinta(fuerza, viene){
   $('mNota').textContent = !d.conectado ? 'Aún no está conectado.' : e ? 'Mirado ' + hace(e.visto) + (e.mal.length ? '. No he podido leer: ' + e.mal.join(', ') : '') + '.' : m ? 'Falta mirar cómo va.' : 'Todavía no lo conozco.';
   $('mFrases').hidden = !m;
   $('mEmpieza').hidden = !!m;
-  $('mTodo').hidden = !m;
+  $('mVistas').hidden = !m;
+  $('mTodo').hidden = !m || v.vista !== 'resumen';
+  $('mEntero').hidden = !m || v.vista !== 'tablero';
+  for(const b of $('mVistas').children) b.setAttribute('aria-pressed', String(b.dataset.vista === v.vista));
   if(!m){
     $('mEmpiezaTitulo').textContent = d.conectado ? 'Déjame conocer tu Monday' : 'Conecta tu Monday';
     $('mEmpiezaDice').textContent = d.conectado
@@ -471,6 +479,7 @@ function pinta(fuerza, viene){
     $('mEmpiezaVa').hidden = !!d.va;
     return;
   }
+  LivTablon.tableros(m.tableros, m.gente);
   // Mientras se escribe una nota no se toca su lado: se perderia lo escrito.
   if(fuerza || !(v.edita && $('mEdita'))) pinta_lado();
   $('mRutinas').checked = d.rutinas;
@@ -484,6 +493,8 @@ function pinta(fuerza, viene){
 
 function arranca(m){
   manos = m;
+  LivTablon.arranca(m);
+  for(const b of $('mVistas').children) b.onclick = () => vista(b.dataset.vista);
   $('mEmpiezaVa').onclick = () => { if(v.d && v.d.conectado) manda({hace:'aprender'}); else manos.conexion('monday'); };
   $('mPara').onclick = () => manda({hace:'para'});
   $('mAlDia').onclick = () => manda({hace:'mirar'});
@@ -494,5 +505,5 @@ function arranca(m){
   $('mParte').onclick = () => manos.di('Ponme una rutina los días laborables a las 8:30: mira cómo va Monday y dime lo atrasado, lo que no tiene responsable y las automatizaciones que fallan');
 }
 
-return Object.freeze({arranca, trae, _:{v, toma, pinta}});
+return Object.freeze({arranca, trae, mira, _:{v, toma, pinta}});
 })();

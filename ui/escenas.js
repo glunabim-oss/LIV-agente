@@ -85,6 +85,7 @@ function paso(ev){
   // Si LIV toca un proyecto, se ensena ese: lo que se estuviera escribiendo en el formulario se deja.
   if(tema === 'proyectos'){ obras.nueva = false; obras.forma = false; }
   if(tema === 'conexiones') LivConexiones.mira(ev.programa || ev.ve);          // y de los programas, el que acaba de usar
+  if(tema === 'monday' && ev.tablero) LivMonday.mira(ev.tablero, ev.tarea_de_monday);   // el tablero que acaba de tocar, y la tarea
   if(del_correo){ if(tema !== escena) pon(tema, true); trae_correo(del_correo); }
   else if(tema !== escena) pon(tema);
   else if(tema === 'agenda'){ trae_mes(); manos.refresca(); }

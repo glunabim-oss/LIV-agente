@@ -20,7 +20,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import (VERSION, agenda, avisos, conectores, contactos, correo, diario, encargos, escenas, fluida, habilidades, instala, lugar, maquina, monday, monday_agentes, nube, programas, proyectos, registro, reuniones, rutinas, tareas,
+from . import (VERSION, agenda, avisos, conectores, contactos, correo, diario, encargos, escenas, fluida, habilidades, instala, lugar, maquina, monday, monday_agentes, monday_tablero, nube, programas, proyectos, registro, reuniones, rutinas, tareas,
                tablero, taller,
                tecla, tiempo, vozpro)
 from .agente import Agente
@@ -44,7 +44,7 @@ ARCHIVOS = {
     **{f"/logo-{cual}": (f"logo-{cual}", "image/svg+xml" if cual.endswith("svg") else "image/png") for cual in
        ("revit.svg", "autocad.svg", "sketchup.svg", "blender.svg", "gmail.svg", "calendar.svg", "whatsapp.svg", "opera.svg",
         "monday.png", "dalux.png", "bimcollab.png", "cype.png", "openbim.png")},
-    "/monday.js": ("monday.js", "text/javascript"),
+    "/monday.js": ("monday.js", "text/javascript"), "/tablon.js": ("tablon.js", "text/javascript"),
     "/formato.js": ("formato.js", "text/javascript"), "/taller.js": ("taller.js", "text/javascript"),
     # El oido en directo de la conversacion fluida, y su microfono.
     "/escucha.js": ("escucha.js", "text/javascript"), "/escucha-entra.js": ("escucha-entra.js", "text/javascript"),
@@ -367,7 +367,7 @@ class Puerta(BaseHTTPRequestHandler):
             largo = int(self.headers.get("Content-Length") or 0)
         except ValueError:
             largo = -1
-        if not 0 <= largo <= (SUBE if self.path == "/api/correo_bandeja" else CABE):
+        if not 0 <= largo <= (SUBE if self.path in ("/api/correo_bandeja", "/api/monday_archivo") else CABE):
             self.close_connection = True
             raise Fallo("Eso es demasiado grande.", "GRANDE", 413)
         return self.rfile.read(largo) if largo else b""
@@ -670,6 +670,16 @@ class Puerta(BaseHTTPRequestHandler):
         elif ruta == "monday":
             # Un clic en el panel de Monday: recorrerlo, elegir tableros, escribir una nota, o cambiar una tarea o un agente a mano.
             self._responde(_json(monday.desde_ventana(dato)))
+        elif ruta == "monday_tabla":
+            # Un tablero de Monday entero, mas tareas de el, o una celda que la persona cambia con su mano.
+            self._responde(_json(monday_tablero.cambia_celda(dato) if dato.get("tarea") else
+                                 monday_tablero.ver(dato.get("tablero"), dato.get("busca"), dato.get("sigue") or "")))
+        elif ruta == "monday_archivo":
+            # Un archivo que la persona pone en una celda del tablero. De donde es va en las cabeceras.
+            donde = [urllib.parse.unquote(self.headers.get(c) or "") for c in ("X-Tablero", "X-Tarea", "X-Columna", "X-Nombre")]
+            if not en_bytes:
+                raise Fallo("Falta el archivo.", "SUBE_VACIO", 400)
+            self._responde(_json(monday_tablero.sube_de_ventana(*donde, cuerpo)))
         elif ruta == "conexion_imagen":
             crudo, tipo = programas.imagen(dato.get("n"))
             self._responde(crudo, tipo)

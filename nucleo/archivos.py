@@ -81,9 +81,27 @@ def raices(donde: str = "") -> list[Path]:
     return out or [casa()]
 
 
+def _lo_ultimo(donde: str, tope: int = 15) -> str:
+    """Los archivos mas recientes de una carpeta, sin entrar en las de dentro: el pantallazo de ahora, lo recien bajado."""
+    hay = []
+    for raiz in raices(donde):
+        try:
+            with os.scandir(raiz) as cosas:
+                hay += [(c.stat().st_mtime, c) for c in cosas if c.is_file(follow_symlinks=False) and not c.name.startswith(".") and c.name.lower() != "desktop.ini"]
+        except OSError:
+            continue
+    if not hay:
+        return "En esa carpeta no hay ningún archivo suelto."
+    hay.sort(key=lambda x: x[0], reverse=True)
+    return "Lo último, primero lo más reciente:\n" + "\n".join(
+        f"{c.path} · {max(1, c.stat().st_size // 1024)} KB · {time.strftime('%d/%m/%Y %H:%M', time.localtime(cuando))}" for cuando, c in hay[:tope])
+
+
 def buscar(nombre: str, donde: str = "", tope: int = 30, segundos: float = 8.0) -> str:
-    """Archivos y carpetas cuyo nombre contiene todas las palabras dichas."""
+    """Archivos y carpetas cuyo nombre contiene todas las palabras dichas. Sin nombre, lo ultimo de una carpeta."""
     palabras = pc.plano(nombre).replace("*", " ").split()
+    if not palabras and donde:
+        return _lo_ultimo(donde)
     if not palabras:
         raise Fallo("Dime que nombre buscar.", "BUSCA_VACIO", 400)
     hallados, limite, cortado, tarde = [], time.monotonic() + segundos, False, False

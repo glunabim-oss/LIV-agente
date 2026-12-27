@@ -981,8 +981,10 @@ def usa(args: dict):
             _PREPARADO.clear()
     apunta(p, herramienta, como, True, proyecto, enlace["version"], datos, "", time.monotonic() - empezo)
     if p.id == "monday" and como == "cambia":
-        from . import monday                       # aqui, que monday importa este modulo
+        from . import monday, vista                # aqui, que monday importa este modulo
         monday.cambiado(datos)
+        if any(t["id"] == str(datos.get("boardId") or "") for t in monday._tableros()):
+            vista.pon(tablero=str(datos["boardId"]), tarea_de_monday=str(datos.get("itemId") or ""))     # se ve lo que acaba de cambiar
     if isinstance(salida, list):
         _ensena(p, herramienta, salida)
     if not p.ajeno:

@@ -597,7 +597,31 @@ columnas, estados, personas, agentes y automatizaciones. Solo mira, tarda unos
 minutos, no usa Claude y lo guarda en este PC. Lee a fondo hasta 80 tableros
 (25 en un plan gratis), empezando por los que más usas.
 
-Qué ves:
+Arriba eliges qué ver: «Resumen», cómo va todo, o «Tableros», un tablero
+entero como en Monday.
+
+En «Tableros»:
+- Están sus grupos, columnas y colores. Elige el tablero arriba y busca una
+  tarea por su nombre.
+- Pulsa un estado, una fecha, un responsable, un número o un texto para
+  cambiarlo: se guarda en Monday en ese momento, igual que allí.
+- «Subir», en una columna de archivos, pone un archivo de tu PC.
+- «Abrir Monday al lado» abre la web de verdad en otra ventana, a la derecha.
+  Monday no deja ponerla dentro de otro programa. La primera vez te pedirá
+  entrar con tu cuenta.
+- Lo que cambia LIV se ve ahí al momento, con la tarea señalada.
+
+Subir un comprobante hablando
+. Pega el pantallazo con Ctrl+V (o arrástralo) y di «llegó el pago del
+  Hospital de Talca, súbelo». LIV lo mira, busca la tarea y te enseña qué
+  archivo sube, dónde y qué estado cambia. Con un solo «Hazlo» queda todo.
+. Si no lo pegas, puede coger tu última captura o lo último de Descargas.
+. Si el nombre o el importe no cuadran con la tarea, te lo dice antes.
+. Si hay varias tareas parecidas, pregunta. Si el archivo no llega a subir, el
+  estado no se toca.
+. Vale para cualquier archivo y columna: un plano, un informe, una factura.
+
+En «Resumen»:
 - Arriba, lo que está abierto, atrasado, a punto de vencer (7 días), sin
   responsable o parado (14 días sin tocarlo), y las automatizaciones que han
   fallado en 7 días. Pulsa una cifra para ver solo esas tareas. Cuando lleva
@@ -606,7 +630,7 @@ Qué ves:
   poner ahí mismo su estado, su responsable o su fecha: con «Guardar en
   Monday» queda hecho en tu cuenta. «Abrir» la abre en tu navegador.
 - «Tableros»: marca los que quieres que vigile, hasta 25. Pulsa el nombre de
-  uno para ver sus tareas abiertas, por estados. Si una cuenta no
+  uno para verlo entero. Si una cuenta no
   cuadra, pulsa «Ajustar»: ahí dices qué columna es el estado, la fecha y el
   responsable, y qué estados significan que está terminada.
 - «Personas»: cuántas tareas abiertas lleva cada uno. Pulsa un nombre para

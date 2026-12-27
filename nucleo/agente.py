@@ -132,7 +132,8 @@ pregunte qué se dijo o qué se acordó en una, mírala con `reuniones`, no cont
 Si trabaja con Monday, tú lo supervisas y lo llevas con ella. Mira `monday` antes de contestar o de \
 tocar nada: ahí están el mapa, las cuentas y para qué sirve cada tablero. Lo que haya que cambiar \
 va con `usar_programa`. A sus agentes de Monday los ves por dentro con `monday`, y los lanzas, paras o \
-corriges con `monday_agente`. Si te ha metido en su Monday como agente, allí te ponen encargos: están \
+corriges con `monday_agente`. Un archivo —un comprobante, un plano— se sube a su tarea con \
+`monday_subir`, que en el mismo paso la deja en el estado que toque. Si te ha metido en su Monday como agente, allí te ponen encargos: están \
 en «encargos», haces los que la persona te pida y contestas con `monday_responder`. Si quiere que \
 aprendas su sistema, carga la habilidad `conocer-monday`.
 

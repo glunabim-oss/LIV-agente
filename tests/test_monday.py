@@ -225,11 +225,10 @@ class CambiarTests(ConEmpresa):
 
     def test_a_task_is_changed_with_the_official_format_and_seen_changed(self):
         self.aprende()
-        p, mandado = self.cambia(estado="Listo", ver_tablero="101")
+        p, mandado = self.cambia(estado="Listo")
         self.assertEqual(mandado, {"estado": {"label": "Listo"}})
-        self.assertEqual(p["dentro"]["tablero"], "101")
         self.quieta_ya()
-        self.assertNotIn("1", [a["id"] for a in monday.panel("101")["dentro"]["tareas"]])
+        self.assertNotIn("1", [a["id"] for parte in monday._partes() if parte["fila"]["id"] == "101" for a in parte["tareas"]])
         acto = next(a for a in programas.actos(20, "monday") if a["accion"] == "change_item_column_values")
         self.assertEqual((acto["como"], acto["bien"]), ("cambia", True), "queda en «Lo que he hecho»")
 
@@ -281,7 +280,7 @@ class SemanaTests(ConEmpresa):
         with self.assertRaises(Fallo) as fallo:
             monday.dice(persona="Nadie Así")
         self.assertIn("Las llevan: Ana Ruiz, Carmen, Luis Ortega", str(fallo.exception))
-        self.assertEqual(len(monday.panel(None, "Ana Ruiz")["dentro"]["tareas"]), 2)
+        self.assertEqual(len(monday.panel("Ana Ruiz")["dentro"]["tareas"]), 2)
 
 
 class NotasTests(ConEmpresa):

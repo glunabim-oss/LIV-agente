@@ -1363,7 +1363,13 @@ function permiso(ev,alDecidir){
     sueltaTira=tiraLleva(tira,{en:'permiso',alPintar:()=>{si.disabled=subiendo>0}});
   }
   const decide=async quiere=>{
-    if(!alDecidir&&ocupada){aviso('Espera a que termine lo que estoy haciendo.');return}
+    if(!alDecidir&&ocupada){
+      // Aún está acabando su frase: el clic no se pierde, se cumple en cuanto termine.
+      si.disabled=no.disabled=true;
+      (quiere?si:no).textContent='voy…';
+      while(ocupada&&!cerrada)await new Promise(r=>setTimeout(r,120));
+      if(cerrada)return;
+    }
     if(quiere&&ev.bandeja&&subiendo){aviso('Espera a que termine de subir lo que adjuntas.');return}
     si.disabled=no.disabled=true;
     sueltaTira();
@@ -1876,6 +1882,9 @@ const MANOS={
   proyectoAbre:async(n,rel)=>{const r=await dame('proyecto_abre',{n,rel});di('proyecto · '+r.dice,'hace');vigila();return r},
   // El panel de Monday: recorrerlo, elegir tableros, corregir una nota, o cambiar una tarea con tu mano.
   monday:cuerpo=>dame('monday',cuerpo),
+  tabla:cuerpo=>dame('monday_tabla',cuerpo),
+  archivo:async(donde,a)=>(await pide('monday_archivo',a,'application/octet-stream',{'X-Tablero':donde.tablero,'X-Tarea':donde.tarea,
+    'X-Columna':encodeURIComponent(donde.columna),'X-Nombre':encodeURIComponent(a.name)})).json(),
   // Las reuniones: grabar, traer un audio, y lo que se hace con su acta. El audio va de la ventana a este PC.
   reunion:cuerpo=>dame('reunion',cuerpo),
   graba:o=>grabaReunion(o),

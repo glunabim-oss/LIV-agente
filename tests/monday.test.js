@@ -30,13 +30,15 @@ const VISTA=()=>({conectado:true,agentes:{va:false,falla:'',dentro:null,falla_de
 function abre(){
   const ids=Object.fromEntries([...html.matchAll(/\bid="([^"]+)"/g)].map(([,id])=>[id,new El()])),hecho=[],relojes=[];
   for(const [,l] of html.matchAll(/data-lado="([^"]+)"/g)){const b=new El('button');b.dataset.lado=l;ids.mLados.append(b)}
+  for(const [,l] of html.matchAll(/data-vista="([^"]+)"/g)){const b=new El('button');b.dataset.vista=l;ids.mVistas.append(b)}
   const c={d:VISTA(),falla:null};
   const doc={getElementById:id=>ids[id]||Object.values(ids).flatMap(e=>e.todos(k=>k.id===id))[0]||null,createElement:t=>new El(t)};
   const manos={cual:()=>'monday',di:f=>hecho.push(['di',f]),escribe:t=>hecho.push(['escribe',t]),conexion:q=>hecho.push(['conexion',q]),
-    escena:async x=>{hecho.push(['escena',plano(x)]);return c.d},monday:async x=>{hecho.push(['monday',plano(x)]);if(c.falla)throw new Error(c.falla);return c.d}};
-  const M=vm.runInNewContext(ui('monday.js')+'\n;LivMonday',{document:doc,console,setTimeout:(f,ms)=>relojes.push([f,ms]),clearTimeout(){}});
+    escena:async x=>{hecho.push(['escena',plano(x)]);return c.d},monday:async x=>{hecho.push(['monday',plano(x)]);if(c.falla)throw new Error(c.falla);return c.d},
+    tabla:async x=>{hecho.push(['tabla',plano(x)]);if(c.falla)throw new Error(c.falla);return x.tarea?{fila:c.fila}:x.sigue?c.mas:c.tabla},archivo:async(x,a)=>{hecho.push(['archivo',plano(x),a.name]);return {fila:c.fila}}};
+  const [M,T]=vm.runInNewContext(ui('tablon.js')+'\n'+ui('monday.js')+'\n;[LivMonday,LivTablon._]',{document:doc,console,setTimeout:(f,ms)=>relojes.push([f,ms]),clearTimeout(){},window:{screen:{availWidth:2000,availHeight:1000,availLeft:0,availTop:0},open:(...x)=>hecho.push(['abre',...x])}});
   M.arranca(manos);
-  return {M,ids,hecho,relojes,c,boton:(d,t)=>ids[d].todos(k=>k.tag==='button'&&k.textContent===t)[0]};
+  return {M,T,ids,hecho,relojes,c,boton:(d,t)=>ids[d].todos(k=>k.tag==='button'&&k.textContent===t)[0]};
 }
 test('Las cifras suman lo que hay, y al pulsar una se ven solo esas tareas',async()=>{
   const v=abre();await v.M.trae();
@@ -101,15 +103,70 @@ test('Una tarea se cambia con la mano, y solo se manda lo que cambia',async()=>{
   assert.deepEqual(v.hecho.at(-1),['monday',{hace:'cambia',tablero:'1',tarea:'1',estado:'Listo'}]);
   assert.equal(f(),undefined,'guardado, se cierra');
 });
-test('Un tablero por dentro va por estados, y se vuelve a lo que pide atención',async()=>{
-  const v=abre();await v.M.trae();
-  v.c.d={...VISTA(),dentro:{tablero:'1',persona:'',tareas:[tarea(7,'Sin nada',{estado:''}),tarea(8,'Una',{pronto:true,dia:'2020-01-05'})]}};
-  v.boton('mLado','Obras').onclick();await new Promise(r=>setImmediate(r));
-  assert.deepEqual(v.hecho.at(-1),['escena',{cual:'monday',ver_tablero:'1'}]);
-  assert.deepEqual(v.ids.mAtencion.children.filter(l=>l.className==='mo-grupo').map(l=>l.textContent),['En curso · 1','Sin estado · 1']);
-  assert.equal(v.ids.mAtencionTitulo.textContent,'Obras');
-  v.ids.mTodas.onclick();
-  assert.equal(v.ids.mAtencionTitulo.textContent,'Piden atención');
+const TABLA=()=>({id:'1',nombre:'Obras',url:'https://estudio.monday.com/boards/1',sigue:'',busca:'',de_mas:0,
+  columnas:[{id:'pago',n:'Pago',tipo:'status',estados:['Pendiente','Pagado']},{id:'dia',n:'Entrega',tipo:'date'},{id:'comp',n:'Comprobantes',tipo:'file'},{id:'rel',n:'Cliente',tipo:'board_relation'}],
+  grupos:[{id:'g1',n:'Este mes',color:'#579bfc'},{id:'g2',n:'Próximos',color:''}],
+  filas:[{id:'71',nombre:'Hospital <b>',url:'https://estudio.monday.com/boards/1/pulses/71',grupo:'g1',celdas:{pago:{t:'Pendiente',color:'#fdab3d'},dia:{t:'2027-01-15'},comp:{t:'',archivos:['a.pdf']},rel:{t:'Salud Sur'}}},
+         {id:'72',nombre:'Nave',url:'javascript:alert(1)',grupo:'g1',celdas:{pago:{t:'Pagado',color:'#00c875'}}}]});
+const quieto=()=>new Promise(r=>setImmediate(r));
+async function enTablero(cambia){
+  const v=abre();v.c.tabla=TABLA();if(cambia)cambia(v);await v.M.trae();
+  v.boton('mLado','Obras').onclick();await quieto();
+  v.b=t=>v.ids.mtTabla.todos(k=>k.tag==='button'&&k.textContent===t);
+  return v;
+}
+test('Un tablero se ve entero, con sus grupos y sus colores, y lo de otros es solo texto',async()=>{
+  const v=await enTablero();
+  assert.deepEqual(v.hecho.at(-1),['tabla',{tablero:'1',busca:''}]);
+  assert.deepEqual([v.ids.mTodo.hidden,v.ids.mEntero.hidden],[true,false]);
+  assert.deepEqual(v.ids.mtTabla.todos(k=>k.tag==='tbody').map(t=>t.children[0].textContent),['▾ Este mes2','▾ Próximos0']);
+  assert.equal(v.b('Pendiente')[0].style.backgroundColor,'#fdab3d');
+  assert.equal(v.b('15/01/2027').length,1);
+  assert.ok(v.ids.mtTabla.textContent.includes('Hospital <b>'));
+  v.T.v.d.columnas.push({id:'m',n:'Monto',tipo:'numbers'});for(const [i,t] of ['-4500000.5','UF 12'].entries())v.T.v.d.filas[i].celdas.m={t};v.T.pinta();
+  assert.deepEqual([v.b('-4.500.000,5').length,v.b('UF 12').length],[1,1]);
+  assert.equal(v.b('Salud Sur').length,0,'una relación no se cambia desde aquí');
+  assert.ok(!/innerHTML|insertAdjacent|outerHTML/.test(ui('tablon.js')));
+  v.b('▾ Este mes')[0].onclick();
+  assert.ok(!v.ids.mtTabla.textContent.includes('Nave'));
+  v.ids.mVistas.children[0].onclick();
+  assert.deepEqual([v.ids.mTodo.hidden,v.ids.mEntero.hidden],[false,true]);
+});
+test('Pulsar un estado lo cambia en Monday, y se pinta como queda allí',async()=>{
+  const v=await enTablero(v=>{v.c.fila={...TABLA().filas[0],celdas:{pago:{t:'Pagado',color:'#00c875'}}}});
+  v.b('Pendiente')[0].onclick();
+  const s=v.ids.mtTabla.todos(k=>k.tag==='select')[0];
+  assert.deepEqual(s.children.map(o=>o.value),['Pendiente','Pagado']);
+  s.value='Pagado';s.onchange();await quieto();
+  assert.deepEqual(v.hecho.at(-1),['tabla',{tablero:'1',tarea:'71',nombre:'Hospital <b>',columna:'pago',valor:'Pagado'}]);
+  assert.equal(v.b('Pagado').length,2);
+});
+test('Si Monday no quiere, se dice y la celda sigue como estaba',async()=>{
+  const v=await enTablero();
+  v.b('Pendiente')[0].onclick();v.c.falla='No se puede. [MONDAY_API]';
+  const s=v.ids.mtTabla.todos(k=>k.tag==='select')[0];s.value='Pagado';s.onchange();await quieto();
+  assert.equal(v.ids.mtDice.textContent,'No se puede.');
+  assert.equal(v.b('Pendiente').length,1);
+});
+test('Subir un archivo a su celda, traer más tareas y abrir Monday al lado',async()=>{
+  const v=await enTablero(v=>{v.c.tabla.sigue='c1';v.c.mas={filas:[{id:'73',nombre:'Torre',url:'',grupo:'g2',celdas:{}}],sigue:''};v.c.fila=TABLA().filas[0]});
+  const e=v.ids.mtTabla.todos(k=>k.tag==='input'&&k.type==='file')[0];
+  e.files=[{name:'pago.png'}];e.onchange();await quieto();
+  assert.deepEqual(v.hecho.at(-1),['archivo',{tablero:'1',tarea:'71',columna:'comp'},'pago.png']);
+  v.b('Traer más tareas')[0].onclick();await quieto();
+  assert.ok(v.ids.mtTabla.textContent.includes('Torre'));
+  assert.equal(v.b('Traer más tareas').length,0);
+  v.ids.mtFuera.onclick();
+  assert.deepEqual(v.hecho.at(-1).slice(0,2),['abre','https://estudio.monday.com/boards/1']);
+  assert.match(v.hecho.at(-1)[3],/noopener.*left=800/);
+  const antes=v.hecho.length;v.b('Abrir')[1].onclick();
+  assert.equal(v.hecho.length,antes,'una dirección que no es de Monday no se abre');
+});
+test('Lo que LIV acaba de cambiar se vuelve a pedir y se señala',async()=>{
+  const v=abre();v.c.tabla=TABLA();await v.M.trae();
+  v.M.mira('1','72');await quieto();
+  assert.deepEqual(v.hecho.at(-1),['tabla',{tablero:'1',busca:''}]);
+  assert.ok(v.ids.mtTabla.todos(k=>k.className==='mt-esta')[0].textContent.includes('Nave'));
 });
 test('Con la foto de hace una semana se dice si va a más o a menos',async()=>{
   const v=abre();v.c.d.estado.antes={hace:7,abiertas:6,atrasadas:1,sin:1,paradas:1};await v.M.trae();

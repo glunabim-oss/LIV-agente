@@ -79,7 +79,7 @@ class ApiTests(ConAgentes):
     def test_a_change_without_answer_is_not_repeated_and_says_to_look_first(self):
         ma.refresca()
         self.api.lento = 0.6
-        with mock.patch.object(monday_api.pide, "__defaults__", (0.2,)), mock.patch.object(ma._cambia, "__defaults__", (0.2, None)):
+        with mock.patch.object(monday_api.pide, "__defaults__", (0.2, None)), mock.patch.object(ma._cambia, "__defaults__", (0.2, None)):
             self.assertIn("puede que sí lo haya hecho", self.cae("MONDAY_ESPERA", ma.haz, {"agente": "compras", "hace": "pausar"}))
         self.assertEqual(self.nombres().count("Pausa"), 1)
 
@@ -105,7 +105,7 @@ class SuyosTests(ConAgentes):
         self.assertIn("«Agente de compras» [500] activo: Comprador", monday.dice("agentes"))
 
     def test_one_inside_shows_instructions_jobs_runs_and_boards(self):
-        a = monday.panel(None, None, "500")["agentes"]["dentro"]
+        a = monday.panel(None, "500")["agentes"]["dentro"]
         self.assertEqual(a["instrucciones"], "Pide tres cotizaciones por compra.\nAvisa a Carmen.")
         self.assertEqual((a["trabajos"][0]["nombre"], a["trabajos"][0]["cuando"]), ("Cotizar", ["Cambia el estado (Estado del pedido = Cotizando)"]))
         self.assertEqual([(r["que"], r["como"], r["mal"], r["porque"]) for r in a["veces"]], [("Repaso diario", "falló", True, "Sin acceso a Compras"), ("Cotizar bomba de agua", "bien", False, "")])

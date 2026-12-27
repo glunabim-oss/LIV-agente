@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import base64
 import threading
+import time
 
 from . import fichas, lugar, programas
 from .documentos import LADO, PESO_FOTO, _clase
@@ -20,6 +21,8 @@ CUANTAS = 6
 OFICIO = ("revit", "autocad", "sketchup", "blender", "openbim", "cype", "edificius", "gela", "monday", "dalux", "bimcollab")
 _PUESTAS: list[dict] = []
 _NUMERO = [0]
+_ULTIMAS: dict = {}                              # las del ultimo turno que trajo alguna: «subela a Monday»
+DURAN = 30 * 60
 _CERROJO = threading.Lock()
 
 
@@ -56,7 +59,15 @@ def toma() -> list[dict]:
     """Las que van con este turno. Dejan de estar puestas."""
     with _CERROJO:
         van, _PUESTAS[:] = list(_PUESTAS), []
+        if van:
+            _ULTIMAS.update(cuando=time.monotonic(), van=van)
         return van
+
+
+def ultimas() -> list[dict]:
+    """Las ultimas que mando, mientras siga siendo de lo que se habla."""
+    with _CERROJO:
+        return list(_ULTIMAS["van"]) if _ULTIMAS and time.monotonic() - _ULTIMAS["cuando"] < DURAN else []
 
 
 def devuelve(van: list[dict]) -> None:
