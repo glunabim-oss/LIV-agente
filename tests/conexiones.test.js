@@ -34,9 +34,12 @@ const PANEL=(cambia={},mas={})=>({programas:[
   P('revit','Revit','falta',{falta:'conector',scripts:false}),
   P('blender','Blender','falta',{falta:'instalar',scripts:false}),
   P('gela','GELA','falta',{falta:'carpeta',carpeta:''}),
+  P('dalux','Dalux','falta',{falta:'token'}),
+  P('bimcollab','BIMcollab','falta',{falta:'cliente'}),
+  P('openbim','OpenBIM','falta',{falta:'instalar',pagina:''}),
   {id:'word',n:11,nombre:'Word',bloque:'',para:'informes',clase:'liv',estado:'liv',dice:'Escribe .docx.'},
   {id:'cype',n:17,nombre:'CYPE',bloque:'',para:'cálculo',clase:'luego',estado:'luego',dice:'Sin conector.'},
-].map(p=>({...p,...(cambia[p.id]||{})})),puestas:0,se_conectan:7,otros:[],vista:null,actos:[],...mas});
+].map(p=>({...p,...(cambia[p.id]||{})})),puestas:0,se_conectan:10,otros:[],vista:null,actos:[],...mas});
 
 async function abre(panel=PANEL(),{contesta,...otras}={}){
   const ids=Object.fromEntries([...html.matchAll(/\bid="([^"]+)"/g)].map(([,id])=>[id,new El()]));
@@ -70,7 +73,7 @@ const envia=(v,forma)=>v.ids[forma].onsubmit({preventDefault(){}});
 test('Los programas salen agrupados: lo conectado, lo que se puede conectar, lo que ya hace LIV y lo que vendrá',async()=>{
   const v=await abre(PANEL({monday:{estado:'puesta',falta:''}}));
   assert.deepEqual(v.ids.xLista.children.filter(e=>e.tag==='h5').map(e=>e.textContent),['Conectados','Para conectar','Ya lo hace LIV','Más adelante']);
-  assert.equal(v.ids.xCuenta.textContent,'1 de 7');
+  assert.equal(v.ids.xCuenta.textContent,'1 de 10');
   assert.equal(v.ids.xNombre.textContent,'Gmail','se abre por el primero que queda por conectar');
   v.elige('CYPE');
   assert.equal(v.ids.xComo.textContent,'Sin conector.');
@@ -85,7 +88,10 @@ test('Cada uno enseña los pasos de lo que le falta, y solo los botones que sirv
     'Google Calendar y Meet':[/se abre Google en tu navegador/,['Conectar','Cambiar el cliente de Google']],
     Revit:[/RevitMCP-Setup/,['Descargar el conector','Ya lo he instalado']],
     Blender:[/MCP for Blender/,['Instalar conector']],
-    GELA:[/gela-mc/,['Elegir carpeta…']]};
+    GELA:[/gela-mc/,['Elegir carpeta…']],
+    Dalux:[/identidad de API/,['Cómo se pide a Dalux']],
+    'BIMcollab':[/http:\/\/localhost:5000\/Callback/,['Cómo se pide a BIMcollab']],
+    OpenBIM:[/No hace falta cuenta/,['Instalar']]};
   for(const [nombre,[pasos,botones]] of Object.entries(de)){
     v.elige(nombre);
     assert.match(v.ids.xPasos.textContent,pasos,nombre);
@@ -127,6 +133,56 @@ test('Una llave a medio escribir no pasa a otro programa, y sin escribir nada no
   await envia(v,'xCliente');
   assert.deepEqual(v.mandado,[{programa:'gmail',hace:'cliente',cliente:'solo uno',secreto:'secreto'}]);
   assert.equal(v.ids.xSecretoQue.value,'');
+});
+
+test('Dalux pide su dirección y su llave; BIMcollab, el espacio y su cliente; y ninguno pasa sin las dos cosas',async()=>{
+  const v=await abre(PANEL(),{contesta:async()=>({nota:'',panel:PANEL({dalux:{estado:'yendo',falta:''},bimcollab:{falta:'permiso'}})})});
+  v.elige('Monday');
+  assert.deepEqual([v.ids.xToken.hidden,v.ids.xTokenDonde.hidden],[false,true],'Monday no tiene dirección');
+  v.elige('Dalux');
+  assert.deepEqual([v.ids.xToken.hidden,v.ids.xTokenDonde.hidden,v.ids.xCliente.hidden],[false,false,true]);
+  v.ids.xTokenQue.value='llave';
+  await envia(v,'xToken');
+  assert.deepEqual(v.mandado,[],'sin la dirección no se manda');
+  v.ids.xTokenDonde.value=' https://nodo7.dalux.com/service/api ';
+  await envia(v,'xToken');
+  assert.deepEqual(v.mandado.pop(),{programa:'dalux',hace:'llave',token:'llave',base:'https://nodo7.dalux.com/service/api'});
+  assert.deepEqual([v.ids.xTokenQue.value,v.ids.xTokenDonde.value,v.ids.xToken.hidden],['','',true]);
+
+  v.pon(PANEL());await v.C.trae();
+  v.elige('Gmail');
+  assert.deepEqual([v.ids.xCliente.hidden,v.ids.xClienteDonde.hidden],[false,true],'Gmail no tiene espacio');
+  v.elige('BIMcollab');
+  assert.deepEqual([v.ids.xCliente.hidden,v.ids.xClienteDonde.hidden,v.ids.xToken.hidden],[false,false,true]);
+  v.ids.xClienteQue.value='liv';v.ids.xSecretoQue.value='secreto';
+  await envia(v,'xCliente');
+  assert.deepEqual(v.mandado,[],'sin el espacio no se manda');
+  v.ids.xClienteDonde.value='estudio';
+  await envia(v,'xCliente');
+  assert.deepEqual(v.mandado.pop(),{programa:'bimcollab',hace:'cliente',cliente:'liv',secreto:'secreto',espacio:'estudio'});
+  assert.deepEqual(['xClienteDonde','xClienteQue','xSecretoQue'].map(c=>v.ids[c].value),['','','']);
+  assert.ok(!JSON.stringify(plano(v.C._.v)).includes('secreto'));
+});
+
+test('Con el cliente de BIMcollab puesto falta entrar, y los datos se pueden cambiar',async()=>{
+  const v=await abre(PANEL({bimcollab:{falta:'permiso'}}));
+  v.elige('BIMcollab');
+  assert.match(v.ids.xPasos.textContent,/se abre BIMcollab en tu navegador/);
+  assert.deepEqual(v.botones(),['Conectar','Cambiar los datos']);
+  v.boton('Cambiar los datos').onclick();
+  assert.deepEqual([v.ids.xCliente.hidden,v.ids.xClienteDonde.hidden,v.botones()],[false,false,['Dejarlo como estaba']]);
+  v.elige('Gmail');v.elige('BIMcollab');
+  assert.equal(v.ids.xCliente.hidden,true,'al volver está como estaba');
+  v.boton('Conectar').onclick();
+  assert.deepEqual(v.mandado,[{programa:'bimcollab',hace:'conecta'}]);
+});
+
+test('OpenBIM se instala con un botón, sin cuenta, y no ofrece ninguna web',async()=>{
+  const v=await abre();
+  v.elige('OpenBIM');
+  assert.deepEqual([v.ids.xToken.hidden,v.ids.xCliente.hidden,v.ids.xScripts.hidden],[true,true,true]);
+  v.boton('Instalar').onclick();
+  assert.deepEqual(v.mandado,[{programa:'openbim',hace:'instala'}]);
 });
 
 test('Mientras se conecta se mira cómo va; al acabar se deja de mirar',async()=>{
@@ -241,5 +297,5 @@ test('Sin respuesta del PC se queda lo que había',async()=>{
   const v=await abre();
   v.pon(Error('sin red'));
   await v.C.trae();
-  assert.equal(v.filas().length,8);
+  assert.equal(v.filas().length,11);
 });

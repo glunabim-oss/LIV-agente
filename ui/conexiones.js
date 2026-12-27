@@ -77,6 +77,27 @@ const GUIA = {
     pagina:'Descargar SketchUp', mira:'El modelo abierto: medidas, sólidos, escalas y ejes, con una imagen de cómo queda.',
     pide:'Poner equipos (radiadores, recuperadores, gabinetes…), copiarlos, moverlos, borrarlos y guardar una copia.',
     nunca:'Código libre dentro de SketchUp, ni guardar encima de tu archivo.'},
+  dalux:{pasos:{token:[
+      'Dalux tiene que activar la API en la cuenta de tu empresa: se le pide a vuestro contacto de Dalux.',
+      'Quien administra Dalux en tu empresa crea una identidad de API, le da acceso solo a las obras que quieras y saca su llave.',
+      'En ese mismo sitio está la dirección de la API de tu empresa. Pega aquí las dos cosas: se guardan en este PC.']},
+    pagina:'Cómo se pide a Dalux', mira:'Obras, incidencias con su historia y sus fotos, formularios, planos y modelos.',
+    pide:'Bajar un archivo a Documentos\\LIV\\Dalux.', nunca:'Crear, contestar o cerrar incidencias: Dalux no deja hacerlo desde fuera.'},
+  bimcollab:{pasos:{cliente:[
+      'Para empezar hoy no hace falta conectar nada: exporta las incidencias a un archivo BCF desde Zoom, o desde la web de BIMcollab si tu plan lo trae, y dime que lo lea. Eso va con OpenBIM.',
+      'Para leerlas directamente, BIMcollab tiene que darte un cliente. Se pide a devsupport@bimcollab.com: uso privado, tu espacio y esta dirección de vuelta, tal cual: http://localhost:5000/Callback',
+      'Te contestan con un ID y un secreto. Pégalos aquí junto al nombre de tu espacio.'],
+      permiso:['Pulsa «Conectar»: se abre BIMcollab en tu navegador.', 'Entra con tu cuenta y acepta. Una vez al mes te lo volverá a pedir.']},
+    pagina:'Cómo se pide a BIMcollab', mira:'Proyectos, incidencias, comentarios y capturas, con los objetos del modelo que señalan.',
+    pide:'Guardar incidencias en un archivo BCF, en Documentos\\LIV\\BIMcollab.',
+    nunca:'Cambiar o cerrar una incidencia allí: preparo la respuesta en un BCF y lo importas tú.'},
+  openbim:{instala:'Instalar', pasos:{instalar:[
+      'Pulsa «Instalar»: bajo el motor que lee los modelos IFC (unos 80 MB). No hace falta cuenta ni tener abierto ningún programa.',
+      'Exporta a IFC desde Revit, CYPE o Edificius, en una carpeta de tu usuario.',
+      'Y pídemelo: «busca los choques entre los ductos y la estructura del Hospital», «qué ha cambiado entre estas dos entregas».'],
+      '':['Pulsa «Conectar».']},
+    mira:'Modelos IFC: qué llevan, cubicaciones, cambios entre entregas y choques medidos, con imagen. Reglas IDS. Incidencias BCF, y cuáles siguen chocando.',
+    pide:'Guardar un BCF, su respuesta, unas reglas o la lista en Excel, en Documentos\\LIV\\OpenBIM.', nunca:'Cambiar un modelo.'},
   gela:{pasos:{
       carpeta:['Elige la carpeta donde tienes GELA: la que lleva dentro «gela-mc».'],
       nodo:['Descarga Node.js (20 o más nuevo) con el botón de abajo e instálalo.', 'Cierra LIV y vuelve a abrirla.'],
@@ -85,6 +106,8 @@ const GUIA = {
     pagina:'Descargar Node.js', mira:'Abrir tus proyectos y calcular tramos, codos, tes, secciones y proyectos enteros, con tu motor.',
     pide:'Guardar la memoria o las tablas en Documentos\\LIV\\GELA.', nunca:'Suponer un dato que falta: te lo pide.'},
 };
+
+const CAMPOS = ['xTokenDonde', 'xTokenQue', 'xClienteDonde', 'xClienteQue', 'xSecretoQue'];
 
 const v = {vista:null, elegida:'', dice:'', pedido:0, ronda:0, borra:false, reloj:0, mandando:false,
            eligiendo:false, carpetas:null, carpetasDice:'', carpetasPedido:0, foto:0, url:''};
@@ -135,7 +158,7 @@ function elige(id){
   if(v.elegida === id) return;
   v.elegida = id; v.dice = ''; v.borra = false;
   cierra_carpetas();
-  $('xTokenQue').value = $('xClienteQue').value = $('xSecretoQue').value = '';      // una llave a medias no pasa a otro
+  for(const c of CAMPOS) $(c).value = '';        // una llave a medias no pasa a otro
   $('xCliente').dataset.abierto = '';
   pinta();
 }
@@ -191,11 +214,13 @@ function pinta_ficha(){
   const pasos = p.complemento === false && p.estado !== 'yendo' && p.falta !== 'instalar' ? g.sin_complemento : (sigue && g.pasos && g.pasos[p.falta || '']) || [];
   $('xPasos').replaceChildren(...pasos.map(t => crea('li', '', t)));
   $('xPasos').hidden = !pasos.length;
-  const otra = $('xCliente').dataset.abierto === 'si', google = p.id === 'gmail' || p.id === 'calendar';
-  $('xToken').hidden = !(p.id === 'monday' && sigue && (p.falta === 'token' || p.estado === 'fallo'));
-  $('xCliente').hidden = !(google && sigue && (p.falta === 'cliente' || otra));
+  const otra = $('xCliente').dataset.abierto === 'si', cliente = p.id === 'gmail' || p.id === 'calendar' || p.id === 'bimcollab';
+  $('xToken').hidden = !((p.id === 'monday' || p.id === 'dalux') && sigue && (p.falta === 'token' || p.estado === 'fallo'));
+  $('xTokenDonde').hidden = p.id !== 'dalux';
+  $('xCliente').hidden = !(cliente && sigue && (p.falta === 'cliente' || otra));
+  $('xClienteDonde').hidden = p.id !== 'bimcollab';
   for(const id of ['xTokenVa', 'xClienteVa']) $(id).disabled = v.mandando;
-  $('xHacer').replaceChildren(...botones(p, g, google, otra));
+  $('xHacer').replaceChildren(...botones(p, g, cliente, otra));
   $('xScripts').hidden = p.scripts === null || p.scripts === undefined;
   $('xScriptsSi').checked = p.scripts === true;
   $('xScriptsQue').textContent = g.scripts || '';
@@ -211,7 +236,7 @@ function enlace(p, texto){
   a.href = p.pagina; a.target = '_blank'; a.rel = 'noopener noreferrer';
   return a;
 }
-function botones(p, g, google, otra){
+function botones(p, g, cliente, otra){
   const salen = [], pon = (clase, texto, hacer) => {
     const b = boton(clase, texto);
     b.disabled = v.mandando;
@@ -227,14 +252,16 @@ function botones(p, g, google, otra){
     pon(v.borra ? 'cx-seguro' : '', v.borra ? 'Pulsa otra vez' : 'Desconectar', () => dos_clics(() => manda({hace:'desconecta'})));
     return salen;
   }
-  if(p.falta === 'instalar') pon('lleno', 'Instalar conector', () => manda({hace:'instala'}));
+  if(p.falta === 'instalar') pon('lleno', g.instala || 'Instalar conector', () => manda({hace:'instala'}));
   else if(p.falta === 'carpeta'){ if(!v.eligiendo) pon('lleno', 'Elegir carpeta…', abre_carpetas); }
   else if(!p.falta || p.falta === 'permiso'){ if(!otra && $('xToken').hidden) pon('lleno', 'Conectar', () => manda({hace:'conecta'})); }
   if(fuera && ['token', 'cliente', 'conector', 'nodo'].includes(p.falta)) salen.push(enlace(p, g.pagina));
   if(p.falta === 'conector') pon('', 'Ya lo he instalado', trae);
   if(p.falta === 'puente' || p.falta === 'nodo') pon('', 'Ya está', trae);
   if(p.id === 'gela' && (p.falta === 'puente' || p.falta === 'nodo' || !p.falta) && !v.eligiendo) pon('', 'Cambiar carpeta…', abre_carpetas);
-  if(google && p.falta !== 'cliente') pon('', otra ? 'Dejarlo como estaba' : 'Cambiar el cliente de Google', () => {
+  // Una llave que el servicio rechaza tambien se tiene que poder borrar.
+  if(p.guardada && !otra) pon(v.borra ? 'cx-seguro' : '', v.borra ? 'Pulsa otra vez' : 'Desconectar', () => dos_clics(() => manda({hace:'desconecta'})));
+  if(cliente && p.falta !== 'cliente') pon('', otra ? 'Dejarlo como estaba' : p.id === 'bimcollab' ? 'Cambiar los datos' : 'Cambiar el cliente de Google', () => {
     $('xCliente').dataset.abierto = otra ? '' : 'si';
     pinta_ficha();
   });
@@ -339,14 +366,17 @@ function arranca(m){
   manos = m;
   $('xToken').onsubmit = async e => {
     e.preventDefault();
-    const token = $('xTokenQue').value.trim();
-    if(token && await manda({hace:'llave', token})) $('xTokenQue').value = '';
+    const token = $('xTokenQue').value.trim(), base = $('xTokenDonde').value.trim(), con = !$('xTokenDonde').hidden;
+    if(!token || (con && !base)) return;
+    if(await manda({hace:'llave', token, ...(con ? {base} : {})})) $('xTokenQue').value = $('xTokenDonde').value = '';
   };
   $('xCliente').onsubmit = async e => {
     e.preventDefault();
     const cliente = $('xClienteQue').value.trim(), secreto = $('xSecretoQue').value.trim();
-    if(cliente && secreto && await manda({hace:'cliente', cliente, secreto})){
-      $('xClienteQue').value = $('xSecretoQue').value = '';
+    const espacio = $('xClienteDonde').value.trim(), con = !$('xClienteDonde').hidden;
+    if(!cliente || !secreto || (con && !espacio)) return;
+    if(await manda({hace:'cliente', cliente, secreto, ...(con ? {espacio} : {})})){
+      $('xClienteDonde').value = $('xClienteQue').value = $('xSecretoQue').value = '';
       $('xCliente').dataset.abierto = '';
       pinta_ficha();
     }

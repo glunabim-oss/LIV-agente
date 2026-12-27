@@ -12,8 +12,6 @@ y escribir borradores; Calendar, ver y apuntar citas.
 """
 from __future__ import annotations
 
-import base64
-import hashlib
 import json
 import re
 import secrets
@@ -23,9 +21,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import webbrowser
-from http.server import BaseHTTPRequestHandler, HTTPServer
 
-from . import llaves
+from . import llaves, vuelta
 from .errores import Fallo
 
 ENTRA = "https://accounts.google.com/o/oauth2/v2/auth"
@@ -38,7 +35,6 @@ PERMISOS = {
     "calendar": (_BASE + "calendar.calendarlist.readonly", _BASE + "calendar.events.freebusy",
                  _BASE + "calendar.events"),
 }
-ESPERA = 5 * 60                       # lo que se espera a que la persona acepte
 PLAZO = 25
 IDENT = re.compile(r"[0-9]{4,20}-[a-z0-9]{8,64}\.apps\.googleusercontent\.com")
 SECRETO = re.compile(r"[A-Za-z0-9_-]{10,200}")
@@ -46,10 +42,6 @@ SECRETO = re.compile(r"[A-Za-z0-9_-]{10,200}")
 _ACCESO: dict[str, tuple[str, float]] = {}     # la llave de una hora de cada uno: solo en memoria
 _CURSO: dict[str, dict] = {}                   # como va cada permiso que se esta pidiendo
 _CERROJO = threading.RLock()
-
-PAGINA = ("<!doctype html><html lang=es><meta charset=utf-8><title>LIV</title>"
-          "<body style='font:18px system-ui;margin:15vh auto;max-width:32em;text-align:center;color:#12304f'>"
-          "<h1 style='font-weight:600'>%s</h1><p>%s</p>")
 
 
 def _pide(url: str, campos: dict) -> dict:
@@ -116,62 +108,16 @@ def como_va(cual: str) -> dict:
 def empieza(cual: str, al_acabar=None, abre=None) -> str:
     """Abre Google en el navegador y se queda esperando la vuelta. Devuelve la direccion abierta."""
     datos = _cliente()
-    estado, prueba = secrets.token_urlsafe(24), secrets.token_urlsafe(64)
-    reto = base64.urlsafe_b64encode(hashlib.sha256(prueba.encode("ascii")).digest()).decode("ascii").rstrip("=")
+    estado, (prueba, reto) = secrets.token_urlsafe(24), vuelta.reto()
     curso = {"estado": "esperando", "dice": "", "llave": estado}
-
-    class Vuelta(BaseHTTPRequestHandler):
-        timeout = 20
-
-        def log_message(self, *_a):               # la direccion trae el codigo: no se escribe en ningun sitio
-            pass
-
-        def do_GET(self):
-            partes = urllib.parse.urlsplit(self.path)
-            pide = {k: v[0] for k, v in urllib.parse.parse_qs(partes.query).items()}
-            # Solo vale la vuelta de la peticion que ha abierto LIV: cualquier otra se ignora.
-            if partes.path != "/" or not secrets.compare_digest(str(pide.get("state") or ""), estado):
-                self.send_error(404)
-                return
-            try:
-                if pide.get("error") or not pide.get("code"):
-                    raise Fallo("No le has dado permiso a LIV en Google.", "GOOGLE_NO", 403)
-                _canjea(cual, datos, pide["code"], prueba, vuelve)
-                curso.update(estado="hecho", dice="")
-                titulo, cuerpo = "Listo", "LIV ya tiene permiso. Puedes cerrar esta pestaña y volver a LIV."
-            except Fallo as fallo:
-                curso.update(estado="fallo", dice=str(fallo))
-                titulo, cuerpo = "No ha podido ser", "Vuelve a LIV: ahí dice qué ha pasado."
-            dentro = (PAGINA % (titulo, cuerpo)).encode("utf-8")
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(dentro)))
-            self.send_header("Cache-Control", "no-store")
-            self.end_headers()
-            self.wfile.write(dentro)
-
-    servidor = HTTPServer(("127.0.0.1", 0), Vuelta)
-    servidor.timeout = 1
-    vuelve = f"http://127.0.0.1:{servidor.server_address[1]}/"
     with _CERROJO:
         _CURSO[cual] = curso                      # uno nuevo deja sin valor al anterior
-
-    def espera():
-        limite = time.monotonic() + ESPERA
-        try:
-            while curso["estado"] == "esperando" and _CURSO.get(cual) is curso and time.monotonic() < limite:
-                servidor.handle_request()
-        finally:
-            servidor.server_close()
-        if curso["estado"] == "esperando":
-            curso.update(estado="fallo", dice="No ha llegado la respuesta de Google. Pulsa «Conectar» otra vez.")
-        if curso["estado"] == "hecho" and al_acabar is not None:
-            al_acabar()
+    vuelve = vuelta.escucha("Google", estado, lambda codigo, sitio: _canjea(cual, datos, codigo, prueba, sitio), curso,
+                            lambda: _CURSO.get(cual) is curso, al_acabar)
     url = ENTRA + "?" + urllib.parse.urlencode({
         "client_id": datos["client_id"], "redirect_uri": vuelve, "response_type": "code",
         "scope": " ".join(PERMISOS[cual]), "state": estado, "code_challenge": reto,
         "code_challenge_method": "S256", "access_type": "offline", "prompt": "consent"})
-    threading.Thread(target=espera, daemon=True, name="liv-google").start()
     (abre or webbrowser.open)(url)
     return url
 

@@ -12,8 +12,8 @@ import zlib
 from pathlib import Path
 from unittest import mock
 
-from nucleo import (contactos, correo, encargos, enlaces, fluida, google, lugar, paginas, programas, proyectos, reuniones,
-                    rutinas, tiempo)
+from nucleo import (bimcollab, bimcollab_mcp, contactos, correo, dalux_mcp, encargos, enlaces, fluida, google, lugar, paginas,
+                    programas, proyectos, reuniones, rutinas, tiempo)
 
 
 def _http():
@@ -26,6 +26,21 @@ def _http():
         except ImportError:
             continue
     raise ImportError("el paquete de Claude no trae su biblioteca de red")
+
+
+def llama_a(servidor, herramienta: str, **datos):
+    """Una herramienta de un servidor MCP propio, como la usa LIV: los campos por su nombre, y ninguno que no tenga.
+    Devuelve lo que contesta ya leido, o (imagen, clase)."""
+    import asyncio
+    import base64
+    import json
+
+    async def hace():
+        suya = next(t for t in await servidor.list_tools() if t.name == herramienta)
+        programas._encaja(programas.POR_ID["monday"], suya, datos)
+        return await servidor.call_tool(herramienta, datos)
+    uno, = asyncio.run(hace()).content
+    return json.loads(uno.text) if uno.type == "text" else (base64.b64decode(uno.data), uno.mime_type)
 
 
 def casa_de_prueba(caso):
@@ -45,6 +60,7 @@ def casa_de_prueba(caso):
                           ("PERSONALIDAD", raiz / "personalidad.txt"), ("HABILIDADES", raiz / "habilidades"),
                           ("MCP", raiz / "mcp.json"), ("CONEXIONES", raiz / "conexiones.json"),
                           ("ACTOS", raiz / "conexiones.jsonl"), ("PROGRAMAS", raiz / "programas"),
+                          ("BIMCOLLAB", raiz / "bimcollab.json"),
                           ("CAPTURAS", raiz / "capturas"), ("VENTANA", raiz / "ventana"),
                           ("TABLERO", raiz / "tablero.json"), ("REVISIONES", raiz / "revisiones.json"),
                           ("PAQUETES", raiz / "paquetes")):
@@ -77,12 +93,14 @@ def casa_de_prueba(caso):
         parche.start()
         caso.addCleanup(parche.stop)
     caso.addCleanup(reuniones.cierra)
-    # Las conexiones: ni una abierta ni una llave de otra prueba, y ninguna llega a Google ni abre el navegador.
-    abiertos = enlaces.Enlaces()
+    # Las conexiones: ni una abierta ni una llave de otra prueba, y ninguna llega a sus servidores ni abre el navegador.
+    abiertos, no_llama = enlaces.Enlaces(), mock.Mock(side_effect=AssertionError("una prueba ha intentado salir a Dalux o a BIMcollab"))
     for donde, nombre, valor in (
             (enlaces, "ACTIVOS", abiertos), (programas, "_HACE", {}), (programas, "_FALLO", {}), (programas, "_VISTA", {}),
             (programas, "_PREPARADO", []), (google, "_ACCESO", {}), (google, "_CURSO", {}),
             (google, "_pide", mock.Mock(side_effect=AssertionError("una prueba ha intentado llamar a Google"))),
+            (bimcollab, "_ACCESO", ["", 0.0]), (bimcollab, "_CURSO", [{}]), (bimcollab_mcp, "_GUARDADO", {}),
+            (dalux_mcp, "_GUARDADO", {}), (dalux_mcp, "_PROBADA", [""]), (bimcollab, "_abre", no_llama), (dalux_mcp, "_abre", no_llama),
             (google.webbrowser, "open", mock.Mock(side_effect=AssertionError("una prueba ha abierto el navegador")))):
         parche = mock.patch.object(donde, nombre, valor)
         parche.start()

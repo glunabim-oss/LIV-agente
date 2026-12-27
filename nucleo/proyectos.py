@@ -398,6 +398,7 @@ def _resuelve(dicho) -> Path:
     texto = str(dicho or "").strip().strip('"')
     if not texto:
         raise Fallo("Hace falta la ruta de la carpeta.", "PROYECTO_CARPETA", 400)
+    archivos.sin_red(texto)
     ruta = Path(os.path.expandvars(texto)).expanduser()
     candidatas = [ruta] if ruta.is_absolute() else []
     if not ruta.is_absolute():

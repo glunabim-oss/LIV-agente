@@ -1,6 +1,6 @@
 """Las conexiones: los programas con los que trabaja la persona, y lo que LIV puede hacer en cada uno.
 
-Aqui esta el registro de su flujo de trabajo (dieciocho programas, en su orden), y la
+Aqui esta el registro de su flujo de trabajo (sus dieciocho programas, en su orden, y OpenBIM), y la
 puerta por la que pasa todo lo que LIV hace en ellos. La puerta tiene seis reglas:
 
 1. Las llaves van cifradas (llaves.py) y no salen en ningun texto, error ni registro.
@@ -32,7 +32,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import enlaces, google, llaves, lugar, paquetes, pc, proyectos
+from . import bimcollab, dalux_mcp, enlaces, google, llaves, lugar, paquetes, pc, proyectos
 from .errores import Fallo
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -40,6 +40,10 @@ CABE = 16_000              # letras de un resultado que se le pasan a Claude
 ENSENA = 11_000            # letras de lo que se ensena al pedir permiso: si no cabe entero, no se pide
 ACTOS = 1500               # lineas del registro que se conservan
 BLENDER = "mcp-for-blender==2.7.0"
+# Los paquetes de OpenBIM, con su version exacta: los que se han probado. Sin mirar lo que piden ellos, porque
+# ifctester arrastra un servidor web que aqui no se usa. IfcOpenShell e IfcTester son LGPL.
+OPENBIM = ("ifcopenshell==0.9.0.post1", "ifctester==0.9.0", "numpy==2.5.5", "shapely==2.2.0", "isodate==0.7.2",
+           "python-dateutil==4.0.0", "lark==1.3.1", "typing_extensions==4.16.0", "xmlschema==4.3.2", "elementpath==5.1.4")
 NODO = 20                  # la version de Node.js que necesita GELA, como poco
 
 def _mcp():
@@ -136,6 +140,25 @@ def _ojo_autocad(h, d) -> list[str]:
         sale.append("limpia del dibujo lo que no se usa.")
     if h == "dwg_erase_entities":
         sale.append("borra objetos del dibujo.")
+    return sale
+
+
+def _ojo_openbim(h, d) -> list[str]:
+    """Que incidencia es cada numero: «la 3 a Closed» no dice nada a quien tiene que aprobarlo."""
+    if h != "responder_bcf":
+        return []
+    from . import bcf, openbim_mcp
+    try:
+        fichas = openbim_mcp._bcf(d.get("archivo"))[1]["incidencias"]
+    except Fallo:
+        return []                                 # ya lo dira al hacerlo
+    sale = []
+    for cambio in [c for c in d.get("cambios") or [] if isinstance(c, dict)][:12]:
+        try:
+            f = bcf._la_de(fichas, cambio.get("incidencia"))
+            sale.append(f"la {f['n']} es «{_corto(f['titulo'], 90)}», ahora en «{_corto(f['estado'], 40) or 'sin estado'}».")
+        except Fallo:
+            sale.append(f"no veo la «{_corto(str(cambio.get('incidencia')), 40)}» en ese BCF.")
     return sale
 
 
@@ -272,14 +295,37 @@ PROGRAMAS: tuple[Programa, ...] = (
         consejo="Los números de ingeniería salen de GELA, nunca de ti: no calcules caudales, velocidades ni pérdidas de "
                 "carga por tu cuenta, ni redondees de más. Si falta un dato, pídeselo a la persona; no lo supongas. Di "
                 "siempre las unidades, los avisos y las hipótesis que devuelva, y si el estado es preliminar, dilo."),
-    Programa("dalux", 15, "Dalux", _ING, 3, "incidencias y archivos de obra", "luego",
-             nota="No tiene conector: hay que construirlo sobre su API, y hace falta una llave de tu empresa."),
-    Programa("bimcollab", 16, "BIMcollab", _ING, 3, "incidencias BCF", "luego",
-             nota="No tiene conector: hay que construirlo sobre su API, y hace falta una cuenta de desarrollador."),
+    Programa(
+        "dalux", 15, "Dalux", _ING, 3, "leer las obras, las incidencias y los archivos de Dalux", "propio",
+        pagina="https://support.dalux.com/hc/en-us/articles/9544314902556-Dalux-API",
+        revisada="API 4.16 (GELA, conector propio)",
+        lee=_j("proyectos resumen incidencias incidencia foto formularios archivos"), prueba=("proyectos", {}),
+        consejo="Dalux solo se lee: su API no deja crear, contestar ni cerrar incidencias. Si te lo piden, dilo y deja "
+                "escrito lo que haya que poner a mano. Para un informe empieza por `resumen`. Una incidencia sin estado "
+                "conocido no es una incidencia abierta: cuéntala aparte. Un IFC bajado con `bajar_archivo` se revisa con "
+                "OpenBIM."),
+    Programa(
+        "bimcollab", 16, "BIMcollab", _ING, 3, "leer las incidencias de tu espacio y llevarlas a un BCF", "propio",
+        pagina="https://helpcenter.bimcollab.com/en/articles/868265",
+        revisada="Connection API bc_2.1 (GELA, conector propio)",
+        lee=_j("proyectos opciones resumen incidencias incidencia foto"), prueba=("proyectos", {}),
+        consejo="En BIMcollab solo se lee. Para cruzar incidencias con los modelos: `bajar_bcf` y después `cruzar_bcf` en "
+                "OpenBIM. Para contestar: `responder_bcf` en OpenBIM, con los estados que dé `opciones`, y la persona importa "
+                "el archivo en BIMcollab. No des nada por cerrado: propón, y que lo revise ella. Los choques de Zoom no se "
+                "pueden lanzar desde fuera: se buscan con OpenBIM sobre los IFC."),
     Programa("cype", 17, "CYPE", _ING, 4, "cálculo de instalaciones", "luego",
-             nota="Sin conector ni API pública conocida. El camino es intercambiar IFC y tablas."),
+             nota="Todavía no hay conector. Mientras, exporta el IFC desde CYPE y LIV lo revisa con OpenBIM."),
     Programa("edificius", 18, "Edificius", _ING, 4, "arquitectura BIM", "luego",
-             nota="Sin conector ni API pública conocida. El camino es intercambiar IFC."),
+             nota="Todavía no hay conector. Mientras, exporta el IFC desde Edificius y LIV lo revisa con OpenBIM."),
+    Programa(
+        "openbim", 19, "OpenBIM", _ING, 3, "revisar modelos IFC, buscar choques y leer o preparar incidencias BCF", "propio",
+        pagina="https://ifcopenshell.org/", revisada="IfcOpenShell 0.9.0 e IfcTester 0.9.0 (LGPL), con conector de GELA",
+        lee=_j("estado ver_modelo buscar_elementos ver_elemento cubicar comparar_modelos buscar_choques seguir_choques "
+               "ver_choques ver revisar_reglas leer_bcf cruzar_bcf imagen_bcf"), prueba=("estado", {}), avisa=_ojo_openbim,
+        consejo="Trabaja con archivos IFC, BCF e IDS, exportados de Revit, CYPE, Edificius, Dalux, BIMcollab o Zoom: busca "
+                "antes su ruta con tus herramientas de archivos. Empieza por `ver_modelo`. En los choques acota siempre las "
+                "clases y cuenta también lo que no se ha podido mirar. Nunca cambia un modelo: propone, y el ajuste se hace "
+                "en su programa. Las medidas salen del modelo: si falta un dato, dilo y no lo estimes."),
 )
 POR_ID = {p.id: p for p in PROGRAMAS}
 CONECTA = tuple(p for p in PROGRAMAS if p.clase in ("remoto", "local", "propio"))
@@ -397,6 +443,23 @@ def _quita_sketchup() -> None:
             pass                                  # hay algo que no es de LIV: se queda
 
 
+def _openbim() -> Path:
+    return lugar.PROGRAMAS / "openbim"
+
+
+def _openbim_listo() -> bool:
+    """Si esta puesto, y es el de esta version de LIV."""
+    return lugar.lee(_openbim() / "liv.json", None) == {"paquetes": list(OPENBIM)}
+
+
+def _instala_openbim() -> None:
+    enlaces.ACTIVOS.cierra("openbim")
+    paquetes.asegura("mcp")
+    paquetes.cambia(_openbim(), ["--no-deps", *OPENBIM], "ifcopenshell")
+    lugar.guarda(_openbim() / "liv.json", {"paquetes": list(OPENBIM)})
+    _prueba(POR_ID["openbim"])
+
+
 def nodo() -> str:
     """El Node.js de este PC, o vacio."""
     hay = shutil.which("node")
@@ -455,6 +518,12 @@ def falta(p: Programa) -> str:
         return "" if llaves.hay(p.id, "token") else "token"
     if p.id in google.PERMISOS:
         return "cliente" if not google.hay_cliente() else "" if google.dado(p.id) else "permiso"
+    if p.id == "bimcollab":
+        return "cliente" if not bimcollab.hay_cliente() else "" if bimcollab.dado() else "permiso"
+    if p.id == "dalux":
+        return "" if llaves.hay(p.id, "token") and dalux_mcp.es_dalux(llaves.lee(p.id).get("base")) else "token"
+    if p.id == "openbim":
+        return "" if _openbim_listo() else "instalar"
     if p.id in ("revit", "autocad"):
         return "" if _exe(p.id).is_file() else "conector"
     if p.id == "blender":
@@ -474,6 +543,16 @@ def falta(p: Programa) -> str:
 
 def _con_scripts(p: Programa) -> bool:
     return bool(p.codigo) and llaves.lee(p.id).get("scripts") is True
+
+
+def _propio(modulo: str, *mas: Path) -> dict:
+    """Un conector de LIV, en su proceso: con sus carpetas de paquetes y nada mas del PC."""
+    sitios = [*mas, paquetes.carpeta()]           # la ultima manda: el cliente de MCP usa los suyos
+    datos = os.environ.get("LOCALAPPDATA")
+    return {"command": sys.executable,
+            "args": ["-E", "-s", "-B", "-c", "; ".join([paquetes.PONER] * len(sitios)) + "; sys.path.insert(0, sys.argv.pop(1)); "
+                     f"from nucleo.{modulo} import main; main()", *map(str, sitios), str(RAIZ)],
+            "env": {"LOCALAPPDATA": datos} if datos else {}, "corta": True}
 
 
 def _receta(p: Programa) -> dict:
@@ -502,6 +581,10 @@ def _receta(p: Programa) -> dict:
                 "args": ["-E", "-s", "-B", "-c", paquetes.PONER + "; sys.path.insert(0, sys.argv.pop(1)); "
                          "from nucleo.sketchup_mcp import main; main()", str(paquetes.carpeta()), str(RAIZ)],
                 "env": {"LIV_SKETCHUP_BUZON": str(_buzon_su())}}
+    if p.id in ("dalux", "bimcollab"):
+        return _propio(p.id + "_mcp")
+    if p.id == "openbim":
+        return _propio("openbim_mcp", _openbim())
     carpeta, _que = _gela()
     return {"command": sys.executable,
             "args": ["-E", "-s", "-B", "-c", paquetes.PONER + "; sys.path.insert(0, sys.argv.pop(1)); "
@@ -515,12 +598,19 @@ FALTA = {"token": "falta la llave de tu cuenta", "cliente": "faltan los datos de
          "instalar": "falta instalar su conector", "carpeta": "falta decir en qué carpeta está GELA",
          "nodo": "falta Node.js en este PC", "puente": "falta el puente en la carpeta de GELA",
          "luego": "todavía no hay conexión"}
+SU_FALTA = {("dalux", "token"): "faltan la dirección y la llave de tu empresa",
+            ("bimcollab", "cliente"): "faltan los datos que te da BIMcollab", ("bimcollab", "permiso"): "falta que le des permiso en BIMcollab",
+            ("openbim", "instalar"): "falta instalarlo"}
+
+
+def _dice_falta(p: Programa, que: str) -> str:
+    return SU_FALTA.get((p.id, que)) or FALTA[que]
 
 
 def _abre(p: Programa) -> dict:
     que = falta(p)
     if que:
-        raise Fallo(f"{p.nombre} no está conectado: {FALTA[que]}. Se hace en «Conexiones».", "PROGRAMA_FALTA", 409)
+        raise Fallo(f"{p.nombre} no está conectado: {_dice_falta(p, que)}. Se hace en «Conexiones».", "PROGRAMA_FALTA", 409)
     paquetes.asegura("mcp")
     try:
         return enlaces.ACTIVOS.abre(p.id, _receta(p))
@@ -528,10 +618,22 @@ def _abre(p: Programa) -> dict:
         raise _claro(p, fallo) from None
 
 
+def _suyo(dicho: str) -> str:
+    """Lo que dice un conector de LIV cuando no puede, sin lo que le pone delante el SDK ni su codigo detras."""
+    return re.sub(r"\s*\[[A-Z][A-Z0-9_]+\]\s*$", "", re.sub(r"^Error executing tool \S+:\s*", "", str(dicho)))
+
+
 def _claro(p: Programa, fallo: Fallo) -> Fallo:
     """El mismo fallo, dicho para la persona."""
+    if p.clase == "propio" and fallo.code == "MCP_FALLO":
+        return Fallo(_suyo(fallo), fallo.code, 502)
     if fallo.code == "ENLACE_LLAVE":
         return Fallo(f"{p.nombre} no acepta la llave guardada. Ponla otra vez en «Conexiones».", fallo.code, 401)
+    if p.id == "openbim" and fallo.code == "ENLACE_CAIDO":
+        return Fallo("El motor de modelos se ha caído con ese archivo: seguramente trae una pieza mal hecha. Prueba a exportarlo "
+                     "otra vez. Con los demás modelos puedo seguir.", fallo.code, 502)
+    if p.id == "openbim" and fallo.code == "ENLACE_LENTO":
+        return Fallo(f"{fallo} Acota lo que hay que mirar: una planta, un sistema o una clase.", fallo.code, 504)
     return fallo
 
 
@@ -565,7 +667,8 @@ def _prueba(p: Programa) -> None:
             raise _claro(p, fallo) from None
         dicho, mal = str(fallo), True
         if p.clase != "local":
-            raise Fallo(f"{p.nombre} ha contestado con un error: {_corto(dicho)}", "PROGRAMA_FALLO", 502) from None
+            raise Fallo(_corto(_suyo(dicho), 300) if p.clase == "propio" else f"{p.nombre} ha contestado con un error: {_corto(dicho)}",
+                        "PROGRAMA_FALLO", 502) from None
     if p.id == "gela":                            # la version que cuenta es la del motor, no la del servidor
         enlace["version"] = str(json.loads(dicho).get("engine_version") or enlace["version"])
     if p.id == "blender":                         # y la del conector, no la de la biblioteca con que esta hecho
@@ -605,15 +708,28 @@ def _aparte(p: Programa, haciendo: str, trabajo) -> None:
     threading.Thread(target=corre, daemon=True, name="liv-conecta-" + p.id).start()
 
 
+def _cuando_acabe(p: Programa) -> None:
+    """Probarlo en cuanto llega el permiso. Si la persona ya habia aceptado antes, llega casi antes de haberlo pedido."""
+    for _ in range(100):
+        if not _HACE.get(p.id):
+            break
+        time.sleep(0.1)
+    _aparte(p, "conectando", lambda: _prueba(p))
+
+
 def conecta(p: Programa) -> None:
     if p.id in google.PERMISOS and google.hay_cliente() and not google.dado(p.id):
         with _CERROJO:
             _FALLO.pop(p.id, None)
         google.empieza(p.id, al_acabar=lambda: _aparte(p, "conectando", lambda: _prueba(p)))
         return
+    if p.id == "bimcollab" and falta(p) == "permiso":
+        enlaces.ACTIVOS.cierra(p.id)              # desde aqui el permiso lo escribe LIV; despues, solo su conector
+        _aparte(p, "conectando", lambda: bimcollab.empieza(lambda: _cuando_acabe(p)))
+        return
     que = falta(p)
     if que:
-        raise Fallo(f"Todavía no se puede: {FALTA[que]}.", "PROGRAMA_FALTA", 409)
+        raise Fallo(f"Todavía no se puede: {_dice_falta(p, que)}.", "PROGRAMA_FALTA", 409)
     _aparte(p, "conectando", lambda: _prueba(p))
 
 
@@ -631,13 +747,20 @@ def desconecta(p: Programa) -> str:
         apunta(p, "desconectar", "liv", True)
         return "" if bien else ("He borrado el permiso de este PC, pero Google no ha contestado al anularlo. Puedes "
                                 "quitarlo tú en tu cuenta de Google, en «Aplicaciones de terceros».")
-    carpeta = llaves.lee(p.id).get("carpeta")
+    anulado = bimcollab.quita() if p.id == "bimcollab" else True
+    dato = llaves.lee(p.id)
     llaves.olvida(p.id)
-    if carpeta:
-        llaves.guarda(p.id, carpeta=carpeta)      # no es un secreto: se queda para la proxima
+    queda = {k: dato[k] for k in ("carpeta", "base") if dato.get(k)}
+    if queda:
+        llaves.guarda(p.id, **queda)              # no es un secreto: se queda para la proxima
     apunta(p, "desconectar", "liv", True)
     if p.id == "monday":
         return "He borrado la llave de este PC. Si quieres anularla del todo, regenérala en tu cuenta de Monday."
+    if p.id == "dalux":
+        return "He borrado la llave de este PC. Si quieres anularla del todo, se retira en Dalux, en las identidades de API."
+    if not anulado:
+        return ("He borrado el permiso y los datos de este PC, pero no he podido anularlo en BIMcollab. Caduca solo: sin usarse, "
+                "a los 15 días.")
     if p.id == "sketchup":
         return "He quitado el complemento de LIV. Si SketchUp está abierto, se va al cerrarlo."
     return ""
@@ -721,10 +844,28 @@ def _mira(args: dict) -> tuple[Programa, str, dict, str, dict]:
         raise Fallo(f"Los scripts de {p.nombre} están apagados. Los enciende la persona en «Conexiones», si quiere.",
                     "PROGRAMA_SCRIPT", 403)
     enlace = _abre(p)
-    if not any(t.name == herramienta for t in enlace["herramientas"]):
+    suya = next((t for t in enlace["herramientas"] if t.name == herramienta), None)
+    if suya is None:
         raise Fallo(f"{p.nombre} no tiene ninguna herramienta «{herramienta}». Mira las que hay con `programas`.",
                     "PROGRAMA_HERRAMIENTA", 404)
+    _encaja(p, suya, datos)
     return p, herramienta, datos, como, enlace
+
+
+def _encaja(p: Programa, t, datos: dict) -> None:
+    """Que los campos sean los que la herramienta tiene. Un conector suele callarse los que no conoce: un filtro mal
+    escrito no filtraria, y la respuesta hablaria de otra cosa."""
+    esquema = getattr(t, "input_schema", None)
+    suyos = esquema.get("properties") if isinstance(esquema, dict) else None
+    if not isinstance(suyos, dict) or not suyos or esquema.get("additionalProperties") or esquema.get("patternProperties"):
+        return
+    tiene = ", ".join([n for n in suyos if n not in p.quita][:30])
+    sobran = [k for k in datos if k not in suyos]
+    if sobran:
+        raise Fallo(f"«{_corto(sobran[0], 40)}» no es un campo de {t.name}. Tiene: {tiene}.", "PROGRAMA_DATOS", 400)
+    falta_ = [n for n in esquema.get("required") or [] if n not in datos and n not in p.quita]
+    if falta_:
+        raise Fallo(f"A {t.name} le falta «{_corto(falta_[0], 40)}». Tiene: {tiene}.", "PROGRAMA_DATOS", 400)
 
 
 def _proyecto(args: dict) -> str:
@@ -746,7 +887,9 @@ def detalle(args: dict) -> str:
         lineas.append("Proyecto: " + proyecto)
     if herramienta not in p.codigo | p.lee and herramienta not in p.segun:
         nota = next((_corto(t.description, 200) for t in enlace["herramientas"] if t.name == herramienta), "")
-        if nota:
+        if nota and p.clase == "propio":          # los de LIV lo dicen en su primera frase; lo demas es para el modelo
+            lineas.append("Qué es: " + re.split(r"(?<=[.:])\s", nota.replace("`", ""))[0])
+        elif nota:
             lineas.append("Qué es, según el programa: " + nota)
     for ojo in (p.avisa(herramienta, datos) if p.avisa else []):
         lineas.append("OJO: " + ojo)
@@ -783,6 +926,8 @@ def usa(args: dict):
         if fallo.code == "ENLACE_LLAVE":
             _FALLO[p.id] = str(fallo)
         raise fallo from None
+    if p.id == "openbim" and herramienta in ("buscar_choques", "seguir_choques"):
+        enlaces.ACTIVOS.aguanta(p.id, 2 * 3600 if isinstance(salida, str) and '"en_marcha"' in salida[:400] else 0)
     if p.clase == "local" and llaves.lee(p.id).get("cerrado"):
         llaves.guarda(p.id, cerrado=False, contesta="")
     if p.id == "revit":
@@ -871,7 +1016,7 @@ def dice(cual=None, herramienta=None) -> str:
             else:
                 que = falta(p)
                 como = ("CONECTADO" if llaves.lee(p.id).get("puesta") is True and not que
-                        else "sin conectar: " + (FALTA[que] if que else "falta pulsar «Conectar»"))
+                        else "sin conectar: " + (_dice_falta(p, que) if que else "falta pulsar «Conectar»"))
             lineas.append(f"- {p.nombre} ({p.para}): {como}")
         return "\n".join(lineas) + "\nSe conectan en el panel «Conexiones», y solo lo puede hacer la persona."
     p = de(cual)
@@ -879,7 +1024,7 @@ def dice(cual=None, herramienta=None) -> str:
         return f"{p.nombre}: {p.nota}"
     if llaves.lee(p.id).get("puesta") is not True:
         que = falta(p)
-        return (f"{p.nombre} no está conectado: {FALTA[que] if que else 'falta que la persona pulse «Conectar»'}. "
+        return (f"{p.nombre} no está conectado: {_dice_falta(p, que) if que else 'falta que la persona pulse «Conectar»'}. "
                 "Se hace en el panel «Conexiones».")
     enlace = _abre(p)
     ofrece = [t for t in enlace["herramientas"] if _se_ofrece(p, t.name)]
@@ -954,22 +1099,34 @@ def _hace_cuanto(cuando) -> str:
     return f"{dia} a las {momento:%H:%M}"
 
 
+def _mayus(texto: str) -> str:
+    return texto[:1].upper() + texto[1:]
+
+
+def _curso(p: Programa) -> tuple[dict, str]:
+    """Como va el permiso que se este pidiendo, y a quien."""
+    if p.id == "bimcollab":
+        return bimcollab.como_va(), "BIMcollab"
+    return (google.como_va(p.id), "Google") if p.id in google.PERMISOS else ({}, "")
+
+
 def _fila(p: Programa) -> dict:
     fila = {"id": p.id, "n": p.numero, "nombre": p.nombre, "bloque": p.bloque, "para": p.para, "clase": p.clase}
     if p.clase in ("liv", "luego"):
         return {**fila, "estado": "liv" if p.clase == "liv" else "luego", "dice": p.nota}
     dato, que = llaves.lee(p.id), falta(p)
-    curso = google.como_va(p.id) if p.id in google.PERMISOS else {}
+    curso, quien = _curso(p)
     if _HACE.get(p.id):
-        estado, dicho = "yendo", {"conectando": "Conectando…", "instalando": "Instalando. Tarda un minuto…"}[_HACE[p.id]]
+        estado, dicho = "yendo", {"conectando": "Conectando…", "instalando": "Instalando. Tarda un minuto…" if p.id != "openbim" else
+                                 "Instalando: son unos 80 MB. Puede tardar unos minutos…"}[_HACE[p.id]]
     elif curso.get("estado") == "esperando" and que == "permiso":
-        estado, dicho = "yendo", "Acepta el permiso en la página de Google que se ha abierto en tu navegador."
+        estado, dicho = "yendo", f"Acepta el permiso en la página de {quien} que se ha abierto en tu navegador."
     elif _FALLO.get(p.id):
         estado, dicho = "fallo", _FALLO[p.id]
     elif curso.get("estado") == "fallo" and que == "permiso":
         estado, dicho = "fallo", curso["dice"]
     elif que:
-        estado, dicho = "falta", FALTA[que][0].upper() + FALTA[que][1:] + "."
+        estado, dicho = "falta", _mayus(_dice_falta(p, que)) + "."
     elif dato.get("puesta") is True:
         cuando = _hace_cuanto(dato.get("probada"))
         estado, dicho = "puesta", "Conectado." + (f" Probado {cuando}." if cuando else "")
@@ -984,10 +1141,13 @@ def _fila(p: Programa) -> dict:
         if fila["carpeta"] and que != "carpeta" and _a_medias(Path(fila["carpeta"])):
             fila["aviso"] = ("Parte de GELA está solo en la nube, sin bajar a este PC. En el Explorador, botón derecho en "
                              "su carpeta y «Mantener siempre en este dispositivo».")
+    if p.id in ("dalux", "bimcollab"):            # donde entra, que no es un secreto
+        fila["carpeta"] = re.sub(r"^https://", "", str(dato.get("base" if p.id == "dalux" else "espacio") or ""))
     if p.id == "blender" and dato.get("complemento") is False:
         fila["complemento"] = False
     return {**fila, "estado": estado, "dice": dicho, "falta": que, "pagina": p.pagina, "revisada": p.revisada,
             "version": str(dato.get("version") or ""), "contesta": str(dato.get("contesta") or ""),
+            "guardada": any(llaves.hay(p.id, campo) for campo in ("token", "secreto", "permiso")),
             "scripts": _con_scripts(p) if p.codigo else None}
 
 
@@ -1002,6 +1162,7 @@ def panel() -> dict:
 
 
 TOKEN = re.compile(r"[A-Za-z0-9._\-]{40,3000}")
+LLAVE_DALUX = re.compile(r"[\x21-\x7e]{8,3000}")            # no dicen que forma tiene: solo que no lleva espacios
 
 
 def desde_ventana(dato: dict) -> dict:
@@ -1019,6 +1180,21 @@ def desde_ventana(dato: dict) -> dict:
             raise Fallo("Eso no parece una llave de Monday: es un texto largo, sin espacios.", "PROGRAMA_LLAVE", 400)
         llaves.pon(p.id, "token", token)
         conecta(p)
+    elif hace == "llave" and p.id == "dalux":
+        token = str(dato.get("token") or "").strip()
+        base = dalux_mcp.direccion(dato.get("base"))
+        if not LLAVE_DALUX.fullmatch(token):
+            raise Fallo("Eso no parece una llave de Dalux: es un texto largo, sin espacios.", "PROGRAMA_LLAVE", 400)
+        enlaces.ACTIVOS.cierra(p.id)
+        llaves.guarda(p.id, base=base)
+        llaves.pon(p.id, "token", token)
+        conecta(p)
+    elif hace == "cliente" and p.id == "bimcollab":
+        enlaces.ACTIVOS.cierra(p.id)
+        bimcollab.pon_cliente(dato.get("espacio"), dato.get("cliente"), dato.get("secreto"))
+        conecta(p)
+    elif hace == "instala" and p.id == "openbim":
+        _aparte(p, "instalando", _instala_openbim)
     elif hace == "cliente" and p.id in google.PERMISOS:
         google.pon_cliente(dato.get("cliente"), dato.get("secreto"))
         conecta(p)

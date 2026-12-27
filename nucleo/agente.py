@@ -476,6 +476,9 @@ class Agente:
             salida = mano.hace(args)
         except Fallo as exc:
             emite(caja.con_tema({"t": "accion", "ve": ve, "ok": False, "dice": str(exc), "sale": mano.sale}, mano))
+            if mano.falla_ajeno(args, exc):
+                self.ajeno = True
+                return caja.DE_FUERA + str(exc), True
             return str(exc), True
         except Exception as exc:                  # noqa: BLE001 - una herramienta no tumba el turno
             dice = f"Ha fallado por dentro ({type(exc).__name__})."
@@ -498,6 +501,7 @@ class Agente:
             self.notas.append(f"[La persona dijo que NO a: {ve}. No se ha hecho.]")
             emite({"t": "accion", "ve": ve + " · no", "ok": True})
             return {"usd": 0.0, "mes": nube.gasto()["usd"], "segundos": 0.0, "dijo": ""}
+        fuera = ""
         try:
             salida, bien = mano.hace(args), True
             if mano.trae_ajeno(args):
@@ -507,11 +511,13 @@ class Agente:
             salida = str(salida)
         except Fallo as exc:
             salida, bien = str(exc), False
+            if mano.falla_ajeno(args, exc):
+                self.ajeno, fuera = True, caja.DE_FUERA
         except Exception as exc:                  # noqa: BLE001
             salida, bien = f"Ha fallado por dentro ({type(exc).__name__}).", False
         emite(caja.con_tema({"t": "accion", "ve": ve, "ok": bien, "dice": "" if bien else salida}, mano))
         return self.turno(f"[La persona APROBÓ: {ve}. Se ha ejecutado. "
-                          f"{'Resultado' if bien else 'FALLÓ'}:\n{salida}\n"
+                          f"{'Resultado' if bien else 'FALLÓ'}:\n{fuera}{salida}\n"
                           "Confírmaselo con lo mínimo; si falló, di qué pasó en una frase.]", emite, sigue=True)
 
     def anota(self, nota: str) -> None:

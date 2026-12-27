@@ -1103,7 +1103,12 @@ def _nombre_limpio(nombre: str) -> str:
     """El nombre de un adjunto, para guardarlo: sin rutas, sin letras de control ni trucos de direccion."""
     nombre = INVISIBLES.sub("", str(nombre or ""))
     nombre = re.sub(r'[\\/:*?"<>|\x00-\x1f\x7f]', " ", nombre.replace("\\", "/").split("/")[-1])
-    nombre = " ".join(nombre.split()).strip(" .")[:120].strip(" .")
+    nombre = " ".join(nombre.split()).strip(" .")
+    # Lo que se recorta es el nombre, nunca la extension: por ella se sabe que es y si puede ejecutar algo.
+    if len(nombre) > 120:
+        base, punto, ext = nombre.rpartition(".")
+        fin = punto + ext if base and len(ext) <= 12 else ""
+        nombre = (nombre[:120 - len(fin)].strip(" .") + fin).strip(" .")
     if not nombre:
         return "adjunto"
     if nombre.split(".")[0].lower() in RESERVADOS:

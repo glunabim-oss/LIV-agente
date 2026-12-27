@@ -31,8 +31,18 @@ def casa() -> Path:
     return Path.home().resolve()
 
 
+def sin_red(ruta) -> None:
+    """Una ruta de red (\\\\servidor\\...) se rechaza por como esta escrita. Solo mirarla ya haria que Windows
+    llamase a ese servidor y se identificase, y la ruta puede venir de un texto escrito por otro."""
+    dicha = os.path.expanduser(os.path.expandvars(str(ruta).strip().strip('"'))).replace("/", "\\")
+    suya = str(casa()).replace("/", "\\").lower()
+    if dicha.startswith("\\\\") and dicha.lower() != suya and not dicha.lower().startswith(suya + "\\"):
+        raise Fallo("Solo miro dentro de tu carpeta de usuario.", "RUTA_FUERA", 403)
+
+
 def _dentro(ruta: Path) -> Path:
     """La ruta, comprobada: dentro de tu carpeta y fuera de lo vetado."""
+    sin_red(ruta)
     try:
         real = Path(os.path.expandvars(str(ruta))).expanduser().resolve()
     except (OSError, RuntimeError) as exc:
@@ -56,6 +66,7 @@ def raices(donde: str = "") -> list[Path]:
             return pc.nubes()                         # la personal y la de empresa
         sitio = pc.carpeta(donde)
         if sitio is None:
+            sin_red(donde)
             ruta = Path(os.path.expandvars(donde)).expanduser()
             sitio = ruta if ruta.is_absolute() and ruta.is_dir() else None
         if sitio is None:
@@ -191,6 +202,26 @@ def mirar(ruta: str, paginas="", al_tocar=None) -> list:
     if al_tocar:
         al_tocar(real, "visto")
     return bloques
+
+
+def nuevo(carpeta: str, nombre: str, extension: str, dato: bytes) -> str:
+    """Un archivo nuevo en Documentos\\LIV\\<carpeta>. Nunca encima de otro. Devuelve donde ha quedado."""
+    base = (pc.carpeta("documentos") or casa()) / "LIV" / carpeta
+    limpio = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", str(nombre or ""))
+    limpio = re.sub(rf"{re.escape(extension)}\s*$", "", limpio, flags=re.I).strip(" .")[:90].strip(" .") or carpeta
+    try:
+        base.mkdir(parents=True, exist_ok=True)
+        n = 1
+        while True:
+            salida = base / (limpio + (f" ({n})" if n > 1 else "") + extension)
+            try:
+                with open(salida, "xb") as papel:
+                    papel.write(dato)
+                return str(salida)
+            except FileExistsError:
+                n += 1
+    except OSError as exc:
+        raise Fallo(f"No he podido guardar «{limpio}{extension}» ({type(exc).__name__}).", "ARCHIVO_GUARDA", 500) from exc
 
 
 def deja(nombre: str, contenido: str, al_tocar=None) -> tuple[Path, str]:

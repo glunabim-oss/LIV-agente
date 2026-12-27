@@ -560,7 +560,7 @@ class AdjuntosTests(Caso):
         self.assertFalse((self.casa / "Windows").exists())
         for crudo, limpio in (("../../etc/passwd", "passwd"), ("C:\\Users\\x\\a.pdf", "a.pdf"), ("a\x00b\r\n.pdf", "a b .pdf"),
                               ("fac\u202efdp.exe", "facfdp.exe"), ("   ...", "adjunto"), ("nul", "_nul"),
-                              ("LPT1.pdf", "_LPT1.pdf"), ("a" * 300 + ".pdf", "a" * 120), ('a<b>:"c"|d?.pdf', "a b c d .pdf")):
+                              ("LPT1.pdf", "_LPT1.pdf"), ("a" * 300 + ".pdf", "a" * 116 + ".pdf"), ('a<b>:"c"|d?.pdf', "a b c d .pdf")):
             self.assertEqual(correo._nombre_limpio(crudo), limpio, crudo)
 
     def test_too_big_or_empty_is_said(self):

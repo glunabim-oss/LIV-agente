@@ -25,6 +25,8 @@ LLAMADA = 120              # segundos por llamada
 QUIETO = 10 * 60           # tras este rato sin usarse, se cierra
 RONDA = 20                 # cada cuanto se mira si alguno lleva ese rato quieto
 TOPE = 400                 # herramientas que se leen de un servidor, como mucho
+# Asi se llaman los fallos de un conector que ha muerto: ya no va a contestar a nadie.
+MUERTO = {"ClosedResourceError", "BrokenResourceError", "EndOfStream", "BrokenPipeError", "ConnectionResetError"}
 
 
 def _dentro(exc: BaseException) -> BaseException:
@@ -121,7 +123,7 @@ class Enlaces:
             try:
                 await asyncio.wait_for(fin.wait(), timeout=RONDA)
             except (TimeoutError, asyncio.TimeoutError):
-                if not enlace["ocupado"] and time.monotonic() - enlace["usado"] > QUIETO:
+                if not enlace["ocupado"] and time.monotonic() - enlace["usado"] > (enlace["aguanta"] or QUIETO):
                     return
 
     # ───── Abrir, llamar y cerrar ─────────────────────────────────────────
@@ -141,7 +143,7 @@ class Enlaces:
                 enlace = self._vivos[nombre] = {
                     "receta": receta, "listo": threading.Event(), "cerrado": threading.Event(), "abierto": False,
                     "cliente": None, "herramientas": [], "porque": "", "error": None, "rechazada": False,
-                    "usado": time.monotonic(), "ocupado": 0, "servidor": "", "version": "", "fin": None}
+                    "usado": time.monotonic(), "ocupado": 0, "servidor": "", "version": "", "fin": None, "aguanta": 0}
                 asyncio.run_coroutine_threadsafe(self._vive(enlace), self._marcha())
         if not enlace["listo"].wait(espera):
             self.cierra(nombre)
@@ -169,6 +171,9 @@ class Enlaces:
                 return futuro.result(timeout=plazo)
             except TimeoutError:
                 futuro.cancel()
+                if enlace["receta"].get("corta"):     # uno de LIV: seguiria trabajando y gastando memoria para nadie
+                    self._suelta(nombre, enlace)
+                    raise Fallo(f"Ha tardado más de {int(plazo)} segundos y lo he parado.", "ENLACE_LENTO", 504) from None
                 raise Fallo(f"El conector ha tardado más de {int(plazo)} segundos en contestar. Puede que lo haya "
                             "hecho igualmente: compruébalo antes de repetirlo.", "ENLACE_LENTO", 504) from None
         except Fallo:
@@ -179,10 +184,25 @@ class Enlaces:
                 raise dentro from exc
             if enlace["rechazada"]:
                 raise Fallo("El servicio no acepta la llave guardada.", "ENLACE_LLAVE", 401) from exc
+            if type(dentro).__name__ in MUERTO or "connection closed" in str(dentro).lower():
+                self._suelta(nombre, enlace)
+                raise Fallo("El conector se ha cerrado de golpe con eso. La próxima vez lo abro de nuevo.", "ENLACE_CAIDO", 502) from exc
             raise Fallo(f"El conector ha fallado ({type(dentro).__name__}: {' '.join(str(dentro).split())[:240]}).",
                         "ENLACE_FALLO", 502) from exc
         finally:
             enlace["usado"], enlace["ocupado"] = time.monotonic(), enlace["ocupado"] - 1
+
+    def _suelta(self, nombre: str, enlace: dict) -> None:
+        """Este ya no sirve: se cierra, y la siguiente llamada abre otro."""
+        enlace["abierto"] = False
+        if self._vivos.get(nombre) is enlace:
+            self.cierra(nombre)
+
+    def aguanta(self, nombre: str, segundos: float) -> None:
+        """Con un trabajo largo a medias no se cierra aunque nadie pregunte en un rato. Con 0, lo de siempre."""
+        enlace = self._vivos.get(nombre)
+        if enlace is not None:
+            enlace["aguanta"] = segundos
 
     def cierra(self, nombre: str, espera: float = 6) -> None:
         with self._cerrojo:
