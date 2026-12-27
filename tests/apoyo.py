@@ -8,11 +8,12 @@ import queue
 import shutil
 import struct
 import tempfile
+import time
 import zlib
 from pathlib import Path
 from unittest import mock
 
-from nucleo import (bimcollab, bimcollab_mcp, contactos, correo, dalux_mcp, cuaderno, encargos, enlaces, google, lugar, monday_api, monday_proyectos, paginas,
+from nucleo import (actualiza, bimcollab, bimcollab_mcp, contactos, copia, correo, dalux_mcp, cuaderno, encargos, enlaces, google, lugar, monday_api, monday_proyectos, paginas,
                     programas, proyectos, reuniones, rutinas, tiempo)
 
 
@@ -80,6 +81,13 @@ def casa_de_prueba(caso):
         caso.addCleanup(parche.stop)
     for nombre, valor in (("_VA", {}), ("_VIEJO", [False]), ("_MIRADO", [0.0])):
         parche = mock.patch.object(monday_proyectos, nombre, valor)
+        parche.start()
+        caso.addCleanup(parche.stop)
+    # La copia de seguridad va a Documentos: en las pruebas, a su carpeta, y solo cuando la prueba la pide. Y ninguna
+    # pregunta si hay una version nueva.
+    for donde, nombre, valor in ((copia, "carpeta", lambda: raiz / "Copias"), (copia, "_MIRADO", [time.monotonic()]), (copia, "_MAL", [""]),
+                                 (actualiza, "_VISTO", [time.monotonic()]), (actualiza, "_VA", {"que": "", "mal": ""})):
+        parche = mock.patch.object(donde, nombre, valor)
         parche.start()
         caso.addCleanup(parche.stop)
     # Los encargos aparte: los de otra prueba no cuentan, y al acabar esta se paran los suyos.

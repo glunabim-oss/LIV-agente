@@ -5,7 +5,7 @@ import sys
 import threading
 import time
 
-from nucleo import VERSION, conectores, correo, instala, limpia, lugar, nube, pc, personalidad, programas, tecla, ventana, vozpro
+from nucleo import VERSION, actualiza, conectores, copia, correo, instala, limpia, lugar, nube, pc, personalidad, programas, tecla, ventana, vozpro
 from nucleo.servidor import Liv, Servidor
 
 SIN_VENTANA = 150          # segundos sin noticias de la ventana para darla por cerrada
@@ -21,6 +21,7 @@ def main() -> int:
             salida.reconfigure(errors="replace")
         except (AttributeError, ValueError):
             pass
+    recuperada = copia.pon_pendiente()            # si se eligio recuperar una copia, antes de leer nada
     # Antes de cargar nada: los motores que quedaron vivos de otras veces ocupan la
     # tarjeta y hacen que la voz no quepa.
     viejos = limpia.huerfanos()
@@ -37,6 +38,8 @@ def main() -> int:
     # Los conectores (MCP) arrancan aparte: uno lento no retrasa la ventana.
     threading.Thread(target=conectores.ACTIVOS.arranca, daemon=True, name="liv-mcp").start()
     liv = Liv()
+    if recuperada:
+        liv.decir.append(recuperada)
     servidor = Servidor.en_casa(liv)             # misma direccion cada vez: el microfono queda permitido
     threading.Thread(target=servidor.serve_forever, daemon=True, name="liv-servidor").start()
 
@@ -75,6 +78,12 @@ def main() -> int:
             if liv.pulso and not vista:
                 vista = True
                 print("La ventana de LIV esta abierta y responde.", flush=True)
+                try:
+                    dicho = actualiza.ha_arrancado()       # la version recien puesta se da por buena
+                    if dicho:
+                        liv.decir.append(dicho)
+                except Exception:                 # noqa: BLE001
+                    pass
             elif not vista:
                 aviso = vigia.mira()
                 if aviso:
@@ -87,6 +96,8 @@ def main() -> int:
                 break
     except KeyboardInterrupt:
         pass
+    if liv.reinicia:
+        ventana.despide(vigia.proceso)
     tecla.quita()
     try:
         liv.sentidos.cierra()
@@ -98,7 +109,7 @@ def main() -> int:
     except Exception:                             # noqa: BLE001
         pass
     servidor.shutdown()
-    return 0
+    return actualiza.REINICIA if liv.reinicia else 0
 
 
 if __name__ == "__main__":

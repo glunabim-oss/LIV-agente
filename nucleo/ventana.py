@@ -157,6 +157,22 @@ class Vigia:
         return "La ventana no ha respondido. La abro otra vez."
 
 
+def despide(proceso, espera: float = 3.0) -> None:
+    """Al reiniciar LIV, la ventana de antes sobra: se le da un momento para cerrarse sola, y si no, se cierra."""
+    if proceso is None:
+        return
+    try:
+        proceso.wait(timeout=espera)
+    except subprocess.TimeoutExpired:
+        try:
+            proceso.kill()
+            proceso.wait(timeout=10)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    except OSError:
+        pass
+
+
 def minimiza_consola() -> None:
     """Apartar la consola negra: se queda abierta por si hay que leer un error."""
     try:

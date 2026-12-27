@@ -2282,6 +2282,24 @@ button.mo-cifra:hover{background:var(--alza)}
 .ajuste-cuerpo{min-height:220px;overflow-y:auto;padding:22px 26px;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
 .ajuste-cuerpo .llave{border:0;padding:0;background:none;box-shadow:none;width:auto;max-width:none}
 .ajuste .sobra{display:none}
+/* La version y la copia de seguridad. */
+.pr-hay{min-height:34px;padding:0 14px;border:0;border-radius:11px;background:var(--degradado);color:var(--sobre-acento);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
+.pr-hay[hidden]{display:none}
+.pr-caja{display:flex;flex-direction:column;gap:26px;font-size:15px;line-height:1.5;color:var(--texto)}
+.pr-caja section{display:flex;flex-direction:column;gap:8px}
+.pr-caja h3{font-size:18px;font-weight:700}
+.pr-nueva{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:16px 18px;border-radius:14px;background:var(--hueco)}
+.pr-nueva b{font-size:16px}
+.pr-mal{color:var(--aviso-hondo)}
+.pr-botones,.pr-recupera{display:flex;flex-wrap:wrap;align-items:center;gap:8px 22px;margin-top:4px}
+.pr-caja button{padding:5px 0;border:0;background:none;font:inherit;font-size:14.5px;font-weight:600;color:var(--enlace);text-align:left;cursor:pointer}
+.pr-caja button:hover{text-decoration:underline;text-underline-offset:3px}
+.pr-caja button:disabled{opacity:.45;cursor:default;text-decoration:none}
+.pr-caja .lleno{margin-top:4px;padding:9px 18px;border-radius:11px;background:var(--degradado);color:var(--sobre-acento)}
+.pr-caja .lleno:hover{text-decoration:none;filter:brightness(1.06)}
+.pr-caja .seguro{color:var(--aviso-hondo)}
+.pr-caja select{max-width:100%;padding:8px 10px;border:1px solid var(--borde-vivo);border-radius:10px;background:var(--tarjeta);font:inherit;font-size:14px;color:var(--texto)}
+.pr-dice:empty{display:none}
 .ajuste-dice{grid-column:1/-1;padding:12px 26px;border-top:1px solid var(--borde);font-size:14px;line-height:1.5;color:var(--texto);background:var(--hueco)}
 @media (max-width:719px){
   .ajuste[open]{grid-template:auto auto minmax(0,1fr) auto/minmax(0,1fr)}

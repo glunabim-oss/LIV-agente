@@ -34,7 +34,7 @@ jobs:
           python -m pip install --quiet --no-deps --only-binary=:all: $(python -E -s -B -c "from nucleo.programas import OPENBIM; print(' '.join(OPENBIM))" | tr -d '\r')
           python -E -s -B -c "from tests import obra_ifc; assert obra_ifc.HAY, 'el motor no se deja abrir'"
       - name: Nada sin usar ni mal escrito
-        run: python -m pyflakes nucleo sentidos tests liv.py
+        run: python -m pyflakes nucleo sentidos tests liv.py instalar/cambia.py
       - name: Pruebas de Python
         run: python -E -s -B -m unittest discover -s tests -t .
       - name: Pruebas de la ventana
@@ -60,6 +60,8 @@ jobs:
           if [ -f "$RUNNER_TEMP/limpio/Scripts/python.exe" ]; then LIMPIO="$RUNNER_TEMP/limpio/Scripts/python.exe"; fi
           export LOCALAPPDATA="$RUNNER_TEMP/liv-en-uso"
           "$LIMPIO" -E -s -B -m tests.paquetes_de_verdad
+      - name: Encuentra, baja y pone la ultima version comprobada, contra GitHub de verdad
+        run: python -E -s -B -m tests.actualiza_de_verdad
       - name: La comprobacion no se cae donde no hay nada
         shell: bash
         run: |

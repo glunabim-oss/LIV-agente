@@ -1,0 +1,73 @@
+'use strict';
+// node --test tests/programa.test.js
+// La versión y la copia de seguridad (ui/programa.js): qué ofrece según haya, y que lo que cambia los datos pide dos clics.
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+const plano=x=>JSON.parse(JSON.stringify(x));
+class El{
+  constructor(tag){this.tag=tag;this.hijos=[];this._t='';this.className='';this.value='';this.disabled=false}
+  append(...k){this.hijos.push(...k);if(this.tag==='select'&&!this.value)this.value=k[0].value}
+  replaceChildren(...k){this.hijos=[...k]}
+  setAttribute(){}
+  get textContent(){return this._t+this.hijos.map(h=>h.textContent).join(' ')}
+  set textContent(v){this._t=String(v)}
+  todos(){return this.hijos.flatMap(h=>[h,...h.todos()])}
+}
+const PROG=(mas={})=>({version:'0.46.0',se_puede:true,nueva:null,mirado:Date.now()/1000-60,va:'',mal:'',anterior:'',...mas});
+const COP=(mas={})=>({carpeta:'C:\\\\Copias',en_nube:true,mal:'',ultima:Date.now()/1000,copias:[{nombre:'LIV PC 2026-12-27.zip',cuando:Date.now()/1000},{nombre:'LIV PC 2026-12-26.zip',cuando:Date.now()/1000-86400}],...mas});
+async function abre(programa,copia,contesta){
+  const pedido=[], reinicios=[];let caja=null;
+  const ctx={document:{createElement:t=>new El(t)},Date,Math,String,Object,Promise};
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'../ui/programa.js'),'utf8')+'\nthis.P=LivPrograma;',ctx);
+  await ctx.P.pinta({pon:c=>{caja=c},reinicia:()=>reinicios.push(1),pide:async d=>{pedido.push(plano(d));const r=contesta&&d.que?contesta(d):null;if(r instanceof Error)throw r;return r||{programa,copia,reinicia:false}}});
+  const boton=t=>caja.todos().find(e=>e.tag==='button'&&e.textContent.includes(t));
+  return {caja,pedido,reinicios,boton};
+}
+
+test('Al día: lo dice, y deja mirar otra vez',async()=>{
+  const v=await abre(PROG(),COP());
+  assert.match(v.caja.textContent,/Tienes la última\. Lo he mirado hoy/);
+  assert.equal(v.boton('Instalar'),undefined);
+  await v.boton('Mirar ahora').onclick();
+  assert.deepEqual(v.pedido.at(-1),{que:'mira'});
+});
+test('Con una versión nueva dice cuál es y qué trae, y un clic la instala y reinicia',async()=>{
+  const v=await abre(PROG({nueva:{version:'0.47.0',titulo:'Avisos <b>'}}),COP(),d=>({programa:PROG(),copia:COP(),reinicia:d.que==='instala'}));
+  assert.match(v.caja.textContent,/0\.47\.0 Avisos <b>/);
+  await v.boton('Instalar y reiniciar').onclick();
+  assert.deepEqual(v.pedido.at(-1),{que:'instala'});
+  assert.equal(v.reinicios.length,1);
+});
+test('Si falla, lo dice sin el código y se puede repetir',async()=>{
+  const v=await abre(PROG({nueva:{version:'0.47.0',titulo:'x'}}),COP(),()=>new Error('Tengo un encargo en marcha. [OCUPADA]'));
+  await v.boton('Instalar').onclick();
+  assert.match(v.caja.textContent,/Tengo un encargo en marcha\.$/);
+  assert.equal(v.boton('Instalar').disabled,false);
+  assert.equal(v.reinicios.length,0);
+});
+test('Volver atrás y recuperar una copia piden dos clics',async()=>{
+  const v=await abre(PROG({anterior:'0.45.0'}),COP(),()=>({programa:PROG(),copia:COP(),reinicia:true}));
+  v.boton('Volver a la 0.45.0').onclick();
+  assert.equal(v.pedido.length,1);
+  const lista=v.caja.todos().find(e=>e.tag==='select');
+  lista.value='LIV PC 2026-12-26.zip';lista.onchange();
+  assert.ok(v.boton('Volver a la 0.45.0'),'al hacer otra cosa, el primer clic se olvida');
+  v.boton('Recuperar esta').onclick();
+  assert.equal(v.pedido.length,1);
+  await v.boton('Pulsa otra vez: cambio').onclick();
+  assert.deepEqual(v.pedido.at(-1),{que:'recupera',nombre:'LIV PC 2026-12-26.zip'});
+  assert.equal(v.reinicios.length,1);
+});
+test('Dice la verdad de dónde está la copia y de lo que no se ha podido',async()=>{
+  assert.match((await abre(PROG(),COP())).caja.textContent,/OneDrive: si falla este disco, sigue ahí/);
+  const v=await abre(PROG({se_puede:false}),COP({en_nube:false,mal:'No he podido guardar la copia.',copias:[]}));
+  assert.match(v.caja.textContent,/en este mismo disco/);
+  assert.match(v.caja.textContent,/No he podido guardar la copia/);
+  assert.match(v.caja.textContent,/no puede actualizarse sola/);
+  assert.equal(v.boton('Mirar ahora'),undefined);
+  assert.equal(v.boton('Recuperar'),undefined);
+});

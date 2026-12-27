@@ -1,0 +1,248 @@
+"""LIV se pone al dia: mira si hay una version nueva, la baja y la deja lista para el siguiente arranque.
+
+Solo ofrece una version que haya pasado todas sus comprobaciones, las de Windows incluidas. Se instala cuando
+la persona pulsa el boton, nunca sola. Aqui solo se baja y se revisa: cambiar los archivos del programa lo hace
+instalar/cambia.py con LIV ya cerrada, porque la copia de seguridad del programa anterior y la vuelta atras
+tienen que funcionar aunque la version nueva no arranque.
+
+Lo unico que sale del PC es la pregunta a GitHub, sin decir quien pregunta.
+"""
+from __future__ import annotations
+
+import hashlib
+import http.client
+import io
+import json
+import os
+import re
+import shutil
+import threading
+import time
+import zipfile
+from pathlib import Path, PurePosixPath
+
+from . import VERSION, encargos, lugar, red, reuniones
+from .errores import Fallo
+
+REPO = "glunabim-oss/LIV-agente"
+API = f"https://api.github.com/repos/{REPO}/"
+CODIGO = f"https://codeload.github.com/{REPO}/zip/"
+RAMA = "main"
+CADA = 6 * 3600                 # segundos entre dos miradas
+MIRADAS = 6                     # versiones hacia atras en las que se busca una comprobada
+COMPROBACIONES = 3              # las que tiene que haber pasado: Windows, Linux y un Windows sin nada
+PESA, SUELTO = 150_000_000, 600_000_000
+REINICIA = 75                   # con este codigo de salida, INICIAR_LIV.cmd pone lo que haya y vuelve a abrir LIV
+PROGRAMA = Path(__file__).resolve().parent.parent
+_VERSION = re.compile(r'^VERSION = "(\d+\.\d+\.\d+)"', re.M)
+
+CERROJO = threading.RLock()
+_VA = {"que": "", "mal": ""}    # lo que se esta haciendo ahora, y por que fallo lo ultimo
+_VISTO = [0.0]                  # la ultima vez que el pulso miro si tocaba
+
+
+def sitio() -> Path:
+    return lugar.AGENTE / "actualiza"
+
+
+def _todo() -> dict:
+    got = lugar.lee(sitio() / "estado.json", {})
+    return got if isinstance(got, dict) else {}
+
+
+def _numero(version) -> tuple[int, ...]:
+    return tuple(int(x) for x in re.findall(r"\d+", str(version or ""))[:3])
+
+
+# ───── Mirar si hay algo nuevo ───────────────────────────────────────────
+
+def _json(ruta: str):
+    crudo, _, _ = red.baja(API + ruta, 3_000_000, "application/vnd.github+json", plazo=30)
+    return json.loads(crudo)
+
+
+def _comprobada(sha: str) -> bool:
+    """Si esa version ha pasado todo. Con algo sin acabar o en rojo, no."""
+    pruebas = _json(f"commits/{sha}/check-runs?per_page=50").get("check_runs") or []
+    return len(pruebas) >= COMPROBACIONES and all(p.get("conclusion") == "success" for p in pruebas)
+
+
+def _version_de(sha: str) -> str:
+    crudo, _, _ = red.baja(f"https://raw.githubusercontent.com/{REPO}/{sha}/nucleo/__init__.py", 20_000, plazo=20)
+    hay = _VERSION.search(crudo.decode("utf-8", "replace"))
+    return hay[1] if hay else ""
+
+
+def busca() -> dict | None:
+    """La version comprobada mas nueva, si lo es mas que esta."""
+    for c in _json(f"commits?sha={RAMA}&per_page={MIRADAS}"):
+        sha = str(c.get("sha") or "")
+        if not re.fullmatch(r"[0-9a-f]{40}", sha):
+            continue
+        version = _version_de(sha)
+        if not version or _numero(version) <= _numero(VERSION):
+            return None                            # de aqui hacia atras, todo es esto o mas viejo
+        if sha != _todo().get("rota") and _comprobada(sha):
+            titulo = str((c.get("commit") or {}).get("message") or "").split("\n")[0]
+            return {"version": version, "sha": sha, "titulo": re.sub(r"\s*\(\d[\d.]*\)\s*$", "", titulo)[:140]}
+    return None
+
+
+def mira() -> None:
+    """Preguntar ahora. Lo que haya queda apuntado; si no se llega, se dice y se conserva lo que se sabia."""
+    with CERROJO:
+        if _VA["que"]:
+            return
+        _VA.update(que="mira", mal="")
+    try:
+        nueva = busca()
+        lugar.guarda(sitio() / "estado.json", {**_todo(), "mirado": time.time(), "nueva": nueva})
+    except (OSError, ValueError, http.client.HTTPException, AttributeError, TypeError):
+        _VA["mal"] = "No he podido mirar si hay una versión nueva. Comprueba que hay internet."
+    finally:
+        _VA["que"] = ""
+
+
+def con_el_pulso() -> None:
+    """De vez en cuando, aparte y sin molestar."""
+    if time.monotonic() - _VISTO[0] < 600 and _VISTO[0]:
+        return
+    _VISTO[0] = time.monotonic()
+    if se_puede() and time.time() - float(_todo().get("mirado") or 0) > CADA:
+        threading.Thread(target=mira, daemon=True, name="liv-version").start()
+
+
+def se_puede() -> bool:
+    """Si esta LIV se puede cambiar sola: abierta con su iniciador, y no desde la carpeta de quien la escribe."""
+    return bool(os.environ.get("LIV_INICIADOR")) and not (PROGRAMA / ".git").exists()
+
+
+def hay() -> dict | None:
+    nueva = _todo().get("nueva")
+    if isinstance(nueva, dict) and _numero(nueva.get("version")) > _numero(VERSION) and nueva.get("sha") != _todo().get("rota"):
+        return nueva
+    return None
+
+
+# ───── Bajarla y dejarla lista ───────────────────────────────────────────
+
+def _revisa(crudo: bytes, nueva: dict) -> dict[str, bytes]:
+    """Los archivos del ZIP, si es de verdad esa version de LIV y viene entero."""
+    with zipfile.ZipFile(io.BytesIO(crudo)) as z:
+        if sum(i.file_size for i in z.infolist()) > SUELTO:
+            raise ValueError("demasiado grande")
+        if z.comment.decode("ascii", "replace") != nueva["sha"]:
+            raise ValueError("no es la version pedida")
+        out = {}
+        for i in z.infolist():
+            partes = PurePosixPath(i.filename).parts[1:]           # la primera es la carpeta que le pone GitHub
+            if i.is_dir() or not partes:
+                continue
+            if ".." in partes or any(re.search(r'[\\:<>"|?*\x00-\x1f]', p) or p != p.strip(" .") and not p.startswith(".") for p in partes):
+                raise ValueError("un nombre raro: " + i.filename[:80])
+            out["/".join(partes)] = z.read(i)                       # comprueba tambien que no viene roto
+    for falta in ("liv.py", "INICIAR_LIV.cmd", "instalar/cambia.py", "nucleo/__init__.py", "ui/index.html"):
+        if falta not in out:
+            raise ValueError("falta " + falta)
+    dicha = _VERSION.search(out["nucleo/__init__.py"].decode("utf-8", "replace"))
+    if not dicha or dicha[1] != nueva["version"]:
+        raise ValueError("la version no es la que dice")
+    for nombre, dentro in out.items():
+        if nombre.endswith(".py"):
+            compile(dentro, nombre, "exec", dont_inherit=True)
+    return out
+
+
+def _libre() -> None:
+    """No se reinicia con algo a medias."""
+    if any(e.como == "marcha" for e in encargos.TODOS):
+        raise Fallo("Tengo un encargo en marcha. Cuando acabe, o si lo paras, me reinicio.", "OCUPADA", 409)
+    if any(r["estado"] == "grabando" for r in reuniones._todo()["reuniones"]):
+        raise Fallo("Estoy grabando una reunión. Termínala y me reinicio.", "OCUPADA", 409)
+
+
+def _escribible() -> None:
+    prueba = PROGRAMA / f".liv-{os.getpid()}"
+    try:
+        prueba.write_bytes(b"")
+        prueba.unlink()
+    except OSError as exc:
+        raise Fallo(f"No puedo escribir en la carpeta donde está LIV ({PROGRAMA}). Muévela a una carpeta tuya, "
+                    "por ejemplo a Documentos, y ábrela desde ahí.", "ACTUALIZA_CARPETA", 409) from exc
+
+
+def prepara() -> dict:
+    """Bajar la version nueva, revisarla y dejarla al lado. Al reiniciar se pone."""
+    nueva = hay()
+    if not se_puede():
+        raise Fallo("Esta LIV no se abrió con INICIAR_LIV.cmd, así que no puedo cambiarla yo.", "ACTUALIZA_NO", 409)
+    if nueva is None:
+        raise Fallo("No hay una versión más nueva.", "ACTUALIZA_NADA", 409)
+    _libre()
+    _escribible()
+    with CERROJO:
+        if _VA["que"]:
+            raise Fallo("Ya estoy en ello.", "ACTUALIZA_YA", 409)
+        _VA.update(que="baja", mal="")
+    try:
+        crudo, _, _ = red.baja(CODIGO + nueva["sha"], PESA, "application/zip", espera=30, plazo=600)
+        if len(crudo) > PESA:
+            raise ValueError("pesa demasiado")
+        archivos = _revisa(crudo, nueva)
+        destino = sitio() / "nueva"
+        shutil.rmtree(destino, ignore_errors=True)
+        for nombre, dentro in archivos.items():
+            ruta = destino / nombre
+            ruta.parent.mkdir(parents=True, exist_ok=True)
+            ruta.write_bytes(dentro)
+        # La lista se escribe la ultima: sin ella no hay nada que poner.
+        lugar.guarda(sitio() / "lista.json", {
+            "version": nueva["version"], "sha": nueva["sha"], "antes": VERSION, "programa": str(PROGRAMA),
+            "archivos": {n: hashlib.sha256(d).hexdigest() for n, d in archivos.items()}})
+    except (OSError, ValueError, SyntaxError, zipfile.BadZipFile, http.client.HTTPException) as exc:
+        shutil.rmtree(sitio() / "nueva", ignore_errors=True)
+        raise Fallo("No he podido bajar bien la versión nueva. Sigo con la que tengo; prueba otra vez en un rato.",
+                    "ACTUALIZA_BAJA", 502) from exc
+    finally:
+        _VA["que"] = ""
+    return nueva
+
+
+# ───── Volver a la anterior, y lo que paso al arrancar ───────────────────
+
+def anterior() -> str:
+    """La version de antes, si se guarda entera para volver a ella."""
+    dato = lugar.lee(sitio() / "anterior.json", {})
+    vale = isinstance(dato, dict) and dato.get("programa") == str(PROGRAMA) and (sitio() / "anterior" / "liv.py").is_file()
+    return str(dato.get("version") or "") if vale else ""
+
+
+def pide_volver() -> str:
+    version = anterior()
+    if not version or not se_puede():
+        raise Fallo("No guardo ninguna versión anterior a la que volver.", "ACTUALIZA_ANTES", 409)
+    _libre()
+    lugar.guarda(sitio() / "vuelve.json", {"version": version})
+    return version
+
+
+def ha_arrancado() -> str:
+    """La ventana ya responde: la version nueva se da por buena. Lo que haya que contar a la persona, si hay algo."""
+    recien, fallo = sitio() / "recien.json", sitio() / "fallo.json"
+    dice = ""
+    if recien.is_file():
+        dice = f"Ya tengo la versión {VERSION}."
+        recien.unlink(missing_ok=True)
+    elif fallo.is_file():
+        dato = lugar.lee(fallo, {})
+        dice = (f"La versión {dato.get('version', 'nueva')} no ha llegado a arrancar, así que he vuelto a la {VERSION}. "
+                "No has perdido nada, y no te la volveré a ofrecer.")
+        lugar.guarda(sitio() / "estado.json", {**_todo(), "rota": dato.get("sha"), "nueva": None})
+        fallo.unlink(missing_ok=True)
+    return dice
+
+
+def estado() -> dict:
+    nueva = hay()
+    return {"version": VERSION, "se_puede": se_puede(), "nueva": nueva and {"version": nueva["version"], "titulo": nueva["titulo"]},
+            "mirado": _todo().get("mirado") or 0, "va": _VA["que"], "mal": _VA["mal"], "anterior": anterior() if se_puede() else ""}

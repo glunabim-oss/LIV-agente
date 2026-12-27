@@ -241,6 +241,35 @@ equipo y se ajusta sola:
 - La clave de Claude se pega en cada PC: no viaja en el ZIP.
 - Para quitarla de un PC, borra la carpeta del ZIP y %LOCALAPPDATA%\GELA.
 
+ACTUALIZAR LIV Y COPIA DE SEGURIDAD
+
+Ya no hace falta bajar un ZIP con cada versión. Unas cuatro veces al día LIV
+mira si hay una nueva; cuando la hay, sale un botón «Actualizar» arriba a la
+derecha. También está en Ajustes, «Versión y copia de seguridad».
+- Solo te ofrece versiones que han pasado todas sus pruebas, también en
+  Windows.
+- No se instala sola: pulsas «Instalar y reiniciar», se cierra, se cambia y
+  se abre otra vez. Tarda uno o dos minutos. Tus datos no se tocan.
+- Si la nueva no llega a arrancar, vuelve sola a la que tenías y te lo dice.
+  Y si arranca pero no te gusta, «Volver a la…» te deja en la de antes.
+- Con un encargo en marcha o una reunión grabándose, espera.
+- Ábrela siempre con INICIAR_LIV.cmd y desde una carpeta tuya, donde pueda
+  escribir. La carpeta sigue llamándose igual aunque cambie la versión.
+
+LA COPIA se hace sola una vez al día, en Documentos\LIV\Copias, y se guardan
+las 14 últimas de cada PC.
+- Lleva tu agenda, tareas, contactos con su correo y su teléfono, proyectos,
+  actas, lo que recuerda de ti, lo hablado, tu Monday y los ajustes.
+- No lleva ninguna clave ni contraseña, ni el audio de las reuniones. El
+  cuaderno tampoco: ya son archivos de Documentos\LIV.
+- Si tu carpeta Documentos está en OneDrive, la copia también se sube ahí, y
+  te sirve aunque se estropee el disco. Si no, está en el mismo disco: cópiala
+  de vez en cuando a otro sitio.
+- Para recuperar una, elígela en ese mismo panel. LIV se reinicia con ella, y
+  antes guarda lo que tenías por si te equivocas.
+- En un PC nuevo: abre LIV, recupera la copia, y vuelve a poner tu clave de
+  Claude, tu correo y las llaves de «Conexiones».
+
 SI ALGO NO FUNCIONA
 -------------------
 Abre COMPROBAR.cmd. Prueba todo de una pasada (la conexión con Claude, las

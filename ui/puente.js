@@ -414,7 +414,8 @@ async function ponVoz(){
 // ───── Los ajustes que son un formulario ─────────────────────
 // Se abren en su hoja, encima de lo que se esté mirando. Solo cuando LIV los necesita para seguir (la primera
 // vez, o porque Claude ha rechazado la clave) salen en la conversación, que es donde se está hablando de ello.
-const AJUSTES={correo:()=>pideCorreo(),voz:()=>pideModo(),clave:()=>pideLlave('Cambiar la clave de Claude.')};
+const AJUSTES={correo:()=>pideCorreo(),voz:()=>pideModo(),clave:()=>pideLlave('Cambiar la clave de Claude.'),
+  programa:()=>LivPrograma.pinta({pide:datos=>dame('programa',datos),pon:ponAjuste,reinicia:seReinicia})};
 const enHoja=()=>!!$('ajuste').open;
 function abreAjuste(cual){
   if(!estado)return;
@@ -424,6 +425,17 @@ function abreAjuste(cual){
   for(const b of $('ajusteLados').children)b.setAttribute('aria-pressed',String(b.dataset.ajuste===cual));
   $('ajusteCuerpo').replaceChildren();
   AJUSTES[cual]();
+}
+// LIV se cierra y se vuelve a abrir en otra ventana: esta ya no sirve. Si el navegador no deja cerrarla, se dice.
+function seReinicia(){
+  cuelga();calla();
+  cerrada=true;
+  cierraAjuste();
+  $('hablado').replaceChildren();
+  LivEscenas.pon('ella');
+  di('Me estoy reiniciando. En un minuto abro otra ventana; esta ya la puedes cerrar.','dice');
+  pon('reposo');
+  setTimeout(()=>{try{window.close()}catch(e){}},1500);
 }
 function cierraAjuste(){$('ajusteCuerpo').replaceChildren();if(enHoja())$('ajuste').close()}
 function ponAjuste(caja){
@@ -1748,7 +1760,8 @@ $('nueva').onclick=async()=>{
   catch(e){fallo(e)}
 };
 // Los formularios necesitan sitio: se abren con ella, no al lado de un panel.
-for(const cual of ['clave','correo','voz'])$(cual).onclick=()=>abreAjuste(cual);
+$('hayVersion').onclick=()=>abreAjuste('programa');
+for(const cual of ['clave','correo','voz','programa'])$(cual).onclick=()=>abreAjuste(cual);
 for(const b of $('ajusteLados').children)b.onclick=()=>abreAjuste(b.dataset.ajuste);
 $('ajusteCierra').onclick=cierraAjuste;
 $('ajuste').onclose=()=>{$('ajusteCuerpo').replaceChildren();dichoAjuste('')};
@@ -1810,7 +1823,7 @@ async function late(){
   }
   // Lo que hace sola: un archivo que llega a una carpeta vigilada, o una rutina que no ha podido saltar.
   for(const x of d.novedades||[]){
-    di(x.clase==='monday'?'encargo · Monday':(x.clase==='vigila'?'vigilancia · ':x.clase==='reunion'?'reunión · ':'rutina · ')+x.titulo,'hace');
+    di(x.clase==='monday'?'encargo · Monday':x.clase==='liv'?x.titulo:(x.clase==='vigila'?'vigilancia · ':x.clase==='reunion'?'reunión · ':'rutina · ')+x.titulo,'hace');
     if(x.clase==='reunion')cuentaReunion();
     if(x.clase==='monday'&&LivEscenas.cual()==='monday')LivMonday.trae();   // el encargo aparece donde se está mirando
     di(x.texto,'dice');
@@ -1829,6 +1842,7 @@ async function late(){
     if(!ocupada)anuncia(dicho);
     vigila();
   }
+  $('hayVersion').hidden=!d.version_nueva;
   // LIV ha pedido grabar una reunión, o cerrar la que se graba: el micrófono lo tiene esta ventana.
   if(d.graba){if(d.graba.termina)LivGraba.termina();else grabaPedida(d.graba)}
   if(d.llamada&&!viva){sinEscucha=false;conversa()}

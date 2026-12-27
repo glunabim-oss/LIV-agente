@@ -431,6 +431,41 @@ class PulsoTests(Caso):
         self.assertTrue(self.liv.salir.wait(2))
 
 
+class ProgramaTests(Caso):
+    """La version y la copia de seguridad, desde la ventana."""
+
+    def test_it_says_how_it_is_and_makes_a_copy(self):
+        from nucleo import copia
+        lugar.guarda(lugar.AJUSTES, {"modo": "linea"})
+        self.abre()
+        d = self.dice("programa")[1]
+        self.assertEqual((d["programa"]["version"], d["programa"]["se_puede"], d["reinicia"], d["copia"]["copias"]), (servidor.VERSION, False, False, []))
+        d = self.dice("programa", {"que": "copia"})[1]
+        self.assertEqual(len(d["copia"]["copias"]), 1)
+        self.assertEqual(Path(d["copia"]["carpeta"]), copia.carpeta())
+        self.assertFalse(self.liv.salir.is_set())
+
+    def test_installing_closes_liv_asking_to_open_again(self):
+        from nucleo import actualiza
+        self.abre()
+        with mock.patch.object(actualiza, "prepara", return_value={}):
+            self.assertTrue(self.dice("programa", {"que": "instala"})[1]["reinicia"])
+        self.assertTrue(self.liv.salir.wait(5) and self.liv.reinicia)       # primero contesta, luego se cierra
+
+    def test_if_it_cannot_nothing_closes(self):
+        self.abre()
+        for que in ("instala", "vuelve", "recupera", "otra"):
+            with self.subTest(que):
+                self.assertNotEqual(self.pide("/api/programa", {"que": que})[0], 200)
+        self.assertFalse(self.liv.reinicia or self.liv.salir.is_set())
+
+    def test_what_happened_on_starting_is_told_once(self):
+        self.abre()
+        self.liv.decir.append("Ya tengo la versión 9.")
+        self.assertEqual([n["texto"] for n in self.dice("pulso")[1]["novedades"]], ["Ya tengo la versión 9."])
+        self.assertEqual(self.dice("pulso")[1]["novedades"], [])
+
+
 class PanelesTests(Caso):
     """Lo que piden los paneles de la ventana: medir, y abrir lo que ya esta en su lista."""
 
