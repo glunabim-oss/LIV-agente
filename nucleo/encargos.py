@@ -20,7 +20,7 @@ import re
 import threading
 import time
 
-from . import lugar, nube, paginas, registro
+from . import lugar, monday, nube, paginas, registro
 from .errores import Fallo
 
 A_LA_VEZ = 2               # encargos en marcha a la vez
@@ -74,6 +74,11 @@ def conecta(principal) -> None:
     _PRINCIPAL[0] = principal
 
 
+def _puede() -> tuple:
+    """Lo que se le deja a un encargo. Mirar Monday, solo si la persona lo ha encendido en su panel."""
+    return PUEDE + (("monday",) if monday.en_rutinas() else ())
+
+
 def tope() -> float:
     try:
         dicho = float(lugar.ajustes().get("tope_encargo"))
@@ -84,10 +89,11 @@ def tope() -> float:
 
 def _obrero(principal):
     from . import agente as cerebro            # aqui, que agente importa las herramientas y estas a este modulo
+    puede = _puede()
     de_fuera = (lambda: tuple(h for h in principal.extra() if not h.permiso)) if principal.extra else None
     return cerebro.Agente(cliente=principal._cliente,
                           catalogo=tuple(paginas.sin_nadie(h) if h.nombre == "leer_pagina" else h
-                                         for h in principal.base if h.nombre in PUEDE),
+                                         for h in principal.base if h.nombre in puede),
                           modelo=principal.fondo, esfuerzo=principal.esfuerzo,
                           internet=principal.internet, extra=de_fuera, pasos=PASOS)
 

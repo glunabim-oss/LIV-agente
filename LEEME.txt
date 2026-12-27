@@ -587,6 +587,43 @@ Lo que no hace: no avisa de una tarea que vence si no tiene hora ni
 recordatorio, y no las pasa a Outlook ni a otra aplicación de tareas. Las
 hechas se guardan un tiempo (las últimas 80) y luego se van.
 
+TU MONDAY
+---------
+La pestaña «Monday» enseña cómo va la empresa. Antes hay que conectarlo en
+«Conexiones» con la llave de tu cuenta.
+
+La primera vez pulsa «Conocer mi Monday». LIV recorre tus espacios, tableros,
+columnas, estados, personas, agentes y automatizaciones. Solo mira, tarda unos
+minutos, no usa Claude y lo guarda en este PC. Lee a fondo hasta 80 tableros
+(25 en un plan gratis), empezando por los que más usas.
+
+Qué ves:
+- Arriba, lo que está abierto, atrasado, sin responsable o parado (14 días
+  sin tocarlo), y las automatizaciones que han fallado en 7 días. Pulsa una
+  cifra para ver solo esas tareas.
+- «Piden atención»: las tareas, lo más atrasado primero. «Pedir a LIV» deja
+  la frase empezada; «Abrir» la abre en tu navegador.
+- «Tableros»: marca los que quieres que vigile, hasta 25. Si una cuenta no
+  cuadra, pulsa «Ajustar»: ahí dices qué columna es el estado, la fecha y el
+  responsable, y qué estados significan que está terminada.
+- «Personas»: cuántas tareas abiertas lleva cada uno.
+- «Agentes»: los agentes de Monday, qué han cambiado y en qué tableros.
+- «Lo que sé»: para qué sirve cada tablero y cómo funciona todo junto. Lo
+  corriges con un clic. «Que me pregunte» hace que LIV anote lo que ve claro
+  y te pregunte el resto; lo que anote te lo enseña antes de guardarlo.
+
+Se pone al día al abrir la pestaña si lo último tiene más de media hora
+(cuatro horas en un plan gratis), y después de cada cambio que haga LIV.
+
+Cambiar algo en Monday se lo pides a LIV: te enseña el cambio y espera tu
+clic. Los agentes de Monday no se pueden parar ni editar desde LIV, ni se ven
+sus instrucciones: Monday solo lo permite en su web. Sí puede encargarles algo
+mencionándolos en una tarea.
+
+Un parte cada mañana: marca «Puedo mirarlo en tus rutinas» y pulsa «Poner un
+parte cada mañana». Con eso las rutinas y los encargos pueden mirar tu Monday
+sin que estés delante; cambiarlo, no. Viene apagado.
+
 LOS CONTACTOS
 -------------
 La gente con la que trabajas, con su correo, su teléfono, su empresa y quién
@@ -753,6 +790,7 @@ cuando quieras, y «Desconectar» borra su llave de este PC.
 
 Los que ya se pueden conectar:
 - Monday: con la llave de tu cuenta (tu foto, «Developers», «API token»).
+  Tiene su propia pestaña: mira el apartado TU MONDAY.
 - Gmail y Google Calendar con Meet: creas una vez un cliente en la consola
   de Google, pegas sus dos datos y aceptas el permiso en tu navegador. Es
   lo más largo: unos diez minutos la primera vez. Para tu correo de siempre
@@ -1005,7 +1043,8 @@ permiso para ver el consumo: pasa el ratón por encima y dice cómo dárselo.
 
 Trabajar en un programa conectado gasta más que una pregunta suelta: mirar un
 tablero o un modelo son varias vueltas. Monday cuenta además las consultas en
-el límite diario de tu cuenta.
+el límite diario de tu cuenta: poner al día el panel son dos o tres por cada
+tablero que vigilas, y recorrerlo entero, dos por tablero.
 
 Para gastar menos, si vuelves a hablarle tras más de cinco minutos de
 silencio y la conversación ya era larga, empieza una nueva: recuerda lo
@@ -1078,7 +1117,8 @@ la cuenta de correo (correo.json), con su contraseña cifrada por Windows
 para tu usuario: copiada a otro PC no sirve. Y la imagen de tu firma
 (firma.png, firma.jpg o firma.gif, con firma.json). Las llaves de tus
 programas (conexiones.json), cifradas igual, lo que LIV ha hecho en ellos
-(conexiones.jsonl) y lo de Blender y SketchUp (carpeta programas). En
+(conexiones.jsonl), lo que sabe de tu Monday (monday.json y
+monday-estado.json) y lo de Blender y SketchUp (carpeta programas). En
 SketchUp queda además el complemento de LIV; «Desconectar» lo quita. También
 el diario de
 lo hablado (diario.jsonl): lo que le dijiste y lo que contestó, para

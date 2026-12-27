@@ -17,6 +17,7 @@
 <script defer src="/conexiones.js"></script>
 <script defer src="/formato.js"></script>
 <script defer src="/taller.js"></script>
+<script defer src="/monday.js"></script>
 <script defer src="/escenas.js"></script>
 <script defer src="/puente.js"></script>
 <script defer src="/video.js"></script>
@@ -325,6 +326,44 @@
             </div>
           </section>
         </div>
+      </div>
+    </section>
+
+    <section class="tema" id="tMonday" aria-label="Monday">
+      <div class="cabeza">
+        <h2>Monday</h2>
+        <span class="nota" id="mNota"></span>
+        <div class="frases" id="mFrases" hidden><button type="button" id="mResumen">Cómo va la empresa</button><button type="button" id="mAlDia">Volver a mirar</button></div>
+        <button type="button" class="vuelve" data-escena="ella">Volver con LIV</button>
+      </div>
+      <div class="mo-va" id="mVa" role="status" hidden>
+        <span id="mVaDice"></span><progress id="mVaBarra" aria-label="Cuánto llevo"></progress><button type="button" id="mPara">Parar</button>
+      </div>
+      <p class="callado cae" id="mDice" role="alert" hidden></p>
+      <div class="mo-empieza" id="mEmpieza" hidden>
+        <h3 id="mEmpiezaTitulo"></h3>
+        <p id="mEmpiezaDice"></p>
+        <div class="hacer"><button type="button" class="lleno" id="mEmpiezaVa"></button></div>
+      </div>
+      <div class="cuerpo c-monday" id="mTodo" hidden>
+        <div class="mo-cifras" id="mCifras"></div>
+        <section class="panel mo-atencion" aria-labelledby="mAtencionTitulo">
+          <h3><span id="mAtencionTitulo">Piden atención</span> <i id="mAtencionCuenta"></i><button type="button" id="mTodas" hidden>Ver todas</button></h3>
+          <ul id="mAtencion"></ul>
+        </section>
+        <section class="panel mo-lado" aria-label="Tu Monday por dentro">
+          <div class="mo-lados" id="mLados">
+            <button type="button" data-lado="tableros" aria-pressed="true">Tableros</button>
+            <button type="button" data-lado="personas" aria-pressed="false">Personas</button>
+            <button type="button" data-lado="agentes" aria-pressed="false">Agentes</button>
+            <button type="button" data-lado="saber" aria-pressed="false">Lo que sé</button>
+          </div>
+          <div class="mo-dentro" id="mLado"></div>
+          <div class="mo-pie">
+            <label><input type="checkbox" id="mRutinas"> Puedo mirarlo en tus rutinas, sin que estés delante</label>
+            <button type="button" id="mParte" hidden>Poner un parte cada mañana</button>
+          </div>
+        </section>
       </div>
     </section>
 
@@ -744,6 +783,7 @@
 
   <nav class="temas" id="temas" aria-label="Paneles">
     <button type="button" data-escena="ella" aria-pressed="true">LIV</button>
+    <button type="button" data-escena="monday" aria-pressed="false">Monday</button>
     <button type="button" data-escena="agenda" aria-pressed="false">Agenda <b id="cAgenda" hidden></b></button>
     <button type="button" data-escena="proyectos" aria-pressed="false">Proyectos <b id="cProyectos" hidden></b></button>
     <button type="button" data-escena="reuniones" aria-pressed="false">Reuniones <b id="cReuniones" hidden></b></button>

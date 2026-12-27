@@ -17,7 +17,7 @@ from typing import Callable
 
 from .errores import Fallo
 from . import (agenda, archivos, avisos, contactos, correo, diario, edita, encargos, habilidades, memoria, paginas, pc, personalidad,
-               programas, proyectos, reuniones, rutinas,
+               monday, programas, proyectos, reuniones, rutinas,
                tablero, taller, tareas, tiempo, vista, whatsapp)
 
 
@@ -76,7 +76,7 @@ class Herramienta:
 # Los paneles de la ventana, con el nombre que les da ui/escenas.js.
 PANELES = {"ella": "la pantalla principal", "agenda": "el calendario, las tareas y los avisos", "proyectos": "sus proyectos",
            "reuniones": "las reuniones y sus actas", "correo": "su correo", "contactos": "sus contactos",
-           "conexiones": "los programas conectados", "archivos": "los archivos y los encargos", "pc": "el equipo",
+           "monday": "su Monday: cómo va cada tablero", "conexiones": "los programas conectados", "archivos": "los archivos y los encargos", "pc": "el equipo",
            "charla": "el sitio de trabajo, con la conversación entera y el programa con el que se está"}
 
 
@@ -502,7 +502,8 @@ CATALOGO = (
         "persona la ve en pantalla y tiene que aprobarla. En `que` escribe el encargo completo, "
         "que se entienda solo: quien lo hace no ha oído esta conversación. Puede buscar y leer "
         "archivos, mirar y leer el correo, mirar la agenda, buscar en internet, mirar el tiempo y los avisos puestos, y dejar archivos "
-        "nuevos; no puede abrir programas ni tocar el PC.",
+        "nuevos; no puede abrir programas ni tocar el PC. De Monday puede mirar cómo va (la herramienta `monday`) solo si la persona "
+        "ha encendido «Puedo mirarlo en tus rutinas» en el panel de Monday: recuérdaselo si la rutina es de eso.",
         {"que": {**TEXTO, "description": "Lo que hay que hacer cada vez, completo."},
          "hora": {**TEXTO, "description": "A qué hora, de 0 a 23: «9:00», «17:30»."},
          "dias": {**TEXTO, "description": "«todos», «laborables», «fin de semana» o días sueltos: «lunes, jueves». Sin nada, todos."},
@@ -1077,6 +1078,34 @@ CATALOGO = (
                                            "cada carpeta que hay dentro es un proyecto. Sin ella, mira en todos sus sitios."}},
         lambda a: proyectos.de_carpetas(a.get("empieza"), a.get("donde")),
         lambda a: "crear proyectos de carpetas · " + _corta(a.get("empieza") or a.get("donde"), 30), recela=lambda a: True),
+    Herramienta(
+        "monday",
+        "Lo que LIV sabe del Monday de la persona, ya recorrido y con las cuentas hechas. Llámala SIEMPRE antes de usar_programa con "
+        "Monday, y para todo lo que pregunte de cómo va la empresa, un tablero, un agente o quién va cargado. «estado»: cómo van los "
+        "tableros que sigue, lo atrasado, lo que no tiene responsable, lo parado y las automatizaciones que fallan. «mapa»: sus "
+        "espacios y tableros, para qué sirve cada uno, sus columnas y sus estados. «agentes»: los agentes de Monday, dónde están y "
+        "qué han cambiado. Con `tablero`, todo lo de ese: el boardId y el identificador de cada columna que hay que usar para "
+        "escribir en él, y los estados exactos que admite. Los números son esos: no los cuentes ni los estimes tú.",
+        {"que": {**TEXTO, "enum": ["estado", "mapa", "agentes"], "description": "Qué quieres ver. Sin nada, «estado»."},
+         "tablero": {**TEXTO, "description": "Opcional. El nombre o el identificador de un tablero, para verlo a fondo."}},
+        lambda a: monday.dice(a.get("que"), a.get("tablero")),
+        lambda a: "Monday · " + (_corta(a.get("tablero"), 40) or {"mapa": "cómo está montado", "agentes": "tus agentes"}.get(str(a.get("que")), "cómo va todo")),
+        sale=True, ajeno=True),
+    Herramienta(
+        "monday_anotar",
+        "Guarda lo que has aprendido de su Monday: para qué sirve un tablero, qué hace un agente, o cómo funciona el conjunto (las "
+        "fases, quién aprueba, qué pasa de un tablero a otro). Úsala cuando la persona te lo explique, y para proponerle lo que "
+        "deduces del mapa. Pon muchas notas en una sola llamada: las ve juntas en pantalla y se guardan con un clic. En cada una, "
+        "lo que ayuda a trabajar ahí, en una a tres frases; si algo lo supones, no lo anotes: pregúntalo.",
+        {"notas": {"type": "array", "description": "Las notas. Cada una sustituye a la que hubiera.", "items": {
+            "type": "object", "additionalProperties": False, "required": ["de", "nota"], "properties": {
+                "de": {**TEXTO, "enum": ["general", "tablero", "agente"], "description": "De qué es: «general» es cómo funciona todo junto."},
+                "cual": {**TEXTO, "description": "El tablero o el agente, por su nombre o su identificador. En «general», nada."},
+                "nota": {**TEXTO, "description": "Lo que queda anotado. Vacía, quita la que había."},
+                "terminado": {"type": "array", "items": TEXTO, "description": "Opcional, en un tablero: qué estados suyos significan que la tarea "
+                              "está terminada, tal cual están escritos. De eso salen las cuentas de lo atrasado."}}}}},
+        lambda a: monday.anota(a.get("notas")),
+        lambda a: f"anotar de Monday · {len(a.get('notas') or [])} notas", ("notas",), permiso=True, detalle=monday.detalle_notas),
 )
 
 # La busqueda en internet la hace Anthropic en sus servidores: aqui solo se pide.
@@ -1097,6 +1126,7 @@ TEMAS = {
     "proyectos": ("proyectos", "proyectos_de_carpetas", "apuntar_proyecto", "cambiar_proyecto", "anotar_proyecto", "borrar_proyecto"),
     "reuniones": ("reuniones", "grabar_reunion", "reunion_de_archivo", "usar_acta"),
     "conexiones": ("programas", "usar_programa"),
+    "monday": ("monday", "monday_anotar"),
     "archivos": ("buscar_archivos", "leer_archivo", "escribir_archivo", "mirar_archivo", "encargar", "encargos",
                  "editar_word", "editar_excel", "pdf_de_revision", "archivar_entregable", "leer_chat"),
     "pc": ("abrir", "equipo", "ver_pantalla", "ejecutar"),
@@ -1127,9 +1157,9 @@ borrar_habilidad cambiar_caracter encargar rutina vigilar_carpeta guardar_adjunt
 apuntar_cita cambiar_cita borrar_cita cita_a_calendario enviar_cita apuntar_tarea cambiar_tarea borrar_tarea
 apuntar_contacto cambiar_contacto borrar_contacto apuntar_proyecto cambiar_proyecto anotar_proyecto borrar_proyecto
 proyectos_de_carpetas grabar_reunion reunion_de_archivo usar_acta editar_word editar_excel pdf_de_revision
-archivar_entregable preparar_whatsapp moverse mostrar borrar_lo_hablado""".split())
+archivar_entregable preparar_whatsapp moverse mostrar borrar_lo_hablado monday_anotar""".split())
 # Las que dejan una lista en su panel: leersela en alto es repetir lo que tiene delante.
-A_LA_VISTA = frozenset("agenda tareas proyectos contactos correo buscar_archivos programas avisos_puestos rutinas encargos".split())
+A_LA_VISTA = frozenset("agenda tareas proyectos contactos correo buscar_archivos programas avisos_puestos rutinas encargos monday".split())
 
 
 def recado(nombres) -> str:
@@ -1153,6 +1183,8 @@ def con_tema(suceso: dict, mano, args=None) -> dict:
     ensena = vista.toma()
     nombre = getattr(mano, "nombre", "")
     de_que = tema(nombre)
+    if nombre == "usar_programa" and str(suceso.get("ve") or "").startswith("Monday ·"):
+        de_que = "monday"                               # tiene panel propio: lo que se hace alli se ve alli
     if nombre in ORDENES and suceso.get("ok"):
         suceso = {**suceso, "breve": True}              # lo que se diga despues tiene un tope (nucleo/habla.py)
     if nombre == "mostrar":

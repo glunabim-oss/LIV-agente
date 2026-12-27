@@ -20,7 +20,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import (VERSION, agenda, avisos, conectores, contactos, correo, diario, encargos, escenas, fluida, habilidades, instala, lugar, maquina, nube, programas, proyectos, registro, reuniones, rutinas, tareas,
+from . import (VERSION, agenda, avisos, conectores, contactos, correo, diario, encargos, escenas, fluida, habilidades, instala, lugar, maquina, monday, nube, programas, proyectos, registro, reuniones, rutinas, tareas,
                tablero, taller,
                tecla, tiempo, vozpro)
 from .agente import Agente
@@ -44,6 +44,7 @@ ARCHIVOS = {
     **{f"/logo-{cual}": (f"logo-{cual}", "image/svg+xml" if cual.endswith("svg") else "image/png") for cual in
        ("revit.svg", "autocad.svg", "sketchup.svg", "blender.svg", "gmail.svg", "calendar.svg", "whatsapp.svg", "opera.svg",
         "monday.png", "dalux.png", "bimcollab.png", "cype.png", "openbim.png")},
+    "/monday.js": ("monday.js", "text/javascript"),
     "/formato.js": ("formato.js", "text/javascript"), "/taller.js": ("taller.js", "text/javascript"),
     # El oido en directo de la conversacion fluida, y su microfono.
     "/escucha.js": ("escucha.js", "text/javascript"), "/escucha-entra.js": ("escucha-entra.js", "text/javascript"),
@@ -662,6 +663,9 @@ class Puerta(BaseHTTPRequestHandler):
         elif ruta == "conexion":
             # Lo que la persona pulsa en «Conexiones»: conectar, poner una llave, encender scripts.
             self._responde(_json(programas.desde_ventana(dato)))
+        elif ruta == "monday":
+            # Un clic en el panel de Monday: recorrerlo, elegir tableros, escribir una nota. No cambia nada alli.
+            self._responde(_json(monday.desde_ventana(dato)))
         elif ruta == "conexion_imagen":
             crudo, tipo = programas.imagen(dato.get("n"))
             self._responde(crudo, tipo)

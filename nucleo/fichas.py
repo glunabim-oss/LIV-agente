@@ -51,7 +51,12 @@ HACE = {
         "all_monday_api": "Órdenes libres a su API", "all_api_write": "Órdenes libres que cambian datos", "all_api_read": "Consultas libres a su API",
         "get_graphql_schema": "El plano interno de su API", "get_type_details": "Detalles internos de su API",
         "manage_tools": "Cambiar qué herramientas da el conector", "submit_bug_or_feature_request": "Escribir a Monday en tu nombre",
-        "all_widgets_schema": "El plano interno de los gráficos"},
+        "all_widgets_schema": "El plano interno de los gráficos",
+        "aprender_monday": "Recorrer tu Monday para conocerlo", "estado_monday": "Mirar cómo van tus tableros",
+        "create_items": "Crear tareas", "update_items": "Cambiar tareas", "move_item_to_group": "Mover una tarea de grupo",
+        "create_updates": "Escribir avances en tareas", "update_column": "Cambiar una columna", "create_view": "Crear una vista",
+        "update_view": "Cambiar una vista", "undo_action": "Deshacer un cambio", "configure_ai_column": "Configurar una columna con IA",
+        "use_template": "Crear un tablero desde una plantilla"},
     "gmail": {
         "search_threads": "Buscar conversaciones", "get_thread": "Leer una conversación entera", "get_message": "Leer un correo",
         "list_drafts": "Tus borradores", "get_draft": "Leer un borrador", "list_labels": "Tus etiquetas", "list_filters": "Tus filtros",

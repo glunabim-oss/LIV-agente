@@ -460,7 +460,7 @@ class ConClaudeTests(ConMonday):
         a = agente.Agente(cliente=red.cliente())
         a.turno("crea una visita en el tablero 5", self.visto.append)
         permiso = next(e for e in self.visto if e["t"] == "permiso")
-        self.assertEqual((permiso["ve"], permiso["tema"]), ("Monday · create_item", "conexiones"))
+        self.assertEqual((permiso["ve"], permiso["tema"]), ("Monday · create_item", "monday"))
         self.assertIn("nada", programas.usa(self.orden("search")), "se hizo sin permiso")
         a.decide(permiso["n"], True, self.visto.append)
         self.assertIn("creado: Visita (van 1)", json.dumps(red.pedidos[-1], ensure_ascii=False))

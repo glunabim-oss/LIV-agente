@@ -229,7 +229,7 @@ class PaginaTests(unittest.TestCase):
         pagina = (UI / "index.html").read_text(encoding="utf-8")
         nav = pagina[pagina.index('<nav class="temas"'):pagina.index("</nav>")]
         self.assertEqual(re.findall(r'data-escena="(\w+)" aria-pressed="(\w+)"', nav),
-                         [("ella", "true"), ("agenda", "false"), ("proyectos", "false"), ("reuniones", "false"),
+                         [("ella", "true"), ("monday", "false"), ("agenda", "false"), ("proyectos", "false"), ("reuniones", "false"),
                           ("correo", "false"), ("contactos", "false"), ("conexiones", "false"), ("archivos", "false"),
                           ("pc", "false"), ("charla", "false")])
 
@@ -330,7 +330,8 @@ class CatalogoTests(unittest.TestCase):
                           "reuniones", "grabar_reunion", "reunion_de_archivo", "usar_acta",
                           "programas", "usar_programa",
                           "editar_word", "editar_excel", "pdf_de_revision", "archivar_entregable",
-                          "preparar_whatsapp", "leer_chat", "leer_pagina", "moverse", "mostrar", "proyectos_de_carpetas"])
+                          "preparar_whatsapp", "leer_chat", "leer_pagina", "moverse", "mostrar", "proyectos_de_carpetas", "monday",
+                          "monday_anotar"])
         self.assertEqual(herramientas.para_claude(herramientas.CATALOGO),
                          herramientas.para_claude(herramientas.CATALOGO))
 
@@ -338,7 +339,8 @@ class CatalogoTests(unittest.TestCase):
         self.assertEqual([h.nombre for h in herramientas.CATALOGO if h.permiso],
                          ["ejecutar", "borrar_lo_hablado", "rutina", "enviar_correo", "enviar_cita",
                           "borrar_proyecto",                                     # se lleva su bitácora, y no vuelve
-                          "archivar_entregable"])                                # escribe en la carpeta de un proyecto
+                          "archivar_entregable",                                 # escribe en la carpeta de un proyecto
+                          "monday_anotar"])                                      # lo que dará por sabido de su Monday
 
     def test_what_leaves_the_pc_is_marked(self):
         self.assertEqual({h.nombre for h in herramientas.CATALOGO if h.sale},
@@ -353,6 +355,7 @@ class CatalogoTests(unittest.TestCase):
                           "reuniones",                                           # lo que se dijo en ellas, y su acta
                           "reunion_de_archivo",                                  # su texto va a Claude, para el acta
                           "usar_programa",                                       # lo que hay en sus programas
+                          "monday",                                              # y cómo va su Monday
                           "editar_word", "editar_excel",                         # dicen lo que había y los totales
                           "leer_chat"})                                          # lo que escribieron en un chat
 

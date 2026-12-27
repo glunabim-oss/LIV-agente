@@ -8,7 +8,7 @@ por el modelo ni se guarda.
 """
 from __future__ import annotations
 
-from . import agenda, contactos, correo, programas, proyectos, reuniones, tareas
+from . import agenda, contactos, correo, monday, programas, proyectos, reuniones, tareas
 from .errores import Fallo
 
 DE_UNA = 25                      # correos que trae la ventana de una vez
@@ -25,6 +25,8 @@ def datos(dato: dict) -> dict:
                 "tareas": tareas.del_mes(dato.get("anio"), dato.get("mes"))}
     if cual == "conexiones":
         return programas.panel()
+    if cual == "monday":
+        return monday.panel()
     if cual == "correo":
         cuenta = correo.estado()
         if not cuenta["puesta"]:

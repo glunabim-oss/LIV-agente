@@ -677,7 +677,8 @@ body:not([data-escena="ella"]) .permiso{padding:14px 16px}
 }
 body[data-escena="agenda"] #tAgenda,body[data-escena="correo"] #tCorreo,body[data-escena="contactos"] #tContactos,
 body[data-escena="archivos"] #tArchivos,body[data-escena="pc"] #tPc,body[data-escena="proyectos"] #tProyectos,
-body[data-escena="reuniones"] #tReuniones,body[data-escena="conexiones"] #tConexiones{display:flex}
+body[data-escena="reuniones"] #tReuniones,body[data-escena="conexiones"] #tConexiones,
+body[data-escena="monday"] #tMonday{display:flex}
 
 /* El panel de un tema: una hoja blanca que ocupa todo lo que queda. */
 .tema{
@@ -1466,6 +1467,66 @@ body.soltar .redacta .lleva{outline:2px dashed var(--acento);outline-offset:6px;
 .cx-que{font-size:14px;color:var(--texto);overflow-wrap:anywhere}
 .cx-mas{font-size:12.5px;line-height:1.45;color:var(--apagado);overflow-wrap:anywhere}
 .cx-mal .cx-mas{color:var(--aviso-hondo)}
+/* ===== Monday: las cifras, lo que pide atencion y, al lado, tableros, personas, agentes y lo que se sabe ===== */
+.c-monday{grid-template-columns:minmax(0,1.45fr) minmax(360px,1fr);grid-template-rows:auto minmax(0,1fr)}
+.mo-cifras{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:12px}
+.mo-cifra{
+  flex:1 1 150px;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:12px;padding:12px 16px;text-align:left;
+  background:var(--tarjeta);border:1px solid var(--borde);border-radius:var(--radio);
+}
+button.mo-cifra{cursor:pointer}
+button.mo-cifra:hover{background:var(--alza)}
+.mo-cifra[aria-pressed="true"]{border-color:var(--acento)}
+.mo-cifra b{grid-row:1/3;font-size:32px;line-height:1;font-weight:700;letter-spacing:-.02em;color:var(--texto);font-variant-numeric:tabular-nums}
+.mo-cifra span{font-size:14px;font-weight:600;color:var(--suave)}
+.mo-cifra i{font-style:normal;font-size:12.5px;color:var(--apagado)}
+.mo-cifra b.mo-ojo,span.mo-ojo{color:var(--aviso-hondo)}
+.mo-atencion,.mo-lado{display:flex;flex-direction:column}
+.mo-atencion h3 button,.mo-pie button,.mo-va button{border:0;background:none;color:var(--enlace);font-size:13.5px;font-weight:600;letter-spacing:0;text-transform:none;cursor:pointer}
+.mo-atencion h3 button{margin-left:auto}
+.mo-atencion ul,.mo-dentro{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
+.panel li.mo-tarea{align-items:center;gap:14px;padding:10px 4px}
+.mo-que{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.mo-que b,.mo-persona b,.mo-agente b,.mo-saber b{font-size:14.5px;font-weight:600;line-height:1.35;color:var(--texto);overflow-wrap:anywhere}
+.mo-que span,.mo-persona span,.mo-agente span,.mo-saber span{font-size:13px;line-height:1.45;color:var(--apagado);overflow-wrap:anywhere}
+.mo-tarea>span{flex:none;font-size:13px;font-weight:600}
+.mo-quieta{color:var(--apagado)}
+.mo-mano{flex:none;display:flex;gap:4px}
+.mo-mano button,.mo-mas button{padding:7px 10px;border:0;border-radius:9px;background:none;color:var(--enlace);font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer}
+.mo-mano button:hover,.mo-mas button:hover{background:var(--alza)}
+.mo-lados{display:flex;gap:20px;margin-bottom:12px;border-bottom:1px solid var(--borde)}
+.mo-lados button{padding:4px 0 10px;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;background:none;font-size:14.5px;font-weight:600;color:var(--apagado);cursor:pointer}
+.mo-lados button:hover{color:var(--texto)}
+.mo-lados button[aria-pressed="true"]{color:var(--texto);border-bottom-color:var(--acento)}
+.mo-dentro h4{margin:16px 0 6px;font-size:14px;font-weight:700;color:var(--texto)}
+.mo-dentro .hacer{padding:10px 0 4px}
+.panel li.mo-tablero{flex-wrap:wrap;align-items:flex-start;gap:4px 12px;padding:10px 4px 10px 2px}
+.mo-tablero input,.mo-pie input{width:18px;height:18px;margin:1px 0 0;accent-color:var(--acento);cursor:pointer}
+.mo-lee{flex:1 0 100%;display:flex;flex-direction:column;gap:8px;margin:6px 0 4px;padding:12px 14px;border-radius:12px;background:var(--hueco)}
+.mo-cual{display:grid;grid-template-columns:140px minmax(0,1fr);align-items:center;gap:10px;font-size:13.5px;color:var(--suave)}
+.mo-cual select{min-width:0;padding:7px 9px;border:1px solid var(--borde-vivo);border-radius:9px;background:var(--tarjeta);font-family:inherit;font-size:13.5px;color:var(--texto)}
+.mo-hechos{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13.5px;color:var(--suave)}
+.mo-hechos>span{flex:1 0 100%}
+.mo-hechos label{display:flex;gap:7px;color:var(--texto);cursor:pointer}
+.mo-barra{display:flex;gap:2px;height:6px;margin-top:6px;border-radius:3px;overflow:hidden}
+.mo-barra i{flex:0 1 0;min-width:0;background:var(--borde-vivo)}
+.mo-barra .mo-hechas{background:var(--acento)}.mo-barra .mo-tarde{background:var(--aviso)}.mo-barra .mo-carga{background:var(--acento)}.mo-barra .mo-aire{background:transparent}
+.panel li.mo-persona{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:10px 4px}
+.mo-persona .mo-barra{grid-column:1/-1}
+.panel li.mo-agente,.panel li.mo-saber{flex-direction:column;align-items:stretch;gap:3px;padding:12px 4px}
+.mo-nota>button{width:100%;padding:8px 11px;border:1px solid transparent;border-radius:10px;background:var(--hueco);text-align:left;font-size:14px;line-height:1.5;color:var(--texto);overflow-wrap:anywhere;cursor:pointer}
+.mo-nota>button:hover{border-color:var(--borde-vivo)}
+.mo-nota>button.mo-falta{color:var(--enlace)}
+.mo-nota textarea{width:100%;padding:9px 11px;border:1px solid var(--acento);border-radius:10px;background:var(--tarjeta);font-family:inherit;font-size:14px;line-height:1.5;color:var(--texto);resize:vertical;outline:none}
+.mo-pie{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin-top:10px;padding-top:12px;border-top:1px solid var(--borde)}
+.mo-pie label{display:flex;gap:9px;font-size:13.5px;color:var(--suave);cursor:pointer}
+.mo-va{display:flex;align-items:center;gap:14px;padding:10px 16px;border-radius:12px;background:var(--alza);font-size:14px;color:var(--suave)}
+.mo-va span{flex:none;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mo-va progress{flex:1;min-width:60px;height:6px;accent-color:var(--acento)}
+.mo-empieza{margin:auto;max-width:560px;padding:20px;text-align:center}
+.mo-empieza h3{font-size:26px;font-weight:700;letter-spacing:-.01em;color:var(--texto)}
+.mo-empieza p{margin:12px 0 18px;font-size:16px;line-height:1.55;color:var(--suave)}
+.mo-empieza .hacer{justify-content:center}
 /* ===== las reuniones: grabar, la lista y la ficha con el acta ===== */
 .junta-nueva{display:flex;flex-direction:column;gap:12px}
 .junta-datos{display:flex;flex-direction:column;gap:9px}
@@ -1854,6 +1915,8 @@ body.soltar .redacta .lleva{outline:2px dashed var(--acento);outline-offset:6px;
   .c-reuniones .junta{grid-column:auto;grid-row:auto}
   .c-conexiones{grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;align-content:start;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
   .cx-lista{max-height:300px}
+  .c-monday{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-auto-rows:max-content;align-content:start;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
+  .mo-atencion ul,.mo-dentro{max-height:440px}
   .cx-ficha,.cx-actos{overflow:visible}
   .junta-dicho ol{max-height:420px}
   .obras{min-height:260px;max-height:330px}

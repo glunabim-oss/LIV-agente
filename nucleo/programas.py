@@ -792,6 +792,8 @@ def desconecta(p: Programa) -> str:
         llaves.guarda(p.id, **queda)              # no es un secreto: se queda para la proxima
     apunta(p, "desconectar", "liv", True)
     if p.id == "monday":
+        from . import monday
+        monday.olvida()
         return "He borrado la llave de este PC. Si quieres anularla del todo, regenérala en tu cuenta de Monday."
     if p.id == "dalux":
         return "He borrado la llave de este PC. Si quieres anularla del todo, se retira en Dalux, en las identidades de API."
@@ -974,6 +976,9 @@ def usa(args: dict):
         elif herramienta == "apply_changes" and como == "cambia":
             _PREPARADO.clear()
     apunta(p, herramienta, como, True, proyecto, enlace["version"], datos, "", time.monotonic() - empezo)
+    if p.id == "monday" and como == "cambia":
+        from . import monday                       # aqui, que monday importa este modulo
+        monday.cambiado(datos)
     if isinstance(salida, list):
         _ensena(p, herramienta, salida)
     if not p.ajeno:
