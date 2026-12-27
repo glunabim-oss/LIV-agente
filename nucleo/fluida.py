@@ -640,7 +640,9 @@ def _hace(mano, args: dict, ve: str) -> dict:
     try:
         salida = mano.hace(args)
     except Fallo as exc:
-        return caja.con_tema({"ok": False, "ve": ve, "dice": str(exc), "sale": mano.sale}, mano)
+        fuera = mano.falla_ajeno(args, exc)
+        _AJENO[0] = _AJENO[0] or fuera
+        return caja.con_tema({"ok": False, "ve": ve, "dice": (caja.DE_FUERA if fuera else "") + str(exc), "sale": mano.sale}, mano)
     except Exception as exc:                      # noqa: BLE001 - una herramienta no tumba la conversacion
         return caja.con_tema({"ok": False, "ve": ve, "dice": f"Ha fallado por dentro ({type(exc).__name__}).",
                               "sale": mano.sale}, mano)

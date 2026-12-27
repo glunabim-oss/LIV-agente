@@ -323,11 +323,13 @@
           <p class="callado" id="xContesta" hidden></p>
           <p class="callado cae" id="xDice" role="alert" hidden></p>
           <ol class="cx-pasos" id="xPasos" hidden></ol>
-          <form class="cx-forma" id="xToken" aria-label="La llave de Monday" hidden>
-            <input type="password" id="xTokenQue" autocomplete="off" spellcheck="false" maxlength="3000" placeholder="Pega aquí la llave" aria-label="La llave de Monday">
+          <form class="cx-forma" id="xToken" aria-label="Tu llave" hidden>
+            <input type="text" id="xTokenDonde" autocomplete="off" spellcheck="false" maxlength="300" placeholder="Dirección de la API" aria-label="Dirección de la API de Dalux" hidden>
+            <input type="password" id="xTokenQue" autocomplete="off" spellcheck="false" maxlength="3000" placeholder="Pega aquí la llave" aria-label="La llave">
             <button type="submit" class="lleno" id="xTokenVa">Conectar</button>
           </form>
-          <form class="cx-forma" id="xCliente" aria-label="Tu cliente de Google" hidden>
+          <form class="cx-forma" id="xCliente" aria-label="Tu cliente" hidden>
+            <input type="text" id="xClienteDonde" autocomplete="off" spellcheck="false" maxlength="200" placeholder="Tu espacio de BIMcollab" aria-label="Tu espacio de BIMcollab" hidden>
             <input type="text" id="xClienteQue" autocomplete="off" spellcheck="false" maxlength="200" placeholder="Client ID" aria-label="Client ID">
             <input type="password" id="xSecretoQue" autocomplete="off" spellcheck="false" maxlength="200" placeholder="Client secret" aria-label="Client secret">
             <button type="submit" class="lleno" id="xClienteVa">Conectar</button>

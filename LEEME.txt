@@ -285,8 +285,10 @@ QUÉ SABE HACER
 - Grabar una reunión, pasarla a texto y levantar el acta, con los acuerdos
   y quién quedó en hacer qué: «¿qué quedamos en la reunión de ayer?».
 - Trabajar en tus programas: Monday, Gmail, Google Calendar y Meet, Revit,
-  AutoCAD, Blender, SketchUp y GELA. «¿Qué tareas quedan en Monday?»,
-  «¿cuánto pierde un ducto de 110 con 90 m3/h en tres metros?».
+  AutoCAD, Blender, SketchUp, Dalux, BIMcollab y GELA. «¿Qué tareas quedan
+  en Monday?», «¿cuánto pierde un ducto de 110 con 90 m3/h en tres metros?».
+- Revisar modelos IFC: «¿qué ductos chocan con la estructura?», «¿qué ha
+  cambiado de la revisión B a la C?», y prepararte el BCF de coordinación.
 - Pasar una cita a tu Outlook, o invitar a alguien por correo.
 - Recordar lo que le digas de ti, de una conversación a otra.
 - Acordarse de lo que hablasteis otros días: «¿en qué quedamos de…?».
@@ -764,6 +766,14 @@ Los que ya se pueden conectar:
 - GELA, tu motor de ventilación y ductos: eliges su carpeta. Pide Node.js y
   el archivo «puente-liv.cjs», que va dentro de la carpeta de GELA. Las dos
   cosas, dentro de tu carpeta de usuario.
+- OpenBIM: para modelos IFC e incidencias BCF, vengan del programa que
+  vengan. No pide cuenta: pulsas «Instalar» (unos 80 MB) y ya está.
+- Dalux: con la dirección de la API de tu empresa y una llave. Las dos salen
+  de los ajustes de la empresa en Dalux, en las identidades de API. Si no
+  las ves, pide a tu contacto en Dalux que active la API.
+- BIMcollab: con el nombre de tu espacio y un cliente de API, que se pide por
+  correo a devsupport@bimcollab.com. Luego aceptas el permiso en tu
+  navegador; dura 30 días como mucho y después se vuelve a aceptar.
 El panel lista también los demás de tu flujo de trabajo, y dice de cada uno
 si LIV ya lo hace por su cuenta (OneDrive, Word, Excel, WhatsApp, buscar y
 leer en internet) o por qué todavía no.
@@ -786,6 +796,32 @@ SketchUp, qué puedes pedirle:
 - «Guarda una copia»: va a Documentos\LIV\SketchUp, sin pisar otra. Tu
   archivo no lo guarda LIV: lo guardas tú.
 Son modelos para ver y coordinar: no llevan cálculo ni datos de fabricante.
+
+OpenBIM, qué puedes pedirle (con el IFC dentro de tu carpeta de usuario):
+- «¿Qué lleva este modelo?», «suma los metros de ducto por medida»: las
+  cifras salen del modelo; lo que no trae la medida se cuenta aparte.
+- «Busca los choques entre los ductos y la estructura, y avísame de lo que
+  quede a menos de 5 centímetros»: mide cuánto se mete uno en otro, en qué
+  planta y dónde, y te enseña cada choque. Los elementos que no ha podido
+  medir te los dice: no son «sin choques».
+- «Compara esta entrega con la anterior» y «revisa que todos los ductos
+  lleven sistema», con tus reglas o con un archivo IDS.
+- «Prepárame el BCF»: una incidencia por choque, con su vista y su captura,
+  en Documentos\LIV\OpenBIM. Lo importas tú en BIMcollab, Zoom o Revit.
+- «¿Cuáles de estas incidencias siguen chocando?»: cruza un BCF con los
+  modelos de ahora. Para contestar escribe una copia; el original no se toca.
+LIV no cambia ningún modelo: el ajuste lo haces en tu programa.
+
+Dalux y BIMcollab, qué puedes pedirles:
+- «¿Cómo va el hospital en Dalux?»: abiertas, vencidas, paradas y de quién.
+- «Enséñame la incidencia 12», con su historia y sus fotos.
+- «Baja el último IFC de clima» (Dalux) o «bájame las abiertas a un BCF»
+  (BIMcollab), y las cruza con tus modelos.
+En los dos LIV SOLO MIRA: no crea, contesta ni cierra incidencias. En Dalux
+su API no lo permite; en BIMcollab te deja el BCF contestado y lo importas
+tú. Los choques de BIMcollab Zoom no se pueden lanzar desde fuera: se buscan
+con OpenBIM sobre los mismos IFC. Al bajar de BIMcollab un BCF va la vista
+principal de cada incidencia, sin planos de corte ni colores.
 
 Cómo trabaja en ellos:
 - MIRAR lo hace al momento. CAMBIAR algo (crear, mover, borrar, guardar) te
@@ -890,7 +926,10 @@ En el modo "fluida" eso lo lee el modelo de ElevenLabs.
 Tus programas conectados: LIV habla con cada uno directamente. Con Monday y
 Google, por internet y cifrado, con tu llave; Revit, AutoCAD, Blender,
 SketchUp y GELA no salen de tu PC. A Claude le llega lo que mira en ellos para
-contestarte (marcado con la flecha), nunca la llave. En el modo "fluida" lo
+contestarte (marcado con la flecha), nunca la llave. Con Dalux y BIMcollab,
+igual que con Monday: por internet y cifrado, solo a sus direcciones. Los
+modelos IFC se miden en tu PC; a Claude van los resultados y la imagen de lo
+que te enseña, no el archivo. En el modo "fluida" lo
 mira Claude, y a ElevenLabs le llegan su respuesta y el resultado de lo que
 apruebas. Los conectores de Revit, AutoCAD y Blender los hacen otros: LIV los
 abre sin su recogida de datos de uso cuando se puede apagar.

@@ -47,6 +47,7 @@ PERSONALIDAD = AGENTE / "personalidad.txt"
 HABILIDADES = AGENTE / "habilidades"
 MCP = AGENTE / "mcp.json"
 CONEXIONES = AGENTE / "conexiones.json"   # los programas conectados; sus llaves van cifradas por Windows
+BIMCOLLAB = AGENTE / "bimcollab.json"     # el permiso de BIMcollab: lo renueva su conector, que es otro proceso
 ACTOS = AGENTE / "conexiones.jsonl"       # lo que LIV ha hecho en ellos: que, cuando y como acabo
 PROGRAMAS = AGENTE / "programas"          # los conectores que instala LIV, cada uno en su carpeta
 CAPTURAS = AGENTE / "capturas"
