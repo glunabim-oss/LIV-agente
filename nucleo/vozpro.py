@@ -123,7 +123,7 @@ def _traduce(codigo: int, cuerpo: bytes) -> Fallo:
         # La clave vale, pero se creo con permisos sueltos y este no lo tiene.
         return Fallo("A tu clave de ElevenLabs le falta un permiso para esto. En elevenlabs.io, en "
                      "Developers, API Keys, edita la clave y dale acceso a todo (o al menos a Voces, "
-                     "Texto a voz y ElevenAgents), o crea otra sin restricciones. " + mensaje,
+                     "Texto a voz y Voz a texto), o crea otra sin restricciones. " + mensaje,
                      "CLAVE_VOZ_PERMISO", 403)
     if any(p in junto for p in ("free user", "free_user", "free tier", "free plan")) and (
             "library" in junto or "voice" in junto):

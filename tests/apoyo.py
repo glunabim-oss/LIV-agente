@@ -12,7 +12,7 @@ import zlib
 from pathlib import Path
 from unittest import mock
 
-from nucleo import (bimcollab, bimcollab_mcp, contactos, correo, dalux_mcp, encargos, enlaces, fluida, google, lugar, paginas,
+from nucleo import (bimcollab, bimcollab_mcp, contactos, correo, dalux_mcp, encargos, enlaces, google, lugar, paginas,
                     programas, proyectos, reuniones, rutinas, tiempo)
 
 
@@ -116,7 +116,7 @@ def casa_de_prueba(caso):
     no_sale = mock.Mock(side_effect=AssertionError("una prueba ha intentado salir a internet a por el correo"))
     for donde, nombre, valor in ((correo, "_abre_imap", no_sale), (correo, "_abre_smtp", no_sale),
                                  (correo, "_ULTIMO", {}), (correo, "_HOJA", {}), (correo, "_BANDEJA", []),
-                                 (correo, "_ORDEN", [0]), (fluida, "_AJENO", [False])):
+                                 (correo, "_ORDEN", [0])):
         parche = mock.patch.object(donde, nombre, valor)
         parche.start()
         caso.addCleanup(parche.stop)

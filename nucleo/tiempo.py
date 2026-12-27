@@ -6,8 +6,7 @@ pronostico. Va a Open-Meteo, que no pide cuenta ni clave. Sin ciudad puesta no s
 le pide nada a nadie.
 
 A Claude la ciudad le llega solo cuando la persona pregunta por el tiempo: ahi el
-modelo usa `dicho()` en vez de buscar en internet, que cuesta. En la conversacion
-fluida, donde quien piensa es el modelo de ElevenLabs, se le da sin el nombre.
+modelo usa `dicho()` en vez de buscar en internet, que cuesta.
 
 No bloquea nunca a la ventana: el pronostico se pide en un hilo aparte y los
 paneles ensenan el ultimo que se tiene.
@@ -309,11 +308,8 @@ def _dia(fecha: str, hoy: date) -> str:
     return {0: "Hoy, " + nombre, 1: "Mañana, " + nombre}.get((dia - hoy).days, nombre.capitalize())
 
 
-def dicho(nombra: bool = True) -> str:
-    """El tiempo de la ciudad del panel, en frases, para que el modelo conteste sin buscar en internet.
-
-    Con `nombra` falso no se dice que ciudad es: asi se le da a quien no tiene por que saberla.
-    """
+def dicho() -> str:
+    """El tiempo de la ciudad del panel, en frases, para que el modelo conteste sin buscar en internet."""
     donde = sitio()
     if not donde:
         return SIN_CIUDAD
@@ -326,7 +322,7 @@ def dicho(nombra: bool = True) -> str:
         partes.append(f"sensación de {lectura['siente']}")
     if "viento" in lectura:
         partes.append(f"viento de {lectura['viento']} km/h")
-    lugar = donde["nombre"] if nombra else "la ciudad que la persona tiene puesta en el panel (su nombre no se te da)"
+    lugar = donde["nombre"]
     viejo = "" if time.time() - cuando < CADA + REINTENTA else " y no he podido actualizarlo"
     lineas = [f"El tiempo en {lugar}, leído a las {leido:%H:%M}{viejo}. Ahora: {', '.join(partes)}."]
     for dia in lectura.get("dias", ()):

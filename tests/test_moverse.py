@@ -8,9 +8,9 @@ import re
 import unittest
 from pathlib import Path
 
-from nucleo import agente, encargos, fluida, herramientas, servidor
+from nucleo import agente, encargos, herramientas, servidor
 from nucleo.errores import Fallo
-from tests.apoyo import casa_de_prueba, respuesta
+from tests.apoyo import respuesta
 from tests.test_agente import Caso as CasoAgente, usa
 
 UI = Path(__file__).resolve().parents[1] / "ui"
@@ -105,7 +105,7 @@ class TurnoTests(CasoAgente):
 
     def test_the_step_carries_the_gesture_and_the_framing_and_no_panel(self):
         paso, resultado = self.mueve({"gesto": "saluda", "encuadre": "medio"})
-        self.assertEqual(paso, {"t": "accion", "ve": "moverse · de medio cuerpo, saludar", "ok": True, "sale": False,
+        self.assertEqual(paso, {"t": "accion", "ve": "moverse · de medio cuerpo, saludar", "ok": True, "sale": False, "breve": True,
                                 "gesto": "saluda", "encuadre": "medio"})
         self.assertNotIn("is_error", resultado)
         # Llega antes que lo que dice al acompañarlo: la ventana la mueve y luego suena.
@@ -132,33 +132,6 @@ class TurnoTests(CasoAgente):
         a = self.agente(respuesta([usa("avisos_puestos", {"gesto": "gira"})], "tool_use"), respuesta([HOLA]))
         a.turno("qué avisos hay", self.visto.append)
         self.assertNotIn("gesto", self.de("accion")[0])
-
-
-class FluidaTests(unittest.TestCase):
-    """La conversación fluida: lo que contesta el servidor a la mano lo lleva igual."""
-
-    def setUp(self):
-        casa_de_prueba(self)
-        self.agente = agente.Agente(cliente=None)
-
-    def test_she_has_it_there_too_even_without_the_key(self):
-        mano = fluida.manos(self.agente)["moverse"]
-        config = fluida._config(mano)
-        self.assertEqual(config["parameters"]["properties"]["gesto"]["enum"], list(herramientas.GESTOS))
-        self.assertEqual(config["parameters"]["required"], [])
-        self.assertIn("No la uses por tu cuenta", config["description"])
-
-    def test_what_was_asked_reaches_the_window(self):
-        hecho = fluida.usa(self.agente, "moverse", {"gesto": "gira", "encuadre": "entero"})
-        self.assertEqual((hecho["ok"], hecho["gesto"], hecho["encuadre"], hecho["sale"]), (True, "gira", "entero", False))
-        self.assertNotIn("tema", hecho)
-        self.assertNotIn("permiso", hecho)
-        self.assertNotIn("encuadre", fluida.usa(self.agente, "moverse", {"gesto": "saluda", "encuadre": ""}))
-
-    def test_a_movement_that_does_not_exist_is_a_failure(self):
-        hecho = fluida.usa(self.agente, "moverse", {"gesto": "voltereta"})
-        self.assertEqual((hecho["ok"], "gesto" in hecho), (False, False))
-        self.assertIn("no lo sé hacer", hecho["dice"])
 
 
 if __name__ == "__main__":

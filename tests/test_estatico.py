@@ -271,7 +271,7 @@ class GraficaTests(unittest.TestCase):
     WEBGL = set(" ".join(DICHAS["webgl"]).split())
     WEBGL2 = WEBGL | set(" ".join(DICHAS["webgl2"]).split())
     # Lo que no se escribe aquí: viene hecho, en un solo archivo, y no se edita a mano.
-    DE_FUERA = ("three.js", "elevenlabs.js")
+    DE_FUERA = ("three.js",)
 
     @staticmethod
     def malas(fuente: str, existen: set) -> list:

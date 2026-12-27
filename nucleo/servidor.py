@@ -38,10 +38,8 @@ ARCHIVOS = {
     "/graba.js": ("graba.js", "text/javascript"), "/reuniones.js": ("reuniones.js", "text/javascript"),
     # Las conexiones con los programas de la persona, y su panel.
     "/conexiones.js": ("conexiones.js", "text/javascript"),
-    # La libreria oficial de ElevenLabs para la conversacion fluida, y su audio. Solo se pide en ese modo.
-    "/elevenlabs.js": ("elevenlabs.js", "text/javascript"),
-    "/elevenlabs-entra.js": ("elevenlabs-entra.js", "text/javascript"),
-    "/elevenlabs-sale.js": ("elevenlabs-sale.js", "text/javascript"),
+    # El oido en directo de la conversacion fluida, y su microfono.
+    "/escucha.js": ("escucha.js", "text/javascript"), "/escucha-entra.js": ("escucha-entra.js", "text/javascript"),
     "/rostro.jpg": ("rostro.jpg", "image/jpeg"), "/cerrados.jpg": ("cerrados.jpg", "image/jpeg"),
     "/boca1.jpg": ("boca1.jpg", "image/jpeg"), "/boca2.jpg": ("boca2.jpg", "image/jpeg"),
     # El busto sobre el que va la cara, su relieve (para que la cabeza gire) y su silueta.
@@ -88,11 +86,10 @@ ARCHIVOS = {
     "/movimientos.json": ("movimientos.json", "application/json"),
     "/movimientos.bin": ("movimientos.bin", "application/octet-stream"),
 }
-# La ventana solo habla con este servidor y, en la conversacion fluida, con ElevenLabs.
+# La ventana solo habla con este servidor y, en la conversacion fluida, con el oido de ElevenLabs.
 NORMA = ("default-src 'self'; frame-ancestors 'none'; base-uri 'none'; "
          "form-action 'none'; media-src blob:; img-src 'self' blob:; object-src 'none'; "
-         "connect-src 'self' https://api.elevenlabs.io wss://api.elevenlabs.io "
-         "https://livekit.rtc.elevenlabs.io wss://livekit.rtc.elevenlabs.io")
+         "connect-src 'self' wss://api.elevenlabs.io")
 CABE = 8 * 1024 * 1024     # lo mas que se acepta en una peticion
 SUBE = correo.ENVIA + 4096 # ...salvo un archivo para adjuntar a un correo: lo que cabe en un correo
 MICROS = ("granted", "prompt", "denied")       # lo que un navegador dice de un permiso
@@ -432,7 +429,6 @@ class Puerta(BaseHTTPRequestHandler):
         elif ruta == "voz_tono":
             # Como habla la voz de ElevenLabs: natural, tal cual, tranquila o suave.
             vozpro.entona(dato.get("tono"))
-            fluida.reintenta()
             self._responde(_json(a.estado()))
         elif ruta == "voz_quita":
             vozpro.quita_clave()
@@ -440,28 +436,13 @@ class Puerta(BaseHTTPRequestHandler):
         elif ruta == "voz_consumo":
             # Lo gastado en ElevenLabs, contado por ElevenLabs: creditos usados y tope del plan.
             self._responde(_json(vozpro.consumo(bool(dato.get("fresco")))))
-        elif ruta == "fluida_dicho":
-            # En la conversacion fluida quien contesta es el agente de ElevenLabs: la ventana
-            # cuenta aqui lo que se dijo, para que tambien quede en el diario.
-            diario.apunta(str(dato.get("pides") or ""), str(dato.get("dice") or ""))
-            fluida.dicho(dato.get("pides"), dato.get("dice"))       # y por si cuelga y reabre enseguida
-            self._responde(_json({"apuntado": True}))
+        elif ruta == "fluida_pase":
+            self._responde(_json(fluida.pase()))
         elif ruta == "fluida_apunta":
             self._responde(_json(fluida.apunta(dato)))
-        elif ruta == "fluida_cuenta":
-            self._responde(_json(fluida.cuenta(dato.get("conversacion"))))
         elif ruta == "voz_prueba":
             audio = vozpro.prueba(str(dato.get("voz") or ""))
             self._responde(audio, _tipo(audio))
-        elif ruta == "fluida_pase":
-            self._responde(_json(fluida.pase(a.agente(), str(dato.get("via") or ""))))
-        elif ruta == "fluida_mano":
-            self._responde(_json(fluida.usa(a.agente(), dato.get("nombre"), dato.get("args"))))
-        elif ruta == "fluida_decide":
-            self._responde(_json(fluida.decide(dato.get("n"), bool(dato.get("si")))))
-        elif ruta == "fluida_cerebro":
-            fluida.elige(str(dato.get("cerebro") or ""))
-            self._responde(_json(a.estado()))
         elif ruta == "di":
             audio = a.sentidos.di(str(dato.get("texto") or "")[:600])
             if audio is None:
@@ -608,8 +589,7 @@ class Puerta(BaseHTTPRequestHandler):
                 correo.desadjunta()
             elif dato.get("quita") is not None:
                 correo.desadjunta(dato.get("quita"))
-            # Con la nota que se le da al modelo (los nombres): en la conversacion fluida la pasa la ventana.
-            self._responde(_json({**correo.bandeja(), "nota": correo.nota_bandeja()}))
+            self._responde(_json(correo.bandeja()))
         elif ruta == "correo_firma":
             # La imagen que va al pie de los correos. Con la imagen en el cuerpo, se pone; con `ancho`,
             # se cambia a que ancho se ensena; con `quita`, se quita.

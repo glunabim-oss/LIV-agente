@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from nucleo import agente, documentos, fluida, herramientas, paginas, red
+from nucleo import agente, documentos, herramientas, paginas, red
 from nucleo.errores import Fallo
 from tests.apoyo import Red, casa_de_prueba, respuesta
 
@@ -207,15 +207,6 @@ class ConfianzaTests(Caso):
         self.assertEqual(self.pedidas, [])
         paginas.conoce(self.sitio + "/uta")
         self.assertIn("UTA serie X", mano.hace({"direccion": self.sitio + "/uta"}))
-
-    def test_the_voice_agent_does_not_get_the_raw_page(self):
-        a = agente.Agente(cliente=Red().cliente())
-        preguntas = []
-        with mock.patch.object(fluida, "_con_claude", return_value=True), \
-                mock.patch.object(fluida, "_aparte", side_effect=lambda ag, cat, internet, dicho: preguntas.append([h.nombre for h in cat]) or "7 kW"):
-            self.assertNotIn("leer_pagina", fluida.manos(a))
-            fluida.usa(a, "buscar_en_internet", {"pregunta": "potencia de la X-10"})
-        self.assertEqual(preguntas, [["leer_pagina"]])
 
     def test_the_tool_is_declared_as_the_rules_say(self):
         mano = herramientas.por_nombre()["leer_pagina"]

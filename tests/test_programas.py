@@ -15,7 +15,7 @@ from importlib.util import find_spec
 from pathlib import Path
 from unittest import mock
 
-from nucleo import agente, comprobar, enlaces, fluida, google, herramientas, llaves, lugar, programas
+from nucleo import agente, comprobar, enlaces, google, herramientas, llaves, lugar, programas
 from nucleo.errores import Fallo
 from nucleo.programas import POR_ID, PROGRAMAS, clase
 from tests.apoyo import Red, casa_de_prueba, respuesta
@@ -500,52 +500,6 @@ class ConClaudeTests(ConMonday):
         a.turno("mueve ese ducto", self.visto.append)
         self.assertFalse([e for e in self.visto if e["t"] == "permiso"])
         self.assertIn("no está conectado", next(e for e in self.visto if e["t"] == "accion")["dice"])
-
-
-class FluidaTests(ConClaudeTests):
-    """En la conversación fluida, quien toca los programas es el Claude de LIV, no el modelo de voz."""
-    test_changing_something_waits_for_the_click_and_then_it_is_done = None
-    test_after_reading_a_board_an_idea_that_could_come_from_it_waits_too = None
-    test_working_in_a_program_gets_more_steps_than_a_chat = None
-    test_a_program_that_is_not_connected_is_said_and_not_asked = None
-
-    def manos(self, *respuestas):
-        parche = mock.patch.object(fluida, "_con_claude", return_value=True)
-        parche.start()
-        self.addCleanup(parche.stop)
-        self.red = Red(*respuestas)
-        return agente.Agente(cliente=self.red.cliente())
-
-    def test_the_voice_only_says_what_it_wants_and_never_sees_the_raw_tools(self):
-        dadas = fluida.manos(self.manos())
-        self.assertNotIn("programas", dadas)
-        config = fluida._config(dadas["usar_programa"])
-        self.assertEqual(sorted(config["parameters"]["properties"]), ["encargo", "programa"])
-        self.assertEqual(config["response_timeout_secs"], fluida.ESPERA_LENTA)
-        with mock.patch.object(fluida, "_con_claude", return_value=False):
-            self.assertNotIn("usar_programa", fluida.manos(agente.Agente()))
-
-    def test_a_question_comes_back_answered(self):
-        a = self.manos(self.usa("usar_programa", self.orden("get_board_info", {"boardId": 5})), self.di("Tiene dos columnas."))
-        hecho = fluida.usa(a, "usar_programa", {"programa": "Monday", "encargo": "qué columnas tiene el tablero 5"})
-        self.assertEqual((hecho["ok"], hecho["dice"], hecho["tema"]), (True, "Tiene dos columnas.", "conexiones"))
-        self.assertTrue(fluida._AJENO[0])
-        self.assertIn("qué columnas tiene el tablero 5", json.dumps(self.red.pedidos[0], ensure_ascii=False))
-
-    def test_each_change_reaches_the_screen_as_its_own_box_and_waits(self):
-        dos = respuesta([{"type": "tool_use", "id": f"t{i}", "name": "usar_programa",
-                          "input": self.orden("create_item", {"boardId": 5, "name": n})} for i, n in enumerate(("Uno", "Dos"))],
-                        razon="tool_use")
-        a = self.manos(dos, self.di("Te pido crear dos elementos."))
-        hecho = fluida.usa(a, "usar_programa", {"programa": "Monday", "encargo": "crea Uno y Dos"})
-        self.assertIn("NO ESTÁ HECHO", hecho["dice"])
-        (otro,) = hecho["otros"]
-        self.assertIn('"name": "Uno"', hecho["detalle"])
-        self.assertIn('"name": "Dos"', otro["detalle"])
-        json.dumps(hecho)                                   # llega a la ventana: tiene que poder escribirse
-        self.assertIn("nada", programas.usa(self.orden("search")))
-        fluida.decide(hecho["permiso"], False)
-        self.assertIn("creado: Dos (van 1)", fluida.decide(otro["permiso"], True)["nota"])
 
 
 class GoogleTests(unittest.TestCase):

@@ -14,7 +14,7 @@ from contextlib import closing
 from http.client import HTTPConnection
 from pathlib import Path
 
-from nucleo import (agenda, agente, archivos, avisos, correo, diario, encargos, fluida, lugar, nube, pc, rutinas,
+from nucleo import (agenda, agente, archivos, avisos, correo, encargos, lugar, nube, pc, rutinas,
                     servidor, tablero, tiempo)
 from nucleo.errores import Fallo
 from tests.apoyo import Red, casa_de_prueba, png, respuesta
@@ -588,19 +588,6 @@ class PanelesTests(Caso):
         self.assertIn("en la planta 2 quedamos en fibra", vuelta)
         self.assertIn("LO ÚLTIMO QUE HABLASTEIS", json.dumps(self.red.pedidos[1]["system"], ensure_ascii=False))
         self.assertEqual(self.dice("estado")[1]["diario"]["turnos"], 2)
-
-    def test_what_is_said_in_the_fluid_conversation_is_kept_too(self):
-        self.abre()
-        fluida.ULTIMO.update(cuando=0.0, hablado=[])
-        codigo, _, crudo = self.pide("/api/fluida_dicho", {"pides": "¿qué hora es?", "dice": "Las nueve."}, llave=False)
-        self.assertEqual((codigo, json.loads(crudo)["codigo"]), (403, "SIN_LLAVE"))
-        self.assertEqual(self.dice("fluida_dicho", {"pides": "¿qué hora es?", "dice": "Las nueve y cuarto."}), (200, {"apuntado": True}))
-        self.assertEqual(self.dice("fluida_dicho", {"pides": None, "dice": ["raro"]})[0], 200)
-        self.assertEqual(self.dice("fluida_dicho", {})[0], 200)
-        self.assertEqual([(e["p"], e["d"]) for e in diario._lineas()],
-                         [("¿qué hora es?", "Las nueve y cuarto."), ("", "['raro']")])
-        # Y queda a mano por si la conversación se cuelga y se reabre enseguida.
-        self.assertEqual(fluida.ULTIMO["hablado"][0], ("¿qué hora es?", "Las nueve y cuarto."))
 
     def test_the_weather_needs_the_key_and_refuses_nonsense(self):
         self.abre()

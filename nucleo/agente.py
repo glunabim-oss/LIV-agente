@@ -53,7 +53,7 @@ TU CARÁCTER
 
 # Las reglas. No dependen del caracter y no se cambian desde el.
 # Cuanto habla. Vale igual para la voz por frases (se paga cada letra dicha) y para la
-# conversacion fluida (se paga cada segundo de linea): lo que se ahorra es lo que no hace falta oir.
+# conversacion fluida: lo que se ahorra es lo que no hace falta oir.
 CUANTO = """
 
 CUÁNTO HABLAS

@@ -9,7 +9,7 @@ import json
 import unittest
 from unittest import mock
 
-from nucleo import agenda, agente, correo, escenas, fluida, herramientas, lugar, pc, tablero
+from nucleo import agenda, correo, escenas, herramientas, lugar, tablero
 from nucleo.errores import Fallo
 from tests import buzon as B
 from tests.apoyo import casa_de_prueba, respuesta
@@ -59,15 +59,6 @@ class PasosTests(CasoAgente):
                         respuesta([{"type": "text", "text": "Apuntado."}]))
         a.turno("recuerda que me gusta el café solo", self.visto.append)
         self.assertNotIn("tema", self.de("accion")[0])
-
-    def test_in_the_fluid_conversation_the_step_says_it_as_well(self):
-        yo = agente.Agente(cliente=None)
-        hecho = fluida.usa(yo, "agenda", {})
-        self.assertEqual((hecho["ok"], hecho["tema"]), (True, "agenda"))
-        with mock.patch.object(pc, "ejecuta") as ejecuta:
-            pedido = fluida.usa(yo, "ejecutar", {"orden": "Stop-Process -Name chrome", "para_que": "cerrar Chrome"})
-        ejecuta.assert_not_called()
-        self.assertEqual((pedido["tema"], bool(pedido["permiso"])), ("pc", True))
 
 
 class MesTests(unittest.TestCase):

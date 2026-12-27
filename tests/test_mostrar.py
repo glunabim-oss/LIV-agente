@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from nucleo import agenda, agente, contactos, correo, escenas, fluida, herramientas, proyectos, vista
+from nucleo import agenda, agente, contactos, correo, escenas, herramientas, proyectos, vista
 from tests.apoyo import Red, casa_de_prueba, respuesta
 
 UI = Path(__file__).resolve().parent.parent / "ui"
@@ -111,16 +111,8 @@ class MostrarTests(Caso):
             self.assertEqual(self.usa("mostrar", panel=panel)[0]["tema"], panel)
         self.assertFalse(self.usa("mostrar", panel="cocina")[0]["ok"])
 
-    def test_it_also_works_while_talking(self):
-        agenda.pon("Llegada del mueble", LUNES, "09:00")
-        self.assertIn("mostrar", fluida.manos(agente.Agente()))
-        hecho = fluida.usa(agente.Agente(), "mostrar", {"panel": "agenda", "cual": "mueble"})
-        self.assertEqual((hecho["ok"], hecho["tema"], hecho["dia"]), (True, "agenda", LUNES))
-        self.assertEqual(fluida.usa(agente.Agente(), "apuntar_cita", {"titulo": "Otra", "dia": "2027-03-01"})["dia"], "2027-03-01")
-
     def test_she_knows_the_window_is_hers(self):
-        for dicho in (agente.Agente().sistema, fluida.instrucciones()):
-            self.assertIn("nunca digas que no puedes cambiar lo que sale en la pantalla", dicho)
+        self.assertIn("nunca digas que no puedes cambiar lo que sale en la pantalla", agente.Agente().sistema)
 
 
 if __name__ == "__main__":

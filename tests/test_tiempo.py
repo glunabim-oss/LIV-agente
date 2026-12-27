@@ -433,16 +433,14 @@ class PreguntadoTests(Caso):
             self.mano.hace({})
         self.assertEqual(self.pedidos, [(40.42, -3.7), (-33.46, -70.65)])
 
-    def test_the_tool_is_marked_as_sending_something_out_and_can_hide_the_name(self):
+    def test_the_tool_is_marked_as_sending_something_out_and_never_gives_the_coordinates(self):
         self.assertTrue(self.mano.sale, "la ciudad llega a Claude: la pantalla lo marca")
         self.assertFalse(self.mano.permiso)
         self.assertEqual(self.mano.esquema()["input_schema"]["properties"], {})
         self.sirve(REAL)
         tiempo.pon("Villanueva del Trabuco", 37.03, -4.34)
-        sin_nombre = tiempo.dicho(nombra=False)
-        self.assertIn("8 grados", sin_nombre)
-        self.assertNotIn("Trabuco", sin_nombre)
-        self.assertNotIn("37.03", sin_nombre + self.mano.hace({}), "las coordenadas no se le dan a nadie")
+        self.assertIn("8 grados", self.mano.hace({}))
+        self.assertNotIn("37.03", self.mano.hace({}), "las coordenadas no se le dan a nadie")
 
 
 if __name__ == "__main__":

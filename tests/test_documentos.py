@@ -21,7 +21,7 @@ import zlib
 from pathlib import Path
 from unittest import mock
 
-from nucleo import agente, comprobar, documentos, encargos, fluida, herramientas, lugar, pc
+from nucleo import agente, comprobar, documentos, encargos, herramientas, lugar, pc
 from nucleo.errores import Fallo
 from tests.apoyo import Red, casa_de_prueba, respuesta
 
@@ -461,24 +461,6 @@ class ManosTests(unittest.TestCase):
     def test_an_errand_can_read_and_look_at_documents(self):
         self.assertIn("leer_archivo", encargos.PUEDE)
         self.assertIn("mirar_archivo", encargos.PUEDE)
-
-    def test_the_voice_agent_looks_through_livs_own_claude(self):
-        sin = fluida.manos(agente.Agente())
-        self.assertIn("leer_archivo", sin)
-        self.assertNotIn("mirar_archivo", sin, "el modelo de ElevenLabs no ve imágenes")
-        with mock.patch.object(fluida, "_con_claude", return_value=True), \
-                mock.patch.object(fluida, "_aparte", return_value="Es un plano de la planta 2.") as aparte:
-            mirar = fluida.manos(agente.Agente())["mirar_archivo"]
-            self.assertEqual(set(mirar.esquema()["input_schema"]["properties"]), {"ruta", "paginas", "pregunta"})
-            self.assertEqual(mirar.esquema()["input_schema"]["required"], ["ruta", "pregunta"])
-            self.assertTrue(mirar.sale)
-            dicho = mirar.hace({"ruta": self.ruta("escaneado.pdf"), "paginas": "2", "pregunta": "¿qué cota tiene el conducto?"})
-        self.assertEqual(dicho, "Es un plano de la planta 2.")
-        _, catalogo, internet, encargo = aparte.call_args.args
-        self.assertEqual(([m.nombre for m in catalogo], internet), (["mirar_archivo"], False))
-        self.assertEqual(encargo, "Mira con mirar_archivo este archivo: " + self.ruta("escaneado.pdf") + " (páginas 2). "
-                                  "Contesta en dos o tres frases, para decirlo en voz alta: ¿qué cota tiene el conducto?")
-        self.assertEqual(fluida._config(mirar)["response_timeout_secs"], fluida.ESPERA_LENTA)
 
 
 class InstalarTests(unittest.TestCase):

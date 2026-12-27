@@ -409,28 +409,12 @@ def turnos(cuantos: int = 12) -> list[str]:
     lineas = ["", "ULTIMOS TURNOS (segundos: audio / entender / pensar / voz / total)"]
     for t in hechos:
         if t.get("fluida_cuenta"):
-            # Lo que costo una conversacion fluida, y de que: los minutos de linea y el modelo.
-            ve = lambda v: "?" if v is None else v                    # noqa: E731
-            fin = str(t.get("fin") or "")
-            lineas.append(f"  {str(t.get('cuando', ''))[11:]}  fluida {str(t.get('modelo', '?')).replace('claude-', ''):11}"
-                          f" {t.get('segundos', 0)} s costo {ve(t.get('creditos'))} creditos"
-                          f" (linea {ve(t.get('linea'))}, modelo {ve(t.get('del_modelo'))})"
-                          f"  hablo sin que le dijeran nada: {t.get('sola', 0)}" + (f"  ·  fin: {fin}" if fin else ""))
-            continue
+            continue                              # de cuando la llevaba el agente de ElevenLabs
         if t.get("fluida"):
-            # Una conversacion fluida entera: lo que importa es si se la pudo cortar.
-            lineas.append(f"  {str(t.get('cuando', ''))[11:]}  fluida {str(t.get('modelo', '?')).replace('claude-', ''):11}"
-                          f" {t.get('segundos', 0)} s por la via {t.get('via', '?')}"
-                          f"  cortes {t.get('cortes', 0)}  a mano {t.get('manos', 0)}"
-                          f"  bajo la voz {t.get('bajadas', 0)} (en falso {t.get('falsas', 0)})")
-            # Si la ventana no consigue medir su sonido, la boca va a compas y no con la voz.
-            sonido = "" if "mide" not in t else "  ·  su sonido: " + (
-                f"medido (en silencio baja a {t.get('suelo', 0)})" if t["mide"] else "SIN MEDIR")
-            lineas.append(f"      microfono mientras ella habla: fondo {t.get('fondo', 0)}, pico {t.get('pico', 0)}"
-                          f"  ·  voz encima segun ElevenLabs: {t.get('vad', 0)}{sonido}")
-            if t.get("voz"):
-                # Con que voz hablo: en modo expresivo interpreta lo que se le escribe (una risa, un tono).
-                lineas.append(f"      voz: {t['voz']}  ·  " + ("en modo expresivo" if t.get("viva") else "sin modo expresivo"))
+            # Una conversacion fluida entera: con que oido, si se la pudo cortar y si se oyo a si misma.
+            lineas.append(f"  {str(t.get('cuando', ''))[11:]}  fluida {t.get('oido') or '?'}  {t.get('segundos', 0)} s"
+                          f"  turnos {t.get('turnos', 0)}  cortes {t.get('cortes', 0)}  ecos {t.get('ecos', 0)}"
+                          f"  caidas {t.get('caidas', 0)}")
             continue
         oido, voz = t.get("oido_estado") or {}, t.get("voz_estado") or {}
         lineas.append(f"  {str(t.get('cuando', ''))[11:]}  {t.get('modelo', '?').replace('claude-', ''):11}"

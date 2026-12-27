@@ -1,0 +1,122 @@
+'use strict';
+// node --test tests/escucha.test.js
+// El oído en directo, contra un ElevenLabs fingido: qué se le manda, qué se hace cuando rechaza o se
+// corta, y las cuentas que dicen si lo que se oye es la persona o la propia voz de LIV.
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+const guion=n=>fs.readFileSync(path.join(__dirname,'../ui',n),'utf8');
+const espera=(ms=10)=>new Promise(r=>setTimeout(r,ms));
+
+const OIDOS=[{model_id:'uno',audio_format:'pcm_16000'},{model_id:'dos',audio_format:'pcm_16000'}];
+function monta(responde){
+  const m={sockets:[],pases:0,visto:[],pistas:0,cerrados:0,nodo:null,modulos:[]};
+  class WS{
+    constructor(url){this.url=new URL(url);this.readyState=0;this.mandado=[];m.sockets.push(this);
+      setTimeout(()=>responde(this,m.sockets.length),1)}
+    llega(d){this.onmessage({data:JSON.stringify(d)})}
+    empieza(){this.readyState=1;this.llega({message_type:'session_started'})}
+    send(t){this.mandado.push(JSON.parse(t))}
+    close(){if(this.readyState===3)return;this.readyState=3;setTimeout(()=>this.onclose&&this.onclose({}),0)}
+  }
+  const caja={console,setTimeout,clearTimeout,URLSearchParams,WebSocket:WS,btoa,LIV_ESPERAS:[1,1],LIV_CONECTA:60,
+    navigator:{mediaDevices:{getUserMedia:async o=>{m.pide=o;return {getTracks:()=>[{stop(){m.pistas++}}]}}}},
+    AudioContext:class{constructor(o){m.ritmo=o.sampleRate;this.audioWorklet={addModule:async u=>{m.modulos.push(u)}}}
+      createMediaStreamSource(){return {connect(){}}} close(){m.cerrados++;return Promise.resolve()}},
+    AudioWorkletNode:class{constructor(){this.port={};m.nodo=this}}};
+  caja.window=caja;
+  const L=vm.runInNewContext(guion('escucha.js')+'\n;LivEscucha',caja);
+  m.abre=()=>L.abre(async()=>{m.pases++;return {pase:'pase'+m.pases,donde:'wss://api.elevenlabs.io/x',oidos:OIDOS}},
+    {parcial:t=>m.visto.push(['parcial',t]),dicho:t=>m.visto.push(['dicho',t]),nivel:n=>m.visto.push(['nivel',n]),cae:e=>m.visto.push(['cae',e.message])});
+  m.habla=(...n)=>m.nodo.port.onmessage({data:{pcm:Int16Array.from(n).buffer,fuerza:.1}});
+  return m;
+}
+const L=vm.runInNewContext(guion('escucha.js')+'\n;LivEscucha',{window:{}});
+
+test('manda el micrófono en trozos y cuenta lo que se va entendiendo',async()=>{
+  const m=monta(ws=>ws.empieza());
+  const o=await m.abre(), ws=m.sockets[0];
+  assert.equal(m.pide.audio.echoCancellation,true,'sin esto se oiría a sí misma');
+  assert.equal(m.ritmo,16000);
+  assert.deepEqual(m.modulos,['/escucha-entra.js']);
+  assert.equal(ws.url.searchParams.get('token'),'pase1');
+  assert.equal(ws.url.searchParams.get('model_id'),'uno');
+  m.habla(1,-2);
+  const {audio_base_64,...resto}=ws.mandado[0];
+  assert.deepEqual(resto,{message_type:'input_audio_chunk',commit:false,sample_rate:16000});
+  assert.deepEqual([...Buffer.from(audio_base_64,'base64')],[1,0,254,255]);
+  ws.llega({message_type:'partial_transcript',text:'abre',turn_probability:.1});
+  ws.llega({message_type:'committed_transcript',text:'Abre la agenda.'});
+  assert.deepEqual(m.visto.filter(x=>x[0]!=='nivel'),[['parcial','abre'],['dicho','Abre la agenda.']]);
+  o.cierra();o.cierra();
+  await espera();
+  assert.deepEqual([m.pistas,m.cerrados,ws.readyState,m.sockets.length],[1,1,3,1],'colgar suelta el micrófono y no reconecta');
+});
+
+test('si la cuenta no tiene el primer oído, usa el segundo con otro pase',async()=>{
+  const m=monta((ws,n)=>n===1?ws.llega({message_type:'invalid_request',error:'x'}):ws.empieza());
+  const o=await m.abre();
+  assert.deepEqual([m.pases,o.oido,m.sockets[1].url.searchParams.get('token')],[2,'dos','pase2']);
+});
+
+test('sin créditos, o sin contestar, no se abre y suelta el micrófono',async()=>{
+  let m=monta(ws=>ws.llega({message_type:'quota_exceeded'}));
+  await assert.rejects(m.abre(),/créditos/);
+  assert.equal(m.pistas,1);
+  m=monta(()=>{});
+  await assert.rejects(m.abre(),/no contesta/);
+  assert.equal(m.pistas,1);
+});
+
+test('si se corta a media conversación vuelve sola, y lo dicho mientras tanto no se pierde',async()=>{
+  const m=monta(ws=>ws.empieza());
+  const o=await m.abre();
+  m.sockets[0].close();
+  await espera(1);
+  m.habla(7);
+  await espera(30);
+  assert.equal(m.sockets.length,2);
+  assert.equal(m.sockets[1].mandado.length,1);
+  assert.equal(o.caidas,1);
+  assert.ok(!m.visto.some(x=>x[0]==='cae'));
+});
+
+test('si no hay manera de volver, o se acaban los créditos, lo dice una vez y suelta el micrófono',async()=>{
+  let m=monta((ws,n)=>n===1?ws.empieza():ws.close());
+  await m.abre();
+  m.sockets[0].close();
+  await espera(60);
+  assert.deepEqual([m.sockets.length,m.pistas],[3,1]);
+  assert.equal(m.visto.filter(x=>x[0]==='cae').length,1);
+  m=monta(ws=>ws.empieza());
+  await m.abre();
+  m.sockets[0].llega({message_type:'quota_exceeded'});
+  m.sockets[0].close();
+  await espera(30);
+  assert.equal(m.sockets.length,1,'sin créditos no insiste');
+  assert.match(m.visto.at(-1)[1],/créditos/);
+});
+
+test('lo que es su propia voz de vuelta no cuenta, y lo tuyo sí',()=>{
+  const suyo='Mañana tienes la llamada con Hidrotec a las diez y no hay nada más por la tarde.';
+  assert.equal(L.sinEco('La llamada con Hidrotec, a las diez',suyo),'');
+  assert.equal(L.sinEco('la llamada con hidro tec a las 10 y no hay nada mas',suyo),'');
+  assert.equal(L.sinEco('no',suyo),'no','una respuesta corta es una respuesta');
+  assert.equal(L.sinEco('la llamada con Hidrotec cámbiala al jueves próximo',suyo),'cámbiala al jueves próximo');
+  assert.equal(L.sinEco('mejor el jueves',suyo),'mejor el jueves');
+  assert.equal(L.corta('la llamada',suyo),false);
+  assert.equal(L.corta('oye',suyo),false,'una palabra suelta puede ser un ruido');
+  assert.equal(L.corta('mejor el jueves',suyo),true);
+  assert.equal(L.corta('cállate',suyo),true);
+  assert.equal(L.corta('',suyo),false);
+});
+
+test('callar, colgar y despedirse solo si es eso lo que se dice',()=>{
+  for(const si of ['Calla.','cállate por favor','Liv, para','espera','ya, basta','shhh'])assert.ok(L.para(si),si);
+  for(const no of ['para mañana','espera a Luis','calla el teléfono','para la visita de obra'])assert.ok(!L.para(no),no);
+  assert.ok(L.cuelga('cierra el micrófono')&&!L.cuelga('cuelga el cuadro en la agenda'));
+  for(const si of ['eso es todo, gracias','vale, hasta luego','nada más'])assert.ok(L.adios(si),si);
+  for(const no of ['nada más llegar me avisas','no hay nada más que añadir a la lista'])assert.ok(!L.adios(no),no);
+});
