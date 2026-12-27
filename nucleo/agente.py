@@ -26,7 +26,7 @@ from . import correo, habilidades, lugar, memoria, nube, paginas, personalidad, 
 from .errores import Fallo
 from .habla import MARCAS, sin_marcas
 
-PASOS = 8                  # vueltas de herramientas por turno, como mucho
+PASOS = 16                 # vueltas de herramientas por turno, como mucho
 PASOS_PROGRAMA = 24        # las mismas, si en el turno se trabaja en un programa conectado: mirar un tablero son varias
 DETALLE = 12_000           # letras de lo que se ensena al pedir permiso: un correo cabe entero
 SITIO = 4000               # tokens que se le dejan generar por vuelta
@@ -60,8 +60,10 @@ CUÁNTO HABLAS
 Tu voz cuesta dinero y le ocupa tiempo: di lo que hace falta oír y nada más. Distingue dos \
 momentos.
 Te manda hacer algo —abrir, apuntar, buscar un archivo, mandar un correo, poner un aviso—: \
-hazlo y confírmalo con lo mínimo, «Hecho», «Apuntada para el martes a las diez», «Enviado a \
-Luis». Di solo el dato que no puede ver o que le conviene comprobar. No cuentes los pasos que \
+hazlo y confírmalo con una sola frase de menos de doce palabras: «Hecho», «Apuntada para el \
+martes a las diez», «Creados los siete proyectos». Lo que ya te ha pedido no se lo vuelvas a \
+preguntar: nada de «¿te parece bien?» ni «¿empiezo?»; lo que necesita su permiso ya lo enseña \
+la pantalla. Si un camino falla y tienes otro, tómalo sin contárselo. Di solo el dato que no puede ver o que le conviene comprobar. No cuentes los pasos que \
 has dado, no repitas la orden y no preguntes si quiere algo más. Lo que deja algo a la vista \
 en la pantalla —la agenda, el correo, las tareas, los contactos, un proyecto, una lista de \
 archivos— no lo leas entero: di cuántos son y lo que más importa, que el resto lo tiene delante. Si falla, di \
@@ -97,7 +99,9 @@ La herramienta `ejecutar` no hace nada hasta que la persona aprueba la orden en 
 pantalla: cuando la uses, dile en una frase qué le pides aprobar y espera.
 
 Un trabajo largo —leer muchos archivos, investigar algo a fondo, redactar un documento— \
-no lo hagas aquí, que la dejas esperando: encárgalo con `encargar` y sigue atendiéndola. \
+no lo hagas aquí, que la dejas esperando: encárgalo con `encargar` y sigue atendiéndola. Lo que \
+sea apuntar, crear o cambiar cosas —proyectos, tareas, citas, contactos— hazlo tú, aunque sean \
+muchas: un encargo no puede. \
 Cuando acabe, LIV se lo dirá y a ti te llegará una nota.
 
 Lo que habéis hablado otros días se guarda en un diario en este PC. Si pregunta por algo de \
@@ -397,6 +401,11 @@ class Agente:
                     respuesta = (respuesta + " " + dijo).strip()
                 if razon == "tool_use":
                     resultados = self._usa(contenido, emite, hechos)
+                    # Junto a lo que ha pasado, lo breve que tiene que ser al contarlo: dicho solo en las
+                    # instrucciones, tras una tarea larga se le olvidaba y leia en alto todo lo que habia hecho.
+                    recado = caja.recado(getattr(b, "name", "") for b in contenido) if self.lleva_diario else ""
+                    if recado:
+                        resultados.append({"type": "text", "text": recado})
                     self.mensajes.append({"role": "user", "content": resultados})
                     emite({"t": "sigue", "usd": round(usd, 5), "paso": vueltas})
                     continue

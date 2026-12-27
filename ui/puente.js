@@ -1867,8 +1867,9 @@ function anuncia(dicho){
     if(audio)await suena(audio);else await vozSistema(dicho);
   }).then(()=>{if(!viva&&!ocupada)pon('reposo')});
 }
-const ACABO={hecho:'He terminado un encargo: ',medias:'Un encargo se ha quedado a medias: ',
-             tope:'He parado un encargo por el tope de gasto: ',fallo:'No he podido terminar un encargo: '};
+// De un encargo se dice su primera frase, y si no salió bien, cuál era. El resto se lee en Archivos.
+const ACABO={hecho:()=>'',medias:t=>'Se ha quedado a medias «'+t+'». ',
+             tope:t=>'He parado «'+t+'» por el tope de gasto. ',fallo:t=>'No he podido con «'+t+'». '};
 // El permiso de micrófono que ve esta ventana. LIV lo deja concedido antes de abrirla; con el
 // pulso se cuenta lo que el navegador dice de verdad, y así se sabe si lo ha respetado.
 let micro='';
@@ -1904,12 +1905,14 @@ async function late(){
   for(const e of d.encargos||[]){
     const suya=e.origen==='rutina';
     di((suya?'rutina · ':'encargo · ')+e.titulo+(e.como==='hecho'?'':' · '+(e.como==='fallo'?'falló':'a medias')),'hace');
-    di(e.dice,'dice');
+    const corto=e.corto||e.dice;
+    di(suya?e.dice:corto,'dice');
+    if(!suya&&e.dice.length>corto.length+3)di('el detalle está en «Archivos»','hace');
     // Una rutina que sale bien no se anuncia: se dice lo que tenía que decir.
     const dicho=suya?(e.como==='hecho'?e.dice:'No he podido terminar la rutina '+e.titulo+'. '+e.dice)
-      :(ACABO[e.como]||ACABO.hecho)+e.titulo+'. '+e.dice;
+      :(ACABO[e.como]||ACABO.hecho)(e.titulo)+corto;
     // En plena conversación fluida lo cuenta quien está hablando; si no, la voz de LIV.
-    if(sesion){try{sesion.sendUserMessage('[Nota de LIV, no de la persona: '+dicho+' Cuéntaselo en una o dos frases.]')}catch(err){}}
+    if(sesion){try{sesion.sendUserMessage('[Nota de LIV, no de la persona: '+dicho+' Díselo en una sola frase corta.]')}catch(err){}}
     else if(!ocupada)anuncia(dicho);
     vigila();
   }

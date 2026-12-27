@@ -13,6 +13,7 @@ import time
 
 FIN_DE_FRASE = re.compile(r"(?<=[.!?…])[\"»)]?\s+|\n+")
 CORTA = 12                 # una frase mas corta que esto se junta con la siguiente
+CONFIRMA = 140             # letras tras una orden: la frase que las pasa se acaba, y las siguientes no se dicen
 LARGA = 280                # y una mas larga se parte: la voz admite 600 letras
 SOBRA = re.compile(r"https?://\S+|[*_#`>|\[\]]")
 NOMBRE = re.compile(r"\bLIV\b")
@@ -112,6 +113,7 @@ class Hablador:
         self.cola: queue.Queue = queue.Queue()
         self.callada = threading.Event()
         self.muda = False
+        self.queda = None                  # letras que aun se dicen, si lo que toca es confirmar una orden
         self.hilo = threading.Thread(target=self._habla, daemon=True, name="liv-habla")
         self.hilo.start()
 
@@ -142,7 +144,16 @@ class Hablador:
         frase, self.resto = self.resto, ""
         self._encola(frase)
 
+    def breve(self) -> None:
+        """Acaba de cumplir una orden: lo que diga desde aqui se confirma en corto. Lo que pase del tope se lee
+        en la pantalla y no se paga; una pregunta se dice siempre, que si no se quedaria esperando."""
+        self.queda = CONFIRMA
+
     def _encola(self, frase: str) -> None:
+        if self.queda is not None:
+            if self.queda <= 0 and not sin_marcas(frase).rstrip(' "»').endswith("?"):
+                return
+            self.queda -= len(frase)
         for trozo in parte(frase):
             if re.search(r"\w", MARCA.sub("", trozo)):   # una indicacion suelta no es una frase
                 self.cola.put(trozo)

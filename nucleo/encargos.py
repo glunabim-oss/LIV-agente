@@ -16,6 +16,7 @@ Viven mientras LIV esta abierta: al cerrarla, lo que estuviera a medias se pierd
 """
 from __future__ import annotations
 
+import re
 import threading
 import time
 
@@ -32,9 +33,14 @@ PUEDE = ("buscar_archivos", "leer_archivo", "mirar_archivo", "escribir_archivo",
 ANTES = ("[ENCARGO APARTE. La persona te lo ha encargado y sigue con otra cosa: no puedes "
          "preguntarle ni pedirle permiso, y no puedes abrir programas ni ejecutar órdenes. Hazlo "
          "entero con las herramientas que tienes. Si el resultado es largo (un resumen, una lista, "
-         "un informe), déjalo en un archivo con escribir_archivo. Al acabar contesta en dos o tres "
-         "frases, para decirlas en voz alta: qué has hecho, qué has sacado en claro y dónde está el "
-         "archivo si lo hay. Si no has podido terminar, di qué falta.]\n")
+         "un informe), déjalo en un archivo con escribir_archivo. ")
+# Lo que se oye al acabar un encargo es su primera frase; lo que dice una rutina se oye entero.
+ACABA = ("Al acabar, tu primera frase es lo único que se dirá en voz alta: el resultado, en menos de veinte palabras, "
+         "sin contar los pasos ni repetir el encargo. Si no has podido, esa frase dice por qué. Detrás, si hace falta, "
+         "los datos y dónde está el archivo: eso se lee en pantalla.]\n")
+ACABA_RUTINA = ("Al acabar contesta en dos o tres frases cortas, para decirlas en voz alta: solo lo que importa, y dónde "
+                "está el archivo si lo hay. Si no has podido terminar, di qué falta.]\n")
+CORTO = 160                                    # letras que se dicen de un encargo, como mucho
 COMO = {"marcha": "en marcha", "hecho": "terminado", "medias": "a medias", "parado": "parado",
         "tope": "parado por el tope de gasto", "fallo": "ha fallado"}
 
@@ -130,7 +136,7 @@ def _corre(e: Encargo, obrero) -> None:
             raise Fallo("Eso necesitaba tu permiso, y un encargo no puede pedirlo.", "ENCARGO_PERMISO", 403)
 
     try:
-        fin = obrero.turno(ANTES + e.encargo, emite)
+        fin = obrero.turno(ANTES + (ACABA_RUTINA if e.origen == "rutina" else ACABA) + e.encargo, emite)
         dice = str(fin.get("dijo") or "").strip() or "He terminado, pero no tengo nada que contar."
         como = "hecho"
         if e.nota:                             # se quedo sin pasos, o se corto la respuesta
@@ -245,6 +251,12 @@ def cierra() -> None:
             e.para.set()
 
 
+def corto(dice: str) -> str:
+    """Lo que se dice en voz alta de un encargo: su primera frase, y si es larguisima, hasta donde quepa."""
+    primera = re.split(r"(?<=[.!?…])\s+|\n+", str(dice or "").strip(), maxsplit=1)[0]
+    return primera if len(primera) <= CORTO else primera[:CORTO].rsplit(" ", 1)[0].rstrip(" ,;:") + "…"
+
+
 def vistos() -> list[dict]:
     """Lo que ensena el panel: del mas nuevo al mas viejo."""
     with CERROJO:
@@ -262,5 +274,5 @@ def acabados() -> list[dict]:
                 e.contado = True
                 if e.como != "parado":         # el que lo paro ya lo sabe
                     out.append({"n": e.numero, "titulo": e.titulo, "como": e.como, "dice": e.dice[:900],
-                                "origen": e.origen})
+                                "corto": corto(e.dice), "origen": e.origen})
     return out

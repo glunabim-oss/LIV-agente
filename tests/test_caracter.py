@@ -34,7 +34,7 @@ class CaracterTests(Caso):
         self.assertEqual(a.sistema.count("CUÁNTO HABLAS"), 1)
         self.assertLess(a.sistema.index("CÓMO HABLAS"), a.sistema.index("CUÁNTO HABLAS"))
         self.assertLess(a.sistema.index("CUÁNTO HABLAS"), a.sistema.index("CÓMO ACTÚAS"))
-        self.assertIn("hazlo y confírmalo con lo mínimo", a.sistema)
+        self.assertIn("hazlo y confírmalo con una sola frase de menos de doce palabras", a.sistema)
         self.assertIn("no lo leas entero", " ".join(a.sistema.split()))
         self.assertIn("contesta con naturalidad, en una a tres frases", " ".join(a.sistema.split()))
         self.assertIn("Si dudas de cuál de las dos es, es una orden", a.sistema)

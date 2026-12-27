@@ -626,6 +626,74 @@ def pon(nombre, cliente=None, codigo=None, entrega=None, nota=None, carpeta=None
         + ("queda dentro." if ya == 1 else "quedan dentro.") if ya else "")
 
 
+def _carpetas_que(empieza: str, donde: str, segundos: float = 25.0) -> tuple[list[Path], bool]:
+    """Las carpetas que se piden, y si se ha podido mirar todo. No entra en las que encajan: lo de dentro es
+    suyo, no otro proyecto. Solo mira nombres: lo que esta en la nube no se baja."""
+    quiere, limite, son = pc.plano(empieza), time.monotonic() + segundos, []
+    sitios = [_resuelve(donde)] if donde and pc.clave_de(donde) != "onedrive" else archivos.raices(donde)
+    vistas = set()
+    for raiz in sitios:
+        for actual, dentro, _ in os.walk(raiz):
+            hondo = len(Path(actual).relative_to(raiz).parts)
+            siguen = []
+            for nombre in sorted(dentro, key=pc.plano):
+                ruta = Path(actual) / nombre
+                clave = os.path.normcase(str(ruta))
+                if nombre.startswith(".") or nombre.lower() in archivos.SALTA or _enlace(ruta) or clave in vistas:
+                    continue
+                vistas.add(clave)
+                if pc.plano(nombre).startswith(quiere) if quiere else True:
+                    son.append(ruta)
+                else:
+                    siguen.append(nombre)
+            dentro[:] = siguen if quiere and hondo < archivos.FONDO else []
+            if time.monotonic() > limite:
+                return son, False
+    return son, True
+
+
+CODIGO_DELANTE = re.compile(r"([A-Za-z]{1,6}[-_ ]?\d[\w.-]*)(?=[\s_-]+\S)")
+
+
+def de_carpetas(empieza=None, donde=None) -> str:
+    """Un proyecto por carpeta, de una vez. Devuelve cuantos, y los que no han podido ser con su porque."""
+    empieza, donde = str(empieza or "").strip(" «»\"'*"), str(donde or "").strip(" «»\"'")
+    if not empieza and not donde:
+        raise Fallo("Hace falta saber por qué empiezan las carpetas, o en qué carpeta están.", "PROYECTO_CARPETAS", 400)
+    son, entero = _carpetas_que(empieza, donde)
+    if not son:
+        raise Fallo((f"No encuentro carpetas que empiecen por «{empieza}»" if empieza else "Esa carpeta no tiene carpetas dentro")
+                    + (f" en «{donde}»" if donde and empieza else "") + "."
+                    + ("" if entero else " No me ha dado tiempo a mirarlo todo: dime en qué carpeta están."), "PROYECTO_CARPETAS", 404)
+    ya = {os.path.normcase(p["carpeta"]) for p in _todo()["proyectos"] if p["carpeta"]}
+    puestos, estaban, fallan = [], 0, []
+    for ruta in son:
+        if os.path.normcase(str(ruta)) in ya:
+            estaban += 1
+            continue
+        nombre = " ".join(ruta.name.replace("_", " ").split())
+        codigo = CODIGO_DELANTE.match(nombre)
+        try:
+            pon(nombre, codigo=codigo[1] if codigo else None, carpeta=str(ruta))
+            puestos.append(nombre)
+        except Fallo as fallo:
+            if fallo.code == "PROYECTO_YA":
+                estaban += 1
+            else:
+                fallan.append(f"{nombre}: {fallo}")
+                if fallo.code == "PROYECTOS_LLENO":
+                    break
+    dicho = [_numeros(len(puestos), "proyecto creado", "proyectos creados") + ", con su carpeta" + (": " + ", ".join(puestos[:LISTA])
+             if puestos else "") + "."]
+    if estaban:
+        dicho.append(_numeros(estaban, "ya estaba apuntado", "ya estaban apuntados") + ".")
+    if fallan:
+        dicho.append("No se han podido crear: " + " / ".join(fallan[:5]))
+    if not entero:
+        dicho.append("No ha dado tiempo a mirar todas las carpetas: puede faltar alguno; con `donde` se mira entero.")
+    return " ".join(dicho)
+
+
 def cambia(cual, nombre=None, cliente=None, codigo=None, entrega=None, estado=None, nota=None, carpeta=None,
            mas_gente=None, menos_gente=None, ahora: dt.datetime | None = None) -> str:
     """Cambiar un proyecto: lo que no se dice (None) se queda como estaba; lo que se dice vacio, se quita."""

@@ -143,7 +143,7 @@ class HerramientasTests(Caso):
                            "content": "Apuntado."}])
         self.assertEqual(self.de("accion"),
                          [{"t": "accion", "ve": "recordar · Le gusta el café solo.",
-                           "ok": True, "sale": False}])
+                           "ok": True, "sale": False, "breve": True}])
 
     def test_every_request_gets_a_result_even_the_ones_that_fail(self):
         a = self.agente(

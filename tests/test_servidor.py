@@ -484,7 +484,8 @@ class PanelesTests(Caso):
         self.assertEqual((visto[0]["n"], visto[0]["titulo"], visto[0]["como"]), (1, "Resumir informes", "hecho"))
         codigo, pulso = self.dice("pulso")
         self.assertEqual(pulso["encargos"], [{"n": 1, "titulo": "Resumir informes", "como": "hecho",
-                                              "dice": "Resumen hecho: está en Documentos, LIV.", "origen": ""}])
+                                              "dice": "Resumen hecho: está en Documentos, LIV.",
+                                              "corto": "Resumen hecho: está en Documentos, LIV.", "origen": ""}])
         self.assertEqual(self.dice("pulso")[1]["encargos"], [], "se anuncia una sola vez")
         # Y el modelo se entera en el turno siguiente, sin que nadie se lo repita.
         self.turno(dato={"texto": "¿salió bien?"})

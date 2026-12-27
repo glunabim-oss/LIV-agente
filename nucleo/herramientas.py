@@ -437,7 +437,8 @@ CATALOGO = (
         "Pone en marcha un trabajo largo APARTE, en segundo plano, y vuelve al momento: tú "
         "sigues atendiendo a la persona y LIV le avisa cuando acabe. Úsala para lo que lleva "
         "muchos pasos: leer y resumir varios archivos, investigar algo a fondo en internet, "
-        "redactar un documento. No la uses para lo que se hace en una o dos acciones. Quien hace "
+        "redactar un documento. No la uses para lo que se hace en una o dos acciones, ni para apuntar, "
+        "crear o cambiar proyectos, tareas, citas o contactos: eso un encargo no puede; hazlo tú. Quien hace "
         "el encargo no ha oído esta conversación: escribe en `encargo` TODO lo que necesita saber "
         "(qué hacer, con qué archivos o carpetas, qué resultado quieres y en qué forma). Puede "
         "buscar y leer archivos, mirar y leer el correo, mirar la agenda, buscar en internet y dejar archivos nuevos en Documentos\\LIV; "
@@ -1060,6 +1061,18 @@ CATALOGO = (
          "carpeta": {**TEXTO, "description": "Solo con un correo que no está en la entrada: su carpeta."}},
         _muestra, lambda a: "mostrar " + str(a.get("panel") or "") + (" · " + _corta(a.get("cual") or a.get("dia"), 40)
                                                                   if a.get("cual") or a.get("dia") else ""), ("panel",)),
+    Herramienta(
+        "proyectos_de_carpetas",
+        "Crea de una vez un proyecto por cada carpeta, con su carpeta ya puesta. Úsala cuando pida apuntar o "
+        "crear sus proyectos a partir de sus carpetas («crea los proyectos de las carpetas que empiezan por ID»). "
+        "Busca ella misma las carpetas: no hace falta buscarlas antes ni preguntar. Las que ya son un proyecto se "
+        "dejan como están. Di `empieza`, `donde` o los dos.",
+        {"empieza": {**TEXTO, "description": "Por qué empieza el nombre de las carpetas: «ID-», «2026». Las busca "
+                                             "aunque estén dentro de otras."},
+         "donde": {**TEXTO, "description": "La carpeta donde están: «documentos», «onedrive» o una ruta. Sin `empieza`, "
+                                           "cada carpeta que hay dentro es un proyecto. Sin ella, mira en todos sus sitios."}},
+        lambda a: proyectos.de_carpetas(a.get("empieza"), a.get("donde")),
+        lambda a: "crear proyectos de carpetas · " + _corta(a.get("empieza") or a.get("donde"), 30), recela=lambda a: True),
 )
 
 # La busqueda en internet la hace Anthropic en sus servidores: aqui solo se pide.
@@ -1077,7 +1090,7 @@ TEMAS = {
                "tiempo_que_hace", "tareas", "apuntar_tarea", "cambiar_tarea", "borrar_tarea"),
     "correo": ("correo", "leer_correo", "guardar_adjunto", "enviar_correo", "guardar_borrador"),
     "contactos": ("contactos", "apuntar_contacto", "cambiar_contacto", "borrar_contacto"),
-    "proyectos": ("proyectos", "apuntar_proyecto", "cambiar_proyecto", "anotar_proyecto", "borrar_proyecto"),
+    "proyectos": ("proyectos", "proyectos_de_carpetas", "apuntar_proyecto", "cambiar_proyecto", "anotar_proyecto", "borrar_proyecto"),
     "reuniones": ("reuniones", "grabar_reunion", "reunion_de_archivo", "usar_acta"),
     "conexiones": ("programas", "usar_programa"),
     "archivos": ("buscar_archivos", "leer_archivo", "escribir_archivo", "mirar_archivo", "encargar", "encargos",
@@ -1104,6 +1117,29 @@ CON_BANDEJA = ("enviar_correo", "guardar_borrador")
 DE_TAREAS = ("tareas", "apuntar_tarea", "cambiar_tarea", "borrar_tarea")
 
 
+# Las que cumplen una orden: lo que sigue es una confirmacion, no una conversacion.
+ORDENES = frozenset("""abrir equipo escribir_archivo recordar olvidar avisar quitar_aviso ejecutar guardar_habilidad
+borrar_habilidad cambiar_caracter encargar rutina vigilar_carpeta guardar_adjunto enviar_correo guardar_borrador
+apuntar_cita cambiar_cita borrar_cita cita_a_calendario enviar_cita apuntar_tarea cambiar_tarea borrar_tarea
+apuntar_contacto cambiar_contacto borrar_contacto apuntar_proyecto cambiar_proyecto anotar_proyecto borrar_proyecto
+proyectos_de_carpetas grabar_reunion reunion_de_archivo usar_acta editar_word editar_excel pdf_de_revision
+archivar_entregable preparar_whatsapp moverse mostrar borrar_lo_hablado""".split())
+# Las que dejan una lista en su panel: leersela en alto es repetir lo que tiene delante.
+A_LA_VISTA = frozenset("agenda tareas proyectos contactos correo buscar_archivos programas avisos_puestos rutinas encargos".split())
+
+
+def recado(nombres) -> str:
+    """Lo que se le recuerda junto al resultado de lo que ha usado. Vacio si es para conversar."""
+    nombres = set(nombres)
+    if nombres & ORDENES:
+        return ("[LIV: es una orden. Si queda algo por hacer, hazlo ya, sin contarlo ni preguntar si sigues. Cuando esté "
+                "todo, una sola frase de menos de doce palabras; si algo falló, cuál en otra.]")
+    if nombres & A_LA_VISTA:
+        return ("[LIV: la persona tiene la lista en pantalla. No la leas: contesta solo a lo que ha preguntado, en una o dos "
+                "frases cortas. Si esto era un paso de una orden, sigue y hazla.]")
+    return ""
+
+
 def con_tema(suceso: dict, mano, args=None) -> dict:
     """Ese suceso, con el tema de la herramienta si lo tiene y lo que haya que ensenar dentro. Sin tema, tal cual.
 
@@ -1113,6 +1149,8 @@ def con_tema(suceso: dict, mano, args=None) -> dict:
     ensena = vista.toma()
     nombre = getattr(mano, "nombre", "")
     de_que = tema(nombre)
+    if nombre in ORDENES and suceso.get("ok"):
+        suceso = {**suceso, "breve": True}              # lo que se diga despues tiene un tope (nucleo/habla.py)
     if nombre in CON_BANDEJA:
         suceso = {**suceso, "bandeja": True}
     if nombre in DE_TAREAS:

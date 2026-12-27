@@ -606,12 +606,22 @@ test('Un encargo que acaba se ve y se dice en voz alta, y si falló lo dice',asy
   await new Promise(r=>setTimeout(r,30));
   assert.deepEqual(v.lineas(),[['hace','encargo · Resumir informes'],['dice','El resumen está en Documentos, LIV.'],
                                ['hace','encargo · Buscar normativa · falló'],['dice','No hay conexión con Claude.']]);
-  assert.deepEqual(dichos,['He terminado un encargo: Resumir informes. El resumen está en Documentos, LIV.',
-                           'No he podido terminar un encargo: Buscar normativa. No hay conexión con Claude.']);
+  assert.deepEqual(dichos,['El resumen está en Documentos, LIV.',
+                           'No he podido con «Buscar normativa». No hay conexión con Claude.']);
   assert.ok(v.llamo('tablero').length>pintadas,'el panel de encargos se refresca al momento');
   await v.relojes.find(([,ms])=>ms===1500)[0]();
   await new Promise(r=>setTimeout(r,10));
   assert.equal(dichos.length,2,'no lo repite');
+});
+
+test('De un encargo se dice y se escribe solo lo corto; lo demás se lee en Archivos',async()=>{
+  const dichos=[], acabados=[{n:1,titulo:'Carpetas',como:'fallo',corto:'No tengo con qué crear proyectos.',
+                              dice:'No tengo con qué crear proyectos. He encontrado ID-0131, ID-0142 e ID-0159, y la lista salió cortada.'}];
+  const v=await abre({pulso:()=>({llamada:false,avisos:[],encargos:acabados.splice(0)}),di:c=>{dichos.push(c.texto);return wav()}});
+  await v.relojes.find(([,ms])=>ms===1500)[0]();
+  await new Promise(r=>setTimeout(r,30));
+  assert.deepEqual(dichos,['No he podido con «Carpetas». No tengo con qué crear proyectos.']);
+  assert.deepEqual(v.lineas(),[['hace','encargo · Carpetas · falló'],['dice','No tengo con qué crear proyectos.'],['hace','el detalle está en «Archivos»']]);
 });
 
 test('En plena conversación fluida, el encargo que acaba lo cuenta quien está hablando',async()=>{

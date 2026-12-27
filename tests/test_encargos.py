@@ -52,7 +52,7 @@ class HacerTests(Caso):
         self.assertEqual(hecho["dice"], "He resumido tres informes; el resumen está en Documentos, LIV.")
         self.assertGreater(hecho["usd"], 0)
         self.assertEqual(encargos.acabados(), [{"n": 1, "titulo": "Resumir informes", "como": "hecho", "dice": hecho["dice"],
-                                                "origen": ""}])
+                                                "corto": hecho["dice"], "origen": ""}])
         self.assertEqual(encargos.acabados(), [], "se cuenta una sola vez")
         # Quien lo hace no ha oído la conversación: recibe el encargo entero, y sabe que está solo.
         pregunta = self.red.pedidos[0]["messages"][0]["content"][0]["text"]

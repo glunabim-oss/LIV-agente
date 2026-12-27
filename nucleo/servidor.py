@@ -761,6 +761,9 @@ class Puerta(BaseHTTPRequestHandler):
                 evento = {**evento, "d": visto.pasa(evento["d"])}
                 if not evento["d"]:
                     continue                      # era una indicacion, o un trozo de una
+            elif tipo == "accion" and evento.get("breve"):
+                hablador.corta()                  # lo que dijo antes de hacerlo es otra cosa
+                hablador.breve()
             elif tipo == "sigue":
                 hablador.corta()
                 suelto = visto.resto()
