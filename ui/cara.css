@@ -719,7 +719,8 @@ body:not([data-escena="ella"]) .permiso{padding:14px 16px}
 body[data-escena="agenda"] #tAgenda,body[data-escena="correo"] #tCorreo,body[data-escena="contactos"] #tContactos,
 body[data-escena="archivos"] #tArchivos,body[data-escena="pc"] #tPc,body[data-escena="proyectos"] #tProyectos,
 body[data-escena="reuniones"] #tReuniones,body[data-escena="conexiones"] #tConexiones,
-body[data-escena="monday"] #tMonday{display:flex}
+body[data-escena="monday"] #tMonday,
+body[data-escena="cuaderno"] #tCuaderno{display:flex}
 
 /* El panel de un tema: una hoja blanca que ocupa todo lo que queda. */
 .tema{
@@ -741,6 +742,7 @@ body[data-escena="monday"] #tMonday{display:flex}
 .c-agenda{grid-template-columns:minmax(0,2.1fr) minmax(290px,1.05fr) minmax(250px,1fr)}
 .c-correo{grid-template-columns:minmax(290px,.8fr) minmax(0,1.5fr)}
 .c-contactos{grid-template-columns:minmax(270px,.9fr) minmax(0,1.35fr) minmax(250px,.85fr)}
+.c-cuaderno{grid-template-columns:minmax(250px,.62fr) minmax(0,1.7fr) minmax(260px,.75fr)}
 .c-proyectos{grid-template-columns:minmax(300px,.75fr) minmax(0,1.8fr) minmax(300px,.8fr)}
 .c-reuniones{grid-template-columns:minmax(300px,.62fr) minmax(0,1.6fr);grid-template-rows:auto minmax(0,1fr)}
 .c-reuniones .junta{grid-column:2;grid-row:1/3}
@@ -1332,6 +1334,80 @@ body.soltar .redacta .lleva{outline:2px dashed var(--acento);outline-offset:6px;
 .obra-parte h5 i{font-style:normal;font-weight:400;font-size:12.5px;letter-spacing:0;text-transform:none;color:var(--tenue)}
 .obra-parte .busca{flex:none;margin:0 0 10px}
 .obra-parte ul{flex:1;min-height:0;overflow-y:auto;padding-right:4px;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
+/* El cuaderno: la lista, el mapa de como se enlazan las notas, y la elegida con lo que la rodea. */
+.c-cuaderno{--cu-proyecto:#0069fe;--cu-cliente:#0b2147;--cu-equipo:#03b3fe;--cu-tema:#7d95b8}
+.cu-todo{grid-column:2/4}
+.cu-indice,.cu-todo,.cu-hoja{display:flex;flex-direction:column;flex:initial}
+.cu-indice[hidden],.cu-todo[hidden],.cu-hoja[hidden]{display:none}
+.cu-indice ul{flex:1;min-height:0;overflow-y:auto;margin:0 -8px;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
+.panel li.cu-clase{padding:14px 8px 5px;border:0;font-size:12.5px;font-weight:700;color:var(--rotulo)}
+.panel li.cu-clase:first-child{padding-top:8px}
+.panel li.cu-nota{padding:0;border:0}
+.cu-nota button{
+  width:100%;min-width:0;display:flex;align-items:center;gap:10px;padding:7px 8px;border:0;border-radius:9px;background:none;
+  font:inherit;font-size:14.5px;text-align:left;color:var(--suave);cursor:pointer;
+}
+.cu-nota button:hover{background:var(--hueco);color:var(--texto)}
+.cu-nota.elegida button{background:#e3f0fd;color:var(--texto);font-weight:600}
+.cu-nota button:focus-visible,.cu-enlace:focus-visible{outline:2px solid var(--acento);outline-offset:-1px}
+.cu-punto{flex:none;width:9px;height:9px;border-radius:50%;background:currentColor}
+.cu-punto.cu-proyecto{color:var(--cu-proyecto)}.cu-punto.cu-cliente{color:var(--cu-cliente)}
+.cu-punto.cu-equipo{color:var(--cu-equipo)}.cu-punto.cu-tema{color:var(--cu-tema)}
+.cu-donde{flex:none;display:flex;align-items:baseline;gap:12px;padding-top:10px;font-size:12px;color:var(--tenue);min-width:0}
+.cu-donde .mas{flex:none;margin:0}
+.cu-donde span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl}
+.cu-todo{position:relative}
+.cu-leyenda{position:absolute;top:15px;right:18px;display:flex;gap:18px;font-size:12.5px;color:var(--apagado)}
+.cu-leyenda span{display:flex;align-items:center;gap:7px}
+.cu-vacio{margin:auto;max-width:46ch;font-size:15.5px;line-height:1.55;text-align:center;color:var(--apagado)}
+.cu-tope{font-size:12.5px;color:var(--tenue)}
+#cuMapa,#cuCerca{display:block;width:100%;touch-action:none;cursor:grab;user-select:none}
+#cuMapa{flex:1;min-height:0}
+#cuMapa[hidden]{display:none}
+#cuCerca{height:230px}
+.cu-raya{stroke:var(--borde-vivo);stroke-width:1.3;transition:opacity .15s}
+.cu-bola{cursor:pointer;transition:opacity .15s}
+.cu-bola circle{fill:currentColor;stroke:var(--tarjeta);stroke-width:2}
+.cu-bola .cu-tacto{fill:transparent;stroke:none}
+.cu-bola.cu-proyecto{color:var(--cu-proyecto)}.cu-bola.cu-cliente{color:var(--cu-cliente)}
+.cu-bola.cu-equipo{color:var(--cu-equipo)}.cu-bola.cu-tema{color:var(--cu-tema)}
+.cu-bola text{font-size:12.5px;fill:var(--suave);paint-order:stroke;stroke:var(--tarjeta);stroke-width:3.5px;stroke-linejoin:round}
+#cuCerca text{display:none}
+.cu-bola.cu-muda text{display:none}
+.cu-bola.cu-cerca text{display:inline;fill:var(--texto)}
+.cu-mira .cu-bola:not(.cu-cerca),.cu-mira .cu-raya:not(.cu-cerca){opacity:.18}
+.cu-mira .cu-raya.cu-cerca{stroke:var(--acento)}
+.cu-hoja{padding:22px 26px 16px;gap:12px}
+.cu-titulo h4{font-size:21px;font-weight:700;line-height:1.25;color:var(--texto);overflow-wrap:anywhere}
+.cu-titulo p{margin-top:3px;font-size:13px;color:var(--apagado)}
+.cu-lee{flex:1;min-height:0;overflow-y:auto;padding-right:8px;font-size:15.5px;line-height:1.6;color:var(--suave);white-space:pre-line;overflow-wrap:anywhere;
+  outline:0;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
+.cu-lee.leida:has(>:is(p,ul,ol,h4,pre,.tabla)){white-space:normal}
+.cu-lee>*+*{margin-top:.7em}
+.cu-lee h4{margin-top:1.3em;font-size:15.5px;font-weight:700;color:var(--texto)}
+.cu-lee strong{font-weight:600;color:var(--rotulo)}
+.cu-lee :is(ul,ol){padding-left:1.25em}
+.cu-lee ul{list-style:disc}.cu-lee ol{list-style:decimal}
+.panel .cu-lee li{display:list-item;padding:2px 0;border:0;font-size:inherit;color:inherit}
+.panel .cu-lee li::marker{color:var(--borde-vivo)}
+.cu-enlace{display:inline;padding:0;border:0;background:none;font:inherit;color:var(--enlace);text-align:left;cursor:pointer}
+.cu-enlace:hover{text-decoration:underline;text-underline-offset:3px}
+.cu-apunta{flex:none;margin:0}
+.cu-botones{flex:none;display:flex;gap:20px}
+.cu-botones .mas{margin:0}
+.cu-botones #cuQuita{margin-left:auto}
+.cu-botones .seguro{color:var(--aviso)}
+.cu-escribe{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px}
+.cu-escribe[hidden],.cu-apunta[hidden]{display:none}
+.cu-escribe textarea{flex:1;min-height:180px}
+.cu-pista{font-size:12.5px;color:var(--tenue)}
+.cu-forma{gap:14px}
+.cu-forma label{display:flex;flex-direction:column;gap:6px;max-width:560px;font-size:13px;font-weight:600;color:var(--rotulo)}
+.cu-forma :is(input,select,textarea),.cu-escribe textarea{
+  padding:10px 13px;border:1px solid var(--borde);border-radius:11px;background:var(--hueco);font:inherit;font-size:15px;font-weight:400;line-height:1.5;
+  color:var(--texto);resize:none;outline:0;
+}
+.cu-forma :is(input,select,textarea):focus,.cu-escribe textarea:focus{border-color:var(--acento);background:var(--tarjeta)}
 /* Una nota de la bitacora: arriba, cuando fue y el boton de quitarla; debajo, lo que dice, entero y a todo lo ancho. */
 .panel li.apunte{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"cuando quita" "texto texto";gap:2px 10px;align-items:center}
 .panel li.apunte em{grid-area:cuando;margin:0;font-weight:600;color:var(--rotulo)}
@@ -2013,6 +2089,10 @@ button.mo-cifra:hover{background:var(--alza)}
   .persona{min-height:auto;overflow:visible}
   .persona .campos{flex:none;overflow:visible;margin-right:0;padding-right:0}
   .c-proyectos{grid-template-columns:minmax(0,1fr);overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
+  .c-cuaderno{grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;align-content:start;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
+  .c-cuaderno .cu-todo{grid-column:auto}
+  .cu-indice{max-height:320px}
+  #cuMapa{flex:none;height:420px}
   .c-reuniones{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-auto-rows:max-content;align-content:start;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
   .c-reuniones .junta{grid-column:auto;grid-row:auto}
   .c-conexiones{grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;align-content:start;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}

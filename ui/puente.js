@@ -1934,6 +1934,8 @@ const MANOS={
   // Los proyectos: apuntar uno, cambiarlo, añadirle una tarea, una nota, gente o su carpeta. Se guardan
   // en este PC; no pasa por Claude. Lo que falle se devuelve, para que la ficha lo diga.
   proyecto:cuerpo=>dame('proyecto',cuerpo),
+  // El cuaderno: apuntar, escribir en una nota, quitarla o abrirla en este PC. No pasa por Claude.
+  cuaderno:cuerpo=>dame('cuaderno',cuerpo),
   // Elegir la carpeta de un proyecto: se anda por las que hay dentro de tu carpeta de usuario.
   carpetas:ruta=>dame('proyecto_carpetas',{ruta}),
   // Un clic en la carpeta de un proyecto o en uno de sus archivos: lo abre este PC.

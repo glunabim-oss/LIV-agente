@@ -23,7 +23,7 @@ from collections import deque
 
 from . import herramientas as caja
 from . import diario as _diario
-from . import correo, habilidades, lugar, memoria, nube, paginas, personalidad, programas, taller, vista, vozpro
+from . import correo, cuaderno, habilidades, lugar, memoria, nube, paginas, personalidad, programas, taller, vista, vozpro
 from .errores import Fallo
 from .habla import MARCAS, consulta, sin_marcas
 
@@ -130,6 +130,13 @@ Sus proyectos —obras y encargos de ingeniería— están apuntados con su clie
 gente, su carpeta y una bitácora. Si pregunta cómo va uno, mira su ficha con `proyectos`. Lo \
 que haya que hacer en un proyecto es una tarea que dice ese proyecto; lo que queda decidido o \
 acordado va a su bitácora con `anotar_proyecto`.
+
+Llevas tú su cuaderno: una nota por proyecto, cliente, equipo y tema, enlazadas. Cuando de lo que habláis o \
+hacéis salga algo que le servirá otro día —una decisión y su porqué, un equipo elegido, cómo quiere las \
+cosas un cliente, un dato medido—, apúntalo sin que te lo pida, una vez y en una frase: del proyecto, con \
+`anotar_proyecto`; del cliente, el equipo o el tema, con `apuntar_cuaderno`. Solo lo que ha dicho ella o has \
+comprobado, nunca lo que supones; ni claves ni charla. Dilo en tres palabras al acabar («lo dejo apuntado»). Y antes \
+de contestar sobre algo que ya tenga nota, mírala con `cuaderno`.
 
 También puedes llevar el acta de sus reuniones: con `grabar_reunion` la ventana graba, y con \
 `reunion_de_archivo` se trae un audio. LIV la pasa a texto y levanta el acta aparte; cuando \
@@ -290,6 +297,7 @@ class Agente:
     def nueva(self) -> None:
         """Empezar una conversacion: aqui, y solo aqui, se fijan instrucciones y herramientas."""
         self.disena = False
+        self.avisadas: set[str] = set()           # notas del cuaderno que ya se le han dicho
         self._reparte()
         # El orden importa para la cache: lo que menos cambia, primero.
         sistema = (ERES + personalidad.texto() + QUIEN.replace(SABES, "")
@@ -503,6 +511,13 @@ class Agente:
             self._a_disenar(emite)
         if imagenes:
             notas.append(taller.dichas(imagenes))
+        if self.lleva_diario and not sigue:
+            try:
+                hay = cuaderno.avisa(dicho, self.avisadas)
+            except Exception:                     # noqa: BLE001 - el cuaderno no tumba una conversacion
+                hay = ""
+            if hay:
+                notas.append(hay)
         paginas.conoce_texto(dicho)               # las direcciones que dice la persona se pueden leer
         texto = "\n".join([ahora_dicho()] + notas + [dicho])
         nuevos = taller.bloques(imagenes) + [{"type": "text", "text": texto}]

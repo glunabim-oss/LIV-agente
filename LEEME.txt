@@ -812,6 +812,49 @@ Lo que conviene saber:
   lleva lo que tú le apuntas.
 - Un encargo aparte o una rutina no pueden mirar ni tocar los proyectos.
 
+EL CUADERNO
+-----------
+Una nota por cada proyecto, cliente, equipo y tema, enlazadas entre sí. Es
+donde queda lo que quieres tener a mano dentro de un año: por qué elegiste
+esa enfriadora, cómo quiere los informes un cliente, qué criterio usaste.
+
+Díselo como te salga:
+  «apunta que Hidrotec quiere los informes en PDF»
+  «apunta en la Daikin FXFQ50 que en el hospital se eligió por ruido»
+  «¿qué sabemos de Hidrotec?»   «¿dónde hemos puesto esa bomba?»
+  «muéstrame la nota del hospital»   «eso ya no es así, corrígelo»
+Y sin que se lo digas: cuando de lo que habláis sale una decisión o un dato
+que servirá otro día, LIV lo apunta y te lo dice. Antes de contestarte
+sobre algo que ya tiene nota, la mira.
+
+Quién escribe qué:
+- LA NOTA DE UN PROYECTO Y LA DE UN CLIENTE tienen una parte que LIV pone al
+  día sola con lo que ya llevas en ella: la ficha, lo pendiente, la
+  bitácora, las reuniones. No se edita ahí: se cambia en su panel.
+- LO DEMÁS ES TUYO. LIV añade renglones en «Apuntes», con su fecha, y no
+  toca lo que escribas tú.
+
+Se ve en la pestaña «Cuaderno»: a la izquierda las notas; en medio, el mapa
+de cómo se enlazan (la rueda acerca, arrastrar mueve, un clic abre). Dentro
+de una nota, lo azul lleva a otra. Para enlazar tú, escribe el nombre entre
+dobles corchetes: [[Hospital de Talca]].
+
+Son archivos de texto normales, en Documentos\LIV\Cuaderno. No necesitas
+nada más; y si usas Obsidian, ábrela allí con «Abrir carpeta como bóveda»
+y verás las mismas notas y el mismo mapa. Lo que escribas en Obsidian, LIV
+lo lee.
+
+Lo que conviene saber:
+- Si tu carpeta Documentos está en OneDrive, el cuaderno se sincroniza con
+  ella. De tu gente lleva el nombre, la empresa y quién es: ni correos ni
+  teléfonos.
+- Con LIV en dos PC y la misma carpeta, cada una pone al día las notas de
+  sus proyectos y lee las de la otra sin tocarlas.
+- Si le cambias el nombre a un proyecto, su nota y los enlaces le siguen.
+- Al borrar un proyecto, su nota se va a la carpeta .trash del cuaderno;
+  si habías escrito en ella, se queda.
+- Un encargo aparte o una rutina no pueden mirar ni tocar el cuaderno.
+
 TUS REUNIONES
 -------------
 LIV graba una reunión, la pasa a texto y levanta el acta: de qué se habló,
@@ -1085,6 +1128,9 @@ mira para contestarte (sale marcada con la flecha): sus tareas, sus citas,
 sus notas, de su gente el nombre, la empresa y la nota (no el correo ni el
 teléfono), y la ruta de su carpeta con el nombre de los últimos archivos
 tocados, no lo que hay dentro. Lo que haces con clics en su panel no sale.
+Tu cuaderno, igual: está en tu PC. A Claude va la nota que LIV mira o lo que
+encuentra al buscar (marcado con la flecha), y el nombre de las notas que
+tú nombras al hablar. Lo que escribes en su panel no sale.
 Tus reuniones: el audio y el texto están en tu PC. Con «Este PC» el audio no
 sale nunca; con «ElevenLabs» va entero a ElevenLabs para volver en texto. El
 texto de la reunión sí va a Claude, para escribir el acta; y luego, el acta
@@ -1236,7 +1282,8 @@ de cada una), las rutinas, su carácter, tus habilidades
 y tus conectores. También
 la cuenta de correo (correo.json), con su contraseña cifrada por Windows
 para tu usuario: copiada a otro PC no sirve. Y la imagen de tu firma
-(firma.png, firma.jpg o firma.gif, con firma.json). Las llaves de tus
+(firma.png, firma.jpg o firma.gif, con firma.json). El cuaderno no está
+aquí, sino en Documentos\LIV\Cuaderno. Las llaves de tus
 programas (conexiones.json), cifradas igual, lo que LIV ha hecho en ellos
 (conexiones.jsonl), lo que sabe de tu Monday (monday.json y
 monday-estado.json) y lo de Blender y SketchUp (carpeta programas). En

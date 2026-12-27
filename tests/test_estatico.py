@@ -229,7 +229,7 @@ class PaginaTests(unittest.TestCase):
         pagina = (UI / "index.html").read_text(encoding="utf-8")
         nav = pagina[pagina.index('<nav class="temas"'):pagina.index("</nav>")]
         self.assertEqual(re.findall(r'data-escena="(\w+)" aria-pressed="(\w+)"', nav),
-                         [("ella", "true"), ("monday", "false"), ("agenda", "false"), ("proyectos", "false"), ("reuniones", "false"),
+                         [("ella", "true"), ("monday", "false"), ("agenda", "false"), ("proyectos", "false"), ("cuaderno", "false"), ("reuniones", "false"),
                           ("correo", "false"), ("contactos", "false"), ("conexiones", "false"), ("archivos", "false"),
                           ("pc", "false"), ("charla", "false")])
 
@@ -331,7 +331,8 @@ class CatalogoTests(unittest.TestCase):
                           "programas", "usar_programa",
                           "editar_word", "editar_excel", "pdf_de_revision", "archivar_entregable",
                           "preparar_whatsapp", "leer_chat", "leer_pagina", "moverse", "mostrar", "proyectos_de_carpetas", "monday",
-                          "monday_anotar", "monday_agente", "monday_responder", "monday_subir", "consumo", "mirar_web", "guardar_catalogo"])
+                          "monday_anotar", "monday_agente", "monday_responder", "monday_subir", "consumo", "mirar_web", "guardar_catalogo",
+                          "cuaderno", "apuntar_cuaderno"])
         self.assertEqual(herramientas.para_claude(herramientas.CATALOGO),
                          herramientas.para_claude(herramientas.CATALOGO))
 
@@ -353,6 +354,7 @@ class CatalogoTests(unittest.TestCase):
                           "tareas",                                              # y lo que tiene pendiente, tambien
                           "contactos",                                           # la gente con la que trabaja, al mirarla
                           "proyectos",                                           # y sus proyectos, con lo que tienen dentro
+                          "cuaderno",                                            # sus notas, al mirarlas
                           "reuniones",                                           # lo que se dijo en ellas, y su acta
                           "reunion_de_archivo",                                  # su texto va a Claude, para el acta
                           "usar_programa",                                       # lo que hay en sus programas

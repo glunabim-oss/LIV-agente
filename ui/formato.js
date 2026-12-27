@@ -2,6 +2,7 @@
 /* Lo que LIV escribe, con su estructura: titulos, listas, tablas, codigo y negritas.
 
      LivFormato.pinta(caja, crudo)   deja en `caja` ese texto; sin formato que pintar, tal cual
+     LivFormato.pinta(caja, crudo, enlaza)   y con los [[enlaces]] de una nota: enlaza(nombre, dicho) da el boton, o nada
 
    Todo entra como texto (textContent): de lo que escribe el modelo no se interpreta HTML, y los enlaces
    se leen pero no se pulsan. Se llama con cada trozo que llega, asi que aguanta un texto a medias. */
@@ -14,14 +15,18 @@ const LivFormato=(()=>{
   function dentro(caja,texto){
     const limpio=String(texto).replace(/\[([^\]\n]+)\]\((?:https?:|mailto:)[^)\s]*\)/g,'$1');
     let ultimo=0;
-    for(const m of limpio.matchAll(/\*\*(?=\S)([^*\n]+?)\*\*|`([^`\n]+)`/g)){
+    for(const m of limpio.matchAll(/\*\*(?=\S)([^*\n]+?)\*\*|`([^`\n]+)`|\[\[([^\[\]|#\n]+)(?:#[^\[\]|\n]*)?(?:\|([^\[\]\n]*))?\]\]/g)){
       if(m.index>ultimo)caja.append(suelto(limpio.slice(ultimo,m.index)));
-      caja.append(m[1]!==undefined?crea('strong',m[1]):crea('code',m[2]));
+      if(m[3]!==undefined){
+        const dicho=m[4]||m[3];
+        caja.append((enlaces&&enlaces(m[3].trim(),dicho))||suelto(dicho));
+      }else caja.append(m[1]!==undefined?crea('strong',m[1]):crea('code',m[2]));
       ultimo=m.index+m[0].length;
     }
     if(ultimo<limpio.length||!ultimo)caja.append(suelto(limpio.slice(ultimo)));
     return caja;
   }
+  let enlaces=null;                                // quien hace los [[enlaces]] de lo que se esta pintando
   const suelto=t=>t.replace(/\*\*/g,'');           // una negrita sin cerrar: aun esta llegando
   const celdas=l=>l.trim().replace(/^\||\|$/g,'').split('|').map(c=>c.trim());
   function trozos(crudo){
@@ -102,8 +107,9 @@ const LivFormato=(()=>{
     t.append(cuerpo);caja.append(t);
     return caja;
   }
-  const HAY=/(^|\n)\s*(#{1,6}\s+\S|[-*•]\s+\S|\d{1,3}[.)]\s+\S|\||```)|\*\*|`[^`\n]+`|\]\((https?:|mailto:)/;
-  function pinta(caja,crudo){
+  const HAY=/(^|\n)\s*(#{1,6}\s+\S|[-*•]\s+\S|\d{1,3}[.)]\s+\S|\||```)|\*\*|`[^`\n]+`|\]\((https?:|mailto:)|\[\[[^\[\]\n]+\]\]/;
+  function pinta(caja,crudo,enlaza){
+    enlaces=enlaza||null;
     const texto=String(crudo==null?'':crudo), con=HAY.test(texto);
     if(con)caja.replaceChildren(...trozos(texto));
     else caja.textContent=texto;

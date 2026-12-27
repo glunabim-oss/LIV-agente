@@ -12,7 +12,7 @@ import zlib
 from pathlib import Path
 from unittest import mock
 
-from nucleo import (bimcollab, bimcollab_mcp, contactos, correo, dalux_mcp, encargos, enlaces, google, lugar, monday_api, paginas,
+from nucleo import (bimcollab, bimcollab_mcp, contactos, correo, dalux_mcp, cuaderno, encargos, enlaces, google, lugar, monday_api, paginas,
                     programas, proyectos, reuniones, rutinas, tiempo)
 
 
@@ -72,6 +72,12 @@ def casa_de_prueba(caso):
     parche = mock.patch.object(monday_api, "PUERTA", "http://127.0.0.1:9/v2")     # ninguna prueba sale a Monday
     parche.start()
     caso.addCleanup(parche.stop)
+    # El cuaderno vive en Documentos: en las pruebas, en su carpeta, y sin lo que recuerde de otra.
+    for nombre, valor in (("carpeta", lambda: raiz / "Cuaderno"), ("_VISTAS", {}), ("_SELLO", [None]), ("_MAL", []),
+                          ("_ULTIMO", {"id": "", "vez": 0})):
+        parche = mock.patch.object(cuaderno, nombre, valor)
+        parche.start()
+        caso.addCleanup(parche.stop)
     # Los encargos aparte: los de otra prueba no cuentan, y al acabar esta se paran los suyos.
     for nombre, valor in (("TODOS", []), ("_NUMERO", [0]), ("_PRINCIPAL", [None])):
         parche = mock.patch.object(encargos, nombre, valor)

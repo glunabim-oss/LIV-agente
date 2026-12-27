@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Callable
 
 from .errores import Fallo
-from . import (agenda, archivos, avisos, consumo, contactos, correo, diario, edita, encargos, habilidades, memoria, paginas, pc, personalidad,
+from . import (agenda, archivos, avisos, consumo, contactos, correo, cuaderno, diario, edita, encargos, habilidades, memoria, paginas, pc, personalidad,
                monday, monday_agentes, monday_tablero, programas, proyectos, reuniones, rutinas,
                tablero, taller, tareas, tiempo, vista, whatsapp)
 
@@ -75,7 +75,7 @@ class Herramienta:
 
 # Los paneles de la ventana, con el nombre que les da ui/escenas.js.
 PANELES = {"ella": "la pantalla principal", "agenda": "el calendario, las tareas y los avisos", "proyectos": "sus proyectos",
-           "reuniones": "las reuniones y sus actas", "correo": "su correo", "contactos": "sus contactos",
+           "cuaderno": "el cuaderno, con sus notas y el mapa", "reuniones": "las reuniones y sus actas", "correo": "su correo", "contactos": "sus contactos",
            "monday": "su Monday: cómo va cada tablero", "conexiones": "los programas conectados", "archivos": "los archivos y los encargos", "pc": "el equipo",
            "charla": "el sitio de trabajo, con la conversación entera y el programa con el que se está"}
 
@@ -92,8 +92,8 @@ def _muestra(a: dict) -> str:
         vista.pon(tema=panel)
         return f"{dicho}, en ese día.\n{dentro}"
     mas = {}
-    if panel in ("proyectos", "contactos", "reuniones") and cual:
-        dicho += ": «" + {"proyectos": proyectos, "contactos": contactos, "reuniones": reuniones}[panel].ensena(cual) + "»"
+    if panel in ("proyectos", "contactos", "reuniones", "cuaderno") and cual:
+        dicho += ": «" + {"cuaderno": cuaderno, "proyectos": proyectos, "contactos": contactos, "reuniones": reuniones}[panel].ensena(cual) + "»"
     elif panel == "charla" and cual:
         mas["programa"] = programas.POR_ID[taller.elige(programas.de(cual).id)].nombre
         dicho += ": " + mas["programa"]
@@ -793,7 +793,7 @@ CATALOGO = (
         "nombre en `proyecto`, y sus citas, con apuntar_cita nombrándolo en el título.",
         {"proyecto": {**TEXTO, "description": "Opcional. El nombre, el código o el n.º del proyecto, para ver su ficha."},
          "cerrados": {"type": "boolean", "description": "true para que la lista traiga también los cerrados."}},
-        lambda a: proyectos.dice(a.get("proyecto"), a.get("cerrados")),
+        lambda a: proyectos.dice(a.get("proyecto"), a.get("cerrados")) + (cuaderno.junto(a["proyecto"]) if a.get("proyecto") else ""),
         lambda a: "proyectos" + (" · " + _corta(a.get("proyecto"), 40) if a.get("proyecto") else ""), sale=True),
     Herramienta(
         "apuntar_proyecto",
@@ -1187,6 +1187,32 @@ CATALOGO = (
          "nombre": {**TEXTO, "description": "Opcional. Cómo se llamará, sin extensión: «Baxi Luna Duo-tec MP+ - ficha»."}},
         lambda a: paginas.guarda(a.get("direccion"), a.get("nombre"), tablero.anota_archivo),
         lambda a: "guardar catálogo · " + paginas.ve(a).split(" · ", 1)[1], ("direccion",), recela=paginas.nueva, detalle=paginas.detalle),
+    Herramienta(
+        "cuaderno",
+        "Lee el cuaderno de la persona: una nota por proyecto, por cliente, por equipo y por tema, enlazadas "
+        "entre sí. Con `nota`, esa nota entera y cuáles la nombran; con `buscar`, dónde sale algo («qué "
+        "recuperador usamos en…», «quién pidió…»); sin nada, qué notas hay. Mírala antes de contestar sobre "
+        "un cliente o un equipo, o cuando una nota de LIV te diga que hay algo apuntado.",
+        {"nota": {**TEXTO, "description": "Opcional. El nombre del proyecto, el cliente, el equipo o el tema."},
+         "buscar": {**TEXTO, "description": "Opcional. Palabras que buscar en todas las notas."}},
+        lambda a: cuaderno.mira(a.get("nota"), a.get("buscar")),
+        lambda a: "cuaderno" + (" · " + _corta(a.get("nota") or a.get("buscar"), 40) if a.get("nota") or a.get("buscar") else ""),
+        sale=True),
+    Herramienta(
+        "apuntar_cuaderno",
+        "Apunta un renglón, con la fecha de hoy, en la nota de un cliente (cómo trabaja, qué prefiere, qué exige), "
+        "de un equipo (por qué se eligió, qué dio problemas, qué medida real tiene) o de un tema (un criterio, una "
+        "norma, una manera de hacer). Si la nota no existe, se crea. Si es por un proyecto, dilo en `proyecto` y "
+        "quedan enlazados. Lo que se decide en un proyecto no va aquí: va con anotar_proyecto. Para corregir un "
+        "apunte, di en `en_lugar_de` unas palabras suyas y el texto nuevo; sin texto nuevo, se quita.",
+        {"clase": {"type": "string", "enum": list(cuaderno.SUYAS), "description": "De qué es la nota."},
+         "nota": {**TEXTO, "description": "Su nombre: el del cliente tal como está en sus proyectos, o la marca y el modelo del equipo."},
+         "texto": {**TEXTO, "description": "Lo que queda apuntado, en una frase que se entienda dentro de un año."},
+         "proyecto": {**TEXTO, "description": "Opcional. El proyecto por el que se apunta."},
+         "en_lugar_de": {**TEXTO, "description": "Opcional. Palabras del apunte que se corrige o se quita."}},
+        lambda a: cuaderno.apunta(a.get("clase"), a.get("nota"), a.get("texto"), a.get("proyecto"), a.get("en_lugar_de")),
+        lambda a: "cuaderno · " + _corta(a.get("nota"), 30) + (" · " + _corta(a.get("texto"), 40) if a.get("texto") else ""),
+        ("clase", "nota"), recela=lambda a: True),
 )
 
 # La busqueda en internet la hace Anthropic en sus servidores: aqui solo se pide.
@@ -1215,7 +1241,7 @@ TEMAS = {
 # `mostrar` no tiene un tema fijo: el que se le pida (nucleo/vista.py).
 SIN_TEMA = ("recordar", "olvidar", "habilidad", "guardar_habilidad", "borrar_habilidad", "cambiar_caracter",
             "pensar_a_fondo", "lo_hablado", "borrar_lo_hablado", "preparar_whatsapp", "leer_pagina", "mirar_web", "guardar_catalogo",
-            "moverse", "mostrar", "consumo")
+            "moverse", "mostrar", "consumo", "cuaderno", "apuntar_cuaderno")
 _TEMA = {nombre: tema_ for tema_, nombres in TEMAS.items() for nombre in nombres}
 
 
@@ -1238,7 +1264,7 @@ borrar_habilidad cambiar_caracter encargar rutina vigilar_carpeta guardar_adjunt
 apuntar_cita cambiar_cita borrar_cita cita_a_calendario enviar_cita apuntar_tarea cambiar_tarea borrar_tarea
 apuntar_contacto cambiar_contacto borrar_contacto apuntar_proyecto cambiar_proyecto anotar_proyecto borrar_proyecto
 proyectos_de_carpetas grabar_reunion reunion_de_archivo usar_acta editar_word editar_excel pdf_de_revision
-archivar_entregable preparar_whatsapp moverse mostrar borrar_lo_hablado monday_anotar monday_subir""".split())
+archivar_entregable preparar_whatsapp moverse mostrar borrar_lo_hablado monday_anotar monday_subir apuntar_cuaderno""".split())
 # Las que dejan una lista en su panel: leersela en alto es repetir lo que tiene delante.
 A_LA_VISTA = frozenset("agenda tareas proyectos contactos correo buscar_archivos programas avisos_puestos rutinas encargos monday".split())
 # Un paso dentro de un programa (SketchUp, Revit, Monday): se trabaja con varios seguidos, y contarlos no hace falta.

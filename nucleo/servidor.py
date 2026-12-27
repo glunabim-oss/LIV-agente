@@ -20,7 +20,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import (VERSION, agenda, avisos, conectores, contactos, correo, diario, encargos, escenas, fluida, habilidades, instala, lugar, maquina, monday, monday_agentes, monday_guia, monday_tablero, nube, programas, proyectos, registro, reuniones, rutinas, tareas,
+from . import (VERSION, agenda, avisos, conectores, contactos, correo, cuaderno, diario, encargos, escenas, fluida, habilidades, instala, lugar, maquina, monday, monday_agentes, monday_guia, monday_tablero, nube, programas, proyectos, registro, reuniones, rutinas, tareas,
                tablero, taller,
                tecla, tiempo, vozpro)
 from .agente import Agente
@@ -45,7 +45,7 @@ ARCHIVOS = {
     **{f"/logo-{cual}": (f"logo-{cual}", "image/svg+xml" if cual.endswith("svg") else "image/png") for cual in
        ("revit.svg", "autocad.svg", "sketchup.svg", "blender.svg", "gmail.svg", "calendar.svg", "whatsapp.svg", "opera.svg",
         "monday.png", "dalux.png", "bimcollab.png", "cype.png", "openbim.png")},
-    "/monday.js": ("monday.js", "text/javascript"), "/tablon.js": ("tablon.js", "text/javascript"),
+    "/cuaderno.js": ("cuaderno.js", "text/javascript"), "/monday.js": ("monday.js", "text/javascript"), "/tablon.js": ("tablon.js", "text/javascript"),
     "/formato.js": ("formato.js", "text/javascript"), "/taller.js": ("taller.js", "text/javascript"),
     # El oido en directo de la conversacion fluida, y su microfono.
     "/escucha.js": ("escucha.js", "text/javascript"), "/escucha-entra.js": ("escucha-entra.js", "text/javascript"),
@@ -518,6 +518,10 @@ class Puerta(BaseHTTPRequestHandler):
                 a.micro = dato["mic"]              # el permiso de microfono que ve la ventana
             llamada = a.llamada.is_set()
             a.llamada.clear()
+            try:
+                cuaderno.si_cambia()
+            except Exception:                  # noqa: BLE001 - el cuaderno no tumba la tecla ni los avisos
+                pass
             tocan = avisos.vencidos()
             for aviso in tocan:
                 a.agente().anota(f"[Saltó un aviso y ya se lo has dicho: {aviso['texto']}]")
@@ -676,6 +680,9 @@ class Puerta(BaseHTTPRequestHandler):
             # Un clic en el panel de proyectos: apuntar uno, cambiar sus datos, su gente o su carpeta, darle
             # una tarea o una nota, o borrarlo. No pasa por Claude.
             self._responde(_json(proyectos.desde_ventana(dato)))
+        elif ruta == "cuaderno":
+            # Un clic en el cuaderno: apuntar, escribir en una nota, quitarla o abrirla en este PC. No pasa por Claude.
+            self._responde(_json(cuaderno.desde_ventana(dato)))
         elif ruta == "proyecto_carpetas":
             # Para elegir la carpeta de un proyecto: las carpetas de dentro de la del usuario. No sale del PC.
             self._responde(_json(proyectos.carpetas(dato.get("ruta"))))
