@@ -178,6 +178,29 @@ class WordTests(ConInforme):
         self.haz("word")
         self.assertEqual(sorted(r.name for r in uno.parent.glob("*.docx")), ["Informe de ventilación - R01.docx", "Informe de ventilación - R02.docx"])
 
+    def test_a_word_that_cannot_be_read_is_not_the_same_word(self):
+        """Lo que encontro la segunda auditoria: no poder leerlo se tomaba por «igual que lo deje»."""
+        self.usa(**PIDE)
+        self.haz("word")
+        self.corrige("Primero.", "Corregido a mano.")
+        lee, word = Path.read_bytes, self.word()
+
+        def cogido(ruta):
+            if ruta == word:
+                raise PermissionError(13, "lo tiene otro programa")
+            return lee(ruta)
+        with mock.patch.object(Path, "read_bytes", cogido):
+            v = informes.vista(self.chat)
+            self.assertEqual((v["word"]["como"], v["pdf"]), ("desconocido", ""))
+            for intenta in (lambda: self.usa(que="cambia", cambios=[{"busca": "Segundo.", "pon": "2"}]), lambda: self.haz("confirma", marca="Ocupación", valor="40"),
+                            lambda: self.haz("trae"), lambda: self.haz("pdf", aunque=True), lambda: self.usa(que="pdf", aunque_falten=True), lambda: self.haz("logo", pon=False)):
+                with self.assertRaises(Fallo) as mal:
+                    intenta()
+                self.assertEqual(mal.exception.code, "INFORME_WORD_NO_SE")
+            self.assertIn("no puedo leer su Word", self.usa(que="lee"))
+            self.haz("word")                      # abrirlo si: no depende de lo que lleve dentro
+        self.assertEqual(informes.vista(self.chat)["word"]["como"], "tuyo", "y lo suyo sigue ahi")
+
     def test_what_the_person_corrects_in_word_is_never_lost(self):
         self.usa(**PIDE)
         self.haz("word")

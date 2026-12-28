@@ -15,7 +15,7 @@ const LivTrabajos=(()=>{
 const $=id=>document.getElementById(id);
 const crea=(tag,clase,texto)=>{const e=document.createElement(tag);if(clase)e.className=clase;if(texto!==undefined)e.textContent=texto;return e};
 const boton=(clase,texto,hace,que)=>{const b=crea('button',clase,texto);b.type='button';b.onclick=hace;if(que){b.title=que;b.setAttribute('aria-label',que)}return b};
-const COMO={marcha:'trabajando…',espera:'espera tu clic',cola:'en cola',parada:'sin empezar'};
+const COMO={marcha:'trabajando…',espera:'espera tu clic',cola:'en cola',parada:'sin empezar',cortada:'sin acabar'};
 let manos=null, d={carpetas:[],chats:[],proyectos:[]}, abierto='', carpeta='', pedido=0, lista=0, hayOtras=false;
 let edita='', borra='', reloj=null, visto='';                 // la carpeta que se esta cambiando, y lo que se borra con otro clic
 const plegadas=new Set((()=>{try{return JSON.parse(localStorage.getItem('liv-plegadas')||'[]')}catch(e){return []}})());
@@ -77,7 +77,7 @@ function nace(chat){
 
 /* ---------- lo que quedo sin empezar ---------- */
 async function empieza(cual=''){
-  const era=abierto, esperaba=(suyo(abierto)||{}).como==='parada';
+  const era=abierto, esperaba=['parada','cortada'].includes((suyo(abierto)||{}).como);
   if(!await manda({hace:'empieza',id:cual}))return false;
   await manos.empiezan();
   if(esperaba&&era===abierto)abre(abierto);      // decía que no había empezado
@@ -85,7 +85,7 @@ async function empieza(cual=''){
 }
 function sale(cual){
   const c=suyo(cual);
-  if(!c||!['cola','parada'].includes(c.como))return false;
+  if(!c||!['cola','parada','cortada'].includes(c.como))return false;
   c.como='marcha';pinta();
   return true;
 }
@@ -176,7 +176,10 @@ function pinta_cabeza(){
   $('trPonNombre').hidden=!nombra;
   $('trAcciones').hidden=!c||nombra;
   $('trVuelve').hidden=!abierto;
-  $('trEmpieza').hidden=!c||c.como!=='parada'||nombra;
+  const cortada=!!c&&c.como==='cortada';
+  $('trEmpieza').hidden=!c||!cortada&&c.como!=='parada'||nombra;
+  $('trEmpieza').textContent=cortada?'Volver a hacerlo':'Empezar';
+  $('trAcabado').hidden=!cortada||nombra;
   if(!c)return;
   const lugar=$('trMueve'), op=(v,t)=>{const o=crea('option','',t);o.value=v;return o};
   lugar.replaceChildren(op('','Sin carpeta'),...d.carpetas.map(x=>op(x.id,x.nombre)));
@@ -217,6 +220,7 @@ function arranca(m){
   };
   $('trPonNombre').onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();nombra=false;pinta()}};
   $('trEmpieza').onclick=async()=>{$('trEmpieza').disabled=true;await empieza(abierto);$('trEmpieza').disabled=false};
+  $('trAcabado').onclick=()=>manda({hace:'acabado',id:abierto});
   $('trBorra').onclick=()=>dosClics(abierto,async()=>{const era=abierto;if(await manda({hace:'borra',id:era}))abre('')});
   $('trVer').onclick=()=>{$('trLista').classList.toggle('a-la-vista')};
   for(const b of $('trAtajos').children)b.onclick=()=>{

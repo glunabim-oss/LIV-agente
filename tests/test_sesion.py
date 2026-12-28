@@ -134,6 +134,40 @@ class PuertaTests(Caso):
         self.assertNotIn("abiertas", d, "lo que quedo sin aclarar se cuenta al abrir, no en cada mirada")
 
 
+class PedidoTests(Caso):
+    """Una peticion que la ventana pierde de vista: LIV dice que fue de ella, y lo que dice no cambia despues."""
+    def test_asking_for_one_that_never_came_makes_sure_it_never_happens(self):
+        self.abre(dice("Hecho."))
+        d = self.dice("sesion", {"turno": "", "sec": 0, "pedido": "p-uno"})[1]
+        self.assertEqual((d["fue"], d["turno"]), ("no", None))
+        codigo, _, crudo = self.pide("/api/turno", {"texto": "paga la factura"}, mas={"X-Pedido": "p-uno"})      # venia de camino
+        self.assertEqual((codigo, json.loads(crudo)["codigo"]), (409, "PEDIDO_TARDE"))
+        self.assertEqual(self.dice("sesion")[1]["turno"], None)
+
+    def test_one_that_came_is_found_by_its_name_and_is_done_once(self):
+        self.abre(dice("Hecho."), dice("Hola."))
+        self.turno(dato={"texto": "paga la factura"}, mas={"X-Pedido": "p-dos"})
+        d = self.dice("sesion", {"turno": "", "sec": 0, "pedido": "p-dos"})[1]
+        self.assertEqual((d["fue"], d["turno"]["dicho"], d["turno"]["eventos"][-1]["t"]), (d["turno"]["id"], "paga la factura", "fin"))
+        self.assertEqual(self.pide("/api/turno", {"texto": "paga la factura"}, mas={"X-Pedido": "p-dos"})[0], 409)
+        self.turno(dato={"texto": "hola"}, mas={"X-Pedido": "p-tres"})
+        otra = self.dice("sesion", {"turno": "", "sec": 0, "pedido": "p-dos"})[1]
+        self.assertEqual(otra["fue"], d["fue"])
+        self.assertNotEqual((otra["turno"] or {}).get("id"), d["fue"], "ya hay otro turno: se sabe que empezo, y no se confunden")
+
+    def test_one_that_was_refused_did_not_start(self):
+        self.abre(dice("x"))
+        with mock.patch.object(self.liv, "arranca", side_effect=Fallo("Todavia estoy con lo anterior.", "OCUPADA", 409)):
+            self.assertEqual(self.pide("/api/turno", {"texto": "hola"}, mas={"X-Pedido": "p-cuatro"})[0], 409)
+        self.assertEqual(self.dice("sesion", {"turno": "", "sec": 0, "pedido": "p-cuatro"})[1]["fue"], "no")
+
+    def test_only_the_last_ones_are_remembered(self):
+        self.abre(dice("x"))
+        for n in range(servidor.PEDIDOS + 20):
+            self.liv.llega(f"p-{n}")
+        self.assertEqual((len(self.liv._pedidos), self.liv.que_fue(f"p-{servidor.PEDIDOS + 19}")), (servidor.PEDIDOS, "llega"))
+
+
 class CerradaTests(Caso):
     """LIV se cierra mientras hace algo que se le pidio hablando: al abrirla, lo dice."""
     def test_what_was_being_done_is_told_when_it_opens_again(self):

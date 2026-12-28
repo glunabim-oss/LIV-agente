@@ -1,7 +1,9 @@
 """Todo lo que LIV escribe en AutoCAD pasa por el mismo control, y no saber no es estar libre."""
 import os
 import sqlite3
+import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from nucleo import almacen, historial, hilo, lugar, manejo, operaciones as op, plano, procesos, programas
@@ -102,11 +104,67 @@ class SueltaTests(ConOrdenes):
         o, = historial.por_aclarar()
         self.assertEqual((o["estado"], o["suelta"], o["error"]), ("incierta", True, True))
 
-    def test_saving_leaves_no_trace_in_the_drawing_so_silence_is_not_a_no(self):
+    def test_an_error_does_not_prove_that_nothing_was_written(self):
+        """Lo que encontro la segunda auditoria: una exportacion puede dejar su archivo y contestar con un error."""
+        with tempfile.TemporaryDirectory() as d:
+            sale = Path(d) / "Planta.dxf"
+            orden = lambda: self.orden("dwg_export_dxf", output_path=str(sale))      # noqa: E731
+            self.falla("export failed: disk quota", hace=lambda: sale.write_text("a medias"), herramienta="dwg_export_dxf")
+            f = self.bloquea("PLANO_SIN_SABER", lambda: self.manda(orden()))
+            self.assertIn("algo ha cambiado", str(f))
+            self.assertEqual(self.una().op.estado, "incierta")
+
+    def test_an_error_with_its_file_untouched_is_a_plain_failure(self):
+        with tempfile.TemporaryDirectory() as d:
+            sale = Path(d) / "Planta.dxf"
+            for antes in (None, "lo de ayer"):
+                if antes:
+                    sale.write_text(antes)
+                self.falla("export failed: bad layer", herramienta="dwg_export_dxf")
+                with self.assertRaisesRegex(Fallo, "bad layer"):
+                    self.manda(self.orden("dwg_export_dxf", output_path=str(sale)))
+                self.assertEqual(self.una().op.estado, "fallida")
+
+    def test_what_nothing_can_prove_is_not_known(self):
+        for herramienta, datos in (("dwg_send_code", {"code": "x"}), ("dwg_export_dxf", {"output_path": r"Z:\no esta\a.dxf"}), ("dwg_export_dxf", {"output_path": "a.dxf"}),
+                                   ("dwg_batch_execute", {"commands": [{"cmd": "erase_entities"}, {"cmd": "export_dxf"}]})):
+            self.assertIsNone(plano._aparte(herramienta, datos, ""), herramienta)
+        with tempfile.TemporaryDirectory() as d:
+            self.assertIsNone(plano._aparte("dwg_export_dxf", {"output_path": str(Path(d) / "sin extension")}, ""), "AutoCAD se la pone: seria otro archivo")
+            self.assertIsNone(plano._aparte("dwg_save_drawing", {}, str(Path(d) / "Planta.dwg")), "su propio archivo no se ve")
+        self.falla("eval error", herramienta="dwg_set_system_variable")
+        self.acad.dwg_get_variables = lambda _d: {"variables": {"OSMODE": 1, "OTRA": "error: no se deja"}}
+        f = self.bloquea("PLANO_SIN_SABER", lambda: self.manda(self.orden("dwg_set_system_variable", name="OTRA", value=1)))
+        self.assertIn("no puedo comprobar", str(f))
+
+    def test_a_variable_is_looked_at_itself(self):
+        vale = {"OSMODE": 1}
+        self.falla("failed", hace=lambda: vale.update(OSMODE=4), herramienta="dwg_set_system_variable")
+        self.acad.dwg_get_variables = lambda _d: {"variables": dict(vale)}
+        self.bloquea("PLANO_SIN_SABER", lambda: self.manda(self.orden("dwg_set_system_variable", name="osmode", value=4)))
+        self.assertEqual(self.una().op.estado, "incierta")
+        historial.cierra(self.una(), "se_hizo")
+        self.falla("failed", herramienta="dwg_set_system_variable")
+        with self.assertRaisesRegex(Fallo, "failed"):
+            self.manda(self.orden("dwg_set_system_variable", name="osmode", value=9))
+        self.assertEqual(self.una().op.estado, "fallida")
+
+    def test_saving_is_looked_at_in_its_file_and_code_in_nothing(self):
         self.falla(TARDA, herramienta="dwg_save_drawing")
-        self.bloquea("PLANO_SIN_SABER", lambda: self.manda(self.orden("dwg_save_drawing", path="x")))
+        self.bloquea("PLANO_NO_SE_HIZO", lambda: self.manda(self.orden("dwg_save_drawing", confirm=True)))      # su archivo esta como estaba
+        self.falla(TARDA, herramienta="dwg_save_drawing", hace=lambda: self.archivo_del_dibujo().write_bytes(b"otro"))
+        self.bloquea("PLANO_SIN_SABER", lambda: self.manda(self.orden("dwg_save_drawing", confirm=True)))
+        historial.cierra(self.una(), "se_hizo")
+        with mock.patch.object(plano, "_aparte", return_value=None):
+            self.falla(TARDA, herramienta="dwg_save_drawing")
+            self.bloquea("PLANO_SIN_SABER", lambda: self.manda(self.orden("dwg_save_drawing", confirm=True)))
+
+    def test_which_orders_show_in_the_drawing(self):
         for datos, deja in (({"commands": [{"cmd": "erase_entities"}]}, True), ({"commands": '[{"cmd": "save_drawing"}]'}, False), ({"commands": "roto"}, False)):
             self.assertEqual(programas._deja_rastro("dwg_batch_execute", datos), deja)
+
+    def archivo_del_dibujo(self):
+        return Path(plano._de_antes({"id": "d1"})[1])
 
     def test_looking_at_it_later_settles_it(self):
         self.falla(TARDA, calla=True)

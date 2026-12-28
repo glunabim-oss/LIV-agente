@@ -13,6 +13,7 @@ import collections
 import dataclasses
 import json
 import math
+import os
 import re
 import time
 
@@ -558,7 +559,7 @@ def suelta(dibujo: dict, herramienta: str, datos: dict, que: str, puntos: list, 
     try:
         programas._fija_dibujo(dibujo)
         contador, archivo = _de_antes(dibujo)
-        prueba = {"suelta": True, "contador": contador, "rastro": rastro}
+        prueba = {"suelta": True, "contador": contador, "rastro": rastro, "aparte": None if rastro else _aparte(herramienta, datos, archivo)}
         _o_no_se_hace(lambda: apunte.envia("", prueba, archivo))        # queda escrito ANTES de llamar
     except BaseException as exc:
         apunte.no_sale(exc)
@@ -587,7 +588,8 @@ def suelta(dibujo: dict, herramienta: str, datos: dict, que: str, puntos: list, 
         fallo = Fallo(dice + " Si la persona quiere, se puede volver a pedir.", "PLANO_NO_SE_HIZO", 502)
         fallo.claro = dice
         raise fallo
-    porque = f" AutoCAD contestó con un error ({str(fallo)[:300]}), pero el dibujo ha cambiado." if not corto else ""
+    porque = "" if corto else (f" AutoCAD contestó con un error ({str(fallo)[:300]}), "
+                               + ("pero algo ha cambiado." if vista == operaciones.OTRA_COSA else "y no puedo comprobar si llegó a hacer algo."))
     fallo = historial.sin_saber(apunte.op, porque)
     fallo.claro = "No sé si se hizo. Mira el plano y dime si está hecho o no."
     raise fallo
@@ -606,11 +608,60 @@ def _de_antes(dibujo: dict) -> tuple[list | None, str]:
     return contador, archivo if re.search(r"[\\/]", archivo) else ""
 
 
+def _sello(ruta: str) -> list | None:
+    """Como esta un archivo ahora: vacio si no existe, None si no se puede saber."""
+    try:
+        s = os.stat(ruta)
+        return [s.st_size, s.st_mtime_ns]
+    except FileNotFoundError:
+        return []
+    except (OSError, ValueError):
+        return None
+
+
+def _variable(nombre: str):
+    """Lo que vale una variable de AutoCAD. None si no es de las que se dejan leer."""
+    hay = _pide("dwg_get_variables").get("variables")
+    vale = {str(k).upper(): v for k, v in hay.items()}.get(nombre) if isinstance(hay, dict) else None
+    return None if vale is None or str(vale).startswith("error:") else [vale]
+
+
+def _aparte(herramienta: str, datos: dict, archivo: str) -> dict | None:
+    """Lo que hay que mirar para saber si se hizo una orden que no se nota en el dibujo: su archivo o su variable, como estan
+    antes. None si no hay nada que lo demuestre: entonces, si no sale bien, no se sabe."""
+    if herramienta in ("dwg_save_drawing", "dwg_export_dxf"):
+        suyo = herramienta == "dwg_save_drawing" and not datos.get("output_path")
+        ruta = archivo if suyo else str(datos.get("output_path") or "")
+        # Solo si se esta mirando el mismo sitio donde escribe AutoCAD: una ruta entera, de una carpeta que se ve.
+        if not (os.path.isabs(ruta) and ruta.lower().endswith(".dxf" if herramienta == "dwg_export_dxf" else ".dwg") and os.path.isdir(os.path.dirname(ruta))):
+            return None
+        sello = _sello(ruta)
+        return None if sello is None or suyo and not sello else {"archivo": ruta, "sello": sello}
+    if herramienta == "dwg_set_system_variable":
+        nombre = str(datos.get("name") or "").upper()
+        try:
+            vale = _variable(nombre)
+        except Fallo:
+            vale = None
+        return None if vale is None else {"variable": nombre, "vale": vale}
+    return None
+
+
+def _aparte_igual(aparte: dict | None) -> bool | None:
+    """Si eso esta como antes de la orden. None si no se puede saber."""
+    if not aparte:
+        return None
+    ahora = _sello(aparte["archivo"]) if "archivo" in aparte else _variable(aparte["variable"])
+    return None if ahora is None else ahora == (aparte["sello"] if "archivo" in aparte else aparte["vale"])
+
+
 def _mira_suelta(dibujo: dict, prueba: dict, corto: bool) -> tuple[str, bool]:
-    """Que se ve despues de una orden suelta que no salio bien, y si AutoCAD puede seguir con ella. `corto`: si no contesto."""
+    """Que se ve despues de una orden suelta que no salio bien, y si AutoCAD puede seguir con ella. `corto`: si no contesto.
+    Que haya contestado con un error no prueba que no hiciera nada, y que el dibujo no cambie solo lo prueba para lo que
+    cambia el dibujo: de lo demas se mira su archivo o su variable, y si no los hay, no se sabe."""
     if corto and not _contesta():
         return operaciones.ILEGIBLE, True
-    if not prueba["contador"] or (corto and not prueba["rastro"]):
+    if not prueba["contador"]:
         return operaciones.ILEGIBLE, False
     try:
         programas._fija_dibujo(dibujo)
@@ -619,6 +670,9 @@ def _mira_suelta(dibujo: dict, prueba: dict, corto: bool) -> tuple[str, bool]:
                 time.sleep(PAUSA)
             if list(ev.contador(_pide)) != prueba["contador"]:
                 return operaciones.OTRA_COSA, False
+            igual = True if prueba["rastro"] else _aparte_igual(prueba.get("aparte"))
+            if igual is not True:
+                return operaciones.ILEGIBLE if igual is None else operaciones.OTRA_COSA, False
     except Fallo:
         return operaciones.ILEGIBLE, False
     return operaciones.SIN_CAMBIOS, False

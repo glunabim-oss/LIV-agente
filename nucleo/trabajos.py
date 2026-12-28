@@ -10,6 +10,7 @@ cada turno se escribe primero lo pedido y al acabar lo que paso: si LIV se cierr
 from __future__ import annotations
 
 import json
+import os
 import re
 import threading
 import time
@@ -153,18 +154,22 @@ def _hoja(chat: str):
     return lugar.CHATS / f"{chat}.jsonl"
 
 
-def _suma(chat: str, linea: dict) -> None:
+def _suma(chat: str, linea: dict, firme: bool = False) -> None:
+    """`firme`: no se sigue hasta que este en el disco de verdad, por si se va la luz."""
     with _CERROJO:
         hoja = _hoja(chat)
         hoja.parent.mkdir(parents=True, exist_ok=True)
         with hoja.open("a", encoding="utf-8") as f:
             f.write(json.dumps({"t": int(time.time()), **linea}, ensure_ascii=False) + "\n")
+            if firme:
+                f.flush()
+                os.fsync(f.fileno())
 
 
 def empieza(chat: str, turno: str, dicho: str) -> None:
     """Lo pedido, antes de ponerse: si LIV se cierra a mitad, no se pierde."""
     try:
-        _suma(chat, {"turno": turno, "dicho": str(dicho or "")[:LARGO]})
+        _suma(chat, {"turno": turno, "dicho": str(dicho or "")[:LARGO]}, firme=True)
     except OSError:
         raise Fallo("No he podido guardar este chat en el disco, y no empiezo sin guardarlo.", "TRABAJOS_DISCO", 500) from None
 
@@ -174,20 +179,28 @@ def en_cola(chat: str, dicho: str) -> None:
     _suma(chat, {"turno": "tu_cola", "dicho": str(dicho or "")[:LARGO], "ev": [{"t": "nota", "d": NO_EMPEZO}]})
 
 
-def sin_empezar(chat: str) -> bool:
-    """Si lo ultimo que consta de un chat es que se puso en la cola. Lo pedido se apunta antes de ponerse, asi que es seguro."""
+def como_acabo(chat: str) -> str:
+    """En que punto quedo lo ultimo que se le pidio a un chat: «espera» (en la cola, sin empezar), «cortado» (empezo y no
+    consta que acabara), «fallo», o vacio si acabo. Lo pedido se apunta antes de ponerse, asi que «espera» es seguro."""
     try:
-        lineas = lugar.insiste(lambda: _hoja(chat).read_text(encoding="utf-8")).splitlines()
+        crudo = lugar.insiste(lambda: _hoja(chat).read_text(encoding="utf-8"))
     except FileNotFoundError:
-        return True
+        return "espera"
     except (OSError, UnicodeDecodeError):
-        return True                                # no se sabe: se ensena, y lo decide la persona
-    for linea in reversed(lineas):
+        return "cortado"                           # no se sabe: que lo mire la persona
+    turno, como = "", "espera"
+    for linea in crudo.splitlines():
         try:
-            return json.loads(linea)["turno"] == "tu_cola"
-        except (ValueError, KeyError, TypeError):
+            dato = json.loads(linea)
+        except ValueError:
             continue
-    return True
+        if not isinstance(dato, dict) or not isinstance(dato.get("turno"), str):
+            continue
+        if dato.get("dicho"):
+            turno, como = dato["turno"], "espera" if dato["turno"] == "tu_cola" else "cortado"
+        elif dato["turno"] == turno and isinstance(dato.get("ev"), list):
+            como = "fallo" if any(isinstance(e, dict) and e.get("t") == "fin" and e.get("como") == "fallo" for e in dato["ev"]) else ""
+    return como
 
 
 def _resume(eventos: list) -> list:
@@ -320,17 +333,17 @@ def _nombre_programa(cual) -> str:
     return p.nombre if p else ""
 
 
-def vista(chat: dict, marcha=(), esperan=(), cola=(), quedan=()) -> dict:
+def vista(chat: dict, marcha=(), esperan=(), cola=(), quedan=(), cortados=()) -> dict:
     return {"id": chat["id"], "titulo": str(chat.get("titulo") or "Trabajo"), "carpeta": str(chat.get("carpeta") or ""),
             "programa": _nombre_programa(chat.get("programa")), "cuando": _cuando(chat.get("tocado")), "usd": round(float(chat.get("usd") or 0.0), 3),
             "como": "marcha" if chat["id"] in marcha else "espera" if chat["id"] in esperan else "cola" if chat["id"] in cola
-            else "parada" if chat["id"] in quedan else ""}
+            else "parada" if chat["id"] in quedan else "cortada" if chat["id"] in cortados else ""}
 
 
-def panel(marcha=(), esperan=(), cola=(), quedan=()) -> dict:
+def panel(marcha=(), esperan=(), cola=(), quedan=(), cortados=()) -> dict:
     todo = _todo()
     ids = {c["id"] for c in todo["carpetas"]}
-    chats = [vista(c, marcha, esperan, cola, quedan) for c in sorted(todo["chats"], key=lambda c: -float(c.get("tocado") or 0))]
+    chats = [vista(c, marcha, esperan, cola, quedan, cortados) for c in sorted(todo["chats"], key=lambda c: -float(c.get("tocado") or 0))]
     for c in chats:
         if c["carpeta"] not in ids:
             c["carpeta"] = ""

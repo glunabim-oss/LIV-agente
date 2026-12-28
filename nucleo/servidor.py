@@ -116,6 +116,9 @@ CABE = 8 * 1024 * 1024     # lo mas que se acepta en una peticion
 SUBE = correo.ENVIA + 4096 # ...salvo un archivo para adjuntar a un correo: lo que cabe en un correo
 MICROS = ("granted", "prompt", "denied")       # lo que un navegador dice de un permiso
 GUARDA = 40                # audios que se tienen listos a la vez
+PEDIDOS = 500              # peticiones de la ventana de las que se recuerda que fue
+SIN_REPETIR = "Puede haber quedado algo hecho: antes de cambiar nada comprueba cómo está, y no repitas lo que ya conste hecho."
+OTRA_VEZ = f"[Este encargo ya se empezó y no acabó: se cortó o falló. La persona ha mirado cómo quedó y quiere que lo hagas otra vez. {SIN_REPETIR}]"
 A_LA_VEZ = 4               # chats trabajando a la vez, ademas de hablar con ella
 DESPIERTOS = 7             # conversaciones con Claude a la vez en memoria: la de ella y los ultimos chats
 POR_AGENTE = 10_000        # la numeracion de los permisos de cada una, para que no se confundan
@@ -252,6 +255,7 @@ class Vuelta:
         self.sola = sola                           # la ha puesto en marcha LIV al repartir, no la ventana
         self.sesion = sesion.Sesion()
         self.hablador = None
+        self.encargo: dict | None = None           # el trabajo repartido que hace, si es uno (nucleo/cola.py)
 
 
 class Liv:
@@ -271,8 +275,10 @@ class Liv:
         self.activo = ""                   # de quien es el ultimo turno que ha empezado
         self._vueltas: list[Vuelta] = []   # los turnos en marcha: uno por chat, varios chats a la vez
         self._sesiones: dict[str, sesion.Sesion] = {}      # el ultimo turno de cada chat, para volver a el
-        # Trabajos repartidos que aun no caben. Los que quedaron de otra vez que LIV estuvo abierta estan parados: los empieza la persona.
-        self._cola: list[dict] = [{**x, "parado": True} for x in cola.quedaron()]
+        # Los trabajos repartidos que no estan en marcha. Sin `parado`, esperan sitio. Los parados los empieza la persona: los que
+        # quedaron de otra vez que LIV estuvo abierta, y los que han fallado.
+        self._cola: list[dict] = cola.quedaron()
+        self._pedidos: dict[str, str] = {}         # cada peticion de la ventana: «llega», el turno que hace, o «no» si no se hara
         repartir.LANZA[0] = self.reparte
         self._acabados: list[str] = []     # los que han acabado desde que se lo conto a ella
         self._contado = "ninguno en marcha"
@@ -329,6 +335,7 @@ class Liv:
             return ", ".join(f"«{t}»" for t in (trabajos.titulo(c) for c in cuales) if t)
         partes = [f"{dice}: {hay}" for dice, hay in (("trabajando ahora", nombres(sorted(marchan))), ("en cola", nombres(self.en_cola())),
                                                      ("en cola de cuando se cerró LIV, sin empezar (se empiezan con el botón «Empezar» de su chat: no los repartas otra vez)", nombres(self.parados())),
+                                                     ("sin acabar, porque se cortaron o fallaron (los retoma la persona desde su chat: no los repartas otra vez)", nombres(self.cortados())),
                                                      ("esperan su clic", nombres(sorted(esperan - marchan))),
                                                      ("han acabado", nombres(c for c in dict.fromkeys(acabados) if c not in marchan | esperan))) if hay]
         dicho = "; ".join(partes) or "ninguno en marcha"
@@ -374,6 +381,13 @@ class Liv:
     def acaba(self, v: Vuelta) -> None:
         with self._reparto:
             self._vueltas.remove(v)
+            if v.encargo and v.sesion.como() == "fallo":
+                self._cola.append({**v.encargo, "parado": "fallo"})      # se queda entero, por si la persona lo quiere otra vez
+            elif v.encargo:
+                try:
+                    cola.quita(v.encargo["chat"])
+                except OSError:
+                    pass                           # en su hoja consta que acabo: se quita al abrir LIV
             if v.chat:
                 self._acabados.append(v.chat)
             if v.chat in self._cambiados:
@@ -394,15 +408,13 @@ class Liv:
                 trabajos.en_cola(x["chat"], x["que"])
             except (OSError, Fallo):
                 pass                               # empezara igual; si LIV se cierra antes, el chat saldria vacio
+            try:
+                cola.guarda(x)                     # entero, y antes de que empiece ninguno: hasta que acabe no se quita
+            except OSError:
+                x["suelto"] = True
         with self._reparto:
             self._cola.extend(hechos)
-            self._saca()
-            for x in hechos:                       # los que no han cabido, al disco: si LIV se cierra, no se pierden
-                if x in self._cola:
-                    try:
-                        cola.guarda(x)
-                    except OSError:
-                        x["suelto"] = True
+        self._saca()
         return set(self.en_cola())
 
     def _saca(self) -> None:
@@ -413,19 +425,15 @@ class Liv:
                 x = next((x for x in self._cola if not x.get("parado") and self.vuelta(x["chat"]) is None), None)
                 if x is None:
                     break
-                try:
-                    cola.quita(x["chat"])          # antes de empezarlo: si LIV se cierra, no lo volvera a empezar
-                except OSError:
-                    x["parado"] = True
-                    continue
                 self._cola.remove(x)
                 if not trabajos.hay(x["chat"]):
                     continue
                 v = Vuelta(x["chat"], sola=True)
+                v.encargo = x
                 v.sesion.empieza(x["que"], x["chat"])
                 self._vueltas.append(v)
                 self._sesiones[x["chat"]] = v.sesion
-                salen.append(SinVentana(self, v, x["que"], x["fotos"]))
+                salen.append(SinVentana(self, v, x["que"], x["fotos"], x.pop("nota", "")))
         for s in salen:
             threading.Thread(target=s.haz, daemon=True, name="liv-reparto").start()
 
@@ -440,35 +448,80 @@ class Liv:
 
     def parados(self) -> list[str]:
         with self._reparto:
-            return [x["chat"] for x in self._cola if x.get("parado")]
+            return [x["chat"] for x in self._cola if x.get("parado") == "espera"]
+
+    def cortados(self) -> list[str]:
+        """Los que empezaron y no acabaron bien: pudieron hacer cosas."""
+        with self._reparto:
+            return [x["chat"] for x in self._cola if x.get("parado") in ("cortado", "fallo")]
 
     def empieza_parados(self, cual: str = "") -> None:
-        """Lo que quedo sin empezar, uno o todos: a la cola, y los que quepan, ya."""
+        """A la cola lo que dice la persona, y los que quepan, ya. Sin decir cual, todos los que no habian empezado: uno que se
+        corto a medias se vuelve a hacer de uno en uno, cuando ella ha mirado como quedo."""
         with self._reparto:
-            van = [x for x in self._cola if x.get("parado") and cual in ("", x["chat"])]
+            van = [x for x in self._cola if x.get("parado") and (x["chat"] == cual if cual else x["parado"] == "espera")]
             if not van:
                 raise Fallo("Ese trabajo ya no está esperando.", "TRABAJO_YA", 409)
             for x in van:
-                x["parado"] = False
+                if x["parado"] != "espera":
+                    x["nota"] = OTRA_VEZ
+                x["parado"] = ""
         self._saca()
+
+    def da_por_acabado(self, chat: str) -> None:
+        """La persona ha mirado uno que no acabo y no hace falta volver a hacerlo."""
+        with self._reparto:
+            x = next((x for x in self._cola if x["chat"] == chat and x.get("parado") in ("cortado", "fallo")), None)
+            if x is None:
+                raise Fallo("Ese trabajo ya no está esperando.", "TRABAJO_YA", 409)
+            try:
+                cola.quita(chat)
+            except OSError:
+                raise Fallo("No he podido quitarlo de la lista: otro programa tiene abierto su archivo. Vuelve a probar.", "COLA_DISCO", 500) from None
+            self._cola.remove(x)
 
     def como_espera(self, chat: str) -> str:
         """Lo que se dice en un chat que esta en la cola."""
         with self._reparto:
             x = next((x for x in self._cola if x["chat"] == chat), None)
-        return "" if x is None else trabajos.SE_QUEDO if x.get("parado") else trabajos.SIN_GUARDAR if x.get("suelto") else trabajos.ESPERA_SITIO
+        return "" if x is None or x.get("parado") in ("cortado", "fallo") else trabajos.SE_QUEDO if x.get("parado") else trabajos.SIN_GUARDAR if x.get("suelto") else trabajos.ESPERA_SITIO
 
-    def deja_la_cola(self, chat: str) -> dict | None:
-        """La persona escribe en un chat que esperaba: empieza con eso. Lo que esperaba va con lo que dice, y no se hace otra vez."""
+    def deja_la_cola(self, v: Vuelta, dicho: str) -> dict | None:
+        """La persona escribe en un chat que esperaba, o que no acabo: empieza con eso. El encargo va con lo que dice, y no se
+        hace otra vez. Si este turno tampoco acaba, lo que queda es el encargo con lo que ha dicho ahora."""
         with self._reparto:
-            x = next((x for x in self._cola if x["chat"] == chat), None)
-            if x is not None:
-                try:
-                    cola.quita(chat)
-                except OSError:
-                    raise Fallo("No he podido sacar este trabajo de la cola: otro programa tiene abierto su archivo. Vuelve a probar.", "COLA_DISCO", 500) from None
-                self._cola.remove(x)
-            return x
+            x = next((x for x in self._cola if x["chat"] == v.chat), None)
+            if x is None:
+                return None
+            self._cola.remove(x)
+            v.encargo = {k: d for k, d in x.items() if k not in ("parado", "nota", "suelto")} | {"que": f"{x['que']}\n\nDespués añadió: {dicho}"}
+        try:
+            cola.guarda(v.encargo)
+        except OSError:
+            pass                                   # queda el encargo de antes, y lo dicho esta en su chat
+        return x
+
+    def llega(self, pedido: str) -> None:
+        """Una peticion de la ventana, antes de hacer nada con ella. Cada una vale una vez, y si ya se ha dicho que no se haria, no se hace."""
+        if not pedido:
+            return
+        with self._reparto:
+            if pedido in self._pedidos:
+                raise Fallo("Esa petición llegó tarde y ya no la hago. Si todavía la quieres, pídemela otra vez.", "PEDIDO_TARDE", 409)
+            self._pedidos[pedido] = "llega"
+            while len(self._pedidos) > PEDIDOS:
+                del self._pedidos[next(iter(self._pedidos))]
+
+    def queda(self, pedido: str, como: str) -> None:
+        if pedido:
+            with self._reparto:
+                self._pedidos[pedido] = como
+
+    def que_fue(self, pedido: str) -> str:
+        """Que se hizo con una peticion que la ventana perdio de vista. Si no ha llegado, ya no se hara aunque llegue: asi, lo
+        que se le dice a la persona es verdad."""
+        with self._reparto:
+            return self._pedidos.setdefault(pedido, "no")
 
     def ocupada(self) -> bool:
         with self._reparto:
@@ -524,7 +577,7 @@ class Liv:
         return chat
 
     def trabajos(self) -> dict:
-        return trabajos.panel(self.en_marcha(), self.esperan(), self.en_cola(), self.parados())
+        return trabajos.panel(self.en_marcha(), self.esperan(), self.en_cola(), self.parados(), self.cortados())
 
     def olvida_trabajo(self, chat: str) -> None:
         with self._reparto:
@@ -551,9 +604,14 @@ class Liv:
                 elif chat:
                     del self._agentes[chat]
 
-    def sigue(self, turno: str, sec, entera: bool, de=None) -> dict:
+    def sigue(self, turno: str, sec, entera: bool, de=None, pedido: str = "") -> dict:
         """Lo que hace falta para seguir donde se estaba. `entera`: al abrir la ventana, tambien lo que quedo sin aclarar y
-        los demas turnos que hay en marcha, con lo ultimo que se hablo con ella."""
+        los demas turnos que hay en marcha, con lo ultimo que se hablo con ella. `pedido`: la peticion de la que no se llego a
+        ver nada; `fue` dice que turno la hace, «no» si no se hara nunca, o «llega» si aun no se sabe."""
+        fue = self.que_fue(pedido) if pedido and not turno else ""
+        if fue in ("no", "llega"):
+            return {"v": sesion.V, "liv": almacen.ARRANQUE, "turno": None, "permisos": self.tarjetas(), "fue": fue}
+        turno = turno or fue
         with self._reparto:
             todas = {id(s): s for s in (*self._sesiones.values(), *(v.sesion for v in self._vueltas), self.sesion)}
             marchan = {id(v.sesion) for v in self._vueltas}
@@ -561,7 +619,7 @@ class Liv:
             # Sin saber cual (se corto antes de la primera linea): el ultimo de ese chat, si se dice de quien.
             otra = self.sesion if turno or de is None else self._sesiones.get(de if str(de).startswith("t_") else "") if de != "nuevo" else None
         suya = next((s for s in todas.values() if turno and s.id == turno), otra or sesion.Sesion())
-        out = {"v": sesion.V, "liv": almacen.ARRANQUE, "turno": suya.turno(turno, sec), "permisos": self.tarjetas()}
+        out = {"v": sesion.V, "liv": almacen.ARRANQUE, "turno": suya.turno(turno, sec), "permisos": self.tarjetas(), **({"fue": fue} if fue else {})}
         if turno and suya.id != turno:
             # Ese turno ya no esta aqui: LIV se cerro, o ha venido otro detras. Lo que hizo en los planos si consta.
             try:
@@ -574,6 +632,7 @@ class Liv:
             out["turnos"] = [t for t in (s.turno() for i, s in todas.items() if s is not suya and (i in marchan or s is ella)) if t]
             out["abiertas"] = self.por_aclarar(todas=True)
             out["quedan"] = [{"hilo": c, "titulo": trabajos.titulo(c)} for c in self.parados()]
+            out["cortados"] = [{"hilo": c, "titulo": trabajos.titulo(c)} for c in self.cortados()]
         return out
 
     def por_aclarar(self, todas: bool = False) -> list[dict]:
@@ -795,8 +854,8 @@ class Cuenta:
 class SinVentana(Cuenta):
     """Un turno que pone en marcha LIV al repartir: nadie espera su respuesta, y la ventana lo sigue por su sesion."""
 
-    def __init__(self, liv, v, que: str, fotos=()):
-        self.liv, self._v, self._dicho, self._fotos = liv, v, que, list(fotos)
+    def __init__(self, liv, v, que: str, fotos=(), nota: str = ""):
+        self.liv, self._v, self._dicho, self._fotos, self._nota = liv, v, que, list(fotos), nota
 
     def _cabeceras(self, *_):
         raise OSError("sin ventana")
@@ -807,6 +866,8 @@ class SinVentana(Cuenta):
         def trabajo(emite):
             trabajos.empieza(v.chat, v.sesion.id, self._dicho)
             v.hablador.calla()
+            if self._nota:
+                a.agente(v.chat).anota(self._nota)
             if self._fotos:
                 emite({"t": "con", "d": [f["nombre"] for f in self._fotos]})
             return a.agente(v.chat).turno(self._dicho, emite, imagenes=self._fotos)
@@ -919,7 +980,7 @@ class Puerta(Cuenta, BaseHTTPRequestHandler):
             self._fluye(decide, de=de)
         elif ruta == "sesion":
             # Al abrir, al recargar o si se corto: el turno desde donde se quedo, y lo que espera a la persona.
-            self._responde(_json(a.sigue(str(dato.get("turno") or ""), dato.get("sec"), "turno" not in dato, dato.get("hilo"))))
+            self._responde(_json(a.sigue(str(dato.get("turno") or ""), dato.get("sec"), "turno" not in dato, dato.get("hilo"), str(dato.get("pedido") or ""))))
         elif ruta == "aclara":
             # Un cambio en un plano que quedo sin saberse, o que no llego a salir: lo que dice la persona con su clic.
             como = str(dato.get("como") or "")
@@ -1034,6 +1095,9 @@ class Puerta(Cuenta, BaseHTTPRequestHandler):
             if dato.get("hace") == "empieza":      # lo que quedo sin empezar al cerrarse LIV: uno, o todos
                 tocado = {"id": str(dato.get("id") or "")}
                 a.empieza_parados(tocado["id"])
+            elif dato.get("hace") == "acabado":
+                tocado = {"id": str(dato.get("id") or "")}
+                a.da_por_acabado(tocado["id"])
             else:
                 tocado = trabajos.haz(dato, a.en_marcha())
             if dato.get("hace") == "borra":
@@ -1484,12 +1548,13 @@ class Puerta(Cuenta, BaseHTTPRequestHandler):
                 chat = a.nuevo_trabajo(dicho, self.headers.get("X-Carpeta") or "")
                 a.nombra(self._v, chat["id"])
                 emite({"t": "trabajo", "trabajo": trabajos.vista(chat, {chat["id"]})})
-            espero = a.deja_la_cola(self._v.chat) if self._v.chat else None
+            espero = a.deja_la_cola(self._v, dicho) if self._v.chat else None
             if self._v.chat:
                 trabajos.empieza(self._v.chat, self._v.sesion.id, dicho)
             if espero:
-                a.agente(self._v.chat).anota("[Este chat estaba en cola con este encargo de la persona, y no había empezado. Lo que te dice ahora va "
-                                             f"con él: si solo te dice que sigas, hazlo; si cambia algo, hazlo con el cambio. El encargo: {espero['que']}]", repartir.LARGO + 500)
+                a.agente(self._v.chat).anota(("[Este chat tenía este encargo de la persona y no había empezado." if espero.get("parado") in (None, "", "espera") else
+                                              "[Este chat tenía este encargo de la persona y no acabó: se cortó o falló. " + SIN_REPETIR)
+                                             + f" Lo que te dice ahora va con él: si solo te dice que sigas, hazlo; si cambia algo, hazlo con el cambio. El encargo: {espero['que']}]", repartir.LARGO + 900)
             self._segun_lo_dicho(dicho)
             if not self._v.chat:
                 van = a.como_van()
@@ -1527,7 +1592,14 @@ class Puerta(Cuenta, BaseHTTPRequestHandler):
         if de and not trabajos.hay(de):
             raise Fallo("Ese chat ya no está.", "TRABAJO_NADA", 404)
         self._dicho = dicho
-        self._v = a.arranca(None if nuevo else de, dicho, de or donde)
+        pedido = str(self.headers.get("X-Pedido") or "")[:80]
+        a.llega(pedido)
+        try:
+            self._v = a.arranca(None if nuevo else de, dicho, de or donde)
+        except BaseException:
+            a.queda(pedido, "no")
+            raise
+        a.queda(pedido, self._v.sesion.id)
         try:
             self._entero(trabajo)
         finally:

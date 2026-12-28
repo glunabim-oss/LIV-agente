@@ -233,15 +233,20 @@ class ColaTests(ConReparto):
             self.assertTrue(self.pausa.espera(f"trabajo {i}"))
         return self.ids()
 
-    def otra_vez(self):
-        """LIV se cierra de golpe y se abre otra, con lo que haya en el disco."""
+    def otra_vez(self, acaban=True):
+        """LIV se cierra y se abre otra, con lo que haya en el disco. `acaban`: a los que estaban en marcha les dio tiempo."""
         self.liv.salir.set()
-        for e in list(self.pausa.sigue.values()):
-            e.set()
-        self.espera(lambda: not self.liv._vueltas)
+        if acaban:
+            for e in list(self.pausa.sigue.values()):
+                e.set()
+            self.espera(lambda: not self.liv._vueltas)
         self.pausa.dentro.clear()
-        self.pausa.sigue.clear()
+        self.pausa.sigue = {}
         self.abre(respuesta([{"type": "text", "text": "x"}]))
+
+    def en_disco(self):
+        nombres = {c["id"]: c["titulo"] for c in trabajos.panel()["chats"]}
+        return sorted(nombres.get(r.stem, r.stem) for r in lugar.COLA.glob("t_*.json"))
 
     def como(self):
         return {c["titulo"]: c["como"] for c in self.dice("trabajos")[1]["chats"]}
@@ -249,12 +254,79 @@ class ColaTests(ConReparto):
     def notas(self, chat):
         return [(t["dicho"], [e["d"] for e in t["eventos"] if e["t"] == "nota"]) for t in self.dice("trabajo_abre", {"id": chat})[1]["turnos"]]
 
-    def test_only_those_that_wait_are_on_disk(self):
+    def test_each_one_is_on_disk_until_it_ends(self):
         ids = self.llena()
-        self.assertEqual({r.stem for r in lugar.COLA.iterdir()}, {ids["Trabajo 4"], ids["Trabajo 5"]})
+        self.assertEqual(self.en_disco(), [f"Trabajo {n}" for n in range(6)], "empezar no lo quita")
         self.acaba_ya(ids["Trabajo 0"])
         self.assertTrue(self.pausa.espera("trabajo 4"))
-        self.assertEqual({r.stem for r in lugar.COLA.iterdir()}, {ids["Trabajo 5"]}, "al empezar ya no espera")
+        self.assertEqual(self.en_disco(), [f"Trabajo {n}" for n in range(1, 6)], "acabar, si")
+
+    def test_one_cut_halfway_keeps_everything_and_only_the_person_repeats_it(self):
+        """Lo que encontro la segunda auditoria: el encargo se quitaba al empezar, y con el cierre se perdian el encargo y sus fotos."""
+        taller.pon(png(), "captura.png")
+        taller.toma()
+        ids = self.llena(5, fotos=True)
+        self.otra_vez(acaban=False)
+        d, chat = self.dice("sesion")[1], ids["Trabajo 1"]
+        self.assertEqual(([q["titulo"] for q in d["quedan"]], [q["titulo"] for q in d["cortados"]]), (["Trabajo 4"], [f"Trabajo {n}" for n in range(4)]))
+        self.assertEqual((self.como()["Trabajo 1"], self.notas(chat)), ("cortada", [("trabajo 1", [trabajos.CORTADO])]))
+        self.assertIn("sin acabar", self.liv.como_van())
+        self.dice("trabajo", {"hace": "empieza", "id": ""})
+        self.assertTrue(self.pausa.espera("trabajo 4"))
+        time.sleep(0.1)
+        self.assertEqual(set(self.pausa.dentro), {"trabajo 4"}, "«Empezarlos» no repite los que se cortaron")
+        self.dice("trabajo", {"hace": "empieza", "id": chat})
+        self.assertTrue(self.pausa.espera("trabajo 1"))
+        self.assertEqual(self.pausa.fotos["trabajo 1"], ["captura.png"])
+        self.assertIn("no repitas lo que ya conste hecho", self.liv.agente(chat).notas[-1])
+        self.dice("trabajo", {"hace": "acabado", "id": ids["Trabajo 2"]})
+        self.assertEqual((self.como()["Trabajo 2"], "Trabajo 2" in self.en_disco()), ("", False))
+        self.assertEqual(self.pide("/api/trabajo", {"hace": "acabado", "id": ids["Trabajo 4"]})[0], 409, "uno en marcha no se da por acabado")
+
+    def test_closing_at_any_point_of_the_start_loses_nothing(self):
+        ids = self.llena(5)
+        chat, hoja = ids["Trabajo 4"], lugar.CHATS / f"{ids['Trabajo 4']}.jsonl"
+        self.assertEqual(trabajos.como_acabo(chat), "espera")
+        trabajos.empieza(chat, "tu_x", "trabajo 4")                 # hasta aqui llego: consta que empezo
+        self.assertEqual([x["parado"] for x in cola.quedaron() if x["chat"] == chat], ["cortado"])
+        with hoja.open("a", encoding="utf-8") as f:
+            f.write('{"turno": "tu_x", "ev": [{"t": "te')           # y a medio escribir como acabo
+        self.assertEqual(trabajos.como_acabo(chat), "cortado")
+        hoja.write_bytes(b"\xff\xfe\x00")
+        self.assertEqual(trabajos.como_acabo(chat), "cortado", "si no se entiende, no se dice que no empezo")
+
+    def test_one_that_fails_can_be_done_again_whole(self):
+        with mock.patch.object(self.pausa, "turno", side_effect=Fallo("No hay internet.", "RED", 502)) as falla, \
+                mock.patch.object(agente.Agente, "turno", lambda *a, **k: falla()):
+            self.reparte("trabajo 0")
+            self.espera(lambda: self.como()["Trabajo 0"] == "cortada")
+        chat = self.ids()["Trabajo 0"]
+        self.assertEqual(trabajos.como_acabo(chat), "fallo")
+        self.otra_vez()
+        self.assertEqual(self.como()["Trabajo 0"], "cortada", "tambien tras reiniciar")
+        self.dice("trabajo", {"hace": "empieza", "id": chat})
+        self.assertTrue(self.pausa.espera("trabajo 0"))
+        self.acaba_ya(chat)
+        self.espera(lambda: self.en_disco() == [])
+        self.assertEqual(self.como()["Trabajo 0"], "")
+
+    def test_the_same_picture_is_kept_once_and_goes_with_the_last_one(self):
+        taller.pon(png(), "captura.png")
+        taller.toma()
+        ids = self.llena(3, fotos=True)
+        self.assertEqual(len(list(lugar.COLA.glob("*.foto"))), 1)
+        self.acaba_ya(ids["Trabajo 0"], ids["Trabajo 1"])
+        self.espera(lambda: len(self.en_disco()) == 1)
+        self.assertEqual(len(list(lugar.COLA.glob("*.foto"))), 1, "aun la lleva otro")
+        self.acaba_ya(ids["Trabajo 2"])
+        self.espera(lambda: list(lugar.COLA.iterdir()) == [])
+
+    def test_the_queue_of_the_version_before_is_understood(self):
+        ids = self.llena(5)
+        hoja = lugar.COLA / f"{ids['Trabajo 4']}.json"
+        d = json.loads(hoja.read_bytes())
+        hoja.write_text(json.dumps({**d, "v": 1, "fotos": [{"nombre": "a.png", "tipo": "image/png", "datos": "AAAA"}]}), encoding="utf-8")
+        self.assertEqual([x["fotos"][0]["datos"] for x in cola.quedaron() if x["fotos"]], [b"\0\0\0"])
 
     def test_after_closing_they_wait_for_the_person_and_start_once(self):
         ids = self.llena()
@@ -274,13 +346,15 @@ class ColaTests(ConReparto):
         self.dice("trabajo", {"hace": "empieza", "id": ""})
         self.assertTrue(self.pausa.espera("trabajo 4"))
         self.otra_vez()
-        self.assertEqual((self.dice("sesion")[1]["quedan"], list(lugar.COLA.iterdir())), ([], []))
+        d = self.dice("sesion")[1]
+        self.assertEqual((d["quedan"], d["cortados"], list(lugar.COLA.iterdir())), ([], [], []))
 
     def test_more_than_fit_go_back_to_the_queue_and_survive_again(self):
         ids = self.llena(8)
         self.acaba_ya(ids["Trabajo 0"])
         self.assertTrue(self.pausa.espera("trabajo 4"))
         self.otra_vez()
+        self.assertEqual(self.liv.cortados(), [])
         self.reparte(*[f"nuevo {n}" for n in range(3)])
         self.dice("trabajo", {"hace": "empieza", "id": ""})
         self.assertTrue(self.pausa.espera("trabajo 5"), "en su orden")
@@ -295,31 +369,19 @@ class ColaTests(ConReparto):
         self.acaba_ya(*(ids[f"Trabajo {n}"] for n in range(4)))
         self.espera(lambda: not self.liv._vueltas)
         self.assertNotIn("trabajo 4", self.pausa.dentro)
-        self.assertEqual([r.stem for r in lugar.COLA.iterdir()], [ids["Trabajo 4"]])
-
-    def test_if_its_turn_cannot_be_taken_it_does_not_start(self):
-        ids = self.llena(5)
-        with mock.patch.object(cola, "quita", side_effect=PermissionError):
-            self.acaba_ya(ids["Trabajo 0"])
-            self.espera(lambda: self.como()["Trabajo 4"] == "parada")
-        self.assertNotIn("trabajo 4", self.pausa.dentro)
-        self.dice("trabajo", {"hace": "empieza", "id": ids["Trabajo 4"]})
-        self.assertTrue(self.pausa.espera("trabajo 4"))
-
-    def test_closing_between_taking_its_turn_and_starting_says_so(self):
-        ids = self.llena(5)
-        cola.quita(ids["Trabajo 4"])
-        self.otra_vez()
-        self.assertEqual((self.dice("sesion")[1]["quedan"], self.notas(ids["Trabajo 4"])), ([], [("trabajo 4", [trabajos.NO_EMPEZO])]))
+        self.assertEqual(self.en_disco(), ["Trabajo 4"])
 
     def test_one_with_something_done_after_does_not_come_back(self):
         ids = self.llena(5)
-        crudo = (lugar.COLA / f"{ids['Trabajo 4']}.json").read_bytes()
-        self.acaba_ya(ids["Trabajo 0"])
-        self.assertTrue(self.pausa.espera("trabajo 4"))
-        lugar.pon(lugar.COLA / f"{ids['Trabajo 4']}.json", crudo)      # como si volviera de una copia del disco
+        with mock.patch.object(cola, "quita", side_effect=PermissionError):      # acaba y su archivo no se deja quitar
+            self.acaba_ya(ids["Trabajo 0"])
+            self.assertTrue(self.pausa.espera("trabajo 4"))
+            self.acaba_ya(*(ids[f"Trabajo {n}"] for n in range(1, 5)))
+            self.espera(lambda: not self.liv._vueltas)
+        self.assertEqual(len(self.en_disco()), 5)
         self.otra_vez()
-        self.assertEqual((self.dice("sesion")[1]["quedan"], list(lugar.COLA.iterdir())), ([], []))
+        d = self.dice("sesion")[1]
+        self.assertEqual((d["quedan"], d["cortados"], list(lugar.COLA.iterdir())), ([], [], []))
 
     def test_without_disk_it_waits_the_same_and_does_not_promise(self):
         with mock.patch.object(cola, "guarda", side_effect=OSError):
@@ -345,16 +407,7 @@ class ColaTests(ConReparto):
         self.llena(5)
         with mock.patch.object(lugar, "danado", lambda n: n == "TRABAJOS"), mock.patch.object(trabajos, "hay", lambda c: False):
             self.assertEqual(cola.quedaron(), [])
-        self.assertEqual(len(list(lugar.COLA.iterdir())), 1)
-
-    def test_its_pictures_wait_with_it_and_go_away_when_it_starts(self):
-        taller.pon(png(), "captura.png")
-        taller.toma()
-        ids = self.llena(5, fotos=True)
-        self.otra_vez()
-        self.dice("trabajo", {"hace": "empieza", "id": ids["Trabajo 4"]})
-        self.assertTrue(self.pausa.espera("trabajo 4"))
-        self.assertEqual((self.pausa.fotos["trabajo 4"], list(lugar.COLA.iterdir())), (["captura.png"], []))
+        self.assertEqual(len(self.en_disco()), 5)
 
     def test_writing_in_one_that_waited_starts_it_with_what_was_said(self):
         taller.pon(png(), "captura.png")
@@ -365,19 +418,13 @@ class ColaTests(ConReparto):
         va = self.lanza("hazlo, pero en la capa nueva", chat)
         nota = self.liv.agente(chat).notas[-1]
         self.assertTrue("El encargo: trabajo 4]" in nota and "no había empezado" in nota, nota)
-        self.assertEqual((self.pausa.fotos["hazlo, pero en la capa nueva"], self.liv.parados(), list(lugar.COLA.iterdir())), (["captura.png"], [], []))
+        self.assertEqual((self.pausa.fotos["hazlo, pero en la capa nueva"], self.liv.parados()), (["captura.png"], []))
+        self.assertEqual([x["que"] for x in cola.quedaron()], ["trabajo 4\n\nDespués añadió: hazlo, pero en la capa nueva"], "si se corta, no se pierde lo dicho")
         self.acaba_ya(chat)
         va.join(5)
+        self.assertEqual(list(lugar.COLA.iterdir()), [])
         self.assertEqual(self.notas(chat), [("trabajo 4", []), ("hazlo, pero en la capa nueva", [])], "lo que se pidio sigue a la vista")
         self.assertIn("Persona: trabajo 4", trabajos.rastro(chat))
-
-    def test_if_it_cannot_leave_the_queue_nothing_is_done_twice(self):
-        ids = self.llena(5)
-        self.otra_vez()
-        with mock.patch.object(cola, "quita", side_effect=PermissionError):
-            eventos = self.turno(dato={"texto": "hazlo"}, mas={"X-Hilo": ids["Trabajo 4"]})
-        self.assertEqual([e.get("codigo") for e in eventos if e["t"] == "fallo"], ["COLA_DISCO"])
-        self.assertEqual((self.pausa.dentro, self.como()["Trabajo 4"]), ({}, "parada"))
 
 
 class PedidoDeVerasTests(Caso):

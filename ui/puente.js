@@ -32,7 +32,7 @@ const {pide,dame,lee}=LivRed.crea(llave);
 const CORTADO='Se ha cortado la conexión con LIV. Miro por dónde iba…';
 async function fluye(t,ruta,cuerpo,audio){
   t.ses.empieza();
-  try{await lee(ruta,cuerpo,audio,{'X-Hilo':t.hilo,...(t.carpeta?{'X-Carpeta':t.carpeta}:{})},t.ses.recibe)}
+  try{await lee(ruta,cuerpo,audio,{'X-Hilo':t.hilo,'X-Pedido':t.ses.pedido(),...(t.carpeta?{'X-Carpeta':t.carpeta}:{})},t.ses.recibe)}
   catch(e){if(e.dicho||cerrada)throw e}
   if(!t.ses.acabado())await reconecta(t);
 }
@@ -52,7 +52,7 @@ const ocupada=(hilo=hiloDeAqui())=>turnos.has(deQuien(hilo));      // si lo que 
 function nuevoTurno(hilo){
   const t={hilo,quien:deQuien(hilo),dicho:'',carpeta:hilo==='nuevo'?LivTrabajos.carpeta():'',parrafo:null,crudo:'',mano:null,mal:false,hizo:false,
     fotos:[],parando:false,entero:true};
-  t.ses=LivSesion.crea({dame:(ruta,cuerpo)=>dame(ruta,{...cuerpo,hilo:t.hilo}),pasa:ev=>con(t,()=>pasa(ev)),antes:ultimos.get(t.quien)});
+  t.ses=LivSesion.crea({dame:(ruta,cuerpo)=>dame(ruta,{...cuerpo,hilo:t.hilo}),pasa:ev=>con(t,()=>pasa(ev))});
   return t;
 }
 const ultimos=new Map();                               // el último turno que se vio de cada uno
@@ -1670,14 +1670,19 @@ function sigueSolas(solas){
   }
 }
 // Lo que estaba en cola al cerrar LIV no empieza solo: gasta, y puede pedir clics. Se pregunta, y si no, espera en «Trabajar».
-function quedaron(quedan){
-  if(!quedan.length)return;
-  const son=quedan.slice(0,3).map(q=>'«'+q.titulo+'»'), mas=quedan.length-son.length, uno=quedan.length===1;
-  if(mas)son.push(mas+' más');
-  const cuales=son.length>1?son.slice(0,-1).join(', ')+' y '+son.at(-1):son[0];
-  aviso(uno?'Al cerrar LIV quedó sin empezar '+cuales+'.':'Al cerrar LIV quedaron '+quedan.length+' trabajos sin empezar: '+cuales+'.',true,
-    [{texto:uno?'Empezarlo':'Empezarlos',hace:()=>{aviso();LivTrabajos.empieza()}},
-     {texto:'Ver',hace:()=>{aviso();if(uno)verHilo(quedan[0].hilo);else LivEscenas.pon('charla')}}],true);
+// Los que se cortaron a medias pudieron hacer cosas: esos se miran, y se vuelven a hacer de uno en uno desde su chat.
+function quedaron(quedan,cortados){
+  if(!quedan.length&&!cortados.length)return;
+  const nombra=l=>{
+    const son=l.slice(0,3).map(q=>'«'+q.titulo+'»');
+    if(l.length>3)son.push((l.length-3)+' más');
+    return son.length>1?son.slice(0,-1).join(', ')+' y '+son.at(-1):son[0];
+  };
+  const uno=quedan.length===1, solo=quedan.length+cortados.length===1;
+  const dice=[quedan.length&&(uno?'Al cerrar LIV quedó sin empezar '+nombra(quedan)+'.':'Al cerrar LIV quedaron '+quedan.length+' trabajos sin empezar: '+nombra(quedan)+'.'),
+    cortados.length&&(cortados.length===1?'No llegó a acabar '+nombra(cortados)+': mira cómo quedó.':'No llegaron a acabar '+nombra(cortados)+': mira cómo quedaron.')].filter(Boolean).join(' ');
+  aviso(dice,true,[...(quedan.length?[{texto:uno?'Empezarlo':'Empezarlos',hace:()=>{aviso();LivTrabajos.empieza()}}]:[]),
+     {texto:'Ver',hace:()=>{aviso();if(solo)verHilo([...quedan,...cortados][0].hilo);else LivEscenas.pon('charla')}}],true);
   avisoDe='quedan';
 }
 async function retoma(){
@@ -1702,7 +1707,7 @@ async function retoma(){
   }
   for(const ev of d.permisos||[])LivPermisos.pon(ev);
   for(const o of d.abiertas||[])LivPermisos.aclara(o);
-  quedaron(d.quedan||[]);
+  quedaron(d.quedan||[],d.cortados||[]);
   if(t&&suyo!=='liv'&&(t.marcha||(d.permisos||[]).length))LivEscenas.pon('charla');
   miraHilos();
   for(const v of siguen)turno('',null,false,{sigue:v});

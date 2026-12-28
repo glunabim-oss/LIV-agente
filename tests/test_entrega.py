@@ -90,6 +90,15 @@ class ArchivarTests(ConObra):
         self.assertEqual((self.sitio / "Informe de ventilación - R01.docx").read_bytes(), self.word().read_bytes())
         self.assertTrue(informes.vista(self.chat)["archivado"]["al_dia"])
 
+    def test_with_a_word_that_cannot_be_read_nothing_is_archived(self):
+        self.usa(**LISTO)
+        self.haz("word")
+        with mock.patch.object(informes, "_word", return_value="desconocido"):
+            plan = self.plan()
+            self.assertIn("No puedo leer el Word", plan["porque"])
+            self.assertNotIn("sello", plan, "sin plan no hay boton de archivar")
+            self.assertTrue(informes.vista(self.chat)["hay"], "el panel se sigue viendo")
+
     def test_a_number_already_taken_is_never_overwritten(self):
         self.sitio.mkdir()
         for nombre in ("Informe de ventilación - R01.pdf", "informe de ventilación - r03.DOCX", "Otro informe - R08.pdf", "Informe de ventilación - R01 firmado.pdf"):

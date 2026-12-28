@@ -80,6 +80,11 @@ class Sesion:
                 self._marcha = False
             return evento
 
+    def como(self) -> str:
+        """Como acabo: completo, parado o fallo. Vacio si sigue."""
+        with self._cerrojo:
+            return str(self._lineas[-1].get("como") or "") if self._lineas and self._lineas[-1]["t"] == "fin" else ""
+
     def muda(self, hilo: str) -> None:
         """Lo que empezo hablando con ella ha resultado ser un trabajo."""
         with self._cerrojo:

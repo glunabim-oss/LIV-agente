@@ -1,17 +1,25 @@
-"""Los trabajos repartidos que aun no caben, un archivo por cada uno, para que no se pierdan si LIV se cierra.
+"""Los trabajos que LIV reparte, un archivo por cada uno, desde que se piden hasta que acaban.
 
-El archivo es el turno para empezar: antes de ponerse con un trabajo se borra el suyo, y si no se puede borrar no se empieza.
-Asi, se cierre LIV cuando se cierre, ninguno empieza dos veces. Lo peor que puede pasar es que uno no llegue a empezar, y su
-chat lo dice. Al abrir LIV los que quedaran no arrancan solos: gastan y piden clics, asi que los empieza la persona.
+El archivo lleva el encargo entero, con sus fotos, y no se quita al empezar: se quita cuando el trabajo ha acabado. En que
+punto iba no se apunta aqui otra vez, para que no puedan decir cosas distintas: lo dice la hoja de su chat, donde lo pedido
+se escribe, hasta el disco, antes de hacer nada. Asi:
+  espera    en su hoja solo consta que se puso en la cola: seguro que no empezo
+  cortado   consta que empezo y no que acabara: pudo hacer cosas
+  fallo     acabo con un fallo: pudo hacer cosas
+Al abrir LIV ninguno arranca solo: gastan, piden clics y uno cortado puede estar hecho a medias. Los empieza la persona.
 """
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
+import re
 import time
 
 from . import lugar, trabajos
 from .errores import Fallo
+
+FOTO = re.compile(r"[0-9a-f]{64}")
 
 
 def _hoja(chat: str):
@@ -20,22 +28,55 @@ def _hoja(chat: str):
     return lugar.COLA / f"{chat}.json"
 
 
+def _foto(huella: str):
+    return lugar.COLA / f"{huella}.foto"
+
+
 def guarda(x: dict) -> None:
-    """Uno que espera, con sus fotos: mientras espera, y nada mas, estan en el disco."""
-    fotos = [{"nombre": f["nombre"], "tipo": f["tipo"], "datos": base64.b64encode(f["datos"]).decode("ascii")} for f in x["fotos"]]
-    lugar.pon(_hoja(x["chat"]), json.dumps({"v": 1, "chat": x["chat"], "que": x["que"], "fotos": fotos, "puesto": time.time_ns()}, ensure_ascii=False).encode("utf-8"))
+    """El encargo entero, hasta el disco. Las fotos, aparte: la que llevan varios esta una sola vez."""
+    fotos = []
+    for f in x["fotos"]:
+        huella = hashlib.sha256(f["datos"]).hexdigest()
+        if not _foto(huella).is_file():
+            lugar.pon(_foto(huella), f["datos"])
+        fotos.append({"nombre": f["nombre"], "tipo": f["tipo"], "huella": huella})
+    x.setdefault("puesto", time.time_ns())
+    lugar.pon(_hoja(x["chat"]), json.dumps({"v": 2, "chat": x["chat"], "que": x["que"], "fotos": fotos, "puesto": x["puesto"]}, ensure_ascii=False).encode("utf-8"))
 
 
 def quita(chat: str) -> None:
-    """Deja de esperar: porque empieza, o porque ya no se quiere. OSError si no se puede, y entonces sigue esperando."""
+    """Ha acabado, o ya no se quiere."""
     lugar.insiste(lambda: _hoja(chat).unlink(missing_ok=True))
+    _barre()
+
+
+def _barre() -> None:
+    """Las fotos que ya no lleva ningun trabajo. Si uno no se entiende, no se toca ninguna."""
+    try:
+        usadas = {f.get("huella") for r in lugar.COLA.glob("t_*.json") for f in json.loads(r.read_bytes())["fotos"]}
+        for foto in lugar.COLA.glob("*.foto"):
+            if foto.stem not in usadas:
+                foto.unlink(missing_ok=True)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        pass
+
+
+def _datos(f: dict) -> bytes:
+    if "datos" in f:                               # la 0.73.0 las llevaba dentro
+        return base64.b64decode(f["datos"], validate=True)
+    if not FOTO.fullmatch(f["huella"]):
+        raise ValueError("no es una foto suya")
+    datos = lugar.insiste(_foto(f["huella"]).read_bytes)
+    if hashlib.sha256(datos).hexdigest() != f["huella"]:
+        raise ValueError("la foto no es la que era")
+    return datos
 
 
 def _lee(ruta) -> dict | None:
-    """Uno, o None si no se entiende: en su chat sigue lo que se pidio, y dice que no llego a empezar."""
+    """Uno, o None si no se entiende: en su chat sigue lo que se pidio, y dice que no acabo."""
     try:
         d = json.loads(lugar.insiste(ruta.read_bytes).decode("utf-8"))
-        fotos = [{"nombre": str(f["nombre"]), "tipo": str(f["tipo"]), "datos": base64.b64decode(f["datos"], validate=True)} for f in d["fotos"]]
+        fotos = [{"nombre": str(f["nombre"]), "tipo": str(f["tipo"]), "datos": _datos(f)} for f in d["fotos"]]
         if d["chat"] != ruta.stem or not isinstance(d["que"], str) or not d["que"]:
             return None
         return {"chat": d["chat"], "que": d["que"], "fotos": fotos, "puesto": int(d["puesto"])}
@@ -44,7 +85,7 @@ def _lee(ruta) -> dict | None:
 
 
 def quedaron() -> list[dict]:
-    """Los que esperaban al cerrarse LIV, en su orden. Los que ya no hacen falta se quitan."""
+    """Los que no habian acabado al cerrarse LIV, en su orden, cada uno con `parado`: en que punto iba. Los acabados se quitan."""
     sale = []
     try:
         rutas = sorted(lugar.COLA.glob("t_*.json"))
@@ -54,10 +95,10 @@ def quedaron() -> list[dict]:
         x = _lee(ruta)
         if x is None:
             continue
-        # Sin su chat (se borro), o con algo hecho despues en el (otra version de LIV), ya no espera.
-        if trabajos.hay(x["chat"]) and trabajos.sin_empezar(x["chat"]):
-            sale.append(x)
-        elif not lugar.danado("TRABAJOS"):
+        como = trabajos.como_acabo(x["chat"]) if trabajos.hay(x["chat"]) else ""
+        if como:
+            sale.append({**x, "parado": como})
+        elif not lugar.danado("TRABAJOS"):         # con la lista de chats rota, que no salga no quiere decir que se borrara
             try:
                 quita(x["chat"])
             except OSError:

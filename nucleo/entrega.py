@@ -48,6 +48,7 @@ def _plan(chat: str, d: dict, cual=None, con_word: bool = True) -> dict:
     if base is None:
         raise Fallo(porque or f"«{p['nombre']}» no tiene carpeta. Enlázala en la pestaña Proyectos y lo archivo.", "ARCHIVA_CARPETA", 409)
     sitio = archivos._dentro(edita._entregables(base))
+    informes._se_sabe(d)
     nombre, n, vivo = informes.nombre_de(d), int(informes.rev(d)[1:]), informes._al_dia(d)
     clases = [".pdf"] + ([".docx"] if con_word else [])
     fuentes = {".pdf": informes.pdf_vigente(d), ".docx": Path(d["word"]["ruta"]) if vivo else None}

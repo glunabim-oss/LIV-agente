@@ -3428,3 +3428,10 @@ test('Escribir en un chat que esperaba quita la línea que decía que no había 
   await v.escribe('hazlo');
   assert.deepEqual(v.lineas().map(l=>l[1]),['trabajo 0','hazlo','Hecho.']);
 });
+test('Lo que se cortó a medias se nombra aparte, y si no hay nada más, no se ofrece empezarlo de golpe',async()=>{
+  const [uno]=EN_COLA(1).map(c=>({...c,como:'cortada'}));
+  const v=await abre({trabajos:()=>({carpetas:[],chats:[uno],proyectos:[]}),trabajo_abre:c=>({id:c.id,antes:0,turnos:[],dibujos:[]}),
+    sesion:()=>({turno:null,permisos:[],abiertas:[],quedan:[],cortados:[{hilo:uno.id,titulo:uno.titulo}]})});
+  assert.match(v.ids.aviso.textContent,/No llegó a acabar «Trabajo 0»: mira cómo quedó\./);
+  assert.deepEqual(v.ids.aviso.children.filter(k=>k.tag==='button').map(k=>k.textContent),['Ver']);
+});

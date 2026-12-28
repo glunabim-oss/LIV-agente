@@ -77,6 +77,10 @@ test('lo que se corrige en Word se avisa, y un fallo se dice sin perder el infor
   const v=abre(()=>{throw Error('Word no contesta.')});
   v.L.pinta('t_1',D({word:{como:'tuyo',al_dia:true}}));
   assert.deepEqual([v.ids.inSuyo.hidden,v.ids.inFaltaWord.hidden],[false,true]);
+  v.L.pinta('t_1',D({word:{como:'desconocido',al_dia:true}}));
+  assert.deepEqual([v.ids.inSuyo.hidden,v.ids.inFaltaWord.hidden,v.ids.inNoSeWord.hidden],[true,true,false]);
+  v.L.pinta('t_1',D({word:{como:'tuyo',al_dia:true}}));
+  assert.equal(v.ids.inNoSeWord.hidden,true);
   v.ids.inTrae.onclick();await fin();
   assert.deepEqual([v.ids.inNota.textContent,v.ids.inNota.className,v.ids.inWord.disabled,v.body.dataset.informe],['Word no contesta.','in-nota mal',false,'hoja']);
 });

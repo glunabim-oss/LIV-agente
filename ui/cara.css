@@ -1025,7 +1025,7 @@ body:not(.hablando)[data-escena="charla"] .empieza{
 .tr-chat small{font-size:12px;color:var(--tenue)}
 .tr-chat.marcha small,.tr-tarjeta.marcha small{color:var(--enlace);font-weight:600}
 .tr-chat.espera small,.tr-tarjeta.espera small{color:var(--aviso);font-weight:600}
-.tr-chat.parada small,.tr-tarjeta.parada small{color:var(--aviso);font-weight:600}
+.tr-chat:is(.parada,.cortada) small,.tr-tarjeta:is(.parada,.cortada) small{color:var(--aviso);font-weight:600}
 .tr-quedan{display:grid;gap:9px;justify-items:start;margin:2px 0 10px;padding:12px;border:1px solid var(--borde-vivo);border-radius:12px;background:var(--hueco)}
 .tr-quedan p{font-size:13px;line-height:1.45;color:var(--texto)}
 .tr-otras{margin-top:4px;border-top:1px solid var(--borde);border-radius:0 0 10px 10px}
@@ -2543,3 +2543,5 @@ body:not([data-escena="charla"]) #hablado:has(>.pa:last-child)>:not(:last-child)
 .pr-caja .pa-dias button{width:36px;height:36px;padding:0;border:1px solid var(--borde-vivo);border-radius:50%;text-align:center;font-size:13.5px;color:var(--apagado)}
 .pr-caja .pa-dias button:hover{text-decoration:none;border-color:var(--acento)}
 .pr-caja .pa-dias button[aria-pressed="true"]{border-color:var(--acento);background:var(--acento);color:var(--sobre-acento)}
+/* En estrecho no cabe todo en la cabecera del chat: mientras haya algo por empezar o por repetir, eso va primero. */
+@media (max-width:1099px){.tr-acciones:has(~#trEmpieza:not([hidden])){display:none}}

@@ -140,7 +140,8 @@ def _huella(datos: bytes) -> str:
 
 
 def _word(d: dict) -> str:
-    """Como esta el ultimo Word: "" (no hay), falta, igual que lo dejo LIV, o tuyo si la persona lo ha cambiado."""
+    """Como esta el ultimo Word: "" (no hay), falta, igual que lo dejo LIV, tuyo si la persona lo ha cambiado, o desconocido si
+    no se deja leer: entonces no se hace nada que dependa de lo que lleve dentro."""
     w = d.get("word") or {}
     if not w:
         return ""
@@ -153,7 +154,16 @@ def _word(d: dict) -> str:
     except FileNotFoundError:
         return "falta"
     except OSError:
-        return "igual"                            # otro programa lo tiene cogido: no se sabe que haya cambiado
+        return "desconocido"                      # otro programa lo tiene cogido
+
+
+def _se_sabe(d: dict) -> str:
+    """Como esta su Word, para hacer algo que depende de ello. Si no se sabe, no se hace."""
+    como = _word(d)
+    if como == "desconocido":
+        raise Fallo("No puedo leer el Word de este informe: otro programa lo tiene cogido, y no sé si lo has cambiado. Ciérralo, o espera a que OneDrive "
+                    "acabe, y vuelve a probar.", "INFORME_WORD_NO_SE", 409)
+    return como
 
 
 def _apunta_word(d: dict, ruta: Path, rev: int) -> None:
@@ -177,7 +187,14 @@ def rev(d: dict) -> str:
 
 def huella_word(d: dict) -> str:
     """La de su Word tal como esta ahora, con lo que la persona le haya cambiado."""
-    return d["word"]["huella"] if _word(d) == "igual" else _huella(Path(d["word"]["ruta"]).read_bytes())
+    if _se_sabe(d) == "igual":
+        return d["word"]["huella"]
+    try:
+        return _huella(Path(d["word"]["ruta"]).read_bytes())
+    except FileNotFoundError:
+        raise
+    except OSError:
+        raise Fallo("No puedo leer el Word de este informe: otro programa lo tiene cogido. Ciérralo y vuelve a probar.", "INFORME_WORD_NO_SE", 409) from None
 
 
 def nombre_de(d: dict) -> str:
@@ -193,12 +210,12 @@ def pdf_vigente(d: dict) -> Path | None:
     try:
         ruta = Path(p["ruta"])
         return ruta if p.get("version") == d["version"] and _al_dia(d) and p["de"] == huella_word(d) and _huella(ruta.read_bytes()) == p["huella"] else None
-    except (KeyError, OSError):
+    except (KeyError, OSError, Fallo):
         return None
 
 
 def _sin_perder(d: dict) -> None:
-    if _word(d) == "tuyo":
+    if _se_sabe(d) == "tuyo":
         raise Fallo("La persona ha cambiado el Word de este informe y eso no está en el borrador. Tráelo antes con que=trae_word y sigue desde ahí.",
                     "INFORME_WORD_SUYO", 409)
 
@@ -230,7 +247,7 @@ def _haz_word(chat: str, d: dict) -> Path:
 
 def _trae(chat: str, d: dict) -> str:
     """Lo que la persona ha corregido en Word, al borrador."""
-    if _word(d) != "tuyo":
+    if _se_sabe(d) != "tuyo":
         raise Fallo("El Word de este informe no tiene cambios que traer.", "INFORME_WORD_IGUAL", 409)
     ruta = Path(d["word"]["ruta"])
     hay = word_a_texto.lee(ruta)
@@ -268,6 +285,8 @@ def exporta(chat: str, que: str, aunque: bool = False, al_tocar=None) -> dict:
     """El Word o el PDF de lo que hay. El PDF sale del Word, asi que lleva lo que la persona haya corregido y guardado en el."""
     with _CERROJO:
         d = _con_informe(chat)
+        if que == "pdf":
+            _se_sabe(d)                           # el PDF sale de ese Word
         if que == "pdf" and not aunque and (faltan := _faltan(d)):
             return {"faltan": faltan, "ruta": ""}
         a = d.get("archivado") or {}
@@ -278,7 +297,7 @@ def exporta(chat: str, que: str, aunque: bool = False, al_tocar=None) -> dict:
             return {"ruta": str(hecho), "dice": f"El PDF está en {DONDE}: «{hecho.name}»."}
         ruta = _haz_word(chat, d)
         _guarda(chat, d)
-        version, de = d["version"], huella_word(d)
+        version, de = d["version"], huella_word(d) if que == "pdf" else ""
     if al_tocar:
         al_tocar(ruta, "escrito")
     if que == "word":
@@ -363,7 +382,7 @@ def foto(chat: str, n) -> tuple[bytes, str]:
 
 
 def _para_ella(d: dict) -> None:
-    if _word(d) == "tuyo":
+    if _se_sabe(d) == "tuyo":
         raise Fallo("Has cambiado el Word de este informe. Pulsa antes «Traer mis cambios de Word»: si no, se quedarían fuera.", "INFORME_WORD_TUYO", 409)
 
 
@@ -418,7 +437,11 @@ def _archivado(d: dict) -> dict:
     a = d.get("archivado")
     if not a:
         return {}
-    return {"rev": a["rev"], "nombre": a["nombre"], "donde": a["donde"], "al_dia": a["version"] == d["version"] and (_word(d) == "falta" or huella_word(d) == a["huella"])}
+    try:
+        al_dia = a["version"] == d["version"] and (_word(d) == "falta" or huella_word(d) == a["huella"])
+    except (Fallo, OSError):
+        al_dia = False
+    return {"rev": a["rev"], "nombre": a["nombre"], "donde": a["donde"], "al_dia": al_dia}
 
 
 def vista(chat: str) -> dict:
@@ -494,7 +517,8 @@ def usa(args: dict, al_tocar=None) -> str:
             if d.pop("suyo", None):
                 _guarda(chat, d)
             return (f"Título: {d['titulo']}\nResumen: {d.get('resumen') or '(sin resumen)'}\nProyecto: {d.get('proyecto') or '(ninguno)'}\n" + _dice(d) + _con_figuras(chat, d)
-                    + ("\nOJO: la persona ha cambiado el Word y eso no está aquí. Tráelo con que=trae_word." if _word(d) == "tuyo" else "") + f"\n\n{d['texto']}")
+                    + ("\nOJO: la persona ha cambiado el Word y eso no está aquí. Tráelo con que=trae_word." if _word(d) == "tuyo"
+                       else "\nOJO: no puedo leer su Word, otro programa lo tiene cogido: no sé si lo ha cambiado." if _word(d) == "desconocido" else "") + f"\n\n{d['texto']}")
         if que == "trae_word":
             dice = _trae(chat, d)
             d.pop("suyo", None)

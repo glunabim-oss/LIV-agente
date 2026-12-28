@@ -85,7 +85,7 @@ function lado(){
   $('inArchiva').hidden=!!plan||!!a.al_dia;
   $('inArchiva').disabled=ocupado;
   $('inArchivado').hidden=!a.rev||!!plan;
-  $('inDonde').textContent=a.rev?(a.al_dia?a.rev+' archivado en «'+a.nombre+'», en '+a.donde+'.':'Has seguido cambiándolo. El último archivado es el '+a.rev+', en «'+a.nombre+'».'):'';
+  $('inDonde').textContent=a.rev?(a.al_dia||w.como==='desconocido'?a.rev+' archivado en «'+a.nombre+'», en '+a.donde+'.':'Has seguido cambiándolo. El último archivado es el '+a.rev+', en «'+a.nombre+'».'):'';
   // Mientras se decide, lo demas no estorba: la tarjeta entera tiene que caber a la vista.
   $('inWord').hidden=$('inPdf').hidden=!!plan;
   $('inPlan').hidden=!plan;
@@ -95,6 +95,7 @@ function lado(){
   $('inSuyo').hidden=w.como!=='tuyo';
   const falta=w.como==='falta';
   $('inFaltaWord').hidden=!falta;
+  $('inNoSeWord').hidden=w.como!=='desconocido';
   $('inAntes').hidden=!d.antecedentes.length;
   $('inArchivos').replaceChildren(...d.antecedentes.map(a=>{const b=boton('',a.nombre,()=>haz({hace:'abre',n:a.n}));b.title='Abrir «'+a.nombre+'»';return b}));
   $('inPorConfirmar').hidden=!faltan;

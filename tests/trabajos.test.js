@@ -182,3 +182,13 @@ test('Al escribirle a uno que esperaba, deja de esperar; a otro cualquiera no le
   assert.deepEqual([v.T.sale(B),v.T.sale(A),v.T.sale(A)],[false,true,false]);
   assert.match(v.fila('Limpia el plano').textContent,/trabajando/);
 });
+test('Uno que no acabó no entra en «Empezarlos»: se vuelve a hacer desde su chat, o se da por acabado',async()=>{
+  const v=await abre({...PANEL(),chats:[chat(A,'Limpia el plano',C1,'cortada'),chat(B,'Modela la caldera')]},
+    {dame:(ruta,c,d)=>{if(ruta==='trabajo')d.chats[0].como=c.hace==='acabado'?'':'marcha'}});
+  assert.equal(v.boton('Empezarlo'),undefined);
+  assert.match(v.fila('Limpia el plano').textContent,/sin acabar/);
+  await v.T.abre(A);
+  assert.deepEqual([v.ids.trEmpieza.textContent,v.ids.trEmpieza.hidden,v.ids.trAcabado.hidden],['Volver a hacerlo',false,false]);
+  await v.ids.trAcabado.onclick();
+  assert.deepEqual([v.pedidos.at(-1),v.ids.trEmpieza.hidden,v.ids.trAcabado.hidden],[['trabajo',{hace:'acabado',id:A}],true,true]);
+});
