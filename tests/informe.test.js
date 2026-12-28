@@ -132,3 +132,45 @@ test('un informe dañado se dice, y no se ofrece nada con él',()=>{
   v.L.pinta('t_1',{hay:false});
   assert.equal(v.ids.inLado.hidden,true);
 });
+
+const PLAN=(mas={})=>({proyectos:[{id:3,nombre:'Nave Hidrotec'},{id:7,nombre:'Torre Norte'}],word:true,abierto:false,proyecto:7,nombre:'Torre Norte',donde:'ID-014 Torre Norte › Entregables',
+  rev:'R01',archivos:['Informe - R01.pdf','Informe - R01.docx'],sello:'abc',faltan:0,...mas});
+const dentro=(e,id)=>{for(const k of e.children){if(k.id===id)return k;const r=dentro(k,id);if(r)return r}};
+test('archivar enseña antes dónde y con qué nombre, y solo el segundo clic lo hace',async()=>{
+  const v=abre(c=>c.sello?D({dice:'',archivado:{rev:'R01',nombre:'Torre Norte',donde:'ID-014 Torre Norte › Entregables',al_dia:true}}):D({dice:'',plan:PLAN({faltan:2,abierto:true})}));
+  v.L.pinta('t_1',D());
+  v.ids.inArchiva.onclick();await fin();
+  assert.deepEqual(v.pedidas,[{chat:'t_1',hace:'archiva'}]);
+  assert.deepEqual([v.ids.inPlan.hidden,v.ids.inArchiva.hidden,v.ids.inWord.hidden,v.ids.inPdf.hidden],[false,true,true,true]);
+  assert.match(v.ids.inPlan.textContent,/Copio en ID-014 Torre Norte › Entregables:Informe - R01\.pdfInforme - R01\.docx/);
+  assert.match(v.ids.inPlan.textContent,/Faltan 2 datos.*Word abierto.*no se pisa nada/);
+  v.L.pinta('t_1',D());
+  assert.equal(v.ids.inPlan.hidden,false,'repintar lo mismo no la quita');
+  dentro(v.ids.inPlan,'inSiArchiva').onclick();await fin();
+  assert.deepEqual(v.pedidas[1],{chat:'t_1',hace:'archiva',word:true,proyecto:7,sello:'abc'});
+  assert.deepEqual([v.ids.inPlan.hidden,v.ids.inArchiva.hidden,v.ids.inEstado.textContent,v.ids.inDonde.textContent,v.ids.inNota.textContent],
+    [true,true,'Archivado','R01 archivado en «Torre Norte», en ID-014 Torre Norte › Entregables.','']);
+  v.L.pinta('t_1',D({version:2,archivado:{rev:'R01',nombre:'Torre Norte',al_dia:false}}));
+  assert.equal(v.ids.inArchiva.hidden,false);
+  assert.match(v.ids.inDonde.textContent,/seguido cambiándolo.*R01/);
+});
+test('sin saber el proyecto se elige, y sin decir cuál no hay botón de archivar',async()=>{
+  const v=abre(c=>D({dice:'',plan:c.proyecto?PLAN({proyecto:c.proyecto,word:c.word}):{proyectos:PLAN().proyectos,word:true,abierto:false,proyecto:0,porque:'No sé de qué proyecto es este informe.'}}));
+  v.L.pinta('t_1',D());
+  v.ids.inArchiva.onclick();await fin();
+  assert.equal(dentro(v.ids.inPlan,'inSiArchiva'),undefined);
+  assert.match(v.ids.inPlan.textContent,/No sé de qué proyecto/);
+  const elige=dentro(v.ids.inPlan,'inProyecto');
+  elige.value='3';elige.onchange();await fin();
+  assert.deepEqual(v.pedidas[1],{chat:'t_1',hace:'archiva',word:true,proyecto:3});
+  const con=dentro(v.ids.inPlan,'inConWord');
+  con.checked=false;con.onchange();await fin();
+  assert.deepEqual(v.pedidas[2],{chat:'t_1',hace:'archiva',word:false,proyecto:3});
+});
+test('si algo ha cambiado entre medias, la tarjeta se quita y se dice por qué',async()=>{
+  const v=abre(c=>{if(c.sello)throw Error('El informe o la carpeta han cambiado.');return D({dice:'',plan:PLAN()})});
+  v.L.pinta('t_1',D());
+  v.ids.inArchiva.onclick();await fin();
+  dentro(v.ids.inPlan,'inSiArchiva').onclick();await fin();
+  assert.deepEqual([v.ids.inPlan.hidden,v.ids.inArchiva.hidden,v.ids.inNota.textContent],[true,false,'El informe o la carpeta han cambiado.']);
+});

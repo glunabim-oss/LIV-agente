@@ -11,7 +11,7 @@ const LivInforme=(()=>{
 const $=id=>document.getElementById(id);
 const crea=(tag,clase,texto)=>{const e=document.createElement(tag);if(clase)e.className=clase;if(texto!==undefined)e.textContent=texto;return e};
 const boton=(clase,texto,hace)=>{const b=crea('button',clase,texto);b.type='button';b.onclick=hace;return b};
-let manos=null, chat='', d=null, vista='chat', abierta='', seguro=false, ocupado=false, reloj=null;
+let manos=null, chat='', d=null, vista='chat', abierta='', seguro=false, ocupado=false, reloj=null, plan=null;
 const DE_IMAGEN='Imagen: ';
 const fotos=new Map();                             // las figuras ya traidas de este chat: numero -> direccion
 const vistas=new Map();                            // de cada chat: que version se vio y con que vista se dejo
@@ -30,17 +30,20 @@ function pinta(suyo,nuevo){
     chat=suyo||'';d=null;$('inLado').hidden=!mal;$('inTodo').hidden=!!mal;dice(mal||'',true);ve('chat');return;
   }
   const antes=vistas.get(suyo), cambio=!antes||antes.version!==nuevo.version;
-  if(chat!==suyo)suelta();
+  const mismo=chat===suyo;
+  if(!mismo)suelta();
   chat=suyo;d=nuevo;seguro=false;
   if(abierta&&!d.pendientes.includes(abierta))abierta='';
   $('inLado').hidden=$('inTodo').hidden=false;
+  // La tarjeta de archivar sigue si solo se ha repintado; con otra cosa hecha o el informe cambiado, ya no vale.
+  plan=nuevo.plan||('dice' in nuevo||cambio||!mismo?null:plan);
   if(cambio)dice('');
   hoja();lado();
   // Un borrador nuevo se ensena; con una tarjeta por aprobar delante, manda la tarjeta.
   ve(manos.espera()?'chat':cambio?'hoja':antes.vista);
 }
 function suelta(){for(const f of fotos.values())f.then(u=>URL.revokeObjectURL(u),()=>{});fotos.clear()}
-function fuera(){suelta();chat='';d=null;abierta='';$('inLado').hidden=true;$('inDice').hidden=true;ve('chat')}
+function fuera(){suelta();chat='';d=null;plan=null;abierta='';$('inLado').hidden=true;$('inDice').hidden=true;ve('chat')}
 
 /* ---------- la hoja ---------- */
 function marca(nombre){
@@ -76,8 +79,17 @@ function hoja(){
 /* ---------- el lado ---------- */
 function lado(){
   const faltan=d.pendientes.length, w=d.word;
-  $('inEstado').textContent=d.pdf?'En PDF':faltan?'Borrador':'Listo para exportar';
-  $('inEstado').className='in-chip'+(d.pdf||!faltan?' bien':'');
+  const a=d.archivado||{};
+  $('inEstado').textContent=a.al_dia?'Archivado':d.pdf?'En PDF':faltan?'Borrador':'Listo para exportar';
+  $('inEstado').className='in-chip'+(a.al_dia||d.pdf||!faltan?' bien':'');
+  $('inArchiva').hidden=!!plan||!!a.al_dia;
+  $('inArchiva').disabled=ocupado;
+  $('inArchivado').hidden=!a.rev||!!plan;
+  $('inDonde').textContent=a.rev?(a.al_dia?a.rev+' archivado en «'+a.nombre+'», en '+a.donde+'.':'Has seguido cambiándolo. El último archivado es el '+a.rev+', en «'+a.nombre+'».'):'';
+  // Mientras se decide, lo demas no estorba: la tarjeta entera tiene que caber a la vista.
+  $('inWord').hidden=$('inPdf').hidden=!!plan;
+  $('inPlan').hidden=!plan;
+  $('inPlan').replaceChildren(...(plan?archivo():[]));
   $('inPdf').textContent=seguro?'Exportar aunque falten '+faltan:'Exportar a PDF';
   $('inWord').disabled=$('inPdf').disabled=ocupado;
   $('inSuyo').hidden=w.como!=='tuyo';
@@ -89,6 +101,38 @@ function lado(){
   $('inFaltan').replaceChildren(...d.pendientes.map(p=>p===abierta?forma(p):marca(p)));
   $('inDeshaz').hidden=!d.deshacer;
   $('inConLogo').checked=d.logo;
+}
+// A donde iria y con que nombre. Nada se copia hasta el segundo clic, y es lo que se ve aqui.
+function archivo(){
+  const p=plan, otra=mas=>haz({hace:'archiva',word:p.word,...(p.proyecto?{proyecto:p.proyecto}:{}),...mas}), sale=[];
+  const elige=crea('select'), de=crea('label','','Proyecto');
+  const opcion=(texto,v)=>{const o=crea('option','',texto);o.value=v;return o};
+  if(!p.proyectos.some(x=>x.id===p.proyecto))elige.append(opcion('Elige el proyecto',''));
+  for(const x of p.proyectos)elige.append(opcion(x.nombre,String(x.id)));
+  elige.value=p.proyectos.some(x=>x.id===p.proyecto)?String(p.proyecto):'';
+  elige.id='inProyecto';elige.disabled=ocupado;
+  elige.onchange=()=>{if(elige.value)otra({proyecto:Number(elige.value)})};
+  de.append(elige);
+  if(p.proyectos.length)sale.push(de);else sale.push(crea('p','in-calla','Ningún proyecto tiene su carpeta puesta. Se pone en la pestaña Proyectos.'));
+  if(p.sello){
+    const lista=crea('ul'), con=crea('label','in-con'), si_word=crea('input');
+    sale.push(crea('p','','Copio en '+p.donde+':'));
+    lista.append(...p.archivos.map(x=>crea('li','',x)));
+    si_word.type='checkbox';si_word.id='inConWord';si_word.checked=p.word;si_word.disabled=ocupado;
+    si_word.onchange=()=>otra({word:si_word.checked});
+    con.append(si_word,crea('span','','También el Word'));
+    sale.push(lista,con);
+    if(p.faltan)sale.push(crea('p','in-ojo',p.faltan>1?'Faltan '+p.faltan+' datos por confirmar. Saldrían en amarillo.':'Falta un dato por confirmar. Saldría en amarillo.'));
+    if(p.abierto)sale.push(crea('p','in-ojo','Tienes el Word abierto. Guárdalo antes: lo que no esté guardado no sale.'));
+    sale.push(crea('p','in-calla','Es una copia: no se pisa nada. Si esa carpeta está compartida en OneDrive, quien tenga acceso lo verá.'));
+  }else if(p.porque&&p.proyectos.length)sale.push(crea('p',p.proyecto?'in-ojo':'in-calla',p.porque));
+  if(p.sello){
+    const si=boton('tr-si',ocupado?'Archivando…':'Archivar '+p.rev,()=>otra({sello:p.sello}));
+    si.id='inSiArchiva';si.disabled=ocupado;sale.push(si);
+  }
+  const no=boton('tr-liso','Cancelar',()=>{plan=null;dice('');lado()});
+  no.disabled=ocupado;sale.push(no);
+  return sale;
 }
 // El hueco de una imagen: se elige aqui, o se quita. No pasa por Claude.
 function hueco(nombre){
@@ -123,9 +167,9 @@ function dice(texto,mal){$('inNota').textContent=texto;$('inNota').className='in
 async function haz(cuerpo,otra){
   if(ocupado)return;
   const este=chat;
-  ocupado=true;dice(cuerpo.hace==='pdf'?'Haciendo el PDF con Word…':cuerpo.hace==='word'?'Abriendo Word…':'');lado();
+  ocupado=true;dice(cuerpo.hace==='pdf'||cuerpo.sello?'Haciendo el PDF con Word…':cuerpo.hace==='word'?'Abriendo Word…':'');lado();
   let x=null;
-  try{x=otra?await otra():await manos.pide({chat:este,...cuerpo})}catch(e){if(este===chat)dice(manos.fallo(e),true)}
+  try{x=otra?await otra():await manos.pide({chat:este,...cuerpo})}catch(e){if(este===chat){dice(manos.fallo(e),true);if(cuerpo.sello)plan=null}}
   ocupado=false;
   if(este!==chat||!d)return;
   if(!x){lado();return}
@@ -153,6 +197,8 @@ function arranca(m){
   for(const b of $('inCual').children)b.onclick=()=>ve(b.dataset.ve);
   $('inWord').onclick=()=>haz({hace:'word'});
   $('inPdf').onclick=()=>haz({hace:'pdf',aunque:seguro});
+  $('inArchiva').onclick=()=>haz({hace:'archiva'});
+  $('inCarpeta').onclick=()=>haz({hace:'abre_archivado'});
   $('inTrae').onclick=()=>haz({hace:'trae'});
   $('inDeshaz').onclick=()=>haz({hace:'deshaz'});
   $('inConLogo').onchange=()=>haz({hace:'logo',pon:$('inConLogo').checked});

@@ -956,6 +956,12 @@ def nombres() -> list[str]:
     return sorted((p["nombre"] for p in _todo()["proyectos"] if p["estado"] != "cerrado"), key=agenda._plano)
 
 
+def con_carpeta() -> list[dict]:
+    """Los que no estan cerrados y tienen su carpeta puesta y en su sitio: {id, nombre}."""
+    return [{"id": p["id"], "nombre": p["nombre"]} for p in sorted(_todo()["proyectos"], key=lambda p: agenda._plano(p["nombre"]))
+            if p["estado"] != "cerrado" and _carpeta(p)[0] is not None]
+
+
 def titulos() -> dict[str, str]:
     """De esos, los que tienen ID: el titulo que llevan sus tareas."""
     return {n: t for n in nombres() if (t := con_id(n)[0])}

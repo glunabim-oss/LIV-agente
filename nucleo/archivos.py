@@ -225,16 +225,20 @@ def mirar(ruta: str, paginas="", al_tocar=None) -> list:
     return bloques
 
 
+def limpio(nombre, si_no: str) -> str:
+    """Un nombre de archivo que Windows admite."""
+    return re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", str(nombre or "")).strip(" .")[:90].strip(" .") or si_no
+
+
 def nuevo(carpeta: str, nombre: str, extension: str, dato: bytes) -> str:
     """Un archivo nuevo en Documentos\\LIV\\<carpeta>. Nunca encima de otro. Devuelve donde ha quedado."""
     base = (pc.carpeta("documentos") or casa()) / "LIV" / carpeta
-    limpio = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", str(nombre or ""))
-    limpio = re.sub(rf"{re.escape(extension)}\s*$", "", limpio, flags=re.I).strip(" .")[:90].strip(" .") or carpeta
+    dicho = limpio(re.sub(rf"{re.escape(extension)}\s*$", "", str(nombre or ""), flags=re.I), carpeta)
     try:
         base.mkdir(parents=True, exist_ok=True)
         n = 1
         while True:
-            salida = base / (limpio + (f" ({n})" if n > 1 else "") + extension)
+            salida = base / (dicho + (f" ({n})" if n > 1 else "") + extension)
             try:
                 with open(salida, "xb") as papel:
                     papel.write(dato)
@@ -242,7 +246,7 @@ def nuevo(carpeta: str, nombre: str, extension: str, dato: bytes) -> str:
             except FileExistsError:
                 n += 1
     except OSError as exc:
-        raise Fallo(f"No he podido guardar «{limpio}{extension}» ({type(exc).__name__}).", "ARCHIVO_GUARDA", 500) from exc
+        raise Fallo(f"No he podido guardar «{dicho}{extension}» ({type(exc).__name__}).", "ARCHIVO_GUARDA", 500) from exc
 
 
 def deja(nombre: str, contenido: str, al_tocar=None) -> tuple[Path, str]:

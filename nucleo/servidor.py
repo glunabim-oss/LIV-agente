@@ -20,7 +20,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import (VERSION, actualiza, agenda, avisos, cartera, conectores, copia, copia_plano, cobros, correo, cuaderno, despacho, diario, encargos, escenas, estante, fluida, gente, habilidades, historial, informes, iniciativa, instala, lugar, maquina, monday, monday_agentes, monday_guia, monday_proyectos, monday_tablero, nube, oye, pc, pedidos, procesos, programas, proyectos, registro, reuniones, rutinas, tareas,
+from . import (VERSION, actualiza, agenda, avisos, cartera, conectores, copia, copia_plano, cobros, correo, cuaderno, despacho, diario, encargos, entrega, escenas, estante, fluida, gente, habilidades, historial, informes, iniciativa, instala, lugar, maquina, monday, monday_agentes, monday_guia, monday_proyectos, monday_tablero, nube, oye, pc, pedidos, procesos, programas, proyectos, registro, reuniones, rutinas, tareas,
                tablero, taller,
                tecla, tiempo, vozpro)
 from .agente import Agente
@@ -938,7 +938,7 @@ class Puerta(Cuenta, BaseHTTPRequestHandler):
                 marca, nombre = (urllib.parse.unquote(self.headers.get(c) or "") for c in ("X-Marca", "X-Nombre"))
                 self._responde(_json(informes.pon_imagen(chat, marca, cuerpo, nombre)))
                 return
-            self._responde(_json(informes.haz(chat, dato, tablero.anota_archivo)))
+            self._responde(_json((entrega if dato.get("hace") in entrega.SUYAS else informes).haz(chat, dato, tablero.anota_archivo)))
         elif ruta == "informe_foto":
             self._responde(*informes.foto(str(dato.get("chat") or ""), dato.get("n")))
         elif ruta == "planos":

@@ -17,7 +17,7 @@ from typing import Callable
 
 from .errores import Fallo
 from .propuesta import Propuesta
-from . import (agenda, archivos, avisos, consumo, contactos, cobros, correo, cuaderno, diario, edita, encargos, habilidades, historial, informes, iniciativa, manejo, memoria, paginas, pantallas, pc, pedidos, personalidad,
+from . import (agenda, archivos, avisos, consumo, contactos, cobros, correo, cuaderno, diario, edita, encargos, entrega, habilidades, historial, informes, iniciativa, manejo, memoria, paginas, pantallas, pc, pedidos, personalidad,
                monday, monday_agentes, monday_tablero, plano, programas, proyectos, repartir, reuniones, rutinas,
                tablero, taller, tareas, tiempo, vista, whatsapp)
 
@@ -1015,7 +1015,7 @@ CATALOGO = (
         ("archivo",), recela=lambda a: True),
     Herramienta(
         "archivar_entregable",
-        "Guarda una copia de un archivo terminado en la carpeta «Entregables» de su proyecto, con su revisión, y lo "
+        "Guarda una copia de un archivo terminado (el informe de un chat no: ese, con informe, que=archiva) en la carpeta «Entregables» de su proyecto, con su revisión, y lo "
         "apunta en la bitácora. No pisa ni borra nada, ni crea enlaces para compartir. La persona lo aprueba en la "
         "pantalla. Es para «archiva la memoria como entregable del hospital».",
         {"proyecto": {**TEXTO, "description": "De cuál: su nombre, su código o su n.º."},
@@ -1353,12 +1353,13 @@ CATALOGO = (
         "que falte se marca donde iría, entre dobles corchetes y con un nombre corto: «Ocupación: [[Ocupación de los salones]]»; la persona lo rellena en la "
         "ventana, así que usa el mismo nombre si sale varias veces y no lo preguntes también en el chat. Escribe para un cliente o un revisor: objeto, "
         "antecedentes, desarrollo con tablas, conclusiones; frases cortas y sin relleno.",
-        {"que": {**TEXTO, "enum": ["escribe", "cambia", "lee", "trae_word", "word", "pdf"],
+        {"que": {**TEXTO, "enum": ["escribe", "cambia", "lee", "trae_word", "word", "pdf", "archiva"],
                  "description": "escribe: el informe entero, nuevo o rehecho. cambia: solo unos trozos. lee: el borrador tal como está ahora. trae_word: pasa al borrador lo "
-                                "que la persona ha corregido en Word. word / pdf: sacar el archivo, si te lo pide."},
+                                "que la persona ha corregido en Word. word / pdf: sacar el archivo, si te lo pide. archiva: copiar el PDF y el Word terminados a la "
+                                "carpeta de entregables de su proyecto, con su revisión; la persona lo aprueba en la pantalla. Solo si te lo pide."},
          "titulo": {**TEXTO, "description": "Título, sin la palabra «borrador» ni la revisión: van solas."},
          "resumen": {**TEXTO, "description": "Una frase debajo del título: de qué trata y qué alcance tiene."},
-         "proyecto": {**TEXTO, "description": "Opcional. El proyecto o la obra, para la cabecera."},
+         "proyecto": {**TEXTO, "description": "Opcional. El proyecto o la obra, para la cabecera; con archiva, en cuál si no es el suyo."},
          "texto": {**TEXTO, "description": "Para escribe. Markdown sencillo, sin repetir el título: ## apartados, párrafos, listas con «- » o «1. », **negrita** y tablas con "
                                            "| celda | celda | y su raya. Sin cursivas ni bloques de código. Una imagen va sola en su renglón, donde se habla de ella: "
                                            "![Pie: qué se ve y de dónde es](origen). El origen es la ruta de una foto suya; la de un PDF con su página y, si hace falta, el trozo "
@@ -1371,8 +1372,8 @@ CATALOGO = (
                                               "pon": {**TEXTO, "description": "Lo que va en su lugar. Vacío, se quita."}},
              "required": ["busca", "pon"], "additionalProperties": False}},
          "aunque_falten": {"type": "boolean", "description": "Para pdf: true solo si la persona ya sabe qué falta por confirmar y lo quiere igual."}},
-        lambda a: informes.usa(a, tablero.anota_archivo),
-        informes.ve, ("que",)),
+        lambda a, visto=None: entrega.usa(visto, tablero.anota_archivo) if visto else informes.usa(a, tablero.anota_archivo),
+        informes.ve, ("que",), pregunta=lambda a: a.get("que") == "archiva", propone=entrega.propone),
 )
 
 # La busqueda en internet la hace Anthropic en sus servidores: aqui solo se pide.

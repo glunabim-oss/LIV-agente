@@ -902,6 +902,18 @@ body[data-informe] .tr-acciones select{min-width:116px;max-width:150px}
 :is(.in-word,.in-pdf):focus-visible{outline:2px solid var(--acento);outline-offset:2px}
 .in-suyo{font-size:13px;line-height:1.45;color:var(--suave)}
 .in-suyo .tr-liso,.in-pie .tr-liso{margin-left:-11px}
+.in-archivo{font-size:13px;line-height:1.45;color:var(--suave)}
+.in-archivo .tr-liso{margin-left:-11px}
+.in-plan{padding:14px;border:1px solid var(--borde-vivo);border-radius:12px;background:var(--tarjeta)}
+.in-plan>:is(p,label,ul){flex:1 0 100%;min-width:0;margin:0;line-height:1.45;overflow-wrap:anywhere}
+.taller .in-plan ul{margin:-4px 0 0;padding:0;list-style:none}
+.in-plan input[type="checkbox"]{flex:none;width:16px;min-height:0;height:16px;margin:0;padding:0}
+.in-plan .tr-si{flex:1}
+.taller .in-plan select{display:block;width:100%;min-height:40px;margin-top:5px;padding:0 10px;border:1px solid var(--borde-vivo);border-radius:11px;background:var(--tarjeta);color:var(--texto);font:inherit;font-size:14px}
+.taller .in-plan label{margin:0;font-size:13.5px;font-weight:400;letter-spacing:0;text-transform:none;color:var(--texto)}
+.taller .in-plan label.in-con{display:flex;align-items:center;gap:8px;cursor:pointer}
+.in-plan .in-ojo{color:var(--aviso)}
+.in-plan .in-calla{color:var(--suave)}
 .in-parte{margin-top:6px;padding-top:16px;border-top:1px solid var(--borde)}
 .in-lista{display:flex;flex-direction:column}
 .in-lista button{padding:7px 0;border:0;background:none;text-align:left;font-size:14px;line-height:1.4;color:var(--enlace);overflow-wrap:anywhere;cursor:pointer}

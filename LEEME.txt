@@ -592,6 +592,18 @@ según lo escribe, como saldrá en Word. Arriba cambias entre Informe y Chat.
   Si falta algo por confirmar, te avisa y te pide otro clic.
 - Si el borrador ha cambiado desde el último Word, el siguiente sale con otra
   revisión (R02, R03...). Nunca escribe encima de uno anterior.
+- Archivar en el proyecto: copia el PDF y, si quieres, el Word en la carpeta
+  Entregables de su proyecto. Antes te enseña en cuál, con qué nombre y con qué
+  revisión, y no copia nada hasta que pulsas «Archivar R01».
+  . El proyecto es el de la carpeta del chat o el que pone en el informe. Si no
+    es ese, elígelo en la lista: salen los que tienen su carpeta puesta en la
+    pestaña Proyectos.
+  . Nunca escribe encima. Lo que cambies después sale como R02, al lado del R01.
+  . Queda apuntado en la bitácora del proyecto. El original se queda en
+    Documentos.
+  . Si esa carpeta está compartida en OneDrive, quien tenga acceso lo verá.
+  . También puedes pedírselo en ese chat: «archívalo en su proyecto». Te enseña
+    lo mismo y espera tu clic.
 - «Deshacer el último cambio» vuelve a la versión de antes.
 Para cambiar algo, escríbelo debajo: «acorta las conclusiones». Con el modelo en
 Auto, los informes los redacta el Claude más capaz, que cuesta más. Al borrar el

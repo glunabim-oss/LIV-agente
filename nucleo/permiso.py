@@ -10,7 +10,7 @@ from __future__ import annotations
 import collections
 import json
 
-from . import historial, plano, programas
+from . import entrega, historial, plano, programas
 from .errores import Fallo
 from .propuesta import Propuesta
 
@@ -160,6 +160,8 @@ def claro(herramienta: str, args: dict, propuesta: Propuesta | None = None) -> d
             sale = plano.claro(propuesta)
         elif herramienta == "cambios_en_planos":
             sale = historial.claro(propuesta)
+        elif herramienta == "informe":
+            sale = entrega.claro(propuesta)
         elif herramienta == "ejecutar":
             sale = {"que": _corto(args.get("para_que")) or "Ejecutar una orden", "donde": "Tu PC, con una orden de Windows", "puntos": [], "vuelta": "", "si": "Sí, ejecutar",
                     "ojo": ["Es una orden libre: puede cambiar cosas de tu PC. La tienes entera en los detalles."], "abre": True}

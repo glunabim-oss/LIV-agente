@@ -158,17 +158,43 @@ def _word(d: dict) -> str:
 
 def _apunta_word(d: dict, ruta: Path, rev: int) -> None:
     s = ruta.stat()
-    d["word"] = {"ruta": str(ruta), "huella": _huella(ruta.read_bytes()), "sello": [s.st_size, s.st_mtime_ns], "version": d["version"], "rev": rev}
+    d["word"] = {"ruta": str(ruta), "huella": _huella(ruta.read_bytes()), "sello": [s.st_size, s.st_mtime_ns], "version": d["version"], "rev": rev, "titulo": d["titulo"]}
 
 
 def _al_dia(d: dict) -> bool:
     """Si el ultimo Word es de esta version del borrador, con lo que la persona le haya cambiado."""
-    return bool(d.get("word")) and d["word"].get("version") == d["version"] and _word(d) != "falta"
+    w, a = d.get("word") or {}, d.get("archivado") or {}
+    if not w or w.get("version") != d["version"] or w.get("rev", 0) < d.get("minimo", 0) or _word(d) == "falta":
+        return False
+    # Una revision archivada esta cerrada: lo que se le cambio despues en Word, ya traido al borrador, va en otra.
+    return a.get("rev") != f"R{w['rev']:02d}" or w["huella"] in (a.get("huella"), a.get("base"))
 
 
 def rev(d: dict) -> str:
     w = d.get("word") or {}
-    return f"R{(w.get('rev', 0) if _al_dia(d) else w.get('rev', 0) + 1):02d}"
+    return f"R{(w['rev'] if _al_dia(d) else max(w.get('rev', 0) + 1, d.get('minimo', 0))):02d}"
+
+
+def huella_word(d: dict) -> str:
+    """La de su Word tal como esta ahora, con lo que la persona le haya cambiado."""
+    return d["word"]["huella"] if _word(d) == "igual" else _huella(Path(d["word"]["ruta"]).read_bytes())
+
+
+def nombre_de(d: dict) -> str:
+    """Como se llaman sus archivos, sin la revision."""
+    w = d.get("word") or {}
+    hecho = re.sub(r" - R\d{2,}(?: \(\d+\))?$", "", Path(w["ruta"]).stem) if w and w.get("titulo") == d["titulo"] else ""
+    return hecho or archivos.limpio(d["titulo"][:70], "Informe")
+
+
+def pdf_vigente(d: dict) -> Path | None:
+    """El ultimo PDF, si sigue siendo el de este borrador y de este Word."""
+    p = d.get("pdf") or {}
+    try:
+        ruta = Path(p["ruta"])
+        return ruta if p.get("version") == d["version"] and _al_dia(d) and p["de"] == huella_word(d) and _huella(ruta.read_bytes()) == p["huella"] else None
+    except (KeyError, OSError):
+        return None
 
 
 def _sin_perder(d: dict) -> None:
@@ -244,9 +270,15 @@ def exporta(chat: str, que: str, aunque: bool = False, al_tocar=None) -> dict:
         d = _con_informe(chat)
         if que == "pdf" and not aunque and (faltan := _faltan(d)):
             return {"faltan": faltan, "ruta": ""}
+        a = d.get("archivado") or {}
+        if que == "pdf" and _word(d) == "tuyo" and a.get("rev") == rev(d) and huella_word(d) != a.get("huella"):
+            raise Fallo(f"El {a['rev']} ya está archivado y después has cambiado el Word. Pulsa «Traer mis cambios de Word» y sale como el siguiente.",
+                        "INFORME_ARCHIVADO", 409)
+        if que == "pdf" and (hecho := pdf_vigente(d)):
+            return {"ruta": str(hecho), "dice": f"El PDF está en {DONDE}: «{hecho.name}»."}
         ruta = _haz_word(chat, d)
         _guarda(chat, d)
-        version = d["version"]
+        version, de = d["version"], huella_word(d)
     if al_tocar:
         al_tocar(ruta, "escrito")
     if que == "word":
@@ -255,7 +287,7 @@ def exporta(chat: str, que: str, aunque: bool = False, al_tocar=None) -> dict:
     pdf = edita.hace_pdf(ruta, al_tocar)
     with _CERROJO:
         d = _lee(chat)
-        d["pdf"] = {"ruta": str(pdf), "version": version, "cuando": int(time.time())}
+        d["pdf"] = {"ruta": str(pdf), "version": version, "cuando": int(time.time()), "de": de, "huella": _huella(pdf.read_bytes())}
         _guarda(chat, d)
     return {"ruta": str(pdf), "dice": f"El PDF está en {DONDE}: «{pdf.name}»."
             + (" Tienes el Word abierto: si has cambiado algo y no lo has guardado, eso no ha salido." if abierto else "")}
@@ -382,6 +414,13 @@ def haz(chat: str, dato: dict, al_tocar=None) -> dict:
     return {**vista(chat), **mas, "dice": dice}
 
 
+def _archivado(d: dict) -> dict:
+    a = d.get("archivado")
+    if not a:
+        return {}
+    return {"rev": a["rev"], "nombre": a["nombre"], "donde": a["donde"], "al_dia": a["version"] == d["version"] and (_word(d) == "falta" or huella_word(d) == a["huella"])}
+
+
 def vista(chat: str) -> dict:
     """Lo que pinta la ventana. Los archivos van por su numero y su nombre, nunca por su ruta."""
     try:
@@ -394,7 +433,7 @@ def vista(chat: str) -> dict:
     return {"hay": True, "version": d["version"], "titulo": d["titulo"], "resumen": d.get("resumen", ""), "proyecto": d.get("proyecto", ""), "rev": rev(d),
             "logo": d.get("logo", True), "texto": d["texto"], "figuras": {n: [f["ancho"], f["alto"]] for n, f in d.get("figuras", {}).items()}, "pendientes": pendientes(d), "deshacer": bool(d.get("antes")),
             "antecedentes": [{"n": i, "nombre": re.split(r"[\\/]", r)[-1]} for i, r in enumerate(d.get("leidos", []))],
-            "word": {"como": _word(d), "al_dia": _al_dia(d)},
+            "word": {"como": _word(d), "al_dia": _al_dia(d)}, "archivado": _archivado(d),
             "pdf": Path(pdf["ruta"]).name if pdf.get("version") == d["version"] and Path(pdf["ruta"]).is_file() else ""}
 
 
@@ -495,5 +534,5 @@ def _del_chat(chat: str) -> str:
 
 def ve(args: dict) -> str:
     que = {"escribe": "escribir el borrador", "cambia": "cambiar el borrador", "lee": "releer el borrador", "trae_word": "traer lo cambiado en Word",
-           "word": "hacer el Word", "pdf": "hacer el PDF"}.get(str(args.get("que")), "informe")
+           "word": "hacer el Word", "pdf": "hacer el PDF", "archiva": "archivar en su proyecto"}.get(str(args.get("que")), "informe")
     return "informe · " + que
