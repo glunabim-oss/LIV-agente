@@ -35,8 +35,16 @@ test('Se nota en qué anda, y al callar se calma en un par de segundos',()=>{
   ve.fase='piensa';ve.fuerza=0;const piensa=mueve();assert.deepEqual(estado(),[0,0,1]);
   ve.fase='habla';ve.fuerza=.6;const habla=mueve();assert.ok(ve.u.voz>.7,String(ve.u.voz));
   ve.fase='espera';ve.fuerza=0;pasa(2000);assert.ok(ve.u.voz<.01&&ve.u.piensa<.01);
-  assert.ok(piensa>espera*1.8&&habla>espera*1.5,[espera,piensa,habla].join());
+  assert.ok(piensa>espera*3&&habla>espera*3,[espera,piensa,habla].join());
   assert.equal(ve.malos,0);
+});
+
+test('Se distingue de un vistazo si habla o no: al hablar toma todo su color enseguida, lo mantiene entre palabra y palabra, y al callar lo pierde',()=>{
+  const {L,ve,pasa}=monta();L.pon(true);pasa(1000);assert.equal(ve.u.animo,0);
+  ve.fase='habla';ve.fuerza=.6;pasa(400);assert.ok(ve.u.animo>.9,String(ve.u.animo));
+  ve.fuerza=0;pasa(700);assert.ok(ve.u.animo>.95&&ve.u.voz<.1,'una pausa no es callarse');
+  ve.fase='espera';pasa(1500);assert.ok(ve.u.animo<.05,String(ve.u.animo));
+  for(const fase of ['oye','piensa']){ve.fase=fase;pasa(3000);assert.ok(ve.u.animo>.3&&ve.u.animo<.7,fase+' '+ve.u.animo)}
 });
 
 test('La voz la agita, pero no la agranda: el tamaño de la mancha no depende de ella',()=>{
