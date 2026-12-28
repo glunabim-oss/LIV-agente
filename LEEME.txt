@@ -358,6 +358,7 @@ asegurar al cambiar un plano, y siempre sobre una copia.
 - Tarda entre 5 y 15 minutos. Te pide tres cosas a mano: Ctrl+Z, Ctrl+Y y
   cerrar una copia sin guardar. Hacia el final AutoCAD se queda quieto unos
   40 segundos: es a propósito.
+- Si lo repites, se guarda lo que ya quedó contestado y solo hace lo que falta.
 - Si tienes los scripts de AutoCAD encendidos, te pregunta si puede probar un
   guion fijo de LIV en las copias. Es código: te dice dónde leerlo, y si no
   escribes SI, no lo usa.

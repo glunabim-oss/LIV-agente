@@ -316,6 +316,70 @@ class AntesDeEmpezarTests(Montado):
         self.assertIn("Pulsa Esc en AutoCAD", " ".join(self.dicho))
 
 
+class LoQueFaltaTests(Montado):
+    """Como acabo la segunda vez en su PC: tres preguntas sin respuesta y las demas bien."""
+    def deja(self, **cambia):
+        pasos = {"2_lectura": {"objetos": 18298}, "1_contador": {"deshacer": {"lo_mueve": False}}, "atomico": {"sabido": op.REVERTIDO, "queda_como_estaba": True},
+                 "5_protegida": {"fallo": "QUERY_CHANGED"}, "4_otro_delante": {"sabido": op.RECHAZADO, "la_1_sigue_igual": True}, "6_desvio": {"por_1000": {"segundos": 2}},
+                 "3_largo": {"sabido": op.SIN_RESPUESTA}, "7_cortada": {"sabido": op.SIN_RESPUESTA}, "7_reabierta": {"fallo": "MCP_FALLO"}}
+        lugar.ENSAYO.mkdir(parents=True, exist_ok=True)
+        (lugar.ENSAYO / ensayo_cad.INFORME).write_text(json.dumps({"conector": "", "pasos": pasos, **cambia}), encoding="utf-8")
+
+    def test_only_what_is_missing_is_done_and_the_rest_is_kept(self):
+        self.deja()
+        informe = self.ensaya()
+        self.assertEqual(sorted(informe["de_antes"]), ["3_largo", "4_otro_delante", "6_desvio", "7_cortada", "atomico"])
+        p = informe["pasos"]
+        self.assertTrue(p["1_contador"]["deshacer"]["lo_mueve"])
+        self.assertEqual(p["5_protegida"]["con_el_dibujo_cambiado"]["dice"], "OTRO_DIBUJO")
+        self.assertEqual(p["7_reabierta"], {"dibujo_nuevo": True, "sesion_nueva": True})
+        self.assertEqual(p["6_desvio"], {"por_1000": {"segundos": 2}})
+        self.assertEqual(informe["capacidades"]["con_el_guion"], {"al_escribir": "estado"})
+        self.assertTrue(informe["original_intacto"])
+
+    def test_all_again_if_asked_or_if_the_connector_is_another(self):
+        self.deja()
+        self.assertNotIn("de_antes", self.ensaya(lambda t: "T" if "escribe T" in t else self.acad.pulsa(t)))
+        self.deja(conector="9.9")
+        self.assertNotIn("de_antes", self.ensaya())
+        (lugar.ENSAYO / ensayo_cad.INFORME).write_text("[1", encoding="utf-8")
+        self.assertNotIn("de_antes", self.ensaya())
+
+    def test_an_undo_that_does_nothing_is_tried_twice_and_explained(self):
+        informe = self.ensaya(lambda t: "1" if "¿Qué pasó?" in t else "" if "Ctrl+Z" in t else self.acad.pulsa(t))
+        self.assertEqual({k: informe["pasos"]["1_contador"]["deshacer"][k] for k in ("lo_mueve", "dice_la_persona")}, {"lo_mueve": False, "dice_la_persona": "no hizo nada"})
+        self.assertNotIn("rehacer", informe["pasos"]["1_contador"])
+
+    def test_a_read_that_moves_is_read_again_and_counted(self):
+        pide, veces = self.acad.dwg_query_entities, []
+
+        def baila(d):
+            if d.get("cursor") and len(veces) < 2:
+                veces.append(1)
+                raise ficha("QUERY_CHANGED: the drawing lifetime or revision changed; restart the query without a cursor.")
+            return pide(d)
+        with mock.patch.object(self.acad, "dwg_query_entities", side_effect=baila):
+            informe = self.ensaya()
+        self.assertEqual((len(informe["relecturas"]), informe["pasos"]["2_lectura"]["objetos"]), (2, 7))
+
+    def test_a_script_that_was_not_seen_to_refuse_is_not_judged(self):
+        with mock.patch.object(ensayo_cad.Ensayo, "protegida", side_effect=ficha("Odd thing at 5")):
+            informe = self.ensaya()
+        self.assertEqual(informe["capacidades"]["con_el_guion"], {"al_escribir": "sin determinar"})
+        self.assertEqual({k: informe["pasos"]["5_protegida"][k] for k in ("fallo", "pista")}, {"fallo": "MCP_FALLO", "pista": "Odd thing at"})
+
+    def test_autocad_busy_closing_is_waited_for(self):
+        abre, veces = self.acad.dwg_open_drawing, []
+
+        def ocupado(d):
+            veces.append(1)
+            if len(veces) in (2, 3):
+                raise ficha("AutoCAD has a command in progress. No drawing was opened; finish or cancel it.")
+            return abre(d)
+        with mock.patch.object(self.acad, "dwg_open_drawing", side_effect=ocupado):
+            self.assertEqual(self.ensaya()["pasos"]["4_otro_delante"]["sabido"], op.RECHAZADO)
+
+
 class NoEsLaCopiaTests(Montado):
     def test_going_back_to_the_original_stops_the_writing(self):
         """La persona cambia de pestana a su plano a la mitad: desde ahi no se escribe nada en ningun sitio."""
@@ -439,8 +503,11 @@ class EvidenciaTests(unittest.TestCase):
         self.assertEqual((que, como.nuevos), (op.COMO_EL_RESULTADO, 1))
 
     def test_the_margin_comes_from_the_rounding_and_has_a_ceiling(self):
-        self.assertLess(ev.tolerancia(10_000, 1000), 1e-9)
-        self.assertLess(ev.tolerancia(10_000_000, 1000), 1e-6)
+        self.assertLess(ev.tolerancia(10_000, 1000), 1e-8)
+        self.assertLess(ev.tolerancia(10_000_000, 1000), 1e-5)
+        # lo medido en su plano: a 3.120.000.000 de unidades, el arco que mas baila se fue 0,00019 y no estaba mal
+        self.assertGreater(ev.tolerancia(3.12e9, 1), 5 * 1.9e-4)
+        self.assertLess(ev.tolerancia(3.12e9, 1), ev.TECHO_MM / 10)
         self.assertIsNone(ev.tolerancia(1e13, 1000))                    # tan lejos no se puede comprobar una decima de milimetro
         self.assertGreater(ev.tolerancia(10_000, None), math.ulp(10_000.0))
         lejos = {h: ev.Objeto(o.tipo, o.capa, tuple(v + 1e13 for v in o.caja), None) for h, o in self.o.items()}
@@ -458,6 +525,18 @@ class EvidenciaTests(unittest.TestCase):
         self.assertEqual((como.iguales, como.por_sitio, como.solo_capa), (True, 1, 1))
         self.assertEqual(como.dice, "1 por capa y posición; 1 solo por capa.")
         self.assertFalse(ev.compara(o, {**o, "T": ev.Objeto("MText", "T", (0, 0, 0, 5, 1, 0), (3.0, 0.0, 0.0))}, 1e-9).iguales)
+
+    def test_what_recalculates_counts_by_its_box_when_the_box_is_right(self):
+        o = {"H": ev.Objeto("Hatch", "T", (0, 0, 0, 1, 1, 0), None), "C": ev.Objeto("RotatedDimension", "T", (0, 0, 0, 1, 1, 0), None)}
+        como = ev.compara(o, {**o, "C": ev.Objeto("RotatedDimension", "T", (0, 0, 0, 1470, 1, 0), None)}, 1e-9)
+        self.assertEqual((como.iguales, como.por_caja, como.solo_capa), (True, 1, 1))
+
+    def test_an_unknown_error_leaves_a_clue_without_names(self):
+        for texto, pista in (("The drawing is already open with read_only=true.", "The drawing is already open with read_only"),
+                             (f"No file at 'C:\\{SECRETO}\\a.dwg'.", "No file at"), (f"«{SECRETO}» no", ""), ('{"error": "Odd thing: \\"x\\""}', "Odd thing")):
+            self.assertEqual(ev.pista(Fallo(texto, "MCP_FALLO", 502)), pista)
+        for texto, codigo in (("AutoCAD has a command in progress. No drawing was opened", "COMMAND_IN_PROGRESS"), ("AutoCAD is not in application context. No", "NOT_IN_CONTEXT")):
+            self.assertEqual((ev.codigo(ficha(texto)), ev.sabido(ficha(texto))), (codigo, op.RECHAZADO))
 
     def test_what_autocad_says_is_never_guessed(self):
         for texto, sabido, codigo in [("DOCUMENT_CHANGED: x; command was not started.", op.RECHAZADO, "DOCUMENT_CHANGED"), ("HOST_BUSY: x", op.RECHAZADO, "HOST_BUSY"),

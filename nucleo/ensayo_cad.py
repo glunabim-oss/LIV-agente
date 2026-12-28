@@ -29,6 +29,12 @@ CORTE = 8                                         # lo que dura el trabajo que s
 PACIENCIA = 600                                   # lo mas que se espera a que AutoCAD vuelva a contestar
 DESPACIO = 40                                     # si leer el plano cuesta mas, se pregunta antes de seguir
 LECTURAS = 17                                     # las veces que se lee entero en todo el ensayo
+INFORME = "informe-ensayo-autocad.json"
+# Cuando una pregunta esta contestada, para no repetirla. Leer el plano se hace siempre.
+CONTESTADA = {"1_contador": lambda p: (p.get("deshacer") or {}).get("lo_mueve") is True, "atomico": lambda p: "sabido" in p,
+              "5_protegida": lambda p: "con_el_dibujo_aprobado" in p, "4_otro_delante": lambda p: "sabido" in p,
+              "6_desvio": lambda p: "por_1000" in p, "3_largo": lambda p: "sabido" in p, "7_cortada": lambda p: "sabido" in p,
+              "7_reabierta": lambda p: "sesion_nueva" in p}
 
 
 class Sale(Exception):
@@ -63,6 +69,8 @@ class Ensayo:
         self.tarda = 0.0                          # lo que cuesta leerla
         self.guion = False
         self.unidad = ""
+        self.rutas: tuple = ()
+        self.va = ""                              # por donde va el paso: si se rompe, se sabe donde
 
     # ───── Hablar con AutoCAD ─────
 
@@ -110,13 +118,23 @@ class Ensayo:
                 "ciérralo y ábrelo normal.")
 
     def _pasa_a(self, copia: dict) -> None:
-        self._el_de_delante()
-        self._pide("dwg_activate_document", {"document_id": copia["id"]})
+        self._libre("dwg_activate_document", {"document_id": copia["id"]})
+
+    def _libre(self, h, datos, plazo=60) -> int:
+        """Abrir o cambiar de dibujo. Si AutoCAD dice que esta con otro comando no lo ha empezado: se le espera."""
+        for vuelta in range(6):
+            try:
+                pid = self._el_de_delante()
+                self._pide(h, datos, plazo)
+                return pid
+            except Fallo as exc:
+                if vuelta == 5 or _codigo(exc) not in ("COMMAND_IN_PROGRESS", "NOT_IN_CONTEXT", "HOST_BUSY"):
+                    raise
+                self.duerme(2)
 
     def _abre(self, ruta: Path) -> dict:
         """Abre una copia y la reconoce por su nombre, que no puede tener ningun otro dibujo."""
-        pid = self._el_de_delante()
-        self._pide("dwg_open_drawing", {"path": str(ruta), "activate": True, "read_only": False, "timeout_seconds": 600}, 630)
+        pid = self._libre("dwg_open_drawing", {"path": str(ruta), "activate": True, "read_only": False, "timeout_seconds": 600}, 630)
         suyo = next((d for d in self._documentos() if str(d.get("name") or "").casefold() == ruta.name.casefold()), None)
         if not suyo or not suyo.get("document_id"):
             raise Fallo("AutoCAD no ha abierto la copia.", "ENSAYO_COPIA", 502)
@@ -131,7 +149,15 @@ class Ensayo:
 
     def _lee(self) -> ev.Foto:
         self._fija()
-        foto = ev.foto(self._pide)
+        for vuelta in range(4):
+            try:
+                foto = ev.foto(self._pide)
+                break
+            except Fallo as exc:                  # algo ha cambiado mientras se leia: se lee otra vez, y se cuenta
+                if vuelta == 3 or _codigo(exc) not in ("QUERY_CHANGED", "FOTO_MOVIDA"):
+                    raise
+                self.informe.setdefault("relecturas", []).append(self.va)
+                self.duerme(1)
         if foto.dibujo != self.uno["id"]:
             raise Fallo("He leído otro dibujo.", "ENSAYO_NO_ES_LA_COPIA", 409)
         return foto
@@ -215,6 +241,7 @@ class Ensayo:
     def contador(self) -> dict:
         """1. Si el contador se esta quieto cuando nadie toca nada, y se mueve al editar, deshacer y rehacer."""
         antes, cual, out = self.base, self._uno_facil(), {}
+        self.va = "contar"
         cero = self._contador()
         out["leer_no_lo_mueve"] = cero == antes.contador
         self.duerme(3)
@@ -225,11 +252,19 @@ class Ensayo:
         hecho = self._manda(orden)
         uno = self._contador()
         out["editar"] = {**{k: hecho[k] for k in ("sabido", "codigo")}, "lo_mueve": uno != cero, **self._observa(antes, ev.espera(antes, orden))}
-        if self._pide_mano("En AutoCAD, con la copia delante, pulsa Ctrl+Z UNA vez"):
+        self.va = "deshacer"
+        self.di("\n   He movido un objeto de la copia. Ahora hay que ver si AutoCAD lo deshace.")
+        if not self._pide_mano(f"Ve a AutoCAD, haz clic en un hueco vacío del dibujo «{self.uno['titulo']}», pulsa Ctrl+Z UNA vez"):
+            return out
+        dos = self._contador()
+        if dos == uno and self._pide_mano("AutoCAD no ha deshecho nada. Inténtalo otra vez: clic en un hueco vacío de la copia y Ctrl+Z UNA vez"):
             dos = self._contador()
-            out["deshacer"] = {"lo_mueve": dos != uno, "vuelve_al_de_antes": dos == cero, **self._observa(antes, ev.espera(antes, orden))}
-            if self._pide_mano("Ahora pulsa Ctrl+Y UNA vez"):
-                out["rehacer"] = {"lo_mueve": self._contador() != dos, **self._observa(antes, ev.espera(antes, orden))}
+        out["deshacer"] = {"lo_mueve": dos != uno, "vuelve_al_de_antes": dos == cero, **self._observa(antes, ev.espera(antes, orden))}
+        if dos == uno:
+            dicho = str(self.pregunta("   >> Sigue igual. ¿Qué pasó? 1: lo pulsé y no hizo nada · 2: deshizo otra cosa · 3: no llegué a pulsarlo: ")).strip()
+            out["deshacer"]["dice_la_persona"] = {"1": "no hizo nada", "2": "deshizo otra cosa", "3": "no lo pulsó"}.get(dicho, "")
+        elif self._pide_mano("Lo ha deshecho. Ahora pulsa Ctrl+Y UNA vez"):
+            out["rehacer"] = {"lo_mueve": self._contador() != dos, **self._observa(antes, ev.espera(antes, orden))}
         return out
 
     def atomico(self) -> dict:
@@ -245,6 +280,7 @@ class Ensayo:
         if not self.guion:
             return {"hecho": False, "por": "sin permiso para el guion, o el código está apagado en AutoCAD"}
         cual, desde = self._uno_facil(), time.monotonic()
+        self.va = "mirar con el guion"
         visto = self._manda(datos_guion={"modo": "mira"})
         if not visto["dentro"]:
             self.guion = False
@@ -252,24 +288,28 @@ class Ensayo:
         out = {"mirar": round(time.monotonic() - desde, 1), "objetos_iguales": visto["dentro"].get("objetos") == len(self.base.objetos)}
         cambio = {"modo": "cambia", "espera": visto["dentro"]["huella"], "solo": [cual], "dx": 1}
         antes = self.base
+        self.va = "leer tras mover"
         self._manda([self._corre([cual], 5)])     # lo que haria la persona entre la propuesta y el permiso
         self.base = movido = self._lee()
         negado = self._manda(datos_guion=cambio)
+        self.va = "leer tras la negativa"
         out["con_el_dibujo_cambiado"] = {"dice": (negado["dentro"] or {}).get("resultado") or negado["codigo"],
                                          "no_toca_nada": self._lee().objetos == movido.objetos}
+        self.va = "leer tras devolverlo"
         self._manda([self._corre([cual], -5)])
         self.base = antes = self._lee()
         de_nuevo = self._manda(datos_guion={"modo": "mira"})["dentro"] or {}
+        self.va = "leer tras el cambio"
         bien = self._manda(datos_guion={**cambio, "espera": de_nuevo.get("huella") or ""})
         out["con_el_dibujo_aprobado"] = {"dice": (bien["dentro"] or {}).get("resultado") or bien["codigo"], "segundos": bien["segundos"],
                                          **self._observa(antes, ev.espera(antes, [self._corre([cual], 1)]))}
         return out
 
-    def otro_delante(self, ruta: Path) -> dict:
+    def otro_delante(self) -> dict:
         """4. Si se niega una orden para la copia 1 con la copia 2 delante."""
         antes, cual = self.base, self._uno_facil()
         self._fija()
-        self.dos = self._abre(ruta)
+        self.dos = self._abre(self.rutas[1])
         # `_abre` no cambia el dibujo fijado, que sigue siendo la copia 1. Se manda sin volver a fijar, a proposito: si
         # el conector no se negara, lo peor es que se mueva un objeto de la copia 2.
         fallo = None
@@ -377,14 +417,19 @@ class Ensayo:
 
     def reabierta(self) -> dict:
         """7. Y si se cierra el dibujo: el contador que habia ya no vale."""
-        if not self.dos:
-            return {"hecho": False, "por": "no se abrió la copia 2"}
-        self._pasa_a(self.dos)
+        self.va = "ponerla delante"
+        if self.dos:
+            self._pasa_a(self.dos)
+        else:
+            self.dos = self._abre(self.rutas[1])
+        self.va = "contar antes"
         viejo = ev.contador(self._pide)
         if not self._pide_mano(f"En AutoCAD, cierra el dibujo «{self.dos['titulo']}» SIN guardar"):
             return {"hecho": False, "por": "no se quiso"}
+        self.va = "ver que se ha cerrado"
         if any(str(d.get("document_id")) == self.dos["id"] for d in self._documentos()):
             return {"hecho": False, "por": "seguía abierto"}
+        self.va = "volver a abrirla"
         self.dos = self._abre(self.dos["ruta"])
         nuevo = ev.contador(self._pide)
         return {"dibujo_nuevo": nuevo[0] != viejo[0], "sesion_nueva": nuevo[1].split(":")[0] != viejo[1].split(":")[0]}
@@ -396,13 +441,15 @@ class Ensayo:
         dicho = self.pregunta(f"   >> {que}, vuelve aquí y pulsa Enter (o escribe N para saltarlo): ")
         return str(dicho).strip().lower() not in ("n", "no")
 
-    def _paso(self, nombre: str, dice: str, trabajo, *args) -> None:
+    def _paso(self, nombre: str, dice: str, trabajo) -> None:
+        if nombre in self.informe.get("de_antes", ()):
+            return
         self.di(f"\n- {dice}")
-        desde = time.monotonic()
+        desde, self.va = time.monotonic(), ""
         try:
-            hecho = trabajo(*args)
+            hecho = trabajo()
         except Fallo as exc:
-            hecho = {"fallo": _codigo(exc), "nuestro": exc.code}
+            hecho = {"fallo": _codigo(exc), "nuestro": exc.code, "en": self.va, "pista": ev.pista(exc) if exc.code == "MCP_FALLO" else ""}
         except Exception as exc:                  # noqa: BLE001 - un paso roto no se lleva por delante a los demas
             hecho = {"fallo": _codigo(exc)}
         self.informe["pasos"][nombre] = hecho
@@ -413,11 +460,28 @@ class Ensayo:
         """Con un plano enorme esto puede ser cosa de horas: se dice cuanto y lo decide la persona."""
         if self.tarda < DESPACIO:
             return True
-        self.di(f"\nLeer este plano una vez cuesta {self.tarda:.0f} segundos, y hay que leerlo unas {LECTURAS} veces: serían unos "
-                f"{max(1, round(self.tarda * LECTURAS / 60))} minutos.\nEse dato ya me sirve. El resto se puede hacer con otro plano más pequeño.")
+        veces = 9 if self.informe.get("de_antes") else LECTURAS
+        self.di(f"\nLeer este plano una vez cuesta {self.tarda:.0f} segundos, y hay que leerlo unas {veces} veces: serían unos "
+                f"{max(1, round(self.tarda * veces / 60))} minutos.\nEse dato ya me sirve. El resto se puede hacer con otro plano más pequeño.")
         sigue = str(self.pregunta("¿Sigo con este? Escribe SI para seguir, o Enter para dejarlo aquí: ")).strip().lower() in ("si", "sí", "s")
         self.informe["seguir_con_uno_lento"] = sigue
         return sigue
+
+    def _lo_que_falta(self) -> None:
+        """Si hay un informe de otra vez con el mismo conector, se conserva lo contestado y se pregunta lo demas."""
+        try:
+            viejo = json.loads((lugar.ENSAYO / INFORME).read_text(encoding="utf-8"))
+            pasos = viejo["pasos"] if viejo.get("conector") == self.informe["conector"] else {}
+            hechas = [n for n, vale in CONTESTADA.items() if isinstance(pasos.get(n), dict) and vale(pasos[n])]
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            return
+        if not hechas or len(hechas) == len(CONTESTADA):
+            return
+        self.di(f"\nDe la otra vez ya hay {len(hechas)} respuestas de {len(CONTESTADA)}. Solo faltan {len(CONTESTADA) - len(hechas)}: unos 3 minutos.")
+        if str(self.pregunta("Pulsa Enter para hacer solo lo que falta, o escribe T para repetirlo todo: ")).strip().lower() in ("t", "todo"):
+            return
+        self.informe["de_antes"] = hechas
+        self.informe["pasos"] = {n: pasos[n] for n in hechas}
 
     def _elige(self, dicho: str) -> Path:
         if dicho:
@@ -454,8 +518,9 @@ class Ensayo:
         self.informe["conector"] = enlace.get("version") or ""
         self._espera_autocad()
         self.di("\nAutoCAD contesta.")
+        self._lo_que_falta()
         original = self._elige(dicho)
-        rutas = self._copia(original)
+        rutas = self.rutas = self._copia(original)
         antes = _suma(original)
         if {_suma(r) for r in rutas} != {antes}:
             raise Sale("La copia no ha salido igual que el original. No sigo.")
@@ -472,7 +537,7 @@ class Ensayo:
                 self._paso("1_contador", "Ver si AutoCAD lleva bien la cuenta de los cambios", self.contador)
                 self._paso("atomico", "Un cambio con un paso imposible: ¿se deshace entero?", self.atomico)
                 self._paso("5_protegida", "Mover un objeto antes del permiso: ¿el guion se niega?", self.protegida)
-                self._paso("4_otro_delante", "Una orden para la copia 1 con la copia 2 delante: ¿se niega?", self.otro_delante, rutas[1])
+                self._paso("4_otro_delante", "Una orden para la copia 1 con la copia 2 delante: ¿se niega?", self.otro_delante)
                 self._paso("6_desvio", "Escalar y mover el plano entero, y medir cada objeto", self.desvio)
                 self._paso("3_largo", "Un cambio de más de 30 segundos", self.largo)
                 self._paso("7_cortada", "Cortar el conector a la mitad de un cambio", self.cortada)
@@ -521,9 +586,10 @@ class Ensayo:
         cambiado, bueno = protegida.get("con_el_dibujo_cambiado") or {}, protegida.get("con_el_dibujo_aprobado") or {}
         estado = (cambiado.get("dice") == "OTRO_DIBUJO" and cambiado.get("no_toca_nada") is True
                   and bueno.get("dice") == "CAMBIADO" and bueno.get("observado") == op.COMO_EL_RESULTADO)
+        sin_ver = "con_el_dibujo_aprobado" not in protegida
         atomico = entera.get("sabido") == op.REVERTIDO and entera.get("queda_como_estaba") is True
         return {"con_el_conector": {"al_escribir": "destino" if destino else "nada", "atomico": atomico},
-                "con_el_guion": {"al_escribir": "estado" if destino and estado else "destino" if destino else "nada"} if self.guion else None}
+                "con_el_guion": {"al_escribir": "sin determinar" if sin_ver else "estado" if destino and estado else "destino" if destino else "nada"} if self.guion else None}
 
 
 def _imprime(*que) -> None:
@@ -549,7 +615,7 @@ def main(argv=None) -> int:
         return 1
     finally:
         enlaces.ACTIVOS.cierra_todo()
-    destino = lugar.ENSAYO / "informe-ensayo-autocad.json"
+    destino = lugar.ENSAYO / INFORME
     destino.write_text(json.dumps(informe, ensure_ascii=False, indent=1), encoding="utf-8")
     _imprime("\nEl original " + ("sigue exactamente igual." if informe["original_intacto"] else "NO está como al empezar: míralo antes de guardar nada."))
     if ensayo.uno:

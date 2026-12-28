@@ -12,6 +12,7 @@ from __future__ import annotations
 import collections
 import json
 import math
+import re
 from dataclasses import dataclass, field, replace
 
 from . import operaciones as op
@@ -21,8 +22,10 @@ TOPE = 40_000                                     # objetos; los mismos que admi
 PAGINA = 65_536
 CAMPOS = '["handle","type","layer","extents","position"]'
 TECHO_MM = 0.1                                    # lo mas que se perdona, medido en el edificio
-VECES = 16                                        # redondeos seguidos que se dan por buenos: escalar, mover y volver a leer
-# Al escalarlos, AutoCAD puede volver a calcular lo que ocupan: su caja no prueba nada.
+# Redondeos seguidos que se dan por buenos. Medido en un plano de verdad de 18.298 objetos, escalado por 1.000: las
+# lineas bailan 1, las splines 45, los textos 164 y los arcos 399. Con diez veces eso sigue siendo nada: 0,002 mm.
+VECES = 4096
+# Al escalarlos, AutoCAD puede volver a calcular lo que ocupan (las cotas, siempre): que su caja no cuadre no prueba nada.
 RECALCULAN = ("Text", "Dimension", "Hatch", "Leader", "Table", "Tolerance", "AttributeDefinition")
 
 
@@ -181,10 +184,11 @@ def compara(debe: dict[str, Objeto], hay: dict[str, Objeto], perdona: float, ant
         otro = hay.get(h)
         if otro is None:
             continue
-        por = _desvio(o.caja, otro.caja) if not o.recalcula else None
-        como = "caja"
-        if por is None:
-            por, como = _desvio(o.sitio, otro.sitio), "sitio"
+        por, como = _desvio(o.caja, otro.caja), "caja"
+        puesto = _desvio(o.sitio, otro.sitio)
+        # si su caja no cuadra o no la hay, manda donde esta puesto; y si se ha movido de sitio, tambien
+        if por is None or (o.recalcula and max(por, puesto or 0.0) > perdona):
+            por, como = puesto, "sitio"
         if o.capa != otro.capa or (por is not None and por > perdona):
             distintos.append(h)
         elif por is None:
@@ -235,6 +239,10 @@ def codigo(fallo: Exception) -> str:
     cabeza = texto.split(":", 1)[0].strip()
     if cabeza and cabeza == cabeza.upper() and cabeza.replace("_", "").isalnum() and "_" in cabeza:
         return cabeza
+    if "command in progress" in texto:
+        return "COMMAND_IN_PROGRESS"
+    if "not in application context" in texto:
+        return "NOT_IN_CONTEXT"
     if "read timeout" in texto:
         return "READ_TIMEOUT"
     if "connect timeout" in texto:
@@ -244,6 +252,17 @@ def codigo(fallo: Exception) -> str:
     return str(getattr(fallo, "code", "") or type(fallo).__name__)
 
 
+def pista(fallo: Exception) -> str:
+    """El principio de un error que no se conoce, hasta donde puede empezar un nombre, una ruta o un numero."""
+    texto = str(fallo).strip()
+    if texto.startswith("{"):
+        try:
+            texto = str(json.loads(texto).get("error") or "")
+        except ValueError:
+            return ""
+    return re.split(r"[^A-Za-z ,.()_-]", texto, maxsplit=1)[0].strip()[:90]
+
+
 def sabido(fallo: Exception | None) -> str:
     """Que consta con esa respuesta. Lo que no se reconoce no se adivina: no se sabe."""
     if fallo is None:
@@ -251,7 +270,7 @@ def sabido(fallo: Exception | None) -> str:
     cual = codigo(fallo)
     if cual == "BATCH_ROLLED_BACK":
         return op.REVERTIDO
-    if cual == "CONNECT_TIMEOUT" or cual in _NUESTROS or cual.startswith(_NO_EMPEZO):
+    if cual in ("CONNECT_TIMEOUT", "COMMAND_IN_PROGRESS", "NOT_IN_CONTEXT") or cual in _NUESTROS or cual.startswith(_NO_EMPEZO):
         return op.RECHAZADO
     return op.SIN_RESPUESTA
 
