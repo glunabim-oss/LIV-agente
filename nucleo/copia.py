@@ -26,6 +26,7 @@ ENTRAN = ("MEMORIA", "AVISOS", "AJUSTES", "GASTO", "DIARIO", "RUTINAS", "CORREO"
           "MONDAY_ESTADO", "ACTOS", "TABLERO")
 NO_ENTRAN = {"CLAVE": "es una clave", "CLAVE_VOZ": "es una clave", "CONEXIONES": "lleva las llaves de los programas",
              "BIMCOLLAB": "es un permiso de entrada", "MCP": "puede llevar claves escritas a mano",
+             "INICIATIVA": "solo dice que se ha contado ya",
              "TURNOS": "solo sirve para buscar averias", "PROGRAMAS": "se vuelven a instalar", "PAQUETES": "se vuelven a bajar",
              "CAPTURAS": "son de usar y tirar", "VENTANA": "es del navegador"}
 CARPETAS = {"HABILIDADES": ("*",), "SALA": ("*.txt",)}       # de las reuniones, lo escrito y no el audio

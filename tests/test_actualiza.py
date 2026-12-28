@@ -130,6 +130,32 @@ class ActualizaTests(unittest.TestCase):
         self.cambia()
         self.assertEqual((self.lee("liv.py"), self.lee("nucleo/nuevo.py"), self.lee("mio.txt")), ("vieja", None, "de la persona"))
 
+    def test_the_same_folder_written_another_way_is_the_same_folder(self):
+        # En Windows, «RUNNER~1» y el nombre largo; aqui, un enlace. Comparar el texto dejaba la actualizacion sin poner.
+        otra = self.raiz / "otro nombre"
+        try:
+            otra.symlink_to(self.programa, target_is_directory=True)
+        except OSError:
+            self.skipTest("este Windows no deja crear enlaces")
+        self.red((A, "9.9.9", BIEN))
+        actualiza.mira()
+        with mock.patch.object(actualiza, "PROGRAMA", otra):
+            actualiza.prepara()
+            self.cambia()
+            self.assertEqual(self.lee("liv.py"), "print(1)")
+            self.assertEqual(actualiza.anterior(), actualiza.VERSION)
+
+    def test_a_version_that_could_not_be_put_is_told_and_can_be_tried_again(self):
+        self.red((A, "9.9.9", BIEN))
+        actualiza.mira()
+        actualiza.prepara()
+        (actualiza.sitio() / "nueva/liv.py").write_text("a medias", encoding="utf-8")
+        self.cambia()
+        self.assertEqual(self.lee("liv.py"), "vieja")
+        self.assertIn("No he podido poner la versión 9.9.9", actualiza.ha_arrancado())
+        self.assertEqual(actualiza.ha_arrancado(), "", "se dice una vez")
+        self.assertEqual(actualiza.hay()["version"], "9.9.9")
+
     def test_if_it_does_not_start_the_old_one_comes_back_and_it_is_not_offered_again(self):
         self.red((A, "9.9.9", BIEN), zip_=paquete(**{"instalar/cambia.py": (RAIZ / "instalar/cambia.py").read_text(encoding="utf-8")}))
         actualiza.mira()

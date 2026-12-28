@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Callable
 
 from .errores import Fallo
-from . import (agenda, archivos, avisos, consumo, contactos, correo, cuaderno, diario, edita, encargos, habilidades, memoria, paginas, pc, personalidad,
+from . import (agenda, archivos, avisos, consumo, contactos, correo, cuaderno, diario, edita, encargos, habilidades, iniciativa, memoria, paginas, pc, personalidad,
                monday, monday_agentes, monday_tablero, programas, proyectos, reuniones, rutinas,
                tablero, taller, tareas, tiempo, vista, whatsapp)
 
@@ -1214,6 +1214,22 @@ CATALOGO = (
         lambda a: cuaderno.apunta(a.get("clase"), a.get("nota"), a.get("texto"), a.get("proyecto"), a.get("en_lugar_de")),
         lambda a: "cuaderno · " + _corta(a.get("nota"), 30) + (" · " + _corta(a.get("texto"), 40) if a.get("texto") else ""),
         ("clase", "nota"), recela=lambda a: True),
+    Herramienta(
+        "resumen_y_avisos",
+        "El resumen del día de la persona (citas, lo que vence, proyectos que se entregan o llevan días parados, Monday y el "
+        "correo sin leer), hecho en este PC sin gastar nada, y cómo está puesto. LIV lo enseña sola al empezar el día y, "
+        "después, avisa de lo importante con medida. Sin nada, lo lee. Úsala también para cambiarlo cuando lo pida: «dámelo "
+        "a las 7:30», «no me avises más de eso», «no me molestes hasta el lunes», «también los sábados».",
+        {"resumen": {"type": "boolean", "description": "Encender o apagar el resumen del día."},
+         "avisos": {"type": "boolean", "description": "Encender o apagar los avisos de lo importante."},
+         "hora": {**TEXTO, "description": "Desde qué hora: «7:30»."},
+         "hasta": {**TEXTO, "description": "Hasta qué hora avisa: «18:00»."},
+         "dias": {**TEXTO, "description": "«todos», «laborables» o días sueltos: «lunes, jueves»."},
+         "tope": {"type": "integer", "description": "Avisos al día como mucho, de 1 a 8."},
+         "calla": {"type": "string", "enum": list(iniciativa.TIPOS), "description": "La clase de avisos que ya no quiere."},
+         "vuelve": {"type": "string", "enum": list(iniciativa.TIPOS), "description": "La clase de avisos que vuelve a querer."},
+         "pausa": {**TEXTO, "description": "Hasta qué día no cuenta nada: «el lunes», «2027-01-04»."}},
+        iniciativa.dice, lambda a: "resumen y avisos", sale=True, mancha=lambda a: not any(v not in (None, "") for v in a.values())),
 )
 
 # La busqueda en internet la hace Anthropic en sus servidores: aqui solo se pide.
@@ -1242,7 +1258,7 @@ TEMAS = {
 # `mostrar` no tiene un tema fijo: el que se le pida (nucleo/vista.py).
 SIN_TEMA = ("recordar", "olvidar", "habilidad", "guardar_habilidad", "borrar_habilidad", "cambiar_caracter",
             "pensar_a_fondo", "lo_hablado", "borrar_lo_hablado", "preparar_whatsapp", "leer_pagina", "mirar_web", "guardar_catalogo",
-            "moverse", "mostrar", "consumo", "cuaderno", "apuntar_cuaderno")
+            "moverse", "mostrar", "consumo", "cuaderno", "apuntar_cuaderno", "resumen_y_avisos")
 _TEMA = {nombre: tema_ for tema_, nombres in TEMAS.items() for nombre in nombres}
 
 

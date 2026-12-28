@@ -65,6 +65,15 @@ def copia(de, a):
     insiste(lambda: os.replace(al_lado, a))
 
 
+def es_este(programa):
+    """Si esa carpeta es la de este programa. Windows escribe la misma de varias formas (el nombre corto, otra
+    letra, un enlace): se mira si es la misma, no si se escribe igual."""
+    try:
+        return os.path.samefile(str(programa), PROGRAMA)
+    except (OSError, ValueError):
+        return False
+
+
 def huella(ruta):
     return hashlib.sha256(ruta.read_bytes()).hexdigest()
 
@@ -78,7 +87,7 @@ def dentro(nombre):
 
 def vuelve(por_fallo):
     antes = lee("anterior.json")
-    if not antes or antes.get("programa") != str(PROGRAMA):
+    if not antes or not es_este(antes.get("programa")):
         return False
     for nombre in antes["archivos"]:
         copia(SITIO / "anterior" / nombre, dentro(nombre))
@@ -102,8 +111,9 @@ def pon():
         return
     quita("lista.json")                            # se intenta una vez: si algo va mal, no se repite en bucle
     nueva = SITIO / "nueva"
-    if lista.get("programa") != str(PROGRAMA) or any(huella(nueva / n) != h for n, h in lista["archivos"].items()):
+    if not es_este(lista.get("programa")) or any(huella(nueva / n) != h for n, h in lista["archivos"].items()):
         print("La version nueva no ha llegado entera. Sigue la de antes.")
+        apunta("no_puesta.json", {"version": lista.get("version")})      # LIV se lo cuenta a la persona al abrirse
         return
     print("Poniendo la version " + lista["version"] + " de LIV...")
     hay = [n for n in lista["archivos"] if dentro(n).is_file()]
@@ -127,8 +137,12 @@ def main(que):
             pon()
         except (OSError, ValueError, KeyError) as exc:
             print("No se ha podido poner la version nueva: " + ascii(exc))
-            if lee("recien.json") is not None and not vuelve(True):
+            # No es que la nueva este rota: no se ha dejado poner. Se vuelve, se dice, y se podra probar otra vez.
+            dejada = (lee("recien.json") or {}).get("version")
+            if dejada and not vuelve(False):
                 return 1
+            if SITIO.is_dir():
+                apunta("no_puesta.json", {"version": dejada})
         return 0
     except (OSError, ValueError, KeyError) as exc:
         print("No se ha podido volver a la version de antes: " + ascii(exc))

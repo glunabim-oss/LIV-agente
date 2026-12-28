@@ -213,7 +213,10 @@ def prepara() -> dict:
 def anterior() -> str:
     """La version de antes, si se guarda entera para volver a ella."""
     dato = lugar.lee(sitio() / "anterior.json", {})
-    vale = isinstance(dato, dict) and dato.get("programa") == str(PROGRAMA) and (sitio() / "anterior" / "liv.py").is_file()
+    try:
+        vale = isinstance(dato, dict) and os.path.samefile(str(dato.get("programa")), PROGRAMA) and (sitio() / "anterior" / "liv.py").is_file()
+    except (OSError, ValueError):
+        vale = False                               # esa carpeta ya no esta, o se ha movido
     return str(dato.get("version") or "") if vale else ""
 
 
@@ -228,7 +231,7 @@ def pide_volver() -> str:
 
 def ha_arrancado() -> str:
     """La ventana ya responde: la version nueva se da por buena. Lo que haya que contar a la persona, si hay algo."""
-    recien, fallo = sitio() / "recien.json", sitio() / "fallo.json"
+    recien, fallo, no_puesta = (sitio() / n for n in ("recien.json", "fallo.json", "no_puesta.json"))
     dice = ""
     if recien.is_file():
         dice = f"Ya tengo la versión {VERSION}."
@@ -239,6 +242,10 @@ def ha_arrancado() -> str:
                 "No has perdido nada, y no te la volveré a ofrecer.")
         lugar.guarda(sitio() / "estado.json", {**_todo(), "rota": dato.get("sha"), "nueva": None})
         fallo.unlink(missing_ok=True)
+    elif no_puesta.is_file():
+        version = lugar.lee(no_puesta, {}).get("version") or "nueva"
+        dice = f"No he podido poner la versión {version}, así que sigo con la {VERSION}. Puedes probar otra vez con «Actualizar»."
+    no_puesta.unlink(missing_ok=True)
     return dice
 
 

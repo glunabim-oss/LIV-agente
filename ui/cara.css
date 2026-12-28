@@ -2306,3 +2306,51 @@ button.mo-cifra:hover{background:var(--alza)}
   .ajuste-lados{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--borde);padding:8px 14px}
   .ajuste-lados button{flex:none}
 }
+
+/* ----- lo que cuenta sin que le pregunten: el resumen del dia y un aviso (parte.js) ----- */
+.pa{
+  align-self:center;width:min(760px,100%);display:flex;flex-direction:column;gap:10px;padding:16px 22px 13px;text-align:left;
+  border:1px solid var(--borde);border-radius:22px;background:var(--tarjeta);box-shadow:var(--sombra);
+}
+.pa-uno{width:min(560px,100%)}
+.pa-alto{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px}
+.pa-alto .lleno,.pa-abajo .lleno{padding:7px 18px;border:0;border-radius:11px;background:var(--degradado);color:var(--sobre-acento);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.pa-alto .lleno{margin-left:auto}
+.pa-dia{font-size:13.5px;color:var(--apagado)}
+.pa h3{font-size:25px;font-weight:700;letter-spacing:-.02em;line-height:1.2;color:var(--texto)}
+.pa h4{margin-bottom:2px;font-size:14px;font-weight:600;color:var(--rotulo)}
+.pa-dos{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px 28px;align-items:start}
+.pa-libre{font-size:15px;color:var(--apagado)}
+.pa ul{list-style:none;padding:0;margin:0 -8px}
+.pa li button{
+  width:100%;display:flex;align-items:baseline;gap:11px;padding:4px 8px;border:0;border-radius:10px;background:none;
+  font:inherit;font-size:14.5px;line-height:1.4;color:var(--texto);text-align:left;cursor:pointer;overflow-wrap:anywhere;
+}
+.pa li button:hover{background:var(--alza)}
+.pa-hora{flex:none;width:62px;font-size:13.5px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--apagado)}
+.pa-cita .pa-hora{color:var(--enlace)}
+.pa-ojo li button::before,.pa-uno li button::before{content:"";flex:none;align-self:flex-start;width:7px;height:7px;margin-top:7px;border-radius:50%;background:var(--aviso)}
+.pa .callado{font-size:13.5px}
+.pa-cifras{display:flex;flex-wrap:wrap;gap:4px 20px;padding-top:10px;border-top:1px solid var(--borde)}
+.pa-cifras button{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 7px;padding:2px 0;border:0;background:none;font:inherit;font-size:14px;color:var(--suave);text-align:left;cursor:pointer}
+.pa-cifras b{font-size:20px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--texto)}
+.pa-cifras i{font-size:12.5px;font-style:normal}
+.pa-peor{color:var(--aviso)}
+.pa-mejor{color:var(--bien)}
+.pa-cifras button:hover span,.pa-abajo button:not(.lleno):hover{text-decoration:underline;text-underline-offset:3px}
+.pa-abajo{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px}
+.pa-abajo button:not(.lleno){padding:4px 0;border:0;background:none;font:inherit;font-size:14px;font-weight:600;color:var(--enlace);cursor:pointer}
+.pa p:empty{display:none}
+/* En cuanto se le pide algo, la tarjeta deja sitio; y mientras es lo ultimo, lo de antes no estorba. En «Trabajar» queda en el hilo. */
+body:not([data-escena="charla"]) main>.pa:has(~ .pides){display:none}
+body:not([data-escena="charla"]) #hablado:has(>.pa:last-child)>:not(:last-child){display:none}
+/* sus ajustes */
+.pa-casilla{display:flex;align-items:flex-start;gap:11px;padding:3px 0;font-size:15px;cursor:pointer}
+.pa-casilla input{flex:none;width:18px;height:18px;margin-top:2px;accent-color:var(--acento)}
+.pa-casilla small{display:block;font-size:13.5px;color:var(--apagado)}
+.pa-hora-de{display:flex;align-items:center;gap:10px;font-size:14.5px;color:var(--suave)}
+.pa-hora-de input{padding:7px 10px;border:1px solid var(--borde-vivo);border-radius:10px;background:var(--tarjeta);font:inherit;font-size:14.5px;color:var(--texto)}
+.pa-dias{display:flex;gap:6px;margin:4px 0}
+.pr-caja .pa-dias button{width:36px;height:36px;padding:0;border:1px solid var(--borde-vivo);border-radius:50%;text-align:center;font-size:13.5px;color:var(--apagado)}
+.pr-caja .pa-dias button:hover{text-decoration:none;border-color:var(--acento)}
+.pr-caja .pa-dias button[aria-pressed="true"]{border-color:var(--acento);background:var(--acento);color:var(--sobre-acento)}

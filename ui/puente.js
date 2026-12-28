@@ -415,6 +415,10 @@ async function ponVoz(){
 // Se abren en su hoja, encima de lo que se esté mirando. Solo cuando LIV los necesita para seguir (la primera
 // vez, o porque Claude ha rechazado la clave) salen en la conversación, que es donde se está hablando de ello.
 const AJUSTES={correo:()=>pideCorreo(),voz:()=>pideModo(),clave:()=>pideLlave('Cambiar la clave de Claude.'),
+  iniciativa:()=>LivParte.ajustes({pide:datos=>dame('iniciativa',datos),pon:ponAjuste,ensena:d=>{
+    cierraAjuste();LivEscenas.pon('ella');
+    if(d.ver)cuentaSola({resumen:d.ver,texto:'',callada:true});else di(d.dicho,'dice');
+  }}),
   programa:()=>LivPrograma.pinta({pide:datos=>dame('programa',datos),pon:ponAjuste,reinicia:seReinicia})};
 const enHoja=()=>!!$('ajuste').open;
 function abreAjuste(cual){
@@ -425,6 +429,23 @@ function abreAjuste(cual){
   for(const b of $('ajusteLados').children)b.setAttribute('aria-pressed',String(b.dataset.ajuste===cual));
   $('ajusteCuerpo').replaceChildren();
   AJUSTES[cual]();
+}
+// El resumen del día o un aviso: una tarjeta en la conversación, que se va cuando la persona la da por vista.
+// En otro panel la conversación no se ve: entonces lo dice la tira de abajo, con el paso para verla.
+function cuentaSola(x){
+  document.body.classList.add('hablando');
+  const hilo=$('hablado');
+  const manos={ve:va=>{aviso();LivEscenas.paso({ok:true,pedido:true,...va})},ajusta:()=>abreAjuste('iniciativa'),pide:datos=>dame('iniciativa',datos),
+    quita:()=>{pieza.remove();aviso();if(!hilo.childElementCount)document.body.classList.remove('hablando')}};
+  const pieza=x.resumen?LivParte.resumen(x.resumen,manos):LivParte.ojo(x,manos);
+  if(x.resumen)for(const vieja of hilo.querySelectorAll('.pa'))vieja.remove();
+  hilo.append(pieza);
+  hilo.scrollTop=LivEscenas.cual()==='charla'?hilo.scrollHeight:0;      // sola en la pantalla, se empieza a leer por arriba
+  if(x.callada)return;
+  if(LivEscenas.cual()!=='ella'&&LivEscenas.cual()!=='charla')
+    aviso(x.resumen?'Tu resumen de hoy está listo.':x.texto,true,[{texto:'Ver',hace:()=>{aviso();LivEscenas.pon('ella')}}]);
+  LivParte.fuera(x.resumen?'Tu resumen de hoy está listo.':x.texto);
+  if(!ocupada)anuncia(x.texto);
 }
 // LIV se cierra y se vuelve a abrir en otra ventana: esta ya no sirve. Si el navegador no deja cerrarla, se dice.
 function seReinicia(){
@@ -1761,7 +1782,7 @@ $('nueva').onclick=async()=>{
 };
 // Los formularios necesitan sitio: se abren con ella, no al lado de un panel.
 $('hayVersion').onclick=()=>abreAjuste('programa');
-for(const cual of ['clave','correo','voz','programa'])$(cual).onclick=()=>abreAjuste(cual);
+for(const cual of ['clave','correo','voz','iniciativa','programa'])$(cual).onclick=()=>abreAjuste(cual);
 for(const b of $('ajusteLados').children)b.onclick=()=>abreAjuste(b.dataset.ajuste);
 $('ajusteCierra').onclick=cierraAjuste;
 $('ajuste').onclose=()=>{$('ajusteCuerpo').replaceChildren();dichoAjuste('')};
@@ -1823,6 +1844,7 @@ async function late(){
   }
   // Lo que hace sola: un archivo que llega a una carpeta vigilada, o una rutina que no ha podido saltar.
   for(const x of d.novedades||[]){
+    if(x.resumen||x.asuntos){cuentaSola(x);continue}
     di(x.clase==='monday'?'encargo · Monday':x.clase==='liv'?x.titulo:(x.clase==='vigila'?'vigilancia · ':x.clase==='reunion'?'reunión · ':'rutina · ')+x.titulo,'hace');
     if(x.clase==='reunion')cuentaReunion();
     if(x.clase==='monday'&&LivEscenas.cual()==='monday')LivMonday.trae();   // el encargo aparece donde se está mirando

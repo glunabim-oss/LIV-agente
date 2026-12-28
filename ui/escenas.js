@@ -86,7 +86,7 @@ function paso(ev){
   if(tema === 'agenda') al_dia(ev.dia);          // el calendario, en el dia de lo que se acaba de tocar
   const del_correo = tema === 'correo' && ev.correo && typeof ev.correo === 'object' ? ev.correo : null;
   // Si LIV toca un proyecto, se ensena ese: lo que se estuviera escribiendo en el formulario se deja.
-  if(tema === 'proyectos'){ obras.nueva = false; obras.forma = false; }
+  if(tema === 'proyectos'){ obras.nueva = false; obras.forma = false; if(ev.proyecto_n) obras.elegido = ev.proyecto_n; }
   if(tema === 'conexiones') LivConexiones.mira(ev.programa || ev.ve);          // y de los programas, el que acaba de usar
   if(tema === 'monday' && ev.tablero) LivMonday.mira(ev.tablero, ev.tarea_de_monday);   // el tablero que acaba de tocar, y la tarea
   if(del_correo){ if(tema !== escena) pon(tema, true); trae_correo(del_correo); }

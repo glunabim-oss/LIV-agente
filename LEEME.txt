@@ -241,6 +241,32 @@ equipo y se ajusta sola:
 - La clave de Claude se pega en cada PC: no viaja en el ZIP.
 - Para quitarla de un PC, borra la carpeta del ZIP y %LOCALAPPDATA%\GELA.
 
+LO QUE LIV TE CUENTA SIN QUE PREGUNTES
+
+De lunes a viernes, al abrir LIV por la mañana (desde las 8:00), te enseña un
+resumen del día: tus citas, lo que vence, los proyectos que se entregan pronto
+o llevan diez días sin moverse, cómo va Monday y el correo sin leer. Un clic en
+cada renglón te lleva a su sitio.
+
+Después solo avisa de lo nuevo que importa: una tarea de hoy que a las tres
+sigue sin hacer, una de Monday que vence y no lleva nadie, una entrega
+encima o una automatización que falla.
+- Tres avisos al día como mucho, separados, y cada cosa una sola vez.
+- Nunca en mitad de una cita, de una grabación o de algo que LIV esté haciendo.
+- «Recuérdamelo mañana» lo deja para otro día. «No avisar de esto» apaga esa
+  clase de avisos.
+- No gasta crédito de Claude: las cuentas se hacen en tu PC. Lo de Monday se
+  vuelve a mirar cada dos horas; en un plan gratis, cada cuatro.
+- Sale escrito. En voz alta solo si en Ajustes tienes puesto que hable siempre.
+- «Avisarme aunque no te tenga delante» hace que Windows enseñe una
+  notificación cuando estás en otro programa. El navegador te pide permiso.
+- Con tu propia rutina de la mañana puesta, el resumen no sale, para no
+  repetirse.
+
+La hora, los días y de qué avisa se cambian en Ajustes, «Resumen y avisos», o
+diciéndoselo: «dame el resumen a las 7:30», «no me avises más de Monday», «no
+me molestes hasta el lunes», «enséñame el resumen de hoy».
+
 ACTUALIZAR LIV Y COPIA DE SEGURIDAD
 
 Ya no hace falta bajar un ZIP con cada versión. Unas cuatro veces al día LIV

@@ -33,6 +33,7 @@ AJUSTES = AGENTE / "ajustes.json"
 GASTO = AGENTE / "gasto.json"
 TURNOS = AGENTE / "turnos.jsonl"
 DIARIO = AGENTE / "diario.jsonl"          # lo hablado, para recordarlo otro dia
+INICIATIVA = AGENTE / "iniciativa.json"   # lo que ya ha contado sin que le pregunten
 RUTINAS = AGENTE / "rutinas.json"         # lo que hace sola a su hora, y las carpetas que vigila
 CORREO = AGENTE / "correo.json"           # la cuenta de correo; la contrasena va cifrada por Windows
 FIRMA = AGENTE / "firma.json"             # la imagen que va al pie de los correos: cual es y a que ancho

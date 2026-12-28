@@ -332,7 +332,7 @@ class CatalogoTests(unittest.TestCase):
                           "editar_word", "editar_excel", "pdf_de_revision", "archivar_entregable",
                           "preparar_whatsapp", "leer_chat", "leer_pagina", "moverse", "mostrar", "proyectos_de_carpetas", "monday",
                           "monday_anotar", "monday_agente", "monday_responder", "monday_subir", "consumo", "mirar_web", "guardar_catalogo",
-                          "cuaderno", "apuntar_cuaderno"])
+                          "cuaderno", "apuntar_cuaderno", "resumen_y_avisos"])
         self.assertEqual(herramientas.para_claude(herramientas.CATALOGO),
                          herramientas.para_claude(herramientas.CATALOGO))
 
@@ -355,6 +355,7 @@ class CatalogoTests(unittest.TestCase):
                           "contactos",                                           # la gente con la que trabaja, al mirarla
                           "proyectos",                                           # y sus proyectos, con lo que tienen dentro
                           "cuaderno",                                            # sus notas, al mirarlas
+                          "resumen_y_avisos",                                    # su dia y lo que vence, al leerlo
                           "reuniones",                                           # lo que se dijo en ellas, y su acta
                           "reunion_de_archivo",                                  # su texto va a Claude, para el acta
                           "usar_programa",                                       # lo que hay en sus programas

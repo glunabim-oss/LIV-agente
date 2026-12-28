@@ -105,7 +105,7 @@ class HabilidadesTests(Caso):
 
     def test_loading_one_gives_its_instructions(self):
         texto = herramientas.por_nombre()["habilidad"].hace({"nombre": "buenos-dias"})
-        self.assertIn("avisos_puestos", texto)
+        self.assertIn("resumen_y_avisos", texto)
         self.assertNotIn("description:", texto, "se coló la cabecera")
 
     def test_a_skill_in_the_standard_format_works_as_is(self):

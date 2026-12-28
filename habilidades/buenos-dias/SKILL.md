@@ -8,9 +8,10 @@ description: El parte de la mañana. Úsala cuando la persona salude al empezar 
 Da un parte breve, hablado, de menos de treinta segundos. No es una lista: son de tres a
 cinco frases seguidas, dichas con naturalidad, con lo que de verdad cambia su día.
 
-1. Mira a la vez lo que tengas: `agenda` de hoy, `tareas`, `avisos_puestos`, `tiempo_que_hace`,
-   `correo` si está puesto, y `monday` con «estado» si está conectado. Lo que no esté puesto
-   o falle, sáltatelo sin decirlo.
+1. Mira `resumen_y_avisos` sin nada: trae ya hecho lo de hoy (citas, lo que vence, proyectos,
+   Monday, correo sin leer y el tiempo). Solo si te falta un detalle, mira además `agenda`,
+   `monday` con «estado» o `correo`. Si no tienes esa herramienta, usa las que tengas. Lo que
+   no esté puesto o falle, sáltatelo sin decirlo.
 2. Cuéntalo en este orden: el tiempo en media frase; sus citas de hoy, con la hora de la
    primera; lo que vence hoy o ya venció; de Monday, cuántas van atrasadas y cuál urge más, y si
    ha mejorado o empeorado respecto a la semana pasada; y del correo, solo si hay algo sin leer

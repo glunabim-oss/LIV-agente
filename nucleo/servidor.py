@@ -20,7 +20,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import (VERSION, actualiza, agenda, avisos, conectores, contactos, copia, correo, cuaderno, diario, encargos, escenas, fluida, habilidades, instala, lugar, maquina, monday, monday_agentes, monday_guia, monday_proyectos, monday_tablero, nube, pc, programas, proyectos, registro, reuniones, rutinas, tareas,
+from . import (VERSION, actualiza, agenda, avisos, conectores, contactos, copia, correo, cuaderno, diario, encargos, escenas, fluida, habilidades, iniciativa, instala, lugar, maquina, monday, monday_agentes, monday_guia, monday_proyectos, monday_tablero, nube, pc, programas, proyectos, registro, reuniones, rutinas, tareas,
                tablero, taller,
                tecla, tiempo, vozpro)
 from .agente import Agente
@@ -35,6 +35,7 @@ ARCHIVOS = {
     "/puente.js": ("puente.js", "text/javascript"), "/tablero.js": ("tablero.js", "text/javascript"),
     "/escenas.js": ("escenas.js", "text/javascript"), "/tareas.js": ("tareas.js", "text/javascript"),
     "/carta.js": ("carta.js", "text/javascript"), "/programa.js": ("programa.js", "text/javascript"),
+    "/parte.js": ("parte.js", "text/javascript"),
     # Las reuniones: grabarlas con el microfono de la ventana, y su panel.
     "/graba.js": ("graba.js", "text/javascript"), "/reuniones.js": ("reuniones.js", "text/javascript"),
     # Las conexiones con los programas de la persona, y su panel.
@@ -557,6 +558,10 @@ class Puerta(BaseHTTPRequestHandler):
                 novedades = novedades + monday_agentes.toca()  # y los encargos que le ponen a LIV en Monday
             except Exception:                  # noqa: BLE001 - Monday no tumba la tecla ni los avisos
                 pass
+            try:
+                novedades = novedades + iniciativa.toca(ocupada=a.agente().cerrojo.locked())
+            except Exception:                  # noqa: BLE001 - el resumen y los avisos tampoco
+                pass
             while a.decir:
                 novedades.append({"clase": "liv", "titulo": "versión y copia", "texto": a.decir.pop(0)})
             for novedad in novedades:
@@ -738,6 +743,8 @@ class Puerta(BaseHTTPRequestHandler):
         elif ruta == "encargo_para":
             encargos.para(dato.get("n"))
             self._responde(_json(tablero.vivo()))
+        elif ruta == "iniciativa":
+            self._responde(_json(iniciativa.desde_ventana(dato)))
         elif ruta == "programa":
             # La version de LIV y su copia de seguridad. Lo que cambia algo de verdad pide reiniciar.
             que, reinicia = str(dato.get("que") or ""), False
