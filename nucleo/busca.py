@@ -1,10 +1,10 @@
 """El buscador de arriba: lo que se tiene en este PC, por su nombre. Proyectos, contactos, tareas, citas, reuniones,
-tableros y tareas de Monday y los ultimos archivos. Contesta al momento: no sale a internet ni pasa por Claude."""
+tableros y tareas de Monday y los archivos de tus carpetas. Contesta al momento: no sale a internet ni pasa por Claude."""
 from __future__ import annotations
 
 import datetime as dt
 
-from . import agenda, contactos, monday, pc, proyectos, reuniones, tablero, tareas
+from . import agenda, contactos, estante, monday, pc, proyectos, reuniones, tablero, tareas
 
 DE_CADA = 4                     # de cada clase
 TODO = 14
@@ -46,7 +46,7 @@ def _suyos():
         _citas,
         lambda: ({"que": "reunion", "n": r["id"], "t": r["titulo"], "d": reuniones._dia_corto(r), "x": ""} for r in reuniones._todo()["reuniones"]),
         _tareas_monday,
-        lambda: ({"que": "archivo", "n": i, "t": a["nombre"], "d": "Archivo reciente", "x": ""} for i, a in enumerate(tablero.recientes())),
+        lambda: ({"que": "archivo", "n": estante._clave(a["ruta"]), "t": a["nombre"], "d": a["donde"], "x": ""} for a in estante.para_buscar()),
     )
 
 
@@ -58,14 +58,15 @@ def _vale(palabras: list[str], uno: dict) -> int:
     return 1 + 2 * sum(p in nombre for p in palabras) + 2 * nombre.startswith(palabras[0]) + any(x.startswith(palabras[0]) for x in nombre.split())
 
 
-def busca(dicho) -> list[dict]:
+def busca(dicho, solo: str = "") -> list[dict]:
+    """Lo que encaja con lo escrito. Con `solo`, de una sola clase («monday»)."""
     palabras = pc.plano(str(dicho or "")[:120]).split()
     if not palabras or len("".join(palabras)) < 2:
         return []
     salen = []
-    for i, de in enumerate(_suyos()):
+    for i, de in enumerate([_tareas_monday] if solo == "monday" else _suyos()):
         hay = tablero._seguro(lambda de=de: [(v, uno) for uno in (de() or ()) if (v := _vale(palabras, uno))]) or []
         hay.sort(key=lambda x: -x[0])
-        salen += [(-v, i, k, uno) for k, (v, uno) in enumerate(hay[:DE_CADA])]
+        salen += [(-v, i, k, uno) for k, (v, uno) in enumerate(hay[:TODO if solo else DE_CADA])]
     salen.sort(key=lambda x: x[:3])
     return [{k: v for k, v in uno.items() if k != "x"} for *_, uno in salen[:TODO]]

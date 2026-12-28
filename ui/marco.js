@@ -114,7 +114,11 @@ const DICE = {
   conexiones:() => ['Los programas que puedo usar por ti. Lo que cambie algo te lo enseño antes.', 'Volver a Tu PC', 'pc'],
   archivos(d){
     const van = (Array.isArray(d.encargos) ? d.encargos : []).filter(e => e.como === 'marcha').length;
-    return van ? ['Estoy con ' + cuantas(van, 'encargo', 'encargos') + '.', '', ''] : ['Busco por el nombre o por lo que pone dentro.', 'Buscar un archivo', 'archivo'];
+    const f = d.fichero || {};
+    if(f.nueva) return ['En la carpeta hay una revisión más nueva: «' + f.nueva.nombre + '».', 'Verla', 'archivo', f.nueva.id];
+    if(f.rev) return ['El nombre indica la revisión ' + f.rev + '. Que sea la vigente no lo dice el nombre.', '', ''];
+    if(van) return ['Estoy con ' + cuantas(van, 'encargo', 'encargos') + '.', '', ''];
+    return f.ultimo ? ['Lo último es «' + f.ultimo.nombre + '», en ' + f.ultimo.donde + '.', 'Ver archivo', 'archivo', f.ultimo.id] : f.uno ? ['Ábrelo con su programa, o llévalo a un proyecto, a un correo o a Monday.', '', ''] : ['Busca por el nombre, la extensión o el proyecto.', 'Buscar un archivo', 'archivo'];
   },
   pc:() => ['Así va tu PC ahora mismo.', 'Programas conectados', 'conexiones'],
 };

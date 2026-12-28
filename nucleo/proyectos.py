@@ -920,7 +920,8 @@ def panel(elegido=None, visto=None, ahora: dt.datetime | None = None) -> dict:
     except (TypeError, ValueError):
         pedido = None
     cual = None
-    if _ULTIMO["n"] in por_numero and str(visto) != str(_ULTIMO["vez"]):
+    # «clic»: la persona acaba de elegir uno sin haber abierto antes el panel. Lo que elige ella va por delante.
+    if visto != "clic" and _ULTIMO["n"] in por_numero and str(visto) != str(_ULTIMO["vez"]):
         cual = por_numero[_ULTIMO["n"]]
     elif pedido in por_numero:
         cual = por_numero[pedido]

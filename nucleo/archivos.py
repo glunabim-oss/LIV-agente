@@ -97,15 +97,9 @@ def _lo_ultimo(donde: str, tope: int = 15) -> str:
         f"{c.path} · {max(1, c.stat().st_size // 1024)} KB · {time.strftime('%d/%m/%Y %H:%M', time.localtime(cuando))}" for cuando, c in hay[:tope])
 
 
-def buscar(nombre: str, donde: str = "", tope: int = 30, segundos: float = 8.0) -> str:
-    """Archivos y carpetas cuyo nombre contiene todas las palabras dichas. Sin nombre, lo ultimo de una carpeta."""
-    palabras = pc.plano(nombre).replace("*", " ").split()
-    if not palabras and donde:
-        return _lo_ultimo(donde)
-    if not palabras:
-        raise Fallo("Dime que nombre buscar.", "BUSCA_VACIO", 400)
-    hallados, limite, cortado, tarde = [], time.monotonic() + segundos, False, False
-    sitios = raices(donde)
+def anda(palabras: list[str], sitios: list[Path], tope: int, segundos: float) -> tuple[list[Path], bool, bool]:
+    """Lo que lleva todas las palabras en el nombre; si se ha dejado algo por mirar, y si ha sido por falta de tiempo."""
+    hallados, limite = [], time.monotonic() + segundos
     ya = {os.path.normcase(str(s)) for s in sitios}      # Documentos puede estar dentro de OneDrive: una sola vez
     for raiz in sitios:
         for actual, carpetas, ficheros in os.walk(raiz):
@@ -117,11 +111,20 @@ def buscar(nombre: str, donde: str = "", tope: int = 30, segundos: float = 8.0) 
             carpetas[:] = [] if len(Path(actual).relative_to(raiz).parts) >= FONDO else [
                 c for c in carpetas if os.path.normcase(os.path.join(actual, c)) not in ya]
             tarde = time.monotonic() > limite
-            if len(hallados) >= tope * 4 or tarde:
-                cortado = True
-                break
-        if cortado:
-            break
+            if len(hallados) >= tope or tarde:
+                return hallados, True, tarde
+    return hallados, False, False
+
+
+def buscar(nombre: str, donde: str = "", tope: int = 30, segundos: float = 8.0) -> str:
+    """Archivos y carpetas cuyo nombre contiene todas las palabras dichas. Sin nombre, lo ultimo de una carpeta."""
+    palabras = pc.plano(nombre).replace("*", " ").split()
+    if not palabras and donde:
+        return _lo_ultimo(donde)
+    if not palabras:
+        raise Fallo("Dime que nombre buscar.", "BUSCA_VACIO", 400)
+    sitios = raices(donde)
+    hallados, cortado, tarde = anda(palabras, sitios, tope * 4, segundos)
     if not hallados:
         en = ", ".join(str(r) for r in sitios)
         if tarde:

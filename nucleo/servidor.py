@@ -20,7 +20,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import (VERSION, actualiza, agenda, avisos, cartera, conectores, copia, cobros, correo, cuaderno, despacho, diario, encargos, escenas, fluida, gente, habilidades, iniciativa, instala, lugar, maquina, monday, monday_agentes, monday_guia, monday_proyectos, monday_tablero, nube, oye, pc, pedidos, programas, proyectos, registro, reuniones, rutinas, tareas,
+from . import (VERSION, actualiza, agenda, avisos, cartera, conectores, copia, cobros, correo, cuaderno, despacho, diario, encargos, escenas, estante, fluida, gente, habilidades, iniciativa, instala, lugar, maquina, monday, monday_agentes, monday_guia, monday_proyectos, monday_tablero, nube, oye, pc, pedidos, programas, proyectos, registro, reuniones, rutinas, tareas,
                tablero, taller,
                tecla, tiempo, vozpro)
 from .agente import Agente
@@ -43,6 +43,7 @@ ARCHIVOS = {
     "/conexiones.js": ("conexiones.js", "text/javascript"),
     # Lo que escribe, con su formato; y el sitio de trabajo: el programa y las imagenes que se le mandan.
     "/sonido.js": ("sonido.js", "text/javascript"),
+    "/archivos.js": ("archivos.js", "text/javascript"),
     # Los logos de los programas que se conectan: son de sus duenos, y solo dicen cual es cual.
     **{f"/logo-{cual}": (f"logo-{cual}", "image/svg+xml" if cual.endswith("svg") else "image/png") for cual in
        ("revit.svg", "autocad.svg", "sketchup.svg", "blender.svg", "gmail.svg", "calendar.svg", "whatsapp.svg", "opera.svg",
@@ -332,13 +333,15 @@ class Puerta(BaseHTTPRequestHandler):
     def liv(self) -> Liv:
         return self.server.liv
 
-    def _cabeceras(self, codigo, tipo, largo=None):
+    def _cabeceras(self, codigo, tipo, largo=None, mas=None):
         self.send_response(codigo)
         self.send_header("Content-Type", tipo)
         self.send_header("Cache-Control", "no-store")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Security-Policy", NORMA)
+        for nombre, valor in (mas or {}).items():
+            self.send_header(nombre, valor)
         if largo is None:
             # Un turno no sabe cuanto va a ocupar: acaba cuando se cierra.
             self.send_header("Connection", "close")
@@ -347,8 +350,8 @@ class Puerta(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(largo))
         self.end_headers()
 
-    def _responde(self, datos: bytes, tipo="application/json; charset=utf-8", codigo=200):
-        self._cabeceras(codigo, tipo, len(datos))
+    def _responde(self, datos: bytes, tipo="application/json; charset=utf-8", codigo=200, mas=None):
+        self._cabeceras(codigo, tipo, len(datos), mas)
         self.wfile.write(datos)
 
     def _falla(self, fallo: Fallo):
@@ -668,6 +671,12 @@ class Puerta(BaseHTTPRequestHandler):
                 return
             self._responde(_json(correo.guarda_pieza(dato.get("n"), str(dato.get("carpeta") or ""), dato.get("adjunto"),
                                                      dato.get("foto"), bool(dato.get("abre")), tablero.anota_archivo)))
+        elif ruta == "archivos":
+            # Un clic en el panel de archivos: ver la lista, uno por dentro, o llevarlo a otro sitio.
+            self._responde(_json(estante.desde_ventana(dato)))
+        elif ruta == "archivo_vista":
+            datos, tipo, paginas = estante.vista(dato.get("id"), dato.get("pagina"))
+            self._responde(datos, tipo, mas={"X-Paginas": str(paginas)})
         elif ruta == "correo_antes":
             # Lo que conviene mirar antes de enviar lo que se escribe, o los archivos de la carpeta de su proyecto.
             if dato.get("halla") is not None:

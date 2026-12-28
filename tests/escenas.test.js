@@ -53,6 +53,7 @@ function abre(contesta=()=>null,guarda=()=>null,piezas={}){
   for(const [,f] of html.matchAll(/data-filtro="([^"]*)"/g)){const b=new El('button');b.dataset.filtro=f;ids.correoFiltros.append(b)}
   for(const [,sitio] of html.matchAll(/data-sitio="([^"]+)"/g)){const b=new El('button');b.dataset.sitio=sitio;ids.correoSitios.append(b)}
   for(const x of ['desarrollo','congelado','terminado']){const b=new El('button');b.dataset.donde=x;b.append(new El('i'));ids.caDonde.append(b)}
+  for(const x of ['recientes','proyecto','favoritos']){const b=new El('button');b.dataset.ver=x;ids.fiVer.append(b)}
   for(const x of ['resumen','tareas','archivos','reuniones','finanzas','actividad']){const b=new El('button');b.dataset.hoja=x;ids.caHojas.append(b)}
   for(const x of ['personas','empresas','sugeridos']){const b=new El('button');b.dataset.ver=x;ids.geVer.append(b)}
   for(const x of ['resumen','proyectos','correos','reuniones','notas']){const b=new El('button');b.dataset.hoja=x;ids.geHojas.append(b)}
@@ -87,11 +88,14 @@ function abre(contesta=()=>null,guarda=()=>null,piezas={}){
       const r=piezas.adjunto?await piezas.adjunto(plano(dato)):{nombre:'planos.pdf',ruta:DONDE+'\\planos.pdf',carpeta:DONDE,peso:'1,2 MB',estaba:false,abierto:!!dato.abre};
       if(r instanceof Error)throw r;return r},
     carpeta:async()=>{hecho.push(['carpeta']);const r=piezas.carpeta?await piezas.carpeta():{carpeta:DONDE};if(r instanceof Error)throw r;return r},
+    archivos:async cuerpo=>{hecho.push(['archivos',plano(cuerpo)]);const r=piezas.archivos?await piezas.archivos(plano(cuerpo)):null;if(r instanceof Error)throw r;return r||ESTANTE()},
+    vistaArchivo:async(id,pagina)=>{hecho.push(['vista',id,pagina]);const r=piezas.vista?await piezas.vista(id,pagina):{url:'blob:1',paginas:1};if(r instanceof Error)throw r;return r},
+    miraAdjuntos(){hecho.push(['mira-adjuntos'])},
     // Los proyectos: lo que el panel guarda con un clic, las carpetas que enseña para elegir y lo que abre.
     proyecto:async dato=>{hecho.push(['proyecto',plano(dato)]);const r=piezas.proyecto?await piezas.proyecto(plano(dato)):null;if(r instanceof Error)throw r;return r},
     carpetas:async ruta=>{hecho.push(['carpetas',ruta]);const r=piezas.carpetas?await piezas.carpetas(ruta):null;if(r instanceof Error)throw r;return r},
     proyectoAbre:async(n,rel)=>{hecho.push(rel===undefined?['abre',n]:['abre',n,rel]);const r=piezas.abre?await piezas.abre(n,rel):{dice:'Abierto.'};if(r instanceof Error)throw r;return r}};
-  const caja={LivTaller:{trae(){},frases:()=>[],di(){}},
+  const caja={LivTaller:{trae(){},frases:()=>[],di(){}},URL:{revokeObjectURL:u=>hecho.push(['suelta',u])},
     document:{getElementById:id=>ids[id],createElement:tag=>new El(tag),createTextNode:t=>Object.assign(new El('#text'),{_texto:t}),body,
       // Como en la página de verdad, <body> también lleva data-escena: solo los botones cambian de escena.
       querySelectorAll:que=>que==='#temas [data-escena]'?enTemas:que==='button[data-escena]'?deEscena:que==='[data-escena]'?[body,...deEscena]
@@ -101,7 +105,7 @@ function abre(contesta=()=>null,guarda=()=>null,piezas={}){
     setTimeout:(fn,ms)=>relojes.push({fn,ms}),clearTimeout:n=>{if(relojes[n-1])relojes[n-1].fn=null},
   };
   vm.createContext(caja);
-  vm.runInContext(ui('cartera.js')+'\n'+ui('gente.js')+ui('antes.js')+'\n'+ui('reuniones.js')+'\n'+ui('cuaderno.js')+'\n'+ui('conexiones.js')+'\n'+ui('tablon.js')+'\n'+ui('sistema.js')+'\n'+ui('monday.js')+'\n'+ui('carta.js')+'\n'+ui('semana.js')+'\n'+ui('marco.js')+'\n'+ui('escenas.js')+'\nthis.E=LivEscenas;this.R=LivReuniones;',caja);
+  vm.runInContext(ui('cartera.js')+'\n'+ui('gente.js')+ui('antes.js')+ui('archivos.js')+'\n'+ui('reuniones.js')+'\n'+ui('cuaderno.js')+'\n'+ui('conexiones.js')+'\n'+ui('tablon.js')+'\n'+ui('sistema.js')+'\n'+ui('monday.js')+'\n'+ui('carta.js')+'\n'+ui('semana.js')+'\n'+ui('marco.js')+'\n'+ui('escenas.js')+'\nthis.E=LivEscenas;this.R=LivReuniones;',caja);
   const E=caja.E;
   E.arranca(manos);
   const espera=()=>new Promise(r=>setImmediate(r));
@@ -925,7 +929,7 @@ test('La ficha entera de una persona junta lo suyo por hojas; el segundo clic la
   v.ids.personaVuelve.onclick();
   assert.equal(v.ids.directorio.dataset.entera,undefined);
   v.ids.geObras.children[0].children[0].onclick();await v.espera();
-  assert.deepEqual([v.E.cual(),plano(v.pedido.at(-1))],['proyectos',{cual:'proyectos',n:4}]);
+  assert.deepEqual([v.E.cual(),plano(v.pedido.at(-1))],['proyectos',{cual:'proyectos',n:4,visto:'clic'}]);
 });
 
 test('Favoritos arriba, una nota que falla no se pierde, y las empresas llevan a su gente',async()=>{
@@ -1942,4 +1946,102 @@ test('De semana a mes se cambia con un clic y se recuerda',async()=>{
   assert.equal(v.ids.calendario.hidden,false);
   assert.equal(v.ids.semanaRejilla.hidden,true);
   assert.deepEqual(v.hecho.filter(h=>h[0]==='recuerda'),[['recuerda','mes']]);
+});
+
+// ───── Los archivos ─────
+const ARCHIVO=(id,nombre,mas={})=>({id,nombre,donde:'Descargas',cuando:Date.now()/1000-60,proyecto:0,favorito:false,...mas});
+function ESTANTE(mas={}){return {archivos:[ARCHIVO('a1','Despiece.png'),ARCHIVO('a2','CL-03_Rev01.pdf',{donde:'Hospital de Talca / Planos',proyecto:1,favorito:true})],mas:0,completo:true,
+  proyectos:[{n:1,nombre:'Hospital de Talca',carpeta:'P-010 Hospital',hay:1}],sin_carpeta:[{n:2,nombre:'Nave Hidrotec'}],carpetas:[{que:'descargas',nombre:'Descargas'}],favoritos:1,monday:true,...mas}}
+const DETALLE=(mas={})=>({id:'a1',nombre:'Despiece.png',donde:'Descargas',fecha:'27/12/2026 22:27',peso:'1,2 MB',revision:'',otras:[],nueva:null,proyecto:null,abre:true,favorito:false,vista:'foto',texto:'',porque:'',...mas});
+const todoTexto=e=>e.textContent;
+const botones=e=>[...(e.tag==='button'?[e]:[]),...e.children.flatMap(botones)];
+const elBoton=(e,t)=>botones(e).find(b=>b.textContent===t);
+
+const conArchivos=({escena,...piezas})=>abre(escena||(()=>null),()=>null,piezas);
+
+test('El panel de archivos enseña lo último, filtra y no pide dos veces por letra',async()=>{
+  const v=abre();
+  v.E.pon('archivos');await v.espera();await v.espera();
+  assert.deepEqual(v.ids.archivos.children.map(li=>[li.children[0].textContent,li.children[1].children[0].textContent,li.children[1].children[1].textContent]),
+    [['PNG','Despiece.png','Descargas'],['PDF','CL-03_Rev01.pdf','Hospital de Talca / Planos']]);
+  assert.equal(v.ids.fiFondo.hidden,true);
+  const antes=v.hecho.filter(h=>h[0]==='archivos').length;
+  for(const t of ['c','cl','cl-']){v.ids.fiBusca.value=t;v.ids.fiBusca.oninput()}
+  assert.equal(v.hecho.filter(h=>h[0]==='archivos').length,antes,'se espera a que dejes de escribir');
+  v.pasaTiempo();await v.espera();await v.espera();
+  assert.deepEqual(v.hecho.filter(h=>h[0]==='archivos').slice(antes).map(h=>h[1].busca),['cl-']);
+  assert.equal(v.ids.fiFondo.hidden,false,'y se puede buscar más a fondo');
+  v.ids.fiFondo.onclick();await v.espera();
+  assert.equal(v.hecho.filter(h=>h[0]==='archivos').at(-1)[1].fondo,true);
+  v.ids.fiVer.children[1].onclick();await v.espera();await v.espera();
+  assert.equal(v.ids.fiProyecto.hidden,false);
+});
+
+test('Un clic abre el archivo por dentro con su vista previa, sus páginas y su tamaño; los nombres entran como texto',async()=>{
+  const malo='<img src=x onerror=alert(1)>.pdf';
+  const v=conArchivos({archivos:d=>d.hace==='ficha'?DETALLE({id:d.id,nombre:malo}):null,vista:(id,n)=>({url:'blob:'+n,paginas:3})});
+  v.E.pon('archivos');await v.espera();await v.espera();
+  v.ids.archivos.children[0].onclick();
+  for(let i=0;i<4;i++)await v.espera();
+  assert.deepEqual([v.ids.fiLista.hidden,v.ids.fiUno.hidden,v.ids.fiNombre.textContent],[true,false,malo]);
+  assert.deepEqual([v.ids.fiFoto.hidden,v.ids.fiFoto.src,v.ids.fiHoja.textContent,v.ids.fiAtras.disabled],[false,'blob:1','1 de 3',true]);
+  v.ids.fiAlante.onclick();await v.espera();await v.espera();
+  assert.deepEqual([v.ids.fiFoto.src,v.ids.fiHoja.textContent],['blob:2','2 de 3']);
+  v.ids.fiMas.onclick();
+  assert.deepEqual([v.ids.fiZoom.textContent,v.ids.fiFoto.style.width],['150 %','150%']);
+  v.ids.fiVuelve.onclick();
+  assert.equal(v.ids.fiLista.hidden,false);
+});
+
+test('Si no hay vista previa se dice por qué, y el archivo se puede abrir igual',async()=>{
+  const v=conArchivos({archivos:d=>d.hace==='ficha'?DETALLE():d.hace==='abre'?{dice:'Abierto Despiece.png.'}:null,vista:()=>Error('Windows no tiene vista previa de este archivo. [VISTA_NADA]')});
+  v.E.pon('archivos');await v.espera();await v.espera();
+  v.ids.archivos.children[0].onclick();
+  for(let i=0;i<4;i++)await v.espera();
+  assert.deepEqual([v.ids.fiFoto.hidden,v.ids.fiNada.textContent,v.ids.fiAbre.hidden],[true,'Windows no tiene vista previa de este archivo.',false]);
+  v.ids.fiAbre.onclick();await v.espera();await v.espera();
+  assert.match(todoTexto(v.ids.fiDetalle),/Abierto Despiece\.png/);
+});
+
+test('La revisión sale del nombre: avisa de la más nueva, y un clic va a ella',async()=>{
+  const v=conArchivos({archivos:d=>d.hace!=='ficha'?null:d.id==='a3'?DETALLE({id:'a3',nombre:'CL-03_Rev02.pdf',revision:'2'})
+    :DETALLE({id:'a2',nombre:'CL-03_Rev01.pdf',revision:'1',nueva:{id:'a3',nombre:'CL-03_Rev02.pdf'},otras:[{id:'a3',nombre:'CL-03_Rev02.pdf',donde:'Planos',rev:'2'}],proyecto:{n:1,nombre:'Hospital de Talca'}})});
+  v.E.pon('archivos');await v.espera();await v.espera();
+  v.ids.archivos.children[1].onclick();
+  for(let i=0;i<4;i++)await v.espera();
+  assert.match(todoTexto(v.ids.fiDetalle),/Revisión en el nombre1Hay una más nuevaOtras revisionesCL-03_Rev02\.pdf/);
+  elBoton(v.ids.fiDetalle,'CL-03_Rev02.pdf').onclick();
+  for(let i=0;i<4;i++)await v.espera();
+  assert.equal(v.ids.fiNombre.textContent,'CL-03_Rev02.pdf');
+  assert.match(todoTexto(v.ids.fiDetalle),/Vigencia sin confirmar/);
+});
+
+test('Subir a Monday enseña antes el plan, y no sube hasta el segundo clic',async()=>{
+  const v=conArchivos({archivos:d=>d.hace==='ficha'?DETALLE():d.hace==='monday'?(d.hazlo?{dice:'Subido.'}:{plan:'Tablero: «Torre Norte»'}):null,
+    escena:d=>d.cual==='busca'?{hay:[{que:'monday',n:'71',tablero:'1',t:'Memoria de cálculo',d:'Torre Norte'}]}:null});
+  v.E.pon('archivos');await v.espera();await v.espera();
+  v.ids.archivos.children[0].onclick();
+  for(let i=0;i<4;i++)await v.espera();
+  elBoton(v.ids.fiDetalle,'Subir a una tarea de Monday').onclick();
+  const busca=e=>e.tag==='input'?e:e.children.map(busca).find(Boolean), campo=busca(v.ids.fiDetalle);
+  campo.value='memoria';campo.oninput();v.pasaTiempo();
+  for(let i=0;i<4;i++)await v.espera();
+  botones(v.ids.fiDetalle).find(b=>/Memoria de cálculo/.test(b.textContent)).onclick();
+  for(let i=0;i<4;i++)await v.espera();
+  assert.match(todoTexto(v.ids.fiDetalle),/Tablero: «Torre Norte»/);
+  const monday=()=>v.hecho.filter(h=>h[0]==='archivos'&&h[1].hace==='monday').map(h=>h[1]);
+  assert.deepEqual(monday(),[{id:'a1',hace:'monday',tablero:'1',tarea:'71'}]);
+  elBoton(v.ids.fiDetalle,'Subirlo').onclick();
+  for(let i=0;i<4;i++)await v.espera();
+  assert.equal(monday()[1].hazlo,true);
+  assert.match(todoTexto(v.ids.fiDetalle),/Subido\./);
+});
+
+test('Elegir un proyecto antes de abrir su pestaña manda sobre el último que tocó LIV',async()=>{
+  const v=abre(()=>null,()=>null,{});
+  v.E.pon('archivos');await v.espera();await v.espera();
+  v.ids.fiVincula.onclick();
+  assert.equal(v.ids.fiSinCaja.hidden,false);
+  botones(v.ids.fiSin)[0].onclick();await v.espera();
+  assert.deepEqual(v.pedido.filter(p=>p.cual==='proyectos').at(-1),{cual:'proyectos',n:2,visto:'clic'});
 });

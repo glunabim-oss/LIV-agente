@@ -72,22 +72,15 @@ const VIVO=()=>({
 });
 
 test('Las cifras se dicen como las lee una persona',()=>{
-  const {tasa,hace,cita,inicial,tipo,parte,gigas,miles}=abre().T._;
+  const {tasa,cita,inicial,parte,gigas,miles}=abre().T._;
   assert.deepEqual([tasa(0),tasa(40960),tasa(2516582),tasa(-5)],['0 KB/s','40 KB/s','2,4 MB/s','0 KB/s']);
   assert.deepEqual([gigas(14.2),gigas(12),gigas(312.4),gigas(0.84)],['14,2','12','312','0,8']);
   assert.deepEqual([miles(17231),miles(100000),miles(950),miles(undefined)],['17.231','100.000','950','0']);
-  assert.deepEqual([tipo('Planta2_clima.rvt'),tipo('Cálculo.xlsx'),tipo('notas'),tipo('.gitignore'),tipo('a.b.docx')],
-                   ['RVT','XLS','···','···','DOC']);
   assert.deepEqual([inicial('Revit 2026','programa'),inicial('Proyectos','ruta'),inicial('youtube.com','pagina'),inicial('','programa')],
                    ['R','▤','◎','·']);
   assert.deepEqual([...parte('abrir · Revit')],['abrir','Revit']);
   assert.deepEqual([...parte('mirar la pantalla')],['mirar la pantalla','']);
   const s=d=>d.getTime()/1000, hoy=new Date(2026,11,24,10,0);
-  assert.equal(hace(s(new Date(2026,11,24,9,59,30)),s(hoy)),'ahora');
-  assert.equal(hace(s(new Date(2026,11,24,9,48)),s(hoy)),'hace 12 min');
-  assert.equal(hace(s(new Date(2026,11,24,7,5)),s(hoy)),'07:05');
-  assert.equal(hace(s(new Date(2026,11,23,23,30)),s(hoy)),'ayer');
-  assert.equal(hace(s(new Date(2026,11,3,12,0)),s(hoy)),'03/12');
   assert.equal(cita(s(new Date(2026,11,24,11,13)),s(hoy)),'hoy 11:13');
   assert.equal(cita(s(new Date(2026,11,25,9,0)),s(hoy)),'mañana 09:00');
   assert.equal(cita(s(new Date(2027,0,4,17,30)),s(hoy)),'04/01 17:30');
@@ -124,7 +117,7 @@ test('La gráfica de cada fila crece con cada lectura y no pasa de cuarenta',()=
   assert.ok(!/NaN|Infinity/.test(linea()));
 });
 
-test('Pendientes, accesos y archivos: lo que hay, y un clic pide abrir justo eso',()=>{
+test('Pendientes y accesos: lo que hay, y un clic pide abrir justo eso',()=>{
   const v=abre();
   const vivo=VIVO();
   v.T.pinta(vivo);
@@ -137,11 +130,7 @@ test('Pendientes, accesos y archivos: lo que hay, y un clic pide abrir justo eso
   assert.match(v.textos('pendientes')[1],/^○Enviar planos/);
   assert.deepEqual(v.textos('accesos'),['RRevit 2026','▤Proyectos','◎youtube.com']);
   v.ids.accesos.children[1].onclick();
-  assert.deepEqual(v.textos('archivos'),['RVTPlanta2_clima.rvtahora','···notashace 10 min']);
-  v.ids.archivos.children[1].onclick();
-  v.ids.archivos.children[0].onkeydown({key:'Enter'});
-  v.ids.archivos.children[0].onkeydown({key:'a'});
-  assert.deepEqual(v.hecho,[['abre','acceso',1,'Proyectos'],['abre','archivo',1,'notas'],['abre','archivo',0,'Planta2_clima.rvt']]);
+  assert.deepEqual(v.hecho,[['abre','acceso',1,'Proyectos']]);
 });
 
 test('La agenda: lo próximo, con su día y su hora, y un clic la abre en el calendario del PC',()=>{
@@ -179,7 +168,6 @@ test('Sin nada que enseñar lo dice, en vez de dejar un hueco',()=>{
   assert.equal(v.ids.nPendientes.textContent,'');
   assert.equal(v.ids.pPendientes.hidden,true,'sin avisos, su panel no ocupa sitio');
   assert.match(v.textos('agenda')[0],/Nada apuntado\. Dime «apúntame una reunión el jueves a las 10» o «recuérdame en 20 minutos…»/);
-  assert.match(v.textos('archivos')[0],/Todavía no he abierto/);
   assert.equal(v.ids.pVentanas.hidden,true,'fuera de Windows no hay panel de ventanas');
   assert.match(v.textos('ahora')[0],/paso a paso/);
   assert.equal(v.ids.ahoraQue.textContent,'última orden');
@@ -209,13 +197,12 @@ test('Una lista que no ha cambiado no se vuelve a pintar',()=>{
   const v=abre();
   const datos=VIVO();
   v.T.pinta(datos);
-  const antes=[v.ids.accesos.children[0],v.ids.archivos.children[0],v.ids.pendientes.children[0],v.ids.ventanas.children[0]];
+  const antes=[v.ids.accesos.children[0],v.ids.pendientes.children[0],v.ids.ventanas.children[0]];
   v.T.pinta(JSON.parse(JSON.stringify(datos)));
-  assert.deepEqual([v.ids.accesos.children[0]===antes[0],v.ids.archivos.children[0]===antes[1],
-                    v.ids.pendientes.children[0]===antes[2],v.ids.ventanas.children[0]===antes[3]],[true,true,true,true]);
+  assert.deepEqual([v.ids.accesos.children[0]===antes[0],v.ids.pendientes.children[0]===antes[1],v.ids.ventanas.children[0]===antes[2]],[true,true,true]);
   v.T.pinta({...datos,accesos:[{nombre:'Excel',clase:'programa'}]});
   assert.notEqual(v.ids.accesos.children[0],antes[0]);
-  assert.equal(v.ids.archivos.children[0],antes[1]);
+  assert.equal(v.ids.pendientes.children[0],antes[1]);
 });
 
 test('Una orden se cuenta paso a paso, con lo que tardó cada uno',()=>{

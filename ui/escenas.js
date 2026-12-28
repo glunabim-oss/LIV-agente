@@ -59,6 +59,7 @@ function pon(nombre, callada){                   // `callada`: el correo se va a
   else if(nombre === 'reuniones'){ if(cambia) LivReuniones.trae(); }
   else if(nombre === 'conexiones'){ if(cambia) LivConexiones.trae(); }
   else if(nombre === 'monday'){ if(cambia) LivMonday.trae(); }
+  else if(nombre === 'archivos'){ if(cambia){ LivArchivos.trae(); manos.refresca(); } }
   // La conversacion se abre por lo ultimo que se dijo.
   else if(nombre === 'charla'){ if(cambia){ $('hablado').scrollTop = $('hablado').scrollHeight; manos.refresca(); LivTaller.trae(); } }
   else if(cambia && nombre !== 'ella') manos.refresca();
@@ -954,7 +955,7 @@ async function trae_proyectos(){
   let visto;
   obras.pidiendo++;
   // `visto` es la ultima vez que la ventana supo que proyecto habia tocado LIV: si ha tocado otro, llega ese.
-  try{ visto = await manos.escena({cual:'proyectos', n:obras.elegido || undefined, visto:obras.vez === null ? undefined : obras.vez}); }
+  try{ visto = await manos.escena({cual:'proyectos', n:obras.elegido || undefined, visto:obras.vez !== null ? obras.vez : obras.elegido ? 'clic' : undefined}); }
   catch(e){ return; }                            // sin respuesta se queda lo que habia
   finally{ obras.pidiendo--; }
   if(pedido === obras.pedido) toma_proyectos(visto);
@@ -1344,7 +1345,15 @@ function abre_hallado(x){
   else if(x.que === 'tarea'){ const t = lo_visto && (lo_visto.tareas.pendientes || []).find(t => t.n === x.n); if(t) manos.editaTarea(t); else pon('agenda'); }
   else if(x.que === 'cita'){ al_dia(x.dia); if(escena === 'agenda') trae_mes(); else pon('agenda'); }
   else if(x.que === 'reunion'){ pon('reuniones'); LivReuniones.elige(x.n); }
-  else if(x.que === 'archivo') manos.abre('archivo', x.n, x.t);
+  else if(x.que === 'archivo'){ pon('archivos'); LivArchivos.mira(x.n); }
+}
+// Ir a la ficha de un proyecto con su carpeta a elegir.
+async function vincula_obra(n){
+  Object.assign(obras, {nueva:false, forma:false, elegido:n, entera:true, hoja:'archivos'});
+  pon('proyectos');
+  await trae_proyectos();
+  obras.hoja = 'archivos';
+  if(la_obra() && la_obra().n === n) abre_carpetas();
 }
 function haz_apunte(que, dato){
   if(que === 'di') manos.di(dato);
@@ -1354,7 +1363,7 @@ function haz_apunte(que, dato){
   else if(que === 'obra') $('obraNueva').onclick();
   else if(que === 'redactar') $('correoEscribe').onclick();
   else if(que === 'contacto') $('personaNueva').onclick();
-  else if(que === 'archivo') manos.escribe('Busca el archivo ');
+  else if(que === 'archivo'){ if(dato) LivArchivos.mira(dato); else $('fiBusca').focus(); }
   else pon(que);
 }
 
@@ -1373,6 +1382,9 @@ function arranca(m){
   LivSemana.arranca({escena:manos.escena, cita:manos.cita, tarea:t => manos.editaTarea(t), obra:abre_entrega, mia:a => { pon('monday'); LivMonday.mira(a.t, a.id, true); },
     elige:dia => { const otro = dia.slice(0, 7) !== mes.anio + '-' + dos(mes.mes); al_dia(dia); if(otro) trae_mes(); else pinta_mes(); if(manos.diaElegido) manos.diaElegido(dia, true); }});
   LivMarco.arranca({busca:async texto => (await manos.escena({cual:'busca', texto})).hay, pregunta:manos.di, elige:abre_hallado, haz:haz_apunte});
+  LivArchivos.arranca({pide:cuerpo => manos.archivos(cuerpo), vista:manos.vistaArchivo, obra:n => abre_entrega({n}), vincula:vincula_obra, apunte:d => LivMarco.pinta({fichero:d}),
+    correo:() => { manos.miraAdjuntos(); pon('correo'); if(!LivCarta.abierta()) escribe_correo(); },
+    tareas:async texto => (await manos.escena({cual:'busca', texto, solo:'monday'})).hay});
   $('correoRefresca').onclick = () => { buzon.sale = ''; trae_correo({refresca:true, sitio:la_carpeta()}); };
   $('correoEscribe').onclick = () => { if(!LivCarta.abierta()) escribe_correo(); };
   for(const b of $('correoSitios').children)

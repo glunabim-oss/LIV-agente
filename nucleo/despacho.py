@@ -92,6 +92,11 @@ def pon(numero, rel) -> dict:
     real = archivos._dentro(base / str(rel or ""))
     if not real.is_relative_to(base) or not real.is_file():
         raise Fallo("Ese archivo ya no está en la carpeta del proyecto.", "ADJUNTO_NADA", 404)
+    return adjunta(real)
+
+
+def adjunta(real: Path) -> dict:
+    """Poner un archivo de este PC, ya comprobado, para el proximo correo."""
     if correo._clase(real.name) in correo.PELIGROSOS:
         raise Fallo(f"«{real.name}» puede ejecutar cosas: no se adjunta desde aquí.", "ADJUNTO_PELIGRO", 403)
     try:

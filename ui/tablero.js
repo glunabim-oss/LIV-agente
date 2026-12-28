@@ -36,14 +36,6 @@ function tasa(b){                       // bytes por segundo
 }
 const dia = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 const dias_entre = (a, b) => Math.round((dia(b) - dia(a))/86400000);
-function hace(cuando, ahora){           // de cuando es un archivo: los dos en segundos
-  const s = ahora - cuando;
-  if(s < 90) return 'ahora';
-  if(s < 3600) return 'hace ' + Math.round(s/60) + ' min';
-  const d = new Date(cuando*1000), dias = dias_entre(d, new Date(ahora*1000));
-  if(dias <= 0) return dos(d.getHours()) + ':' + dos(d.getMinutes());
-  return dias === 1 ? 'ayer' : dos(d.getDate()) + '/' + dos(d.getMonth() + 1);
-}
 function cita(cuando, ahora){           // para cuando es un aviso
   const d = new Date(cuando*1000), dias = dias_entre(new Date(ahora*1000), d);
   const hora = dos(d.getHours()) + ':' + dos(d.getMinutes());
@@ -52,10 +44,6 @@ function cita(cuando, ahora){           // para cuando es un aviso
 }
 const inicial = (nombre, clase) => clase === 'carpeta' || clase === 'ruta' ? '▤' : clase === 'pagina' ? '◎'
   : (String(nombre).trim()[0] || '·').toUpperCase();
-function tipo(nombre){                  // las letras de la extension, para la etiqueta
-  const i = nombre.lastIndexOf('.');
-  return i > 0 && nombre.length - i <= 6 ? nombre.slice(i + 1, i + 4).toUpperCase() : '···';
-}
 function parte(ve){                     // «abrir · Revit» -> lo que hace, y con que
   const i = String(ve).indexOf(' · ');
   return i < 0 ? [String(ve), ''] : [ve.slice(0, i), ve.slice(i + 3)];
@@ -193,20 +181,6 @@ function ventanas(v){
   caja.replaceChildren(activa, otras);
 }
 
-/* ---------- los ultimos archivos ---------- */
-function archivos(lista, ahora){
-  if(!cambia('archivos', [lista, Math.floor(ahora/30)])) return;
-  $('archivos').replaceChildren(...(lista.length ? lista.map((a, n) => {
-    const li = crea('li');
-    li.title = 'Abrir ' + a.nombre + (a.que ? ' · ' + a.que : '');
-    li.tabIndex = 0;
-    li.append(crea('span', 't', tipo(a.nombre)), crea('b', '', a.nombre), crea('em', '', hace(a.cuando, ahora)));
-    li.onclick = () => manos.abre('archivo', n, a.nombre);
-    li.onkeydown = e => { if(e.key === 'Enter') li.onclick(); };
-    return li;
-  }) : [vacio('Todavía no he abierto ni escrito ningún archivo.')]));
-}
-
 function pinta(d){
   if(!d || !manos) return;
   datos = d;
@@ -216,7 +190,6 @@ function pinta(d){
   agenda(d.agenda || [], ahora);
   pendientes(d.pendientes || [], ahora);
   accesos(d.accesos || []);
-  archivos(d.archivos || [], ahora);
   tiempo(d.tiempo || null);
   encargos(d.encargos || []);
   rutinas(d.rutinas || []);
@@ -584,5 +557,5 @@ function arranca(m){
 const visible = () => !document.hidden && $('sistema').offsetParent !== null;
 
 return Object.freeze({arranca, pinta, sentidos, orden, paso, fin, tiempos, mes, micro, visible,
-                      _:{tasa, hace, cita, inicial, tipo, parte, gigas, miles, que_dia, saludo, tarea}});
+                      _:{tasa, cita, inicial, parte, gigas, miles, que_dia, saludo, tarea}});
 })();

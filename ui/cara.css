@@ -1924,15 +1924,6 @@ button.mo-cifra:hover{background:var(--alza)}
 /* archivos */
 .arch{display:flex;flex-direction:column}
 .arch ul{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
-.arch li{cursor:pointer;padding:10px 0}
-.arch li.vacio{cursor:default}
-.arch li b{font-size:15px;font-weight:400;color:var(--suave);overflow:hidden;text-overflow:ellipsis;min-width:0}
-.arch li b::first-letter{text-transform:none}
-.arch li:not(.vacio):hover b,.arch li:focus-visible b{color:var(--texto)}
-.arch li .t{
-  font-size:10px;font-weight:700;letter-spacing:.04em;color:var(--enlace);flex:none;min-width:38px;text-align:center;
-  background:color-mix(in srgb,var(--acento) 12%,transparent);border-radius:6px;padding:3px 5px;
-}
 
 /* sonido y medidas */
 .teclas{display:flex;gap:6px;align-items:center}

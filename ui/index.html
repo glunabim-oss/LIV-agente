@@ -32,6 +32,7 @@
 <script defer src="/cartera.js"></script>
 <script defer src="/gente.js"></script>
 <script defer src="/antes.js"></script>
+<script defer src="/archivos.js"></script>
 <script defer src="/marco.js"></script>
 <script defer src="/escenas.js"></script>
 <script defer src="/puente.js"></script>
@@ -953,26 +954,63 @@
     <section class="tema" id="tArchivos" aria-label="Archivos">
       <div class="cabeza">
         <h2>Archivos</h2>
-        <div class="frases">
-          <button type="button" data-di="Abre mis descargas">Abre mis descargas</button>
-          <button type="button" data-di="Abre mis documentos">Abre mis documentos</button>
+        <div class="mo-vistas" id="fiVer" role="group" aria-label="Cuáles">
+          <button type="button" data-ver="recientes" aria-pressed="true">Recientes</button>
+          <button type="button" data-ver="proyecto" aria-pressed="false">Por proyecto</button>
+          <button type="button" data-ver="favoritos" aria-pressed="false">Favoritos</button>
         </div>
+        <button type="button" class="nueva-tarea" id="fiVincula" title="Decir cuál es la carpeta de un proyecto">Vincular carpeta</button>
       </div>
-      <div class="cuerpo c-archivos">
-        <section class="panel arch">
-          <h3>Últimos archivos <i>abrir con un clic</i></h3>
+      <div class="cuerpo c-archivos" id="fiLista">
+        <section class="panel arch" aria-label="Tus archivos">
+          <div class="busca">
+            <input type="search" id="fiBusca" maxlength="80" autocomplete="off" placeholder="Buscar por nombre, extensión o proyecto" aria-label="Buscar un archivo por nombre, extensión o proyecto">
+            <select id="fiProyecto" aria-label="De qué proyecto" hidden></select>
+            <select id="fiClase" aria-label="De qué tipo">
+              <option value="">Todos los tipos</option><option value="pdf">PDF</option><option value="planos">Planos y modelos</option>
+              <option value="word">Textos</option><option value="excel">Hojas de cálculo</option><option value="fotos">Imágenes</option>
+            </select>
+          </div>
+          <div class="fi-titulos" aria-hidden="true"><span>Nombre</span><span>Modificado</span></div>
           <ul id="archivos"></ul>
+          <p class="callado" id="fiDice" role="status" hidden></p>
+          <div class="fi-abajo"><button type="button" class="ca-liso" id="fiFondo" title="Mira en toda tu carpeta de usuario. Tarda unos segundos" hidden>Buscar en todo el PC</button>
+            <button type="button" class="ca-liso" id="fiRefresca" title="Mirar otra vez tus carpetas">Actualizar</button></div>
         </section>
         <div class="lateral">
           <section class="panel" id="pEncargos" hidden>
             <h3>Encargos <i id="nEncargos"></i></h3>
             <ul id="encargos"></ul>
           </section>
+          <section class="panel" id="fiSinCaja" hidden>
+            <h3>¿De qué proyecto? <i>sin carpeta</i></h3>
+            <ul id="fiSin"></ul>
+          </section>
           <section class="panel">
-            <h3>Accesos rápidos <i>los que más abres</i></h3>
-            <div class="teselas" id="accesos"></div>
+            <h3>Accesos rápidos</h3>
+            <ul id="fiCarpetas"></ul>
+          </section>
+          <section class="panel">
+            <h3>Carpetas de proyecto</h3>
+            <ul id="fiObras"></ul>
           </section>
         </div>
+      </div>
+      <div class="cuerpo c-fichero" id="fiUno" hidden>
+        <section class="panel fi-dentro" aria-label="El archivo elegido">
+          <div class="fi-cabeza">
+            <button type="button" class="cu-atras" id="fiVuelve">Archivos</button>
+            <h3 id="fiNombre"></h3>
+            <button type="button" class="ge-estrella" id="fiEstrella" aria-label="Favorito" aria-pressed="false"></button>
+            <button type="button" class="nueva-tarea" id="fiAbre" title="Abrirlo con su programa">Abrir archivo</button>
+          </div>
+          <div class="fi-lienzo" id="fiLienzo"><img id="fiFoto" alt="" hidden><pre id="fiLetras" hidden></pre><p class="callado" id="fiNada"></p></div>
+          <div class="fi-pie" id="fiPie" hidden>
+            <span class="fi-paso" id="fiHojas"><button type="button" id="fiAtras" aria-label="Página anterior">‹</button><i id="fiHoja"></i><button type="button" id="fiAlante" aria-label="Página siguiente">›</button></span>
+            <span class="fi-paso"><button type="button" id="fiMenos" aria-label="Más pequeño">−</button><i id="fiZoom">100 %</i><button type="button" id="fiMas" aria-label="Más grande">+</button></span>
+          </div>
+        </section>
+        <aside class="panel fi-detalle" id="fiDetalle" aria-label="Detalles del archivo"></aside>
       </div>
     </section>
 
@@ -989,6 +1027,10 @@
           <h3>Tu PC <i>en vivo</i></h3>
           <div id="sistema"></div>
           <p class="equipo" id="equipo" hidden></p>
+        </section>
+        <section class="panel">
+          <h3>Accesos rápidos <i>los que más abres</i></h3>
+          <div class="teselas" id="accesos"></div>
         </section>
         <section class="panel" id="pVentanas" hidden>
           <h3>En tu PC ahora <i id="nVentanas"></i></h3>

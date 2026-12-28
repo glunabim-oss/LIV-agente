@@ -370,6 +370,68 @@ summary.icono::-webkit-details-marker{display:none}
 @media (min-width:1280px){#juntaEntera .junta-acta{display:grid;overflow-y:auto}#juntaEntera .junta-acta .obra-parte+.obra-parte{margin-top:0}}
 @media (min-width:1280px) and (max-height:899px){#juntaEntera .junta-acta .obra-parte{overflow:visible}}
 
+/* ----- los archivos ----- */
+.c-archivos[hidden],.c-fichero[hidden]{display:none}
+.c-archivos{grid-template-columns:minmax(0,1.75fr) minmax(280px,.85fr)}
+.arch .busca{flex:none;margin:0 0 10px}
+.fi-titulos{flex:none;display:flex;justify-content:space-between;padding:0 10px 6px;font-size:13px;color:var(--apagado)}
+.panel li.fi-fila{display:flex;align-items:center;gap:14px;padding:9px 10px;border-top:0;border-bottom:1px solid var(--borde);border-radius:0;cursor:pointer}
+.panel li.fi-fila:hover,.panel li.fi-fila:focus-visible{background:var(--hueco)}
+.panel li.fi-fila .de{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.panel li.fi-fila .de>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.panel li.fi-fila b{font-size:14.5px;font-weight:600;color:var(--texto)}
+.panel li.fi-fila .que{font-size:13px;color:var(--apagado)}
+.panel li.fi-fila em{flex:none;margin:0;font-style:normal;font-size:13.5px;font-variant-numeric:tabular-nums;color:var(--suave)}
+.panel li .fi-tipo{flex:none;width:44px;font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--enlace)}
+.panel li .fi-tipo.fi-pdf{color:#b3372f}
+.panel li .fi-tipo.fi-xls{color:#0f7a55}
+.panel li .fi-si{flex:none;color:#d98a00}
+.fi-abajo{flex:none;display:flex;justify-content:flex-end;gap:18px;padding-top:10px}
+.fi-abajo .ca-liso{padding:0}
+.fi-abajo #fiFondo{margin-right:auto}
+.panel li.fi-va{padding:0;border-top:0;border-bottom:1px solid var(--borde);border-radius:0}
+.panel li.fi-va:last-child{border-bottom:0}
+.fi-va button{display:flex;flex-direction:column;gap:1px;position:relative;width:100%;padding:10px 26px 10px 4px;border:0;background:none;font:inherit;text-align:left;cursor:pointer}
+.fi-va button::after{content:"";position:absolute;right:8px;top:50%;width:7px;height:7px;border:solid var(--apagado);border-width:1.6px 1.6px 0 0;transform:translateY(-50%) rotate(45deg)}
+.fi-va button:hover{background:var(--hueco)}
+.fi-va b,.fi-va span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fi-va b{font-size:14.5px;font-weight:600;color:var(--texto)}
+.fi-va span{font-size:13px;color:var(--apagado)}
+.c-fichero{grid-template-columns:minmax(0,1.9fr) minmax(280px,.8fr);grid-template-rows:minmax(0,1fr)}
+.fi-dentro{display:flex;flex-direction:column;gap:12px;min-height:0}
+.fi-cabeza{flex:none;display:flex;align-items:center;gap:12px}
+.fi-cabeza h3{flex:1;min-width:0;margin:0;font-size:18px;letter-spacing:0;text-transform:none;color:var(--texto);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fi-lienzo{flex:1;min-height:160px;overflow:auto;border:1px solid var(--borde);border-radius:12px;background:var(--hueco);text-align:center;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
+.fi-lienzo img{display:block;height:auto;margin:0 auto;background:#fff}
+.fi-lienzo img[hidden],.fi-lienzo pre[hidden],.fi-lienzo p[hidden]{display:none}
+.fi-lienzo pre{min-height:100%;margin:0;padding:18px 22px;background:var(--tarjeta);font:inherit;font-size:14px;line-height:1.6;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--texto);user-select:text}
+.fi-lienzo p{padding:60px 24px}
+.fi-pie{flex:none;display:flex;justify-content:center;gap:34px}
+.fi-pie[hidden],.fi-paso[hidden]{display:none}
+.fi-paso{display:flex;align-items:center;gap:6px}
+.fi-paso i{min-width:62px;font-style:normal;font-size:14px;font-variant-numeric:tabular-nums;text-align:center;color:var(--suave)}
+.fi-paso button{width:34px;height:34px;border:0;border-radius:10px;background:none;font:inherit;font-size:19px;line-height:1;color:var(--enlace);cursor:pointer}
+.fi-paso button:hover:not(:disabled){background:var(--alza)}
+.fi-paso button:disabled{color:var(--tenue);cursor:default}
+.fi-detalle{display:flex;flex-direction:column;gap:14px;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
+.fi-detalle>*{flex:none}
+.fi-detalle .ju-titulo{margin:0}
+.fi-dato h5{margin:0 0 3px;font-size:13px;font-weight:600;color:var(--rotulo)}
+.fi-dato p{font-size:14.5px;color:var(--texto);overflow-wrap:anywhere}
+.fi-dato .ca-liso{display:block;max-width:100%;padding:2px 0;font-size:14.5px;text-align:left;overflow-wrap:anywhere}
+.fi-ojo{display:inline-block;margin-top:5px;padding:2px 10px;border:1px solid #e0b36a;border-radius:999px;background:#fdf3df;font-size:12.5px;font-weight:600;color:var(--aviso-hondo)}
+.fi-elige{display:flex;gap:8px;margin-top:4px}
+.fi-elige select{flex:1;min-width:0;height:38px;padding:0 10px;border:1px solid var(--borde-vivo);border-radius:10px;background:var(--tarjeta);font:inherit;font-size:14px;color:var(--texto)}
+.fi-elige button,.fi-hacer button{min-height:38px;padding:0 14px;border:1px solid var(--borde-vivo);border-radius:10px;background:var(--tarjeta);font:inherit;font-size:14px;font-weight:600;color:var(--enlace);cursor:pointer}
+.fi-elige button.lleno{border-color:transparent;background:var(--acento);color:var(--sobre-acento)}
+.fi-elige button:hover:not(:disabled,.lleno),.fi-hacer button:hover{background:var(--alza)}
+.fi-elige button:disabled{opacity:.55;cursor:default}
+.fi-hacer{display:flex;flex-direction:column;gap:8px;padding-top:14px;border-top:1px solid var(--borde)}
+.fi-hacer button{text-align:left}
+.fi-monday input{width:100%;padding:9px 12px;border:1px solid var(--borde-vivo);border-radius:10px;background:var(--tarjeta);font:inherit;font-size:14px;color:var(--texto)}
+.fi-plan{padding:10px 14px;border-radius:12px;background:var(--hueco);font-size:13.5px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--texto)}
+.fi-dice{font-size:13.5px;line-height:1.5;color:var(--suave);overflow-wrap:anywhere}
+
 /* ----- ventanas mas estrechas ----- */
 @media (max-width:1599px){.temas button{padding:0 11px;gap:7px}}
 @media (max-width:1279px){.temas .dib{display:none}.buscador kbd{display:none}}
@@ -386,6 +448,10 @@ summary.icono::-webkit-details-marker{display:none}
   .ju-listas,.junta-nueva{overflow:visible}
   .c-correo[data-hoja="si"]{grid-template-columns:minmax(0,1fr)}
   .an-hoja{overflow:visible}
+  .c-fichero{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-auto-rows:max-content;align-content:start;overflow-y:auto}
+  .fi-lienzo{max-height:460px}
+  .fi-detalle{overflow:visible}
+  .fi-cabeza{flex-wrap:wrap}
   #juntaEntera .junta-acta{grid-template-columns:minmax(0,1fr)}
   .c-gente,.c-gente[data-entera="si"]{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-auto-rows:max-content;align-content:start;overflow-y:auto}
   .c-gente .ge-vista,.c-gente .ca-hoja{overflow:visible}

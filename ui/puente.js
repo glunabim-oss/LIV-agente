@@ -2078,6 +2078,10 @@ const MANOS={
   guia:async a=>(await pide('monday_guia',a,'application/octet-stream',{'X-Nombre':encodeURIComponent(a.name)})).json(),
   // Las reuniones: grabar, traer un audio, y lo que se hace con su acta. El audio va de la ventana a este PC.
   reunion:cuerpo=>dame('reunion',cuerpo),
+  // Los archivos: la lista, uno por dentro y a dónde se lleva. Se dice cuál por la clave que ha dado este PC.
+  archivos:cuerpo=>dame('archivos',cuerpo),
+  vistaArchivo:async(id,pagina)=>{const r=await pide('archivo_vista',{id,pagina});return {paginas:Number(r.headers.get('X-Paginas'))||1,url:URL.createObjectURL(await r.blob())}},
+  miraAdjuntos:()=>miraLleva(),
   oyeReunion:async n=>URL.createObjectURL(await(await pide('reunion_oye',{n})).blob()),
   graba:o=>grabaReunion(o),
   grabaTermina:()=>LivGraba.termina(),

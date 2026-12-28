@@ -199,8 +199,8 @@ derecha «Ahora»: la orden, paso a paso.
 
 EL BUSCADOR, arriba en el centro (o Ctrl + K). Escribe unas letras y salen
 tus proyectos, contactos, tareas, citas, reuniones, tableros y tareas de
-Monday y archivos recientes que se llamen así: un clic los abre. Busca en
-este PC, sin gastar. Con Intro se lo preguntas a LIV.
+Monday y archivos de tus carpetas que se llamen así: un clic los enseña.
+Busca en este PC, sin gastar. Con Intro se lo preguntas a LIV.
 
 SEGÚN LO QUE LE PIDAS, LA VENTANA CAMBIA. Si le preguntas por tu agenda se
 abre el panel de la agenda; si por el correo, el del correo; y así. Ella se
@@ -237,10 +237,11 @@ sola:
 - Conexiones: tus programas de trabajo, por tipo y con su logo. En la ficha de
   cada uno: cómo se conecta, todo lo que LIV puede hacer en él (lo que solo
   mira, lo que cambia con tu clic y lo que no usa nunca) y lo que ha hecho.
-- Archivos: los últimos que ha abierto, leído o escrito (un clic los abre),
-  los encargos que hace aparte, con un botón para pararlos, y lo que más
-  le pides abrir.
-- Tu PC: procesador, memoria, gráfica (si es NVIDIA), disco y red; los
+- Archivos: lo último de tus carpetas y de las de tus proyectos, para
+  buscarlo, verlo por dentro y llevarlo a donde haga falta. Y los encargos
+  que hace aparte, con un botón para pararlos. Mira TUS ARCHIVOS.
+- Tu PC: procesador, memoria, gráfica (si es NVIDIA), disco y red; lo que
+  más le pides abrir; los
   títulos de las ventanas abiertas (se leen y se enseñan aquí: no van a
   Claude, ni a internet, ni se guardan; con «ocultar» deja de mirarlas);
   las teclas de música y volumen; con qué micrófono te oye y por dónde
@@ -455,6 +456,29 @@ No lee los formatos antiguos de Office (.doc, .xls, .ppt): guárdalos como
 .docx, .xlsx o .pptx. Tampoco PDF con contraseña, ni planos de AutoCAD o
 Revit. El lector de PDF se instala solo al abrir LIV con internet; ocupa
 menos de 1 MB.
+
+TUS ARCHIVOS
+------------
+En la pestaña «Archivos», sin hablar con LIV y sin gastar:
+- RECIENTES: lo último que se ha tocado en Descargas, Escritorio, Documentos y
+  las carpetas de tus proyectos. «Por proyecto» deja solo lo de una obra, y
+  «Favoritos», lo que marques con la estrella.
+- BUSCAR: por nombre, extensión o proyecto («hospital pdf»), y por tipo. Si no
+  sale, «Buscar en todo el PC» mira en toda tu carpeta de usuario.
+- UN CLIC ENSEÑA EL ARCHIVO POR DENTRO: las imágenes, cada página de un PDF, y
+  el texto de un Word, un Excel o una nota. De los demás (DWG, RVT, SKP...) la
+  miniatura que tenga Windows, si la tiene: depende de que el programa esté
+  instalado. Lo que está solo en la nube no se baja para verlo.
+- LA REVISIÓN se lee en el NOMBRE (R04, Rev02). Si en las carpetas hay otra más
+  nueva, te lo dice. Que sea la vigente no lo puede saber por el nombre.
+- «Copiar» deja una copia en la carpeta de un proyecto: el original no se mueve
+  y no se pisa ningún otro.
+- «Adjuntar a un correo» lo pone en uno nuevo. No se envía hasta que tú pulses.
+- «Subir a una tarea de Monday»: escribes la tarea, te enseña dónde va a
+  quedar y, con «Subirlo», lo sube.
+- «Vincular carpeta»: decir cuál es la carpeta de un proyecto que no la tiene.
+LIV no mueve ni borra archivos, y solo mira dentro de tu carpeta de usuario.
+Los que pueden ejecutar cosas no los abre.
 
 FICHAS Y CATÁLOGOS DE INTERNET
 ------------------------------

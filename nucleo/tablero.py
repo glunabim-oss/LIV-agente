@@ -336,9 +336,10 @@ DISCO = threading.Lock()
 def _guardado() -> dict:
     got = lugar.lee(lugar.TABLERO, {})
     got = got if isinstance(got, dict) else {}
-    accesos, archivos = got.get("accesos"), got.get("archivos")
+    accesos, archivos, favoritos = got.get("accesos"), got.get("archivos"), got.get("favoritos")
     return {"accesos": {k: v for k, v in accesos.items() if isinstance(v, dict)} if isinstance(accesos, dict) else {},
-            "archivos": [a for a in archivos if isinstance(a, dict) and a.get("ruta")] if isinstance(archivos, list) else []}
+            "archivos": [a for a in archivos if isinstance(a, dict) and a.get("ruta")] if isinstance(archivos, list) else [],
+            "favoritos": [str(r) for r in favoritos if r] if isinstance(favoritos, list) else []}
 
 
 def _hoja(ruta: str) -> str:
