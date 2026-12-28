@@ -26,6 +26,7 @@ from . import herramientas as caja
 from . import diario as _diario
 from . import correo, cuaderno, documentos, habilidades, lugar, manejo, memoria, nube, paginas, personalidad, permiso, programas, taller, vista, vozpro
 from .errores import Fallo
+from .propuesta import huella
 from .habla import MARCAS, consulta, sin_marcas
 
 PASOS = 16                 # vueltas de herramientas por turno, como mucho
@@ -278,6 +279,7 @@ class Agente:
         self.rastro = deque(maxlen=6)      # lo ultimo hablado, para enlazar conversaciones
         self.notas: list[str] = []         # lo que LIV le cuenta al modelo en el proximo turno
         self.pendientes: dict[int, tuple] = {}     # numero -> (herramienta, sus datos, lo que se enseno)
+        self.tarjetas: dict[int, dict] = {}        # y su tarjeta, tal como se enseno: al recargar la ventana vuelve igual
         self._numero = 0
         self.gastado = 0.0                 # en esta sesion
         self.nueva()
@@ -608,6 +610,7 @@ class Agente:
             quita = [n for n in self.pendientes if n > primero]
             for n in quita:
                 del self.pendientes[n]
+                self.tarjetas.pop(n, None)
             self.notas.append("[La persona te ha PARADO. No sigas con lo que estabas haciendo, salvo que lo pida."
                               + (" Llegaste a hacer: " + "; ".join(hechos) + "." if hechos else "")
                               + (" Lo que esperaba su permiso ya no está." if quita else "") + "]")
@@ -704,9 +707,11 @@ class Agente:
                 # Lo que no se podria hacer ni con permiso no se le pide a nadie que lo apruebe.
                 emite(caja.con_tema({"t": "accion", "ve": ve, "ok": False, "dice": getattr(exc, "claro", "") or str(exc)}, mano))
                 return str(exc), True
-            self.pendientes[self._numero] = (mano, args, propuesta)
             claro = {} if recelo else permiso.claro(mano.nombre, args, propuesta)
-            emite({**caja.con_tema({"t": "permiso", "n": self._numero, "ve": ve, "detalle": detalle[:DETALLE], **({"claro": claro} if claro else {})}, mano), "breve": True})
+            tarjeta = {**caja.con_tema({"t": "permiso", "n": self._numero, "ve": ve, "detalle": detalle[:DETALLE], "huella": huella(mano.nombre, args, propuesta),
+                                        **({"claro": claro} if claro else {})}, mano), "breve": True}
+            self.pendientes[self._numero], self.tarjetas[self._numero] = (mano, args, propuesta), tarjeta
+            emite(tarjeta)
             return ("NO ESTÁ HECHO. La orden se ha enseñado en la pantalla y espera a que la "
                     "persona la apruebe. Dile solo que lo tiene para aprobar, en menos de ocho palabras y sin "
                     "explicarlo, y termina."), False
@@ -729,12 +734,26 @@ class Agente:
         emite(caja.con_tema({"t": "accion", "ve": ve, "ok": True, "sale": mano.sale}, mano, args))
         return salida if isinstance(salida, list) else str(salida), False
 
+    def comprueba(self, numero, vista: str) -> None:
+        """Que lo que la persona tenia delante al pulsar es lo que se va a hacer."""
+        tarjeta = self.tarjetas.get(numero) if isinstance(numero, int) else None
+        if tarjeta is not None and tarjeta["huella"] != vista:
+            raise Fallo("Lo que has visto no es lo que hay ahora. No he hecho nada: míralo otra vez.", "PERMISO_OTRO", 409)
+
+    def otra_vez(self, nombre: str, args: dict, emite) -> bool:
+        """Volver a ensenar la tarjeta de algo que se aprobo y no llego a salir. Se prepara de nuevo: el dibujo puede ser otro."""
+        with self.cerrojo:
+            antes, hechos = self._numero, []
+            self._una(self.manos.get(nombre), args, emite, hechos, nombre)
+            return self._numero in self.pendientes and self._numero > antes
+
     def decide(self, numero, si: bool, emite) -> dict:
         """Tu respuesta a algo que esperaba permiso. Si es que si, se hace y LIV lo cuenta."""
         try:
             mano, args, propuesta = self.pendientes.pop(int(numero))
         except (KeyError, TypeError, ValueError):
             raise Fallo("Eso ya no esta esperando permiso.", "PERMISO_NADA", 404) from None
+        self.tarjetas.pop(int(numero), None)
         ve = mano.ve(args)
         if not si:
             self.notas.append(f"[La persona dijo que NO a: {ve}. No se ha hecho.]")

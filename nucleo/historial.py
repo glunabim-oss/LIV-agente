@@ -176,6 +176,36 @@ def propone(args: dict) -> Propuesta:
                         cambio=nombre(fila))
 
 
+def por_aclarar() -> list[dict]:
+    """Lo que quedo a medias y espera a la persona, para que la ventana lo ensene: la tarjeta, o que no llego a salir."""
+    out = []
+    for f in almacen.lista(60, solo_abiertas=True):
+        if f.op.estado not in ("incierta", "esperando"):
+            continue
+        out.append({"id": f.op.id, "estado": f.op.estado, "que": f.tarjeta.get("que") or "Un cambio", "dibujo": f.tarjeta.get("dibujo") or "sin nombre",
+                    "cuando": _cuando(f.op.creada), "puntos": list(f.tarjeta.get("puntos") or []), "copia": f.tarjeta.get("copia") or "",
+                    "donde": copia_plano.DONDE, "dice": como_quedo(f.op)})
+    return out
+
+
+def busca(cual: str) -> almacen.Fila:
+    fila = next((f for f in almacen.lista(400, solo_abiertas=True) if f.op.id == cual), None)
+    if fila is None or fila.op.estado not in ("incierta", "esperando"):
+        raise Fallo("Ese cambio ya estaba aclarado.", "PLANO_NADA_QUE_ACLARAR", 404)
+    return fila
+
+
+def cierra(fila: almacen.Fila, que: str) -> str:
+    """El clic de la persona: como quedo, o «ya no hace falta» para lo que no llego a salir."""
+    if fila.op.estado == "esperando":
+        queda, dice = op.cancela(fila.op), "No se hizo y ya no hace falta."
+    else:
+        queda = op.resuelve(fila.op, que)
+        dice = op.DECLARA[que]
+    almacen.cambia(fila.guardada, *(() if fila.op == fila.guardada else (fila.op,)), queda)
+    return dice
+
+
 def claro(propuesta: Propuesta | None) -> dict:
     d = propuesta.datos if propuesta else {}
     return {"que": "Apuntar cómo quedó un cambio que no estaba claro", "donde": "AutoCAD · " + d["dibujo_dicho"], "puntos": [d["cambio"][:1].upper() + d["cambio"][1:], d["dice"]],
@@ -185,10 +215,7 @@ def claro(propuesta: Propuesta | None) -> dict:
 def _resuelve(args: dict, propuesta: Propuesta | None) -> str:
     if propuesta is None:
         raise Fallo("Eso lo confirma la persona con su clic.", "AUTOCAD_PERMISO", 403)
-    fila = next((f for f in almacen.lista(400, solo_abiertas=True) if f.op.id == propuesta.datos["id"]), None)
-    if fila is None:
-        raise Fallo("Ese cambio ya estaba aclarado.", "PLANO_NADA_QUE_ACLARAR", 404)
-    almacen.cambia(fila.guardada, *(() if fila.op == fila.guardada else (fila.op,)), op.resuelve(fila.op, args["resuelve"]))
+    cierra(busca(propuesta.datos["id"]), args["resuelve"])
     return "Apuntado: " + propuesta.datos["dice"] + " Ya se puede volver a cambiar ese dibujo. Si hay que repetir algo, mira antes el plano y pide permiso otra vez."
 
 

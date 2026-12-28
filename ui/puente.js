@@ -26,42 +26,21 @@ let parrafo=null, crudo='', callada=false;
 let pista=Promise.resolve(), sonando=null, salida=null, avisoReloj=null;
 
 // ───── Hablar con el servidor ─────────────────────
-// `audio` dice que el cuerpo son bytes tal cual: `true` es lo dicho al micrófono; un texto, la clase de lo que va
-// (un archivo para adjuntar, la imagen de la firma). `mas`, cabeceras de más.
-async function pide(ruta,cuerpo={},audio=false,mas={}){
-  let r;
-  try{
-    r=await fetch('/api/'+ruta,{method:'POST',
-      headers:{'X-Liv':llave,'Content-Type':audio===true?'audio/wav':audio||'application/json',...mas},
-      body:audio?cuerpo:JSON.stringify(cuerpo)});
-  }catch(e){throw Error('LIV no contesta. Si la cerraste, vuelve a abrir INICIAR_LIV.cmd.')}
-  if(!r.ok){
-    let d={};
-    try{d=await r.json()}catch(e){}
-    const mal=Error((d.error||'No se ha podido.')+(d.codigo?' ['+d.codigo+']':''));
-    mal.codigo=d.codigo||'';
-    throw mal;
-  }
-  return r;
-}
-const dame=async(ruta,cuerpo)=>(await pide(ruta,cuerpo)).json();
+const {pide,dame,lee}=LivRed.crea(llave);
 
-// Un turno llega a líneas: cada una es algo que acaba de pasar.
+// Un turno: lo que va pasando, hasta su `fin`. Si se corta antes, se pide el resto a LIV, que sigue trabajando.
+const sesion=LivSesion.crea({dame:(ruta,cuerpo)=>dame(ruta,cuerpo),pasa:ev=>pasa(ev)});
+const CORTADO='Se ha cortado la conexión con LIV. Miro por dónde iba…';
 async function fluye(ruta,cuerpo,audio){
-  const r=await pide(ruta,cuerpo,audio);
-  const lector=r.body.getReader(), letras=new TextDecoder();
-  let resto='';
-  for(;;){
-    const {done,value}=await lector.read();
-    if(done)break;
-    resto+=letras.decode(value,{stream:true});
-    let corte;
-    while((corte=resto.indexOf('\n'))>=0){
-      const linea=resto.slice(0,corte).trim();
-      resto=resto.slice(corte+1);
-      if(linea)pasa(JSON.parse(linea));
-    }
-  }
+  sesion.empieza();
+  try{await lee(ruta,cuerpo,audio,{'X-Hilo':hiloDelTurno||hiloDeAqui()},sesion.recibe)}
+  catch(e){if(e.dicho||cerrada)throw e}
+  if(!sesion.acabado())await reconecta();
+}
+async function reconecta(){
+  aviso(CORTADO,true);
+  await sesion.sigue();
+  if($('aviso').textContent===CORTADO)aviso();
 }
 
 // ───── Lo que se ve ─────────────────────
@@ -157,7 +136,7 @@ function miraHilos(){
 }
 // Lo que empezó hablando con ella y ha resultado ser trabajo se va entero a «Trabajar», desde tu petición.
 function esTrabajo(){
-  if(!ocupada||hiloDelTurno==='trabajo')return;
+  if(!(ocupada||repaso)||hiloDelTurno==='trabajo')return;
   hiloDelTurno='trabajo';
   const todos=[...$('hablado').children];
   for(let i=todos.length-1;i>=0;i--){
@@ -167,16 +146,16 @@ function esTrabajo(){
   miraHilos();
 }
 function di(texto,clase='dice'){
-  if(clase==='pides')hiloDelTurno=hiloDeAqui();
+  if(clase==='pides'&&!repaso)hiloDelTurno=hiloDeAqui();
   const p=document.createElement(clase==='dice'?'div':'p');
   p.className=clase;
   if(clase==='dice')LivFormato.pinta(p,texto);else p.textContent=texto;
   const hilo=$('hablado');
-  hilo.append(deHilo(p,ocupada&&hiloDelTurno||hiloDeAqui()));
+  hilo.append(deHilo(p,(ocupada||repaso)&&hiloDelTurno||hiloDeAqui()));
   miraHilos();
   while(hilo.childElementCount>80)hilo.firstElementChild.remove();
   hilo.scrollTop=hilo.scrollHeight;
-  if(clase==='pides')LivTablero.orden(texto);
+  if(clase==='pides'&&!repaso)LivTablero.orden(texto);
   if(clase==='dice')acompana(texto);
   return p;
 }
@@ -1449,6 +1428,7 @@ function calla(){
 }
 
 // ───── Lo que va pasando en un turno ─────────────────────
+let conFallo=false;                    // si en este turno ya se ha dicho qué ha fallado
 function pasa(ev){
   switch(ev.t){
     case 'oido': di(ev.d,'pides'); ensenaMandadas(porEnsenar); porEnsenar=[]; pon('pensando'); break;
@@ -1473,114 +1453,82 @@ function pasa(ev){
     }
     case 'accion': {
       manoViva=null;                                   // si estaba usando tu PC, esa tarea ya ha acabado
-      ev=muevete(ev);
+      if(!repaso)ev=muevete(ev);
       if(ev.ok&&!ev.gesto&&!ev.encuadre)hizo=true;
       const linea=di(ev.ve+(ev.ok?'':' · '+(ev.dice||'falló')),'hace');
       if(!ev.ok)linea.classList.add('falla');
       if(ev.sale)linea.classList.add('sale');
+      parrafo=null;
+      if(repaso){if(ev.trabaja)esTrabajo();break}       // ya pasó: se ve lo que hizo, sin volver a mover la ventana
       if(ev.bandeja)miraLleva();                       // un correo se ha llevado lo que adjuntaste
       LivTablero.paso(ev);
       LivEscenas.paso(ev);                             // si el paso es de un tema, se enseña su panel
-      parrafo=null;
       break;
     }
-    case 'permiso': LivTablero.paso({ve:ev.ve,espera:true}); LivEscenas.paso(ev); permiso(ev); parrafo=null; break;
+    case 'permiso': if(!repaso){LivTablero.paso({ve:ev.ve,espera:true});LivEscenas.paso(ev);LivPermisos.pon(ev)} parrafo=null; break;
+    case 'operacion': if(!repaso)LivPermisos.aclara(ev.operacion); parrafo=null; break;
     // Has dicho que pare: lo que esperaba tu permiso de eso ya no vale.
     case 'parado':
-      for(const n of ev.quita||[]){const c=cajas.get(n);if(c){c.remove();cajas.delete(n);LivTablero.paso({decide:false})}}
+      for(const n of ev.quita||[])if(LivPermisos.quita(n))LivTablero.paso({decide:false});
       di('he parado','hace');parrafo=null;break;
     // Lo dijiste cuando ya acababa: se atiende ahora.
-    case 'sin_oir': porDecir.push(...ev.d); break;
+    case 'sin_oir': if(!repaso)porDecir.push(...ev.d); break;
     case 'nota': di(ev.d,'hace').classList.add('falla'); parrafo=null; break;
-    case 'voz': if(LivGraba.activa())break; encola(async()=>(await pide('voz',{n:ev.n})).blob()); break;
-    case 'muda': if(ev.d)pista=pista.then(()=>callada?null:vozSistema(ev.d)); break;  // esa frase, con la voz de Windows
+    case 'voz': if(repaso||LivGraba.activa())break; encola(async()=>(await pide('voz',{n:ev.n})).blob()); break;
+    case 'muda': if(ev.d&&!repaso)pista=pista.then(()=>callada?null:vozSistema(ev.d)); break;  // esa frase, con la voz de Windows
     case 'fallo':
+      conFallo=true;
+      if(repaso){di(ev.d,'hace').classList.add('falla');break}
       aviso(ev.d+(ev.codigo?' ['+ev.codigo+']':''),true);
       // Claude no acepta la clave guardada: se pide otra aquí mismo.
       if(ev.codigo==='CLAVE_MALA')pideLlave('Claude no acepta la clave guardada.');
       break;
-    case 'fin': if(typeof ev.mes==='number')gasto(ev.mes); tiempos(ev); LivTablero.fin(ev); if(proActiva())consumoVoz(); break;
+    case 'fin':
+      if(typeof ev.mes==='number')gasto(ev.mes);
+      tiempos(ev);
+      if(repaso)break;
+      if(ev.como==='fallo'&&!conFallo)aviso('Esto se ha cortado por un fallo mío. Mira qué he llegado a hacer y pídemelo otra vez.',true);
+      LivTablero.fin(ev); if(proActiva())consumoVoz(); break;
+    // Algo que esta ventana no conoce no se calla: lo normal es que LIV se haya actualizado y la ventana no.
+    default: aviso('LIV me ha mandado algo que esta ventana no conoce. Pulsa F5 para ponerla al día: no se pierde nada.',true);
   }
 }
-const cajas=new Map();                // las que esperan tu permiso, por su número
-// Lo que se aprueba, en palabras: qué hace, dónde, a qué afecta y si tiene vuelta atrás. La orden exacta va
-// entera en los detalles; si es código libre, ya abiertos.
-function enClaro(c,detalle){
-  const todo=document.createElement('div'), pon=(clase,texto,tag='p')=>{
-    if(!texto)return null;
-    const p=document.createElement(tag);p.className=clase;p.textContent=texto;todo.append(p);return p;
-  };
-  todo.className='pm-todo';
-  pon('pm-que','¿'+c.que[0].toUpperCase()+c.que.slice(1)+'?','h4');
-  pon('pm-donde',c.donde);
-  if(c.para)pon('pm-para','Para qué: '+c.para);
-  if(c.puntos){
-    const lista=document.createElement('ul');lista.className='pm-puntos';
-    for(const x of c.puntos){const li=document.createElement('li');li.textContent=x;lista.append(li)}
-    todo.append(lista);
-  }
-  for(const x of c.ojo||[])pon('pm-ojo',x);
-  pon('pm-vuelta',c.vuelta);
-  if(detalle&&c.abre)todo.append(laOrden(detalle,true));
-  return todo;
+LivPermisos.conecta({
+  tira:(caja,como)=>tiraLleva(caja,como),subiendo:()=>subiendo,ocupada:()=>ocupada,cerrada:()=>cerrada,aviso:t=>aviso(t),miraHilos,sinCodigo:e=>sinCodigo(e),
+  decide:cuerpo=>turno('permiso',cuerpo),otraVez:cuerpo=>turno('otra_vez',cuerpo),aclara:cuerpo=>dame('aclara',cuerpo),
+  dice:t=>di(t,'hace'),
+  cuelga(caja){
+    // La barra se recoge, si no hay nada a medio escribir: el sitio es para leer lo que se aprueba.
+    if(!$('dicho').value)LivEscenas.escribir(false);
+    $('hablado').append(caja);
+    miraHilos();
+    $('hablado').scrollTop=$('hablado').scrollHeight;
+  },
+});
+// Lo que espera un clic, tal como lo tiene LIV. Sirve al abrir, y si un clic no ha llegado a valer.
+async function traeTarjetas(){
+  try{for(const ev of (await dame('sesion',{turno:''})).permisos||[])LivPermisos.pon(ev)}catch(e){}
 }
-function laOrden(detalle,abierta){
-  const mas=document.createElement('details'), rotulo=document.createElement('summary'), orden=document.createElement('pre');
-  mas.className='pm-mas';mas.open=abierta;
-  rotulo.textContent='Ver la orden exacta';orden.textContent=detalle;
-  mas.append(rotulo,orden);
-  return mas;
-}
-function permiso(ev,alDecidir){
-  const caja=document.createElement('div');
-  caja.className='permiso';
-  const claro=ev.claro;
-  let que;
-  if(claro)que=enClaro(claro,ev.detalle);
-  else{que=document.createElement('p');que.textContent='LIV pide permiso · '+ev.ve}
-  const si=document.createElement('button'), no=document.createElement('button');
-  si.type=no.type='button';
-  si.textContent=claro&&claro.si||'hazlo';no.textContent=claro?'No, déjalo como está':'déjalo';
-  const partes=[que];
-  if(ev.detalle&&!claro){
-    // La orden exacta, entera: lo que apruebas es lo que se ejecuta.
-    const orden=document.createElement('pre');
-    orden.textContent=ev.detalle;
-    partes.push(orden);
+// Al abrir o al recargar: lo último que se habló vuelve a verse, sin voz ni gestos; las tarjetas que esperaban un clic
+// vuelven igual, y si LIV seguía trabajando, se sigue viendo lo que hace.
+let repaso=false;
+async function retoma(){
+  let d;
+  try{d=await dame('sesion',{})}catch(e){return}
+  const t=d.turno;
+  if(t&&t.eventos){
+    sesion.retoma(t);
+    repaso=true;hiloDelTurno=t.hilo||'liv';
+    try{
+      if(t.dicho)di(t.dicho,'pides');
+      for(const ev of t.eventos)sesion.recibe(ev);
+    }finally{repaso=false}
   }
-  let sueltaTira=()=>{};
-  if(ev.bandeja){
-    // Un correo: lo que tú adjuntas se ve aquí, vivo, y sale con él. Mientras sube un archivo no se puede aprobar.
-    const tira=document.createElement('div');
-    tira.className='lleva';
-    partes.push(tira);
-    sueltaTira=tiraLleva(tira,{en:'permiso',alPintar:()=>{si.disabled=subiendo>0}});
-  }
-  const decide=async quiere=>{
-    if(!alDecidir&&ocupada){
-      // Aún está acabando su frase: el clic no se pierde, se cumple en cuanto termine.
-      si.disabled=no.disabled=true;
-      (quiere?si:no).textContent='voy…';
-      while(ocupada&&!cerrada)await new Promise(r=>setTimeout(r,120));
-      if(cerrada)return;
-    }
-    if(quiere&&ev.bandeja&&subiendo){aviso('Espera a que termine de subir lo que adjuntas.');return}
-    si.disabled=no.disabled=true;
-    sueltaTira();
-    caja.remove();cajas.delete(ev.n);
-    LivTablero.paso({decide:quiere});
-    if(alDecidir)await alDecidir(quiere);else await turno('permiso',{n:ev.n,si:quiere});
-  };
-  si.onclick=()=>decide(true);
-  no.onclick=()=>decide(false);
-  caja.append(...partes,si,no);
-  if(claro&&ev.detalle&&!claro.abre)caja.append(laOrden(ev.detalle,false));      // debajo de los botones: abrirla no los esconde
-  if(!alDecidir)cajas.set(ev.n,caja);
-  // La barra se recoge, si no hay nada a medio escribir: el sitio es para leer lo que se aprueba.
-  if(!$('dicho').value)LivEscenas.escribir(false);
-  $('hablado').append(caja);
+  for(const ev of d.permisos||[])LivPermisos.pon(ev);
+  for(const o of d.abiertas||[])LivPermisos.aclara(o);
+  if(t&&hiloDelTurno==='trabajo'&&(t.marcha||(d.permisos||[]).length))LivEscenas.pon('charla');
   miraHilos();
-  $('hablado').scrollTop=$('hablado').scrollHeight;
+  if(t&&t.marcha&&!sesion.acabado())turno('',null,false,true);
 }
 
 // Las imágenes que han salido con un mensaje, debajo de él. Hablando, se espera a saber qué se ha dicho.
@@ -1611,10 +1559,11 @@ function acabaEnPanel(){
   hizo=false;
 }
 // Un turno entero: mandar, leer lo que pasa, y esperar a que acabe de hablar.
-async function turno(ruta,cuerpo,audio=false){
+// Con `sigo`, el turno ya estaba en marcha cuando se abrió la ventana: no se manda nada, se sigue mirando.
+async function turno(ruta,cuerpo,audio=false,sigo=false){
   if(ocupada||cerrada)return;
   // Grabando una reunión se le puede escribir, pero contesta por escrito: su voz saldría en la grabación.
-  ocupada=true;callada=LivGraba.activa();parrafo=null;recuerdaDicho(' ');
+  ocupada=true;callada=LivGraba.activa();if(!sigo)parrafo=null;conFallo=false;recuerdaDicho(' ');
   $('parar').hidden=false;$('parar').disabled=false;
   document.body.classList.remove('lee');document.body.classList.remove('mucha');
   despierta();
@@ -1629,9 +1578,12 @@ async function turno(ruta,cuerpo,audio=false){
       mandadas=LivTaller.van();
       if(audio)porEnsenar=mandadas;else ensenaMandadas(mandadas);
     }
-    await fluye(ruta,cuerpo,audio);
+    if(sigo)await sesion.sigue();else await fluye(ruta,cuerpo,audio);
     await pista;
-  }catch(e){fallo(e)}
+  }catch(e){
+    fallo(e);
+    if(ruta==='permiso'&&(e.codigo==='PERMISO_OTRO'||e.codigo==='OCUPADA'))await traeTarjetas();      // el clic no ha valido: la tarjeta sigue
+  }
   finally{
     ocupada=false;porEnsenar=[];
     $('parar').hidden=true;
@@ -2248,6 +2200,7 @@ async function arranca(){
   tiraLleva($('rLleva'),{en:'hoja',alPintar:()=>LivAntes.mira()});
   if(correoPuesto())miraLleva();
   pon('reposo');
+  await retoma();                                  // después de «reposo»: si LIV seguía trabajando, es lo que se tiene que ver
   miraMicro();
   setInterval(late,PULSO);
   setInterval(ronda,PANELES);

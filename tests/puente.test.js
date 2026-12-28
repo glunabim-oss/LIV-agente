@@ -67,7 +67,7 @@ async function abre(rutas={},{llave='#llave',estado={},prepara=()=>{}}={}){
   const taller=[];
   const todas={estado:()=>({...ESTADO,...estado}),pulso:()=>({llamada:false,avisos:[]}),calla:()=>({}),
     voz_consumo:()=>CONSUMO,fluida_apunta:()=>({apuntado:true}),tablero:()=>PANELES,
-    correo_bandeja:()=>LLEVA(),...rutas};
+    correo_bandeja:()=>LLEVA(),sesion:()=>({v:1,turno:null,permisos:[],abiertas:[]}),...rutas};
   const caja={
     document:{getElementById:id=>ids[id]||busca(ids.hablado,id),createElement:tag=>new El(tag),body:new El('body'),
       addEventListener:(tipo,fn)=>{teclas.push([tipo,fn])}},
@@ -128,7 +128,7 @@ async function abre(rutas={},{llave='#llave',estado={},prepara=()=>{}}={}){
   caja.globalThis=caja;caja.window=caja;               // como en un navegador
   prepara(caja);
   vm.createContext(caja);
-  vm.runInContext(ui('formato.js')+'\n'+(caja.LivEscucha?'':ui('escucha.js')+'\n')+(caja.LivAtenta?'':ui('atenta.js')+'\n')+ui('puente.js')+'\n;globalThis.__=({ver:()=>({etapa,ocupada,viva,cerrada})})',caja);
+  vm.runInContext(ui('formato.js')+'\n'+(caja.LivEscucha?'':ui('escucha.js')+'\n')+(caja.LivAtenta?'':ui('atenta.js')+'\n')+ui('red.js')+'\n'+ui('sesion.js')+'\n'+ui('permisos.js')+'\n'+ui('puente.js')+'\n;globalThis.__=({ver:()=>({etapa,ocupada,viva,cerrada})})',caja);
   await new Promise(r=>setTimeout(r,20));
   const lineas=()=>ids.hablado.children.map(k=>[[k.className,...k.nombres].join(' ').trim(),k.textContent]);
   const escribe=async t=>{ids.dicho.value=t;await ids.barra.onsubmit({preventDefault(){}})};
@@ -3104,4 +3104,112 @@ test('El permiso se lee en palabras: la pregunta, a qué afecta y botones que di
   const mas=caja.children.at(-1);
   assert.deepEqual([mas.open,mas.children[1].textContent],[false,'{"handles":["1049A"]}'],'entera, pero sin estorbar');
   assert.deepEqual(caja.children.filter(k=>k.tag==='button').map(k=>k.textContent),['Sí, borrar','No, déjalo como está']);
+});
+
+// ───── Seguir donde se estaba ─────────────────────
+const TARJETA={t:'permiso',n:7,ve:'cerrar Chrome',detalle:'Stop-Process -Name chrome',huella:'h7',claro:{que:'cerrar Chrome',donde:'En este PC',puntos:['Cierra 1 programa'],si:'Sí, ciérralo'}};
+const numera=(turno,eventos)=>eventos.map((e,i)=>({...e,turno,sec:i+1}));
+const deClase=(v,clase)=>v.ids.hablado.children.filter(k=>k.className===clase);
+
+test('Recargar con un permiso pendiente: la tarjeta vuelve igual, con lo hablado, y el clic vale',async()=>{
+  const eventos=numera('tu_1',[{t:'accion',ve:'abrir el Bloc',ok:true,tema:'pc'},TARJETA,{t:'texto',d:'Lo tienes en pantalla.'},{t:'voz',n:1},FIN]);
+  // Antes de recargar.
+  const antes=await abre({turno:()=>eventos});
+  await antes.escribe('cierra chrome');
+  const era=deClase(antes,'permiso')[0].textContent;
+  // Y después.
+  const decididos=[];
+  const v=await abre({sesion:()=>({v:1,turno:{id:'tu_1',dicho:'cierra chrome',hilo:'liv',marcha:false,eventos},permisos:[TARJETA],abiertas:[]}),
+    permiso:c=>{decididos.push(c);return [FIN]}});
+  const cajas=deClase(v,'permiso');
+  assert.equal(cajas.length,1);
+  assert.equal(cajas[0].textContent,era,'la tarjeta no es la misma');
+  assert.deepEqual(v.lineas().map(l=>l[0]).filter(c=>!/permiso/.test(c)).slice(0,3),['pides','hace','dice']);
+  assert.equal(v.llamo('voz').length,0,'volvió a decir en voz alta lo de antes');
+  assert.deepEqual([v.escena('paso').length,v.panel('paso').length],[0,0],'movió los paneles por algo que ya pasó');
+  assert.equal(v.ver().ocupada,false);
+  await cajas[0].children.filter(k=>k.tag==='button')[0].onclick();
+  assert.deepEqual(decididos,[{n:7,si:true,huella:'h7'}]);
+});
+
+test('Al recargar a mitad de un trabajo, sigue viéndose hasta el final, en «Trabajar»',async()=>{
+  const eventos=numera('tu_1',[{t:'accion',ve:'mirar el plano',ok:true,trabaja:true},{t:'texto',d:'Voy por '},{t:'texto',d:'la mitad'},{t:'texto',d:' y ya.'},FIN]);
+  let vez=0;
+  let suelta;const acaba=new Promise(r=>{suelta=r});
+  const v=await abre({sesion:async c=>{vez++;if(vez>1)await acaba;return vez===1?{turno:{id:'tu_1',dicho:'limpia el plano',hilo:'liv',marcha:true,eventos:eventos.slice(0,3)},permisos:[],abiertas:[]}
+    :{turno:{id:'tu_1',marcha:false,eventos:eventos.filter(e=>e.sec>c.sec)},permisos:[]}}});
+  for(let i=0;i<200&&!v.ver().ocupada;i++)await new Promise(r=>setTimeout(r,5));
+  assert.deepEqual([v.ver().ocupada,v.ver().etapa],[true,'pensando'],'parece libre y está trabajando');
+  suelta();
+  for(let i=0;i<500&&v.ver().ocupada;i++)await new Promise(r=>setTimeout(r,20));
+  assert.equal(v.ver().ocupada,false);
+  assert.deepEqual(deClase(v,'dice').map(k=>k.textContent),['Voy por la mitad y ya.']);
+  assert.ok(v.escena('pon').includes('charla'));
+  assert.deepEqual({...v.llamo('sesion')[1][1]},{turno:'tu_1',sec:3});
+});
+
+test('Si se corta a mitad, se dice, se pide lo que falta y no se repite nada',async()=>{
+  const eventos=numera('tu_1',[{t:'accion',ve:'paso uno',ok:true},{t:'accion',ve:'paso dos',ok:true},FIN]);
+  let abierta=false, avisado='';
+  const v=await abre({turno:()=>eventos.slice(0,1),
+    sesion:c=>{if(!abierta){abierta=true;return {turno:null,permisos:[],abiertas:[]}}
+      avisado=v.ids.aviso.textContent;return {turno:{id:'tu_1',marcha:false,eventos},permisos:[]}}});
+  await v.escribe('haz dos cosas');
+  assert.match(avisado,/Se ha cortado la conexión/);
+  assert.deepEqual(v.lineas().filter(l=>/^hace/.test(l[0])).map(l=>l[1]).slice(0,2),['paso uno','paso dos']);
+  assert.equal(v.ids.aviso.hidden,true);
+});
+
+test('Si LIV se cerró a mitad, no hace como si hubiera acabado',async()=>{
+  const v=await abre({turno:()=>numera('tu_1',[{t:'accion',ve:'paso uno',ok:true}]),sesion:()=>({turno:null,permisos:[],abiertas:[]})});
+  await v.escribe('haz algo');
+  assert.match(v.ids.aviso.textContent,/no llegó a hacerse|al abrirse te dirá/);
+  assert.equal(v.ver().ocupada,false);
+});
+
+test('Un turno que acaba mal sin decir por qué, y un suceso que la ventana no conoce, no se callan',async()=>{
+  let v=await abre({turno:()=>[{t:'fin',como:'fallo'}]});
+  await v.escribe('hola');
+  assert.match(v.ids.aviso.textContent,/por un fallo mío/);
+  v=await abre({turno:()=>[{t:'cosa_nueva'},FIN]});
+  await v.escribe('hola');
+  assert.match(v.ids.aviso.textContent,/Pulsa F5/);
+});
+
+test('Si lo que se aprobó ya no es lo que hay, no se hace y la tarjeta de ahora vuelve',async()=>{
+  const nueva={...TARJETA,huella:'h8'};
+  let abierta=false;
+  const v=await abre({turno:()=>[TARJETA,FIN],permiso:()=>{throw Object.assign(Error('Lo que has visto no es lo que hay ahora.'),{codigo:'PERMISO_OTRO'})},
+    sesion:()=>{const permisos=abierta?[nueva]:[];abierta=true;return {turno:null,permisos,abiertas:[]}}});
+  await v.escribe('cierra chrome');
+  await deClase(v,'permiso')[0].children.filter(k=>k.tag==='button')[0].onclick();
+  assert.match(v.ids.aviso.textContent,/no es lo que hay ahora/);
+  assert.equal(deClase(v,'permiso').length,1);
+});
+
+const DUDA={id:'op_1',estado:'incierta',que:'Limpiar el plano',dibujo:'Planta.dwg',cuando:'hoy a las 14:06',puntos:['Borra 3 objetos'],copia:'Planta · antes.dwg',donde:'Documentos, LIV, Copias de planos'};
+test('Un cambio que no se sabe cómo quedó: sale al abrir y lo cierra la persona',async()=>{
+  const dichos=[];
+  const v=await abre({sesion:()=>({turno:null,permisos:[],abiertas:[DUDA]}),
+    aclara:c=>{dichos.push(c);if(c.como==='mira')throw Object.assign(Error('Ponlo delante en AutoCAD.'),{codigo:'PLANO_NO_DELANTE'});return {dice:'Se hizo.'}}});
+  const caja=deClase(v,'permiso aclara')[0], botones=caja.children.filter(k=>k.tag==='button');
+  assert.match(caja.textContent,/¿Cómo quedó este cambio\?.*Planta\.dwg.*No lo repito/s);
+  assert.deepEqual(botones.map(b=>b.textContent),['Que lo mire LIV','Sí se hizo','No se hizo','Ya lo he arreglado']);
+  await botones[0].onclick();
+  assert.match(caja.textContent,/Ponlo delante en AutoCAD/);
+  assert.equal(botones[1].disabled,false);
+  await botones[1].onclick();
+  assert.deepEqual(dichos.map(d=>d.como),['mira','se_hizo']);
+  assert.equal(deClase(v,'permiso aclara').length,0);
+});
+
+test('Lo aprobado que no llegó a salir se puede volver a ver, y no se hace solo',async()=>{
+  const pedidos=[];
+  const v=await abre({turno:()=>[{t:'operacion',operacion:{...DUDA,estado:'esperando',copia:''}},FIN],otra_vez:c=>{pedidos.push(c);return [TARJETA,FIN]}});
+  await v.escribe('hola');
+  const caja=deClase(v,'permiso aclara')[0];
+  assert.match(caja.textContent,/no llegó a hacerse.*no se ha tocado/s);
+  await caja.children.filter(k=>k.tag==='button')[0].onclick();
+  assert.deepEqual(pedidos.map(p=>({...p})),[{id:'op_1'}]);
+  assert.deepEqual([deClase(v,'permiso aclara').length,deClase(v,'permiso').length],[0,1]);
 });

@@ -299,6 +299,28 @@ def _aclara(dibujo: dict) -> str:
     fila = historial.pendiente(dibujo)
     if fila is None:
         return ""
+    queda = _mira_como_quedo(fila, dibujo)
+    return f"Mi cambio anterior ({historial.nombre(fila)}) " + ("no se hizo: lo acabo de comprobar." if queda.estado == "fallida" else "SÍ se hizo: lo acabo de comprobar. No lo pidas dos veces.")
+
+
+def comprueba(cual: str) -> str:
+    """El boton «Que lo mire LIV»: mirar el plano y ver si aquel cambio se hizo. Solo lee."""
+    fila = historial.busca(cual)
+    _, pid, suyo = fila.op.destino.split(":", 2)
+    dibujo = {"pid": pid, "id": suyo, "titulo": fila.tarjeta.get("dibujo") or ""}
+    with programas.CAD:
+        _abre()
+        try:
+            programas._fija_dibujo(dibujo)
+        except Fallo as fallo:
+            raise Fallo(f"Para comprobarlo tengo que ver «{dibujo['titulo'] or 'ese dibujo'}» tal como quedó, y no lo tengo delante. Ponlo delante en AutoCAD y vuelve a pulsar. "
+                        "Si ya lo cerraste, míralo tú y dime cómo está.", "PLANO_NO_DELANTE", 409) from fallo
+        queda = _mira_como_quedo(fila, dibujo)
+    return "Lo he mirado: ese cambio " + ("no se hizo." if queda.estado == "fallida" else "sí se hizo.")
+
+
+def _mira_como_quedo(fila: almacen.Fila, dibujo: dict) -> operaciones.Operacion:
+    """Releer el plano por un cambio que quedo sin saberse, y anotarlo. Si sigue sin saberse, es un fallo."""
     # Aqui nadie mas de LIV esta escribiendo: si pone «enviando» es que no se pudo anotar como acabo.
     fila, prueba = dataclasses.replace(fila, op=operaciones.al_abrir(fila.op)), almacen.evidencia(fila.op.id)
     if prueba is None:
@@ -308,7 +330,7 @@ def _aclara(dibujo: dict) -> str:
     queda = historial.guarda_vista(fila, que, sigue, _cuenta(como))
     if queda.ocupa:
         raise historial.sin_aclarar(fila)
-    return f"Mi cambio anterior ({historial.nombre(fila)}) " + ("no se hizo: lo acabo de comprobar." if queda.estado == "fallida" else "SÍ se hizo: lo acabo de comprobar. No lo pidas dos veces.")
+    return queda
 
 
 def propone(args: dict) -> Propuesta:

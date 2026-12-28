@@ -313,6 +313,7 @@ derecha. También está en Ajustes, «Versión y copia de seguridad».
   se abre otra vez. Tarda uno o dos minutos. Tus datos no se tocan.
 - Si la nueva no llega a arrancar, vuelve sola a la que tenías y te lo dice.
   Y si arranca pero no te gusta, «Volver a la…» te deja en la de antes.
+  Si queda algún cambio en un plano sin aclarar, te lo dice antes de volver.
 - Con un encargo en marcha o una reunión grabándose, espera.
 - Ábrela siempre con INICIAR_LIV.cmd y desde una carpeta tuya, donde pueda
   escribir. La carpeta sigue llamándose igual aunque cambie la versión.
@@ -340,6 +341,23 @@ falla), sale un botón «Datos dañados» arriba a la derecha.
   solo ese archivo y te dice de cuándo es, o «Empezar de cero».
 - Lo que se rehace solo (los ajustes, el estado de Monday…) lo aparta, sigue
   funcionando y te lo dice.
+
+SI SE CIERRA O SE RECARGA A MITAD
+- Recargar la ventana (F5) no pierde nada: vuelve lo último que hablaste, y
+  la tarjeta que esperaba tu clic vuelve igual. Si LIV estaba trabajando,
+  sigue, y ves cómo acaba.
+- Si se corta la conexión con la ventana, te lo dice y retoma sola por donde
+  iba. Nunca da por acabado algo que no ha acabado.
+- Tu clic vale para lo que tenías delante. Si entre medias ha cambiado, no
+  se hace, y te enseña lo que hay ahora.
+- Si LIV se cierra mientras AutoCAD hace un cambio, al abrirla te sale
+  «¿Cómo quedó este cambio?». Con «Que lo mire LIV» lee el plano y lo
+  comprueba; ponlo antes delante en AutoCAD. O se lo dices tú. Mientras no
+  se aclare, no vuelve a tocar ese plano.
+- Si se cerró antes de mandar nada, te dice que no llegó a hacerse y te lo
+  vuelve a enseñar si quieres. Nada se hace sin otro clic.
+- Solo hay una LIV abierta. Si abres INICIAR_LIV.cmd otra vez, te pone
+  delante la que ya tienes.
 
 SI ALGO NO FUNCIONA
 -------------------

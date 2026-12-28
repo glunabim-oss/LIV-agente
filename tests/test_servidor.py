@@ -208,7 +208,7 @@ class TurnoTests(Caso):
         self.abre(respuesta([{"type": "text", "text": "Las cinco."}]))
         # Tres segundos de audio a 16 kHz, con su cabecera.
         eventos = self.turno(audio=b"RIFF\x00\x00\x00\x00WAVE" + b"\x00" * (32 + 96000))
-        self.assertEqual({k: v for k, v in eventos[0].items() if k != "s"},
+        self.assertEqual({k: v for k, v in eventos[0].items() if k not in ("s", "turno", "sec")},
                          {"t": "oido", "d": "¿Qué hora es?", "audio": 3.0})
         self.assertIsInstance(eventos[0]["s"], float)
         self.assertIn("¿Qué hora es?", self.red.pedidos[0]["messages"][0]["content"][0]["text"])
@@ -259,7 +259,7 @@ class TurnoTests(Caso):
                 self.assertEqual(self.sentidos.dichas, ["Lo tienes para aprobar."])      # lo que espera un clic se dice siempre
                 self.sentidos.dichas.clear()
                 with mock.patch("nucleo.pc.ejecuta", side_effect=[sale]):
-                    eventos = self.turno("/api/permiso", dato={"n": 1, "si": True})
+                    eventos = self.turno("/api/permiso", dato={"n": 1, "si": True, "huella": self.liv.agente().tarjetas[1]["huella"]})
                 self.assertEqual(self.sentidos.dichas, dicho)
                 self.assertIn("Luego he leído el reloj.", "".join(e["d"] for e in eventos if e["t"] == "texto"))   # y se lee entero
 
@@ -974,7 +974,7 @@ class PiezasDelCorreoTests(Caso):
         # Mientras espera el clic puede poner otro y quitar el primero: sale lo que hay al aprobar.
         self.pide("/api/correo_bandeja", archivo=b"notas", mas={"X-Nombre": "notas.txt"})
         self.dice("correo_bandeja", {"quita": 1})
-        sucesos = self.turno("/api/permiso", dato={"n": permiso["n"], "si": True})
+        sucesos = self.turno("/api/permiso", dato={"n": permiso["n"], "si": True, "huella": permiso["huella"]})
         (hecho,) = [s for s in sucesos if s["t"] == "accion"]
         self.assertEqual((hecho["ok"], hecho["bandeja"]), (True, True))
         llego = email.message_from_bytes(self.s.salida.enviados[-1]["crudo"], policy=email.policy.default)

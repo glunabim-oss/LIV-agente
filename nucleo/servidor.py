@@ -20,12 +20,12 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import (VERSION, actualiza, agenda, avisos, cartera, conectores, copia, cobros, correo, cuaderno, despacho, diario, encargos, escenas, estante, fluida, gente, habilidades, iniciativa, instala, lugar, maquina, monday, monday_agentes, monday_guia, monday_proyectos, monday_tablero, nube, oye, pc, pedidos, procesos, programas, proyectos, registro, reuniones, rutinas, tareas,
+from . import (VERSION, actualiza, agenda, avisos, cartera, conectores, copia, cobros, correo, cuaderno, despacho, diario, encargos, escenas, estante, fluida, gente, habilidades, historial, iniciativa, instala, lugar, maquina, monday, monday_agentes, monday_guia, monday_proyectos, monday_tablero, nube, oye, pc, pedidos, procesos, programas, proyectos, registro, reuniones, rutinas, tareas,
                tablero, taller,
                tecla, tiempo, vozpro)
 from .agente import Agente
 from .errores import Fallo
-from . import habla
+from . import habla, plano, sesion
 from .habla import CONFIRMA, DATO, Hablador, SinMarcas, nombra, sin_marcas
 
 WEB = Path(__file__).resolve().parent.parent / "ui"
@@ -49,6 +49,8 @@ ARCHIVOS = {
        ("revit.svg", "autocad.svg", "sketchup.svg", "blender.svg", "gmail.svg", "calendar.svg", "whatsapp.svg", "opera.svg",
         "monday.png", "dalux.png", "bimcollab.png", "cype.png", "openbim.png")},
     "/cuaderno.js": ("cuaderno.js", "text/javascript"), "/monday.js": ("monday.js", "text/javascript"), "/sistema.js": ("sistema.js", "text/javascript"), "/tablon.js": ("tablon.js", "text/javascript"),
+    # Las peticiones, las tarjetas que esperan un clic, y seguir donde se estaba si se recarga o se corta.
+    "/red.js": ("red.js", "text/javascript"), "/permisos.js": ("permisos.js", "text/javascript"), "/sesion.js": ("sesion.js", "text/javascript"),
     "/formato.js": ("formato.js", "text/javascript"), "/taller.js": ("taller.js", "text/javascript"),
     # El oido en directo de la conversacion fluida, y su microfono.
     "/escucha.js": ("escucha.js", "text/javascript"), "/escucha-entra.js": ("escucha-entra.js", "text/javascript"),
@@ -258,6 +260,7 @@ class Liv:
         self.decir: list[str] = []                 # lo que LIV tiene que contar al arrancar
         self.micro = ""                            # «granted», «prompt» o «denied», cuando la ventana lo cuenta
         self.hablador = None
+        self.sesion = sesion.Sesion()
         # Los encargos aparte trabajan con la clave, el modelo y los conectores de este agente.
         encargos.conecta(self.agente)
 
@@ -265,6 +268,23 @@ class Liv:
         if self._agente is None:
             self._agente = Agente(extra=conectores.herramientas, diario=True)
         return self._agente
+
+    def sigue(self, turno: str, sec, entera: bool) -> dict:
+        """Lo que hace falta para seguir donde se estaba. `entera`: al abrir la ventana, tambien lo que quedo sin aclarar."""
+        out = {"v": sesion.V, "turno": self.sesion.turno(turno, sec), "permisos": [t for _n, t in sorted(self.agente().tarjetas.items())]}
+        if entera:
+            out["abiertas"] = self.por_aclarar(todas=True)
+        return out
+
+    def por_aclarar(self, todas: bool = False) -> list[dict]:
+        """Los cambios en planos que esperan a la persona: todos, o solo los que la ventana aun no ha visto."""
+        try:
+            hay = historial.por_aclarar()
+        except Fallo:
+            return []                              # sin historial, el propio plano lo dira al ir a cambiarlo
+        nuevas = [x for x in hay if todas or x["id"] not in self.sesion.contadas]
+        self.sesion.contadas.update(x["id"] for x in hay)
+        return nuevas
 
     def guarda(self, audio: bytes) -> int:
         with self.cerrojo:
@@ -415,10 +435,35 @@ class Puerta(BaseHTTPRequestHandler):
         if ruta == "turno":
             self._turno(cuerpo if en_bytes else None, str(dato.get("texto") or ""))
         elif ruta == "permiso":
+            if dato.get("si"):
+                a.agente().comprueba(dato.get("n"), str(dato.get("huella") or ""))
+
             def decide(emite):
                 self._segun_lo_dicho("")
                 return a.agente().decide(dato.get("n"), bool(dato.get("si")), emite)
             self._fluye(decide)
+        elif ruta == "sesion":
+            # Al abrir, al recargar o si se corto: el turno desde donde se quedo, y lo que espera a la persona.
+            self._responde(_json(a.sigue(str(dato.get("turno") or ""), dato.get("sec"), "turno" not in dato)))
+        elif ruta == "aclara":
+            # Un cambio en un plano que quedo sin saberse, o que no llego a salir: lo que dice la persona con su clic.
+            como = str(dato.get("como") or "")
+            if como == "mira":
+                dice = plano.comprueba(str(dato.get("id") or ""))
+            else:
+                dice = historial.cierra(historial.busca(str(dato.get("id") or "")), como)
+                a.agente().anota(f"[Sobre un cambio en un plano que no se sabía cómo quedó, la persona ha pulsado: {dice}]")
+            self._responde(_json({"dice": dice}))
+        elif ruta == "otra_vez":
+            fila = historial.busca(str(dato.get("id") or ""))
+            if fila.op.estado != "esperando":
+                raise Fallo("De ese cambio no se sabe si se hizo: primero hay que aclararlo.", "PLANO_SIN_ACLARAR", 409)
+            args = {"pasos": fila.op.contenido["parametros"]["pasos"], "para_que": fila.tarjeta.get("para") or ""}
+
+            def repite(emite):
+                if a.agente().otra_vez(fila.op.accion, args, emite):
+                    historial.cierra(fila, "")     # la tarjeta nueva ocupa su sitio
+            self._fluye(repite)
         elif ruta == "voz":
             audio = a.audio(dato.get("n"))
             self._responde(audio, _tipo(audio))
@@ -726,6 +771,7 @@ class Puerta(BaseHTTPRequestHandler):
                 raise Fallo("Todavia estoy con lo anterior.", "OCUPADA", 409)
             try:
                 a.agente().nueva()
+                a.sesion.olvida()
             finally:
                 a.agente().cerrojo.release()
             self._responde(_json({"nueva": True}))
@@ -829,7 +875,7 @@ class Puerta(BaseHTTPRequestHandler):
                 actualiza.prepara()
                 reinicia = True
             elif que == "vuelve":
-                actualiza.pide_volver()
+                actualiza.pide_volver(dato.get("acepta") is True)
                 reinicia = True
             elif que == "copia":
                 copia.haz()
@@ -898,7 +944,7 @@ class Puerta(BaseHTTPRequestHandler):
             except BaseException:
                 taller.devuelve(van)
                 raise
-        self._fluye(trabajo)
+        self._fluye(trabajo, texto)
 
     def _segun_lo_dicho(self, dicho) -> None:
         """Si esto se contesta en voz alta. Solo con «consulta», si es lo que la persona tiene puesto."""
@@ -910,19 +956,38 @@ class Puerta(BaseHTTPRequestHandler):
             a.hablador.calla()
 
     def _linea(self, evento) -> bool:
+        """Contarle algo a la ventana. Aunque ya no este, queda apuntado: al volver lo pide."""
+        evento = self.liv.sesion.apunta(self._cual, evento)
+        if not self._hay:
+            return False
         try:
             self.wfile.write(_json(evento) + b"\n")
             self.wfile.flush()
             return True
         except OSError:
+            self._hay = False
             return False
 
-    def _fluye(self, trabajo):
-        """Un turno: el agente trabaja en su hilo y aqui se va contando lo que pasa."""
+    def _fluye(self, trabajo, dicho=""):
+        """Un turno entero, que siempre acaba en `fin` y dice como: completo, parado o fallo. Sin `fin`, es que se corto."""
         a = self.liv
         if a.agente().cerrojo.locked():
             raise Fallo("Todavia estoy con lo anterior.", "OCUPADA", 409)
-        self._cabeceras(200, "application/x-ndjson; charset=utf-8")
+        self._hay, self._cual, fin = True, a.sesion.empieza(dicho, self.headers.get("X-Hilo") or ""), {"como": "fallo"}
+        try:
+            self._cabeceras(200, "application/x-ndjson; charset=utf-8")
+        except OSError:
+            self._hay = False
+        try:
+            fin = self._cuenta(trabajo)
+        finally:
+            for x in a.por_aclarar():
+                self._linea({"t": "operacion", "operacion": x})
+            self._linea({"t": "fin", **fin})
+
+    def _cuenta(self, trabajo) -> dict:
+        """El agente trabaja en su hilo y aqui se va contando lo que pasa. Da lo que lleva el `fin`."""
+        a = self.liv
         cola: queue.Queue = queue.Queue()
         hablador = a.hablador = Hablador(cola.put, a.sentidos.di, a.guarda)
         visto = SinMarcas()                       # a la pantalla no van las indicaciones para la voz
@@ -939,7 +1004,7 @@ class Puerta(BaseHTTPRequestHandler):
                 fin = {}
             cola.put({"t": "_fin", "fin": fin})
         threading.Thread(target=corre, daemon=True, name="liv-turno").start()
-        fin, sigue = {}, True
+        fin, como = {}, "completo"
         # Cuánto tarda cada parte: sin esto, «va lento» no dice dónde.
         empezo, oido_s, primera, voz, oyo, fallo = time.monotonic(), 0.0, None, None, "", ""
         audio_s, acabo, frases = None, None, []
@@ -949,7 +1014,9 @@ class Puerta(BaseHTTPRequestHandler):
             if tipo == "oido":
                 oido_s, oyo, audio_s = float(evento.get("s") or 0), evento["d"], evento.get("audio")
             elif tipo == "fallo":
-                fallo = evento.get("codigo", "")
+                fallo, como = evento.get("codigo", ""), "fallo"
+            elif tipo == "parado":
+                como = "parado"
             elif tipo in ("voz", "muda") and voz is None:
                 voz = time.monotonic()
             if tipo == "_dicha":
@@ -985,17 +1052,15 @@ class Puerta(BaseHTTPRequestHandler):
                 hablador.cierra()
                 suelto = visto.resto()
             # Un corchete que se quedo abierto no era una indicacion: sale como texto.
-            if suelto and sigue and not self._linea({"t": "texto", "d": suelto}):
-                sigue = False
+            if suelto and not self._linea({"t": "texto", "d": suelto}):
                 hablador.calla()
             if tipo == "_fin":
                 continue
             elif tipo == "_voz_fin":
                 break
-            # Si la ventana se fue, se deja de escribir pero el turno se termina:
-            # cortarlo a medias dejaria al agente a mitad de una accion.
-            if sigue and not self._linea(evento):
-                sigue = False
+            # Si la ventana se fue, el turno se termina: cortarlo a medias dejaria al agente a mitad de una
+            # accion. Sin nadie que lo oiga, no se gasta voz.
+            if not self._linea(evento):
                 hablador.calla()
         tiempos = {"audio": audio_s, "oido": round(oido_s, 1),
                    "piensa": round(max(0.0, primera - empezo - oido_s), 1) if primera else None,
@@ -1011,12 +1076,11 @@ class Puerta(BaseHTTPRequestHandler):
                              "oyo": oyo[:200], "dijo": str(fin.get("dijo", ""))[:200],
                              "fallo": fallo, "frases": frases,
                              **{k + "_estado": v for k, v in a.sentidos.estado().items()}})
-        if sigue:
-            fin = {k: v for k, v in fin.items() if k != "dijo"}
-            if fin:
-                fin["tiempos"] = tiempos
-                fin["con"] = nube.NOMBRES.get(a.agente().modelo, "")
-            self._linea({"t": "fin", **fin})
+        fin = {k: v for k, v in fin.items() if k != "dijo"}
+        if fin:
+            fin["tiempos"] = tiempos
+            fin["con"] = nube.NOMBRES.get(a.agente().modelo, "")
+        return {"como": como, **fin}
 
 
 def _tipo(audio: bytes) -> str:

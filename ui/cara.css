@@ -580,6 +580,10 @@ body:not([data-escena="charla"]) main>.permiso>.pm-todo{align-self:stretch;min-h
 body:not([data-escena="charla"]) main>.permiso .pm-puntos{max-height:none;overflow:visible}
 body:not([data-escena="charla"]) main>.permiso .pm-mas pre{max-height:16vh}
 body:not([data-escena="charla"]) main>.permiso>pre{align-self:stretch;min-height:0;max-height:none}
+/* Un cambio que quedo sin aclarar: no pide permiso, pregunta. Lleva hasta cuatro respuestas, en su fila. */
+.permiso.aclara::before{content:"Falta aclarar esto"}
+body main>.permiso.aclara:has(>.pm-todo){display:flex;flex-wrap:wrap;gap:10px;min-height:0;max-height:none}
+body main>.permiso.aclara>.pm-todo{flex:1 1 100%;max-height:36vh;overflow-y:auto}
 .llave{border-color:var(--borde);padding:18px 20px;gap:10px}
 .llave p{flex:1 1 100%;font-size:14px;line-height:1.6;color:var(--suave)}
 .llave b{color:var(--texto);font-weight:600}

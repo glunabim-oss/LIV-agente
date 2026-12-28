@@ -5,7 +5,7 @@ import sys
 import threading
 import time
 
-from nucleo import VERSION, actualiza, conectores, copia, correo, instala, limpia, lugar, nube, pc, pedidos, personalidad, programas, tareas, tecla, ventana, vozpro
+from nucleo import VERSION, actualiza, conectores, copia, correo, instala, limpia, lugar, nube, pc, pedidos, personalidad, programas, tareas, tecla, unica, ventana, vozpro
 from nucleo.errores import Fallo
 from nucleo.servidor import Liv, Servidor
 
@@ -22,6 +22,16 @@ def main() -> int:
             salida.reconfigure(errors="replace")
         except (AttributeError, ValueError):
             pass
+    # Antes que nada: si ya hay una LIV abierta, la segunda le quitaria la voz y se pisarian los datos.
+    if not unica.coge():
+        print("LIV ya estaba abierta. La pongo delante...", flush=True)
+        como = unica.llama()
+        if como == "viene":
+            return 0
+        if como == "nada":
+            print("La LIV que esta abierta no contesta. Cierra su ventana negra y vuelve a abrir INICIAR_LIV.cmd.", flush=True)
+            time.sleep(25)
+            return 0
     recuperada = copia.pon_pendiente()            # si se eligio recuperar una copia, antes de leer nada
     for d in lugar.revisa():                      # un archivo roto se sabe ahora, no al ir a escribir en el
         print(f"Ojo: el archivo con {d['que']} esta danado. El original esta guardado en {lugar.DANADOS}")
@@ -81,7 +91,12 @@ def main() -> int:
         ventana.minimiza_consola()
     vista, micro, vigia = False, "", ventana.Vigia(proceso, servidor.enlace, lugar.VENTANA)
     try:
-        while not liv.salir.wait(timeout=2):
+        while not liv.salir.wait(timeout=1):
+            if unica.llaman():                    # la han vuelto a abrir: su ventana, delante; y si se cerro, otra
+                fresca = liv.pulso and time.monotonic() - liv.pulso < 6
+                if not (fresca and pc.al_frente("LIV")) and not (fresca and not pc.WINDOWS):
+                    liv.pulso = time.monotonic()
+                    vigia = ventana.Vigia(ventana.abre(servidor.enlace, lugar.VENTANA), servidor.enlace, lugar.VENTANA)
             if liv.pulso and not vista:
                 vista = True
                 print("La ventana de LIV esta abierta y responde.", flush=True)

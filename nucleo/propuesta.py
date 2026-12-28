@@ -5,6 +5,7 @@ una nunca hace lo de la otra. Por eso no vive en ninguna variable compartida: la
 """
 from __future__ import annotations
 
+import hashlib
 import json
 from dataclasses import dataclass
 
@@ -26,6 +27,12 @@ class Propuesta:
     @property
     def dibujo(self) -> dict:
         return self.datos.get("dibujo") or {}
+
+
+def huella(nombre: str, args: dict, propuesta: Propuesta | None = None) -> str:
+    """Que es exactamente lo que se aprueba. La ventana la devuelve con el clic: si no coincide, no vale."""
+    todo = json.dumps([nombre, args, propuesta.detalle if propuesta else "", propuesta.crudo if propuesta else ""], ensure_ascii=False, sort_keys=True, default=str)
+    return hashlib.sha256(todo.encode("utf-8")).hexdigest()[:32]
 
 
 def igual(uno, otro) -> bool:

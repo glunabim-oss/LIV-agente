@@ -22,7 +22,7 @@ import urllib.error
 import zipfile
 from pathlib import Path, PurePosixPath
 
-from . import VERSION, encargos, lugar, red, reuniones
+from . import VERSION, encargos, historial, lugar, red, reuniones
 from .errores import Fallo
 
 REPO = "glunabim-oss/LIV-agente"
@@ -234,11 +234,17 @@ def anterior() -> str:
     return str(dato.get("version") or "") if vale else ""
 
 
-def pide_volver() -> str:
+def pide_volver(acepta: bool = False) -> str:
+    """Volver a la version de antes. Con algun cambio de un plano sin aclarar, primero se dice: la de antes no lo repite,
+    pero es mejor aclararlo con la que sabe mirarlo."""
     version = anterior()
     if not version or not se_puede():
         raise Fallo("No guardo ninguna versión anterior a la que volver.", "ACTUALIZA_ANTES", 409)
     _libre()
+    hay = historial.por_aclarar()
+    if hay and not acepta:
+        raise Fallo("Antes de volver, mira esto: no sé cómo quedó " + "; ".join(f"«{x['que']}» en «{x['dibujo']}»" for x in hay[:4])
+                    + ". Es mejor aclararlo ahora. Si aun así quieres volver, no se pierde: sigue apuntado.", "ACTUALIZA_SIN_ACLARAR", 409)
     lugar.guarda(sitio() / "vuelve.json", {"version": version})
     return version
 

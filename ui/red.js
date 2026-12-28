@@ -1,0 +1,51 @@
+'use strict';
+/* Hablar con el servidor de LIV, y nada mas: ni pinta ni decide.
+     const {pide, dame, lee} = LivRed.crea(llave)
+     pide(ruta, cuerpo, audio, mas)        una peticion. `audio` dice que el cuerpo son bytes tal cual: `true` es lo dicho al
+                                           microfono; un texto, la clase de lo que va (un archivo, la imagen de la firma). `mas`, cabeceras de mas
+     dame(ruta, cuerpo)                    lo mismo, y lo que contesta
+     lee(ruta, cuerpo, audio, mas, pasa)   un turno: llega a lineas, y cada una es algo que acaba de pasar */
+const LivRed = (() => {
+/** @typedef {{t: string, turno?: string, sec?: number}} Evento */
+
+/** @param {string} llave */
+function crea(llave){
+  async function pide(ruta, cuerpo = {}, audio = false, mas = {}){
+    let r;
+    try{
+      r = await fetch('/api/' + ruta, {method:'POST',
+        headers:{'X-Liv':llave, 'Content-Type':audio === true ? 'audio/wav' : audio || 'application/json', ...mas},
+        body:audio ? cuerpo : JSON.stringify(cuerpo)});
+    }catch(e){ throw Error('LIV no contesta. Si la cerraste, vuelve a abrir INICIAR_LIV.cmd.'); }
+    if(!r.ok){
+      let d = {};
+      try{ d = await r.json(); }catch(e){}
+      const mal = Error((d.error || 'No se ha podido.') + (d.codigo ? ' [' + d.codigo + ']' : ''));
+      mal.codigo = d.codigo || '';
+      mal.dicho = true;                            // LIV ha contestado que no: no es que se haya cortado
+      throw mal;
+    }
+    return r;
+  }
+  const dame = async (ruta, cuerpo) => (await pide(ruta, cuerpo)).json();
+  /** @param {(ev: Evento) => void} pasa */
+  async function lee(ruta, cuerpo, audio, mas, pasa){
+    const r = await pide(ruta, cuerpo, audio, mas);
+    const lector = r.body.getReader(), letras = new TextDecoder();
+    let resto = '';
+    for(;;){
+      const {done, value} = await lector.read();
+      if(done) break;
+      resto += letras.decode(value, {stream:true});
+      let corte;
+      while((corte = resto.indexOf('\n')) >= 0){
+        const linea = resto.slice(0, corte).trim();
+        resto = resto.slice(corte + 1);
+        if(linea) pasa(JSON.parse(linea));
+      }
+    }
+  }
+  return {pide, dame, lee};
+}
+return Object.freeze({crea});
+})();

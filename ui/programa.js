@@ -18,7 +18,7 @@ const VUELVE = {CORREO:'Pon otra vez tu cuenta en «Correo».', CONEXIONES:'Cone
 
 async function pinta(manos){
   const caja = crea('div', 'pr-caja');
-  let d = null, dice = '', espera = '', seguro = '';
+  let d = null, dice = '', espera = '', seguro = '', acepta = false;      // acepta: volver aunque quede algo sin aclarar
   const dos = (cual, texto, pregunta, hace) => {        // un boton que se pulsa dos veces
     const b = crea('button', seguro === cual ? 'seguro' : '', seguro === cual ? pregunta : texto);
     b.type = 'button';
@@ -34,7 +34,7 @@ async function pinta(manos){
       espera = '';
       if(d.reinicia){ manos.reinicia(); return; }
       dice = {copia:'Copia guardada.', dano_copia:'Recuperado.', dano_cero:mas && 'Hecho. El original se queda guardado.'}[que] || '';
-    }catch(e){ espera = ''; dice = llano(e); }
+    }catch(e){ espera = ''; dice = llano(e); acepta = que === 'vuelve' && e.codigo === 'ACTUALIZA_SIN_ACLARAR'; }
     dibuja();
   }
   function dibuja(){
@@ -90,6 +90,7 @@ async function pinta(manos){
     }
     const abajo = crea('p', 'pr-dice', espera || dice);
     abajo.setAttribute('role', 'status');
+    if(acepta) abajo.append(uno('Volver igualmente', () => { acepta = false; return haz('vuelve', 'Volviendo a la anterior…', {acepta:true}); }));
     caja.replaceChildren(...((c.danados || []).length ? [rotos] : []), version, copia, abajo);
   }
   let elegida = '';

@@ -70,6 +70,8 @@ jobs:
           "$LIMPIO" -E -s -B -m tests.oye_de_verdad
       - name: Encuentra, baja y pone la ultima version comprobada, contra GitHub de verdad
         run: python -E -s -B -m tests.actualiza_de_verdad
+      - name: Volver a la version anterior, trabajar con ella y volver a esta no pierde nada
+        run: python -E -s -B -m tests.vuelta_de_verdad
       - name: La comprobacion no se cae donde no hay nada
         shell: bash
         run: |
@@ -122,6 +124,16 @@ jobs:
           }
           Select-String -Path salida.txt -Pattern 'microfono' | ForEach-Object { 'microfono: ' + $_.Line }
           if (-not $micro) { throw 'La ventana no tiene el microfono permitido al abrir.' }
+          # Abrirla otra vez, como quien pulsa dos veces: la segunda llama a la primera y se cierra sola, sin error.
+          $q = Start-Process -FilePath cmd.exe -ArgumentList '/c', 'INICIAR_LIV.cmd' -PassThru `
+            -RedirectStandardInput nada.txt -RedirectStandardOutput segunda_vez.txt -RedirectStandardError segunda_mal.txt
+          $q.Handle | Out-Null
+          if (-not $q.WaitForExit(90000)) { Get-Content segunda_vez.txt, segunda_mal.txt; throw 'La segunda LIV no se cierra.' }
+          Get-Content segunda_vez.txt, segunda_mal.txt
+          if (-not (Select-String -Path segunda_vez.txt -Pattern 'LIV ya estaba abierta' -Quiet)) { throw 'La segunda LIV no ha visto a la primera.' }
+          if (Select-String -Path segunda_vez.txt -Pattern 'no contesta' -Quiet) { throw 'La primera LIV no ha contestado.' }
+          if ($q.ExitCode -ne 0) { throw "La segunda LIV sale con $($q.ExitCode)." }
+          if ($p.HasExited) { throw 'La segunda LIV ha cerrado a la primera.' }
           # Nadie abre ningun otro archivo: el oido tiene que instalarse solo, con LIV abierta.
           $oido = $false
           foreach ($i in 1..300) {
