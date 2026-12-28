@@ -9,8 +9,8 @@ Un cambio (una operacion) pasa por tres preguntas que no se mezclan:
 La promesa que sostiene todo: LIV no repite sola una escritura de resultado incierto. No es «exactamente una vez»: si
 AutoCAD no contesta, desde fuera no se puede saber si lo hizo, y entonces se dice que no se sabe.
 
-Aqui no se habla con ningun programa ni se guarda nada: son cuentas puras. Todavia no lo usa nadie; primero se conecta
-a los planos de AutoCAD.
+Aqui no se habla con ningun programa ni se guarda nada: son cuentas puras. Lo guarda `almacen`, y lo usan los cambios de
+`plano_autocad` por medio de `historial`.
 """
 from __future__ import annotations
 

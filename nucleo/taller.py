@@ -119,7 +119,7 @@ def nota() -> str:
             "`programas` y `usar_programa`."
             + (" Si es modelar un equipo o una pieza de verdad, encárgalo con `modelar_aparte`; un retoque o un volumen sencillo, hazlo tú." if cual == "sketchup"
                else " Si es modelar un equipo o una pieza, carga antes la habilidad `modelar-equipo`." if cual in ("blender", "revit", "autocad") else "")
-            + (" Limpiar el plano, escalarlo, centrarlo u ordenar sus capas: `plano_autocad`, con todo junto." if cual == "autocad" else "")
+            + (" Limpiar el plano, escalarlo, centrarlo u ordenar sus capas: `plano_autocad`, con todo junto. Qué le hiciste a un plano: `cambios_en_planos`." if cual == "autocad" else "")
             + "]")
 
 

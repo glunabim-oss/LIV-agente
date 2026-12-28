@@ -1398,6 +1398,13 @@ Cómo trabaja en ellos:
   Para volver atrás, cierra el dibujo sin guardar. Si hay capas bloqueadas, te
   lo dice y no toca nada. La primera vez dile a qué unidad y con qué capas
   trabajas: lo recuerda.
+- «¿QUÉ LE HICISTE AL PLANO?»: LIV apunta cada cambio que le apruebas al
+  preparar un plano: qué era, la hora y lo que contestó AutoCAD. Lo apunta
+  ANTES de hacerlo; si no puede escribir en el disco, no toca el dibujo. Si
+  AutoCAD no contesta, te dice que no sabe si se hizo, no lo repite sola y te
+  avisa en la siguiente tarjeta de ese dibujo. «Hecho» es lo que dice
+  AutoCAD: LIV todavía no vuelve a leer el plano para comprobarlo. El
+  historial se queda en este PC un año, y aún no entra en la copia diaria.
 - SCRIPTS (Revit, AutoCAD y Blender): apagados. Un script puede hacer
   cualquier cosa, así que los enciendes tú en el panel, y aun así cada uno
   se enseña entero y espera tu clic. En Blender hacen falta para modelar.

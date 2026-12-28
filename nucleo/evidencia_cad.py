@@ -5,7 +5,7 @@ que lleva el conector. Con el contador se sabe si AutoCAD ha anotado algo; con l
 se esperaba. Misma caja no es misma geometria: por eso se cuenta cuanto se ha comprobado y como, y no se dice «todo
 correcto».
 
-Son cuentas puras, menos `foto`, que lee con la funcion que se le pasa. Todavia no lo usa nadie mas que el ensayo.
+Son cuentas puras, menos `foto`, que lee con la funcion que se le pasa. Leer y comparar solo lo usa el ensayo; de aqui `historial` toma lo que significa cada error.
 """
 from __future__ import annotations
 

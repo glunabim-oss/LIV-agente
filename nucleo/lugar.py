@@ -61,6 +61,7 @@ MONDAY_PROYECTOS = AGENTE / "monday-proyectos.json"  # los proyectos que lleva a
 MONDAY_SISTEMA = AGENTE / "monday-sistema.json"  # como se unen sus tableros, y en que no cuadran con su guia
 MONDAY_ESTADO = AGENTE / "monday-estado.json"    # como iban sus tableros la ultima vez que se miraron
 ACTOS = AGENTE / "conexiones.jsonl"       # lo que LIV ha hecho en ellos: que, cuando y como acabo
+OPERACIONES = AGENTE / "operaciones.db"   # los cambios que ha hecho en tus planos, con su permiso y como quedaron
 PROGRAMAS = AGENTE / "programas"          # los conectores que instala LIV, cada uno en su carpeta
 CAPTURAS = AGENTE / "capturas"
 VENTANA = AGENTE / "ventana"

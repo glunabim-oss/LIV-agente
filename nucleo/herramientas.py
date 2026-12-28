@@ -17,7 +17,7 @@ from typing import Callable
 
 from .errores import Fallo
 from .propuesta import Propuesta
-from . import (agenda, archivos, avisos, consumo, contactos, cobros, correo, cuaderno, diario, edita, encargos, habilidades, iniciativa, manejo, memoria, paginas, pantallas, pc, pedidos, personalidad,
+from . import (agenda, archivos, avisos, consumo, contactos, cobros, correo, cuaderno, diario, edita, encargos, habilidades, historial, iniciativa, manejo, memoria, paginas, pantallas, pc, pedidos, personalidad,
                monday, monday_agentes, monday_tablero, plano, programas, proyectos, reuniones, rutinas,
                tablero, taller, tareas, tiempo, vista, whatsapp)
 
@@ -1316,6 +1316,13 @@ CATALOGO = (
                 "factor": {"type": "number", "description": "Para escalar por un número en vez de por unidades."}}}},
          "para_que": {**TEXTO, "description": "Con `pasos`, siempre: en una frase corta y sin palabras técnicas, para qué. Sale en el permiso."}},
         plano.hace, plano.ve, (), sale=True, propone=plano.propone, pregunta=lambda a: bool(a.get("pasos"))),
+    Herramienta(
+        "cambios_en_planos",
+        "Lo que LIV ha cambiado en los planos de AutoCAD de la persona: qué, cuándo, en qué dibujo, con qué permiso y cómo quedó. Úsala cuando pregunte "
+        "qué le hiciste a un plano, qué has cambiado hoy o si algo llegó a hacerse. Cuéntalo como lo dice: lo que no se sabe no se da por hecho.",
+        {"dibujo": {**TEXTO, "description": "Parte del nombre del dibujo. Sin él, los últimos de todos."},
+         "cuantos": {"type": "integer", "description": "Cuántos, si pide más de 8."}},
+        historial.cuenta, historial.ve, (), sale=True),
 )
 
 # La busqueda en internet la hace Anthropic en sus servidores: aqui solo se pide.
@@ -1348,7 +1355,8 @@ SIN_TEMA = ("recordar", "olvidar", "habilidad", "guardar_habilidad", "borrar_hab
             "moverse", "mostrar", "consumo", "cuaderno", "apuntar_cuaderno", "resumen_y_avisos",
             "modelar_aparte", "colocar_ventana",
             # Abrir AutoCAD o mirar la pantalla no es querer ver «Tu PC»: la ventana se queda donde esta.
-            "abrir", "ver_pantalla", "ejecutar", "usar_el_pc", "plano_autocad")
+            "abrir", "ver_pantalla", "ejecutar", "usar_el_pc", "plano_autocad",
+            "cambios_en_planos")
 # Con estas se esta trabajando: la ventana pasa a «Trabajar», que es donde se ve lo que se va haciendo.
 TRABAJA = ("usar_programa", "usar_el_pc", "modelar_aparte", "plano_autocad")
 _TEMA = {nombre: tema_ for tema_, nombres in TEMAS.items() for nombre in nombres}

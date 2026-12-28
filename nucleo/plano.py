@@ -10,7 +10,7 @@ import collections
 import json
 import math
 
-from . import enlaces, programas
+from . import enlaces, historial, operaciones, programas
 from .errores import Fallo
 from .propuesta import Propuesta, igual
 
@@ -246,6 +246,8 @@ def propone(args: dict) -> Propuesta:
     """Lo que se ensena al pedir permiso. Aqui se decide todo: despues solo se hace lo que se ha visto."""
     with programas.CAD:
         plan = _prepara(args)
+    if duda := historial.dudoso(plan["dibujo"]):
+        plan["ojo"].insert(0, duda)
     texto = "\n".join(["Programa: AutoCAD", "Dibujo: " + (plan["dibujo"]["titulo"] or "sin nombre"), *plan["puntos"], *("OJO: " + o for o in plan["ojo"]), "",
                       "Órdenes, en una sola operación:", *(f"{o['cmd']} · {len(o['params']['handles'])} objetos" for o in plan["ordenes"])])
     return Propuesta.de(texto, **plan)
@@ -269,21 +271,65 @@ def hace(args: dict, propuesta: Propuesta | None = None) -> str:
     visto = propuesta.datos
     with programas.CAD:                           # entre fijar el dibujo y escribir no se mete nadie de LIV
         _abre()
-        programas._fija_dibujo(visto["dibujo"])
+        apunte = _apunta(args, visto)
         try:
-            ahora = _prepara(args, visto["dibujo"])
-        except Fallo as fallo:
-            if fallo.code not in YA_NO:
-                raise
-            ahora = {"ordenes": []}               # se pudo proponer y ya no: tambien es que ha cambiado
-        if not igual(visto["ordenes"], ahora["ordenes"]):
-            raise Fallo("El dibujo ha cambiado desde que lo aprobaste. No he tocado nada: vuelve a pedirlo y te enseño cómo queda.", "PLANO_CAMBIO", 409)
-        _pide("dwg_batch_execute", {"commands": json.dumps(visto["ordenes"]), "atomic": True}, ESPERA)
+            _sigue_igual(args, visto)
+            _o_no_se_hace(apunte.envia)           # queda escrito ANTES de llamar
+        except BaseException as exc:
+            apunte.no_sale(exc)
+            raise
+        try:
+            _pide("dwg_batch_execute", {"commands": json.dumps(visto["ordenes"]), "atomic": True}, ESPERA)
+        except BaseException as exc:
+            sabido, _anotado = apunte.responde(exc)
+            if sabido == operaciones.SIN_RESPUESTA and isinstance(exc, Exception):
+                raise _sin_saber() from exc
+            raise
+        _sabido, anotado = apunte.responde()
         try:
             _pide("dwg_zoom_extents")
         except Fallo:
             pass                                  # encuadrar es un detalle: el trabajo ya esta hecho
-    return "Hecho en AutoCAD, en una sola operación:\n- " + "\n- ".join(visto["puntos"]) + "\nEl archivo no se ha guardado."
+    return "Hecho en AutoCAD, en una sola operación:\n- " + "\n- ".join(visto["puntos"]) + "\nEl archivo no se ha guardado." \
+        + ("" if anotado else "\nOJO: está hecho, pero no lo he podido anotar en el historial. Mira si queda sitio en el disco.")
+
+
+def _apunta(args: dict, visto: dict) -> historial.Apunte:
+    return _o_no_se_hace(lambda: historial.Apunte(visto["dibujo"], "plano_autocad", args["pasos"], visto["ordenes"], {
+        "dibujo": visto["dibujo"].get("titulo") or "", "que": visto["que"], "puntos": visto["puntos"], "ojo": visto["ojo"],
+        "para": str(args.get("para_que") or "").strip()[:200]}))
+
+
+def _o_no_se_hace(anota):
+    """Lo que no se puede anotar no se hace."""
+    try:
+        return anota()
+    except Fallo as fallo:
+        if fallo.code == "ALMACEN_NUEVO":
+            raise
+        raise Fallo("No he tocado el plano: antes de cambiar algo lo anoto en el historial, y el disco no me deja escribir. Mira si queda sitio "
+                    "y vuelve a pedirlo.", "PLANO_SIN_ANOTAR", 507) from fallo
+
+
+def _sigue_igual(args: dict, visto: dict) -> None:
+    """Que delante este el dibujo aprobado, y que lo que saldria ahora sea lo que se aprobo."""
+    programas._fija_dibujo(visto["dibujo"])
+    try:
+        ahora = _prepara(args, visto["dibujo"])
+    except Fallo as fallo:
+        if fallo.code not in YA_NO:
+            raise
+        ahora = {"ordenes": []}                   # se pudo proponer y ya no: tambien es que ha cambiado
+    if not igual(visto["ordenes"], ahora["ordenes"]):
+        raise Fallo("El dibujo ha cambiado desde que lo aprobaste. No he tocado nada: vuelve a pedirlo y te enseño cómo queda.", "PLANO_CAMBIO", 409)
+
+
+def _sin_saber() -> Fallo:
+    """AutoCAD no contesto. Puede que lo haya hecho despues: ni se da por hecho ni por fallido, y no se repite."""
+    fallo = Fallo("AutoCAD no ha contestado, así que NO SÉ si el cambio se ha hecho: puede haberlo terminado después. No lo repitas. Díselo a la persona "
+                  "con esas palabras y, si quiere, mira el dibujo con `plano_autocad` sin `pasos` y compáralo con lo que se iba a hacer.", "PLANO_SIN_SABER", 504)
+    fallo.claro = "AutoCAD no contestó: no sé si se hizo. Mira el dibujo antes de pedirlo otra vez."
+    return fallo
 
 
 def ve(args: dict) -> str:
