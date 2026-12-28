@@ -245,6 +245,26 @@ def archivo_de(exe: str, titulo: str) -> list[str]:
     return list(dict.fromkeys(out))
 
 
+def nombre_abierto(exe: str) -> str:
+    """El archivo que ese programa tiene delante, tal como lo dice el titulo de su ventana. Vacio si no se sabe, o si la persona
+    no deja mirar las ventanas. Es para ensenarlo en la de LIV: de ahi no sale."""
+    from . import tablero
+    suya = next((v for v in tablero.abiertas() if de_pid(v["pid"])[0] == exe), None)
+    if suya is None:
+        return ""
+    dentro = re.search(r"\[(.+)\]", suya["titulo"])
+    texto = dentro[1] if dentro else re.sub(r"^Autodesk AutoCAD\b[^-–—\\/:]*\s[-–—]\s", "", suya["titulo"])
+    con_letra = re.match(r"(.+?\.(?:rvt|rfa|dwg|dxf|skp|blend))\b", texto, re.I)
+    if con_letra:
+        nombre_ = con_letra[1]
+    elif dentro:                                  # Revit no dice la extension: «proyecto - tipo de vista: vista»
+        antes, dos, _ = texto.partition(":")
+        nombre_ = (antes if dos else texto).rpartition(" - ")[0] or texto
+    else:
+        return ""
+    return re.split(r"[\\/]", nombre_)[-1].strip(" *")[:120]
+
+
 def _su_archivo(uno: dict) -> dict | None:
     """El archivo que tiene delante ese programa, si esta en las carpetas que LIV mira: con el se va a su carpeta."""
     from . import estante, tablero

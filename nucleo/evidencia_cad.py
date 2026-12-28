@@ -163,6 +163,22 @@ def _desvio(a, b) -> float | None:
 # ───── Comparar ─────
 
 @dataclass(frozen=True)
+class Caso:
+    """Un objeto que no ha quedado como se esperaba: cual es y que se ve en el."""
+    id: str
+    tipo: str
+    capa: str
+    pasa: str                                     # falta, vuelve, capa, igual, medida, sitio
+    mide: tuple[float, float] | None = None       # ancho y alto de ahora
+    debia: tuple[float, float] | None = None
+    fuera: float = 0.0                            # cuanto se aparta de lo previsto, en unidades del dibujo
+    donde: str = ""                               # la capa a la que debia ir
+
+
+CASOS = 5
+
+
+@dataclass(frozen=True)
 class Comparacion:
     por_caja: int = 0                             # por capa y caja
     por_sitio: int = 0                            # su caja se recalcula: por capa y punto de insercion
@@ -172,6 +188,7 @@ class Comparacion:
     vuelven: tuple[str, ...] = ()                 # debian haberse borrado y siguen
     nuevos: int = 0                               # los que no estaban en ninguna parte: los ha puesto alguien
     desvio: float = 0.0
+    casos: tuple[Caso, ...] = ()                  # los primeros que no cuadran, uno por uno
 
     @property
     def iguales(self) -> bool:
@@ -211,6 +228,33 @@ def compara(debe: dict[str, Objeto], hay: dict[str, Objeto], perdona: float, ant
                        tuple(h for h in hay if h in antes and h not in debe), sum(h not in debe and h not in antes for h in hay), mayor)
 
 
+def _mide(o: Objeto) -> tuple[float, float] | None:
+    return None if o.caja is None else (o.caja[3] - o.caja[0], o.caja[4] - o.caja[1])
+
+
+def casos(antes: dict[str, Objeto], debe: dict[str, Objeto], hay: dict[str, Objeto], como: Comparacion, perdona: float) -> tuple[Caso, ...]:
+    """Que le ha pasado a cada uno de los primeros que no cuadran. Solo lo que se mide: el por que no se sabe."""
+    def uno(h: str) -> Caso:
+        if h in como.faltan:
+            return Caso(h, debe[h].tipo, debe[h].capa, "falta")
+        ve = hay[h]
+        if h in como.vuelven:
+            return Caso(h, ve.tipo, ve.capa, "vuelve")
+        o, era = debe[h], antes.get(h)
+        if ve.capa != o.capa:
+            return Caso(h, ve.tipo, ve.capa, "capa", donde=o.capa)
+        por, puesto = _desvio(o.caja, ve.caja), _desvio(o.sitio, ve.sitio)
+        fuera = max(x for x in (por, puesto, 0.0) if x is not None)
+        mide, debia = _mide(ve), _mide(o)
+        como_era = era is not None and all((_desvio(a, b) or 0.0) <= perdona for a, b in ((era.caja, ve.caja), (era.sitio, ve.sitio)))
+        if como_era:
+            return Caso(h, ve.tipo, ve.capa, "igual", mide, debia, fuera)
+        if mide and debia and max(abs(a - b) for a, b in zip(mide, debia)) > perdona:
+            return Caso(h, ve.tipo, ve.capa, "medida", mide, debia, fuera)
+        return Caso(h, ve.tipo, ve.capa, "sitio", mide, debia, fuera)
+    return tuple(uno(h) for h in (*como.distintos, *como.vuelven, *como.faltan)[:CASOS])
+
+
 def observa(antes: Foto, debe: dict[str, Objeto], hay: Foto | None, mm_por_unidad: float | None = None, factor: float = 1.0) -> tuple[str, Comparacion | None]:
     """Que se ve ahora, en una de las cinco palabras de `operaciones`, y en que se basa. Con `factor`, lo que se ha
     escalado: AutoCAD pasa por numeros asi de grandes aunque el plano acabe en 0,0, y de ellos sale el redondeo."""
@@ -229,7 +273,7 @@ def observa(antes: Foto, debe: dict[str, Objeto], hay: Foto | None, mm_por_unida
         return op.COMO_EL_RESULTADO, como
     if compara(antes.objetos, hay.objetos, perdona).iguales:
         return op.COMO_ANTES, como
-    return op.OTRA_COSA, como
+    return op.OTRA_COSA, replace(como, casos=casos(antes.objetos, debe, hay.objetos, como, perdona))
 
 
 # ───── Lo que dice su conector cuando algo sale mal ─────

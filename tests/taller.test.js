@@ -25,11 +25,13 @@ function abre(panel=PANEL(),{medida=[800,600],sube}={}){
     document:{getElementById:i=>ids[i],addEventListener:(q,f)=>{oye[q]=f},createElement:t=>{const e=new El(t);
       if(t==='canvas'){e.getContext=()=>({fillRect(){},drawImage:(d,x,y,w,h)=>hecho.push(['dibuja',w,h])});e.toBlob=(r,tipo)=>r({type:tipo,size:10,name:'rehecha'})}
       return e}},
-    createImageBitmap:async a=>{if(a.rota)throw Error('x');return {width:medida[0],height:medida[1],close(){}}}};
+    LIV_ESPERA:1,createImageBitmap:async a=>{if(a.rota)throw Error('x');return {width:medida[0],height:medida[1],close(){}}}};
+  caja.window=caja;caja.setTimeout=setTimeout;
   const T=vm.runInNewContext(ui('taller.js')+'\n;LivTaller',caja);
   T.arranca({pide:async c=>{hecho.push(['pide',{...c}]);if(c.programa!==undefined)panel.elegido=c.programa;return panel},
     sube:sube||(async(f,nombre)=>{hecho.push(['sube',nombre,f.type]);return {n:++n}}),quita:async k=>hecho.push(['quita',k]),
-    foto:async k=>'blob:vista'+k,di:t=>hecho.push(['di',t]),fallo:e=>hecho.push(['fallo',e.message]),barra:()=>hecho.push(['barra']),conecta:c=>hecho.push(['conecta',c])});
+    foto:async k=>'blob:vista'+k,di:t=>hecho.push(['di',t]),fallo:e=>hecho.push(['fallo',e.message]),barra:()=>hecho.push(['barra']),conecta:c=>hecho.push(['conecta',c]),
+    ahora:(d,suyo)=>hecho.push(['ahora',suyo]),reconecta:async c=>{hecho.push(['reconecta',c]);panel.reconecta&&panel.reconecta()}});
   return {T,ids,oye,hecho,panel,de:q=>hecho.filter(h=>h[0]===q)};
 }
 const foto=(name='plano.png',mas={})=>({name,type:'image/png',size:2000,...mas});
@@ -98,4 +100,20 @@ test('se ve lo último que ha enseñado el programa y lo que LIV ha hecho en él
   let abierta=0;v.ids.tGrande.showModal=()=>{abierta++};v.ids.tGrande.close=()=>{abierta--};
   v.ids.tAmplia.onclick();assert.equal(abierta,1,'un clic la agranda');v.ids.tEncoge.onclick();assert.equal(abierta,0);
   assert.deepEqual(v.ids.tActos.children.map(li=>li.children.map(c=>c.textContent)),[['move element','cambió · 10:02'],['x','falló · 10:01']]);
+});
+
+test('un programa que no contesta se vuelve a probar aquí mismo, y el que nunca se conectó va a Conexiones',async()=>{
+  const v=abre(PANEL({elegido:'blender'})), b=v.panel.programas[2];
+  let miradas=0;
+  v.panel.reconecta=()=>{b.estado='yendo';Object.defineProperty(b,'estado',{configurable:true,get:()=>++miradas>6?'puesta':'yendo'});b.cerrado=false};
+  await v.T.trae();
+  assert.deepEqual([v.ids.tConecta.hidden,v.ids.tConecta.textContent],[false,'Reconectar']);
+  v.ids.tConecta.onclick();await espera(80);
+  assert.deepEqual([v.de('reconecta'),v.de('conecta')],[[['reconecta','blender']],[]]);
+  assert.equal(v.ids.tConecta.hidden,true,'ya contesta: sobra el botón');
+  v.panel.elegido='autocad';await v.T.trae();
+  assert.equal(v.ids.tConecta.textContent,'Conectar AutoCAD');
+  v.ids.tConecta.onclick();
+  assert.deepEqual(v.de('conecta'),[['conecta','autocad']]);
+  assert.ok(v.de('ahora').length>1);
 });

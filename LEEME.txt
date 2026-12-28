@@ -533,6 +533,17 @@ recibe lo hablado en ese, no lo de los demás.
 - «Borrar» quita ese chat del todo (pide dos clics). No deshace nada de lo que
   LIV hizo en tus planos o archivos.
 
+SESIÓN ACTUAL. A la derecha de cada chat:
+- Aplicación: el programa con el que trabaja, si está conectado y qué archivo
+  tiene abierto ahora. Si no contesta, ábrelo y pulsa «Reconectar».
+- Ahora: si está trabajando (y desde cuándo), si espera tu clic, si está en cola
+  o si se quedó sin acabar.
+- Actividad: los últimos pasos. Pulsa uno y el chat te lleva a donde pasó.
+- Detalles y consumo: lo que ese chat lleva gastado en Claude, con lo que falló
+  y los modelos que se hicieron aparte. La voz se cuenta aparte.
+El archivo abierto se lee del título de la ventana del programa. No sale de tu
+PC, y no se mira si en «Tu PC» tienes apagado ver las ventanas.
+
 VARIOS A LA VEZ. Cada chat lo lleva su propio agente y trabajan al mismo tiempo:
 uno en AutoCAD, otro con un informe de Word, otro leyendo un PDF. Hasta cuatro
 chats a la vez, y LIV aparte, libre para seguir hablando contigo. El número en
@@ -1545,6 +1556,10 @@ Cómo trabaja en ellos:
   copia se abre en solo lectura: para volver a ella, guárdala con otro nombre.
   Es el archivo como estaba guardado; si hice dos cambios sin que guardaras
   entre medias, los dos comparten copia, y te lo digo ahí.
+- SI UN OBJETO NO QUEDA BIEN: LIV mira los objetos uno por uno después de cada
+  cambio. Si alguno no cuadra te dice cuál es (qué es, su capa y su código), qué
+  medida tiene y cuál debía tener, y te lo deja centrado en AutoCAD. Si no
+  hubiera quedado bien, cierra el plano sin guardar y sigue como estaba.
 - CAPAS BLOQUEADAS: no tienes que desbloquearlas tú. La tarjeta te dice cuáles
   hay y si de ellas se borra algo; con el mismo clic, LIV las abre solo para ese
   cambio, las vuelve a bloquear y comprueba que han quedado así. Si algo falla,

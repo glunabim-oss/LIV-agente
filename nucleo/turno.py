@@ -13,6 +13,12 @@ from . import habla, hilo, lugar, nube, registro, sesion, trabajos
 from .errores import Fallo
 
 
+def _pagado(exc: BaseException) -> dict:
+    """Lo que costo un turno que no salio: tambien se ha pagado, y cuenta en lo de su chat."""
+    usd = float(getattr(exc, "gastado", 0.0) or 0.0)
+    return {"usd": usd} if usd else {}
+
+
 class Cuenta:
     """Llevar un turno de principio a fin y apuntar lo que pasa. Quien hereda pone `liv`, `_v`, `_dicho` y como se le cuenta a
     la ventana: `_abre` antes de la primera linea y `_sale` con cada una. Si dan OSError, es que no hay nadie mirando."""
@@ -83,11 +89,11 @@ class Cuenta:
                 fin = trabajo(cuenta) or {}
             except Fallo as fallo:
                 lineas.put({"t": "fallo", "d": str(fallo), "codigo": fallo.code})
-                fin = {}
+                fin = _pagado(fallo)
             except Exception as exc:              # noqa: BLE001
                 lineas.put({"t": "fallo", "d": f"LIV ha fallado por dentro "
                                              f"({type(exc).__name__}).", "codigo": "INTERNO"})
-                fin = {}
+                fin = _pagado(exc)
             lineas.put({"t": "_fin", "fin": fin})
         threading.Thread(target=corre, daemon=True, name="liv-turno").start()
         fin, como = {}, "completo"

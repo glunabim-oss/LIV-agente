@@ -45,14 +45,15 @@ async function reconecta(t){
 // ───── Varios a la vez ─────────────────────
 // Cada chat hace un turno cada vez; ella y varios chats, a la vez. Lo que lleva cada turno es suyo: `T` es el que está
 // contando algo ahora mismo (cada línea se atiende entera antes que otra), y es null fuera de eso.
+const CAMBIAN=new Set(['accion','mano','permiso','retira','parado','operacion','sigue','trabajo']);      // lo que mueve «Sesión actual»
 const turnos=new Map();                                // de quién -> su turno. '' es ella, desde su pantalla o desde un panel
 let T=null;
 const deQuien=hilo=>esChat(hilo)||hilo==='nuevo'?hilo:'';
 const ocupada=(hilo=hiloDeAqui())=>turnos.has(deQuien(hilo));      // si lo que se tiene delante está con algo
 function nuevoTurno(hilo){
   const t={hilo,quien:deQuien(hilo),dicho:'',carpeta:hilo==='nuevo'?LivTrabajos.carpeta():'',parrafo:null,crudo:'',mano:null,mal:false,hizo:false,
-    fotos:[],parando:false,entero:true};
-  t.ses=LivSesion.crea({dame:(ruta,cuerpo)=>dame(ruta,{...cuerpo,hilo:t.hilo}),pasa:ev=>con(t,()=>pasa(ev))});
+    fotos:[],parando:false,entero:true,desde:performance.now(),paso:'',usd:0};
+  t.ses=LivSesion.crea({dame:(ruta,cuerpo)=>dame(ruta,{...cuerpo,hilo:t.hilo}),pasa:ev=>{con(t,()=>pasa(ev));if(!repaso&&CAMBIAN.has(ev.t))LivAhora.pinta()}});
   return t;
 }
 const ultimos=new Map();                               // el último turno que se vio de cada uno
@@ -207,8 +208,10 @@ function cambiaChat(id,x){
   for(const k of [...fondo.children])if(k.hilo===id){k.remove();hilo.append(k)}
   miraHilos();
   miraTurno();
+  LivAhora.pinta();
   hilo.scrollTop=hilo.scrollHeight;
 }
+const gastados=new Map();                              // de cada chat, lo que costó lo último y con qué se pensó
 function limpiaFondo(id){for(const k of [...$('fondo').children])if(k.hilo===id&&!esPermiso(k))k.remove()}
 // Lo guardado de un chat, vuelto a ver: sin voz, sin mover nada y sin tocar el turno que haya en marcha.
 function repite(id,x){
@@ -263,6 +266,7 @@ function naceChat(chat){
   LivTrabajos.nace(chat);
   pasaA(chat.id);
   delante=chat.id;
+  LivAhora.pinta();
 }
 // Trabajo que no ha podido tener su chat (el disco no deja guardarlo): se ve en «Trabajar» igual.
 function esTrabajo(){
@@ -1576,10 +1580,10 @@ function pasa(ev){
       if(T.parrafo.textContent.length>MUCHA)document.body.classList.add('mucha');
       $('hablado').scrollTop=$('hablado').scrollHeight;
       break;
-    case 'sigue': T.parrafo=null; break;
+    case 'sigue': T.parrafo=null; if(ev.usd)T.usd=ev.usd; break;
     case 'mano': {                                     // usando tu PC: un solo renglón, que va cambiando
       if(!T.mano)T.mano=di('','hace');
-      T.mano.textContent=`En tu PC · paso ${ev.paso} · ${ev.d}`;
+      T.mano.textContent=T.paso=`En tu PC · paso ${ev.paso} · ${ev.d}`;
       T.parrafo=null;
       break;
     }
@@ -1588,6 +1592,7 @@ function pasa(ev){
       if(!repaso&&!lejos())ev=muevete(ev);
       if(ev.ok&&!ev.gesto&&!ev.encuadre)T.hizo=true;
       const linea=di(ev.ve+(ev.ok?'':' · '+(ev.dice||'falló')),'hace');
+      linea.paso={ve:ev.ve,ok:!!ev.ok};T.paso=ev.ve;
       if(!ev.ok)linea.classList.add('falla');
       if(ev.sale)linea.classList.add('sale');
       T.parrafo=null;
@@ -1625,6 +1630,7 @@ function pasa(ev){
       break;
     case 'fin':
       if(typeof ev.mes==='number')gasto(ev.mes);
+      if(esChat(T.hilo))gastados.set(T.hilo,{usd:ev.tarea||ev.usd||0,con:ev.con||''});
       tiempos(ev);
       if(repaso)break;
       if(ev.como==='fallo'&&!T.mal)aviso('Esto se ha cortado por un fallo mío. Mira qué he llegado a hacer y pídemelo otra vez.',true);
@@ -1634,7 +1640,7 @@ function pasa(ev){
   }
 }
 LivPermisos.conecta({
-  tira:(caja,como)=>tiraLleva(caja,como),subiendo:()=>subiendo,ocupada:hilo=>ocupada(hilo||''),cerrada:()=>cerrada,aviso:t=>aviso(t),miraHilos,sinCodigo:e=>sinCodigo(e),
+  tira:(caja,como)=>tiraLleva(caja,como),subiendo:()=>subiendo,ocupada:hilo=>ocupada(hilo||''),cerrada:()=>cerrada,aviso:t=>aviso(t),miraHilos:()=>{miraHilos();LivAhora.pinta()},sinCodigo:e=>sinCodigo(e),
   // Lo que siga a un clic es de la conversación que lo pidió, se mire lo que se mire.
   decide:(cuerpo,hilo)=>turno('permiso',cuerpo,false,{hilo:hilo||(LivEscenas.cual()==='ella'?'liv':'trabajo')}),
   otraVez:cuerpo=>turno('otra_vez',cuerpo,false,{hilo:hiloDeAqui()==='nuevo'?'trabajo':hiloDeAqui()}),aclara:cuerpo=>dame('aclara',{...cuerpo,chat:esChat(hiloDeAqui())?hiloDeAqui():''}),
@@ -1644,7 +1650,7 @@ LivPermisos.conecta({
     // La barra se recoge, si no hay nada a medio escribir: el sitio es para leer lo que se aprueba.
     if(!$('dicho').value)LivEscenas.escribir(false);
     sitioDe(hilo).append(caja);
-    miraHilos();
+    miraHilos();LivAhora.pinta();
     $('hablado').scrollTop=$('hablado').scrollHeight;
   },
 });
@@ -1697,7 +1703,7 @@ async function retoma(){
   }
   for(const x of [...(d.turnos||[]),t])if(x&&x.eventos&&(x.marcha||!esChat(x.hilo))){
     const v=nuevoTurno(x.hilo||'liv');
-    v.dicho=x.dicho;v.ses.retoma(x);
+    v.dicho=x.dicho;v.ses.retoma(x);if(x.lleva)v.desde-=x.lleva*1000;
     v.entero=!esChat(x.hilo)||x===t;                   // de los demás, lo de antes se pide al abrirlos
     repaso=true;
     try{
@@ -1798,7 +1804,7 @@ async function turno(ruta,cuerpo,audio=false,como={}){
     delante=t.quien;
   }
   despierta();
-  miraTurno();cuantosVan();
+  miraTurno();cuantosVan();LivAhora.pinta();
   let mandadas=[];
   try{
     if(ruta==='turno'){
@@ -1819,7 +1825,7 @@ async function turno(ruta,cuerpo,audio=false,como={}){
     if(cerca()){acabaEnPanel(t);LivInforme.turno(false,dichoEn(t))}
     acabaAparte(t);
     if(cerca()&&(mandadas.length||LivEscenas.cual()==='charla'))LivTaller.trae();
-    miraTurno();cuantosVan();
+    miraTurno();cuantosVan();LivAhora.pinta();
     if(cerca()){
       if(!viva)pon('reposo');
       else if(oreja)pon('escuchando');
@@ -2454,6 +2460,11 @@ async function arranca(){
     chat:()=>esChat(LivTrabajos.abierto())?LivTrabajos.abierto():'',
     informe:(d,suyo)=>{if(suyo===(esChat(LivTrabajos.abierto())?LivTrabajos.abierto():''))LivInforme.pinta(suyo,d)},
     conecta:cual=>{LivEscenas.pon('conexiones');LivConexiones.elige(cual)},
+    reconecta:programa=>dame('conexion',{programa,hace:'conecta'}),ahora:LivAhora.trae,
+  });
+  LivAhora.arranca({
+    chat:()=>esChat(LivTrabajos.abierto())?LivTrabajos.abierto():'',piezas,turno:chat=>turnos.get(chat)||null,ultimo:chat=>gastados.get(chat)||null,
+    como:chat=>LivTrabajos.como(chat),chatDelante:()=>LivInforme.ve('chat'),
   });
   pon('reposo');
   if(!llave){aviso('Abre LIV con INICIAR_LIV.cmd y usa la ventana que aparece.',true);return}
@@ -2468,7 +2479,7 @@ async function arranca(){
   tiraLleva($('rLleva'),{en:'hoja',alPintar:()=>LivAntes.mira()});
   if(correoPuesto())miraLleva();
   pon('reposo');
-  await LivTrabajos.arranca({dame,fallo:e=>aviso(sinCodigo(e),true),cambia:cambiaChat,viva:id=>turnos.has(id)&&turnos.get(id).entero,
+  await LivTrabajos.arranca({alDia:()=>LivAhora.pinta(),dame,fallo:e=>aviso(sinCodigo(e),true),cambia:cambiaChat,viva:id=>turnos.has(id)&&turnos.get(id).entero,
     empiezan:()=>{if(avisoDe==='quedan')aviso();return late()},
     taller:()=>LivTaller.trae(),programa:cual=>LivTaller.trae({programa:cual}),
     escribe:frase=>{$('trLista').classList.remove('a-la-vista');LivEscenas.escribir(true);if(frase)$('dicho').value=frase;$('dicho').focus()}});

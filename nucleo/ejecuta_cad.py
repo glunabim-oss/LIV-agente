@@ -84,7 +84,10 @@ def como_queda(dibujo: dict, antes: ev.Foto, ordenes: list, sabido: str, mm: flo
 
 
 def cuenta(como) -> dict:
-    return {"dice": como.dice, "mal": len(como.distintos) + len(como.faltan) + len(como.vuelven)} if como else {}
+    if not como:
+        return {}
+    return {"dice": como.dice, "mal": len(como.distintos) + len(como.faltan) + len(como.vuelven),
+            **({"cuales": [orden_cad.que_le_pasa(c) for c in como.casos]} if como.casos else {})}
 
 
 def aclara(dibujo: dict) -> str:

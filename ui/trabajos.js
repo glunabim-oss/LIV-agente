@@ -8,6 +8,7 @@
      LivTrabajos.abierto()       cual se tiene delante
      LivTrabajos.carpeta()       donde ira el proximo
      LivTrabajos.titulo(cual)    como se llama
+     LivTrabajos.como(cual)      en que esta: marcha, espera, cola, parada, cortada o nada
      LivTrabajos.empieza(cual)   lo que quedo sin empezar al cerrarse LIV: un chat, o todos sin decir cual
      LivTrabajos.sale(cual)      se le ha escrito a uno que esperaba en la cola: empieza con eso. Dice si esperaba
      LivTrabajos.otras(hay)      si hay algo pedido desde otras pestanas que ver */
@@ -35,6 +36,7 @@ function recibe(x){
   d=x;
   if(carpeta&&!deCarpeta(carpeta))carpeta='';
   pinta();
+  if(manos.alDia)manos.alDia();
 }
 async function manda(cuerpo){
   lista++;                                         // lo que se este pidiendo ya es viejo
@@ -230,6 +232,6 @@ function arranca(m){
   pinta();
   return trae();
 }
-return Object.freeze({arranca,trae,abre,nace,nuevo,titulo,empieza,sale,abierto:()=>abierto,carpeta:()=>carpeta,
+return Object.freeze({arranca,trae,abre,nace,nuevo,titulo,empieza,sale,como:cual=>(suyo(cual)||{}).como||'',abierto:()=>abierto,carpeta:()=>carpeta,
   otras(hay){if(hay===hayOtras)return;hayOtras=hay;if(!hay&&abierto==='otras')abierto='';pinta()}});
 })();

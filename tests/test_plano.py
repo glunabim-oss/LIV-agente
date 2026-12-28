@@ -5,7 +5,7 @@ import threading
 import unittest
 from unittest import mock
 
-from nucleo import control_cad, autocad, agente, almacen, copia_plano, encargos, enlaces, guion_cad, herramientas, llaves, lugar, nube, permiso, plano, programas
+from nucleo import control_cad, autocad, agente, almacen, copia_plano, encargos, enlaces, evidencia_cad as ev, guion_cad, herramientas, llaves, lugar, nube, orden_cad, permiso, plano, programas
 from nucleo.errores import Fallo
 from tests.apoyo import Red, casa_de_prueba, respuesta
 
@@ -15,7 +15,7 @@ class Acad:
 
     Con varios dibujos, como el de verdad: se lee el que esta delante, y se escribe solo si es el que el conector tiene
     fijado. Si no, DOCUMENT_CHANGED y no empieza."""
-    LEEN = {"dwg_get_drawing_info", "dwg_list_layers", "dwg_query_entities", "dwg_zoom_extents", "dwg_get_current_target",
+    LEEN = {"dwg_get_drawing_info", "dwg_list_layers", "dwg_query_entities", "dwg_zoom_extents", "dwg_zoom_to_entity", "dwg_get_current_target",
             "dwg_list_available_targets", "dwg_switch_target", "dwg_list_open_documents", "dwg_get_entity_properties"}
 
     def __init__(self, objetos, cerradas=(), pagina=3, codigo=True):
@@ -164,6 +164,10 @@ class Acad:
                     e.update(x=e["x"] + p["vector"]["x"] + self.redondeo, y=e["y"] + p["vector"]["y"])
 
     def dwg_zoom_extents(self, _d):
+        return {}
+
+    def dwg_zoom_to_entity(self, d):
+        self.enfocado = d["handle"]
         return {}
 
 
@@ -476,8 +480,26 @@ class ComprobarTests(ConPlano):
         with self.assertRaises(Fallo) as f:
             self.aprueba(**paso)
         self.assertEqual(f.exception.code, "PLANO_PARCIAL")
-        self.assertIn("1 objetos no han quedado como se esperaba, en las capas: M-DUCTO (1)", str(f.exception))
-        self.assertIn("1 objetos no han quedado", f.exception.claro)
+        self.assertIn("un objeto no ha quedado como se esperaba, en las capas: M-DUCTO (1)", str(f.exception))
+        self.assertIn("una línea de la capa «M-DUCTO» (código B1): se ha quedado como estaba, sin cambiar", str(f.exception))
+        self.assertIn("El porqué no consta", str(f.exception))
+        self.assertIn("un objeto no ha quedado como se esperaba: una línea de la capa «M-DUCTO» (código B1)", f.exception.claro)
+        self.assertIn("Te lo he dejado centrado en AutoCAD", f.exception.claro)
+        self.assertEqual(self.acad.enfocado, "B1")
+        self.assertIn("código B1", control_cad.cambios({}), "y se puede preguntar despues")
+
+    def test_each_thing_that_can_go_wrong_with_one_is_said_by_its_name(self):
+        O, base = ev.Objeto, (0, 0, 0, 10, 2, 0)
+        antes = {h: O("BlockReference", "MUROS", base, (0.0, 0.0, 0.0)) for h in "ABCDE"}
+        debe = {h: O("BlockReference", "OTRA" if h == "C" else "MUROS", (0, 0, 0, 100, 20, 0), (0.0, 0.0, 0.0)) for h in "ABCD"}
+        hay = {"A": O("BlockReference", "MUROS", (0, 0, 0, 101.5, 20, 0), (0.0, 0.0, 0.0)), "B": O("BlockReference", "MUROS", (3, 0, 0, 103, 20, 0), (3.0, 0.0, 0.0)),
+               "C": O("BlockReference", "MUROS", (0, 0, 0, 100, 20, 0), (0.0, 0.0, 0.0)), "E": antes["E"]}
+        _que, como = ev.observa(ev.Foto("d", "s:1", antes), debe, ev.Foto("d", "s:2", hay))
+        dicho = {c.id: orden_cad.que_le_pasa(c) for c in como.casos}
+        self.assertEqual({h: d.split("): ")[1] for h, d in dicho.items()}, {
+            "A": "mide 101,5 × 20 y debía medir 100 × 20", "B": "está a 3 unidades de donde debía", "C": "tenía que pasar a «OTRA» y sigue en la suya",
+            "D": "ha desaparecido", "E": "tenía que borrarse y sigue ahí"})
+        self.assertTrue(dicho["A"].startswith("un bloque de la capa «MUROS» (código A)"))
 
     def test_rounding_like_his_autocad_is_forgiven_and_a_tenth_is_not(self):
         lejos = [(h, c, x + 6.2e6, y) for h, c, x, y in PLANTA]

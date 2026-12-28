@@ -27,6 +27,7 @@
 <script defer src="/conexiones.js"></script>
 <script defer src="/formato.js"></script>
 <script defer src="/taller.js"></script>
+<script defer src="/ahora.js"></script>
 <script defer src="/planos.js"></script>
 <script defer src="/informe.js"></script>
 <script defer src="/trabajos.js"></script>
@@ -1154,6 +1155,7 @@
 
     <!-- El sitio de trabajo: lo dicho (#hablado), entero y a lo grande, y a su derecha el programa con el que se esta. -->
     <aside class="taller" id="taller" aria-label="El programa con el que trabajas">
+      <h2 class="ah-titulo" id="ahTitulo" hidden>Sesión actual</h2>
       <div class="in-lado" id="inLado" hidden>
         <p class="in-nota" id="inNota" aria-live="polite"></p>
         <div class="in-todo" id="inTodo">
@@ -1172,11 +1174,17 @@
         </div>
       </div>
       <div class="programa">
-        <label for="tPrograma">Trabajo con</label>
+        <label for="tPrograma">Aplicación</label>
         <select id="tPrograma"></select>
         <p class="como" id="tEstado" aria-live="polite"></p>
         <button type="button" id="tConecta" hidden></button>
+        <p class="ah-archivo" id="ahArchivo" hidden></p>
         <div class="prueba" id="tFrases"></div>
+      </div>
+      <div class="ah-todo" id="ahSesion" hidden>
+        <div class="ah-parte"><h3>Ahora</h3><p class="ah-estado" id="ahEstado"><b id="ahDice"></b><time id="ahReloj" hidden></time></p><p class="ah-pie" id="ahMas"></p></div>
+        <div class="ah-parte" id="ahActividad" hidden><h3>Actividad</h3><ul id="ahPasos"></ul></div>
+        <details class="ah-parte ah-detalle"><summary><span>Detalles y consumo</span><em id="ahGasto"></em></summary><dl id="ahDatos"></dl><p class="ah-pie">Es lo de Claude. La voz se cuenta aparte, abajo a la izquierda.</p></details>
       </div>
       <figure id="tVista" hidden><figcaption>Lo que se ve</figcaption><button type="button" id="tAmplia" title="Verlo grande"><img id="tFoto" alt=""></button></figure>
       <div class="hecho" id="tHecho" hidden><h3>Lo que he hecho aquí</h3><ul id="tActos"></ul></div>

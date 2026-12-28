@@ -100,6 +100,7 @@ async function abre(rutas={},{llave='#llave',estado={},prepara=()=>{}}={}){
     // El sitio de trabajo, fingido: `caja.fotos` son las imágenes puestas para mandarle.
     LivInforme:{arranca(){},pinta(...a){(caja.informes=caja.informes||[]).push(a)},fuera(){},ve(){},turno(){}},
     LivPlanos:{arranca:m=>{caja.planos=m},pinta(){}},
+    LivAhora:{arranca:m=>{caja.ahora=m},trae(){},pinta(){caja.repintes=(caja.repintes||0)+1}},
     LivTaller:{arranca(){},trae:()=>taller.push('trae'),listas:async()=>{taller.push('listas')},puestas:()=>(caja.fotos||[]).length,
       van:()=>{const van=caja.fotos||[];caja.fotos=[];return van},recibe:a=>{const van=a.filter(x=>/^image/.test(x.type));taller.push(['recibe',van.length]);return van.length}},
     LivOido:{abre:async()=>{},suelta(){},escucha:async()=>null,dicta:async()=>'',suelta_dictado(){},dictable:false},
@@ -3447,4 +3448,20 @@ test('Un código de LIV se pregunta en palabras: qué cambia, qué no y lo leíd
   assert.equal(todo.children.at(-1).textContent,'He mirado el código: cambia las vistas; no tiene nada que guarde.');
   const mas=caja.children.at(-1);
   assert.deepEqual([mas.open,mas.children[0].textContent],[false,'Ver el código']);
+});
+
+test('«Sesión actual» sabe los pasos del chat, lo que lleva el turno y lo que costó lo último',async()=>{
+  let sigue;const llega=new Promise(r=>{sigue=r});
+  const v=await abre({trabajos:()=>({carpetas:[],chats:[CHAT],proyectos:[]}),trabajo_abre:c=>({id:c.id,antes:0,turnos:[],dibujos:[]}),
+    turno:async()=>{await llega;return [{t:'accion',ve:'AutoCAD · leer las capas',ok:true},{t:'sigue',usd:.03,paso:1},{t:'texto',d:'Hecho.'},{t:'fin',usd:.05,tarea:.06,mes:1,con:'Opus'}]}});
+  v.caja.escena='charla';
+  await vm.runInContext('LivTrabajos.abre("'+CHAT.id+'")',v.caja);
+  const va=v.escribe('mira las capas');await new Promise(r=>setTimeout(r,10));
+  const antes=v.caja.repintes;
+  assert.deepEqual([v.caja.ahora.chat(),v.caja.ahora.turno(CHAT.id).paso,v.caja.ahora.turno(CHAT.id).usd],[CHAT.id,'',0]);
+  sigue();await va;
+  assert.ok(v.caja.repintes>antes+2,'se repinta con cada paso y al acabar');
+  assert.equal(v.caja.ahora.turno(CHAT.id),null);
+  assert.deepEqual(JSON.parse(JSON.stringify(v.caja.ahora.piezas(CHAT.id).filter(k=>k.paso).map(k=>k.paso))),[{ve:'AutoCAD · leer las capas',ok:true}]);
+  assert.deepEqual({...v.caja.ahora.ultimo(CHAT.id)},{usd:.06,con:'Opus'});
 });

@@ -50,7 +50,7 @@ ARCHIVOS = {
     "/cuaderno.js": ("cuaderno.js", "text/javascript"), "/monday.js": ("monday.js", "text/javascript"), "/sistema.js": ("sistema.js", "text/javascript"), "/tablon.js": ("tablon.js", "text/javascript"),
     # Las peticiones, las tarjetas que esperan un clic, y seguir donde se estaba si se recarga o se corta.
     "/red.js": ("red.js", "text/javascript"), "/permisos.js": ("permisos.js", "text/javascript"), "/sesion.js": ("sesion.js", "text/javascript"),
-    "/formato.js": ("formato.js", "text/javascript"), "/taller.js": ("taller.js", "text/javascript"), "/planos.js": ("planos.js", "text/javascript"), "/informe.js": ("informe.js", "text/javascript"), "/trabajos.js": ("trabajos.js", "text/javascript"),
+    "/formato.js": ("formato.js", "text/javascript"), "/taller.js": ("taller.js", "text/javascript"), "/ahora.js": ("ahora.js", "text/javascript"), "/planos.js": ("planos.js", "text/javascript"), "/informe.js": ("informe.js", "text/javascript"), "/trabajos.js": ("trabajos.js", "text/javascript"),
     # El oido en directo de la conversacion fluida, y su microfono.
     "/escucha.js": ("escucha.js", "text/javascript"), "/escucha-entra.js": ("escucha-entra.js", "text/javascript"),
     "/rostro.jpg": ("rostro.jpg", "image/jpeg"), "/cerrados.jpg": ("cerrados.jpg", "image/jpeg"),
@@ -676,7 +676,7 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
                     try:
                         trabajos.llega(suyo, [{"t": "accion", "ve": f"encargo · {hecho['titulo']}", "ok": hecho["como"] == "hecho",
                                                **({} if hecho["como"] == "hecho" else {"dice": encargos.COMO[hecho["como"]]})},
-                                              {"t": "texto", "d": hecho["corto"] or hecho["dice"]}])
+                                              {"t": "texto", "d": hecho["corto"] or hecho["dice"]}], hecho["gasto"])
                     except (OSError, Fallo):       # la ventana lo ensena igual; al reabrir el chat no saldria
                         pass
             self._responde(_json({"llamada": llamada, "solas": a.solas(), "avisos": tocan, "encargos": hechos, "novedades": novedades,

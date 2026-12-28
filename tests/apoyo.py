@@ -44,8 +44,17 @@ def llama_a(servidor, herramienta: str, **datos):
     return json.loads(uno.text) if uno.type == "text" else (base64.b64decode(uno.data), uno.mime_type)
 
 
+def _nada_cogido(caso) -> None:
+    """Un programa que se queda cogido dejaria esperando a la prueba siguiente que lo use, y a ninguna de las dos se le veria."""
+    from nucleo import reparto
+    quedan = sorted(reparto._TIENE)
+    reparto._TIENE.clear()
+    caso.assertEqual(quedan, [], "esta prueba deja un programa cogido")
+
+
 def casa_de_prueba(caso):
     """Mandar todo lo que LIV guarda a una carpeta que se borra al acabar."""
+    caso.addCleanup(_nada_cogido, caso)                # la primera: corre la ultima
     raiz = Path(tempfile.mkdtemp(prefix="liv-prueba-"))
     caso.addCleanup(shutil.rmtree, raiz, True)
     for nombre, valor in (("AGENTE", raiz), ("CLAVE", raiz / "clave.txt"), ("CLAVE_VOZ", raiz / "clave-voz.txt"),

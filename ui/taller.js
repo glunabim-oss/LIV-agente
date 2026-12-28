@@ -27,6 +27,7 @@ const FRASES={
   dalux:['¿Qué incidencias hay abiertas en la obra?'],
   bimcollab:['¿Qué incidencias tengo asignadas?'],
 };
+const ESPERA=window.LIV_ESPERA||1500;
 const COMO={mira:'miró',cambia:'cambió',script:'script'};
 let manos=null, vista=null, pedido=0, foto={n:0,url:''};
 const puestas=[];                                  // {n,nombre,url}, en el orden en que se pusieron
@@ -122,6 +123,7 @@ async function trae(cuerpo={}){
   pintaPuestas();
   pinta();
   if(manos.planos)manos.planos(d.planos);
+  if(manos.ahora)manos.ahora(d,suyo);
   if(manos.informe)manos.informe(d.informe,suyo);
 }
 function pinta(){
@@ -140,13 +142,17 @@ function pinta(){
   $('tEstado').className='como'+(lista_ya?' bien':p?' falta':'');
   $('tEstado').textContent=!p?'Elige uno y no tendrás que decirme en cuál en cada orden.'
     :lista_ya?'Conectado. Lo que cambie en '+p.nombre+' te lo enseño antes, y espera tu clic.'
-    :p.estado==='puesta'?p.dice:p.nombre+' aún no está conectado a LIV.';
-  $('tConecta').hidden=!p||p.estado==='puesta';
-  if(p)$('tConecta').textContent='Conectar '+p.nombre;
+    :p.estado==='puesta'?p.dice:p.estado==='yendo'?'Conectando con '+p.nombre+'…'
+    :otra_no(p)?p.dice:p.nombre+' aún no está conectado a LIV.';
+  // Conectado una vez, pero ahora no contesta: se vuelve a probar aqui mismo, sin ir a Conexiones.
+  const otra=!!p&&(p.estado==='puesta'&&!!p.cerrado||p.estado==='yendo'&&vuelve);
+  $('tConecta').hidden=!p||p.estado==='puesta'&&!p.cerrado;
+  $('tConecta').disabled=!!p&&p.estado==='yendo'&&vuelve;
+  if(p)$('tConecta').textContent=otra?(p.estado==='yendo'?'Conectando…':'Reconectar'):'Conectar '+p.nombre;
   $('tFrases').replaceChildren(...(p&&p.estado==='puesta'?FRASES[p.id]||[]:[]).map(f=>{
     const b=crea('button',undefined,f);b.type='button';b.onclick=()=>manos.di(f);return b}));
   pintaVista();
-  $('tHecho').hidden=!(vista.actos||[]).length;
+  $('tHecho').hidden=!!vista.chat||!(vista.actos||[]).length;       // en un chat, sus pasos van en «Actividad»
   $('tActos').replaceChildren(...(vista.actos||[]).map(a=>{
     const li=crea('li',a.bien?'':'mal');
     li.append(crea('span','que',a.accion.replace(/_/g,' ')),crea('em',undefined,(a.bien?COMO[a.como]||'':'falló')+' · '+a.cuando));
@@ -165,12 +171,33 @@ async function pintaVista(){
   foto.url=url;
   $('tFoto').src=$('tFotoGrande').src=url;$('tFoto').alt='Lo último que ha enseñado '+w.programa;
 }
+// Volver a probar un programa que no contestaba. Se mira cada poco hasta que diga si si o si no.
+let vuelve=false;
+const otra_no=p=>p.estado==='fallo';                    // lo ha intentado y no: se dice por qué
+async function reconecta(cual){
+  if(vuelve)return;
+  vuelve=true;$('tConecta').disabled=true;$('tConecta').textContent='Conectando…';
+  try{
+    await manos.reconecta(cual);
+    for(let n=0;n<40;n++){
+      await trae();
+      const p=vista&&vista.programas.find(x=>x.id===cual);
+      if(!p||p.estado!=='yendo'||vista.elegido!==cual)break;
+      await new Promise(r=>setTimeout(r,ESPERA));
+    }
+  }catch(e){manos.fallo(e)}
+  finally{vuelve=false;if(vista)pinta()}
+}
 function arranca(m){
   manos=m;
   $('tPrograma').onchange=()=>trae({programa:$('tPrograma').value});
   $('tAmplia').onclick=()=>grande($('tFoto').src,'Lo que ha enseñado el programa');
   $('tEncoge').onclick=()=>$('tGrande').close();
-  $('tConecta').onclick=()=>{if(vista&&vista.elegido)manos.conecta(vista.elegido)};
+  $('tConecta').onclick=()=>{
+    const p=vista&&vista.programas.find(x=>x.id===vista.elegido);
+    if(!p)return;
+    if(p.estado==='puesta')reconecta(p.id);else manos.conecta(p.id);
+  };
   $('ponImagen').onclick=()=>$('eligeImagen').click();
   $('eligeImagen').onchange=()=>{const f=[...($('eligeImagen').files||[])];$('eligeImagen').value='';
     if(f.length&&!recibe(f))manos.fallo(Error('Eso no es una imagen.'))};

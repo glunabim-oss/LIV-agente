@@ -8,6 +8,36 @@ from . import autocad, fichas
 from .errores import Fallo
 
 # En el ensayo con un AutoCAD de verdad (2026, conector 2.6.1) Ctrl+Z no deshizo el cambio, y no consta por que. Hasta saberlo, no se promete.
+# Como se llaman las cosas de un plano, para quien lo dibuja.
+TIPOS = {"Line": "una línea", "Polyline": "una polilínea", "Polyline2d": "una polilínea", "Polyline3d": "una polilínea 3D", "BlockReference": "un bloque",
+         "Arc": "un arco", "Circle": "un círculo", "Ellipse": "una elipse", "Spline": "una spline", "Hatch": "un sombreado", "DBText": "un texto",
+         "MText": "un texto", "Region": "una región", "Solid": "un sólido relleno", "Solid3d": "un sólido 3D", "Face": "una cara 3D", "DBPoint": "un punto",
+         "Wipeout": "una máscara (wipeout)", "RasterImage": "una imagen", "Viewport": "una ventana", "ProxyEntity": "un objeto de otro programa",
+         "MLine": "una multilínea", "Mline": "una multilínea", "Table": "una tabla", "Leader": "una directriz", "MLeader": "una directriz"}
+
+
+def _numero(x: float) -> str:
+    return f"{x:,.3f}".rstrip("0").rstrip(".").replace(",", " ").replace(".", ",")
+
+
+def que_le_pasa(c) -> str:
+    """Un objeto que no ha quedado como se esperaba, en una frase: cual es y que se ve en el. `c`: un `evidencia_cad.Caso`."""
+    que = TIPOS.get(c.tipo) or ("una cota" if "Dimension" in c.tipo else f"un objeto «{c.tipo}»" if c.tipo else "un objeto")
+    dice = f"{que} de la capa «{c.capa}» (código {c.id}): "
+    if c.pasa == "falta":
+        return dice + "ha desaparecido"
+    if c.pasa == "vuelve":
+        return dice + "tenía que borrarse y sigue ahí"
+    if c.pasa == "capa":
+        return dice + f"tenía que pasar a «{c.donde}» y sigue en la suya"
+    if c.pasa == "igual":
+        return dice + "se ha quedado como estaba, sin cambiar"
+    if c.pasa == "medida":
+        ahora, antes = (" × ".join(_numero(x) for x in m) for m in (c.mide, c.debia))
+        return dice + (f"mide {ahora} y debía medir {antes}" if ahora != antes else "su medida se aparta menos de una milésima")
+    return dice + f"está a {_numero(c.fuera)} unidades de donde debía"
+
+
 VUELTA_CAD = "Guarda antes: Ctrl+Z puede no deshacerlo. Para volver atrás, cierra el dibujo sin guardar."
 FILAS = 8
 # Lo que hace cada herramienta: (accion, el boton). «{n}» es a cuantos objetos afecta.

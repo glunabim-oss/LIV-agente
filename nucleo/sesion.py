@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 import threading
+import time
 import uuid
 
 from . import lugar
@@ -58,6 +59,7 @@ class Sesion:
         self._id, self._dicho, self._hilo = "", "", ""
         self._lineas: list[dict] = []
         self._marcha = False
+        self._empezo = 0.0
 
     @property
     def id(self) -> str:
@@ -66,6 +68,7 @@ class Sesion:
     def empieza(self, dicho: str = "", hilo: str = "") -> str:
         with self._cerrojo:
             self._id, self._dicho, self._marcha, self._lineas = "tu_" + uuid.uuid4().hex, dicho, True, []
+            self._empezo = time.monotonic()
             self._hilo = hilo if HILOS.fullmatch(hilo or "") else ""
             return self._id
 
@@ -102,4 +105,5 @@ class Sesion:
             if not self._id:
                 return None
             desde = max(0, sec) if visto == self._id and isinstance(sec, int) else 0
-            return {"id": self._id, "dicho": self._dicho, "hilo": self._hilo, "marcha": self._marcha, "eventos": self._lineas[desde:]}
+            return {"id": self._id, "dicho": self._dicho, "hilo": self._hilo, "marcha": self._marcha, "eventos": self._lineas[desde:],
+                    **({"lleva": round(time.monotonic() - self._empezo, 1)} if self._marcha else {})}

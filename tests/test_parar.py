@@ -6,7 +6,7 @@ import time
 import unittest
 from unittest import mock
 
-from nucleo import agente, habla, herramientas, lugar, nube, permiso, programas
+from nucleo import agente, habla, herramientas, lugar, nube, permiso, programas, reparto
 from nucleo.propuesta import Propuesta
 from tests.apoyo import Red, _http, casa_de_prueba, respuesta
 from tests.test_agente import usa
@@ -75,7 +75,9 @@ class PararTests(unittest.TestCase):
 
     def test_a_card_that_replaces_another_takes_it_away(self):
         """«Sustituye a la anterior, que no hay que aprobar»: la persona tenia que adivinar cual."""
-        a, orden = self.pon(Lenta()), {"programa": "Revit", "herramienta": "execute_csharp", "datos": {"code": "x"}}
+        a = self.pon(Lenta())
+        self.addCleanup(reparto.suelta, a)                  # aqui no hay turno que lo suelte al acabar
+        orden = {"programa": "Revit", "herramienta": "execute_csharp", "datos": {"code": "x"}}
         with mock.patch.object(programas, "_pide_permiso", return_value=True), mock.patch.object(programas, "propone", return_value=Propuesta.de("x")), \
                 mock.patch.object(permiso, "claro", return_value={"que": "x"}):
             manos = herramientas.por_nombre()

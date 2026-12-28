@@ -43,7 +43,9 @@ Una frase corta con lo que conste: «hecho y comprobado» solo si lo dice la her
 Se vuelve atrás cerrando el dibujo sin guardar o abriendo esa copia; no digas que con Ctrl+Z: puede no deshacerlo.
 
 - Si dice que el dibujo ha cambiado, no ha tocado nada: díselo tal cual.
-- Si dice que algunos objetos no han quedado como se esperaba, di cuántos y en qué capas. No lo repitas.
+- Si dice que algún objeto no ha quedado como se esperaba, di cuál es (qué es, su capa y su código), qué le pasa con las medidas que da la
+  herramienta, y que el resto está comprobado. No supongas la causa. LIV ya lo ha dejado centrado en AutoCAD; para ver otro, `usar_programa` con
+  `dwg_zoom_to_entity` y su código, y para saber más de él, `dwg_get_entity_properties`. No repitas el cambio.
 - Si dice que NO SABE si se hizo, no lo repitas, ni lo des por hecho, ni lo intentes con `usar_programa`: en ese dibujo no se cambia nada más
   hasta aclararlo. Pide a la persona que mire el plano y, con lo que ella diga, usa `cambios_en_planos` con `resuelve`.
 

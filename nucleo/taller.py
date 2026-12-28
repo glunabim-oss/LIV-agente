@@ -12,7 +12,7 @@ import base64
 import threading
 import time
 
-from . import fichas, hilo, historial, informes, lugar, programas, trabajos
+from . import fichas, hilo, historial, informes, lugar, procesos, programas, trabajos
 from .documentos import PESO_FOTO, _clase, a_medida
 from .errores import Fallo
 
@@ -133,6 +133,9 @@ def _actos(cual: str) -> list:
     return [(a, str(a.get("programa") or "")) for a in (programas.actos(8, chat=chat) if chat else programas.actos(8, cual) if cual else [])]
 
 
+EXE = {"autocad": "acad.exe", "revit": "revit.exe", "sketchup": "sketchup.exe", "blender": "blender.exe"}
+
+
 def panel() -> dict:
     cual = elegido()
     filas = [programas._fila(programas.POR_ID[p]) for p in OFICIO]
@@ -140,6 +143,8 @@ def panel() -> dict:
     nombre = programas.POR_ID[cual].nombre if cual else ""
     return {"programas": [{k: f[k] for k in ("id", "nombre", "estado", "dice", "cerrado") if k in f} for f in filas],
             "elegido": cual, "imagenes": puestas(), "caben": CUANTAS,
+            "abierto": procesos.nombre_abierto(EXE[cual]) if cual in EXE else "",
+            "chat": trabajos.resumen(hilo.en()) if hilo.en() else None,
             "vista": {k: vista[k] for k in ("n", "programa", "accion")} if vista and (hilo.en() or vista["programa"] == nombre) else None,
             "informe": informes.vista(hilo.en()),
             "planos": historial.breve() if cual in ("", "autocad") else {"filas": [], "total": 0},

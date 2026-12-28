@@ -342,6 +342,6 @@ def acabados() -> list[dict]:
                 e.contado = True
                 if e.como != "parado":         # el que lo paro ya lo sabe
                     out.append({"n": e.numero, "titulo": e.titulo, "como": e.como, "dice": e.dice[:900],
-                                "corto": corto(e.dice), "origen": e.origen, "chat": e.chat,
+                                "corto": corto(e.dice), "origen": e.origen, "chat": e.chat, "gasto": round(e.usd, 5),
                                 **({"usd": round(e.usd, 2), **_lo_dibujado(e)} if e.boceto else {})})
     return out

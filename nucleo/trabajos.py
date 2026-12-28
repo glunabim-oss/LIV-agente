@@ -244,10 +244,10 @@ def toca(chat: str, usd: float = 0.0) -> None:
             _cambia(chat, tocado=int(time.time()), usd=round(float(fila(chat).get("usd") or 0.0) + usd, 5))
 
 
-def llega(chat: str, eventos: list) -> None:
-    """Algo que acaba fuera de un turno: un modelo encargado aparte."""
+def llega(chat: str, eventos: list, usd: float = 0.0) -> None:
+    """Algo que acaba fuera de un turno: un modelo encargado aparte. `usd`: lo que ha costado."""
     _suma(chat, {"turno": "tu_" + uuid.uuid4().hex, "dicho": "", "ev": _resume(eventos)})
-    toca(chat)
+    toca(chat, usd)
 
 
 def turnos(chat: str, marcha: str = "", cola: str = "") -> list[dict]:
@@ -338,6 +338,22 @@ def vista(chat: dict, marcha=(), esperan=(), cola=(), quedan=(), cortados=()) ->
             "programa": _nombre_programa(chat.get("programa")), "cuando": _cuando(chat.get("tocado")), "usd": round(float(chat.get("usd") or 0.0), 3),
             "como": "marcha" if chat["id"] in marcha else "espera" if chat["id"] in esperan else "cola" if chat["id"] in cola
             else "parada" if chat["id"] in quedan else "cortada" if chat["id"] in cortados else ""}
+
+
+def resumen(chat: str) -> dict:
+    """Lo que lleva un chat: lo gastado en Claude, cuando empezo y cuantas cosas se le han pedido."""
+    suyo, pedidos = fila(chat), set()
+    try:
+        for linea in _hoja(chat).read_text(encoding="utf-8").splitlines():
+            try:
+                dato = json.loads(linea)
+            except ValueError:
+                continue
+            if isinstance(dato, dict) and dato.get("dicho") and dato.get("turno") != "tu_cola":
+                pedidos.add(str(dato.get("turno")))
+    except (OSError, UnicodeDecodeError):
+        pass                                       # sin su hoja se dice lo demas
+    return {"usd": round(float(suyo.get("usd") or 0.0), 4), "empezo": _cuando(suyo.get("creado")), "veces": len(pedidos)}
 
 
 def panel(marcha=(), esperan=(), cola=(), quedan=(), cortados=()) -> dict:

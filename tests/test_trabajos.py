@@ -65,6 +65,18 @@ class Guardado(unittest.TestCase):
         self.assertEqual(trabajos.nuevo("limpia el plano")["carpeta"], "")
         self.assertIn("ID-0160 Loteo Norte", trabajos.rastro(trabajos.nuevo("mide", una)["id"]))
 
+    def test_what_a_chat_has_cost_counts_everything_done_for_it(self):
+        chat = trabajos.nuevo("limpia el plano")["id"]
+        for turno, dicho in (("tu_1", "limpia el plano"), ("tu_2", "y centralo")):
+            trabajos.empieza(chat, turno, dicho)
+            trabajos.acaba(chat, turno, [{"t": "texto", "d": "ya"}, {"t": "fin", "como": "completo", "usd": 0.02}])
+        trabajos.llega(chat, [{"t": "texto", "d": "El modelo esta."}], 0.5)      # lo que se le encargo aparte
+        r = trabajos.resumen(chat)
+        self.assertEqual((r["usd"], r["veces"], bool(r["empezo"])), (0.54, 2, True))
+        self.assertEqual(taller.panel()["chat"], None, "sin un chat abierto no hay cuenta que ensenar")
+        with hilo.dentro(chat):
+            self.assertEqual(taller.panel()["chat"]["usd"], 0.54)
+
     def test_what_happened_comes_back_and_a_cut_turn_says_so(self):
         chat = trabajos.nuevo("limpia el plano")["id"]
         trabajos.empieza(chat, "tu_1", "limpia el plano")

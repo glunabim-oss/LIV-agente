@@ -101,6 +101,19 @@ class VentanasTests(Caso):
         self.assertEqual((hallado["nombre"], hallado["donde"]), ("hospital.rvt", "Hospital"))
         self.assertNotIn("/x/", str(hallado), "la ruta no sale")
 
+    def test_the_open_file_of_a_program_is_read_from_its_window_and_not_guessed(self):
+        casos = {"Autodesk AutoCAD 2026 - [Planta 2 - Clima.dwg]": "Planta 2 - Clima.dwg", "Autodesk AutoCAD 2026": "",
+                 "Autodesk Revit 2026.2 - [Torre Norte - Plano de planta: Nivel 1]": "Torre Norte",
+                 "Autodesk Revit 2026.2 - [ID-014 - Torre - Plano de planta: Nivel 1 - Clima]": "ID-014 - Torre",
+                 "Autodesk AutoCAD 2026 - C:\\obra\\Cubierta.dwg": "Cubierta.dwg", "casa [C:\\obra\\casa.blend] - Blender 5.0": "casa.blend",
+                 "* Caldera.skp - SketchUp Pro 2026": "Caldera.skp", "(Unsaved) - Blender 5.0": ""}
+        for titulo, archivo in casos.items():
+            with mock.patch.object(tablero, "abiertas", lambda t=titulo: [{"asa": 1, "pid": 5, "titulo": t}]), \
+                    mock.patch.object(procesos, "de_pid", lambda pid: ("x.exe", "")):
+                self.assertEqual(procesos.nombre_abierto("x.exe"), archivo, titulo)
+                self.assertEqual(procesos.nombre_abierto("otro.exe"), "")
+
+
 
 @unittest.skipUnless(sys.platform == "win32", "las llamadas a Windows solo existen en Windows")
 class EnWindowsTests(Caso):

@@ -14,7 +14,7 @@ import dataclasses
 import json
 import math
 
-from . import autocad, control_cad, copia_plano, ejecuta_cad, evidencia_cad as ev, guion_cad, historial, operaciones, programas
+from . import autocad, control_cad, copia_plano, ejecuta_cad, evidencia_cad as ev, guion_cad, historial, operaciones, orden_cad, programas
 from .errores import Fallo
 from .propuesta import Propuesta
 
@@ -345,14 +345,23 @@ def hace(args: dict, propuesta: Propuesta | None = None) -> str:
         que, como, sigue = ejecuta_cad.como_queda(dibujo, antes, visto["ordenes"], hecho.sabido, visto["mm"], visto["factor"])
         hecho.apunte.observa(que, sigue, ejecuta_cad.cuenta(como))
         candados = (True, "") if not visto["abre"] else (False, _sin_mirar(visto["abre"])) if sigue else _candados(visto["abre"])
+        enfocado = _encuadra(como)
+    return _dice(visto, hecho.apunte, copia, como, antes, candados, enfocado)
+
+
+def _encuadra(como) -> bool:
+    """El plano entero, o el primero que no cuadra, para verlo. Encuadrar es un detalle: si no puede, el trabajo ya esta hecho."""
+    malo = next((c.id for c in como.casos if c.pasa != "falta"), "") if como else ""
+    for cual, datos in ((("dwg_zoom_to_entity", {"handle": malo}),) if malo else ()) + (("dwg_zoom_extents", None),):
         try:
-            autocad.pide("dwg_zoom_extents")
+            autocad.pide(cual, datos)
+            return cual == "dwg_zoom_to_entity"
         except Fallo:
-            pass                                  # encuadrar es un detalle: el trabajo ya esta hecho
-    return _dice(visto, hecho.apunte, copia, como, antes, candados)
+            continue
+    return False
 
 
-def _dice(visto: dict, apunte: control_cad.Apunte, copia: str, como, antes: ev.Foto, candados: tuple[bool, str]) -> str:
+def _dice(visto: dict, apunte: control_cad.Apunte, copia: str, como, antes: ev.Foto, candados: tuple[bool, str], enfocado: bool = False) -> str:
     """Lo que se cuenta: lo que consta, y nada mas."""
     o = apunte.op
     cola = "\nEl archivo no se ha guardado. " + f"El plano como estaba en el disco queda en {copia_plano.DONDE}: «{copia}»." \
@@ -364,9 +373,13 @@ def _dice(visto: dict, apunte: control_cad.Apunte, copia: str, como, antes: ev.F
     if o.estado == "parcial":
         mal = collections.Counter(antes.objetos[h].capa if h in antes.objetos else "?" for h in (*como.distintos, *como.faltan, *como.vuelven))
         n = sum(mal.values())
-        fallo = Fallo(f"AutoCAD dice que lo ha hecho, pero {n} objetos no han quedado como se esperaba, en las capas: {_nombres(f'{c} ({k})' for c, k in mal.most_common(6))}. "
-                      "O el cambio no les ha llegado bien, o la persona ha tocado algo mientras. No lo repitas: díselo y que lo mire." + puntos + cola, "PLANO_PARCIAL", 409)
-        fallo.claro = f"Hecho, pero {n} objetos no han quedado como se esperaba. Mira el plano. Para volver atrás, ciérralo sin guardar." + ("" if candados[0] else " " + candados[1])
+        cuantos = "un objeto no ha quedado" if n == 1 else f"{n} objetos no han quedado"
+        cuales = [orden_cad.que_le_pasa(c) for c in como.casos]
+        visto_ = (" Te lo he dejado centrado en AutoCAD." if n == 1 else " Te he dejado centrado el primero en AutoCAD.") if enfocado else ""
+        fallo = Fallo(f"AutoCAD dice que lo ha hecho, pero {cuantos} como se esperaba, en las capas: {_nombres(f'{c} ({k})' for c, k in mal.most_common(6))}. "
+                      + "\n- ".join(["Cuáles, y lo que se mide en cada uno:", *cuales]) + (f"\n- y {n - len(cuales)} más" if n > len(cuales) else "") + "\n"
+                      "El porqué no consta: no lo inventes. Di cuál es y qué le pasa con esas medidas, y que el resto está comprobado. No lo repitas." + visto_ + puntos + cola, "PLANO_PARCIAL", 409)
+        fallo.claro = f"Hecho, pero {cuantos} como se esperaba: {'; '.join(cuales[:2])}{f' y {n - 2} más' if n > 2 else ''}.{visto_} Para volver atrás, cierra el plano sin guardar." + ("" if candados[0] else " " + candados[1])
         return _lanza(fallo)
     if o.estado == "fallida":
         dice = historial.como_quedo(o)

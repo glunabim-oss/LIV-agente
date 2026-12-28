@@ -850,6 +850,49 @@ body[data-escena="charla"] .taller{
 .taller li .que{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .taller li em{flex:none;font-style:normal;color:var(--tenue)}
 .taller li.mal em{color:var(--aviso)}
+/* «Sesion actual»: que hace ahora este chat, lo que ha ido haciendo y lo que lleva gastado. */
+.ah-titulo{font-size:20px;font-weight:700;line-height:1.25;color:var(--texto)}
+.ah-archivo{display:flex;flex-direction:column;gap:1px;margin-top:11px;font-size:13px;line-height:1.45;color:var(--apagado)}
+.ah-archivo b{font-weight:600;color:var(--texto);overflow-wrap:anywhere}
+.ah-todo{display:flex;flex-direction:column;gap:18px}
+.ah-parte{padding-top:16px;border-top:1px solid var(--borde)}
+.ah-todo[hidden],.ah-parte[hidden],.ah-archivo[hidden]{display:none}
+.ah-estado{display:flex;align-items:baseline;gap:9px;font-size:15px;line-height:1.4;color:var(--texto)}
+.ah-estado::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--borde-vivo)}
+.ah-estado.va::before{background:var(--acento);animation:ah-late 1.6s ease-in-out infinite}
+.ah-estado.ojo::before{background:var(--aviso)}
+.ah-estado.cola::before{background:none;box-shadow:inset 0 0 0 2px var(--acento)}
+.ah-estado time{margin-left:auto;font-size:13px;font-variant-numeric:tabular-nums;color:var(--apagado)}
+.ah-pie{margin-top:5px;font-size:13px;line-height:1.5;color:var(--apagado);overflow-wrap:anywhere}
+@keyframes ah-late{50%{opacity:.35}}
+.taller .ah-todo li{display:block;padding:0}
+.ah-paso{
+  display:flex;align-items:flex-start;gap:10px;width:100%;padding:7px 0;border:0;background:none;text-align:left;
+  font:inherit;font-size:13.5px;line-height:1.4;color:var(--suave);cursor:pointer;
+}
+.ah-paso:hover{color:var(--texto)}
+.ah-paso:focus-visible{outline:2px solid var(--acento);outline-offset:2px;border-radius:6px}
+.ah-paso span{flex:1;min-width:0;overflow-wrap:anywhere}
+.ah-paso em{flex:none;font-style:normal;color:var(--aviso)}
+.ah-paso i{flex:none;position:relative;width:14px;height:14px;margin-top:3px}
+.ah-paso.bien i::before{content:"";position:absolute;left:4px;top:0;width:5px;height:10px;border:solid var(--acento);border-width:0 2px 2px 0;transform:rotate(42deg)}
+.ah-paso.mal i::before,.ah-paso.mal i::after{content:"";position:absolute;left:6px;top:1px;width:2px;height:12px;border-radius:1px;background:var(--aviso);transform:rotate(45deg)}
+.ah-paso.mal i::after{transform:rotate(-45deg)}
+.ah-paso.espera i::before{content:"";position:absolute;inset:0;border:2px solid var(--aviso);border-radius:50%}
+.ah-paso.espera i::after{content:"";position:absolute;left:6px;top:4px;width:4px;height:4px;border:solid var(--aviso);border-width:0 0 2px 2px}
+.ah-paso.espera{font-weight:600;color:var(--texto)}
+.ah-detalle summary{display:flex;align-items:baseline;gap:8px;font-size:13.5px;font-weight:600;color:var(--suave);cursor:pointer;list-style:none}
+.ah-detalle summary::-webkit-details-marker{display:none}
+.ah-detalle summary::before{content:"";flex:none;width:6px;height:6px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .15s}
+.ah-detalle[open] summary::before{transform:rotate(45deg)}
+.ah-detalle summary:focus-visible{outline:2px solid var(--acento);outline-offset:3px;border-radius:6px}
+.ah-detalle summary em{margin-left:auto;font-style:normal;font-variant-numeric:tabular-nums;color:var(--texto)}
+.ah-detalle dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;margin-top:10px;font-size:13px;line-height:1.45;color:var(--apagado)}
+.ah-detalle dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;color:var(--texto)}
+.ah-mira{animation:ah-mira 1.8s ease-out}
+@keyframes ah-mira{0%,45%{outline:2px solid var(--acento);outline-offset:6px;border-radius:6px}100%{outline-color:transparent}}
+@media (prefers-reduced-motion:reduce){.ah-estado.va::before{animation:none}}
+body[data-informe] #ahActividad,.taller.con-pasos .prueba{display:none}
 /* El informe de un chat: la hoja en el centro, y a la derecha sus botones, los antecedentes y lo que falta. */
 .in-hoja{display:none}
 body[data-escena="charla"][data-informe="hoja"] :is(#hablado,.empieza){display:none}
@@ -2279,7 +2322,8 @@ button.mo-cifra:hover{background:var(--alza)}
   .tr-acciones select{max-width:130px}
   /* Estrecha: del programa queda cual es y como esta, en un renglon. */
   body[data-escena="charla"] .taller{padding:0;overflow:visible}
-  .taller :is(figure,.hecho,.prueba),.pl-lado h3,#plFilas{display:none}
+  .taller :is(figure,.hecho,.prueba,.ah-titulo,#ahActividad,.ah-detalle,.ah-pie),.taller .ah-parte h3,.pl-lado h3,#plFilas{display:none}
+  .ah-parte{padding:0;border:0}
   .pl-solo{display:block}
   /* Estrecha: del informe, sus botones y lo que falta, en un renglon. */
   body[data-informe] .taller :is(.programa,.pl-lado),#inAntes,.in-pie,.in-parte h3{display:none}

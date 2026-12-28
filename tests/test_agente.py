@@ -306,6 +306,7 @@ class SoloCreceTests(Caso):
         with self.assertRaises(Fallo) as mal:
             a.turno("tengo un perro", self.visto.append)
         self.assertEqual(mal.exception.code, "NUBE_CAIDA")
+        self.assertGreater(mal.exception.gastado, 0, "la primera vuelta se ha pagado: cuenta en lo de su chat")
         self.assertEqual(a.mensajes, antes)
         a.turno("¿te acuerdas?", self.visto.append)
         ultimo = self.red.pedidos[-1]["messages"]

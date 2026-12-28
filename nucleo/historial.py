@@ -69,7 +69,9 @@ def como_quedo(o: op.Operacion) -> str:
 def _cuantos(intento: op.Intento | None) -> str:
     """Cuantos objetos se han comprobado, y como: «todo correcto» seria decir mas de lo que se sabe."""
     datos = json.loads(intento.observado[-1].datos) if intento and intento.observado else {}
-    return " " + datos["dice"][:1].upper() + datos["dice"][1:] if datos.get("dice") else ""
+    dice = " " + datos["dice"][:1].upper() + datos["dice"][1:] if datos.get("dice") else ""
+    cuales = [str(c) for c in datos.get("cuales") or []]
+    return dice + (" " + "; ".join(c[:1].upper() + c[1:] for c in cuales) + "." if cuales else "")
 
 
 def nombre(fila: almacen.Fila) -> str:

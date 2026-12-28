@@ -649,8 +649,9 @@ class Agente:
                               + (" Lo que esperaba su permiso ya no está." if quita else "") + "]")
             emite({"t": "parado", "quita": quita})
             respuesta = ""
-        except Exception:
+        except Exception as exc:
             # Volver a como estaba: lo que la API no llego a aceptar no se queda.
+            exc.gastado = round(usd + self.de_mas, 5)      # no ha salido, pero se ha pagado
             del self.mensajes[marca:]
             if colgando:
                 del self.mensajes[-1]["content"][largo:]
