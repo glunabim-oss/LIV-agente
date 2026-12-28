@@ -12,6 +12,7 @@ import math
 
 from . import enlaces, programas
 from .errores import Fallo
+from .propuesta import Propuesta, igual
 
 TOPE = 40_000                                     # objetos de un dibujo; con mas, se dice y no se toca
 ORDENES = 20                                      # las que admite su conector en una sola operacion
@@ -21,8 +22,8 @@ ESPERA = 300
 UNIDAD = {"mm": 1.0, "cm": 10.0, "m": 1000.0, "pulgadas": 25.4, "pies": 304.8}
 SUYAS = {"millimeters": "mm", "centimeters": "cm", "meters": "m", "inches": "pulgadas", "feet": "pies"}
 QUE = ("limpiar", "capas", "escalar", "centrar")  # y en este orden se hacen, se pidan como se pidan
+YA_NO = {"PLANO_CAPA", "PLANO_NADA", "PLANO_TODO", "PLANO_MEDIDA", "PLANO_CAMBIO"}
 LEJOS = 20                                        # un objeto a mas de tantas veces el tamano del plano esta suelto
-_PLAN: dict = {}                                  # lo ultimo que se ha ensenado para aprobar
 
 
 def _pide(herramienta: str, datos: dict | None = None, plazo: float = 60) -> dict:
@@ -105,9 +106,10 @@ def _nombres(cuales, tope: int = 8) -> str:
 
 def mira() -> str:
     """Las capas con lo que lleva cada una, y lo que mide: con esto se decide que quitar."""
-    _abre()
-    programas._confirma_dibujo()
-    objetos, capas, info = _objetos(), _capas(), _pide("dwg_get_drawing_info")
+    with programas.CAD:
+        _abre()
+        programas._confirma_dibujo()
+        objetos, capas, info = _objetos(), _capas(), _pide("dwg_get_drawing_info")
     cuenta = collections.Counter(o["capa"] for o in objetos)
     marco, sueltos = _marco(objetos)
     unidad = SUYAS.get(str(info.get("insunits") or "").lower(), "")
@@ -160,14 +162,14 @@ def _trozos(ids: list[str], cuantos: int) -> list[list[str]]:
     return [ids[i:i + talla] for i in range(0, len(ids), talla)]
 
 
-def _prepara(args: dict) -> dict:
-    """Los cambios exactos, objeto a objeto, y como se cuentan. No toca nada."""
+def _prepara(args: dict, dibujo: dict | None = None) -> dict:
+    """Los cambios exactos, objeto a objeto, y como se cuentan. No toca nada. Con `dibujo`, ya esta fijado."""
     pasos = [p for p in args.get("pasos") or [] if isinstance(p, dict)]
     if not pasos or any(p.get("que") not in QUE for p in pasos) or len({p["que"] for p in pasos}) != len(pasos):
         raise Fallo("Cada paso lleva `que`, sin repetir: " + ", ".join(QUE) + ".", "PLANO_PASOS", 400)
     por = {p["que"]: p for p in pasos}
     _abre()
-    dibujo = programas._confirma_dibujo()
+    dibujo = dibujo or programas._confirma_dibujo()
     quedan, capas = _objetos(), _capas()
     if not quedan:
         raise Fallo("En el espacio modelo no hay nada.", "PLANO_NADA", 409)
@@ -237,37 +239,48 @@ def _prepara(args: dict) -> dict:
     return {"dibujo": dibujo, "ordenes": ordenes, "puntos": puntos, "ojo": ojo, "que": que[0].upper() + que[1:] + " el plano" if titulos != ["ordenar capas"] else "Ordenar las capas del plano"}
 
 
-def detalle(args: dict) -> str:
+def propone(args: dict) -> Propuesta:
     """Lo que se ensena al pedir permiso. Aqui se decide todo: despues solo se hace lo que se ha visto."""
-    _PLAN.clear()
-    plan = _prepara(args)
-    _PLAN.update(plan, pasos=json.dumps(args.get("pasos"), sort_keys=True))
-    return "\n".join(["Programa: AutoCAD", "Dibujo: " + (plan["dibujo"]["titulo"] or "sin nombre"), *plan["puntos"], *("OJO: " + o for o in plan["ojo"]), "",
+    with programas.CAD:
+        plan = _prepara(args)
+    texto = "\n".join(["Programa: AutoCAD", "Dibujo: " + (plan["dibujo"]["titulo"] or "sin nombre"), *plan["puntos"], *("OJO: " + o for o in plan["ojo"]), "",
                       "Órdenes, en una sola operación:", *(f"{o['cmd']} · {len(o['params']['handles'])} objetos" for o in plan["ordenes"])])
+    return Propuesta.de(texto, **plan)
 
 
-def claro(args: dict) -> dict:
-    if not _PLAN or _PLAN["pasos"] != json.dumps(args.get("pasos"), sort_keys=True):
+def claro(propuesta: Propuesta | None) -> dict:
+    if propuesta is None:
         return {}
-    titulo = _PLAN["dibujo"]["titulo"]
-    return {"que": _PLAN["que"], "donde": "AutoCAD" + (f" · {titulo}" if titulo else ""), "puntos": _PLAN["puntos"], "ojo": _PLAN["ojo"],
+    plan = propuesta.datos
+    titulo = plan["dibujo"]["titulo"]
+    return {"que": plan["que"], "donde": "AutoCAD" + (f" · {titulo}" if titulo else ""), "puntos": plan["puntos"], "ojo": plan["ojo"],
             "vuelta": "Se hace entero o nada. Si no te gusta, se deshace en AutoCAD con Ctrl+Z. No guarda el archivo.", "si": "Sí, hazlo"}
 
 
-def hace(args: dict) -> str:
+def hace(args: dict, propuesta: Propuesta | None = None) -> str:
+    """Sin `pasos`, mirar. Con ellos, lo que dice ESA propuesta y en su dibujo, o nada."""
     if not args.get("pasos"):
         return mira()
-    visto = dict(_PLAN) if _PLAN.get("pasos") == json.dumps(args.get("pasos"), sort_keys=True) else None
-    ahora = _prepara(args)
-    if not visto or visto["dibujo"]["id"] != ahora["dibujo"]["id"] or visto["ordenes"] != ahora["ordenes"]:
-        raise Fallo("El dibujo ha cambiado desde que lo aprobaste. No he tocado nada: vuelve a pedirlo y te enseño cómo queda.", "PLANO_CAMBIO", 409)
-    _PLAN.clear()
-    _pide("dwg_batch_execute", {"commands": json.dumps(ahora["ordenes"]), "atomic": True}, ESPERA)
-    try:
-        _pide("dwg_zoom_extents")
-    except Fallo:
-        pass                                      # encuadrar es un detalle: el trabajo ya esta hecho
-    return "Hecho en AutoCAD, en una sola operación:\n- " + "\n- ".join(ahora["puntos"]) + "\nEl archivo no se ha guardado."
+    if propuesta is None:
+        raise Fallo("Esto solo se hace con el permiso de la persona.", "PLANO_PERMISO", 403)
+    visto = propuesta.datos
+    with programas.CAD:                           # entre fijar el dibujo y escribir no se mete nadie de LIV
+        _abre()
+        programas._fija_dibujo(visto["dibujo"])
+        try:
+            ahora = _prepara(args, visto["dibujo"])
+        except Fallo as fallo:
+            if fallo.code not in YA_NO:
+                raise
+            ahora = {"ordenes": []}               # se pudo proponer y ya no: tambien es que ha cambiado
+        if not igual(visto["ordenes"], ahora["ordenes"]):
+            raise Fallo("El dibujo ha cambiado desde que lo aprobaste. No he tocado nada: vuelve a pedirlo y te enseño cómo queda.", "PLANO_CAMBIO", 409)
+        _pide("dwg_batch_execute", {"commands": json.dumps(visto["ordenes"]), "atomic": True}, ESPERA)
+        try:
+            _pide("dwg_zoom_extents")
+        except Fallo:
+            pass                                  # encuadrar es un detalle: el trabajo ya esta hecho
+    return "Hecho en AutoCAD, en una sola operación:\n- " + "\n- ".join(visto["puntos"]) + "\nEl archivo no se ha guardado."
 
 
 def ve(args: dict) -> str:

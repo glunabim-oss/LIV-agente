@@ -23,6 +23,8 @@ def main() -> int:
         except (AttributeError, ValueError):
             pass
     recuperada = copia.pon_pendiente()            # si se eligio recuperar una copia, antes de leer nada
+    for d in lugar.revisa():                      # un archivo roto se sabe ahora, no al ir a escribir en el
+        print(f"Ojo: el archivo con {d['que']} esta danado. El original esta guardado en {lugar.DANADOS}")
     # Antes de cargar nada: los motores que quedaron vivos de otras veces ocupan la
     # tarjeta y hacen que la voz no quepa.
     viejos = limpia.huerfanos()

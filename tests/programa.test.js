@@ -71,3 +71,29 @@ test('Dice la verdad de dónde está la copia y de lo que no se ha podido',async
   assert.equal(v.boton('Mirar ahora'),undefined);
   assert.equal(v.boton('Recuperar'),undefined);
 });
+
+const ROTO=(mas={})=>({nombre:'TAREAS',que:'tus tareas',espera:true,aparte:'tareas 2026-12-28 070000.json',cuando:Date.now()/1000,copia:Date.now()/1000-86400,...mas});
+test('Un archivo dañado: dice cuál, de cuándo es la copia, y los dos caminos piden dos clics',async()=>{
+  const v=await abre(PROG(),COP({danados:[ROTO()]}),()=>({programa:PROG(),copia:COP({danados:[]}),reinicia:false}));
+  assert.match(v.caja.textContent,/El archivo con tus tareas está dañado/);
+  assert.match(v.caja.textContent,/No escribo en él hasta que elijas/);
+  v.boton('Empezar de cero').onclick();
+  assert.equal(v.pedido.length,1,'un clic no borra nada');
+  v.boton('Recuperar la copia de ayer a las').onclick();
+  assert.ok(v.boton('Empezar de cero'),'el primer clic del otro se olvida');
+  await v.boton('Pulsa otra vez: lo que cambiaste').onclick();
+  assert.deepEqual(v.pedido.at(-1),{que:'dano_copia',nombre:'TAREAS'});
+  assert.match(v.caja.textContent,/Recuperado\./);
+  assert.doesNotMatch(v.caja.textContent,/Datos dañados/);
+  assert.equal(v.reinicios.length,0,'no hace falta reiniciar');
+});
+test('Sin copia buena no la ofrece, y lo que se rehace solo dice qué hay que volver a poner',async()=>{
+  const v=await abre(PROG(),COP({danados:[ROTO({copia:0}),ROTO({nombre:'CORREO',que:'tu cuenta de correo',espera:false,copia:0})]}));
+  assert.equal(v.boton('Recuperar la copia de'),undefined);
+  assert.match(v.caja.textContent,/No tengo ninguna copia buena de esto/);
+  assert.match(v.caja.textContent,/Lo he apartado y sigo sin él\. Pon otra vez tu cuenta/);
+  await v.boton('Seguir así').onclick();
+  assert.deepEqual(v.pedido.at(-1),{que:'dano_cero',nombre:'CORREO'});
+  await v.boton('Abrir la carpeta de los originales').onclick();
+  assert.deepEqual(v.pedido.at(-1),{que:'dano_carpeta'});
+});

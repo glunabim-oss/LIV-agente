@@ -331,6 +331,16 @@ las 14 últimas de cada PC.
 - En un PC nuevo: abre LIV, recupera la copia, y vuelve a poner tu clave de
   Claude, tu correo y las llaves de «Conexiones».
 
+SI UN ARCHIVO CON TUS DATOS APARECE DAÑADO (un corte de luz, un disco que
+falla), sale un botón «Datos dañados» arriba a la derecha.
+- El original no se borra ni se escribe encima: queda guardado aparte, con su
+  fecha. «Abrir la carpeta de los originales» te lleva a él.
+- Si es algo tuyo (tareas, agenda, contactos, proyectos, reuniones, pagos…),
+  LIV no apunta nada ahí hasta que elijas: «Recuperar la copia de…», que trae
+  solo ese archivo y te dice de cuándo es, o «Empezar de cero».
+- Lo que se rehace solo (los ajustes, el estado de Monday…) lo aparta, sigue
+  funcionando y te lo dice.
+
 SI ALGO NO FUNCIONA
 -------------------
 Abre COMPROBAR.cmd. Prueba todo de una pasada (la conexión con Claude, las
@@ -1357,6 +1367,9 @@ Cómo trabaja en ellos:
 - Avisa de lo delicado: a quién escribirá Google, si se sincroniza con el
   modelo central de Revit, si algo borra.
 - Gmail: deja el borrador; enviarlo lo haces tú.
+- Cada tarjeta de AutoCAD vale para el dibujo y los cambios que enseña. Con
+  varias en pantalla, aprobar una nunca hace lo de otra. Si tienes delante
+  otro dibujo, o el tuyo ha cambiado, no toca nada y te lo dice.
 - PLANOS DE AUTOCAD: «limpia el plano y deja solo la arquitectura», «pásalo a
   metros y céntralo», «junta las capas de clima en una». LIV mira las capas,
   te enseña cuántos objetos borra y cuáles se quedan, y con un solo clic lo

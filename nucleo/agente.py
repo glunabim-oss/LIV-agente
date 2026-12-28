@@ -15,6 +15,7 @@ Tres reglas que mandan:
 """
 from __future__ import annotations
 
+import copy
 import datetime as dt
 import queue
 import threading
@@ -276,7 +277,7 @@ class Agente:
         self._mientras: list[str] | None = None    # lo que dice mientras trabaja; None, si no se trabaja
         self.rastro = deque(maxlen=6)      # lo ultimo hablado, para enlazar conversaciones
         self.notas: list[str] = []         # lo que LIV le cuenta al modelo en el proximo turno
-        self.pendientes: dict[int, tuple] = {}
+        self.pendientes: dict[int, tuple] = {}     # numero -> (herramienta, sus datos, lo que se enseno)
         self._numero = 0
         self.gastado = 0.0                 # en esta sesion
         self.nueva()
@@ -303,7 +304,7 @@ class Agente:
 
     def nueva(self) -> None:
         """Empezar una conversacion: aqui, y solo aqui, se fijan instrucciones y herramientas."""
-        self.disena, self._fallos = False, 0
+        self.disena, self._fallos, self.rotos = False, 0, ""
         self.avisadas: set[str] = set()           # notas del cuaderno que ya se le han dicho
         self._reparte()
         # El orden importa para la cache: lo que menos cambia, primero.
@@ -510,6 +511,14 @@ class Agente:
         if sello != self.bandeja:
             self.bandeja = sello
             notas.append(correo.nota_bandeja() or "[La persona ya no tiene archivos puestos para adjuntar.]")
+        # Si algun archivo suyo ha aparecido roto: lo que se lee de el sale vacio, y no es verdad.
+        rotos = ", ".join(d["que"] for d in lugar.danados() if d["espera"])
+        if rotos != self.rotos:
+            self.rotos = rotos
+            notas.append(f"[Hay archivos DAÑADOS en el disco: {rotos}. Lo que tus herramientas digan de eso sale vacío y NO es verdad: no "
+                         "digas que no hay nada. Tampoco puedes apuntar ahí hasta que la persona elija en Ajustes, «Versión y copia de "
+                         "seguridad», entre recuperar la copia o empezar de cero. Si pregunta por ello, díselo.]" if rotos
+                         else "[Los datos que estaban dañados ya están resueltos: vuelve a mirarlos.]")
         # Con que programa esta, si lo ha elegido, y si ha cambiado desde la ultima vez.
         donde = taller.nota() if self.lleva_diario else ""
         if donde != self.donde:
@@ -682,16 +691,21 @@ class Agente:
                 self._a_disenar(emite, "para cambiar el modelo de Revit sigo con Opus")
         if espera or recelo:
             self._numero += 1
-            self.pendientes[self._numero] = (mano, args)
+            args, propuesta = copy.deepcopy(args), None      # lo que se aprueba es esto, aunque luego cambie el mensaje
             try:
-                detalle = (por_recelo(ve, args) if recelo
-                           else mano.detalle(args) if mano.detalle else str(args.get("orden") or ""))
+                if recelo:
+                    detalle = por_recelo(ve, args)
+                elif mano.propone:
+                    propuesta = mano.propone(args)
+                    detalle = propuesta.detalle
+                else:
+                    detalle = mano.detalle(args) if mano.detalle else str(args.get("orden") or "")
             except Fallo as exc:
                 # Lo que no se podria hacer ni con permiso no se le pide a nadie que lo apruebe.
-                del self.pendientes[self._numero]
                 emite(caja.con_tema({"t": "accion", "ve": ve, "ok": False, "dice": getattr(exc, "claro", "") or str(exc)}, mano))
                 return str(exc), True
-            claro = {} if recelo else permiso.claro(mano.nombre, args)
+            self.pendientes[self._numero] = (mano, args, propuesta)
+            claro = {} if recelo else permiso.claro(mano.nombre, args, propuesta)
             emite({**caja.con_tema({"t": "permiso", "n": self._numero, "ve": ve, "detalle": detalle[:DETALLE], **({"claro": claro} if claro else {})}, mano), "breve": True})
             return ("NO ESTÁ HECHO. La orden se ha enseñado en la pantalla y espera a que la "
                     "persona la apruebe. Dile solo que lo tiene para aprobar, en menos de ocho palabras y sin "
@@ -718,7 +732,7 @@ class Agente:
     def decide(self, numero, si: bool, emite) -> dict:
         """Tu respuesta a algo que esperaba permiso. Si es que si, se hace y LIV lo cuenta."""
         try:
-            mano, args = self.pendientes.pop(int(numero))
+            mano, args, propuesta = self.pendientes.pop(int(numero))
         except (KeyError, TypeError, ValueError):
             raise Fallo("Eso ya no esta esperando permiso.", "PERMISO_NADA", 404) from None
         ve = mano.ve(args)
@@ -738,7 +752,7 @@ class Agente:
                     return {"usd": round(aparte, 5), "mes": nube.gasto()["usd"], "tarea": round(self.tarea, 5), "segundos": 0.0, "dijo": ""}
                 bien = True
             else:
-                salida, bien = mano.hace(args), True
+                salida, bien = mano.hace(args, propuesta) if mano.propone else mano.hace(args), True
             if mano.trae_ajeno(args):
                 self.ajeno = True
             if isinstance(salida, list):          # texto e imagenes: aqui va solo el texto

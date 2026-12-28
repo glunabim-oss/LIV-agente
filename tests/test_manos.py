@@ -110,7 +110,7 @@ class GuardarTests(unittest.TestCase):
 
     def test_what_could_not_be_read_is_never_written_over(self):
         lugar.guarda(self.ruta, {"citas": [1, 2, 3]})
-        with mock.patch.object(Path, "read_text", side_effect=PermissionError(13, "ocupado")):
+        with mock.patch.object(Path, "read_bytes", side_effect=PermissionError(13, "ocupado")):
             visto = lugar.lee(self.ruta, {})
         self.assertEqual(visto, {})
         with self.assertRaises(PermissionError):
@@ -355,7 +355,9 @@ class MemoriaTests(unittest.TestCase):
         lugar.MEMORIA.parent.mkdir(parents=True, exist_ok=True)
         lugar.MEMORIA.write_text("{esto no es json", encoding="utf-8")
         self.assertEqual(memoria.todo(), [])
-        self.assertEqual(memoria.recuerda("Dato nuevo."), "Apuntado.")
+        with self.assertRaisesRegex(Fallo, "dañado en el disco"):
+            memoria.recuerda("Dato nuevo.")
+        self.assertEqual(lugar.MEMORIA.read_text(encoding="utf-8"), "{esto no es json", "no se escribe encima")
 
 
 class AvisosTests(unittest.TestCase):

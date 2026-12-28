@@ -12,6 +12,10 @@ function cuando(s){
 }
 const llano = e => String((e && e.message) || 'No se ha podido hacer.').replace(/\s*\[[A-Z][A-Z0-9_]+\]$/, '');
 
+// Lo que hay que saber de lo que se rehace solo.
+const VUELVE = {CORREO:'Pon otra vez tu cuenta en «Correo».', CONEXIONES:'Conecta otra vez tus programas en «Conexiones».', BIMCOLLAB:'Conéctalo otra vez en «Conexiones».',
+  AJUSTES:'Tus ajustes han vuelto a los de fábrica, también el tope de gasto: repásalos.', GASTO:'Lo gastado este mes vuelve a contar desde cero, también para el tope.'};
+
 async function pinta(manos){
   const caja = crea('div', 'pr-caja');
   let d = null, dice = '', espera = '', seguro = '';
@@ -29,7 +33,7 @@ async function pinta(manos){
       d = await manos.pide({que, ...mas});
       espera = '';
       if(d.reinicia){ manos.reinicia(); return; }
-      if(que === 'copia') dice = 'Copia guardada.';
+      dice = {copia:'Copia guardada.', dano_copia:'Recuperado.', dano_cero:mas && 'Hecho. El original se queda guardado.'}[que] || '';
     }catch(e){ espera = ''; dice = llano(e); }
     dibuja();
   }
@@ -68,9 +72,25 @@ async function pinta(manos){
       fila.append(lista, dos('recupera', 'Recuperar esta', 'Pulsa otra vez: cambio lo de ahora por esa copia', () => haz('recupera', 'Preparando la copia…', {nombre:elegida})));
       copia.append(fila);
     }
+    const rotos = crea('section');
+    if((c.danados || []).length){
+      rotos.append(crea('h3', '', 'Datos dañados'));
+      for(const r of c.danados){
+        const uno_ = crea('div', 'pr-dano'), hace = crea('div', 'pr-botones');
+        uno_.append(crea('b', '', 'El archivo con ' + r.que + ' está dañado'), crea('p', 'callado', r.espera
+          ? 'No escribo en él hasta que elijas. El original está guardado.' : 'Lo he apartado y sigo sin él. ' + (VUELVE[r.nombre] || 'Se vuelve a llenar solo.')));
+        if(r.copia) hace.append(dos('r' + r.nombre, 'Recuperar la copia de ' + cuando(r.copia).replace(/^el /, ''), 'Pulsa otra vez: lo que cambiaste después no estará',
+          () => haz('dano_copia', 'Recuperando…', {nombre:r.nombre})));
+        else if(r.espera) uno_.append(crea('p', 'callado', 'No tengo ninguna copia buena de esto.'));
+        hace.append(r.espera ? dos('c' + r.nombre, 'Empezar de cero', 'Pulsa otra vez: empiezo vacío y el original se queda guardado', () => haz('dano_cero', 'Empezando de cero…', {nombre:r.nombre}))
+          : uno('Seguir así', () => haz('dano_cero', '', {nombre:r.nombre})));
+        uno_.append(hace); rotos.append(uno_);
+      }
+      const abre = crea('div', 'pr-botones'); abre.append(uno('Abrir la carpeta de los originales', () => haz('dano_carpeta', 'Abriendo…'))); rotos.append(abre);
+    }
     const abajo = crea('p', 'pr-dice', espera || dice);
     abajo.setAttribute('role', 'status');
-    caja.replaceChildren(version, copia, abajo);
+    caja.replaceChildren(...((c.danados || []).length ? [rotos] : []), version, copia, abajo);
   }
   let elegida = '';
   dibuja();

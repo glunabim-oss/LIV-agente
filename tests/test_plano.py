@@ -1,5 +1,6 @@
 """Lo de siempre en un plano de AutoCAD: entero o nada, solo lo aprobado y sin gastar cabeza."""
 import json
+import threading
 import unittest
 from unittest import mock
 
@@ -9,15 +10,63 @@ from tests.apoyo import Red, casa_de_prueba, respuesta
 
 
 class Acad:
-    """Un AutoCAD de mentira que contesta como el conector, por paginas, y aplica lo que se le manda."""
+    """Un AutoCAD de mentira que contesta como el conector, por paginas, y aplica lo que se le manda.
+
+    Con varios dibujos, como el de verdad: se lee el que esta delante, y se escribe solo si es el que el conector tiene
+    fijado. Si no, DOCUMENT_CHANGED y no empieza."""
+    LEEN = {"dwg_get_drawing_info", "dwg_list_layers", "dwg_query_entities", "dwg_zoom_extents", "dwg_get_current_target",
+            "dwg_list_available_targets", "dwg_switch_target", "dwg_list_open_documents", "dwg_get_entity_properties"}
 
     def __init__(self, objetos, cerradas=(), pagina=3):
-        self.o = {h: dict(capa=c, x=x, y=y, w=1.0) for h, c, x, y in objetos}
+        self.dibujos, self.fijado, self.escrito, self.entre = {}, None, [], lambda h: None
+        self.abre("d1", "Planta.dwg", objetos)
         self.cerradas, self.pagina, self.pedido, self.mandado, self.a_medias = set(cerradas), pagina, [], [], False
+
+    def abre(self, cual, titulo="", objetos=()):
+        """Poner un dibujo delante, como hace la persona con la pestana."""
+        self.dibujos.setdefault(cual, (titulo, {h: dict(capa=c, x=x, y=y, w=1.0) for h, c, x, y in objetos}))
+        self.delante = cual
+
+    @property
+    def o(self):
+        return self.dibujos[self.delante][1]
 
     def __call__(self, _p, h, datos, plazo=0):
         self.pedido.append(h)
+        self.entre(h)
+        if h not in self.LEEN:
+            if self.fijado is None:
+                raise Fallo("TARGET_UNCONFIRMED: the instance and active drawing must be verified before writes.", "MCP_FALLO", 502)
+            if self.fijado != self.delante:
+                raise Fallo("DOCUMENT_CHANGED: the active drawing changed; command was not started.", "MCP_FALLO", 502)
+            self.escrito.append((self.dibujos[self.delante][0], h))
         return json.dumps({"ok": True, "result": getattr(self, h)(datos)})
+
+    def dwg_get_current_target(self, _d):
+        return {"state": "bound" if self.fijado else "none", "pid": 7 if self.fijado else None}
+
+    def dwg_list_available_targets(self, _d):
+        return {"targets": [{"pid": 7}]}
+
+    def dwg_switch_target(self, d):
+        espera = d.get("expected_document_id") or (None if d.get("rebind") else self.fijado)
+        if espera and espera != self.delante:
+            raise Fallo("DOCUMENT_CHANGED: verification expected another document_id. Previous binding was preserved.", "MCP_FALLO", 502)
+        self.fijado = self.delante
+        return {"document_id": self.delante, "document_title": self.dibujos[self.delante][0]}
+
+    def dwg_list_open_documents(self, _d):
+        return {"documents": [{"name": t, "document_id": c, "active": c == self.delante} for c, (t, _o) in self.dibujos.items()]}
+
+    def dwg_get_entity_properties(self, d):
+        ids = d.get("handles") or []
+        return {"entities": [{"handle": h, "ok": h in self.o, "entity": {"type": "Line", "layer": self.o[h]["capa"]} if h in self.o else None}
+                             for h in (json.loads(ids) if isinstance(ids, str) else ids)]}
+
+    def dwg_erase_entities(self, d):
+        for h in d["handles"]:
+            del self.o[h]
+        return {}
 
     def dwg_get_drawing_info(self, _d):
         return {"drawing_name": "Planta.dwg", "insunits": "Meters"}
@@ -66,16 +115,13 @@ class ConPlano(unittest.TestCase):
         casa_de_prueba(self)
         llaves.guarda("autocad", puesta=True)
         self.acad = Acad(PLANTA)
-        self.dibujo = {"id": "d1", "titulo": "Planta.dwg"}
-        for parche in (mock.patch.object(programas, "_mira"), mock.patch.object(programas, "_confirma_dibujo", side_effect=lambda *_a: self.dibujo),
-                       mock.patch.object(enlaces.ACTIVOS, "llama", side_effect=lambda *a, **k: self.acad(*a, **k)),
-                       mock.patch.object(programas._mcp(), "_resultado", side_effect=lambda dicho, cabe: dicho), mock.patch.dict(plano._PLAN, clear=True)):
+        for parche in (mock.patch.object(programas, "_mira"), mock.patch.object(enlaces.ACTIVOS, "llama", side_effect=lambda *a, **k: self.acad(*a, **k)),
+                       mock.patch.object(programas._mcp(), "_resultado", side_effect=lambda dicho, cabe: dicho)):
             parche.start()
             self.addCleanup(parche.stop)
 
     def aprueba(self, **args):
-        plano.detalle(args)
-        return plano.hace(args)
+        return plano.hace(args, plano.propone(args))
 
 
 class PlanoTests(ConPlano):
@@ -99,8 +145,7 @@ class PlanoTests(ConPlano):
         self.assertAlmostEqual(max(xs), 5000)
 
     def test_the_card_says_it_in_words(self):
-        plano.detalle(self.TODO)
-        c = permiso.claro("plano_autocad", {**self.TODO, "para_que": "dejo solo la arquitectura"})
+        c = permiso.claro("plano_autocad", {**self.TODO, "para_que": "dejo solo la arquitectura"}, plano.propone(self.TODO))
         self.assertEqual((c["que"], c["donde"], c["para"]), ("Limpiar, escalar y centrar el plano", "AutoCAD · Planta.dwg", "dejo solo la arquitectura"))
         self.assertEqual(c["puntos"], ["Borra 3 objetos de 2 capas: GAS, M-DUCTO", "Se quedan 4 objetos de: MURO, PUERTA",
                                        "Escala todo ×1 000 (de m a mm): pasa de 10 × 10 a 10 000 × 10 000 unidades", "Lleva el centro del plano al punto 0,0"])
@@ -111,13 +156,15 @@ class PlanoTests(ConPlano):
         self.assertEqual(self.acad.mandado[0][0]["params"]["color_index"], 3)
 
     def test_what_changed_after_the_yes_is_not_touched(self):
-        plano.detalle(self.TODO)
+        suya = plano.propone(self.TODO)
         self.acad.o["C1"] = dict(capa="GAS", x=100, y=50, w=1.0)
         with self.assertRaisesRegex(Fallo, "ha cambiado desde que lo aprobaste"):
-            plano.hace(self.TODO)
-        plano.detalle(self.TODO)
-        self.dibujo = {"id": "d2", "titulo": "Otra.dwg"}
-        with self.assertRaisesRegex(Fallo, "ha cambiado"):
+            plano.hace(self.TODO, suya)
+        suya = plano.propone(self.TODO)
+        self.acad.abre("d2", "Otra.dwg", PLANTA)
+        with self.assertRaisesRegex(Fallo, "es para «Planta.dwg», y en AutoCAD está delante «Otra.dwg»"):
+            plano.hace(self.TODO, suya)
+        with self.assertRaisesRegex(Fallo, "permiso"):
             plano.hace(self.TODO)
         self.assertEqual(self.acad.mandado, [])
 
@@ -125,23 +172,23 @@ class PlanoTests(ConPlano):
         casos = (({"quitar": ["NO-ESTA"]}, "no hay estas capas"), ({"dejar": []}, "di qué capas"), ({"quitar": ["MURO", "PUERTA", "GAS", "M-DUCTO"]}, "plano entero"))
         for datos, dice in casos:
             with self.assertRaisesRegex(Fallo, dice):
-                plano.detalle({"pasos": [{"que": "limpiar", **datos}]})
+                plano.propone({"pasos": [{"que": "limpiar", **datos}]})
         for paso in ({"que": "escalar"}, {"que": "escalar", "factor": 1}, {"que": "escalar", "factor": float("inf")}, {"que": "escalar", "de": "m", "a": "m"}):
             with self.assertRaises(Fallo):
-                plano.detalle({"pasos": [paso]})
+                plano.propone({"pasos": [paso]})
         self.acad.cerradas = {"MURO"}
         with self.assertRaisesRegex(Fallo, "bloqueadas.*MURO"):
-            plano.detalle({"pasos": [{"que": "centrar"}]})
+            plano.propone({"pasos": [{"que": "centrar"}]})
         self.acad.cerradas, self.acad.a_medias = set(), True
         with self.assertRaisesRegex(Fallo, "leer el dibujo entero"):
-            plano.detalle({"pasos": [{"que": "centrar"}]})
+            plano.propone({"pasos": [{"que": "centrar"}]})
         self.assertEqual(self.acad.mandado, [])
 
     def test_something_lost_far_away_does_not_move_the_centre(self):
         self.acad = Acad(PLANTA + [("Z9", "MURO", 9e6, 9e6)])
-        plano.detalle({"pasos": [{"que": "centrar"}]})
-        self.assertIn("Hay un objeto suelto muy lejos", plano._PLAN["ojo"][0])
-        plano.hace({"pasos": [{"que": "centrar"}]})
+        suya = plano.propone({"pasos": [{"que": "centrar"}]})
+        self.assertIn("Hay un objeto suelto muy lejos", suya.datos["ojo"][0])
+        plano.hace({"pasos": [{"que": "centrar"}]}, suya)
         self.assertEqual((self.acad.o["A1"]["x"], self.acad.o["A1"]["y"]), (-5, -5))
 
     def test_a_big_plan_still_fits_in_the_twenty_orders(self):
@@ -149,6 +196,131 @@ class PlanoTests(ConPlano):
         self.aprueba(pasos=[{"que": "limpiar", "quitar": ["GAS"]}, {"que": "escalar", "factor": 2}, {"que": "centrar"}])
         self.assertLessEqual(len(self.acad.mandado[0]), 20)
         self.assertEqual(len(self.acad.o), 2000)
+
+
+class DosTarjetasTests(ConPlano):
+    """Con varias tarjetas en pantalla, cada una hace lo suyo o nada. Pasa por el agente, como en la ventana."""
+    LIMPIA = {"pasos": [{"que": "limpiar", "quitar": ["GAS"]}]}
+    LIMPIA_MAS = {"pasos": [{"que": "limpiar", "quitar": ["GAS", "M-DUCTO", "PUERTA"]}]}
+
+    def setUp(self):
+        super().setUp()
+        self.red = Red(*[respuesta([{"type": "text", "text": "Listo."}]) for _ in range(8)])
+        self.a, self.visto = agente.Agente(cliente=self.red.cliente()), []
+
+    def ensena(self, nombre, args):
+        """Lo que pasa cuando Claude pide algo que espera permiso. Devuelve el numero y la tarjeta."""
+        antes = len(self.visto)
+        self.a._una(self.a.manos[nombre], args, self.visto.append, [], nombre)
+        tarjeta, = [e for e in self.visto[antes:] if e["t"] == "permiso"]
+        return tarjeta["n"], tarjeta
+
+    def aprueba_la(self, n):
+        antes = len(self.visto)
+        self.a.decide(n, True, self.visto.append)
+        return next(e for e in self.visto[antes:] if e["t"] == "accion")
+
+    def borra(self, *ids):
+        p = programas.POR_ID["autocad"]
+        programas._mira.side_effect = lambda a: (p, a["herramienta"], a["datos"], "cambia" if a["herramienta"] == "dwg_erase_entities" else "lee",
+                                                 {"version": "2.6.1", "herramientas": []})
+        return self.ensena("usar_programa", {"programa": "autocad", "herramienta": "dwg_erase_entities", "datos": {"handles": list(ids)}})
+
+    def test_two_cards_on_one_drawing_each_does_its_own(self):
+        una, tarjeta = self.ensena("plano_autocad", self.LIMPIA)
+        _otra, mas = self.ensena("plano_autocad", self.LIMPIA_MAS)
+        self.assertEqual((tarjeta["claro"]["puntos"][0], mas["claro"]["puntos"][0][:16]), ("Borra 1 objetos de 1 capas: GAS", "Borra 5 objetos "))
+        self.assertTrue(self.aprueba_la(una)["ok"])
+        self.assertEqual(sorted(self.acad.o), ["A1", "A2", "A3", "A4", "B1", "B2"], "solo lo de la primera")
+
+    def test_the_second_card_is_refused_if_the_first_changed_what_it_said(self):
+        una, _t = self.ensena("plano_autocad", self.LIMPIA)
+        otra, _t = self.ensena("plano_autocad", self.LIMPIA_MAS)
+        self.aprueba_la(una)
+        hecho = self.aprueba_la(otra)
+        self.assertFalse(hecho["ok"])
+        self.assertIn("ha cambiado desde que lo aprobaste", hecho["dice"])
+        self.assertEqual(len(self.acad.mandado), 1)
+
+    def test_two_general_cards_on_one_drawing_do_not_mix(self):
+        una, _t = self.borra("B1")
+        otra, _t = self.borra("B2", "B3")
+        self.assertTrue(self.aprueba_la(otra)["ok"])
+        self.assertIn("B1", self.acad.o)
+        self.assertTrue(self.aprueba_la(una)["ok"])
+        self.assertEqual(sorted(self.acad.o), ["A1", "A2", "A3", "A4"])
+
+    def test_two_cards_on_two_drawings_never_write_in_the_other(self):
+        for pide in (lambda: self.borra("B1"), lambda: self.ensena("plano_autocad", self.LIMPIA)):
+            with self.subTest(pide=pide):
+                programas._mira.side_effect = None
+                self.acad = Acad(PLANTA)
+                una, tarjeta = pide()
+                self.assertEqual(tarjeta["claro"]["donde"], "AutoCAD · Planta.dwg")
+                self.acad.abre("d2", "Otra.dwg", PLANTA)
+                with self.assertRaises(Fallo):    # al cambiar de dibujo, primero lo dice y pide mirarlo
+                    programas._confirma_dibujo()
+                otra, tarjeta = pide()
+                self.assertEqual(tarjeta["claro"]["donde"], "AutoCAD · Otra.dwg")
+                hecho = self.aprueba_la(una)
+                self.assertFalse(hecho["ok"])
+                self.assertIn("es para «Planta.dwg», y en AutoCAD está delante «Otra.dwg»", hecho["dice"])
+                self.assertEqual(self.acad.escrito, [], "ni en uno ni en otro")
+                self.assertTrue(self.aprueba_la(otra)["ok"])
+                self.assertEqual({t for t, _h in self.acad.escrito}, {"Otra.dwg"})
+                self.assertEqual(len(self.acad.dibujos["d1"][1]), 7)
+
+    def test_going_back_to_the_first_drawing_its_card_still_works(self):
+        una, _t = self.borra("B1")
+        self.acad.abre("d2", "Otra.dwg", PLANTA)
+        with self.assertRaises(Fallo):
+            programas._confirma_dibujo()
+        self.borra("B2")                          # deja el conector fijado en el otro
+        self.acad.abre("d1")
+        self.assertTrue(self.aprueba_la(una)["ok"])
+        self.assertEqual(self.acad.escrito, [("Planta.dwg", "dwg_erase_entities")])
+
+    def test_changing_tab_at_the_last_moment_does_nothing(self):
+        una, _t = self.borra("B1")
+        self.acad.entre = lambda h: self.acad.abre("d2", "Otra.dwg", PLANTA) if h == "dwg_erase_entities" else None
+        self.assertFalse(self.aprueba_la(una)["ok"])
+        self.assertEqual(self.acad.escrito, [])
+
+    def test_nobody_else_moves_the_drawing_between_pinning_and_writing(self):
+        una, _t = self.borra("B1")
+        libre = []
+        self.acad.entre = lambda h: h == "dwg_erase_entities" and libre.append(self.coge_en_otro_hilo())
+        self.aprueba_la(una)
+        self.assertEqual(libre, [False])
+        self.assertTrue(self.coge_en_otro_hilo(), "y al acabar queda libre")
+
+    def coge_en_otro_hilo(self):
+        dice = []
+
+        def prueba():
+            dice.append(programas.CAD.acquire(blocking=False))
+            if dice[0]:
+                programas.CAD.release()
+        hilo = threading.Thread(target=prueba)
+        hilo.start()
+        hilo.join()
+        return dice[0]
+
+    def test_what_is_approved_cannot_be_changed_afterwards(self):
+        args = {"pasos": [{"que": "limpiar", "quitar": ["GAS"]}]}
+        una, _t = self.ensena("plano_autocad", args)
+        args["pasos"][0]["quitar"].append("MURO")
+        _mano, _args, propuesta = self.a.pendientes[una]
+        propuesta.datos["ordenes"].clear()
+        propuesta.datos["dibujo"]["id"] = "d2"
+        with self.assertRaises(AttributeError):
+            propuesta.crudo = "{}"
+        self.assertTrue(self.aprueba_la(una)["ok"])
+        self.assertEqual(len(self.acad.o), 6)
+
+    def test_nothing_shared_is_left_that_could_mix_them(self):
+        self.assertFalse(hasattr(plano, "_PLAN"))
+        self.assertFalse(hasattr(programas, "_DIBUJO"))
 
 
 class CabezaTests(ConPlano):

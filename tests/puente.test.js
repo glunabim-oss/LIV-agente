@@ -598,6 +598,17 @@ test('La ventana cuenta con el pulso qué permiso de micrófono ve, y si cambia,
   assert.deepEqual(v.llamo('pulso').map(c=>c[1]).at(-1),{mic:'denied'});
 });
 
+test('Datos dañados: avisa una vez, y el botón se queda hasta que se resuelve',async()=>{
+  let hay=[];const v=await abre({pulso:()=>({llamada:false,avisos:[],danados:hay})}), [late]=v.relojes.find(([,ms])=>ms===1500);
+  await late();
+  assert.equal(v.ids.hayDanado.hidden,true);
+  hay=['tus tareas'];await late();
+  assert.equal(v.ids.hayDanado.hidden,false);
+  assert.match(v.ids.aviso.textContent,/algo dañado: tus tareas\. El original está guardado/);
+  hay=[];await late();
+  assert.equal(v.ids.hayDanado.hidden,true);
+  assert.equal(v.ids.aviso.hidden,true,'resuelto, el aviso sobra');
+});
 test('Un navegador que no cuenta sus permisos no rompe el pulso',async()=>{
   const v=await abre();
   const [late]=v.relojes.find(([,ms])=>ms===1500);

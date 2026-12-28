@@ -12,6 +12,7 @@ import json
 
 from . import plano, programas
 from .errores import Fallo
+from .propuesta import Propuesta
 
 # Lo que hace cada herramienta: (accion, el boton). «{n}» es a cuantos objetos afecta.
 AUTOCAD = {
@@ -132,14 +133,14 @@ def _autocad(herramienta: str, datos: dict) -> dict:
     return {"que": que, "puntos": puntos, "ojo": ojo, "vuelta": vuelta, "si": si}
 
 
-def _programa(args: dict) -> dict:
+def _programa(args: dict, propuesta: Propuesta | None) -> dict:
     p, herramienta, datos, como, _enlace = programas._mira(args)
     donde = p.nombre
     if como == "script":
         return {"que": f"Ejecutar un programa escrito por LIV dentro de {p.nombre}", "donde": donde, "puntos": [], "vuelta": "", "si": "Sí, ejecutar", "abre": True,
                 "ojo": ["Es código libre: puede cambiar cualquier cosa del modelo. Si no lo esperabas, di que no."]}
     if p.id == "autocad":
-        titulo = programas._DIBUJO.get("titulo")
+        titulo = propuesta.dibujo.get("titulo") if propuesta else ""
         return {**_autocad(herramienta, datos), "donde": donde + (f" · {titulo}" if titulo else "")}
     ojo = [o[:1].upper() + o[1:] for o in (p.avisa(herramienta, datos) if p.avisa else [])]
     puntos = []
@@ -150,13 +151,13 @@ def _programa(args: dict) -> dict:
     return {"que": _hace(p.id, herramienta) or f"Cambiar algo en {p.nombre}", "donde": donde, "puntos": puntos, "ojo": ojo, "vuelta": "", "si": "Sí, hazlo"}
 
 
-def claro(herramienta: str, args: dict) -> dict:
-    """Lo que ensena la tarjeta de permiso, o {} si se ensena como siempre."""
+def claro(herramienta: str, args: dict, propuesta: Propuesta | None = None) -> dict:
+    """Lo que ensena la tarjeta de permiso, o {} si se ensena como siempre. `propuesta` es la de esa tarjeta."""
     try:
         if herramienta == "usar_programa":
-            sale = _programa(args)
+            sale = _programa(args, propuesta)
         elif herramienta == "plano_autocad":
-            sale = plano.claro(args)
+            sale = plano.claro(propuesta)
         elif herramienta == "ejecutar":
             sale = {"que": _corto(args.get("para_que")) or "Ejecutar una orden", "donde": "Tu PC, con una orden de Windows", "puntos": [], "vuelta": "", "si": "Sí, ejecutar",
                     "ojo": ["Es una orden libre: puede cambiar cosas de tu PC. La tienes entera en los detalles."], "abre": True}

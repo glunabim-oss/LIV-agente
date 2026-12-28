@@ -28,7 +28,7 @@ class CopiaTests(unittest.TestCase):
         for nombre in copia.ENTRAN + tuple(copia.NO_ENTRAN):
             ruta = getattr(lugar, nombre)
             if ruta.suffix == ".json":
-                lugar.guarda(ruta, {"de": nombre, "token": LLAVE} if nombre in copia.NO_ENTRAN else {"de": nombre})
+                lugar.guarda(ruta, {"de": nombre, "token": LLAVE} if nombre in copia.NO_ENTRAN else ["de " + nombre] if nombre in lugar.LISTAS else {"de": nombre})
             elif ruta.suffix:
                 ruta.write_text(LLAVE if nombre in copia.NO_ENTRAN else nombre, encoding="utf-8")
         lugar.guarda(lugar.CORREO, {"direccion": "ana@x.test", "secreto": LLAVE})

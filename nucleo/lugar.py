@@ -6,6 +6,8 @@ import threading
 import time
 from pathlib import Path
 
+from .errores import Fallo
+
 ANTES = "ALPHA"                           # como se llamaba LIV hasta la version 0.13
 
 
@@ -62,6 +64,7 @@ ACTOS = AGENTE / "conexiones.jsonl"       # lo que LIV ha hecho en ellos: que, c
 PROGRAMAS = AGENTE / "programas"          # los conectores que instala LIV, cada uno en su carpeta
 CAPTURAS = AGENTE / "capturas"
 VENTANA = AGENTE / "ventana"
+DANADOS = AGENTE / "danados"              # los originales de los archivos que han aparecido rotos
 TABLERO = AGENTE / "tablero.json"        # lo que mas se abre y los ultimos archivos, para los paneles
 # El paquete de la nube va en una carpeta propia, una por version de Python:
 # LIV arranca sin mirar los paquetes del usuario, y un paquete compilado para
@@ -71,6 +74,22 @@ PAQUETES = AGENTE / "paquetes" / f"py{sys.version_info.major}{sys.version_info.m
 
 _ESCRIBE = threading.RLock()
 _SIN_LEER: set[Path] = set()       # lo que esta en el disco pero no se dejo leer la ultima vez
+
+# Que se hace si uno de estos archivos aparece roto (un corte de luz a media escritura, un disco que falla).
+# SUYO: lo ha puesto la persona y no se puede rehacer. Se queda como esta, sin escribir encima, hasta que ella elija.
+# SIGUE: se rehace solo o se vuelve a poner. El roto se aparta y LIV continua, avisando.
+# En los dos casos se conserva el original en DANADOS, con su fecha. Aqui va como se le llama a cada uno en pantalla.
+SUYO = {"MEMORIA": "lo que recuerdo de ti", "AVISOS": "tus avisos", "RUTINAS": "tus rutinas", "AGENDA": "tu agenda",
+        "TAREAS": "tus tareas", "CONTACTOS": "tus contactos", "PROYECTOS": "tus proyectos", "REUNIONES": "tus reuniones y sus actas",
+        "FIRMA": "la firma de tus correos", "COBROS": "los pagos", "PEDIDOS": "lo que piden por correo", "MONDAY": "tus notas sobre Monday",
+        "MONDAY_GUIA": "tu guía de Monday", "MONDAY_AGENTES": "los encargos de Monday"}
+SIGUE = {"AJUSTES": "tus ajustes", "GASTO": "la cuenta de lo gastado", "CORREO": "tu cuenta de correo", "CONEXIONES": "los programas conectados",
+         "BIMCOLLAB": "el permiso de BIMcollab", "INICIATIVA": "lo que ya te he contado", "REVISIONES": "las revisiones que he guardado",
+         "TABLERO": "tus accesos y favoritos", "MONDAY_PROYECTOS": "los proyectos de Monday", "MONDAY_SISTEMA": "el diagnóstico de Monday",
+         "MONDAY_ESTADO": "el estado de Monday"}
+INTACTO = ("MCP",)                 # lo escribe la persona a mano y LIV nunca: si no se entiende, no se toca
+LISTAS = ("MEMORIA", "AVISOS")     # los demas son un objeto
+_ROTOS: dict[str, dict] = {}       # los que se han encontrado asi y siguen sin resolver
 INSISTE, PAUSA = 40, 0.025         # un segundo en total
 
 
@@ -93,22 +112,104 @@ def lee(ruta: Path, defecto):
     guardase despues partiendo de eso borraria lo que habia.
     """
     with _ESCRIBE:
+        nombre = _cual(ruta)
         try:
-            crudo = insiste(lambda: ruta.read_text(encoding="utf-8"))
+            crudo = insiste(ruta.read_bytes)
         except (FileNotFoundError, NotADirectoryError):
             _SIN_LEER.discard(ruta)
-            return defecto
-        except ValueError:                        # no es texto: esta roto
-            _SIN_LEER.discard(ruta)
+            if nombre in SUYO:
+                _ROTOS.pop(nombre, None)          # lo ha quitado la persona a mano
             return defecto
         except OSError:
             _SIN_LEER.add(ruta)
             return defecto
         _SIN_LEER.discard(ruta)
+        try:
+            dato = entiende(nombre, crudo)
+        except ValueError:
+            if nombre:
+                _roto(nombre, ruta, crudo)
+            return defecto
+        if nombre in SUYO:
+            _ROTOS.pop(nombre, None)
+        return dato
+
+
+def _cual(ruta: Path) -> str:
+    """Que archivo de LIV es, por su nombre de aqui arriba. Vacio, uno que no lleva cosas de la persona."""
+    return next((n for n in (*SUYO, *SIGUE) if globals()[n] == ruta), "")
+
+
+def entiende(nombre: str, crudo: bytes):
+    """Lo que dice un archivo, o ValueError si esta roto: ni a medias, ni vacio, ni otra cosa donde iba una lista."""
+    dato = json.loads(crudo.decode("utf-8-sig"))
+    if nombre and not isinstance(dato, list if nombre in LISTAS else dict):
+        raise ValueError("no es lo que deberia")
+    return dato
+
+
+def _roto(nombre: str, ruta: Path, crudo: bytes) -> None:
+    """Guardar aparte el original y decidir si se sigue. Pase lo que pase, lo que habia no se pierde."""
+    if nombre in SUYO and nombre in _ROTOS and _ROTOS[nombre]["huella"] == hash(crudo):
+        return                                    # ya se sabia: se lee muchas veces
+    aparte = ""
     try:
-        return json.loads(crudo)
-    except ValueError:
-        return defecto
+        DANADOS.mkdir(parents=True, exist_ok=True)
+        igual = next((r for r in DANADOS.glob(f"{ruta.stem} *{ruta.suffix}") if r.stat().st_size == len(crudo) and r.read_bytes() == crudo), None)
+        if igual is None:
+            base, n = f"{ruta.stem} {time.strftime('%Y-%m-%d %H%M%S')}", 1
+            igual = DANADOS / f"{base}{ruta.suffix}"
+            while igual.exists():
+                n += 1
+                igual = DANADOS / f"{base} {n}{ruta.suffix}"
+            _escribe(igual, crudo)
+        aparte = igual.name
+        if nombre in SIGUE:
+            insiste(ruta.unlink)
+    except OSError:
+        if nombre in SIGUE:                       # no se ha podido apartar: tampoco se escribe encima
+            _SIN_LEER.add(ruta)
+            return
+    _ROTOS[nombre] = {"huella": hash(crudo), "aparte": aparte, "cuando": int(time.time())}
+
+
+def _escribe(ruta: Path, datos: bytes) -> None:
+    """Hasta el disco, no solo hasta la memoria de Windows: si se va la luz, esta entero."""
+    with open(ruta, "wb") as f:
+        f.write(datos)
+        f.flush()
+        os.fsync(f.fileno())
+
+
+def pon(ruta: Path, datos: bytes) -> None:
+    """Cambiar un archivo por otro ya entero: o queda el de antes, o queda el nuevo."""
+    with _ESCRIBE:
+        ruta.parent.mkdir(parents=True, exist_ok=True)
+        nuevo = ruta.with_suffix(ruta.suffix + ".nuevo")
+        insiste(lambda: _escribe(nuevo, datos))
+        insiste(lambda: os.replace(nuevo, ruta))
+
+
+def danado(nombre: str) -> bool:
+    """Si ese archivo suyo esta roto y espera a que la persona elija. Lo que se lea de el (nada) no es verdad."""
+    return nombre in SUYO and nombre in _ROTOS
+
+
+def danados() -> list[dict]:
+    """Lo que se ha encontrado roto y sigue sin resolver. `espera`: no se escribe en el hasta que la persona elija."""
+    return [{"nombre": n, "que": SUYO.get(n) or SIGUE[n], "espera": n in SUYO, "aparte": r["aparte"], "cuando": r["cuando"]}
+            for n, r in list(_ROTOS.items())]
+
+
+def revisa() -> list[dict]:
+    """Al abrir: mirar todos, para saberlo antes de que haga falta."""
+    for nombre in (*SUYO, *SIGUE):
+        lee(globals()[nombre], None)
+    return danados()
+
+
+def resuelto(nombre: str) -> None:
+    _ROTOS.pop(nombre, None)
 
 
 def guarda(ruta: Path, dato) -> None:
@@ -121,10 +222,11 @@ def guarda(ruta: Path, dato) -> None:
         if ruta in _SIN_LEER:
             _SIN_LEER.discard(ruta)               # la proxima vez se lee de nuevo
             raise PermissionError(f"{ruta.name} no se ha podido leer, asi que no se escribe encima")
-        ruta.parent.mkdir(parents=True, exist_ok=True)
-        nuevo = ruta.with_suffix(ruta.suffix + ".nuevo")
-        insiste(lambda: nuevo.write_text(json.dumps(dato, ensure_ascii=False, indent=1), encoding="utf-8"))
-        insiste(lambda: os.replace(nuevo, ruta))
+        nombre = _cual(ruta)
+        if danado(nombre):
+            raise Fallo(f"El archivo con {SUYO[nombre]} está dañado en el disco. El original está a salvo y no escribo encima hasta que "
+                        "elijas, en Ajustes, «Versión y copia de seguridad»: recuperar la copia o empezar de cero.", "DATOS_DANADOS", 409)
+        pon(ruta, json.dumps(dato, ensure_ascii=False, indent=1).encode("utf-8"))
 
 
 def ajustes() -> dict:

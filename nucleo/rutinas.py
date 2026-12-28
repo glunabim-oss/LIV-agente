@@ -44,7 +44,10 @@ def _todo() -> dict:
         puestas = [r for r in got.get("rutinas", []) if isinstance(r, dict) and r.get("tipo") in ("hora", "carpeta")
                    and isinstance(r.get("n"), int)]
         gasto = got.get("gasto") if isinstance(got.get("gasto"), dict) else {}
-        _CACHE[0], _CACHE[1] = str(lugar.RUTINAS), {"numero": int(got.get("numero") or 0), "rutinas": puestas, "gasto": gasto}
+        todo = {"numero": int(got.get("numero") or 0), "rutinas": puestas, "gasto": gasto}
+        if lugar.danado("RUTINAS"):               # esto no es lo que hay: se vuelve a leer hasta que se resuelva
+            return todo
+        _CACHE[0], _CACHE[1] = str(lugar.RUTINAS), todo
     return _CACHE[1]
 
 

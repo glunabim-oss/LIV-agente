@@ -18,7 +18,7 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
-from nucleo import (agenda, agente, archivos, correo, encargos, escenas, herramientas, lugar, pc, proyectos, reuniones,
+from nucleo import (agenda, agente, archivos, copia, correo, encargos, escenas, herramientas, lugar, pc, proyectos, reuniones,
                     tablero, tareas, vozpro)
 from nucleo.errores import Fallo
 from sentidos import voice
@@ -173,8 +173,12 @@ class RecordTests(Base):
     def test_a_lost_index_never_overwrites_an_audio_that_is_still_there(self):
         self.graba(b"la buena")
         lugar.REUNIONES.write_text("{roto", encoding="utf-8")
+        with self.assertRaisesRegex(Fallo, "tus reuniones y sus actas está dañado"):
+            self.graba(b"la nueva")               # se dice antes de grabar, no despues
+        copia.de_cero("REUNIONES")
         n = self.graba(b"la nueva")
-        self.assertEqual((n, (lugar.SALA / "r1.webm").read_bytes()), (2, b"la buena"))
+        self.assertGreater(n, 1)
+        self.assertEqual(((lugar.SALA / "r1.webm").read_bytes(), (lugar.SALA / f"r{n}.webm").read_bytes()), (b"la buena", b"la nueva"))
 
     def test_an_audio_from_the_phone_is_uploaded_in_pieces(self):
         d = reuniones.desde_ventana({"sube": {"nombre": "C:\\fakepath\\Obra_talca-22.m4a", "pesa": 6}})

@@ -324,6 +324,8 @@ def toca(ahora: dt.datetime | None = None, ocupada: bool = False, mira: bool | N
         return []
     if not c["hora"] <= f"{ahora:%H:%M}" < c["hasta"] or ocupada or _con_otra_cosa(ahora):
         return []
+    if any(lugar.danado(n) for n in ("AGENDA", "TAREAS", "PROYECTOS")):
+        return []                                  # diria que no hay nada, y no es verdad
     if _esperando_a_monday(ahora):
         return []                                  # sin apuntar la mirada: en cuanto acabe, se vuelve
     _MIRADA[0] = time.monotonic()

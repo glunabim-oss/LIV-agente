@@ -600,6 +600,7 @@ class Puerta(BaseHTTPRequestHandler):
             self._responde(_json({"llamada": llamada, "avisos": tocan, "encargos": hechos, "novedades": novedades,
                                   # Si LIV ha pedido grabar una reunion: el microfono lo tiene la ventana.
                                   "graba": reuniones.pedido(),
+                                  "danados": [d["que"] for d in lugar.danados()],
                                   "version_nueva": (actualiza.hay() or {}).get("version", "")}))
         elif ruta == "para":
             # Parar lo que hace, no solo su voz.
@@ -838,6 +839,13 @@ class Puerta(BaseHTTPRequestHandler):
             elif que == "recupera":
                 copia.pide_recuperar(dato.get("nombre"))
                 reinicia = True
+            elif que == "dano_copia":              # un solo archivo que ha aparecido roto
+                copia.recupera_uno(dato.get("nombre"))
+            elif que == "dano_cero":
+                copia.de_cero(dato.get("nombre"))
+            elif que == "dano_carpeta":
+                lugar.DANADOS.mkdir(parents=True, exist_ok=True)
+                pc._lanza(str(lugar.DANADOS), "Dañados")
             elif que:
                 raise Fallo("No se entiende qué hacer con la versión.", "PROGRAMA_ORDEN", 400)
             if reinicia:

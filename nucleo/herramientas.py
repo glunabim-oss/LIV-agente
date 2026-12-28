@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Callable
 
 from .errores import Fallo
+from .propuesta import Propuesta
 from . import (agenda, archivos, avisos, consumo, contactos, cobros, correo, cuaderno, diario, edita, encargos, habilidades, iniciativa, manejo, memoria, paginas, pantallas, pc, pedidos, personalidad,
                monday, monday_agentes, monday_tablero, plano, programas, proyectos, reuniones, rutinas,
                tablero, taller, tareas, tiempo, vista, whatsapp)
@@ -41,6 +42,9 @@ class Herramienta:
     # si esta orden en concreto espera un clic, y si lo que devuelve lo ha escrito otro.
     pregunta: Callable[[dict], bool] | None = None
     mancha: Callable[[dict], bool] | None = None
+    # Las que deciden al ensenarlo que se va a hacer exactamente: devuelve una `Propuesta`, y `hace` recibe ESA
+    # (args, propuesta) cuando la persona la aprueba. Va en lugar de `detalle`.
+    propone: Callable[[dict], Propuesta] | None = None
 
     def espera(self, args: dict) -> bool:
         """Si esta orden no se hace sin que la persona pulse. Ante la duda, no se hace."""
@@ -945,7 +949,7 @@ CATALOGO = (
          "proyecto": {**TEXTO, "description": "Opcional. Para qué proyecto de la persona es: queda en el registro."},
          "para_que": {**TEXTO, "description": "Si cambia algo, ponlo siempre: una frase corta para la persona con lo que va a cambiar y "
                                               "por qué, sin palabras técnicas ni códigos («quito las cotas viejas de la planta 2»). Sale en el permiso."}},
-        programas.usa, programas.ve, ("programa", "herramienta"), sale=True, detalle=programas.detalle,
+        programas.usa, programas.ve, ("programa", "herramienta"), sale=True, propone=programas.propone,
         pregunta=programas._pide_permiso, mancha=programas.es_ajeno),
     Herramienta(
         "editar_word",
@@ -1311,7 +1315,7 @@ CATALOGO = (
                 "a": {**TEXTO, "enum": list(plano.UNIDAD), "description": "Para escalar: a cuál pasa."},
                 "factor": {"type": "number", "description": "Para escalar por un número en vez de por unidades."}}}},
          "para_que": {**TEXTO, "description": "Con `pasos`, siempre: en una frase corta y sin palabras técnicas, para qué. Sale en el permiso."}},
-        plano.hace, plano.ve, (), sale=True, detalle=plano.detalle, pregunta=lambda a: bool(a.get("pasos"))),
+        plano.hace, plano.ve, (), sale=True, propone=plano.propone, pregunta=lambda a: bool(a.get("pasos"))),
 )
 
 # La busqueda en internet la hace Anthropic en sus servidores: aqui solo se pide.

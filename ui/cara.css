@@ -2210,12 +2210,16 @@ button.mo-cifra:hover{background:var(--alza)}
 /* La version y la copia de seguridad. */
 .pr-hay{min-height:34px;padding:0 14px;border:0;border-radius:11px;background:var(--degradado);color:var(--sobre-acento);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
 .pr-hay[hidden]{display:none}
+.pr-hay.mal{background:var(--aviso-hondo)}
+.reloj:has(~ .pr-hay:not([hidden])) #fecha{display:none}      /* el boton ocupa su sitio: si no, el tiempo se mete bajo el buscador */
 .pr-caja{display:flex;flex-direction:column;gap:26px;font-size:15px;line-height:1.5;color:var(--texto)}
 .pr-caja section{display:flex;flex-direction:column;gap:8px}
 .pr-caja h3{font-size:18px;font-weight:700}
 .pr-nueva{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:16px 18px;border-radius:14px;background:var(--hueco)}
 .pr-nueva b{font-size:16px}
 .pr-mal{color:var(--aviso-hondo)}
+.pr-dano{display:flex;flex-direction:column;gap:6px;padding:16px 18px;border-radius:14px;background:var(--hueco)}
+.pr-dano b{font-size:16px}
 .pr-bien{color:var(--bien)}
 .pr-botones,.pr-recupera{display:flex;flex-wrap:wrap;align-items:center;gap:8px 22px;margin-top:4px}
 .pr-caja button{padding:5px 0;border:0;background:none;font:inherit;font-size:14.5px;font-weight:600;color:var(--enlace);text-align:left;cursor:pointer}

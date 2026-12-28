@@ -1929,7 +1929,7 @@ $('nueva').onclick=async()=>{
   catch(e){fallo(e)}
 };
 // Los formularios necesitan sitio: se abren con ella, no al lado de un panel.
-$('hayVersion').onclick=()=>abreAjuste('programa');
+$('hayVersion').onclick=$('hayDanado').onclick=()=>abreAjuste('programa');
 $('indClaude').onclick=()=>{abreSaldo(false);abreAjuste('gasto')};
 // Lo gastado va en una línea; el detalle, al pulsarla. Se cierra tocando fuera o con Esc.
 function abreSaldo(si){$('saldoTodo').hidden=!si;$('saldoBreve').setAttribute('aria-expanded',String(si))}
@@ -1986,6 +1986,17 @@ function miraMicro(){
     },()=>{});
   }catch(e){}                                             // un navegador que no lo cuenta: no pasa nada
 }
+// Un archivo con sus datos está roto: se dice una vez por cada uno, y el botón de arriba se queda hasta que elija.
+let danadosVistos=[];
+function cuentaDanados(hay){
+  $('hayDanado').hidden=!hay.length;
+  const nuevos=hay.filter(x=>!danadosVistos.includes(x));danadosVistos=hay;
+  if(!hay.length&&avisoDe==='danados')aviso();       // ya está resuelto
+  if(!nuevos.length)return;
+  aviso('En el disco hay algo dañado: '+nuevos.join(', ')+'. El original está guardado. Elige cómo seguir.',true,
+    [{texto:'Ver qué hacer',hace:()=>{aviso();abreAjuste('programa')}}]);
+  avisoDe='danados';
+}
 async function late(){
   if(cerrada)return;
   let d;
@@ -2022,6 +2033,7 @@ async function late(){
     vigila();
   }
   $('hayVersion').hidden=!d.version_nueva;
+  cuentaDanados(d.danados||[]);
   // LIV ha pedido grabar una reunión, o cerrar la que se graba: el micrófono lo tiene esta ventana.
   if(d.graba){if(d.graba.termina)LivGraba.termina();else grabaPedida(d.graba)}
   if(d.llamada&&!viva){sinEscucha=false;conversa()}

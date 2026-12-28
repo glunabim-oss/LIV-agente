@@ -28,7 +28,8 @@ NO_ENTRAN = {"CLAVE": "es una clave", "CLAVE_VOZ": "es una clave", "CONEXIONES":
              "BIMCOLLAB": "es un permiso de entrada", "MCP": "puede llevar claves escritas a mano",
              "INICIATIVA": "solo dice que se ha contado ya", "COBROS_HOJAS": "siguen en el correo",
              "TURNOS": "solo sirve para buscar averias", "PROGRAMAS": "se vuelven a instalar", "PAQUETES": "se vuelven a bajar",
-             "CAPTURAS": "son de usar y tirar", "VENTANA": "es del navegador"}
+             "CAPTURAS": "son de usar y tirar", "VENTANA": "es del navegador",
+             "DANADOS": "son los archivos rotos"}
 CARPETAS = {"HABILIDADES": ("*",), "SALA": ("*.txt",)}       # de las reuniones, lo escrito y no el audio
 FIRMA_FOTO = re.compile(r"firma\.(png|jpe?g|gif|webp)")
 SECRETOS = {"CORREO": ("secreto",)}                          # campos que se quitan antes de guardar
@@ -47,10 +48,12 @@ def _este_pc() -> str:
     return re.sub(r"[^\w-]", "", platform.node())[:30] or "PC"
 
 
-def _dentro() -> dict[str, bytes]:
+def _dentro() -> tuple[dict[str, bytes], dict[str, tuple]]:
     """Lo que se guarda, leido de una vez para que sea todo del mismo momento. Un archivo que esta pero no se
-    deja leer detiene la copia: mejor ninguna que una a medias."""
+    deja leer detiene la copia: mejor ninguna que una a medias. De uno roto va lo ultimo bueno que haya en las copias,
+    con su fecha: asi la de hoy nunca pisa lo unico que servia para recuperarlo."""
     out: dict[str, bytes] = {}
+    fechas: dict[str, tuple] = {}
     with lugar._ESCRIBE:
         for nombre in ENTRAN:
             ruta: Path = getattr(lugar, nombre)
@@ -60,6 +63,14 @@ def _dentro() -> dict[str, bytes]:
             if nombre in SECRETOS:
                 dato = json.loads(crudo)
                 crudo = json.dumps({k: v for k, v in dato.items() if k not in SECRETOS[nombre]}, ensure_ascii=False).encode()
+            elif ruta.suffix == ".json":
+                try:
+                    lugar.entiende(nombre, crudo)
+                except ValueError:
+                    buena = _buena(nombre)
+                    if buena is None:
+                        continue
+                    crudo, fechas[ruta.name] = buena
             out[ruta.name] = crudo
         for ruta in sorted(lugar.AGENTE.glob("firma.*")):
             if FIRMA_FOTO.fullmatch(ruta.name):
@@ -70,11 +81,11 @@ def _dentro() -> dict[str, bytes]:
                 for ruta in sorted(raiz.rglob(cual)) if raiz.is_dir() else ():
                     if ruta.is_file() and not ruta.is_symlink():
                         out[f"{raiz.name}/{ruta.relative_to(raiz).as_posix()}"] = lugar.insiste(ruta.read_bytes)
-    return out
+    return out, fechas
 
 
 def _escribe(nombre: str) -> Path:
-    datos = _dentro()
+    datos, fechas = _dentro()
     if not datos:
         raise Fallo("Todavía no hay nada que copiar.", "COPIA_NADA", 409)
     destino = carpeta() / nombre
@@ -82,7 +93,7 @@ def _escribe(nombre: str) -> Path:
     nuevo = destino.with_suffix(".nuevo")
     with zipfile.ZipFile(nuevo, "w", zipfile.ZIP_DEFLATED) as z:
         for que, crudo in datos.items():
-            z.writestr(que, crudo)
+            z.writestr(zipfile.ZipInfo(que, fechas[que]) if que in fechas else que, crudo, zipfile.ZIP_DEFLATED)
     lugar.insiste(lambda: os.replace(nuevo, destino))
     return destino
 
@@ -162,6 +173,81 @@ def _vale(ruta: Path) -> dict[str, bytes]:
     return out
 
 
+# ───── Un solo archivo que ha aparecido roto ──────────────────────
+
+def _buena(nombre: str) -> tuple[bytes, tuple] | None:
+    """Lo ultimo bueno de ese archivo en las copias de ESTE PC, y de cuando es."""
+    suyo = getattr(lugar, nombre).name
+    for ruta in [r for r in _todas() if r.name.startswith(f"LIV {_este_pc()} ")]:
+        try:
+            with zipfile.ZipFile(ruta) as z:
+                crudo = z.read(suyo)
+                lugar.entiende(nombre, crudo)
+                return crudo, z.getinfo(suyo).date_time
+        except (OSError, KeyError, ValueError, zipfile.BadZipFile):
+            continue                              # esa no lo trae, o no vale: la anterior
+    return None
+
+
+def danados() -> list[dict]:
+    """Lo roto que espera a la persona, y si hay copia de donde recuperarlo."""
+    out = []
+    for d in lugar.danados():
+        buena = None if d["nombre"] in SECRETOS or d["nombre"] not in ENTRAN else _buena(d["nombre"])
+        out.append({**d, "copia": int(dt.datetime(*buena[1]).timestamp()) if buena else 0})
+    return out
+
+
+def _roto(nombre) -> dict:
+    uno = next((d for d in lugar.danados() if d["nombre"] == nombre), None)
+    if uno is None:
+        raise Fallo("Eso ya está resuelto.", "DANADO_NADA", 404)
+    return uno
+
+
+def recupera_uno(nombre) -> None:
+    """Poner lo ultimo bueno de un archivo roto, y solo de ese. El original sigue apartado."""
+    d = _roto(nombre)
+    with lugar._ESCRIBE:
+        buena = None if d["nombre"] in SECRETOS or d["nombre"] not in ENTRAN else _buena(d["nombre"])
+        if buena is None:
+            raise Fallo("No tengo ninguna copia buena de eso.", "DANADO_SIN_COPIA", 404)
+        _a_salvo(d)
+        try:
+            lugar.pon(getattr(lugar, d["nombre"]), buena[0])
+        except OSError as exc:
+            raise Fallo("No he podido recuperarlo: el disco no deja escribir. No se ha perdido nada; vuelve a probar.", "DANADO_DISCO", 500) from exc
+        lugar.resuelto(d["nombre"])
+
+
+def de_cero(nombre) -> None:
+    """La persona prefiere empezar ese archivo de nuevo. El original se queda apartado, por si acaso."""
+    d = _roto(nombre)
+    with lugar._ESCRIBE:
+        if d["espera"]:
+            _a_salvo(d)
+            try:
+                lugar.insiste(lambda: getattr(lugar, d["nombre"]).unlink(missing_ok=True))
+            except OSError as exc:
+                raise Fallo("No he podido empezar de cero: otro programa tiene ese archivo. Vuelve a probar.", "DANADO_DISCO", 500) from exc
+        lugar.resuelto(d["nombre"])
+
+
+def _a_salvo(d: dict) -> None:
+    """Antes de quitar un original roto, que haya otro igual guardado aparte."""
+    ruta = getattr(lugar, d["nombre"])
+    if not d["espera"] or not ruta.is_file():
+        return
+    try:
+        if d["aparte"] and (lugar.DANADOS / d["aparte"]).read_bytes() == ruta.read_bytes():
+            return
+    except OSError:
+        pass
+    raise Fallo("No he podido guardar aparte el original, así que no lo toco. Mira si queda sitio en el disco y vuelve a abrir LIV.", "DANADO_DISCO", 500)
+
+
+# ───── Una copia entera ──────────────────────────────────────────
+
 def pide_recuperar(nombre) -> None:
     """Dejar elegida una copia. Se pone al arrancar, antes de cargar nada."""
     from . import actualiza
@@ -187,6 +273,7 @@ def pon_pendiente() -> str:
         return ""
     try:
         datos = _vale(pendiente)
+        lugar.revisa()                             # si lo de ahora esta roto, el original se aparta antes de cambiarlo
         # Primero, a salvo lo que hay: si se eligio mal, se vuelve.
         with CERROJO:
             try:
@@ -201,11 +288,7 @@ def pon_pendiente() -> str:
                 if not isinstance(ahora, dict) or ahora.get("direccion") != dato.get("direccion") or not ahora.get("secreto"):
                     continue                       # sin contrasena no hay cuenta: la persona la pone otra vez
                 crudo = json.dumps({**dato, "secreto": ahora["secreto"]}, ensure_ascii=False).encode()
-            ruta = lugar.AGENTE / nombre
-            ruta.parent.mkdir(parents=True, exist_ok=True)
-            nuevo = ruta.with_name(ruta.name + ".nuevo")
-            nuevo.write_bytes(crudo)
-            lugar.insiste(lambda n=nuevo, r=ruta: os.replace(n, r))
+            lugar.pon(lugar.AGENTE / nombre, crudo)
         return "He recuperado la copia. Lo que había antes está guardado en Documentos, en LIV, Copias."
     except (OSError, ValueError, zipfile.BadZipFile):
         return "No he podido recuperar la copia. Lo que tenías sigue aquí; prueba con otra copia."
@@ -224,4 +307,4 @@ def estado() -> dict:
     todas = _todas()
     return {"carpeta": str(carpeta()), "en_nube": _en_nube(carpeta()), "mal": _MAL[0],
             "ultima": int(_mias()[0].stat().st_mtime) if _mias() else 0,
-            "copias": [{"nombre": r.name, "cuando": int(r.stat().st_mtime)} for r in todas]}
+            "danados": danados(), "copias": [{"nombre": r.name, "cuando": int(r.stat().st_mtime)} for r in todas]}

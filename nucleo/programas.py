@@ -34,6 +34,7 @@ from pathlib import Path
 
 from . import bimcollab, dalux_mcp, enlaces, fichas, google, llaves, lugar, paquetes, pc, proyectos
 from .errores import Fallo
+from .propuesta import Propuesta
 
 RAIZ = Path(__file__).resolve().parent.parent
 CABE = 16_000              # letras de un resultado que se le pasan a Claude
@@ -717,7 +718,9 @@ def en_breve(p: Programa, fallo: Fallo) -> str:
 
 
 # ───── AutoCAD: en que dibujo se escribe ─────
-_DIBUJO: dict = {}                                # el que vio la persona al dar permiso: {"id", "titulo"}
+# Su conector recuerda UN dibujo para todo LIV. Quien lo fija y luego escribe (o lee para proponer) coge esto antes,
+# para que otra pregunta no se lo cambie entre medias.
+CAD = threading.RLock()
 
 
 def _dwg(herramienta: str, datos: dict | None = None) -> dict:
@@ -756,7 +759,35 @@ def _confirma_dibujo(sin_dibujo: bool = False) -> dict:
                     "Míralo antes de cambiarlo y, si no es el que quería la persona, pregúntale.", "AUTOCAD_OTRO", 409) from None
     if not estado.get("document_id") and not sin_dibujo:
         raise Fallo("AutoCAD está abierto, pero sin ningún dibujo. Abre uno y vuelve a pedirlo.", "AUTOCAD_VACIO", 409)
-    return {"id": str(estado.get("document_id") or ""), "titulo": _corto(estado.get("document_title"), 90)}
+    return {"id": str(estado.get("document_id") or ""), "titulo": _corto(estado.get("document_title"), 90), "pid": cual}
+
+
+def _fija_dibujo(dibujo: dict) -> None:
+    """Justo antes de escribir: dejar el conector en el dibujo APROBADO, este donde este. Si en pantalla hay otro, no
+    se hace nada y se dice cual. Lo comprueba AutoCAD, y vuelve a comprobarlo al empezar la orden."""
+    orden = {"target": f"pid:{dibujo['pid']}", "verify": True, "rebind": True}
+    suyo, hay = dibujo.get("id") or "", {}
+    try:
+        hay = _dwg("dwg_switch_target", {**orden, "expected_document_id": suyo} if suyo else orden)
+    except Fallo as fallo:
+        if "DOCUMENT_CHANGED" not in str(fallo):
+            fallo.claro = en_breve(POR_ID["autocad"], fallo)
+            raise
+    if hay and (not suyo or hay.get("document_id") == suyo):
+        return
+    otro = _abierto_ahora()
+    raise Fallo(f"Lo que aprobaste es para «{dibujo.get('titulo') or 'sin nombre'}», y en AutoCAD "
+                + (f"está delante «{otro}»." if otro else "ese dibujo ya no está delante.")
+                + " No he tocado nada. Vuelve a ese dibujo y pídelo otra vez.", "AUTOCAD_OTRO", 409)
+
+
+def _abierto_ahora() -> str:
+    """El dibujo que la persona tiene delante, para decirlo. Si no se sabe, vacio."""
+    try:
+        abiertos = _dwg("dwg_list_open_documents").get("documents") or []
+    except Fallo:
+        return ""
+    return next((_corto(d.get("name"), 90) for d in abiertos if isinstance(d, dict) and d.get("active")), "")
 
 
 def _cerrado(p: Programa, dicho) -> bool:
@@ -1016,20 +1047,24 @@ def _proyecto(args: dict) -> str:
 
 
 def detalle(args: dict) -> str:
-    """Lo que se ensena al pedir permiso: entero, o no se pide."""
+    return propone(args).detalle
+
+
+def propone(args: dict) -> Propuesta:
+    """Lo que se ensena al pedir permiso: entero, o no se pide. En AutoCAD lleva el dibujo donde se va a escribir."""
     p, herramienta, datos, como, enlace = _mira(args)
     if p.id == "sketchup" and not _su_abierto():
         raise _esta_cerrado(p, True)              # un permiso para algo que no se va a poder hacer no sirve
     proyecto = _proyecto(args)
+    dibujo = None
     lineas = [f"Programa: {p.nombre}", f"Acción: {herramienta}" + (" (script libre)" if como == "script" else "")]
     if p.id == "autocad" and como != "lee":
         try:
-            dibujo = _confirma_dibujo(herramienta == "dwg_open_drawing")
+            with CAD:
+                dibujo = _confirma_dibujo(herramienta == "dwg_open_drawing")
         except Fallo as fallo:
             fallo.claro = en_breve(p, fallo)
             raise
-        _DIBUJO.clear()
-        _DIBUJO.update(dibujo)
         if dibujo["titulo"]:
             lineas.append("Dibujo: " + dibujo["titulo"])
     if proyecto:
@@ -1060,23 +1095,39 @@ def detalle(args: dict) -> str:
     if len(texto) > ENSENA:
         raise Fallo("Es demasiado largo para enseñárselo entero a la persona, y no se aprueba lo que no se ve. "
                     "Pártelo en trozos más pequeños.", "PROGRAMA_LARGO", 413)
-    return texto
+    return Propuesta.de(texto, **({"dibujo": dibujo} if dibujo else {}))
 
 
-def usa(args: dict):
-    """Hacerlo. Aqui ya se ha mirado si pedia permiso; se vuelve a mirar que se puede."""
+def _en_autocad(herramienta: str, datos: dict, como: str, propuesta: Propuesta | None):
+    """Una orden a AutoCAD. Si cambia algo, solo en el dibujo de la propuesta aprobada."""
+    def llama():
+        return _mcp()._resultado(enlaces.ACTIVOS.llama("autocad", herramienta, datos), CABE)
+    with CAD:
+        if como == "lee":
+            return llama()
+        if propuesta is None or not propuesta.dibujo:
+            raise Fallo("En AutoCAD no se cambia nada sin el permiso de la persona.", "AUTOCAD_PERMISO", 403)
+        suyo = propuesta.dibujo
+        if herramienta == "dwg_open_drawing":
+            suyo = {**suyo, "id": ""}             # abrir otro no escribe en el que esta delante
+        _fija_dibujo(suyo)
+        try:
+            return llama()
+        except Fallo as fallo:
+            # Con esta clave su conector no ha llegado a empezar (se ha reiniciado): se fija otra vez y se hace, una sola vez.
+            if "TARGET_UNCONFIRMED" not in str(fallo):
+                raise
+            _fija_dibujo(suyo)
+            return llama()
+
+
+def usa(args: dict, propuesta: Propuesta | None = None):
+    """Hacerlo. Aqui ya se ha mirado si pedia permiso; se vuelve a mirar que se puede. `propuesta` es la que se aprobo."""
     p, herramienta, datos, como, enlace = _mira(args)
     proyecto, empezo = _proyecto(args), time.monotonic()
     try:
-        try:
-            salida = _mcp()._resultado(enlaces.ACTIVOS.llama(p.id, herramienta, datos), CABE)
-        except Fallo as fallo:
-            # Con esta clave su conector no ha llegado a empezar: se confirma el dibujo aprobado y se hace, una sola vez.
-            if p.id != "autocad" or como == "lee" or "TARGET_UNCONFIRMED" not in str(fallo) or not _DIBUJO.get("id"):
-                raise
-            if _confirma_dibujo()["id"] != _DIBUJO["id"]:
-                raise Fallo(f"El dibujo abierto ya no es «{_DIBUJO['titulo']}», que es el que se aprobó. No he tocado nada.", "AUTOCAD_OTRO", 409) from None
-            salida = _mcp()._resultado(enlaces.ACTIVOS.llama(p.id, herramienta, datos), CABE)
+        salida = (_en_autocad(herramienta, datos, como, propuesta) if p.id == "autocad"
+                  else _mcp()._resultado(enlaces.ACTIVOS.llama(p.id, herramienta, datos), CABE))
         if _cerrado(p, salida):                   # el de Blender lo cuenta como si fuera una respuesta
             raise _esta_cerrado(p, True)
     except Fallo as fallo:
