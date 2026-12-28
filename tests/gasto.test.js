@@ -29,6 +29,9 @@ test('Un modelo revisado: el dibujo, sus medidas, lo que costó y el botón de p
   await boton(t,'Ponerlo en SketchUp').onclick();
   assert.deepEqual(m.hecho,[['pon',3]]);
   assert.match(t.textContent,/Puesto en tu modelo/);
+  const n=G.dibujo(BIEN,manos({pon:async()=>({puesto:'Caldera mural',modelo:'Caldera mural',nuevo:true})}));
+  await boton(n,'Ponerlo en SketchUp').onclick();
+  assert.match(n.textContent,/modelo nuevo, «Caldera mural».*Ctrl\+S/);
   assert.equal(boton(t,'Ponerlo en SketchUp'),undefined,'dos clics lo pondrían dos veces');
 });
 test('Si no se puede poner se dice por qué, y se puede volver a probar',async()=>{

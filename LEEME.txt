@@ -1157,9 +1157,10 @@ SketchUp, qué puedes pedirle:
   dólares por equipo entre los dos (se cambia en Ajustes, «Gasto»); si se
   acaba antes, te enseña lo que haya. Al terminar ves lo que ha costado.
 - Tras actualizar LIV, cierra SketchUp y ábrelo: el conector es nuevo.
-- En la pantalla de bienvenida de SketchUp, elige una plantilla o abre tu
-  archivo: hasta entonces no puede contestar a LIV. El boceto sí lo va
-  haciendo.
+- No hace falta que abras SketchUp: si está cerrado, o en su pantalla de
+  bienvenida, al pulsar «Ponerlo en SketchUp» LIV abre un modelo en blanco
+  con el nombre del equipo y lo pone ahí (está en Documentos\LIV\SketchUp;
+  guárdalo tú con Ctrl+S). Si ya tienes un modelo abierto, va a ese.
 - Copiarlo, moverlo, girarlo o borrarlo, y enseñarte cómo queda.
 - «Guarda una copia»: va a Documentos\LIV\SketchUp, sin pisar otra. Tu
   archivo no lo guarda LIV: lo guardas tú.

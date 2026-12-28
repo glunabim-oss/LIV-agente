@@ -21,9 +21,11 @@ function dibujo(e, manos){
   t.append(como);
   if(b.revisado && !b.vale){ const ul = crea('ul', 'pa-pegas'); ul.append(...b.pegas.map(x => crea('li', '', x))); t.append(ul); }
   const pie = crea('div', 'pa-abajo'), pone = boton('lleno', b.sustituye ? 'Cambiarlo en SketchUp' : 'Ponerlo en SketchUp', async () => {
-    pone.disabled = true; dice.className = 'callado'; dice.textContent = 'Poniéndolo…';
-    try{ await manos.pon(e.n); }catch(x){ pone.disabled = false; dice.className = 'pr-mal'; dice.textContent = llano(x); return; }
-    dice.textContent = 'Puesto en tu modelo. Con Ctrl+Z, en SketchUp, se deshace.';
+    pone.disabled = true; dice.className = 'callado'; dice.textContent = 'Poniéndolo… Si SketchUp está cerrado, lo abro yo: puede tardar un minuto.';
+    let d;
+    try{ d = await manos.pon(e.n) || {}; }catch(x){ pone.disabled = false; dice.className = 'pr-mal'; dice.textContent = llano(x); return; }
+    dice.textContent = d.nuevo ? 'Puesto en un modelo nuevo, «' + d.modelo + '», que tienes abierto en SketchUp. Guárdalo con Ctrl+S.'
+      : 'Puesto en ' + (d.modelo ? '«' + d.modelo + '»' : 'tu modelo') + '. Con Ctrl+Z, en SketchUp, se deshace.';
     pie.replaceChildren(boton('', 'Cerrar', manos.quita));
   });
   pie.append(pone, boton('', 'Cambiarle algo', () => manos.cambia('Al modelo de «' + b.nombre + '» (boceto ' + b.boceto + ') cámbiale ')), boton('', 'Cerrar', manos.quita));

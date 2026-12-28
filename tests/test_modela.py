@@ -4,12 +4,13 @@ Lo que se vigila: que uno dibuja y otro revisa sin haberle visto trabajar; que u
 que arreglar; que nadie toca SketchUp hasta el clic de la persona; que se para con el dinero sin tirar lo hecho; y que con el
 tope del mes alcanzado no se llama a Claude.
 """
+import contextlib
 import json
 import time
 import unittest
 from unittest import mock
 
-from nucleo import agente, encargos, herramientas, lugar, nube, paginas, programas, taller
+from nucleo import abre_sketchup, agente, encargos, herramientas, llaves, lugar, nube, paginas, programas, taller
 from nucleo.errores import Fallo
 from nucleo import mesa
 from tests.apoyo import Red, casa_de_prueba, respuesta
@@ -36,6 +37,13 @@ class Caso(unittest.TestCase):
         self.principal = agente.Agente(cliente=self.red.cliente(), **kw)
         encargos.conecta(lambda: self.principal)
         return herramientas.por_nombre()["modelar_aparte"]
+
+    @contextlib.contextmanager
+    def sketchup(self, nuevo):
+        """SketchUp conectado y con un modelo listo."""
+        with mock.patch.object(llaves, "lee", return_value={"puesta": True}), \
+                mock.patch.object(abre_sketchup, "prepara", return_value={"proceso": 7, "modelo": "Casa", "nuevo": nuevo}) as prepara:
+            yield prepara
 
     def acaba(self, plazo=20.0):
         tope = time.monotonic() + plazo
@@ -127,8 +135,9 @@ class PedirTests(Caso):
             mano.hace({"que": "Una caja de registro sencilla", "titulo": "Caja", "sustituye": "el de antes"})
         mano.hace({"que": "Una caja de registro sencilla", "titulo": "Caja", "sustituye": 412})
         n = self.acaba()["n"]
-        with mock.patch.object(programas, "usa", return_value="{}") as usa:
+        with self.sketchup(nuevo=False) as prepara, mock.patch.object(programas, "usa", return_value="{}") as usa:
             encargos.pon_boceto(n)
+        prepara.assert_called_once_with("Caja", True)
         self.assertEqual(usa.call_args.args[0]["datos"]["sustituye"], 412)
 
     def test_the_fast_model_never_draws(self):
@@ -177,9 +186,12 @@ class AcabarTests(Caso):
         mano.hace({"que": "Una caja de registro sencilla", "titulo": "Caja"})
         n, cual = (lambda e: (e["n"], e["boceto"]["boceto"]))(self.acaba())
         self.assertTrue(encargos.imagen(n).startswith(b"\x89PNG"))
-        with mock.patch.object(programas, "usa", return_value="{}") as usa:
-            self.assertEqual(encargos.pon_boceto(n), {"puesto": "Caja"})
-        usa.assert_called_once_with({"programa": "sketchup", "herramienta": "crear_equipo", "datos": {"boceto": cual}})
+        with self.sketchup(nuevo=False), mock.patch.object(programas, "usa", return_value="{}") as usa:
+            self.assertEqual(encargos.pon_boceto(n), {"puesto": "Caja", "modelo": "Casa", "nuevo": False})
+        usa.assert_called_once_with({"programa": "sketchup", "herramienta": "crear_equipo", "datos": {"boceto": cual, "ventana": 7}})
+        with self.assertRaises(Fallo) as fallo:               # sin conectar no se abre nada: se dice donde se conecta
+            encargos.pon_boceto(n)
+        self.assertIn("«Conexiones»", str(fallo.exception))
         aviso = encargos.acabados()[0]
         self.assertNotIn("imagen", aviso["boceto"], "la imagen va por su ruta")
         json.dumps(aviso)

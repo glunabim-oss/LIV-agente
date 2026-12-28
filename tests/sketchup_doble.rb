@@ -194,7 +194,8 @@ module Sketchup
       @entities, @selection, @active_view, @pasos = Entities.new(self), [], View.new, []
       @definitions = Lista.new { |n| ComponentDefinition.new(n) }
       @layers, @materials = Layers.new { |n| Layer.new(n) }, Lista.new { |n| Material.new(n) }
-      @title, @path = 'Casa', 'C:/casa.skp'
+      suyo = ENV['LIV_DOBLE_ABRE']                # el archivo con el que lo ha abierto Windows
+      @title, @path = suyo ? [File.basename(suyo, '.skp'), suyo] : ['Casa', 'C:/casa.skp']
     end
     def modified?; !@pasos.empty?; end
     def options; { 'UnitsOptions' => { 'LengthUnit' => 2 } }; end

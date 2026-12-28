@@ -428,6 +428,11 @@ def _su_abierto() -> bool:
     return bool(sketchup_mcp.ventanas(_buzon_su()))
 
 
+def _modelo_mudo() -> bool:
+    from . import abre_sketchup
+    return abre_sketchup.con_modelo_mudo()
+
+
 def _complemento_su() -> list[Path]:
     """Donde esta puesto el complemento de LIV."""
     return [d for d in _de_sketchup() if (d / _PIEZAS_SU[0]).is_file() and (d / "liv_sketchup" / "sitio.json").is_file()]
@@ -700,6 +705,9 @@ def _esta_cerrado(p: Programa, mira: bool = False) -> Fallo:
         va = pc.corre("SketchUp.exe") if mira else None
         if va and not _complemento_su():
             dice = "SketchUp está abierto, pero le falta el complemento de LIV. Pulsa «Instalar conector» en Conexiones y vuelve a abrirlo."
+        elif va and _modelo_mudo():
+            dice = ("SketchUp tiene un modelo abierto, pero no contesta: tiene un cuadro abierto, o se abrió antes de poner al día el conector. "
+                    "Que la persona cierre el cuadro o, si sigue igual, que guarde, lo cierre y lo vuelva a abrir.")
         elif va:
             dice = ("SketchUp está abierto, pero aún sin ningún modelo: está en la pantalla de bienvenida o con un cuadro abierto. "
                     "Elige una plantilla (mejor en milímetros) o abre tu archivo.")

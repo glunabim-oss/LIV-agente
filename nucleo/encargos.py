@@ -201,20 +201,28 @@ def imagen(numero) -> bytes:
     return e.boceto["imagen"]
 
 
+AL_LADO = [1500, 0, 0]          # en una plantilla hay una persona de pie en el origen: que no caiga encima
+
+
 def pon_boceto(numero) -> dict:
     """La persona ha pulsado «Ponerlo en SketchUp». Su clic es el permiso, y es para ese dibujo y no otro."""
-    from . import programas
+    from . import abre_sketchup, llaves, programas
     e = _busca(numero)
     if not e.boceto:
         raise Fallo("Ese encargo no tiene dibujo.", "ENCARGO_SIN_DIBUJO", 404)
+    sustituye = e.boceto.get("sustituye")
     try:
+        if llaves.lee("sketchup").get("puesta") is not True:
+            raise Fallo("", "PROGRAMA_SIN_CONECTAR", 409)
+        listo = abre_sketchup.prepara(e.boceto["nombre"], bool(sustituye))
         programas.usa({"programa": "sketchup", "herramienta": "crear_equipo", "datos": {
-            "boceto": e.boceto["boceto"], **({"sustituye": e.boceto["sustituye"]} if e.boceto.get("sustituye") else {})}})
+            "boceto": e.boceto["boceto"], "ventana": listo["proceso"], **({"sustituye": sustituye} if sustituye else {}),
+            **({"en": AL_LADO} if listo["nuevo"] else {})}})
     except Fallo as exc:
         if exc.code == "PROGRAMA_SIN_CONECTAR":   # lo de siempre esta escrito para el modelo; esto lo lee la persona
             raise Fallo("Falta conectar SketchUp: hazlo en «Conexiones» y vuelve a pulsar. El dibujo se queda aquí.", exc.code, 409) from None
         raise
-    return {"puesto": e.boceto["nombre"]}
+    return {"puesto": e.boceto["nombre"], "modelo": listo["modelo"], "nuevo": listo["nuevo"]}
 
 
 def _lo_dibujado(e) -> dict:
