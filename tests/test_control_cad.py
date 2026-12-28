@@ -14,6 +14,11 @@ TARDA = "plugin read timeout; host work may still be running. Inspect its outcom
 class ConOrdenes(ConHistorial):
     def setUp(self):
         super().setUp()
+        # Su AutoCAD esta abierto. Sin decirlo, en un Windows de verdad se mira, no hay ninguno, y lo de antes ya no puede seguir.
+        for nombre, valor in (("WINDOWS", True), ("_crudos", lambda: [{"pid": 7, "exe": "acad.exe"}])):
+            parche = mock.patch.object(procesos, nombre, valor, create=True)
+            parche.start()
+            self.addCleanup(parche.stop)
         p = programas.POR_ID["autocad"]
         programas._mira.side_effect = lambda a: (p, a["herramienta"], a["datos"], "lee" if a["herramienta"] in p.lee else "script" if a["herramienta"] in p.codigo else "cambia",
                                                  {"version": "2.6.1", "herramientas": []})
