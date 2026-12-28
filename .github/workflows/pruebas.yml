@@ -61,6 +61,13 @@ jobs:
           if [ -f "$RUNNER_TEMP/limpio/Scripts/python.exe" ]; then LIMPIO="$RUNNER_TEMP/limpio/Scripts/python.exe"; fi
           export LOCALAPPDATA="$RUNNER_TEMP/liv-en-uso"
           "$LIMPIO" -E -s -B -m tests.paquetes_de_verdad
+      - name: Oye LIV se instala, se enciende y conoce su nombre, en un Python limpio
+        shell: bash
+        run: |
+          LIMPIO="$RUNNER_TEMP/limpio/bin/python"
+          if [ -f "$RUNNER_TEMP/limpio/Scripts/python.exe" ]; then LIMPIO="$RUNNER_TEMP/limpio/Scripts/python.exe"; fi
+          export LOCALAPPDATA="$RUNNER_TEMP/liv-oye"
+          "$LIMPIO" -E -s -B -m tests.oye_de_verdad
       - name: Encuentra, baja y pone la ultima version comprobada, contra GitHub de verdad
         run: python -E -s -B -m tests.actualiza_de_verdad
       - name: La comprobacion no se cae donde no hay nada

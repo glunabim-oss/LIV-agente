@@ -121,6 +121,22 @@ el servicio de voz del navegador, por turnos.
 - Lo que no se deshace sigue esperando tu clic, con la orden a la vista.
 - El agente «LIV» que versiones de antes crearon en tu cuenta de ElevenLabs ya
   no se usa: puedes borrarlo en su web.
+LLAMARLA CON «OYE LIV». Ajustes, «Oye LIV», «Encender». La primera vez baja
+unos 40 MB. Desde entonces, con LIV abierta, dices «Oye LIV» y te escucha, sin
+tocar nada; suenan dos notas. Puedes seguir de corrido: «Oye LIV, abre la
+agenda». Viene apagado.
+- Se reconoce EN TU PC, con un modelo hecho para esa frase. Hasta que oye su
+  nombre, lo que entra por el micrófono no se guarda ni sale de ahí, y no
+  gasta nada. Lo que dices después va por donde siempre, según el modo.
+- El micrófono queda abierto mientras está encendido, y Windows lo enseña.
+  Grabando una reunión o con la conversación abierta, no escucha su nombre.
+- En esa hoja puedes probarlo: di «Oye LIV» y te dice si te ha oído, sin abrir
+  nada. Si no te oye, elige «Muy atenta»; si se despierta sola, «Prudente».
+- Con música o gente hablando cerca acierta menos, y alguna vez puede
+  despertarse sin que la llames (en las pruebas, cerca de una vez cada dos
+  horas de conversación seguida). Si no le dices nada, cuelga sola.
+- Con acento rioplatense («oshe») la reconoce peor. Prueba «Muy atenta».
+
 PARA CORTARLA A MEDIA FRASE. Háblale encima. Con auriculares va mejor: con
 altavoces el micrófono oye también la voz de LIV, y aunque descarta lo que
 reconoce como suyo puede tardar más en darse cuenta de que eres tú. También
@@ -353,6 +369,7 @@ QUÉ SABE HACER
 - Avisarte cuando llega un archivo a una carpeta.
 - Avisarte a una hora o dentro de un rato.
 - Ejecutar una orden en el PC, solo si la apruebas en la pantalla.
+- Acudir cuando la llamas: «Oye LIV», sin tocar nada.
 - Usar por ti cualquier programa o página, con el ratón y el teclado: «en el
   programa tal, rellena esta ficha». Mira USAR TU PC.
 - Moverse si se lo pides: «salúdame», «date la vuelta», «baila», «sonríe».
