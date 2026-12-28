@@ -20,7 +20,7 @@ import re
 import threading
 import time
 
-from . import lugar, monday, nube, paginas, registro
+from . import lugar, modela, monday, nube, paginas, registro, taller
 from .errores import Fallo
 
 A_LA_VEZ = 2               # encargos en marcha a la vez
@@ -61,6 +61,7 @@ class Encargo:
         self.nota = ""
         self.para = threading.Event()
         self.contado = False               # si ya se le ha dicho a la persona que acabo
+        self.boceto = None                 # lo que ha dibujado, si era modelar (modela.py)
 
 
 CERROJO = threading.Lock()
@@ -142,7 +143,8 @@ def _corre(e: Encargo, obrero) -> None:
             raise Fallo("Eso necesitaba tu permiso, y un encargo no puede pedirlo.", "ENCARGO_PERMISO", 403)
 
     try:
-        fin = obrero.turno(ANTES + (ACABA_RUTINA if e.origen == "rutina" else ACABA) + e.encargo, emite)
+        fin = obrero.turno(e.encargo if isinstance(obrero, modela.Pareja) else
+                           ANTES + (ACABA_RUTINA if e.origen == "rutina" else ACABA) + e.encargo, emite)
         dice = str(fin.get("dijo") or "").strip() or "He terminado, pero no tengo nada que contar."
         como = "hecho"
         if e.nota:                             # se quedo sin pasos, o se corto la respuesta
@@ -152,7 +154,7 @@ def _corre(e: Encargo, obrero) -> None:
         if exc.code == "ENCARGO_PARADO":
             como, dice = "parado", "Lo has parado. " + hecho
         elif exc.code == "ENCARGO_TOPE":
-            como, dice = "tope", (f"He parado al llegar al tope de gasto de un encargo "
+            como, dice = "tope", ("He parado al llegar al tope de gasto "
                                   f"({e.tope:.2f} dólares). " + hecho)
         else:
             como, dice = "fallo", str(exc)
@@ -161,6 +163,7 @@ def _corre(e: Encargo, obrero) -> None:
     acabo = time.time()
     with CERROJO:
         e.usd = max(e.usd, float(getattr(obrero, "gastado", 0.0) or 0.0))
+        e.boceto = getattr(obrero, "boceto", None)
     # Primero se apunta y se cobra, y lo ultimo es darlo por acabado: quien lo vea terminado (la ventana, la
     # conversacion) ya lo encuentra en el registro y en la cuenta del dia. Al reves quedaba un instante en que
     # estaba «hecho» y no constaba en ningun sitio.
@@ -175,8 +178,51 @@ def _corre(e: Encargo, obrero) -> None:
         e.como, e.dice, e.acabo = como, dice[:6000], acabo
 
 
-def encarga(encargo: str, titulo: str = "", origen: str = "", al_acabar=None) -> str:
-    """Poner en marcha un encargo. Devuelve lo que se le dice al modelo."""
+def modelar(que: str, titulo: str = "", base: str = "", sustituye=None) -> str:
+    """Un modelado: uno dibuja y otro revisa. Van las fotos que la persona haya mandado hace poco."""
+    fotos = [f for f in taller.ultimas() if f["tipo"] != "application/pdf"][:4]
+    if sustituye is not None and (isinstance(sustituye, bool) or not isinstance(sustituye, int) or sustituye <= 0):
+        raise Fallo("`sustituye` es el id del equipo, el que da mirar_modelo.", "MODELA_SUSTITUYE", 400)
+    encarga(que, titulo, tope_=modela.tope(), hace=lambda principal, e: modela.Pareja(principal, fotos, base, lambda b: _ensena(e, b), sustituye))
+    return (f"En marcha, aparte: «{TODOS[-1].titulo}». Uno lo dibuja y otro lo compara con las fotos; suele tardar unos minutos. Cuando acabe, la persona "
+            "verá el dibujo con un botón para ponerlo en su modelo: no lo pongas tú. Dile en menos de doce palabras que te pones con ello.")
+
+
+def _ensena(e, bloque: dict) -> None:
+    """Como va quedando, en el panel de trabajo."""
+    from . import programas                       # aqui, que programas importa medio LIV
+    programas._ensena(programas.POR_ID["sketchup"], "boceto", [bloque])
+
+
+def imagen(numero) -> bytes:
+    e = _busca(numero)
+    if not e.boceto:
+        raise Fallo("Ese encargo no tiene dibujo.", "ENCARGO_SIN_DIBUJO", 404)
+    return e.boceto["imagen"]
+
+
+def pon_boceto(numero) -> dict:
+    """La persona ha pulsado «Ponerlo en SketchUp». Su clic es el permiso, y es para ese dibujo y no otro."""
+    from . import programas
+    e = _busca(numero)
+    if not e.boceto:
+        raise Fallo("Ese encargo no tiene dibujo.", "ENCARGO_SIN_DIBUJO", 404)
+    try:
+        programas.usa({"programa": "sketchup", "herramienta": "crear_equipo", "datos": {
+            "boceto": e.boceto["boceto"], **({"sustituye": e.boceto["sustituye"]} if e.boceto.get("sustituye") else {})}})
+    except Fallo as exc:
+        if exc.code == "PROGRAMA_SIN_CONECTAR":   # lo de siempre esta escrito para el modelo; esto lo lee la persona
+            raise Fallo("Falta conectar SketchUp: hazlo en «Conexiones» y vuelve a pulsar. El dibujo se queda aquí.", exc.code, 409) from None
+        raise
+    return {"puesto": e.boceto["nombre"]}
+
+
+def _lo_dibujado(e) -> dict:
+    return {"boceto": {k: v for k, v in e.boceto.items() if k != "imagen"}} if e.boceto else {}
+
+
+def encarga(encargo: str, titulo: str = "", origen: str = "", al_acabar=None, tope_: float | None = None, hace=None) -> str:
+    """Poner en marcha un encargo. Devuelve lo que se le dice al modelo. `hace`, si no lo hace un agente corriente."""
     encargo = str(encargo or "").strip()[:LARGO]
     if len(encargo) < 10:
         raise Fallo("El encargo no dice qué hay que hacer.", "ENCARGO_VACIO", 400)
@@ -189,13 +235,13 @@ def encarga(encargo: str, titulo: str = "", origen: str = "", al_acabar=None) ->
             raise Fallo(f"Ya hay {A_LA_VEZ} encargos en marcha. Espera a que acabe uno, o para alguno.",
                         "ENCARGO_MUCHOS", 409)
         _NUMERO[0] += 1
-        e = Encargo(_NUMERO[0], titulo, encargo, tope(), origen, al_acabar)
+        e = Encargo(_NUMERO[0], titulo, encargo, tope_ or tope(), origen, al_acabar)
         TODOS.append(e)
         acabados = [x for x in TODOS if x.como != "marcha"]
         for viejo in acabados[:max(0, len(TODOS) - GUARDA)]:
             TODOS.remove(viejo)
     try:
-        obrero = _obrero(principal)
+        obrero = hace(principal, e) if hace else _obrero(principal)
     except Exception:
         with CERROJO:
             TODOS.remove(e)
@@ -268,7 +314,7 @@ def vistos() -> list[dict]:
     with CERROJO:
         return [{"n": e.numero, "titulo": e.titulo, "como": e.como, "paso": e.paso if e.como == "marcha" else "",
                  "pasos": e.pasos, "usd": round(e.usd, 4), "segundos": int((e.acabo or time.time()) - e.empezo),
-                 "dice": e.dice[:900], "origen": e.origen} for e in reversed(TODOS)]
+                 "dice": e.dice[:900], "origen": e.origen, **_lo_dibujado(e)} for e in reversed(TODOS)]
 
 
 def acabados() -> list[dict]:
@@ -280,5 +326,6 @@ def acabados() -> list[dict]:
                 e.contado = True
                 if e.como != "parado":         # el que lo paro ya lo sabe
                     out.append({"n": e.numero, "titulo": e.titulo, "como": e.como, "dice": e.dice[:900],
-                                "corto": corto(e.dice), "origen": e.origen})
+                                "corto": corto(e.dice), "origen": e.origen,
+                                **({"usd": round(e.usd, 2), **_lo_dibujado(e)} if e.boceto else {})})
     return out

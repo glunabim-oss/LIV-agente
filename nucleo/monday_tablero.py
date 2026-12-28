@@ -277,7 +277,7 @@ def _plan(args: dict, pide: bool = False, trae: tuple[str, bytes] | None = None)
     ojos = []
     if pide:                                                  # al ir a pedir permiso; ya aprobado, no se vuelve a parar
         ojos = monday_reglas.revisa(t, tarea["id"], columnas, monday_reglas._celdas(tarea), {x["c"]["id"]: x["dice"] for x in cambios} | ({columna["id"]: nombre} if columna else {}))
-    return {"ojos": ojos, "t": t, "tarea": tarea, "senas": _senas(tarea, fijas), "nombre": nombre, "datos": datos, "columna": columna, "cambios": cambios, "comentario": str(args.get("comentario") or "").strip()[:COMENTARIO]}
+    return {"ojos": ojos, "t": t, "tarea": tarea, "senas": _senas(tarea, fijas), "nombre": nombre, "datos": datos, "columna": columna, "cambios": cambios, "columnas": columnas, "comentario": str(args.get("comentario") or "").strip()[:COMENTARIO]}
 
 
 def _peso(n: int) -> str:

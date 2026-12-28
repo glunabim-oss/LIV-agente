@@ -23,7 +23,7 @@ from collections import deque
 
 from . import herramientas as caja
 from . import diario as _diario
-from . import correo, cuaderno, habilidades, lugar, memoria, nube, paginas, personalidad, programas, taller, vista, vozpro
+from . import correo, cuaderno, documentos, habilidades, lugar, manejo, memoria, nube, paginas, personalidad, programas, taller, vista, vozpro
 from .errores import Fallo
 from .habla import MARCAS, consulta, sin_marcas
 
@@ -370,6 +370,7 @@ class Agente:
         # Se lee en otro hilo: mientras Claude piensa no llega nada, y parar no puede esperar a que llegue.
         if self._para.is_set():
             raise Parada
+        nube.deja()
         llega: queue.Queue = queue.Queue()
         deja, modelo = threading.Event(), self.modelo
 
@@ -407,7 +408,7 @@ class Agente:
 
     def para(self) -> bool:
         """Dejar lo que esta haciendo: el paso que este a medias se acaba y no se empieza otro."""
-        if not self.cerrojo.locked():
+        if not self.cerrojo.locked():             # manejando el PC tambien esta echado
             return False
         self._para.set()
         return True
@@ -634,7 +635,7 @@ class Agente:
             args = getattr(bloque, "input", None)
             args = dict(args) if isinstance(args, dict) else {}
             salida, mal = self._una(mano, args, emite, hechos, getattr(bloque, "name", "?"))
-            resultado = {"type": "tool_result", "tool_use_id": bloque.id, "content": salida}
+            resultado = {"type": "tool_result", "tool_use_id": bloque.id, "content": documentos.a_medida(salida)}
             if mal:
                 resultado["is_error"] = True
             resultados.append(resultado)
@@ -703,10 +704,19 @@ class Agente:
             self.notas.append(f"[La persona dijo que NO a: {ve}. No se ha hecho.]")
             emite({"t": "accion", "ve": ve + " · no", "ok": True})
             return {"usd": 0.0, "mes": nube.gasto()["usd"], "segundos": 0.0, "dijo": ""}
-        fuera = ""
+        fuera, aparte = "", 0.0
         vista.limpia()
         try:
-            salida, bien = mano.hace(args), True
+            if mano.nombre == "usar_el_pc":
+                salida, aparte = self._maneja(args, emite)
+                if self._para.is_set():           # lo ha parado con el boton o de palabra: no quiere que siga hablando
+                    self.notas.append(f"[La persona te PARÓ a mitad de: {ve}. {salida}]")
+                    emite({"t": "parado", "quita": []})
+                    self.tarea += aparte
+                    return {"usd": round(aparte, 5), "mes": nube.gasto()["usd"], "tarea": round(self.tarea, 5), "segundos": 0.0, "dijo": ""}
+                bien = True
+            else:
+                salida, bien = mano.hace(args), True
             if mano.trae_ajeno(args):
                 self.ajeno = True
             if isinstance(salida, list):          # texto e imagenes: aqui va solo el texto
@@ -714,16 +724,36 @@ class Agente:
             salida = str(salida)
         except Fallo as exc:
             salida, bien = str(exc), False
+            aparte = float(getattr(exc, "usd", 0.0) or 0.0)
             if mano.falla_ajeno(args, exc):
                 self.ajeno, fuera = True, caja.DE_FUERA
         except Exception as exc:                  # noqa: BLE001
             salida, bien = f"Ha fallado por dentro ({type(exc).__name__}).", False
         # Lo que ha esperado un clic es siempre una orden: se confirma en corto, sea lo que sea.
         emite({**caja.con_tema({"t": "accion", "ve": ve, "ok": bien, "dice": "" if bien else salida}, mano), "breve": True})
-        return self.turno(f"[La persona APROBÓ: {ve}. Se ha ejecutado. "
+        self.tarea += aparte                      # lo que ha costado en la pantalla es de la misma tarea
+        fin = self.turno(f"[La persona APROBÓ: {ve}. Se ha ejecutado. "
                           f"{'Resultado' if bien else 'FALLÓ'}:\n{fuera}{salida}\n"
                           "Si queda algo de lo que pidió, sigue sin contarlo. Si no, confírmaselo en menos de doce "
                           "palabras, sin explicar cómo; si falló, di qué pasó en una frase.]", emite, sigue=True)
+        return {**fin, "usd": round(fin["usd"] + aparte, 5)}
+
+    def _maneja(self, args, emite) -> tuple[str, float]:
+        """Una tarea en la pantalla (nucleo/manejo.py), con todo lo de aqui: se puede parar, y lo que se diga mientras le llega."""
+        if not self.cerrojo.acquire(blocking=False):
+            raise Fallo("Todavia estoy con lo anterior.", "OCUPADA", 409)
+        self._para.clear()
+        with self._puerta:
+            self._mientras = []
+        try:
+            return manejo.usa(args, self._cli(), self.fondo, self._para.is_set,
+                              lambda paso, que: emite({"t": "mano", "paso": paso, "d": que}), self._lo_dicho)
+        finally:
+            with self._puerta:
+                quedan, self._mientras = self._mientras, None
+            for otra in quedan or ():             # dicho cuando ya acababa
+                self.notas.append(f"[Mientras usabas el PC, la persona dijo: «{otra}».]")
+            self.cerrojo.release()
 
     def anota(self, nota: str) -> None:
         """Algo que paso fuera de un turno y que el modelo debe saber en el siguiente."""

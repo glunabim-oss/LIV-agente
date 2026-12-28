@@ -313,6 +313,7 @@ body[data-encuadre] #nucleo{opacity:0;transition:opacity .5s}
   position:fixed;left:40px;bottom:20px;z-index:3;width:276px;
   display:flex;flex-direction:column;gap:11px;animation:asoma .6s ease both;
 }
+#indClaude{cursor:pointer}
 .saldo{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:5px 12px}
 .saldo + .saldo{padding-top:11px;border-top:1px solid var(--borde)}
 .saldo h3{font-size:10.5px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--rotulo)}
@@ -2106,6 +2107,10 @@ button.mo-cifra:hover{background:var(--alza)}
 }
 /* Ventana mediana con un panel: arriba, en una franja, ella en pequeno y lo que dice; debajo, el panel
    entero; y abajo, el microfono junto a la barra de escribir. */
+@media (max-width:1599px){
+  .temas button{padding-left:15px;padding-right:15px;letter-spacing:.15em}
+  .temas button::after{left:15px;right:calc(15px + .15em)}
+}
 @media (max-width:1199px){
   .temas button{padding-left:14px;padding-right:14px}
   .temas button::after{left:14px;right:calc(14px + .2em)}
@@ -2296,6 +2301,7 @@ button.mo-cifra:hover{background:var(--alza)}
 .pr-nueva{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:16px 18px;border-radius:14px;background:var(--hueco)}
 .pr-nueva b{font-size:16px}
 .pr-mal{color:var(--aviso-hondo)}
+.pr-bien{color:var(--bien)}
 .pr-botones,.pr-recupera{display:flex;flex-wrap:wrap;align-items:center;gap:8px 22px;margin-top:4px}
 .pr-caja button{padding:5px 0;border:0;background:none;font:inherit;font-size:14.5px;font-weight:600;color:var(--enlace);text-align:left;cursor:pointer}
 .pr-caja button:hover{text-decoration:underline;text-underline-offset:3px}
@@ -2348,8 +2354,34 @@ button.mo-cifra:hover{background:var(--alza)}
 .pa p:empty{display:none}
 /* En cuanto se le pide algo, la tarjeta deja sitio; y mientras es lo ultimo, lo de antes no estorba. En «Trabajar» queda en el hilo. */
 body:not([data-escena="charla"]) main>.pa:has(~ .pides){display:none}
-body:not([data-escena="charla"]) #hablado:has(>.pa:last-child)>:not(:last-child){display:none}
+body:not([data-escena="charla"]) #hablado:has(>.pa:last-child)>:not(:last-child):not(.co){display:none}
 /* sus ajustes */
+.pa-boceto{width:min(720px,100%)}
+.pa-boceto img{display:block;width:100%;max-height:420px;object-fit:contain;border-radius:14px;background:var(--hueco)}
+.pa .pa-pegas{margin:0;padding-left:20px;list-style:disc;font-size:14.5px;line-height:1.5}
+/* Un pago que ha llegado por correo (cobro.js) */
+.co-cabeza h3{font-size:21px}
+.co-leido{display:flex;flex-wrap:wrap;gap:8px 26px;margin:0;padding:10px 0;border-block:1px solid var(--borde)}
+.co-leido dt{font-size:12.5px;color:var(--apagado)}
+.co-leido dd{margin:0;font-size:15px;font-weight:600;color:var(--texto);overflow-wrap:anywhere}
+.co-cuota{display:grid;gap:4px;font-size:13.5px;color:var(--apagado)}
+.co select,.co input{min-width:0;width:100%;padding:7px 10px;border:1px solid var(--borde-vivo);border-radius:10px;background:var(--tarjeta);font:inherit;font-size:14.5px;color:var(--texto)}
+.co-fila{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr) minmax(0,1.3fr);align-items:center;gap:12px;padding:4px 0;font-size:14.5px}
+.co-alto{padding:0;font-size:12.5px;color:var(--apagado)}
+.co-que{font-weight:600;color:var(--texto);overflow-wrap:anywhere}
+.co-alto .co-que{font-weight:400;color:inherit}
+.co-antes{color:var(--apagado);overflow-wrap:anywhere}
+.co .co-banco{padding:9px 13px;border-radius:11px;background:var(--hueco);font-size:14px}
+.co-faltas h4,.co-mal{color:var(--aviso)}
+.co-bien{color:var(--bien)}
+.co-costo{margin-left:auto;font-size:12.5px;color:var(--apagado)}
+.co button:disabled{opacity:.5;cursor:default}
+.co-esperan{display:grid;gap:4px;margin-bottom:8px}
+.co-esperan button{display:flex;flex-wrap:wrap;gap:2px 8px;padding:8px 12px;border:1px solid var(--borde-vivo);border-radius:11px;background:var(--hueco);font:inherit;font-size:13.5px;color:var(--suave);text-align:left;cursor:pointer}
+.co-esperan button:hover{border-color:var(--acento)}
+.co-esperan b{color:var(--texto)}
+.pa-medidor{width:min(340px,100%);height:14px}
+.pr-caja button[aria-pressed="true"]{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
 .pa-casilla{display:flex;align-items:flex-start;gap:11px;padding:3px 0;font-size:15px;cursor:pointer}
 .pa-casilla input{flex:none;width:18px;height:18px;margin-top:2px;accent-color:var(--acento)}
 .pa-casilla small{display:block;font-size:13.5px;color:var(--apagado)}

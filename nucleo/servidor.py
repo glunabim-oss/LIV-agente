@@ -20,7 +20,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import (VERSION, actualiza, agenda, avisos, conectores, contactos, copia, correo, cuaderno, diario, encargos, escenas, fluida, habilidades, iniciativa, instala, lugar, maquina, monday, monday_agentes, monday_guia, monday_proyectos, monday_tablero, nube, pc, programas, proyectos, registro, reuniones, rutinas, tareas,
+from . import (VERSION, actualiza, agenda, avisos, conectores, contactos, copia, cobros, correo, cuaderno, diario, encargos, escenas, fluida, habilidades, iniciativa, instala, lugar, maquina, monday, monday_agentes, monday_guia, monday_proyectos, monday_tablero, nube, oye, pc, programas, proyectos, registro, reuniones, rutinas, tareas,
                tablero, taller,
                tecla, tiempo, vozpro)
 from .agente import Agente
@@ -35,7 +35,8 @@ ARCHIVOS = {
     "/puente.js": ("puente.js", "text/javascript"), "/tablero.js": ("tablero.js", "text/javascript"),
     "/escenas.js": ("escenas.js", "text/javascript"), "/tareas.js": ("tareas.js", "text/javascript"),
     "/carta.js": ("carta.js", "text/javascript"), "/programa.js": ("programa.js", "text/javascript"),
-    "/parte.js": ("parte.js", "text/javascript"),
+    "/parte.js": ("parte.js", "text/javascript"), "/atenta.js": ("atenta.js", "text/javascript"),
+    "/gasto.js": ("gasto.js", "text/javascript"), "/cobro.js": ("cobro.js", "text/javascript"),
     # Las reuniones: grabarlas con el microfono de la ventana, y su panel.
     "/graba.js": ("graba.js", "text/javascript"), "/reuniones.js": ("reuniones.js", "text/javascript"),
     # Las conexiones con los programas de la persona, y su panel.
@@ -286,7 +287,7 @@ class Liv:
                "conectores": conectores.ACTIVOS.estado(),
                "equipo": maquina.estado(),
                "modo": lugar.modo(),
-               "voz_pro": vozpro.estado(),
+               "voz_pro": vozpro.estado(), "oye": oye.estado(),
                "voz_navegador": str(lugar.ajustes().get("voz_navegador") or ""),
                "voz_pc": lugar.voz_pc(),
                "cuando_habla": lugar.cuando_habla(),
@@ -563,8 +564,15 @@ class Puerta(BaseHTTPRequestHandler):
                 novedades = novedades + iniciativa.toca(ocupada=a.agente().cerrojo.locked())
             except Exception:                  # noqa: BLE001 - el resumen y los avisos tampoco
                 pass
+            try:
+                novedades = novedades + cobros.toca()          # y los pagos que han llegado por correo
+            except Exception:                  # noqa: BLE001 - un correo raro tampoco
+                pass
             while a.decir:
                 novedades.append({"clase": "liv", "titulo": "versión y copia", "texto": a.decir.pop(0)})
+            tope = nube.aviso_tope()
+            if tope:
+                novedades.append({"clase": "liv", "titulo": "gasto", "texto": tope})
             for novedad in novedades:
                 a.agente().anota(novedad.pop("nota", "") or f"[LIV le ha dicho por su cuenta: {novedad['texto']}]")
             hechos = encargos.acabados()
@@ -744,6 +752,24 @@ class Puerta(BaseHTTPRequestHandler):
         elif ruta == "encargo_para":
             encargos.para(dato.get("n"))
             self._responde(_json(tablero.vivo()))
+        elif ruta == "encargo_imagen":
+            self._responde(encargos.imagen(dato.get("n")), "image/png")
+        elif ruta == "encargo_pon":
+            # El boceto de un encargo, a SketchUp: el clic en la ventana es el permiso.
+            puesto = encargos.pon_boceto(dato.get("n"))
+            a.agente().anota(f"[La persona ha puesto en su modelo de SketchUp «{puesto['puesto']}», el boceto que le hiciste aparte.]")
+            self._responde(_json(puesto))
+        elif ruta == "topes":
+            self._responde(_json(nube.pon_topes(dato)))
+        elif ruta == "oye":
+            # Con audio, si es «oye LIV» (no se guarda ni sale de aqui). Sin el, encenderlo, apagarlo o como de atenta.
+            if en_bytes:
+                self._responde(_json(oye.escucha(cuerpo, self.headers.get("X-Empieza") == "1")))
+            else:
+                self._responde(_json(oye.desde_ventana(dato)))
+        elif ruta == "cobros":
+            # Un pago que ha llegado por correo: prepararlo, corregirlo, descartarlo o, con su clic, registrarlo en Monday.
+            self._responde(_json(cobros.desde_ventana(dato)))
         elif ruta == "iniciativa":
             self._responde(_json(iniciativa.desde_ventana(dato)))
         elif ruta == "programa":

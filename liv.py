@@ -5,7 +5,7 @@ import sys
 import threading
 import time
 
-from nucleo import VERSION, actualiza, conectores, copia, correo, instala, limpia, lugar, nube, pc, personalidad, programas, tecla, ventana, vozpro
+from nucleo import VERSION, actualiza, conectores, copia, cobros, correo, instala, limpia, lugar, nube, pc, personalidad, programas, tecla, ventana, vozpro
 from nucleo.servidor import Liv, Servidor
 
 SIN_VENTANA = 150          # segundos sin noticias de la ventana para darla por cerrada
@@ -51,7 +51,7 @@ def main() -> int:
         # El paquete de Claude, cargado antes de la primera frase y sin retrasar la ventana.
         threading.Thread(target=nube.calienta, daemon=True, name="liv-nube").start()
         # Y una mirada a la bandeja de entrada, si hay cuenta puesta: la ventana dice si hay correo nuevo.
-        threading.Thread(target=correo.ronda, args=(liv.salir,), daemon=True, name="liv-correo").start()
+        threading.Thread(target=correo.ronda, args=(liv.salir,), kwargs={"y_luego": cobros.vigila}, daemon=True, name="liv-correo").start()
         liv.sentidos.calienta()                 # la voz tarda en cargar: que no lo pague la primera frase
     except Exception:                             # noqa: BLE001
         pass

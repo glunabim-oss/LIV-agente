@@ -12,6 +12,7 @@ import io
 import logging
 import posixpath
 import re
+import tempfile
 import zipfile
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -24,7 +25,7 @@ TOPE = 60_000                  # letras que se leen de un archivo
 MIRA = 8                       # paginas de PDF que se ensenan por vez
 PESO_PDF = 24 * 1024 * 1024    # lo mas que pesan las paginas que se ensenan
 PESO_FOTO = 7 * 1024 * 1024    # la API admite 10 MB ya en base64: unos 7 en el disco
-LADO = 8000                    # y 8000 puntos de lado
+LADO = 3000                    # y 3000 puntos de lado: es lo que admite cuando en la conversacion hay mas de veinte fotos
 PIEZA = 80 * 1024 * 1024       # lo mas que se abre de una pieza de un zip
 ANCHO = 60                     # columnas de Excel que se ensenan
 
@@ -264,6 +265,32 @@ def _mira_foto(ruta: Path) -> list:
     return [{"type": "image", "source": {"type": "base64", "media_type": clase[0],
                                          "data": base64.b64encode(datos).decode("ascii")}},
             {"type": "text", "text": f"Esta es la imagen «{ruta.name}»."}]
+
+
+def a_medida(bloques):
+    """Lo que va a Claude, con las fotos que se pasan de `LADO` mas pequenas. Todo lo que ve pasa por aqui.
+
+    Una foto de 4.000 puntos vale sola, pero con mas de veinte en la conversacion la API rechaza la peticion entera: un modelado
+    se caia a medias por una sola foto que habia entrado al principio."""
+    if not isinstance(bloques, list):
+        return bloques
+    return [_a_medida(b) if isinstance(b, dict) and b.get("type") == "image" and (b.get("source") or {}).get("type") == "base64" else b
+            for b in bloques]
+
+
+def _a_medida(bloque: dict) -> dict:
+    datos = base64.b64decode(bloque["source"].get("data") or "")
+    clase = _clase(datos)
+    if clase is None or max(clase[1], clase[2]) <= LADO:
+        return bloque
+    try:
+        with tempfile.TemporaryDirectory(prefix="liv-foto-", ignore_cleanup_errors=True) as sitio:
+            ruta = Path(sitio) / ("foto." + clase[0].split("/")[1])
+            ruta.write_bytes(datos)
+            datos = pc.encoge(ruta)
+    except (Fallo, OSError):
+        return {"type": "text", "text": f"[Aquí iba una imagen de {clase[1]} por {clase[2]} puntos: es demasiado grande y no he podido reducirla.]"}
+    return {**bloque, "source": {"type": "base64", "media_type": "image/jpeg", "data": base64.b64encode(datos).decode("ascii")}}
 
 
 # ───── Lo comun de Word, Excel y PowerPoint: un zip con XML ──────────────

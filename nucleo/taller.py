@@ -13,7 +13,7 @@ import threading
 import time
 
 from . import fichas, lugar, programas
-from .documentos import LADO, PESO_FOTO, _clase
+from .documentos import PESO_FOTO, _clase, a_medida
 from .errores import Fallo
 
 CUANTAS = 6
@@ -33,7 +33,7 @@ def pon(datos: bytes, nombre: str = "") -> int:
     clase = _clase(datos)
     if clase is None:
         raise Fallo("Eso no es una imagen que pueda mirar: vale PNG, JPG, WEBP o GIF.", "IMAGEN_TIPO", 415)
-    if len(datos) > PESO_FOTO or max(clase[1], clase[2]) > LADO:
+    if len(datos) > PESO_FOTO or max(clase[1], clase[2]) > 8000:
         raise Fallo("Esa imagen es demasiado grande.", "IMAGEN_GRANDE", 413)
     nombre = " ".join("".join(c if c.isprintable() else " " for c in str(nombre or "")).split())[:80] or "imagen"
     with _CERROJO:
@@ -77,8 +77,8 @@ def devuelve(van: list[dict]) -> None:
 
 
 def bloques(van: list[dict]) -> list[dict]:
-    return [{"type": "document" if f["tipo"] == "application/pdf" else "image",
-             "source": {"type": "base64", "media_type": f["tipo"], "data": base64.b64encode(f["datos"]).decode("ascii")}} for f in van]
+    return a_medida([{"type": "document" if f["tipo"] == "application/pdf" else "image",
+             "source": {"type": "base64", "media_type": f["tipo"], "data": base64.b64encode(f["datos"]).decode("ascii")}} for f in van])
 
 
 def dichas(van: list[dict]) -> str:
@@ -113,11 +113,12 @@ def nota() -> str:
                 "botón «Conectar», a la derecha.]")
     if fila.get("cerrado"):
         return (f"[Está trabajando con {nombre}. Está conectado, pero ahora no contesta: hay que tenerlo abierto con un archivo."
-                + (" Si pide modelar un equipo, no esperes por eso: carga la habilidad `modelar-equipo`, busca la ficha y ve haciendo el boceto."
+                + (" Si pide modelar un equipo, no esperes por eso: encárgalo con `modelar_aparte`, que no lo necesita."
                    if cual == "sketchup" else "") + "]")
     return (f"[Está trabajando con {nombre}, que está conectado. Lo que pida sin decir dónde es ahí: míralo y hazlo con "
             "`programas` y `usar_programa`."
-            + (" Si es modelar un equipo o una pieza, carga antes la habilidad `modelar-equipo`." if cual in ("sketchup", "blender", "revit", "autocad") else "")
+            + (" Si es modelar un equipo o una pieza de verdad, encárgalo con `modelar_aparte`; un retoque o un volumen sencillo, hazlo tú." if cual == "sketchup"
+               else " Si es modelar un equipo o una pieza, carga antes la habilidad `modelar-equipo`." if cual in ("blender", "revit", "autocad") else "")
             + "]")
 
 

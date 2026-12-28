@@ -1,0 +1,27 @@
+oye_liv.onnx - el modelo que reconoce «Oye LIV»
+================================================
+
+Hecho para LIV. Parte del codificador «standard» de LiveKit WakeWord 2.0.0
+(https://github.com/livekit/livekit-wakeword), copyright LiveKit, Inc., con
+licencia Apache 2.0 (https://www.apache.org/licenses/LICENSE-2.0). Se ha
+modificado: se ha afinado para la frase «oye liv» y se ha pasado a ONNX.
+
+Su aviso (NOTICE): «livekit-wakeword. Copyright 2025-2026 LiveKit, Inc. This
+product includes software and machine learning models developed at LiveKit,
+Inc. (https://livekit.io/), including the pretrained encoders
+livekit-wakeword-encoder-standard and livekit-wakeword-encoder-micro and the
+models built from them.»
+
+Se ha entrenado con:
+- Frases dichas por voces sintéticas: las de Kokoro-82M (Apache 2.0) y dos de
+  Piper, es_ES-carlfm y es_ES-davefx (https://github.com/rhasspy/piper).
+- Habla real en español, para que no se despierte con otra cosa:
+  . Crowdsourced high-quality Chilean Spanish speech data set (OpenSLR 71), de
+    Google, CC BY-SA 4.0. https://www.openslr.org/71/
+  . FLEURS, español latinoamericano (es_419), de Google, CC BY 4.0.
+    https://huggingface.co/datasets/google/fleurs
+- Ruidos y ecos de salas de RIRS_NOISES (OpenSLR 28), Apache 2.0.
+  https://www.openslr.org/28/
+
+En el modelo no hay ninguna de esas grabaciones. No se ha usado la voz ni
+ninguna grabación de quien usa LIV.

@@ -153,7 +153,7 @@ class HacerTests(Caso):
         manos["encargar"].hace(PIDE)
         parado = self.acaba()
         self.assertEqual(parado["como"], "tope")
-        self.assertIn("tope de gasto de un encargo (0.05 dólares)", parado["dice"])
+        self.assertIn("tope de gasto (0.05 dólares)", parado["dice"])
         self.assertIn("Hasta ahí llegué a: buscar archivos", parado["dice"])
         self.assertLess(len(self.red.pedidos), 8, "no siguió gastando")
         self.assertGreaterEqual(parado["usd"], 0.05)

@@ -69,6 +69,7 @@ const CARA={escuchando:'oye',entendiendo:'piensa',pensando:'piensa',respondiendo
 function enReposo(){
   if(cerrada)return 'cerrada';
   if(LivGraba.activa())return 'grabando la reunión';
+  if(LivAtenta.despierta())return 'di «Oye LIV»';
   const tecla=estado&&estado.tecla&&estado.tecla.puesta?' · '+estado.tecla.dicha:'';
   return 'en espera'+tecla;
 }
@@ -123,11 +124,12 @@ function muevete(ev){
   }
   return hace('gesto',ev.gesto)?ev:no(noPuede());
 }
+const QUIETA='atenta · sin gastar';      // nadie habla: el micrófono solo se mira en este PC
 function pon(nombre){
   etapa=nombre;
   LivCara.estado(CARA[nombre]||'espera');
   if(nombre!=='escuchando'&&nombre!=='respondiendo')LivCara.voz(nombre==='reposo'?0:.14);
-  $('estado').textContent=rotulo(nombre);
+  $('estado').textContent=nombre==='escuchando'&&charla&&charla.duerme?QUIETA:rotulo(nombre);
   $('estado').classList.toggle('vivo',nombre!=='reposo');
   $('mic').classList.toggle('oyendo',viva);
   document.body.classList.toggle('suena',nombre==='respondiendo');
@@ -151,6 +153,7 @@ function di(texto,clase='dice'){
   if(clase==='dice')acompana(texto);
   return p;
 }
+let manoViva=null;                                     // el renglón de lo que hace con el ratón, mientras lo hace
 function aviso(msg='',fijo=false,botones=[]){
   clearTimeout(avisoReloj);
   if(enHoja())dichoAjuste(msg);                 // con la hoja de ajustes delante, el aviso de detrás no se vería
@@ -421,6 +424,9 @@ const AJUSTES={correo:()=>pideCorreo(),voz:()=>pideModo(),clave:()=>pideLlave('C
     cierraAjuste();LivEscenas.pon('ella');
     if(d.ver)cuentaSola({resumen:d.ver,texto:'',callada:true});else di(d.dicho,'dice');
   }}),
+  oye:()=>LivAtenta.ajustes({pide:async datos=>estado.oye=await dame('oye',datos),pon:ponAjuste,estado:estado.oye}),
+  gasto:()=>LivGasto.ajustes({pide:datos=>dame('topes',datos),pon:ponAjuste}),
+  cobros:()=>LivCobro.ajustes({pide:datos=>dame('cobros',datos),pon:ponAjuste}),
   programa:()=>LivPrograma.pinta({pide:datos=>dame('programa',datos),pon:ponAjuste,reinicia:seReinicia})};
 const enHoja=()=>!!$('ajuste').open;
 function abreAjuste(cual){
@@ -449,6 +455,37 @@ function cuentaSola(x){
   LivParte.fuera(x.resumen?'Tu resumen de hoy está listo.':x.texto);
   if(!ocupada)anuncia(x.texto);
 }
+// Un pago que ha llegado por correo: su tarjeta. Si ya está a la vista, se pone al día en vez de salir otra.
+function ensenaCobro(c,texto){
+  const hilo=$('hablado'), vieja=[...hilo.children].find(k=>k.cobro===c.id);
+  if(vieja)vieja.pon(c);
+  else{
+    document.body.classList.add('hablando');
+    const pieza=LivCobro.tarjeta(c,{pide:datos=>dame('cobros',datos),ve:va=>{aviso();LivEscenas.paso({ok:true,pedido:true,...va})},
+      quita:()=>{pieza.remove();aviso();if(!hilo.childElementCount)document.body.classList.remove('hablando')}});
+    hilo.append(pieza);
+    hilo.scrollTop=LivEscenas.cual()==='charla'?hilo.scrollHeight:0;
+  }
+  if(!texto)return;
+  if(sinCharla())aviso(texto,true,[{texto:'Ver',hace:()=>{aviso();LivEscenas.pon('ella')}}]);
+  LivParte.fuera(texto);
+  if(!ocupada)anuncia(texto);
+}
+// Desde el panel de correo: preparar el que está abierto, o volver a uno que esperaba.
+async function cobroDeCorreo(datos){
+  try{const c=await dame('cobros',datos);LivEscenas.pon('ella');ensenaCobro(c)}
+  catch(e){aviso(sinCodigo(e),true)}
+}
+// Un modelado que ha acabado: el dibujo, en la conversación. Ponerlo en SketchUp es su clic.
+function ensenaDibujo(e){
+  document.body.classList.add('hablando');
+  const pieza=LivGasto.dibujo(e,{foto:async n=>URL.createObjectURL(await(await pide('encargo_imagen',{n})).blob()),pon:n=>dame('encargo_pon',{n}),
+    quita:()=>{pieza.remove();aviso();if(!$('hablado').childElementCount)document.body.classList.remove('hablando')},
+    cambia:texto=>{LivEscenas.pon('charla');LivEscenas.escribir(true);$('dicho').value=texto;$('dicho').focus()}});
+  $('hablado').append(pieza);
+  if(LivEscenas.cual()!=='ella'&&LivEscenas.cual()!=='charla')
+    aviso('El modelo de «'+e.boceto.nombre+'» está listo.',true,[{texto:'Ver',hace:()=>{aviso();LivEscenas.pon('charla')}}]);
+}
 // LIV se cierra y se vuelve a abrir en otra ventana: esta ya no sirve. Si el navegador no deja cerrarla, se dice.
 function seReinicia(){
   cuelga();calla();
@@ -460,7 +497,7 @@ function seReinicia(){
   pon('reposo');
   setTimeout(()=>{try{window.close()}catch(e){}},1500);
 }
-function cierraAjuste(){$('ajusteCuerpo').replaceChildren();if(enHoja())$('ajuste').close()}
+function cierraAjuste(){LivAtenta.finPrueba();$('ajusteCuerpo').replaceChildren();if(enHoja())$('ajuste').close()}
 function ponAjuste(caja){
   if(enHoja()){$('ajusteCuerpo').replaceChildren(caja);return}
   $('hablado').append(caja);
@@ -1360,7 +1397,14 @@ function pasa(ev){
       $('hablado').scrollTop=$('hablado').scrollHeight;
       break;
     case 'sigue': parrafo=null; break;
+    case 'mano': {                                     // usando tu PC: un solo renglón, que va cambiando
+      if(!manoViva)manoViva=di('','hace');
+      manoViva.textContent=`En tu PC · paso ${ev.paso} · ${ev.d}`;
+      parrafo=null;
+      break;
+    }
     case 'accion': {
+      manoViva=null;                                   // si estaba usando tu PC, esa tarea ya ha acabado
       ev=muevete(ev);
       if(ev.ok&&!ev.gesto&&!ev.encuadre)hizo=true;
       const linea=di(ev.ve+(ev.ok?'':' · '+(ev.dice||'falló')),'hace');
@@ -1578,6 +1622,7 @@ async function conversa(){
   despierta();
   if(!estado.modo){pideModo();return}
   if(esFluida()&&!sinEscucha)return conversaFluida();
+  LivAtenta.suelta();                                // el micrófono, para el oído que toque
   if(enLinea())return conversaEnLinea();
   if(estado.modo!=='local'&&!estado.oido.listo){
     // Ni el servicio en línea ni un oído en este PC: no hay con qué escuchar.
@@ -1678,8 +1723,9 @@ async function conversaFluida(){
   abriendo=true;
   if(!ocupada){aviso();pon('entendiendo');$('estado').textContent='conectando'}
   try{
-    const abierta=await LivEscucha.abre(()=>dame('fluida_pase'),{parcial:oyeMedio,dicho:oyeFrase,
+    const abierta=await LivEscucha.abre(()=>dame('fluida_pase'),{parcial:oyeMedio,dicho:oyeFrase,antes:()=>LivAtenta.oyo(),
       nivel:v=>{if(etapa==='escuchando')oyeNivel(v);else LivTablero.micro(v)},
+      duerme:si=>{if(charla)charla.duerme=si;if(etapa==='escuchando')pon('escuchando')},
       cae:e=>{cuelga();aviso('La conversación se ha cortado. '+e.message+' Pulsa el micrófono para seguir.',true)}});
     if(cerrada||LivGraba.activa()){abierta.cierra();return}
     oreja=abierta;viva=true;charla=nuevaCharla();
@@ -1718,12 +1764,12 @@ function callaYa(){
 }
 function cuelga(){
   if(oreja){
-    const c=charla, suya=oreja, segundos=Math.round((performance.now()-c.empezo)/1000);
+    const c=charla, suya=oreja, segundos=Math.round((performance.now()-c.empezo)/1000), pagados=Math.round(suya.segundos?suya.segundos():segundos);
     oreja=null;charla=null;viva=false;
     clearInterval(c.reloj);
     suya.cierra();
     $('dicho').placeholder=PLACA;
-    di('conversación de '+dura(segundos)+(/^scribe/.test(suya.oido)?' · micrófono de ElevenLabs '+dinero(segundos*MICRO_USD,3):''),'hace');
+    di('conversación de '+dura(segundos)+(/^scribe/.test(suya.oido)?' · micrófono de ElevenLabs '+dinero(pagados*MICRO_USD,3)+(pagados<segundos-2?' ('+dura(pagados)+' de voz)':''):''),'hace');
     // A la caja negra, para no adivinar: con qué oído, cuántas veces la cortaste y cuántas se oyó a sí misma.
     dame('fluida_apunta',{oido:suya.oido,segundos,turnos:c.turnos,cortes:c.cortes,ecos:c.ecos,caidas:suya.caidas}).catch(()=>{});
     consumoVoz(true);
@@ -1784,10 +1830,11 @@ $('nueva').onclick=async()=>{
 };
 // Los formularios necesitan sitio: se abren con ella, no al lado de un panel.
 $('hayVersion').onclick=()=>abreAjuste('programa');
-for(const cual of ['clave','correo','voz','iniciativa','programa'])$(cual).onclick=()=>abreAjuste(cual);
+$('indClaude').onclick=()=>abreAjuste('gasto');
+for(const cual of ['clave','correo','voz','oye','iniciativa','programa'])$(cual).onclick=()=>abreAjuste(cual);
 for(const b of $('ajusteLados').children)b.onclick=()=>abreAjuste(b.dataset.ajuste);
 $('ajusteCierra').onclick=cierraAjuste;
-$('ajuste').onclose=()=>{$('ajusteCuerpo').replaceChildren();dichoAjuste('')};
+$('ajuste').onclose=()=>{LivAtenta.finPrueba();$('ajusteCuerpo').replaceChildren();dichoAjuste('')};
 $('sonidoVe').onclick=()=>LivEscenas.pon('pc');
 // Fuera de LIV y de «Trabajar» no se ve la conversación: lo que haya contestado se lee con este botón.
 $('leeDicho').onclick=()=>LivEscenas.pon('charla');
@@ -1847,6 +1894,7 @@ async function late(){
   // Lo que hace sola: un archivo que llega a una carpeta vigilada, o una rutina que no ha podido saltar.
   for(const x of d.novedades||[]){
     if(x.resumen||x.asuntos){cuentaSola(x);continue}
+    if(x.cobro){ensenaCobro(x.cobro,x.texto);continue}
     di(x.clase==='monday'?'encargo · Monday':x.clase==='liv'?x.titulo:(x.clase==='vigila'?'vigilancia · ':x.clase==='reunion'?'reunión · ':'rutina · ')+x.titulo,'hace');
     if(x.clase==='reunion')cuentaReunion();
     if(x.clase==='monday'&&LivEscenas.cual()==='monday')LivMonday.trae();   // el encargo aparece donde se está mirando
@@ -1859,7 +1907,8 @@ async function late(){
     di((suya?'rutina · ':'encargo · ')+e.titulo+(e.como==='hecho'?'':' · '+(e.como==='fallo'?'falló':'a medias')),'hace');
     const corto=e.corto||e.dice;
     di(suya?e.dice:corto,'dice');
-    if(!suya&&e.dice.length>corto.length+3)di('el detalle está en «Archivos»','hace');
+    if(e.boceto)ensenaDibujo(e);
+    else if(!suya&&e.dice.length>corto.length+3)di('el detalle está en «Archivos»','hace');
     // Una rutina que sale bien no se anuncia: se dice lo que tenía que decir.
     const dicho=suya?(e.como==='hecho'?e.dice:'No he podido terminar la rutina '+e.titulo+'. '+e.dice)
       :(ACABO[e.como]||ACABO.hecho)(e.titulo)+corto;
@@ -1969,6 +2018,7 @@ const MANOS={
   // Los contactos: añadir a alguien, cambiar sus datos o borrarlo. Se guardan en este PC; no pasa por Claude.
   // Lo que falle se devuelve, para que la ficha lo diga junto al dato que no vale.
   contacto:cuerpo=>dame('contacto',cuerpo),
+  cobro:cobroDeCorreo,
   // Los proyectos: apuntar uno, cambiarlo, añadirle una tarea, una nota, gente o su carpeta. Se guardan
   // en este PC; no pasa por Claude. Lo que falle se devuelve, para que la ficha lo diga.
   proyecto:cuerpo=>dame('proyecto',cuerpo),
@@ -2024,6 +2074,15 @@ async function arranca(){
   LivTablero.arranca(MANOS);
   LivEscenas.arranca(MANOS);
   LivSonido.arranca({nivel:v=>LivTablero.micro(v),ocupado:()=>!!(viva||abriendo||LivGraba.activa())}).catch(()=>{});
+  LivAtenta.arranca({
+    pregunta:async(pcm,empieza)=>(await pide('oye',pcm,'application/octet-stream',empieza?{'X-Empieza':'1'}:{})).json(),
+    libre:()=>!!estado&&!viva&&!abriendo&&!cerrada&&!LivGraba.activa(),
+    llama:async()=>{sinEscucha=false;LivAtenta.tono();try{await conversa()}finally{if(!viva)LivAtenta.suelta()}},
+    cambia:(que,e)=>{if(etapa==='reposo')$('estado').textContent=rotulo('reposo');if(e)aviso('«Oye LIV» se ha apagado. '+sinCodigo(e),true)},
+  });
+  const suHoja=[...$('ajusteLados').children].find(b=>b.dataset.ajuste==='oye'), hayOye=!!(estado&&estado.oye&&estado.oye.hay);
+  $('oye').hidden=!hayOye;if(suHoja)suHoja.hidden=!hayOye;
+  LivAtenta.pon(hayOye&&estado.oye.puesto);
   LivTaller.arranca({
     pide:cuerpo=>dame('taller',cuerpo),
     sube:async(imagen,nombre)=>(await pide('taller_imagen',imagen,'application/octet-stream',{'X-Nombre':encodeURIComponent(nombre)})).json(),

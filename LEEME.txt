@@ -121,6 +121,23 @@ el servicio de voz del navegador, por turnos.
 - Lo que no se deshace sigue esperando tu clic, con la orden a la vista.
 - El agente «LIV» que versiones de antes crearon en tu cuenta de ElevenLabs ya
   no se usa: puedes borrarlo en su web.
+LLAMARLA CON «OYE LIV». Ajustes, «Oye LIV», «Encender». La primera vez baja
+unos 40 MB. Desde entonces, con LIV abierta, dices «Oye LIV» y te escucha, sin
+tocar nada; suenan dos notas. Puedes seguir de corrido: «Oye LIV, abre la
+agenda». Viene apagado.
+- Se reconoce EN TU PC, con un modelo hecho para esa frase. Hasta que oye su
+  nombre, lo que entra por el micrófono no se guarda ni sale de ahí, y no
+  gasta nada. Lo que dices después va por donde siempre, según el modo.
+- El micrófono queda abierto mientras está encendido, y Windows lo enseña.
+  Grabando una reunión o con la conversación abierta, no escucha su nombre.
+- En esa hoja puedes probarlo: di «Oye LIV» y te dice si te ha oído, sin abrir
+  nada. Si no te oye, elige «Muy atenta»; si se despierta sola,
+  «Solo si lo digo claro».
+- Con música o gente hablando cerca acierta menos, y alguna vez puede
+  despertarse sin que la llames (en las pruebas, cerca de una vez cada dos
+  horas de conversación seguida). Si no le dices nada, cuelga sola.
+- Con acento rioplatense («oshe») la reconoce peor. Prueba «Muy atenta».
+
 PARA CORTARLA A MEDIA FRASE. Háblale encima. Con auriculares va mejor: con
 altavoces el micrófono oye también la voz de LIV, y aunque descarta lo que
 reconoce como suyo puede tardar más en darse cuenta de que eres tú. También
@@ -359,6 +376,9 @@ QUÉ SABE HACER
 - Avisarte cuando llega un archivo a una carpeta.
 - Avisarte a una hora o dentro de un rato.
 - Ejecutar una orden en el PC, solo si la apruebas en la pantalla.
+- Acudir cuando la llamas: «Oye LIV», sin tocar nada.
+- Usar por ti cualquier programa o página, con el ratón y el teclado: «en el
+  programa tal, rellena esta ficha». Mira USAR TU PC.
 - Moverse si se lo pides: «salúdame», «date la vuelta», «baila», «sonríe».
 
 TUS DOCUMENTOS
@@ -563,6 +583,23 @@ correo de prueba, no contra Hostinger, Gmail, Yahoo ni iCloud. Si al poner
 la cuenta algo falla, COMPROBAR.cmd dice si entra o no.
 La imagen de firma va dentro del correo, como la ponen los programas de
 correo; cómo se ve en Outlook, en Gmail o en el móvil está sin comprobar.
+
+PAGOS POR CORREO. Cuando llega un comprobante de pago, LIV lo reconoce por sus
+palabras, en tu PC y sin gastar, y te enseña una tarjeta. Con «Prepararlo»,
+Claude lee el correo y el comprobante, busca la cuota en tu tablero de cobros
+de Monday y te enseña cómo quedaría: el importe, la fecha, el medio y el
+estado, con lo que hay ahora al lado.
+- En Monday no cambia nada hasta que pulsas «Registrarlo en Monday». Antes
+  puedes corregir cualquier dato o elegir otra cuota.
+- Mira en tu banco que el dinero ha entrado: un comprobante se puede
+  falsificar, y LIV no ve tu cuenta.
+- Si has subido tu guía de Monday, comprueba sus reglas antes de proponerlo.
+- «Prepararlos siempre» los deja listos sin preguntarte. Cada lectura cuesta
+  unos céntimos de Claude.
+- Solo mira los correos que llegan desde que lo tienes. Para uno anterior,
+  ábrelo y pulsa «Registrar este pago».
+- El tablero, los avisos y a quién no hacer caso: Ajustes, «Pagos por correo».
+- Sin probar con un Monday ni un correo de verdad.
 
 LA AGENDA
 ---------
@@ -1046,18 +1083,24 @@ SketchUp, qué puedes pedirle:
   otra unidad. Solo te lo dice; no arregla nada por su cuenta.
 - «Modela tal cosa, detallada»: vale para cualquier elemento, un equipo, una
   válvula, una rejilla, un mueble. Busca la ficha del fabricante, mira su
-  plano y sus fotos, hace un boceto, lo compara y lo corrige. Lo ves en
-  «Trabajar» (un clic lo agranda) sin que tu modelo cambie. Cuando está,
-  pulsas «Hazlo» una vez y queda como un componente con su nombre, en
-  milímetros. La ficha en la que se basa te la deja en Documentos. Si no la
-  encuentra, mándale tú el PDF o unas fotos.
+  plano y sus fotos, hace un boceto, lo compara y lo corrige, sin que tu modelo
+  cambie. Con SketchUp elegido en «Trabajar» ves cómo va quedando; en
+  «Archivos», por dónde va, y ahí lo puedes parar. Cuando está, sale
+  el dibujo con lo que opina quien lo revisa: pulsas «Ponerlo en SketchUp» y
+  queda como un componente con su nombre, en milímetros. La ficha en la que
+  se basa te la deja en Documentos. Si no la encuentra, mándale tú el PDF o
+  unas fotos.
+- Lo hacen entre dos, aparte: uno busca y dibuja, y otro, que no le ha visto
+  trabajar, lo compara con las fotos y las medidas y se lo devuelve si está
+  pobre. Mientras, sigues hablando con LIV de otra cosa.
 - Dile la marca y el modelo si los sabes. Si no, elige uno corriente y te
   dice cuál.
 - «Mejora la que ya está»: la cambia por la nueva en su mismo sitio.
 - Si una pieza no queda cerrada o no mide lo pedido, no pone nada. Todo lo
   que hace se deshace con Ctrl+Z, de una vez.
-- Tarda unos minutos y gasta más que hablar: lo hace Opus, aunque tengas
-  puesto «Auto», y sigue con Opus hasta que empieces otra conversación.
+- Tarda unos minutos y gasta más que hablar: lo hace Opus. Como mucho 3
+  dólares por equipo entre los dos (se cambia en Ajustes, «Gasto»); si se
+  acaba antes, te enseña lo que haya. Al terminar ves lo que ha costado.
 - Tras actualizar LIV, cierra SketchUp y ábrelo: el conector es nuevo.
 - En la pantalla de bienvenida de SketchUp, elige una plantilla o abre tu
   archivo: hasta entonces no puede contestar a LIV. El boceto sí lo va
@@ -1148,8 +1191,31 @@ Como nadie lo está mirando, un encargo solo puede buscar, leer y mirar tus
 archivos, buscar en internet y dejar archivos nuevos en Documentos\LIV.
 No puede abrir programas, ejecutar órdenes, mirar la pantalla ni cambiar lo
 que LIV sabe de ti. Hace dos a la vez como mucho, cada uno con un máximo
-de 30 pasos y de 1 dólar de gasto; al llegar se para y te lo dice.
+de 30 pasos y de 1 dólar de gasto; al llegar se para y te lo dice. El tope
+se cambia en Ajustes, «Gasto».
 Si cierras LIV, lo que estuviera a medias se pierde.
+
+USAR TU PC
+----------
+Para lo que no tiene conector, LIV puede coger el ratón y el teclado: abre el
+programa o la página, mira la pantalla y va haciendo clic y escribiendo como
+lo harías tú. Pídeselo entero: «abre el programa del fabricante, mete un
+caudal de 1.200 y una presión de 150 y dime qué ventilador sale».
+
+- Antes de empezar te enseña qué va a hacer y espera tu «Hazlo». Vale para esa
+  tarea y para ninguna más.
+- Mientras trabaja sale un cartel arriba, siempre a la vista. Para que lo deje,
+  mueve el ratón, pulsa Esc, dile «para» o usa el botón de su ventana.
+- No entra en bancos, pagos, gestores de contraseñas, consolas, ni programas
+  abiertos como administrador. No escribe contraseñas: si hay que entrar en
+  una cuenta, entra tú antes y pídeselo después.
+- Lo que envía, publica o borra algo lo deja preparado para que lo pulses tú,
+  salvo que se lo hayas pedido con todas las letras.
+- Mover una ventana no necesita nada de esto ni pide permiso: «pasa SketchUp a
+  la otra pantalla», «pon Excel a la izquierda», «maximiza Revit».
+- Es lento y gasta más que un conector, porque mira la pantalla a cada paso:
+  como mucho 1,50 dólares por tarea. Lo hace Opus, y lo que hay en la pantalla
+  va a Claude: cierra antes lo que no quieras que vea.
 
 LO QUE HACE SOLA
 ----------------
@@ -1288,9 +1354,19 @@ silencio y la conversación ya era larga, empieza una nueva: recuerda lo
 último que hablasteis y lo que le pediste recordar, pero no el detalle de
 antes. En la pantalla sale "conversación nueva" cuando pasa.
 
+UN TOPE AL MES. En Ajustes, «Gasto», pon lo más que quieres gastar en Claude
+al mes. LIV te avisa al llegar al 80 % y, con el tope alcanzado, deja de usar
+Claude hasta que lo subas o empiece otro mes: no contesta ni hace encargos,
+pero tu agenda, tus avisos y tus paneles siguen. De fábrica no hay tope. Un
+clic en lo gastado, abajo a la izquierda, abre lo mismo.
+
 PARA GASTAR MENOS EN VOZ. ElevenLabs cobra dos cosas: las letras que LIV dice
 y, solo en la conversación fluida, el rato que el micrófono está abierto
 (unos 22 céntimos de dólar por hora; en los otros modos escucharte no cuesta).
+Si pasas unos 12 segundos sin hablar, LIV se desconecta de ElevenLabs y pone
+«atenta · sin gastar»: tu PC espera a oír una voz y vuelve a conectar sola. Así
+no pagas micrófono mientras ella modela o trabaja. Y si lo apagas tú, el
+trabajo sigue: para pararlo hay que decir «para» o pulsar «Parar».
 Lo que piensa Claude va aparte, con su clave, como siempre. Por eso:
 - De fábrica, LIV ESCUCHA, HACE Y ESCRIBE: no contesta en voz alta. Si quieres
   oír la respuesta, empieza por «consulta»: «consulta, ¿qué tengo mañana?».
