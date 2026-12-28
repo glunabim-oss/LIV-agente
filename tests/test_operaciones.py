@@ -208,14 +208,14 @@ class CaminoTests(unittest.TestCase):
 
 class SueltoTests(unittest.TestCase):
     def test_only_the_plan_changes_go_through_the_rules(self):
-        """La etapa 3 las conecta a `plano_autocad` y a nada mas. El guion sigue siendo solo del ensayo."""
+        """Solo `plano_autocad` y el ensayo: nadie mas usa el guion de AutoCAD ni estas reglas."""
         import re
         from pathlib import Path
         raiz = Path(op.__file__).parent
         usan = {p.name for p in raiz.glob("*.py")
                 if re.search(r"^from \. import .*\b(operaciones|evidencia_cad|guion_cad)\b", p.read_text(encoding="utf-8"), re.M)}
         self.assertEqual(usan - {"evidencia_cad.py", "ensayo_cad.py", "guion_cad.py"}, {"almacen.py", "historial.py", "plano.py"})
-        self.assertEqual([p.name for p in raiz.glob("*.py") if "guion_cad" in p.read_text(encoding="utf-8") and p.name != "guion_cad.py"], ["ensayo_cad.py"])
+        self.assertEqual(sorted(p.name for p in raiz.glob("*.py") if "guion_cad" in p.read_text(encoding="utf-8") and p.name != "guion_cad.py"), ["ensayo_cad.py", "plano.py"])
         self.assertFalse([p.name for p in raiz.glob("*.py") if p.name != "ensayo_cad.py" and "ensayo_cad" in p.read_text(encoding="utf-8")])
 
 

@@ -5,7 +5,8 @@ que lleva el conector. Con el contador se sabe si AutoCAD ha anotado algo; con l
 se esperaba. Misma caja no es misma geometria: por eso se cuenta cuanto se ha comprobado y como, y no se dice «todo
 correcto».
 
-Son cuentas puras, menos `foto`, que lee con la funcion que se le pasa. Leer y comparar solo lo usa el ensayo; de aqui `historial` toma lo que significa cada error.
+Son cuentas puras, menos `foto`, que lee con la funcion que se le pasa. Lo usan `plano`, para comprobar cada cambio, y el
+ensayo.
 """
 from __future__ import annotations
 
@@ -51,6 +52,14 @@ class Foto:
     def sesion(self) -> str:
         """El contador solo se puede comparar dentro de la misma sesion: al reabrir el dibujo empieza otro."""
         return self.contador.split(":", 1)[0]
+
+    def escrita(self) -> list:
+        return [self.dibujo, self.contador, {h: [o.tipo, o.capa, o.caja, o.sitio] for h, o in self.objetos.items()}]
+
+    @classmethod
+    def leida(cls, dicho) -> "Foto":
+        fila = lambda v: None if v is None else tuple(v)          # noqa: E731
+        return cls(dicho[0], dicho[1], {h: Objeto(t, c, fila(caja), fila(sitio)) for h, (t, c, caja, sitio) in dicho[2].items()})
 
 
 def _punto(p) -> tuple[float, ...] | None:
@@ -202,14 +211,15 @@ def compara(debe: dict[str, Objeto], hay: dict[str, Objeto], perdona: float, ant
                        tuple(h for h in hay if h in antes and h not in debe), sum(h not in debe and h not in antes for h in hay), mayor)
 
 
-def observa(antes: Foto, debe: dict[str, Objeto], hay: Foto | None, mm_por_unidad: float | None = None) -> tuple[str, Comparacion | None]:
-    """Que se ve ahora, en una de las cinco palabras de `operaciones`, y en que se basa."""
+def observa(antes: Foto, debe: dict[str, Objeto], hay: Foto | None, mm_por_unidad: float | None = None, factor: float = 1.0) -> tuple[str, Comparacion | None]:
+    """Que se ve ahora, en una de las cinco palabras de `operaciones`, y en que se basa. Con `factor`, lo que se ha
+    escalado: AutoCAD pasa por numeros asi de grandes aunque el plano acabe en 0,0, y de ellos sale el redondeo."""
     if hay is None:
         return op.ILEGIBLE, None
     # Primero el contador: es lo unico que permite decir que no se hizo. Hacer y deshacer tambien lo mueve.
     if hay.dibujo == antes.dibujo and hay.contador == antes.contador:
         return op.SIN_CAMBIOS, None
-    perdona = tolerancia(lejos(antes.objetos, debe, hay.objetos), mm_por_unidad)
+    perdona = tolerancia(max(lejos(antes.objetos, debe, hay.objetos), lejos(antes.objetos) * factor), mm_por_unidad)
     if perdona is None:
         return op.ILEGIBLE, None
     if compara(debe, antes.objetos, perdona, antes.objetos).iguales:
@@ -225,7 +235,8 @@ def observa(antes: Foto, debe: dict[str, Objeto], hay: Foto | None, mm_por_unida
 # ───── Lo que dice su conector cuando algo sale mal ─────
 _NO_EMPEZO = ("TARGET_", "DOCUMENT_", "PAIRING_REQUIRED", "HOST_BUSY", "ACAD_BUSY", "ATOMIC_BATCH_UNAVAILABLE", "ATOMIC_UNSUPPORTED_COMMANDS",
               "ATOMIC_BATCH_UNSUPPORTED", "BATCH_CONTRACT_UNSUPPORTED", "SCRIPT_")
-_NUESTROS = {"ENLACE_CERRADO", "ENLACE_ROTO", "PROGRAMA_CERRADO", "AUTOCAD_OTRO", "AUTOCAD_VACIO", "AUTOCAD_CUAL", "PLANO_VIEJO"}
+_NUESTROS = {"ENLACE_CERRADO", "ENLACE_ROTO", "PROGRAMA_CERRADO", "AUTOCAD_OTRO", "AUTOCAD_VACIO", "AUTOCAD_CUAL", "PLANO_VIEJO",
+             "PLANO_CAMBIO", "PLANO_BLOQUEADA", "GUION_NO_EMPEZO", "GUION_TOCADO"}
 
 
 def codigo(fallo: Exception) -> str:
@@ -268,7 +279,7 @@ def sabido(fallo: Exception | None) -> str:
     if fallo is None:
         return op.RESPONDIDO
     cual = codigo(fallo)
-    if cual == "BATCH_ROLLED_BACK":
+    if cual in ("BATCH_ROLLED_BACK", "GUION_FALLO"):
         return op.REVERTIDO
     if cual in ("CONNECT_TIMEOUT", "COMMAND_IN_PROGRESS", "NOT_IN_CONTEXT") or cual in _NUESTROS or cual.startswith(_NO_EMPEZO):
         return op.RECHAZADO

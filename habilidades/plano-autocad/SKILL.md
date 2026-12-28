@@ -34,10 +34,13 @@ Usa los nombres que la persona usa. Si no los sabes, pregúntaselos una vez y gu
 
 ## Al acabar
 
-Una frase corta. No digas que se deshace con Ctrl+Z: puede no deshacerlo. Se vuelve atrás cerrando el dibujo sin guardar. Si dice que el dibujo ha cambiado o que hay capas bloqueadas, no ha tocado nada: díselo tal cual.
+Una frase corta con lo que conste: «hecho y comprobado» solo si lo dice la herramienta. LIV ya deja una copia del archivo antes de cada cambio.
+Se vuelve atrás cerrando el dibujo sin guardar o abriendo esa copia; no digas que con Ctrl+Z: puede no deshacerlo.
 
-Si dice que AutoCAD no ha contestado, NO SE SABE si se hizo: no lo repitas ni lo des por hecho. Mira el dibujo (`plano_autocad` sin `pasos`),
-compáralo con lo que se iba a hacer y cuéntaselo.
+- Si dice que el dibujo ha cambiado o que hay capas bloqueadas, no ha tocado nada: díselo tal cual.
+- Si dice que algunos objetos no han quedado como se esperaba, di cuántos y en qué capas. No lo repitas.
+- Si dice que NO SABE si se hizo, no lo repitas, ni lo des por hecho, ni lo intentes con `usar_programa`: en ese dibujo no se cambia nada más
+  hasta aclararlo. Pide a la persona que mire el plano y, con lo que ella diga, usa `cambios_en_planos` con `resuelve`.
 
 ## Qué le hiciste al plano
 

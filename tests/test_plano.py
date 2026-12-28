@@ -1,10 +1,11 @@
-"""Lo de siempre en un plano de AutoCAD: entero o nada, solo lo aprobado y sin gastar cabeza."""
+"""Lo de siempre en un plano de AutoCAD: entero o nada, solo lo aprobado, con copia antes, comprobado despues y sin gastar cabeza."""
+import hashlib
 import json
 import threading
 import unittest
 from unittest import mock
 
-from nucleo import agente, encargos, enlaces, herramientas, llaves, lugar, nube, permiso, plano, programas
+from nucleo import agente, almacen, copia_plano, encargos, enlaces, guion_cad, herramientas, historial, llaves, lugar, nube, permiso, plano, programas
 from nucleo.errores import Fallo
 from tests.apoyo import Red, casa_de_prueba, respuesta
 
@@ -17,8 +18,10 @@ class Acad:
     LEEN = {"dwg_get_drawing_info", "dwg_list_layers", "dwg_query_entities", "dwg_zoom_extents", "dwg_get_current_target",
             "dwg_list_available_targets", "dwg_switch_target", "dwg_list_open_documents", "dwg_get_entity_properties"}
 
-    def __init__(self, objetos, cerradas=(), pagina=3):
-        self.dibujos, self.fijado, self.escrito, self.entre = {}, None, [], lambda h: None
+    def __init__(self, objetos, cerradas=(), pagina=3, codigo=True):
+        self.dibujos, self.fijado, self.escrito, self.entre, self.codigo = {}, None, [], lambda h: None, codigo
+        self.temporal = ""
+        self.n, self.sin_guardar, self.redondeo, self.archivos, self.colores = {}, False, 0.0, {}, {}
         self.abre("d1", "Planta.dwg", objetos)
         self.cerradas, self.pagina, self.pedido, self.mandado, self.a_medias = set(cerradas), pagina, [], [], False
         self.vista = {"current_space": "model", "current_layout": "Model"}
@@ -26,7 +29,15 @@ class Acad:
     def abre(self, cual, titulo="", objetos=()):
         """Poner un dibujo delante, como hace la persona con la pestana."""
         self.dibujos.setdefault(cual, (titulo, {h: dict(capa=c, x=x, y=y, w=1.0) for h, c, x, y in objetos}))
+        self.n.setdefault(cual, 5)
         self.delante = cual
+
+    def contador(self):
+        """Como el de verdad: se mueve con cualquier cambio, tambien si lo hace la persona."""
+        ahora = json.dumps(self.o, sort_keys=True)
+        if self.archivos.setdefault(("visto", self.delante), ahora) != ahora:
+            self.archivos["visto", self.delante], self.n[self.delante] = ahora, self.n[self.delante] + 1
+        return f"s-{self.delante}:m:{self.n[self.delante]}:x"
 
     @property
     def o(self):
@@ -35,7 +46,7 @@ class Acad:
     def __call__(self, _p, h, datos, plazo=0):
         self.pedido.append(h)
         self.entre(h)
-        if h not in self.LEEN:
+        if h not in self.LEEN and not (h == "dwg_send_code" and datos["data"]["modo"] == "mira"):
             if self.fijado is None:
                 raise Fallo("TARGET_UNCONFIRMED: the instance and active drawing must be verified before writes.", "MCP_FALLO", 502)
             if self.fijado != self.delante:
@@ -57,7 +68,16 @@ class Acad:
         return {"document_id": self.delante, "document_title": self.dibujos[self.delante][0]}
 
     def dwg_list_open_documents(self, _d):
-        return {"documents": [{"name": t, "document_id": c, "active": c == self.delante} for c, (t, _o) in self.dibujos.items()]}
+        return {"documents": [{"name": t, "path": self.temporal or str(self.archivo(t)), "document_id": c, "active": c == self.delante, "has_unsaved_changes": self.sin_guardar}
+                              for c, (t, _o) in self.dibujos.items()]}
+
+    @staticmethod
+    def archivo(titulo):
+        ruta = lugar.AGENTE / "obra" / titulo
+        if not ruta.exists():
+            ruta.parent.mkdir(exist_ok=True)
+            ruta.write_bytes(b"AC1032 " + titulo.encode() * 50)
+        return ruta
 
     def dwg_get_entity_properties(self, d):
         ids = d.get("handles") or []
@@ -78,16 +98,55 @@ class Acad:
     def dwg_query_entities(self, d):
         desde, todos = int(d.get("cursor") or 0), sorted(self.o)
         van, sigue = todos[desde:desde + self.pagina], desde + self.pagina
-        filas = [{"handle": h, "layer": self.o[h]["capa"], "extents": {"min": {"x": self.o[h]["x"], "y": self.o[h]["y"], "z": 0},
+        filas = [{"handle": h, "type": "Line", "layer": self.o[h]["capa"], "extents": {"min": {"x": self.o[h]["x"], "y": self.o[h]["y"], "z": 0},
                                                                      "max": {"x": self.o[h]["x"] + self.o[h]["w"], "y": self.o[h]["y"] + self.o[h]["w"], "z": 0}}} for h in van]
         mas = sigue < len(todos) and not self.a_medias
-        return {"entities": filas, "output": {"complete": sigue >= len(todos), "next_calls": [{"tool": "dwg_query_entities", "arguments": {**d, "cursor": str(sigue)}}] if mas else []}}
+        return {"entities": filas, "document_id": self.delante, "snapshot": self.contador(), "output": {"complete": sigue >= len(todos), "next_calls": [{"tool": "dwg_query_entities", "arguments": {**d, "cursor": str(sigue)}}] if mas else []}}
 
     def dwg_batch_execute(self, d):
         assert d["atomic"] is True
         ordenes = json.loads(d["commands"])
         assert len(ordenes) <= 20
         self.mandado.append(ordenes)
+        self.hace(ordenes)
+        return {}
+
+    def huella(self):
+        return hashlib.sha256(json.dumps(sorted(self.o.items())).encode()).hexdigest()
+
+    def dwg_send_code(self, d):
+        """El guion fijo de LIV, hecho en Python con sus mismas reglas."""
+        assert hashlib.sha256(d["code"].encode()).hexdigest() == guion_cad.HUELLA
+        if not self.codigo:
+            return {"ok": False, "compiled": False, "executed": False, "result": None}
+        x, dice = d["data"], lambda que: {"ok": True, "compiled": True, "executed": True, "result": {"resultado": que, "huella": self.huella(), "objetos": len(self.o)}}
+        if x["modo"] == "mira":
+            sale = dice("MIRADO")
+            sale["result"]["archivo"] = str(self.archivo(self.dibujos[self.delante][0]))
+            return sale
+        if x["espera"] != self.huella():
+            return dice("OTRO_DIBUJO")
+        self.mandado.append(x["pasos"])
+        queda, ordenes = {h: e["capa"] for h, e in self.o.items()}, []
+        for p in x["pasos"]:
+            suyos = [h for h, c in queda.items() if p["que"] in ("escala", "mueve") or c in p["de"]]
+            if self.cerradas & {queda[h] for h in suyos}:
+                return dice("CAPA_BLOQUEADA")
+            if p["que"] == "borra":
+                ordenes.append({"cmd": "erase_entities", "params": {"handles": suyos}})
+                queda = {h: c for h, c in queda.items() if h not in suyos}
+            elif p["que"] == "capa":
+                ordenes.append({"cmd": "change_layer", "params": {"handles": suyos, "layer": p["a"], "color_index": p.get("color")}})
+                queda.update(dict.fromkeys(suyos, p["a"]))
+            elif p["que"] == "escala":
+                ordenes.append({"cmd": "scale_entities", "params": {"handles": suyos, "basePoint": {"x": p["x"], "y": p["y"]}, "scale": p["factor"]}})
+            else:
+                assert p["que"] == "mueve"
+                ordenes.append({"cmd": "move_entities", "params": {"handles": suyos, "vector": {"x": p["x"], "y": p["y"]}}})
+        self.hace(ordenes)
+        return dice("CAMBIADO")
+
+    def hace(self, ordenes):
         for o in ordenes:
             p = o["params"]
             for h in p["handles"]:
@@ -96,12 +155,12 @@ class Acad:
                     del self.o[h]
                 elif o["cmd"] == "change_layer":
                     e["capa"] = p["layer"]
+                    self.colores[p["layer"]] = p.get("color_index")
                 elif o["cmd"] == "scale_entities":
                     f, b = p["scale"], p["basePoint"]
                     e.update(x=b["x"] + (e["x"] - b["x"]) * f, y=b["y"] + (e["y"] - b["y"]) * f, w=e["w"] * f)
                 else:
-                    e.update(x=e["x"] + p["vector"]["x"], y=e["y"] + p["vector"]["y"])
-        return {}
+                    e.update(x=e["x"] + p["vector"]["x"] + self.redondeo, y=e["y"] + p["vector"]["y"])
 
     def dwg_zoom_extents(self, _d):
         return {}
@@ -112,9 +171,11 @@ PLANTA = [("A1", "MURO", 100, 50), ("A2", "MURO", 109, 50), ("A3", "PUERTA", 100
 
 
 class ConPlano(unittest.TestCase):
+    scripts = True
+
     def setUp(self):
         casa_de_prueba(self)
-        llaves.guarda("autocad", puesta=True)
+        llaves.guarda("autocad", puesta=True, scripts=self.scripts)
         self.acad = Acad(PLANTA)
         for parche in (mock.patch.object(programas, "_mira"), mock.patch.object(enlaces.ACTIVOS, "llama", side_effect=lambda *a, **k: self.acad(*a, **k)),
                        mock.patch.object(programas._mcp(), "_resultado", side_effect=lambda dicho, cabe: dicho)):
@@ -143,7 +204,7 @@ class PlanoTests(ConPlano):
         self.assertIn("Estás viendo la presentación «Layout1» y el cambio se hace en Modelo", plano.claro(plano.propone(self.TODO))["ojo"][0])
 
     def test_clean_scale_and_centre_go_in_one_operation_with_one_yes(self):
-        self.assertIn("en una sola operación", self.aprueba(**self.TODO))
+        self.assertIn("Hecho y comprobado. 4 comprobados por capa y caja.", self.aprueba(**self.TODO))
         self.assertEqual(len(self.acad.mandado), 1)
         self.assertEqual({o["capa"] for o in self.acad.o.values()}, {"MURO", "PUERTA"})
         xs = [v for o in self.acad.o.values() for v in (o["x"], o["x"] + o["w"])]
@@ -160,7 +221,9 @@ class PlanoTests(ConPlano):
     def test_layers_can_be_joined_into_one(self):
         self.aprueba(pasos=[{"que": "capas", "cambios": [{"de": ["M-DUCTO", "GAS"], "a": "INSTALACIONES", "color": 3}]}])
         self.assertEqual(sorted(o["capa"] for o in self.acad.o.values()), ["INSTALACIONES"] * 3 + ["MURO"] * 2 + ["PUERTA"] * 2)
-        self.assertEqual(self.acad.mandado[0][0]["params"]["color_index"], 3)
+        self.assertEqual(self.acad.colores, {"INSTALACIONES": 3})
+        self.assertIn("comprobado", self.aprueba(pasos=[{"que": "capas", "cambios": [{"de": ["PUERTA"], "a": "muro"}]}]), "la misma capa, escrita de otra manera")
+        self.assertEqual({o["capa"] for o in self.acad.o.values()}, {"INSTALACIONES", "MURO"})
 
     def test_what_changed_after_the_yes_is_not_touched(self):
         suya = plano.propone(self.TODO)
@@ -194,7 +257,7 @@ class PlanoTests(ConPlano):
     def test_something_lost_far_away_does_not_move_the_centre(self):
         self.acad = Acad(PLANTA + [("Z9", "MURO", 9e6, 9e6)])
         suya = plano.propone({"pasos": [{"que": "centrar"}]})
-        self.assertIn("Hay un objeto suelto muy lejos", suya.datos["ojo"][0])
+        self.assertIn("Hay un objeto suelto muy lejos", suya.datos["ojo"][-1])
         plano.hace({"pasos": [{"que": "centrar"}]}, suya)
         self.assertEqual((self.acad.o["A1"]["x"], self.acad.o["A1"]["y"]), (-5, -5))
 
@@ -203,6 +266,173 @@ class PlanoTests(ConPlano):
         self.aprueba(pasos=[{"que": "limpiar", "quitar": ["GAS"]}, {"que": "escalar", "factor": 2}, {"que": "centrar"}])
         self.assertLessEqual(len(self.acad.mandado[0]), 20)
         self.assertEqual(len(self.acad.o), 2000)
+
+
+class ConElConectorTests(PlanoTests):
+    """Lo mismo con el codigo apagado en LIV: sin el guion, por el conector."""
+    scripts = False
+
+    def test_the_card_says_what_it_does_not_cover(self):
+        self.assertIn("No edites el dibujo hasta que termine", plano.claro(plano.propone(self.TODO))["ojo"][0])
+        self.assertNotIn("dwg_send_code", self.acad.pedido)
+
+    def test_an_object_moved_before_the_yes_is_seen(self):
+        suya = plano.propone(self.TODO)
+        self.acad.o["B3"]["x"] += 1
+        with self.assertRaisesRegex(Fallo, "ha cambiado desde que lo aprobaste"):
+            plano.hace(self.TODO, suya)
+        self.assertEqual(self.acad.mandado, [])
+
+
+class ConElGuionTests(ConPlano):
+    """El guion fijo: AutoCAD mira que el dibujo sea el aprobado en el mismo instante en que lo cambia."""
+    TODO = PlanoTests.TODO
+
+    def test_a_change_in_the_last_instant_is_refused_by_autocad(self):
+        """La persona saca un objeto de GAS para conservarlo justo entonces. Ni se borra ni se toca nada."""
+        self.assertNotIn("No edites", " ".join(plano.claro(plano.propone(self.TODO)).get("ojo") or []))
+        suya, veces = plano.propone(self.TODO), []
+
+        def ahora(h):
+            if h == "dwg_send_code":
+                veces.append(h)
+                self.acad.o["B3"]["capa"] = "MURO"
+        self.acad.entre = ahora
+        with self.assertRaisesRegex(Fallo, "ha cambiado desde que lo aprobaste"):
+            plano.hace(self.TODO, suya)
+        self.assertEqual((len(veces), self.acad.mandado, len(self.acad.o)), (1, [], 7))
+
+    def test_a_layer_locked_after_the_yes(self):
+        suya = plano.propone(self.TODO)
+        self.acad.cerradas = {"MURO"}
+        with self.assertRaisesRegex(Fallo, "capa bloqueada"):
+            plano.hace(self.TODO, suya)
+        self.assertEqual(len(self.acad.o), 7)
+
+    def test_if_autocad_does_not_take_the_script_the_connector_does_it(self):
+        self.acad.codigo = False
+        suya = plano.propone(self.TODO)
+        self.assertEqual(suya.datos["huella"], "")
+        self.assertIn("comprobado", plano.hace(self.TODO, suya))
+        self.assertEqual(self.acad.mandado[0][0]["cmd"], "erase_entities")
+
+    def test_a_script_that_breaks_is_not_used_again_this_time(self):
+        suya, real = plano.propone(self.TODO), self.acad.dwg_send_code
+        with mock.patch.object(self.acad, "dwg_send_code", create=True, side_effect=lambda d: {"ok": False, "compiled": True, "executed": True, "error": "x"}
+                               if d["data"]["modo"] == "cambia" else real(d)), self.assertRaisesRegex(Fallo, "El plano está como antes") as f:
+            plano.hace(self.TODO, suya)
+        self.assertEqual(f.exception.code, "PLANO_NO_SE_HIZO")
+        self.assertEqual(plano.propone(self.TODO).datos["huella"], "")
+
+    def test_a_drawing_that_moves_while_it_is_read_is_not_proposed(self):
+        def baila(h):
+            if h == "dwg_query_entities":
+                self.acad.o["A1"]["x"] += 1
+        self.acad.entre = baila
+        with self.assertRaisesRegex(Fallo, "está cambiando mientras lo leo"):
+            plano.propone(self.TODO)
+
+
+class CopiaTests(ConPlano):
+    """Antes de tocar nada, una copia del archivo: byte a byte."""
+    PASO = {"pasos": [{"que": "limpiar", "quitar": ["GAS"]}]}
+
+    def copias(self):
+        return sorted(copia_plano.carpeta().iterdir()) if copia_plano.carpeta().is_dir() else []
+
+    def test_the_copy_is_the_file_and_the_original_is_not_touched(self):
+        ruta = self.acad.archivo("Planta.dwg")
+        antes = ruta.read_bytes()
+        dicho = self.aprueba(**self.PASO)
+        una, = self.copias()
+        self.assertEqual((una.read_bytes(), ruta.read_bytes()), (antes, antes))
+        self.assertRegex(una.name, r"^Planta · antes de LIV \d{4}-\d\d-\d\d \d{6}\.dwg$")
+        self.assertIn(una.name, dicho)
+        self.aprueba(pasos=[{"que": "centrar"}])
+        self.assertEqual(self.copias(), [una], "el archivo no ha cambiado: vale la misma")
+        ruta.write_bytes(b"guardado")
+        self.aprueba(pasos=[{"que": "escalar", "factor": 2}])
+        self.assertEqual(len(self.copias()), 2)
+
+    def test_without_a_copy_the_drawing_is_not_changed(self):
+        suya = plano.propone(self.PASO)
+        with mock.patch.object(copia_plano.os, "replace", side_effect=OSError("lleno")), self.assertRaisesRegex(Fallo, "copia del plano antes de cambiarlo, así que no lo he tocado"):
+            plano.hace(self.PASO, suya)
+        self.assertEqual((self.acad.mandado, self.copias()), ([], []))
+
+    def test_a_drawing_with_no_file_is_not_changed(self):
+        self.acad.archivo = lambda t: ""
+        with self.assertRaisesRegex(Fallo, "no está guardado en un archivo"):
+            plano.propone(self.PASO)
+
+    def test_after_an_autosave_the_copy_is_still_of_the_drawing(self):
+        """AutoCAD da entonces la ruta del temporal: se copia el plano de verdad, o nada."""
+        self.acad.temporal = str(lugar.AGENTE / "Planta_1_1_4321.sv$")
+        (lugar.AGENTE / "Planta_1_1_4321.sv$").write_bytes(b"temporal")
+        self.aprueba(**self.PASO)
+        self.assertEqual(self.copias()[0].read_bytes(), self.acad.archivo("Planta.dwg").read_bytes())
+        plano._SIN_GUION.append(1)
+        with self.assertRaisesRegex(Fallo, "no me dice bien cuál es el archivo"):
+            plano.propone({"pasos": [{"que": "centrar"}]})
+
+    def test_what_is_not_saved_is_said_before_the_yes(self):
+        for sin, dice in ((True, "Tienes cambios sin guardar"), (None, "No sé si tienes cambios sin guardar"), (False, "")):
+            self.acad.sin_guardar = sin
+            ojo = " ".join(plano.claro(plano.propone(self.PASO)).get("ojo") or [])
+            self.assertEqual("sin guardar" in ojo, bool(dice))
+            self.assertIn(dice, ojo)
+
+    def test_the_old_ones_go_and_the_rest_of_the_folder_does_not(self):
+        suelta = copia_plano.carpeta() / "Planta · la buena.dwg"
+        suelta.parent.mkdir(parents=True)
+        suelta.write_bytes(b"de la persona")
+        ruta = self.acad.archivo("Planta.dwg")
+        for i in range(copia_plano.GUARDA + 4):
+            ruta.write_bytes(b"version %d" % i)
+            copia_plano.haz(ruta)
+        suyas = [r for r in self.copias() if r != suelta]
+        self.assertEqual(len(suyas), copia_plano.GUARDA)
+        self.assertIn(b"version %d" % (copia_plano.GUARDA + 3), [r.read_bytes() for r in suyas])
+        self.assertTrue(suelta.is_file())
+
+
+class ComprobarTests(ConPlano):
+    """Hecho es una cosa y comprobado otra."""
+    TODO = PlanoTests.TODO
+
+    def test_one_object_inside_left_behind_is_seen(self):
+        """El ancho y el alto del plano no cambian: solo se ve mirando objeto por objeto."""
+        real = self.acad.hace
+
+        def uno_menos(ordenes):
+            for o in ordenes:
+                if o["cmd"] == "scale_entities":
+                    o["params"]["handles"].remove("B1")
+            real(ordenes)
+        self.acad.hace = uno_menos
+        paso = {"pasos": [{"que": "escalar", "de": "m", "a": "mm"}]}
+        with self.assertRaises(Fallo) as f:
+            self.aprueba(**paso)
+        self.assertEqual(f.exception.code, "PLANO_PARCIAL")
+        self.assertIn("1 objetos no han quedado como se esperaba, en las capas: M-DUCTO (1)", str(f.exception))
+        self.assertIn("1 objetos no han quedado", f.exception.claro)
+
+    def test_rounding_like_his_autocad_is_forgiven_and_a_tenth_is_not(self):
+        lejos = [(h, c, x + 6.2e6, y) for h, c, x, y in PLANTA]
+        for baila, bien in ((0.0002, True), (0.5, False)):
+            with self.subTest(baila=baila):
+                self.acad = Acad(lejos)
+                self.acad.redondeo = baila
+                if bien:
+                    self.assertIn("Hecho y comprobado", self.aprueba(**self.TODO))
+                else:
+                    with self.assertRaises(Fallo) as f:
+                        self.aprueba(**self.TODO)
+                    self.assertEqual(f.exception.code, "PLANO_PARCIAL")
+
+    def test_so_far_away_that_it_cannot_be_checked_it_says_so(self):
+        self.acad = Acad([(h, c, x + 6e9, y) for h, c, x, y in PLANTA])
+        self.assertIn("Hecho, según el programa. No lo he podido comprobar.", self.aprueba(pasos=[{"que": "escalar", "factor": 2}]))
 
 
 class DosTarjetasTests(ConPlano):
@@ -371,6 +601,20 @@ class CabezaTests(ConPlano):
         a.turno("levanta un muro en Revit", visto.append)
         self.assertTrue(any(e["t"] == "permiso" for e in visto), visto)
         self.assertEqual([p["model"] for p in self.red.pedidos], [nube.RAPIDO, nube.CAPAZ])
+
+    def test_saying_how_it_ended_waits_for_the_click(self):
+        """De punta a punta: el agente lo pide, sale la tarjeta y solo el clic lo apunta."""
+        apunte = historial.Apunte({"pid": 7, "id": "d1"}, "plano_autocad", [], [], {"dibujo": "Planta.dwg", "que": "Centrar el plano"})
+        apunte.envia()
+        apunte.responde(Fallo("x", "LO_QUE_SEA", 500))
+        apunte.observa("ilegible")
+        a, visto = self.agente(self.usa("cambios_en_planos", {"resuelve": "no_se_hizo"}), self.fin(), self.fin()), []
+        a.turno("mira, el plano no se ha movido", visto.append)
+        tarjeta, = [e for e in visto if e["t"] == "permiso"]
+        self.assertEqual((tarjeta["claro"]["donde"], tarjeta["claro"]["si"]), ("AutoCAD · Planta.dwg", "Sí, es así"))
+        self.assertEqual(almacen.lista(1)[0].op.estado, "incierta")
+        a.decide(tarjeta["n"], True, visto.append)
+        self.assertEqual(almacen.lista(1)[0].op.estado, "resuelta_por_ti")
 
     def test_what_it_costs_is_kept_under_its_program(self):
         a = self.agente(self.usa("plano_autocad", {}), self.fin())

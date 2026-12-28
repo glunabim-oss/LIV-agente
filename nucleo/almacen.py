@@ -1,8 +1,11 @@
 """La base de los cambios que LIV hace en otros programas: `operaciones.db`, en este PC y fuera de OneDrive.
 
 Es SQLite porque hay cosas que van juntas o no van: como queda un cambio y el apunte de por que. Lo demas de LIV sigue
-en sus archivos de siempre. Dos tablas: `operaciones`, como esta cada cambio, y `eventos`, lo que le ha ido pasando,
-donde solo se anade.
+en sus archivos de siempre. Tablas: `operaciones`, como esta cada cambio, y `eventos`, lo que le ha ido pasando,
+donde solo se anade; y `evidencia`, el plano como estaba antes, solo mientras no se sepa como quedo.
+
+La base decide quien escribe: en un mismo dibujo hay un solo cambio en marcha o sin aclarar. Quien no consigue
+reclamarlo no hace nada.
 
 Quien llama anota ANTES de actuar: si aqui no se puede escribir, sale un Fallo y el cambio no se hace. Lo que queda es
 de este PC: un registro para reconstruir y corregir, no una prueba.
@@ -10,6 +13,7 @@ de este PC: un registro para reconstruir y corregir, no una prueba.
 from __future__ import annotations
 
 import dataclasses
+import gzip
 import json
 import os
 import re
@@ -24,7 +28,7 @@ from . import VERSION, lugar, operaciones as op
 from .errores import Fallo
 
 ESQUEMA = 1
-ESCRIBE_DESDE = "0.61.0"                          # una LIV mas antigua que esto solo la lee
+ESCRIBE_DESDE = "0.62.0"                          # una LIV mas antigua que esto solo la lee
 ARRANQUE = uuid.uuid4().hex                       # esta vez que LIV esta abierta: lo que quedo a medias de otra, se corto
 DIAS = 365                                        # desde que se cierra. Lo abierto y lo que no se sabe no caduca
 ESPERA = 10.0
@@ -38,14 +42,16 @@ _TABLAS = (
     "CREATE INDEX operaciones_destino ON operaciones (destino, creada)",
     "CREATE TABLE eventos (num INTEGER PRIMARY KEY AUTOINCREMENT, operacion TEXT NOT NULL REFERENCES operaciones (id) ON DELETE CASCADE,"
     " sec INTEGER NOT NULL, cuando TEXT NOT NULL, de TEXT NOT NULL, a TEXT NOT NULL, codigo TEXT NOT NULL, UNIQUE (operacion, sec))",
+    "CREATE TABLE evidencia (operacion TEXT PRIMARY KEY REFERENCES operaciones (id) ON DELETE CASCADE, crudo BLOB NOT NULL)",
     "CREATE TRIGGER eventos_no_cambian BEFORE UPDATE ON eventos BEGIN SELECT RAISE (ABORT, 'un evento no se cambia'); END",
 )
 
 
 @dataclasses.dataclass(frozen=True)
 class Fila:
-    op: op.Operacion
+    op: op.Operacion                              # como hay que entenderla: a medias y con LIV cerrada es «no se sabe»
     tarjeta: dict                                 # lo que vio la persona al aprobar
+    guardada: op.Operacion | None = None          # como esta escrita, para poder cambiarla
 
 
 def _numero(version: str) -> tuple[int, ...]:
@@ -80,6 +86,9 @@ def _base(escribe: bool):
         elif escribe and _numero(VERSION) < _numero(_meta(con, "escribe_desde")):
             raise Fallo("El historial de cambios es de una LIV más nueva que esta. Actualízala: hasta entonces no cambio nada en tus planos, "
                         "porque no podría anotarlo.", "ALMACEN_NUEVO", 409)
+        elif escribe and _numero(_meta(con, "escribe_desde")) < _numero(ESCRIBE_DESDE):      # venia de una mas antigua
+            con.execute(_TABLAS[5].replace("CREATE TABLE", "CREATE TABLE IF NOT EXISTS"))
+            con.execute("UPDATE meta SET valor = ? WHERE clave = 'escribe_desde'", (ESCRIBE_DESDE,))
         yield con
         con.execute("COMMIT")
     finally:
@@ -195,11 +204,34 @@ def _eventos(con, pasos, desde: int) -> None:
                     (a.id, desde + i, op.ahora(), de.estado, a.estado, a.ultimo.codigo if a.ultimo else ""))
 
 
+class Ocupado(Fallo):
+    """Ya hay un cambio en marcha, o sin aclarar, en ese dibujo."""
+
+
+def _desaloja(con, destino: str) -> None:
+    """Que en ese destino no haya nadie. El que reclamo y aun no ha enviado pierde el sitio: al ir a enviar vera que ya
+    no es suyo y no enviara. El que ya envio, o no se sabe como quedo, lo conserva."""
+    marcas = ", ".join("?" * len(op.OCUPAN))
+    for cual, cuerpo, huella in con.execute(f"SELECT id, cuerpo, huella FROM operaciones WHERE destino = ? AND estado IN ({marcas})", (destino, *sorted(op.OCUPAN))).fetchall():
+        try:
+            suya = _lee(cuerpo, huella)
+        except (ValueError, TypeError, KeyError):
+            continue
+        if suya.estado != "reclamada":
+            raise Ocupado("Hay otro cambio en este dibujo que está en marcha o no se sabe cómo quedó. No he tocado nada.", "ALMACEN_OCUPADO", 409)
+        fuera = op.al_abrir(suya)
+        con.execute("UPDATE operaciones SET estado = ?, cuerpo = ? WHERE id = ?", (fuera.estado, _escribe(fuera), cual))
+        _eventos(con, [suya, fuera], _sec(con, cual))
+
+
 def nueva(pasos: list[op.Operacion], tarjeta: dict) -> None:
-    """Una operacion que empieza, con los pasos que ya ha dado. De paso se quita lo cerrado hace mas de un año."""
+    """Una operacion que empieza, con los pasos que ya ha dado: si nadie mas esta en ese dibujo. De paso se quita lo
+    cerrado hace mas de un año."""
     o = pasos[-1]
 
     def trabajo(con):
+        if o.ocupa:
+            _desaloja(con, o.destino)
         corte = (datetime.now(timezone.utc) - timedelta(days=DIAS)).isoformat(timespec="milliseconds").replace("+00:00", "Z")
         con.execute("DELETE FROM operaciones WHERE cerrada <> '' AND cerrada < ?", (corte,))
         con.execute("INSERT INTO operaciones VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -209,8 +241,14 @@ def nueva(pasos: list[op.Operacion], tarjeta: dict) -> None:
     _con(trabajo, True)
 
 
-def cambia(antes: op.Operacion, *pasos: op.Operacion) -> None:
-    """Dar uno o varios pasos, solo si sigue exactamente como se dejo. Si otro la ha movido, no se escribe nada."""
+def _sec(con, operacion: str) -> int:
+    return con.execute("SELECT COALESCE(MAX(sec), 0) FROM eventos WHERE operacion = ?", (operacion,)).fetchone()[0]
+
+
+def cambia(antes: op.Operacion, *pasos: op.Operacion, tarjeta: dict | None = None, prueba: dict | None = None) -> None:
+    """Dar uno o varios pasos, solo si sigue exactamente como se dejo. Si otro la ha movido, no se escribe nada.
+
+    Con `tarjeta` se anade algo a lo que se cuenta de ella. `prueba` es el plano de antes: se guarda hasta que se cierre."""
     o = pasos[-1]
 
     def trabajo(con):
@@ -218,23 +256,48 @@ def cambia(antes: op.Operacion, *pasos: op.Operacion) -> None:
                             (o.estado, _escribe(o), "" if o.abierta else op.ahora(), o.id, _escribe(antes)))
         if hecho.rowcount != 1:
             raise Fallo("Ese cambio ya no está como lo dejé.", "ALMACEN_OTRO", 409)
-        sec = con.execute("SELECT COALESCE(MAX(sec), 0) FROM eventos WHERE operacion = ?", (o.id,)).fetchone()[0]
-        _eventos(con, [antes, *pasos], sec)
+        _eventos(con, [antes, *pasos], _sec(con, o.id))
+        if tarjeta:
+            vieja = json.loads(con.execute("SELECT tarjeta FROM operaciones WHERE id = ?", (o.id,)).fetchone()[0])
+            con.execute("UPDATE operaciones SET tarjeta = ? WHERE id = ?", (json.dumps({**vieja, **tarjeta}, ensure_ascii=False), o.id))
+        if not o.abierta:
+            con.execute("DELETE FROM evidencia WHERE operacion = ?", (o.id,))
+        elif prueba is not None:
+            con.execute("INSERT OR REPLACE INTO evidencia VALUES (?, ?)", (o.id, gzip.compress(json.dumps(prueba, separators=(",", ":")).encode("utf-8"), 5)))
     _con(trabajo, True)
 
 
-def lista(cuantas: int = 20, destino: str = "") -> list[Fila]:
+def evidencia(operacion: str) -> dict | None:
+    """El plano de antes y lo que se le iba a hacer, si sigue sin saberse como quedo."""
+    def trabajo(con):
+        if con is None or not con.execute("SELECT 1 FROM sqlite_master WHERE name = 'evidencia'").fetchone():
+            return None
+        return con.execute("SELECT crudo FROM evidencia WHERE operacion = ?", (operacion,)).fetchone()
+    fila = _con(trabajo, False)
+    try:
+        return json.loads(gzip.decompress(fila[0])) if fila else None
+    except (OSError, ValueError, EOFError):
+        return None
+
+
+def abiertas(destino: str = "") -> list[Fila]:
+    """Las que ocupan su dibujo: en marcha, o sin saberse como quedaron. La mas nueva primero."""
+    return [f for f in lista(200, destino, True) if f.op.ocupa]
+
+
+def lista(cuantas: int = 20, destino: str = "", solo_abiertas: bool = False) -> list[Fila]:
     """Las ultimas, la mas nueva primero. Lo que quedo a medias en otra vez que LIV estuvo abierta sale como lo que es."""
     def trabajo(con):
         if con is None:
             return []
-        return con.execute("SELECT cuerpo, huella, tarjeta, arranque FROM operaciones" + (" WHERE destino = ?" if destino else "")
-                           + " ORDER BY creada DESC, rowid DESC LIMIT ?", (*([destino] if destino else []), cuantas)).fetchall()
+        return con.execute("SELECT cuerpo, huella, tarjeta, arranque FROM operaciones WHERE 1" + (" AND destino = ?" if destino else "")
+                           + (" AND cerrada = ''" if solo_abiertas else "") + " ORDER BY creada DESC, rowid DESC LIMIT ?",
+                           (*([destino] if destino else []), cuantas)).fetchall()
     out = []
     for cuerpo, huella, tarjeta, arranque in _con(trabajo, False):
         try:
             o = _lee(cuerpo, huella)
-            out.append(Fila(op.al_abrir(o) if arranque != ARRANQUE else o, json.loads(tarjeta)))
+            out.append(Fila(op.al_abrir(o) if arranque != ARRANQUE else o, json.loads(tarjeta), o))
         except (ValueError, TypeError, KeyError):
             continue                              # una fila tocada a mano no se cuenta como verdad
     return out

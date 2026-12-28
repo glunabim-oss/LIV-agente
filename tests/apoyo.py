@@ -13,7 +13,7 @@ import zlib
 from pathlib import Path
 from unittest import mock
 
-from nucleo import (actualiza, bimcollab, bimcollab_mcp, cobros, contactos, copia, correo, dalux_mcp, cuaderno, encargos, enlaces, google, iniciativa, lugar, monday_api, monday_proyectos, paginas, pedidos, taller,
+from nucleo import (actualiza, copia_plano, plano, bimcollab, bimcollab_mcp, cobros, contactos, copia, correo, dalux_mcp, cuaderno, encargos, enlaces, google, iniciativa, lugar, monday_api, monday_proyectos, paginas, pedidos, taller,
                     programas, proyectos, reuniones, rutinas, tiempo)
 
 
@@ -91,6 +91,11 @@ def casa_de_prueba(caso):
     # pregunta si hay una version nueva.
     for donde, nombre, valor in ((copia, "carpeta", lambda: raiz / "Copias"), (copia, "_MIRADO", [time.monotonic()]), (copia, "_MAL", [""]),
                                  (actualiza, "_VISTO", [time.monotonic()]), (actualiza, "_VA", {"que": "", "mal": ""})):
+        parche = mock.patch.object(donde, nombre, valor)
+        parche.start()
+        caso.addCleanup(parche.stop)
+    # Las copias de los planos, a su carpeta; y sin esperas de verdad a AutoCAD.
+    for donde, nombre, valor in ((copia_plano, "carpeta", lambda: raiz / "Copias de planos"), (plano, "_SIN_GUION", []), (plano, "PAUSA", 0.0), (plano, "PACIENCIA", 0.2)):
         parche = mock.patch.object(donde, nombre, valor)
         parche.start()
         caso.addCleanup(parche.stop)

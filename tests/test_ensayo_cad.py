@@ -175,7 +175,9 @@ class Acad:
             return dice("MIRADO")
         if self.guarda_bien and x["espera"] != self._huella(doc):
             return dice("OTRO_DIBUJO")
-        hace = lambda: self._cambia(doc, [{"cmd": "move_entities", "params": {"handles": x["solo"], "vector": {"x": x["dx"], "y": 0, "z": 0}}}])      # noqa: E731
+        paso, = x["pasos"]
+        assert paso["que"] == "mueve"
+        hace = lambda: self._cambia(doc, [{"cmd": "move_entities", "params": {"handles": x["solo"], "vector": {"x": paso["x"], "y": 0, "z": 0}}}])      # noqa: E731
         if x.get("tarda_ms", 0) > 30000:
             self._tarda(hace)
         if x.get("tarda_ms"):                     # aqui le cortan el conector: AutoCAD sigue con lo suyo
@@ -659,7 +661,8 @@ class GuionTests(unittest.TestCase):
 
     def test_what_it_answers_is_read_or_refused(self):
         self.assertEqual(guion_cad.resultado({"ok": True, "result": {"resultado": "MIRADO"}}), {"resultado": "MIRADO"})
-        for hoja, codigo in (({"ok": False, "compiled": False}, "GUION_NO_COMPILA"), ({"ok": False, "compiled": True, "error": "x"}, "GUION_FALLO"), ({}, "GUION_FALLO")):
+        for hoja, codigo in (({"ok": False, "compiled": False, "executed": False}, "GUION_NO_EMPEZO"), ({"ok": False, "compiled": True, "executed": True, "error": "x"}, "GUION_FALLO"),
+                             ({}, "GUION_RARO")):
             with self.assertRaises(Fallo) as mal:
                 guion_cad.resultado(hoja)
             self.assertEqual(mal.exception.code, codigo)

@@ -1395,18 +1395,30 @@ Cómo trabaja en ellos:
   metros y céntralo», «junta las capas de clima en una». LIV mira las capas,
   te enseña cuántos objetos borra y cuáles se quedan, y con un solo clic lo
   hace todo de una vez: o entero, o nada. No guarda el archivo si no se lo
-  pides. GUARDA TÚ ANTES: Ctrl+Z puede no deshacer lo que hace LIV en AutoCAD.
-  Para volver atrás, cierra el dibujo sin guardar. Si hay capas bloqueadas, te
-  lo dice y no toca nada. La primera vez dile a qué unidad y con qué capas
-  trabajas: lo recuerda.
+  pides. Si hay capas bloqueadas, te lo dice y no toca nada. La primera vez
+  dile a qué unidad y con qué capas trabajas: lo recuerda.
+- LA COPIA DE ANTES: justo antes de cambiar el plano, LIV copia el archivo en
+  Documentos, LIV, Copias de planos. Sin copia no hay cambio, así que el plano
+  tiene que estar guardado con un nombre. Lleva lo último que guardaste: si
+  tienes algo sin guardar, la tarjeta te lo avisa. Quedan las 10 últimas de
+  cada plano.
+- PARA VOLVER ATRÁS: cierra el dibujo sin guardar, o abre la copia. No cuentes
+  con Ctrl+Z: puede no deshacer lo que hace LIV en AutoCAD.
+- «HECHO Y COMPROBADO»: al acabar, LIV vuelve a leer el plano y mira objeto
+  por objeto si su capa, su sitio y su tamaño son los previstos. Si alguno no
+  lo está, te dice cuántos y en qué capas.
+- SI EL PLANO CAMBIÓ desde que viste la tarjeta, no toca nada y te enseña otra.
+  Con los scripts de AutoCAD encendidos lo mira el propio AutoCAD en el mismo
+  instante, con un guion fijo que viene con LIV. Con ellos apagados se mira
+  justo antes, y la tarjeta te pide no editar mientras trabaja.
 - «¿QUÉ LE HICISTE AL PLANO?»: LIV apunta cada cambio que le apruebas al
   preparar un plano: qué era, la hora y lo que contestó AutoCAD. Lo apunta
   ANTES de hacerlo; si no puede escribir en el disco, no toca el dibujo. Si
-  AutoCAD no contesta, te dice que no sabe si se hizo, no lo repite sola y te
-  avisa en la siguiente tarjeta de ese dibujo. «Hecho» es lo que dice
-  AutoCAD: LIV todavía no vuelve a leer el plano para comprobarlo. El
-  historial se guarda un año y entra en la copia de seguridad diaria. Los
-  cambios van siempre en Modelo: si estás en una presentación, te lo avisa.
+  AutoCAD no contesta, espera y mira el plano. Si aun así no lo sabe, te lo
+  dice, no lo repite, y en ese dibujo no cambia nada más hasta aclararlo:
+  mira el plano y dile «sí se hizo» o «no se hizo». El historial se guarda un
+  año y entra en la copia de seguridad diaria. Los cambios van siempre en
+  Modelo: si estás en una presentación, te lo avisa.
 - SCRIPTS (Revit, AutoCAD y Blender): apagados. Un script puede hacer
   cualquier cosa, así que los enciendes tú en el panel, y aun así cada uno
   se enseña entero y espera tu clic. En Blender hacen falta para modelar.

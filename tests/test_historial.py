@@ -11,12 +11,14 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
-from nucleo import almacen, copia, historial, lugar, operaciones as op, permiso, plano, programas
+from nucleo import almacen, copia, herramientas, historial, lugar, operaciones as op, permiso, plano, programas
 from nucleo.errores import Fallo
+from nucleo.propuesta import Propuesta
 from tests.apoyo import casa_de_prueba
 from tests.test_plano import PLANTA, Acad, ConPlano
 
 LIMPIA = {"pasos": [{"que": "limpiar", "quitar": ["GAS"]}], "para_que": "dejo solo la arquitectura"}
+OTRA = {"pasos": [{"que": "escalar", "de": "m", "a": "mm"}]}
 RAIZ = Path(__file__).resolve().parent.parent
 
 
@@ -29,18 +31,28 @@ def mal(cual="disk I/O error"):
 
 
 class ConHistorial(ConPlano):
-    def falla(self, exc, args=LIMPIA, antes=True):
-        """AutoCAD contesta eso a la orden. Con `antes`, no llega a cambiar nada."""
-        real = self.acad.dwg_batch_execute
+    def scripts_no(self):
+        plano._SIN_GUION.append(1)
 
-        def rompe(d):
-            if not antes:
+    def corta(self, hecho, vuelve=False):
+        """AutoCAD no contesta a la orden. `hecho`: si la llega a hacer. `vuelve`: si despues contesta a lo demas."""
+        real, propuesta, mudo = self.acad.dwg_send_code, plano.propone(LIMPIA), []
+
+        def tarde(d):
+            if hecho:
                 real(d)
-            raise exc
-        propuesta = plano.propone(args)
-        with mock.patch.object(self.acad, "dwg_batch_execute", side_effect=rompe, create=True), self.assertRaises(type(exc)) as visto:
-            plano.hace(args, propuesta)
-        return visto.exception
+            mudo.append(1)
+            raise ficha("plugin read timeout; host work may still be running. Inspect its outcome before retrying writes.")
+
+        def calla(h):
+            if mudo and not vuelve and h != "dwg_send_code":
+                raise ficha("HOST_BUSY: AutoCAD is busy")
+        self.acad.entre = calla
+        try:
+            with mock.patch.object(self.acad, "dwg_send_code", side_effect=tarde, create=True):
+                return plano.hace(LIMPIA, propuesta)
+        finally:
+            self.acad.entre = lambda h: None
 
     def una(self):
         return almacen.lista(1)[0]
@@ -50,21 +62,23 @@ class PlanoTests(ConHistorial):
     def test_what_was_done_is_told_with_its_permission_and_its_hour(self):
         self.aprueba(**LIMPIA)
         dicho = historial.cuenta({})
-        for trozo in ("«Planta.dwg» · Limpiar el plano", "Borra 1 objetos de 1 capas: GAS", "Para: dejo solo la arquitectura", "Lo aprobó la persona. Hecho, según AutoCAD.",
-                      "No lo he comprobado"):
+        for trozo in ("«Planta.dwg» · Limpiar el plano", "Borra 1 objetos de 1 capas: GAS", "Para: dejo solo la arquitectura", "Lo aprobó la persona. Hecho y comprobado. 6 comprobados por capa y caja.",
+                      "El plano de antes está en Documentos, LIV, Copias de planos: «Planta · antes de LIV"):
             self.assertIn(trozo, dicho)
         self.assertRegex(dicho, r"\d\d/\d\d/20\d\d a las \d\d:\d\d")
         f = self.una()
-        self.assertEqual((f.op.estado, f.op.veredicto.como, f.op.ultimo.sabido, f.op.aprobada), ("completada", "segun_el_programa", op.RESPONDIDO, ""))
+        self.assertEqual((f.op.estado, f.op.veredicto.como, f.op.ultimo.sabido, f.op.aprobada), ("completada", "comprobada", op.RESPONDIDO, ""))
         self.assertEqual(f.op.contenido["alcance"]["objetos"], 1)
         self.assertEqual([(de, a) for _n, _c, de, a, _x in almacen.eventos(f.op.id)],
                          [("propuesta", "esperando"), ("esperando", "lista"), ("lista", "reclamada"), ("reclamada", "enviando"), ("enviando", "verificando"), ("verificando", "completada")])
 
     def test_it_is_written_down_before_autocad_is_called(self):
         visto = []
-        self.acad.entre = lambda h: h == "dwg_batch_execute" and visto.append(self.una().op.estado)
-        self.aprueba(**LIMPIA)
-        self.assertEqual(visto, ["enviando"])
+        suya = plano.propone(LIMPIA)
+        self.acad.entre = lambda h: h == "dwg_send_code" and visto.append((self.una().op.estado, bool(self.una().tarjeta["copia"]), almacen.evidencia(self.una().op.id) is not None))
+        plano.hace(LIMPIA, suya)
+        self.assertEqual(visto, [("enviando", True, True)])
+        self.assertIsNone(almacen.evidencia(self.una().op.id), "ya se sabe: no hace falta guardar el plano de antes")
 
     def test_if_it_cannot_be_written_down_the_drawing_is_not_touched(self):
         propuesta = plano.propone(LIMPIA)
@@ -74,22 +88,36 @@ class PlanoTests(ConHistorial):
         self.assertIn("No he tocado el plano", str(f.exception))
         self.assertEqual(self.acad.mandado, [])
         # y si falla justo en el «voy a enviar», tampoco
+        suya = plano.propone(LIMPIA)
         with mock.patch.object(historial.Apunte, "envia", side_effect=Fallo("x", "ALMACEN_DISCO", 500)), self.assertRaises(Fallo) as f:
-            plano.hace(LIMPIA, plano.propone(LIMPIA))
+            plano.hace(LIMPIA, suya)
         self.assertEqual((f.exception.code, self.acad.mandado), ("PLANO_SIN_ANOTAR", []))
         self.assertIn("No se hizo", historial.cuenta({}))
 
-    def test_looking_and_proposing_still_work_without_the_history(self):
+    def test_looking_still_works_without_the_history_and_proposing_does_not(self):
+        """Sin leer el historial no se sabe si ese dibujo tiene un cambio sin aclarar."""
+        self.aprueba(**LIMPIA)
         with mal():
-            self.assertIn("7 objetos", plano.hace({}))
-            self.assertIn("GAS", plano.propone(LIMPIA).detalle)
+            self.assertIn("6 objetos", plano.hace({}))
+            with self.assertRaisesRegex(Fallo, "historial de cambios"):
+                plano.propone({"pasos": [{"que": "centrar"}]})
 
     def test_done_but_not_written_down_says_both_things(self):
         propuesta = plano.propone(LIMPIA)
-        with mock.patch.object(historial.Apunte, "_cierra", return_value=False):
+        real, veces = almacen.cambia, []
+
+        def lleno(*a, **k):
+            veces.append(1)
+            if len(veces) > 1:
+                raise Fallo("x", "ALMACEN_DISCO", 500)
+            return real(*a, **k)
+        with mock.patch.object(almacen, "cambia", side_effect=lleno):
             dicho = plano.hace(LIMPIA, propuesta)
-        self.assertIn("Hecho en AutoCAD", dicho)
+        self.assertIn("Hecho y comprobado", dicho)
         self.assertIn("no lo he podido anotar", dicho)
+        # en la base se quedo a medias: la proxima vez se mira el plano y se sabe
+        self.assertIn("SÍ se hizo", plano.propone({"pasos": [{"que": "centrar"}]}).datos["ojo"][0])
+        self.assertEqual(self.una().op.estado, "completada")
 
     def test_what_did_not_start_says_why(self):
         propuesta = plano.propone(LIMPIA)
@@ -107,43 +135,121 @@ class PlanoTests(ConHistorial):
             plano.hace(LIMPIA, propuesta)
         self.assertIn("No se hizo: el dibujo había cambiado", historial.cuenta({}))
         self.acad.o["B3"]["capa"] = "GAS"
-        self.falla(ficha("BATCH_ROLLED_BACK: step 1 failed; transaction rolled back."))
+        self.scripts_no()
+        propuesta = plano.propone(LIMPIA)
+        with mock.patch.object(self.acad, "dwg_batch_execute", create=True, side_effect=ficha("BATCH_ROLLED_BACK: step 1 failed; transaction rolled back.")), self.assertRaisesRegex(Fallo, "El plano está como antes"):
+            plano.hace(LIMPIA, propuesta)
         self.assertIn("Falló a la mitad y AutoCAD lo deshizo entero.", historial.cuenta({"cuantos": 1}))
 
-    def test_no_answer_is_said_as_not_known(self):
-        """Se midio en su PC: a los 30 segundos el conector deja de esperar y AutoCAD termina el cambio."""
-        exc = self.falla_sin_respuesta()
-        self.assertEqual(exc.code, "PLANO_SIN_SABER")
+    def test_no_answer_but_it_can_be_seen(self):
+        """Se midio en su PC: a los 30 segundos el conector deja de esperar, AutoCAD termina el cambio y vuelve a contestar."""
+        self.assertIn("Está hecho: lo he visto al leerlo. El programa no contestó.", self.corta(hecho=True, vuelve=True))
+        self.assertEqual((self.una().op.estado, self.una().op.ultimo.sabido, len(self.acad.o)), ("completada", op.SIN_RESPUESTA, 6))
+
+    def test_no_answer_and_nothing_changed(self):
+        with self.assertRaisesRegex(Fallo, "no se hizo. El plano está como antes") as f:
+            self.corta(hecho=False, vuelve=True)
+        self.assertEqual((f.exception.code, self.una().op.estado), ("PLANO_NO_SE_HIZO", "fallida"))
+
+    def sin_saber(self, hecho=True):
+        with self.assertRaises(Fallo) as f:
+            self.corta(hecho)
+        self.assertEqual(f.exception.code, "PLANO_SIN_SABER")
+        return f.exception
+
+    def test_what_cannot_be_seen_is_said_as_not_known_and_never_repeated(self):
+        exc = self.sin_saber()
         self.assertIn("NO SÉ si el cambio se ha hecho", str(exc))
         self.assertIn("No lo repitas", str(exc))
-        self.assertIn("no sé si se hizo", exc.claro)
-        self.assertIn("NO SÉ SI SE HIZO: AutoCAD no contestó.", historial.cuenta({}))
+        self.assertIn("No sé si se hizo", exc.claro)
         self.assertEqual((self.una().op.estado, op.se_puede_proponer(self.una().op)), ("incierta", op.NO))
+        self.assertIn("NO SÉ SI SE HIZO: AutoCAD no contestó.", historial.cuenta({}))
+        self.assertEqual(len(self.acad.mandado), 1)
+        self.assertIsNotNone(almacen.evidencia(self.una().op.id))
 
-    def falla_sin_respuesta(self):
-        real = self.acad.dwg_batch_execute
+    def test_the_next_time_it_looks_before_proposing(self):
+        """Escalar dos veces no es escalar una: antes de proponer otro cambio se mira si el anterior se hizo."""
+        for hecho, dice, estado in ((True, "SÍ se hizo", "completada"), (False, "no se hizo", "fallida")):
+            with self.subTest(hecho=hecho):
+                self.setUp()
+                self.sin_saber(hecho)
+                ojo = permiso.claro("plano_autocad", OTRA, plano.propone(OTRA))["ojo"][0]
+                self.assertIn("Mi cambio anterior («Limpiar el plano», del ", ojo)
+                self.assertIn(dice, ojo)
+                self.assertEqual(self.una().op.estado, estado)
 
-        def tarde(d):
-            real(d)
-            raise ficha("plugin read timeout; host work may still be running. Inspect its outcome before retrying writes.")
-        propuesta = plano.propone(LIMPIA)
-        with mock.patch.object(self.acad, "dwg_batch_execute", side_effect=tarde, create=True), self.assertRaises(Fallo) as visto:
-            plano.hace(LIMPIA, propuesta)
-        return visto.exception
-
-    def test_the_next_card_on_that_drawing_warns_of_it(self):
-        self.falla_sin_respuesta()
-        otra = {"pasos": [{"que": "escalar", "de": "m", "a": "mm"}]}
-        tarjeta = permiso.claro("plano_autocad", otra, plano.propone(otra))
-        self.assertIn("No sé si se hizo mi cambio anterior en este dibujo («Limpiar el plano»", tarjeta["ojo"][0])
+    def test_done_and_undone_is_not_known_and_nothing_else_is_written_there(self):
+        self.sin_saber()
+        self.acad.contador()
+        self.acad.o["B3"] = dict(capa="GAS", x=105, y=55, w=1.0)             # la persona lo deshizo: esta como antes, pero algo paso
+        with self.assertRaises(Fallo) as f:
+            plano.propone(OTRA)
+        self.assertEqual((f.exception.code, self.una().op.estado), ("PLANO_SIN_ACLARAR", "incierta"))
+        # tampoco con una orden suelta, ni se le llega a pedir permiso
+        p = programas.POR_ID["autocad"]
+        programas._mira.side_effect = lambda a: (p, a["herramienta"], a["datos"], "cambia", {"version": "2.6.1", "herramientas": []})
+        suelta = {"programa": "autocad", "herramienta": "dwg_erase_entities", "datos": {"handles": ["A1"]}}
+        with self.assertRaisesRegex(Fallo, "no se sabe si se hizo"):
+            programas.propone(suelta)
+        with self.assertRaisesRegex(Fallo, "no se sabe si se hizo"):
+            programas.usa(suelta, Propuesta.de("", dibujo={"id": "d1", "titulo": "Planta.dwg", "pid": 7}))
+        self.assertEqual(self.acad.escrito.count(("Planta.dwg", "dwg_erase_entities")), 0)
+        # en otro dibujo, si
         self.acad.abre("d2", "Otra.dwg", PLANTA)
         with self.assertRaises(Fallo):
             programas._confirma_dibujo()
-        self.assertNotIn("cambio anterior", " ".join(permiso.claro("plano_autocad", otra, plano.propone(otra)).get("ojo") or []))
+        self.assertTrue(plano.propone(OTRA))
+
+    def test_the_person_says_how_it_ended_and_the_doubt_is_kept(self):
+        self.sin_saber()
+        self.acad.o["B2"]["x"] += 40
+        args = {"resuelve": "se_hizo"}
+        mano = herramientas.por_nombre()["cambios_en_planos"]
+        self.assertEqual((mano.espera(args), mano.espera({})), (True, False))
+        propuesta = historial.propone(args)
+        tarjeta = permiso.claro("cambios_en_planos", args, propuesta)
+        self.assertEqual((tarjeta["donde"], tarjeta["puntos"][1]), ("AutoCAD · Planta.dwg", "La persona dice que se hizo."))
+        with self.assertRaisesRegex(Fallo, "con su clic"):
+            historial.cuenta(args)
+        self.assertIn("Apuntado", historial.cuenta(args, propuesta))
+        o = self.una().op
+        self.assertEqual((o.estado, o.ultimo.sabido, o.declarado), ("resuelta_por_ti", op.SIN_RESPUESTA, "se_hizo"))
+        self.assertIn("La persona dice que se hizo.", historial.cuenta({}))
+        self.assertTrue(plano.propone(OTRA), "y el dibujo queda libre")
+        with self.assertRaisesRegex(Fallo, "ningún cambio sin aclarar"):
+            historial.propone(args)
+
+    def test_the_same_file_opened_again_warns(self):
+        self.sin_saber()
+        self.acad.abre("d9", "Planta.dwg", PLANTA)
+        with self.assertRaises(Fallo):
+            programas._confirma_dibujo()
+        self.assertIn("No sé si se hizo mi cambio anterior en este plano («Limpiar el plano»", plano.propone(OTRA).datos["ojo"][0])
 
     def test_stopping_liv_in_the_middle_is_not_known_either(self):
-        self.falla(KeyboardInterrupt(), antes=False)
+        propuesta, real = plano.propone(LIMPIA), self.acad.dwg_send_code
+
+        def para(d):
+            real(d)
+            raise KeyboardInterrupt
+        with mock.patch.object(self.acad, "dwg_send_code", side_effect=para, create=True), self.assertRaises(KeyboardInterrupt):
+            plano.hace(LIMPIA, propuesta)
         self.assertEqual((self.una().op.estado, self.una().op.ultimo.codigo), ("incierta", "KeyboardInterrupt"))
+
+    def test_two_yes_to_the_same_card_do_it_once(self):
+        """La segunda no puede: o el dibujo ya no es el aprobado, o el sitio esta ocupado."""
+        propuesta, salen = plano.propone(LIMPIA), []
+
+        def da():
+            try:
+                plano.hace(LIMPIA, propuesta)
+                salen.append("si")
+            except Fallo as f:
+                salen.append(f.code)
+        hilos = [threading.Thread(target=da) for _ in range(3)]
+        [h.start() for h in hilos]
+        [h.join() for h in hilos]
+        self.assertEqual((sorted(salen), len(self.acad.mandado)), (["PLANO_CAMBIO", "PLANO_CAMBIO", "si"], 1))
 
     def test_the_loose_orders_are_not_kept_quiet(self):
         p = programas.POR_ID["autocad"]
@@ -187,7 +293,8 @@ os._exit(9)
     def test_after_sending_it_is_not_known(self):
         self.corta("enviar")
         self.assertIn("NO SÉ SI SE HIZO: LIV se cerró mientras AutoCAD trabajaba.", historial.cuenta({}))
-        self.assertIn("cambio anterior", historial.dudoso({"pid": 7, "id": "d1"}))
+        self.assertIn("cambio anterior", historial.dudoso({"pid": 7, "id": "d1", "titulo": "Planta.dwg"}))
+        self.assertIsNotNone(historial.pendiente({"pid": 7, "id": "d1"}), "y ocupa su dibujo")
         self.assertEqual(almacen.eventos(almacen.lista(1)[0].op.id)[-1][3], "enviando", "mirar no escribe nada")
 
 
@@ -203,9 +310,62 @@ class AlmacenTests(unittest.TestCase):
 
     def test_what_comes_back_is_what_went_in(self):
         a = self.apunta()
-        a.envia()
+        a.envia("copia.dwg", {"foto": [1.1, 6.24e6]})
+        self.assertEqual(almacen.evidencia(a.op.id), {"foto": [1.1, 6.24e6]})
         a.responde()
-        self.assertEqual(almacen.lista(1)[0].op, a.op)
+        a.observa(op.COMO_EL_RESULTADO)
+        fila, = almacen.lista(1)
+        self.assertEqual((fila.op, fila.tarjeta["copia"], almacen.evidencia(a.op.id)), (a.op, "copia.dwg", None))
+
+    def test_only_one_change_at_a_time_in_each_drawing(self):
+        uno = self.apunta()
+        dos = self.apunta()                       # el primero no habia enviado: pierde el sitio, y al ir a enviar no puede
+        with self.assertRaises(Fallo) as f:
+            uno.envia()
+        self.assertEqual(f.exception.code, "ALMACEN_OTRO")
+        dos.envia()
+        with self.assertRaises(almacen.Ocupado):
+            self.apunta()
+        self.apunta("d2")
+        dos.responde(ficha("plugin read timeout"))
+        with self.assertRaises(almacen.Ocupado):
+            self.apunta()
+
+    def test_eight_programs_at_once_send_one(self):
+        """Procesos de verdad, todos a por el mismo dibujo."""
+        guion = """
+import sys
+from pathlib import Path
+from nucleo import lugar, historial
+from nucleo.errores import Fallo
+lugar.OPERACIONES = Path(sys.argv[1])
+sys.stdin.readline()
+try:
+    historial.Apunte({"pid": 7, "id": "d1"}, "plano_autocad", [], [], {}).envia()
+    print("enviado")
+except Fallo as f:
+    print(f.code)
+"""
+        van = [subprocess.Popen([sys.executable, "-E", "-s", "-B", "-c", guion, str(lugar.OPERACIONES)], cwd=RAIZ, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) for _ in range(8)]
+        for p in van:
+            p.stdin.write("ya\n")
+            p.stdin.flush()
+        dicen = [p.communicate(timeout=60)[0].strip() for p in van]
+        self.assertEqual(dicen.count("enviado"), 1, dicen)
+        self.assertLessEqual(set(dicen), {"enviado", "ALMACEN_OCUPADO", "ALMACEN_OTRO"})
+        self.assertEqual([f.op.estado for f in almacen.abiertas("autocad:7:d1")], ["incierta"], "de otro proceso que ya no esta")
+
+    def test_a_base_of_the_version_before_is_brought_up_to_date(self):
+        self.apunta()
+        con = sqlite3.connect(lugar.OPERACIONES)
+        con.execute("DROP TABLE evidencia")
+        con.execute("UPDATE meta SET valor = '0.61.0' WHERE clave = 'escribe_desde'")
+        con.commit()
+        self.assertEqual((len(almacen.lista()), almacen.evidencia("x")), (1, None), "leer no la cambia")
+        a = self.apunta("d2")
+        a.envia("", {"foto": 1})
+        self.assertEqual((almacen.evidencia(a.op.id), con.execute("SELECT valor FROM meta WHERE clave = 'escribe_desde'").fetchone()[0]), ({"foto": 1}, almacen.ESCRIBE_DESDE))
+        con.close()
 
     def test_only_one_can_take_the_next_step(self):
         """Dos hilos con la misma operacion en la mano: entra uno, y el otro no escribe nada."""

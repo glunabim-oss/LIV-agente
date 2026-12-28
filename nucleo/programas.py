@@ -1063,6 +1063,7 @@ def propone(args: dict) -> Propuesta:
         try:
             with CAD:
                 dibujo = _confirma_dibujo(herramienta == "dwg_open_drawing")
+                _sin_nada_pendiente(herramienta, dibujo)
         except Fallo as fallo:
             fallo.claro = en_breve(p, fallo)
             raise
@@ -1099,6 +1100,13 @@ def propone(args: dict) -> Propuesta:
     return Propuesta.de(texto, **({"dibujo": dibujo} if dibujo else {}))
 
 
+def _sin_nada_pendiente(herramienta: str, dibujo: dict) -> None:
+    """Si en ese dibujo hay un cambio de LIV que no se sabe como quedo, no se escribe otro encima. Abrir otro dibujo, si."""
+    if herramienta not in ("dwg_open_drawing", "dwg_activate_document"):
+        from . import historial                    # aqui: ese modulo usa este
+        historial.libre(dibujo)
+
+
 def _en_autocad(herramienta: str, datos: dict, como: str, propuesta: Propuesta | None):
     """Una orden a AutoCAD. Si cambia algo, solo en el dibujo de la propuesta aprobada."""
     def llama():
@@ -1111,6 +1119,7 @@ def _en_autocad(herramienta: str, datos: dict, como: str, propuesta: Propuesta |
         suyo = propuesta.dibujo
         if herramienta == "dwg_open_drawing":
             suyo = {**suyo, "id": ""}             # abrir otro no escribe en el que esta delante
+        _sin_nada_pendiente(herramienta, suyo)
         _fija_dibujo(suyo)
         try:
             return llama()

@@ -1,10 +1,10 @@
 """El guion fijo de LIV para AutoCAD: comprobar que el dibujo es el aprobado y cambiarlo, todo bajo el mismo bloqueo.
 
 No es codigo libre. El texto es siempre este: viaja con LIV, se comprueba su huella antes de usarlo y Claude ni lo
-escribe ni lo cambia. Solo recibe datos: que capas quitar, cuanto escalar, cuanto mover y la huella que debe tener el
-dibujo. Si la huella no es esa, no toca nada.
+escribe ni lo cambia. Solo recibe datos: los pasos (que capas borrar o juntar, cuanto escalar, cuanto mover) y la huella
+que debe tener el dibujo. Si la huella no es esa, no toca nada. Si algo falla a la mitad, no queda nada hecho.
 
-Hoy solo lo usa el ensayo, sobre una copia, y si la persona lo permite en ese momento.
+Lo usa `plano`, con el clic de la persona en cada cambio, y el ensayo sobre una copia.
 """
 from __future__ import annotations
 
@@ -16,11 +16,8 @@ from .errores import Fallo
 GUION = r'''
 string modo = (string)data["modo"];
 string espera = (string)data["espera"] ?? "";
-var quitar = new HashSet<string>((data["quitar"] as JArray ?? new JArray()).Select(x => (string)x), StringComparer.OrdinalIgnoreCase);
+var pasos = (data["pasos"] as JArray ?? new JArray()).OfType<JObject>().ToList();
 var solo = new HashSet<string>((data["solo"] as JArray ?? new JArray()).Select(x => (string)x), StringComparer.OrdinalIgnoreCase);
-double factor = (double?)data["factor"] ?? 1.0;
-double bx = (double?)data["base_x"] ?? 0.0, by = (double?)data["base_y"] ?? 0.0;
-double dx = (double?)data["dx"] ?? 0.0, dy = (double?)data["dy"] ?? 0.0;
 int tarda = Math.Min((int?)data["tarda_ms"] ?? 0, 60000);
 var fija = System.Globalization.CultureInfo.InvariantCulture;
 
@@ -60,43 +57,64 @@ using (var t = db.TransactionManager.StartTransaction())
     var lista = todos(t, OpenMode.ForRead);
     string antes = huella(lista);
     if (modo == "mira")
-        return new Dictionary<string, object> { ["resultado"] = "MIRADO", ["huella"] = antes, ["objetos"] = lista.Count };
-    if (modo != "cambia" || espera.Length != 64)
+        return new Dictionary<string, object> { ["resultado"] = "MIRADO", ["huella"] = antes, ["objetos"] = lista.Count,
+            ["archivo"] = doc.IsNamedDrawing ? doc.Name : "" };
+    var conocidos = new[] { "borra", "capa", "escala", "mueve" };
+    if (modo != "cambia" || espera.Length != 64 || pasos.Count == 0 || pasos.Any(p => !conocidos.Contains((string)p["que"])))
         return new Dictionary<string, object> { ["resultado"] = "SIN_DATOS", ["huella"] = antes, ["objetos"] = lista.Count };
     if (espera != antes)
         return new Dictionary<string, object> { ["resultado"] = "OTRO_DIBUJO", ["huella"] = antes, ["objetos"] = lista.Count };
-    var van = lista.Where(e => solo.Count == 0 || solo.Contains(e.Handle.ToString())).ToList();
-    var capas = van.Select(e => e.LayerId).Distinct().Select(id => (LayerTableRecord)t.GetObject(id, OpenMode.ForRead));
-    if (capas.Any(c => c.IsLocked))
-        return new Dictionary<string, object> { ["resultado"] = "CAPA_BLOQUEADA", ["huella"] = antes, ["objetos"] = lista.Count };
-    var matriz = Matrix3d.Displacement(new Vector3d(dx, dy, 0)) * Matrix3d.Scaling(factor, new Point3d(bx, by, 0));
-    int borrados = 0, movidos = 0;
-    foreach (var e in van)
+    var tocados = new HashSet<string>();
+    foreach (var paso in pasos)
     {
-        e.UpgradeOpen();
-        if (quitar.Contains(e.Layer)) { e.Erase(); borrados++; }
-        else if (factor != 1.0 || dx != 0.0 || dy != 0.0) { e.TransformBy(matriz); movidos++; }
+        string que = (string)paso["que"], a = (string)paso["a"] ?? "";
+        var de = new HashSet<string>((paso["de"] as JArray ?? new JArray()).Select(x => (string)x), StringComparer.Ordinal);
+        double x = (double?)paso["x"] ?? 0.0, y = (double?)paso["y"] ?? 0.0;
+        var matriz = que == "escala" ? Matrix3d.Scaling((double)paso["factor"], new Point3d(x, y, 0)) : Matrix3d.Displacement(new Vector3d(x, y, 0));
+        if (que == "capa")
+        {
+            var capas = (LayerTable)t.GetObject(db.LayerTableId, OpenMode.ForRead);
+            if (!capas.Has(a))
+            {
+                capas.UpgradeOpen();
+                var nueva = new LayerTableRecord { Name = a, Color = Autodesk.AutoCAD.Colors.Color.FromColorIndex(Autodesk.AutoCAD.Colors.ColorMethod.ByAci, (short?)paso["color"] ?? 7) };
+                capas.Add(nueva);
+                t.AddNewlyCreatedDBObject(nueva, true);
+            }
+        }
+        foreach (var e in lista)
+        {
+            if (e.IsErased || (solo.Count > 0 && !solo.Contains(e.Handle.ToString()))) continue;
+            if ((que == "borra" || que == "capa") && !de.Contains(e.Layer)) continue;
+            if (((LayerTableRecord)t.GetObject(e.LayerId, OpenMode.ForRead)).IsLocked)
+                return new Dictionary<string, object> { ["resultado"] = "CAPA_BLOQUEADA", ["huella"] = antes, ["objetos"] = lista.Count };
+            if (!e.IsWriteEnabled) e.UpgradeOpen();
+            if (que == "borra") e.Erase();
+            else if (que == "capa") e.Layer = a;
+            else e.TransformBy(matriz);
+            tocados.Add(e.Handle.ToString());
+        }
     }
     var quedan = todos(t, OpenMode.ForRead);
     string despues = huella(quedan);
     t.Commit();
     return new Dictionary<string, object> { ["resultado"] = "CAMBIADO", ["antes"] = antes, ["huella"] = despues,
-        ["objetos"] = quedan.Count, ["borrados"] = borrados, ["movidos"] = movidos };
+        ["objetos"] = quedan.Count, ["tocados"] = tocados.Count };
 }
 '''.strip() + "\n"
 
 # Si alguien toca una letra del guion sin querer, no se manda.
-HUELLA = "71b2357f5928b31d8497aa5f4ce889a0ecf04043ae9c0b3aac6d47452b5a3bb0"
-CAMPOS = {"modo", "espera", "quitar", "solo", "factor", "base_x", "base_y", "dx", "dy", "tarda_ms"}
+HUELLA = "4b8045ee97a2246e04fbc472a59eb10fd6f6fe6dc77ba0577b01f77023c9facb"
+CAMPOS = {"modo", "espera", "pasos", "solo", "tarda_ms"}
 
 
-def orden(**datos) -> dict:
+def orden(para: str = "test", **datos) -> dict:
     """Lo que se manda a `dwg_send_code`: el texto de siempre y unos datos."""
     if hashlib.sha256(GUION.encode("utf-8")).hexdigest() != HUELLA:
         raise Fallo("El guion de AutoCAD no es el que viene con LIV. No lo uso.", "GUION_TOCADO", 500)
     if sobra := set(datos) - CAMPOS:
         raise ValueError(f"el guion no conoce «{sorted(sobra)[0]}»")
-    return {"code": GUION, "data": datos, "usage_context": "test"}
+    return {"code": GUION, "data": datos, "usage_context": para}
 
 
 def resultado(hoja: dict) -> dict:
@@ -105,5 +123,7 @@ def resultado(hoja: dict) -> dict:
     if hoja.get("ok") is True and isinstance(dentro, str):
         dentro = json.loads(dentro)
     if hoja.get("ok") is not True or not isinstance(dentro, dict) or "resultado" not in dentro:
-        raise Fallo("El guion no ha terminado bien en AutoCAD.", "GUION_NO_COMPILA" if hoja.get("compiled") is False else "GUION_FALLO", 502)
+        # Si no llego a empezar, no ha tocado nada. Si se rompio dentro, su transaccion no se cerro y AutoCAD la deshace.
+        # Cualquier otra cosa no dice nada: no se sabe.
+        raise Fallo("El guion no ha terminado bien en AutoCAD.", {False: "GUION_NO_EMPEZO", True: "GUION_FALLO"}.get(hoja.get("executed"), "GUION_RARO"), 502)
     return dentro

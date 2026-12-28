@@ -1319,10 +1319,12 @@ CATALOGO = (
     Herramienta(
         "cambios_en_planos",
         "Lo que LIV ha cambiado en los planos de AutoCAD de la persona: qué, cuándo, en qué dibujo, con qué permiso y cómo quedó. Úsala cuando pregunte "
-        "qué le hiciste a un plano, qué has cambiado hoy o si algo llegó a hacerse. Cuéntalo como lo dice: lo que no se sabe no se da por hecho.",
+        "qué le hiciste a un plano, qué has cambiado hoy o si algo llegó a hacerse. Cuéntalo como lo dice: lo que no se sabe no se da por hecho. "
+        "Si un cambio quedó sin saberse y la persona te dice cómo ve el plano, apúntalo con `resuelve`: solo lo que ha dicho ella, nunca lo que supongas.",
         {"dibujo": {**TEXTO, "description": "Parte del nombre del dibujo. Sin él, los últimos de todos."},
-         "cuantos": {"type": "integer", "description": "Cuántos, si pide más de 8."}},
-        historial.cuenta, historial.ve, (), sale=True),
+         "cuantos": {"type": "integer", "description": "Cuántos, si pide más de 8."},
+         "resuelve": {"type": "string", "enum": ["se_hizo", "no_se_hizo", "arreglado"], "description": "Lo que dice la persona del cambio que quedó sin saberse. Espera su clic."}},
+        historial.cuenta, historial.ve, (), sale=True, propone=historial.propone, pregunta=lambda a: bool(a.get("resuelve"))),
 )
 
 # La busqueda en internet la hace Anthropic en sus servidores: aqui solo se pide.

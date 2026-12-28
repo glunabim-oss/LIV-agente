@@ -323,7 +323,7 @@ class Ensayo:
             self.guion = False
             return {"hecho": False, "por": visto["codigo"]}
         out = {"mirar": round(time.monotonic() - desde, 1), "objetos_iguales": visto["dentro"].get("objetos") == len(self.base.objetos)}
-        cambio = {"modo": "cambia", "espera": visto["dentro"]["huella"], "solo": [cual], "dx": 1}
+        cambio = {"modo": "cambia", "espera": visto["dentro"]["huella"], "solo": [cual], "pasos": [{"que": "mueve", "x": 1}]}
         antes = self.base
         self.va = "leer tras mover"
         self._manda([self._corre([cual], 5)])     # lo que haria la persona entre la propuesta y el permiso
@@ -413,7 +413,7 @@ class Ensayo:
         if self.guion:
             cual, visto = self._uno_facil(), self._manda(datos_guion={"modo": "mira"})["dentro"]
             if visto:
-                datos = {"modo": "cambia", "espera": visto["huella"], "solo": [cual], "dx": 1, "tarda_ms": int(segundos * 1000)}
+                datos = {"modo": "cambia", "espera": visto["huella"], "solo": [cual], "pasos": [{"que": "mueve", "x": 1}], "tarda_ms": int(segundos * 1000)}
                 return None, datos, ev.espera(antes, [self._corre([cual], 1)])
         ids = self._libres()
         ordenes = [self._corre(ids, 1 if i % 2 == 0 else -1) for i in range(19)]

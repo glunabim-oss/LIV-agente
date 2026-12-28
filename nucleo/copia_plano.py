@@ -1,0 +1,90 @@
+"""La copia de un plano antes de que LIV lo cambie: con ella se vuelve atras aunque AutoCAD no deshaga.
+
+Es el archivo tal como esta en el disco, sin pasar por AutoCAD: byte a byte, y se comprueba. Lo que la persona no haya
+guardado no va, y se le dice antes de que apruebe. Se quedan las ultimas de cada plano.
+"""
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+import time
+from pathlib import Path
+
+from . import archivos, lugar, pc
+from .errores import Fallo
+
+GUARDA = 10
+DONDE = "Documentos, LIV, Copias de planos"
+
+
+def carpeta() -> Path:
+    return (pc.carpeta("documentos") or archivos.casa()) / "LIV" / "Copias de planos"
+
+
+def archivo(dibujo: dict, documentos: list, dicho: str = "") -> tuple[Path, bool | None]:
+    """El archivo de ese dibujo, y si tiene cambios sin guardar (None: AutoCAD no lo dice). `dicho`: el que da el guion."""
+    suyo = next((d for d in documentos if isinstance(d, dict) and str(d.get("document_id")) == dibujo["id"]), {})
+    dice = dicho or str(suyo.get("path") or "")
+    ruta = Path(dice)
+    # Despues de un autoguardado, la ruta que da el conector puede ser la del temporal (.sv$): eso no es el plano.
+    if dice and ruta.name.lower() != str(suyo.get("name") or "").lower():
+        raise Fallo("AutoCAD no me dice bien cuál es el archivo de este dibujo, y sin él no puedo hacer la copia de antes. Que la persona lo guarde (Ctrl+S) y me lo "
+                    "vuelva a pedir. No he tocado nada.", "PLANO_SIN_ARCHIVO", 409)
+    if not dice or not ruta.is_file():
+        raise Fallo("Este dibujo todavía no está guardado en un archivo, así que no puedo hacerle una copia antes de cambiarlo. Que la persona lo guarde "
+                    "con un nombre (Ctrl+S) y me lo vuelva a pedir. No he tocado nada.", "PLANO_SIN_ARCHIVO", 409)
+    sin = suyo.get("has_unsaved_changes")
+    return ruta, sin if isinstance(sin, bool) else None
+
+
+def _suma(ruta: Path) -> str:
+    cuenta = hashlib.sha256()
+    with open(ruta, "rb") as f:
+        while trozo := f.read(1 << 20):
+            cuenta.update(trozo)
+    return cuenta.hexdigest()
+
+
+def _suyas(nombre: str) -> list[Path]:
+    """Las de ese plano, la mas nueva primero. Solo las que ha hecho esto."""
+    patron = re.compile(re.escape(nombre) + r" · antes de LIV \d{4}-\d\d-\d\d \d{6}( \d+)?\.dwg")
+    return sorted((r for r in carpeta().iterdir() if patron.fullmatch(r.name)), key=lambda r: (r.stat().st_mtime_ns, r.name), reverse=True) if carpeta().is_dir() else []
+
+
+def haz(ruta: Path) -> str:
+    """Copiarlo. Da el nombre de la copia; si no se puede, no se cambia el plano."""
+    nuevo = None
+    try:
+        nombre = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", ruta.stem)[:80].strip() or "plano"
+        antes = lugar.insiste(lambda: _suma(ruta))
+        suyas = _suyas(nombre)
+        if suyas and _suma(suyas[0]) == antes:
+            return suyas[0].name                  # el archivo no ha cambiado desde la ultima: ya esta
+        carpeta().mkdir(parents=True, exist_ok=True)
+        base, n = f"{nombre} · antes de LIV {time.strftime('%Y-%m-%d %H%M%S')}", 1
+        destino = carpeta() / f"{base}.dwg"
+        while destino.exists():
+            n += 1
+            destino = carpeta() / f"{base} {n}.dwg"
+        nuevo = destino.with_suffix(".nuevo")
+        with open(ruta, "rb") as de, open(nuevo, "wb") as a:
+            while trozo := de.read(1 << 20):
+                a.write(trozo)
+            a.flush()
+            os.fsync(a.fileno())
+        if _suma(nuevo) != antes:
+            raise OSError("la copia no ha salido igual")
+        lugar.insiste(lambda: os.replace(nuevo, destino))
+    except OSError as exc:
+        raise Fallo("No he podido hacer una copia del plano antes de cambiarlo, así que no lo he tocado. Mira si queda sitio en el disco.", "PLANO_SIN_COPIA", 507) from exc
+    finally:
+        if nuevo is not None:
+            nuevo.unlink(missing_ok=True)
+    for vieja in _suyas(nombre)[GUARDA:]:
+        try:
+            if vieja != destino:                  # la que se acaba de hacer, nunca
+                vieja.unlink()
+        except OSError:
+            pass                                  # abierta en AutoCAD
+    return destino.name
