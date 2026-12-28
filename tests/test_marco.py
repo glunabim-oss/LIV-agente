@@ -130,6 +130,12 @@ if __name__ == "__main__":
 
 
 class EstilosTests(unittest.TestCase):
+    def test_her_lens_leaves_room_for_what_is_said(self):
+        """Con ella arriba (el rostro o la tinta), la lente se encoge al hablar y al abrir la barra: el texto acababa detras del microfono."""
+        css = (Path(__file__).parent.parent / "ui" / "cara.css").read_text(encoding="utf-8")
+        for estado in ("body.hablando%s", "body.hablando%s[data-escribe]", "body.lee%s", "body.lee%s[data-escribe]", "body.mucha%s"):
+            self.assertIn(estado % '[data-escena="ella"]' + ":not([data-lado]){--lente:", css)
+
     def test_every_class_of_the_page_has_a_style_so_cleaning_one_panel_does_not_break_another(self):
         ui = Path(__file__).parent.parent / "ui"
         css = re.sub(r"/\*.*?\*/", "", "".join((ui / f).read_text(encoding="utf-8") for f in ("cara.css", "modulos.css")), flags=re.S)

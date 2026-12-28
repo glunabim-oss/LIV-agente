@@ -594,9 +594,14 @@ body:not([data-escena="charla"]) main>.permiso>pre{align-self:stretch;min-height
 .llave input::placeholder{color:var(--tenue)}
 .llave input:focus,.llave select:focus{border-color:var(--acento);box-shadow:0 0 0 3px color-mix(in srgb,var(--acento) 14%,transparent)}
 .llave input[type=range]{padding:0;border:0;background:none;accent-color:var(--acento);cursor:pointer;min-height:38px}
+/* Con ella arriba y lo que se dice debajo, la lente deja siempre sitio para leer varios renglones; y con la barra de
+   escribir abierta, tambien el de la barra. Si no, el texto se quedaba sin alto y acababa detras del microfono. */
+body.hablando[data-escena="ella"]:not([data-lado]){--lente:clamp(140px,min(calc(100vh - var(--cabe-alto) - var(--tira) - 150px),calc(100vw - var(--cabe-ancho))),460px)}
+body.hablando[data-escena="ella"][data-escribe]:not([data-lado]){--lente:clamp(110px,min(calc(100vh - var(--cabe-alto) - var(--tira) - 216px),calc(100vw - var(--cabe-ancho))),460px)}
 /* Lo que hay que leer o rellenar necesita sitio: la lente se encoge. */
-body.lee[data-escena="ella"]{--lente:clamp(170px,30vh,300px)}
-body.mucha[data-escena="ella"]{--lente:clamp(150px,22vh,220px)}
+body.lee[data-escena="ella"]:not([data-lado]){--lente:clamp(130px,26vh,300px)}
+body.mucha[data-escena="ella"]:not([data-lado]){--lente:clamp(110px,18vh,220px)}
+body.lee[data-escena="ella"][data-escribe]:not([data-lado]){--lente:clamp(90px,14vh,170px)}
 body[data-escena="ella"]:has(#hablado .permiso){--lente:clamp(96px,16vh,220px)}
 body[data-escena="ella"]:has(#hablado .llave){--lente:clamp(96px,12vh,124px)}
 /* Con un formulario abierto solo cuenta el formulario: fuera la onda, el estado y las fichas de los lados. */
