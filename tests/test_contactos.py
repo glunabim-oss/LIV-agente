@@ -343,8 +343,8 @@ class SuyosTests(CasoCorreo):
         luis, rosa = contactos.panel()["contactos"]
         self.assertEqual(len(self.buzon.pidio("")), pedidas, "el panel no vuelve al servidor de correo")
         self.assertEqual(rosa["correos"], [])
-        self.assertEqual([m["asunto"] for m in luis["correos"]], ["Asunto 4", "Asunto 3", "Asunto 2"])
-        self.assertEqual([m["leido"] for m in luis["correos"]], [False, False, True])
+        self.assertEqual([m["asunto"] for m in luis["correos"]], ["Asunto 4", "Asunto 3", "Asunto 2", "Asunto 1", "Asunto 0"])
+        self.assertEqual([m["leido"] for m in luis["correos"]], [False, False, True, True, True])
         self.assertEqual(set(luis["correos"][0]), {"n", "carpeta", "asunto", "cuando", "momento", "leido"})
         # El número y la carpeta bastan para abrirlo con un clic.
         abierto = escenas.datos({"cual": "correo", "abre": luis["correos"][0]["n"], "carpeta": luis["correos"][0]["carpeta"]})["abierto"]

@@ -726,14 +726,12 @@ body[data-escena="cuaderno"] #tCuaderno{display:flex}
 .lateral{min-width:0;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:14px;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
 .c-agenda{grid-template-columns:minmax(0,2.1fr) minmax(290px,1.05fr) minmax(250px,1fr)}
 .c-correo{grid-template-columns:minmax(290px,.8fr) minmax(0,1.5fr)}
-.c-contactos{grid-template-columns:minmax(270px,.9fr) minmax(0,1.35fr) minmax(250px,.85fr)}
 .c-cuaderno{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
-.c-proyectos{grid-template-columns:minmax(300px,.75fr) minmax(0,1.8fr) minmax(300px,.8fr)}
 .c-reuniones{grid-template-columns:minmax(300px,.62fr) minmax(0,1.6fr);grid-template-rows:auto minmax(0,1fr)}
 .c-reuniones .junta{grid-column:2;grid-row:1/3}
 .c-conexiones{grid-template-columns:minmax(280px,.7fr) minmax(0,1.5fr) minmax(270px,.75fr)}
 .c-archivos{grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr)}
-.c-pc{grid-template-columns:repeat(3,minmax(0,1fr));align-content:start;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
+.c-pc{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:max-content;align-content:start;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
 .c-pc .vivo{grid-row:span 2}
 .c-pc .fila{padding:11px 0}
 .c-pc .fila svg{height:44px}
@@ -1269,22 +1267,6 @@ body.soltar .redacta .lleva{outline:2px dashed var(--acento);outline-offset:6px;
 .obras ul{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent;margin:0 -8px}
 .obras li.vacio{padding:4px 8px}
 .obras .mas{flex:none;align-self:flex-start}
-/* El que pide que se le mire (algo vencido, o la entrega encima) lleva el aro de aviso. */
-.panel li.carta.urge .sigla{background:var(--tarjeta);border-color:var(--aviso);color:var(--aviso)}
-/* Cada proyecto: arriba su nombre (entero, en dos renglones si hace falta) y para cuando es; debajo,
-   de quien es y lo que tiene pendiente. */
-.panel.obras li.carta{align-items:flex-start}
-.obras li.carta .sigla{margin-top:1px}
-.obra-arriba{display:flex;align-items:baseline;gap:10px;min-width:0}
-.panel li.carta .obra-arriba b{
-  flex:1;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;
-  white-space:normal;overflow-wrap:anywhere;line-height:1.35;font-weight:600;color:var(--texto);
-}
-.panel li.carta.quieta .obra-arriba b{font-weight:400;color:var(--apagado)}
-.panel li.carta .obra-arriba em{align-self:baseline}
-.panel li.carta .obra-arriba em.tarde{color:var(--aviso-hondo);font-weight:600}
-.panel li.carta .obra-pende{font-size:12.5px}
-.obra-pende i{font-style:normal;font-weight:600;color:var(--aviso-hondo)}
 .obra{display:flex;flex-direction:column;min-height:0;flex:initial;padding:22px 26px;overflow:hidden}
 .obra-vista,.obra-forma{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px}
 .obra-cabeza{flex:none;display:flex;align-items:flex-start;gap:16px;min-width:0}
@@ -1306,11 +1288,6 @@ body.soltar .redacta .lleva{outline:2px dashed var(--acento);outline-offset:6px;
 .obra-entrega{flex:none;padding:1px 0 1px 12px;border-left:3px solid var(--borde-vivo);font-size:14.5px;color:var(--suave)}
 .obra-entrega.pronto{border-left-color:var(--aviso)}
 .obra-entrega.tarde{border-left-color:var(--aviso);color:var(--aviso);font-weight:600}
-/* Lo pendiente y la bitacora, lado a lado: cada una se desplaza por su cuenta. */
-.obra-cuerpo{
-  flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:26px;
-  margin-top:2px;padding-top:14px;border-top:1px solid var(--borde);
-}
 .obra-parte{display:flex;flex-direction:column;min-width:0;min-height:0}
 .obra-parte h5{
   flex:none;display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0 0 9px;
@@ -2090,8 +2067,6 @@ button.mo-cifra:hover{background:var(--alza)}
   .tarea-forma:not([data-abierta="si"]) :is(.tarea-datos,.hacer){display:none}
   .c-agenda:has(.tarea-forma[data-abierta="si"]) .tareas{grid-row:1/3}
   .c-agenda:has(.tarea-forma[data-abierta="si"]) .lateral{display:none}
-  .c-contactos{grid-template-columns:minmax(250px,.8fr) minmax(0,1.2fr);grid-template-rows:minmax(0,1.5fr) minmax(0,1fr)}
-  .c-contactos .persona{grid-column:2;grid-row:1/3}
 }
 /* Los proyectos, segun la anchura. Hasta 1779 px van a dos columnas: la lista y, debajo, lo de al lado (citas,
    gente y carpeta); la ficha, entera, a la derecha. Con menos de 1480, ademas, lo pendiente y la bitacora
@@ -2100,16 +2075,7 @@ button.mo-cifra:hover{background:var(--alza)}
   .lectura>.hacer,.redacta .hacer{gap:7px}
   .lectura>.hacer button,.redacta .hacer button{min-height:38px;padding:0 12px;font-size:13.5px}
 }
-@media (min-width:1100px) and (max-width:1779px){
-  .c-proyectos{grid-template-columns:minmax(290px,.66fr) minmax(0,1.34fr);grid-template-rows:minmax(0,1.25fr) minmax(0,1fr)}
-  .c-proyectos .obra{grid-column:2;grid-row:1/3}
-  .c-proyectos .lateral{grid-column:1;grid-row:2}
-  /* La lista tiene aqui media altura: cada proyecto va en dos renglones para que quepan mas. Con algo
-     pendiente se dice eso; de quien es ya lo dice su ficha. */
-  .obras .de:has(.obra-pende)>span.que:not(.obra-pende){display:none}
-}
 @media (min-width:1100px) and (max-width:1479px){
-  .obra-cuerpo{display:block;overflow-y:auto;padding-right:4px;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
   .obra-parte+.obra-parte{margin-top:18px}
   .obra-parte ul{overflow:visible;padding-right:0}
 }
@@ -2150,8 +2116,8 @@ button.mo-cifra:hover{background:var(--alza)}
   body:not([data-escena="ella"]):not([data-escena="charla"]):has(#hablado .permiso) main{
     grid-area:tema;max-height:none;justify-self:center;align-self:stretch;align-items:center;width:min(680px,100%);
   }
-  .c-agenda,.c-correo,.c-contactos,.c-archivos,.c-pc{grid-template-columns:minmax(0,1fr);overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
-  .c-agenda,.c-pc,.c-archivos,.c-contactos{grid-template-rows:none;grid-auto-rows:max-content;align-content:start}
+  .c-agenda,.c-correo,.c-archivos,.c-pc{grid-template-columns:minmax(0,1fr);overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
+  .c-agenda,.c-pc,.c-archivos{grid-template-rows:none;grid-auto-rows:max-content;align-content:start}
   .c-pc .vivo{grid-row:auto}
   .tema{padding:14px 16px 16px;gap:12px}
   .mes{min-height:450px}
@@ -2168,7 +2134,6 @@ button.mo-cifra:hover{background:var(--alza)}
   .gente{min-height:210px;max-height:270px}
   .persona{min-height:auto;overflow:visible}
   .persona .campos{flex:none;overflow:visible;margin-right:0;padding-right:0}
-  .c-proyectos{grid-template-columns:minmax(0,1fr);overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
   .cu-cabezas{display:none}
   .cu-grupo{grid-template-columns:minmax(0,1fr);row-gap:9px}
   .cu-grupos{margin-right:0}
@@ -2187,15 +2152,12 @@ button.mo-cifra:hover{background:var(--alza)}
   .mo-atencion ul,.mo-dentro{max-height:440px}
   .cx-ficha,.cx-actos{overflow:visible}
   .junta-dicho ol{max-height:420px}
-  .obras{min-height:260px;max-height:330px}
   .juntas{min-height:150px}
   .obra{min-height:auto;overflow:visible}
   .obra-vista,.obra-forma{flex:none}
-  .obra-cuerpo{display:block;overflow:visible}
   .obra-parte+.obra-parte{margin-top:18px}
   .obra-parte ul{overflow:visible;padding-right:0}
   .obra-forma .campos{flex:none;overflow:visible;margin-right:0;padding-right:0}
-  #obraLado{overflow:visible}
   .lectura{min-height:260px}
   .cabeza .frases{display:none}
   .reloj .clima span{display:none}

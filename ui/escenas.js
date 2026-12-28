@@ -91,7 +91,7 @@ function paso(ev){
   if(tema === 'agenda') al_dia(ev.dia);          // el calendario, en el dia de lo que se acaba de tocar
   const del_correo = tema === 'correo' && ev.correo && typeof ev.correo === 'object' ? ev.correo : null;
   // Si LIV toca un proyecto, se ensena ese: lo que se estuviera escribiendo en el formulario se deja.
-  if(tema === 'proyectos'){ obras.nueva = false; obras.forma = false; if(ev.proyecto_n) obras.elegido = ev.proyecto_n; }
+  if(tema === 'proyectos'){ obras.nueva = false; obras.forma = false; if(ev.proyecto_n){ obras.elegido = ev.proyecto_n; obras.entera = true; } }
   if(tema === 'conexiones') LivConexiones.mira(ev.programa || ev.ve);          // y de los programas, el que acaba de usar
   if(tema === 'monday' && ev.tablero) LivMonday.mira(ev.tablero, ev.tarea_de_monday);   // el tablero que acaba de tocar, y la tarea
   if(del_correo){ if(tema !== escena) pon(tema, true); trae_correo(del_correo); }
@@ -678,7 +678,8 @@ function del_visor(pide){
 // La gente con la que trabajas. La lista entera llega de este PC; buscar, elegir, guardar y borrar
 // se hace aqui y no pasa por Claude. `elegido` es el n.o del contacto que ensena la ficha, o 0
 // si la ficha esta en blanco para apuntar a alguien nuevo.
-const gente = {vista:null, elegido:null, busca:'', dice:'', pintado:'', ultimo:null, borra:0, reloj:0, pedido:0, pidiendo:0, fija:0};
+const gente = {vista:null, elegido:null, busca:'', dice:'', pintado:'', ultimo:null, borra:0, reloj:0, pedido:0, pidiendo:0, fija:0,
+               ver:'personas', entera:false, forma:false, antes:0, hoja:'resumen'};
 const CAMPOS = [['pNombre', 'nombre'], ['pCorreo', 'correo'], ['pTelefono', 'telefono'], ['pEmpresa', 'empresa'], ['pNota', 'nota']];
 const sin_tildes = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 // Lo que no vale se dice junto al dato, en llano: sin el codigo que el puente le cuelga al final.
@@ -689,8 +690,8 @@ function toma_contactos(visto){
   gente.vista = visto;
   // Al que LIV acaba de mirar o de apuntar se le ensena elegido. Si se viene de un clic en una
   // persona (en la ficha de un proyecto), manda ese clic.
-  if(gente.fija){ gente.elegido = gente.fija; gente.fija = 0; }
-  else if(visto.ultimo && visto.ultimo !== gente.ultimo) gente.elegido = visto.ultimo;
+  if(gente.fija){ gente.elegido = gente.fija; gente.fija = 0; gente.forma = false; gente.ver = 'personas'; }
+  else if(visto.ultimo && visto.ultimo !== gente.ultimo){ gente.elegido = visto.ultimo; gente.forma = false; gente.ver = 'personas'; }
   gente.ultimo = visto.ultimo || null;
   // Si el elegido ya no esta (se borro), el primero. La ficha en blanco (0) se respeta mientras haya alguien.
   if(!(gente.elegido === 0 && visto.contactos.length) && !visto.contactos.some(c => c.n === gente.elegido))
@@ -713,6 +714,7 @@ async function manda_contacto(cuerpo){
   gente.dice = '';
   try{
     const visto = await manos.contacto(cuerpo);
+    gente.forma = false;
     gente.pintado = '';                          // la ficha se vuelve a llenar con lo guardado, ya limpio
     if(pedido === gente.pedido) toma_contactos(visto);
     else trae_contactos();                       // otra peticion se cruzo por medio: se pide como ha quedado todo
@@ -724,22 +726,28 @@ async function manda_contacto(cuerpo){
   }
 }
 function elige(n){
-  gente.elegido = n; gente.dice = ''; gente.borra = 0;
+  // El segundo clic sobre la que ya se ve abre su ficha entera.
+  if(n && n === gente.elegido && !gente.forma) gente.entera = true;
+  else{ gente.entera = false; gente.hoja = 'resumen'; }
+  if(!n) gente.antes = gente.elegido;                // «Cancelar» vuelve a quien se estaba viendo
+  gente.forma = !n; gente.elegido = n; gente.dice = ''; gente.borra = 0;
   pinta_contactos();
 }
 function pinta_contactos(){
   const v = gente.vista, todos = (v && v.contactos) || [];
   const palabras = sin_tildes(gente.busca).split(' ').filter(Boolean);
-  const son = !palabras.length ? todos : todos.filter(c => {
-    const texto = sin_tildes([c.nombre, c.empresa, c.correo, c.telefono, c.nota].join(' '));
+  const son = !palabras.length ? [...todos] : todos.filter(c => {
+    const texto = sin_tildes([c.nombre, c.empresa, c.correo, c.telefono, c.nota, ...(c.proyectos || []).flatMap(p => [p.nombre, p.codigo])].join(' '));
     return palabras.every(p => texto.includes(p));
   });
+  son.sort((a, b) => !!b.favorito - !!a.favorito);              // arriba los favoritos; lo demas, como venia
   $('genteCuenta').textContent = palabras.length ? son.length + ' de ' + todos.length : todos.length ? String(todos.length) : '';
   $('gente').replaceChildren(...(son.length ? son.map(c => {
     const li = crea('li', 'carta' + (c.n === gente.elegido ? ' elegida' : '')), datos = crea('div', 'de');
     li.tabIndex = 0;
     datos.append(crea('b', '', c.nombre), crea('span', 'que', [c.empresa, c.correo || c.telefono].filter(Boolean).join(' · ') || 'sin correo'));
     li.append(crea('span', 'sigla', siglas(c.nombre)), datos);
+    if(c.favorito){ const e = crea('i', 'ge-fija', '★'); e.title = 'Favorito'; li.append(e); }
     li.onclick = () => elige(c.n);
     li.onkeydown = e => { if(e.key === 'Enter') elige(c.n); };
     return li;
@@ -759,7 +767,13 @@ function pinta_contactos(){
   pinta_persona();
 }
 function pinta_persona(){
-  const c = el_elegido(), firma = c ? JSON.stringify([c.n].concat(CAMPOS.map(([, campo]) => c[campo]))) : 'nueva';
+  const c = el_elegido(), nueva = !c && (gente.elegido === 0 && !!gente.vista);
+  LivGente.lista(gente.vista, gente, null, siglas);
+  LivGente.persona(c, gente, siglas, llego);
+  $('persona').hidden = !nueva && !(c && gente.forma);
+  if(gente.entera && c && !gente.forma) $('directorio').dataset.entera = 'si'; else delete $('directorio').dataset.entera;
+  $('personaCancela').hidden = !(gente.vista && gente.vista.contactos.length);
+  const firma = c ? JSON.stringify([c.n].concat(CAMPOS.map(([, campo]) => c[campo]))) : 'nueva';
   // Lo que estas escribiendo no se pisa: la ficha solo se rellena al cambiar de persona o al guardar.
   if(firma !== gente.pintado){
     gente.pintado = firma;
@@ -784,11 +798,10 @@ function pinta_persona(){
     li.onkeydown = e => { if(e.key === 'Enter') abre(); };
     return li;
   }));
-  $('personaEscribe').hidden = $('personaCorreos').hidden = !c || !c.correo;
-  $('personaCita').hidden = $('personaBorra').hidden = !c;
+  if(!c) $('personaEscribe').hidden = $('personaCorreos').hidden = $('personaCita').hidden = true;
+  $('personaBorra').hidden = !c;
   $('personaBorra').textContent = c && gente.borra === c.n ? '¿Seguro? Pulsa otra vez' : 'Borrar';
-  $('personaDice').textContent = gente.dice;
-  $('personaDice').hidden = !gente.dice;
+  for(const id of ['personaDice', 'geDice']){ $(id).textContent = gente.dice; $(id).hidden = !gente.dice; }
 }
 function guarda_persona(e){
   e.preventDefault();
@@ -817,9 +830,9 @@ function borra_persona(){
 // carpeta. La lista y la ficha llegan de este PC; lo que se hace aqui con un clic se guarda en el y
 // no pasa por Claude. La ficha que se ve es la que mando el servidor, y cada clic dice su proyecto
 // por su numero. `nueva` es el formulario en blanco; `forma`, el formulario a la vista.
-const obras = {vista:null, elegido:null, vez:null, busca:'', cerradas:false, dice:'', forma:false, nueva:false, pintado:'',
+const obras = {vista:null, elegido:null, vez:null, busca:'', dice:'', forma:false, nueva:false, pintado:'',
                borra:'', reloj:0, pedido:0, pidiendo:0, eligiendo:false, carpetas:null, carpetasDice:'', carpetasPedido:0,
-               gentePintada:'', alavista:null};
+               gentePintada:'', entera:false, hoja:'resumen', donde:'desarrollo', cliente:'', clientes:'', dinero:null};
 const O_CAMPOS = [['oNombre', 'nombre'], ['oCliente', 'cliente'], ['oCodigo', 'codigo'], ['oEntrega', 'entrega'],
                   ['oEstado', 'estado'], ['oNota', 'nota']];
 // Sin ningun proyecto apuntado, o al pulsar «Nuevo», la ficha es el formulario en blanco.
@@ -830,6 +843,8 @@ const falta = dias => dias === 0 ? 'hoy' : dias === 1 ? 'mañana' : dias === -1 
 function toma_proyectos(visto){
   if(!visto || !Array.isArray(visto.proyectos)) return;
   const antes = obras.vista && obras.vista.ficha, f = visto.ficha || null;
+  // Si LIV acaba de tocar uno, se ensena ese entero, no la lista.
+  if(f && obras.vez !== null && visto.vez !== obras.vez && !f.solo_monday) obras.entera = true;
   obras.vista = visto;
   obras.vez = visto.vez;
   // Otro proyecto a la vista: lo que se hacia con el anterior (editarlo, elegirle carpeta) se deja.
@@ -837,6 +852,8 @@ function toma_proyectos(visto){
     obras.borra = '';
     cierra_carpetas();
     if(!obras.nueva) obras.forma = false;
+    if(f && f.donde) obras.donde = f.donde;
+    if(f && obras.hoja === 'finanzas') obras.hoja = 'resumen';
   }
   obras.elegido = f ? f.n : 0;
   pinta_proyectos();
@@ -876,6 +893,7 @@ function elige_obra(n){
   obras.nueva = false; obras.forma = false; obras.dice = ''; obras.borra = '';
   cierra_carpetas();
   obras.elegido = n;
+  if(!ya) obras.hoja = 'resumen';
   pinta_proyectos();                             // el elegido se marca ya; su ficha llega enseguida
   if(!ya) trae_proyectos();
 }
@@ -891,71 +909,36 @@ function dos_clics(llave, hacer){
   obras.borra = '';
   hacer();
 }
-// Hasta donde hay que mover una lista para que se vea entera la fila que va de `arriba` a `abajo`:
-// lo justo, y nada si ya se ve. `rueda` es por donde va ahora y `cabe`, lo que se ve de una vez.
-const hasta = (arriba, abajo, rueda, cabe) => arriba < rueda ? arriba : abajo > rueda + cabe ? abajo - cabe : rueda;
 function pinta_proyectos(){
-  const v = obras.vista, todos = (v && v.proyectos) || [];
-  let suyo = null;
-  const palabras = sin_tildes(obras.busca).split(' ').filter(Boolean);
-  const cerrados = todos.filter(p => p.estado === 'cerrado').length;
-  const elegido = obras.nueva ? 0 : obras.elegido;
-  // Los cerrados se guardan aparte: salen si se piden, si se busca, o si es el que se esta viendo.
-  const son = todos.filter(p => palabras.length
-    ? palabras.every(x => sin_tildes([p.nombre, p.cliente, p.codigo, p.nota].join(' ')).includes(x))
-    : obras.cerradas || p.estado !== 'cerrado' || p.n === elegido);
-  $('obrasCuenta').textContent = palabras.length ? son.length + ' de ' + todos.length
-    : todos.length ? String(todos.length - cerrados) : '';
-  $('obras').replaceChildren(...(son.length ? son.map(p => {
-    const li = crea('li', 'carta' + (p.n === elegido ? ' elegida' : '') + (p.atencion ? ' urge' : '') + (p.estado === 'activo' ? '' : ' quieta'));
-    const datos = crea('div', 'de'), arriba = crea('div', 'obra-arriba');
-    const de = [p.estado === 'activo' ? '' : p.estado_dice, p.cliente].filter(Boolean).join(' · ');
-    li.tabIndex = 0;
-    li.title = [p.nombre, p.codigo, p.cliente, p.estado_dice].filter(Boolean).join(' · ');
-    // Arriba, el nombre y para cuando es; debajo, de quien es y, en su renglon, lo que tiene pendiente.
-    arriba.append(crea('b', '', p.nombre));
-    if(p.estado !== 'cerrado' && p.plazo){
-      const cuando = crea('em', p.estado === 'activo' && typeof p.dias === 'number' && p.dias < 0 ? 'tarde' : '', p.plazo);
-      cuando.title = 'Entrega: ' + p.plazo;
-      arriba.append(cuando);
-    }
-    datos.append(arriba);
-    if(de || !p.pendientes) datos.append(crea('span', 'que', de || 'sin nada pendiente'));
-    if(p.pendientes){
-      const pende = crea('span', 'que obra-pende', cuantas(p.pendientes, 'pendiente', 'pendientes'));
-      if(p.vencidas) pende.append(' · ', crea('i', '', cuantas(p.vencidas, 'vencida', 'vencidas')));
-      datos.append(pende);
-    }
-    li.append(crea('span', 'sigla', siglas(p.nombre)), datos);
-    if(p.n === elegido) suyo = li;
-    li.onclick = () => elige_obra(p.n);
-    li.onkeydown = e => { if(e.key === 'Enter') elige_obra(p.n); };
-    return li;
-  }) : [vacio(!v ? 'Mirando los proyectos…'
-              : palabras.length ? 'Ninguno encaja con «' + obras.busca.trim() + '».'
-              : todos.length ? 'Todos están cerrados.'
-              : 'Aún no hay ninguno. Apúntalo aquí al lado, o dímelo: «apunta el proyecto Hospital de Talca, de Constructora Andes».')]));
-  // El elegido, a la vista: cuando cambia (un clic, o LIV toco otro) y la lista no lo ensena, se mueve lo
-  // justo hasta el. Solo se mueve la lista, no la ventana; y si lo que cambia no es el elegido, no se toca.
-  if(suyo && elegido !== obras.alavista){
-    obras.alavista = elegido;
-    const ul = $('obras');
-    if(suyo.getBoundingClientRect && ul.scrollHeight > ul.clientHeight){
-      const arriba = suyo.getBoundingClientRect().top - ul.getBoundingClientRect().top + ul.scrollTop;
-      ul.scrollTop = hasta(arriba, arriba + suyo.offsetHeight, ul.scrollTop, ul.clientHeight);
-    }
-  }
-  const ver = $('obrasCerradas');
-  ver.hidden = !cerrados || !!palabras.length;
-  ver.textContent = obras.cerradas ? 'Ocultar los cerrados' : cerrados === 1 ? 'Ver el cerrado' : 'Ver los ' + cerrados + ' cerrados';
+  const v = obras.vista, entera = obras.entera || obras.nueva || obras.forma || !!(v && !v.proyectos.length);
+  $('cartera').hidden = entera;
+  $('obraEntera').hidden = !entera;
+  $('obraNueva').hidden = entera;
+  LivCartera.lista(v, {...obras, elegido:obras.nueva ? 0 : obras.elegido});
+  LivCartera.previa(obras.vista && obras.vista.ficha && obras.vista.ficha.n === obras.elegido ? obras.vista.ficha : null, obras);
   pinta_obra();
+}
+function entra_obra(){ obras.entera = true; obras.carpetasDice = ''; pinta_proyectos(); }
+function hoja_obra(cual){
+  obras.hoja = cual;
+  const f = la_obra();
+  if(cual === 'finanzas' && f && (!obras.dinero || obras.dinero.n !== f.n)) trae_dinero(f.n);
+  pinta_obra();
+}
+// Las finanzas se piden a Monday al abrir su hoja, y no antes.
+async function trae_dinero(n){
+  const m = obras.dinero = {n, d:null, mal:''};
+  pinta_obra();
+  try{ m.d = await manos.escena({cual:'proyectos', finanzas:n}); }
+  catch(e){ m.mal = en_llano(e, 'No he podido mirarlo en Monday.'); }
+  if(obras.dinero === m) pinta_obra();
 }
 function pinta_obra(){
   const f = la_obra(), forma = obras.forma || !f;
   $('obraVista').hidden = forma;
   $('obraForma').hidden = !forma;
   if(forma) pinta_forma(f);
-  else pinta_ficha(f);
+  else{ pinta_ficha(f); LivCartera.ficha(f, obras); }
   pinta_lado(f);
 }
 // Una tarea del proyecto: su casilla, lo que dice, el boton de borrarla y, debajo, para cuando es.
@@ -1082,7 +1065,7 @@ function pinta_lado(f){
               : 'Nadie todavía. Se añade desde tus contactos, y aún no hay ninguno apuntado.')]));
   const mas = $('obraGenteMas');
   const firma = JSON.stringify([f ? f.n : 0, todos.length, libres.map(c => [c.n, c.nombre, c.empresa])]);
-  mas.hidden = !f;
+  mas.hidden = !f || !!f.solo_monday;
   mas.disabled = !libres.length;
   // La lista solo se rehace si ha cambiado: no se cierra mientras la tienes desplegada.
   if(firma !== obras.gentePintada){
@@ -1104,6 +1087,7 @@ function pinta_lado(f){
   const cae = !!obras.carpetasDice || !!(f && f.carpeta && !f.carpeta_vale && !eligiendo);
   const aviso = obras.carpetasDice || (!f ? 'Cuando lo apuntes, podrás darle su carpeta.'
     : eligiendo ? ''
+    : f.solo_monday ? 'Tráelo a LIV para darle su carpeta.'
     : !f.carpeta ? 'Sin carpeta todavía. Dale la suya y aquí verás lo último que se ha tocado en ella.'
     : !f.carpeta_vale ? f.carpeta_dice || 'Esa carpeta ya no está donde estaba.' : '');
   $('obraCarpetaDice').textContent = aviso;
@@ -1126,7 +1110,7 @@ function pinta_lado(f){
   if(vale && archivos.length && f.archivos_todos === false) filas.push(vacio('Es una carpeta grande: puede haber otros más recientes que no he llegado a mirar.'));
   $('obraArchivos').replaceChildren(...filas);
   $('obraArchivos').hidden = eligiendo || !vale;
-  $('obraCarpetaHacer').hidden = eligiendo || !f;
+  $('obraCarpetaHacer').hidden = eligiendo || !f || !!f.solo_monday;
   $('obraCarpetaAbre').hidden = !vale;
   $('obraCarpetaElige').textContent = f && f.carpeta ? 'Cambiar' : 'Elegir carpeta';
   $('obraCarpetaQuita').hidden = !(f && f.carpeta);
@@ -1258,7 +1242,7 @@ function tecla(e){
 
 /* ---------- lo que abre el buscador, y el clic de la frase de su columna ---------- */
 function abre_entrega(e){
-  if(e.n){ obras.nueva = false; obras.forma = false; obras.elegido = e.n; pon('proyectos'); if(obras.vista) trae_proyectos(); }
+  if(e.n){ obras.nueva = false; obras.forma = false; obras.elegido = e.n; obras.entera = true; pon('proyectos'); if(obras.vista) trae_proyectos(); }
   else if(e.tablero){ pon('monday'); LivMonday.mira(e.tablero, e.monday); }
 }
 function abre_hallado(x){
@@ -1316,7 +1300,21 @@ function arranca(m){
   $('personaNueva').onclick = () => { elige(0); $('pNombre').focus(); };
   $('persona').onsubmit = guarda_persona;
   $('personaBorra').onclick = borra_persona;
-  $('personaEscribe').onclick = () => { const c = el_elegido(); if(c) manos.escribe('Escribe un correo a ' + c.nombre + ' diciendo que '); };
+  $('personaEscribe').onclick = () => { const c = el_elegido(); if(c && c.correo){ pon('correo'); escribe_correo({para:c.correo}); } };
+  $('personaEdita').onclick = () => { if(!el_elegido()) return; gente.forma = true; gente.pintado = ''; gente.dice = ''; pinta_contactos(); $('pNombre').focus(); };
+  $('personaCancela').onclick = () => { gente.forma = false; gente.pintado = ''; gente.dice = ''; if(!gente.elegido) gente.elegido = gente.antes || gente.vista.contactos[0].n; pinta_contactos(); };
+  $('personaVuelve').onclick = () => { gente.entera = false; pinta_contactos(); };
+  $('geEstrella').onclick = () => { const c = el_elegido(); if(c) manda_contacto({n:c.n, favorito:!c.favorito}); };
+  for(const b of $('geVer').children) b.onclick = () => { gente.ver = b.dataset.ver; gente.busca = ''; $('genteBusca').value = ''; pinta_contactos(); };
+  for(const b of $('geHojas').children) b.onclick = () => { gente.hoja = b.dataset.hoja; pinta_contactos(); };
+  $('geNotaNueva').onsubmit = async e => {
+    e.preventDefault();
+    const c = el_elegido(), texto = String($('geNotaTexto').value || '').trim();
+    if(c && texto && await manda_contacto({n:c.n, anota:texto})) $('geNotaTexto').value = '';
+  };
+  LivGente.arranca({elige, manda:manda_contacto, obra:n => abre_entrega({n}), cita:n => manos.cita(n), reunion:id => { pon('reuniones'); LivReuniones.elige(id); },
+    correo:m => { pon('correo'); trae_correo({abre:m.n, carpeta:m.carpeta}); },
+    empresa:nombre => { gente.busca = nombre; $('genteBusca').value = nombre; pinta_contactos(); }});
   $('personaCorreos').onclick = () => { const c = el_elegido(); if(c) manos.di('Enséñame los últimos correos de ' + c.nombre); };
   $('personaCita').onclick = () => { const c = el_elegido(); if(c) manos.escribe('Apunta una reunión con ' + c.nombre + ' el '); };
   $('obrasBusca').oninput = () => { obras.busca = String($('obrasBusca').value || ''); pinta_proyectos(); };
@@ -1326,9 +1324,16 @@ function arranca(m){
     pinta_proyectos();
     $('oNombre').focus();
   };
-  $('obrasCerradas').onclick = () => { obras.cerradas = !obras.cerradas; pinta_proyectos(); };
+  for(const b of $('caDonde').children) b.onclick = () => { obras.donde = b.dataset.donde; obras.busca = ''; $('obrasBusca').value = ''; pinta_proyectos(); };
+  $('caCliente').onchange = () => { obras.cliente = $('caCliente').value; obras.clientes = ''; pinta_proyectos(); };
+  for(const b of $('caHojas').children) b.onclick = () => hoja_obra(b.dataset.hoja);
+  $('obraVuelve').onclick = () => { obras.entera = false; obras.dice = ''; cierra_carpetas(); pinta_proyectos(); };
+  $('obraAbre').onclick = async () => { await abre_obra(); if(obras.carpetasDice) hoja_obra('archivos'); };
+  $('caTraelo').onclick = () => { const f = la_obra(); if(f && f.solo_monday) manda_proyecto({trae:f.n}); };
+  LivCartera.arranca({elige:elige_obra, entra:entra_obra, abre:async () => { await abre_obra(); pinta_proyectos(); }, dinero:trae_dinero, tarea:t => fila_obra(t),
+    monday:(tablero, tarea) => { pon('monday'); LivMonday.mira(tablero, tarea, true); }, reunion:id => { pon('reuniones'); LivReuniones.elige(id); }});
   $('obraForma').onsubmit = guarda_obra;
-  $('obraCancela').onclick = () => { obras.nueva = false; obras.forma = false; obras.dice = ''; obras.borra = ''; pinta_proyectos(); };
+  $('obraCancela').onclick = () => { if(obras.nueva) obras.entera = false; obras.nueva = false; obras.forma = false; obras.dice = ''; obras.borra = ''; pinta_proyectos(); };
   $('obraBorra').onclick = () => { const f = la_obra(); if(f) dos_clics('obra', () => manda_proyecto({n:f.n, quita:true}, true)); };
   $('obraEdita').onclick = () => {
     if(!la_obra()) return;
@@ -1375,5 +1380,5 @@ function arranca(m){
 }
 
 return Object.freeze({arranca, pon, paso, pinta, vuelve, cual, escribir, responde,
-                      _:{siglas, llego, mes, buzon, fila_tarea, gente, fotos, visor, obras, hasta}});
+                      _:{siglas, llego, mes, buzon, fila_tarea, gente, fotos, visor, obras}});
 })();

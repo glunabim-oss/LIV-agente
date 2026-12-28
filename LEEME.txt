@@ -221,17 +221,19 @@ sola:
   escribas (sin ciudad no pide nada; con «quitar» la olvida; datos de
   Open-Meteo.com). Si le preguntas a LIV qué tiempo hace, lo lee de aquí
   en vez de buscarlo en internet, que cuesta.
-- Proyectos: tus obras. La lista, con lo que más urge arriba; la ficha del
-  que elijas, con lo que tiene pendiente y su bitácora; y al lado sus
-  próximas citas, su gente y lo último que se ha tocado en su carpeta.
+- Proyectos: tus obras, las de este PC y las de tu Monday en una sola
+  lista, con su fase, su avance y su entrega. Al lado, la que elijas en
+  corto; con «Ver proyecto», su ficha entera por hojas: resumen, tareas,
+  archivos, reuniones, finanzas y actividad.
 - Reuniones: grabar una (o traer su audio), la lista de las que tienes, y de
   la que elijas su acta y lo que se dijo.
 - Correo: tu bandeja y, al lado, el correo que elijas, entero. Abrirlo aquí
   no lo marca como leído ni lo manda a Claude. Con sus botones se lo pides
   leído en voz alta, resumido o contestado: eso sí pasa por Claude.
-- Contactos: la gente con la que trabajas. La lista, con su buscador; la
-  ficha de quien elijas, para cambiar sus datos, con lo último que te ha
-  escrito; y quien te ha escrito y aún no está, para guardarlo con un clic.
+- Contactos: la gente con la que trabajas, por personas o por empresas. De
+  quien elijas, sus datos, sus proyectos y lo último que te ha escrito; y
+  en «Sugeridos», quien te ha escrito y aún no está, para guardarlo con un
+  clic.
 - Conexiones: tus programas de trabajo, por tipo y con su logo. En la ficha de
   cada uno: cómo se conecta, todo lo que LIV puede hacer en él (lo que solo
   mira, lo que cambia con tu clic y lo que no usa nunca) y lo que ha hecho.
@@ -910,11 +912,18 @@ nombre puede ser de dos personas («Luis»), LIV pregunta cuál: no elige
 por ti. Y si no conoce a nadie con ese nombre, lo dice: no se inventa una
 dirección.
 
-Se ven en la pestaña «Contactos»: la lista con su buscador, la ficha de
-quien elijas (ahí cambias sus datos, le escribes o lo borras, con dos
-clics) y, a la derecha, quien te ha escrito y aún no está, para guardarlo
-con un clic. La ficha enseña también lo último que esa persona te ha
-escrito, de lo que ya se ha visto en tu bandeja: un clic lo abre. En el
+Se ven en la pestaña «Contactos», en tres listas: las personas (con la
+estrella, tus favoritos van arriba), las empresas (un clic enseña a su
+gente) y los sugeridos: quien te ha escrito y aún no está, para guardarlo
+con un clic. El buscador encuentra también por el proyecto. Al lado, la
+persona que elijas: «Escribir correo» abre el correo con su dirección ya
+puesta, y «Editar» cambia sus datos o la borra, con dos clics.
+
+«Ver ficha completa» junta lo suyo de toda LIV: sus proyectos (y los de su
+empresa), sus últimos correos, sus citas, las reuniones en que estuvo, lo
+que el acta dice que quedó en hacer, y tus notas sobre ella. Una cita o una
+reunión sale si dice su nombre completo: con solo «Luis» podría ser otro.
+Los correos son los de la última vez que se miró tu bandeja. En el
 panel del correo, un correo abierto trae «Guardar contacto» si quien lo
 escribe no está, y «Ver su ficha» si está. Nada de eso pasa por Claude ni
 gasta créditos.
@@ -961,15 +970,27 @@ Qué es de un proyecto:
   han tocado en ella y un clic los abre. No copia ni mueve nada.
 - LA BITÁCORA es suya: notas con su fecha, lo último arriba.
 
-Se ven en la pestaña «Proyectos». La lista trae arriba lo que más urge, con
-un aro de aviso en los que tienen algo vencido o la entrega encima; los
-cerrados se guardan aparte («Ver los cerrados»). La ficha enseña lo
-pendiente (se marca hecho con su casilla y se añade escribiendo arriba) y
-la bitácora (se apunta igual; una nota se quita con dos clics). Al lado
-van las próximas citas, la gente y la carpeta. Con «Nuevo» y «Editar» se
-apunta o se cambia sin hablar, y «Elegir carpeta» te deja andar por las
-tuyas hasta dar con la suya. Nada de eso pasa por Claude ni gasta
-créditos; «Que me lo cuente LIV» sí.
+Se ven en la pestaña «Proyectos», en tres listas: en desarrollo, congelados
+y terminados. Salen juntos los de este PC y los de tu Monday; el que está en
+los dos sitios (con el mismo código o el mismo nombre) sale una vez. De cada
+uno: su fase, su avance y su entrega, y lo pendiente o vencido. Un clic lo
+enseña al lado; «Ver proyecto», o un segundo clic, abre su ficha:
+- Resumen: el avance, las etapas de su tablero de Monday (las hechas, la de
+  ahora y lo que falta), la entrega, lo pendiente y su gente.
+- Tareas: las de este PC, con su casilla, y las de su tablero de Monday; un
+  clic en una de estas la abre allí.
+- Archivos: su carpeta y lo último tocado en ella. «Elegir carpeta» te deja
+  andar por las tuyas hasta dar con la suya.
+- Reuniones: las próximas citas que lo nombran y las que has grabado.
+- Finanzas: sus renglones en tus tableros de Finanzas de Monday, tal como
+  están: LIV no suma ni calcula. Se miran al abrir esta hoja. Qué tableros
+  son de Finanzas lo dice tu guía («Área: Finanzas»).
+- Actividad: la bitácora. Una nota se quita con dos clics.
+Uno que solo está en Monday se ve igual; «Traerlo a LIV» lo apunta también
+en este PC, para ponerle tareas, notas, gente y carpeta. En Monday no cambia
+nada. El avance es el de su columna de avance; si no la tiene, las tareas
+terminadas de su tablero; y si no se sabe, no se pone. Nada de eso pasa por
+Claude ni gasta créditos; «Que me lo cuente LIV» sí.
 
 Lo que conviene saber:
 - La carpeta tiene que estar dentro de tu carpeta de usuario (Documentos,
@@ -981,8 +1002,8 @@ Lo que conviene saber:
   citas, sus contactos y sus archivos no se tocan. Si LIV lo borra, antes
   pide tu permiso en la pantalla; en el panel, «Editar» y luego «Borrar»,
   con dos clics. Si solo ha terminado, mejor ciérralo: se guarda entero.
-- No lee los proyectos de otros programas ni dibuja diagramas de plazos:
-  lleva lo que tú le apuntas.
+- No dibuja diagramas de plazos. Los de Monday son los del tablero que los
+  junta: se elige en «Cuaderno» y se ponen al día solos.
 - Un encargo aparte o una rutina no pueden mirar ni tocar los proyectos.
 
 EL CUADERNO

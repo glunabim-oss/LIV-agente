@@ -26,7 +26,9 @@ TELEFONO = 40
 NOTA = 200                    # quien es, en una linea
 LISTA = 40                    # lineas que se le dan a Claude de una vez
 SUGERIDOS = 6
-SUYOS = 3                 # los correos de cada contacto que ensena su ficha                 # personas del correo que la ventana propone guardar
+SUYOS = 6                     # los correos de cada contacto que ensena su ficha
+APUNTES = 100                 # notas de cada uno
+APUNTE = 600                  # y sus letras
 # Lo que romperia un nombre puesto delante de una direccion («Nombre <dir>») o partiria una lista de destinatarios.
 _NO_NOMBRE = re.compile(r'[,;<>"\\()\[\]:]')
 _ENTRE_PICOS = re.compile(r".*<\s*([^<>\s]+)\s*>\s*")
@@ -64,6 +66,15 @@ def _telefono(dicho) -> str:
     return texto
 
 
+def _apuntes(dichos) -> list[dict]:
+    salen = []
+    for a in dichos if isinstance(dichos, list) else []:
+        if (isinstance(a, dict) and isinstance(a.get("id"), int) and isinstance(a.get("cuando"), (int, float)) and not isinstance(a["cuando"], bool)
+                and (texto := " ".join(str(a.get("texto") or "").split())[:APUNTE])):
+            salen.append({"id": a["id"], "cuando": float(a["cuando"]), "texto": texto})
+    return salen[-APUNTES:]
+
+
 def _sana(c) -> dict | None:
     if not isinstance(c, dict):
         return None
@@ -78,7 +89,7 @@ def _sana(c) -> dict | None:
     creado = c.get("creado")
     return {"id": numero, "nombre": nombre, "correo": direccion if correo.DIRECCION.fullmatch(direccion) else "",
             "empresa": agenda._texto(c.get("empresa"), EMPRESA), "telefono": agenda._texto(c.get("telefono"), TELEFONO),
-            "nota": agenda._texto(c.get("nota"), NOTA),
+            "nota": agenda._texto(c.get("nota"), NOTA), "favorito": c.get("favorito") is True, "apuntes": _apuntes(c.get("apuntes")),
             "creado": float(creado) if isinstance(creado, (int, float)) and not isinstance(creado, bool) else 0.0}
 
 
@@ -236,6 +247,36 @@ def cambia(numero=None, busca=None, nombre=None, correo=None, empresa=None, tele
         _guarda(todo)
     _apunta_ultimo(c["id"])
     return "Cambiado, " + describe(c) + "."
+
+
+def favorito(numero, si: bool) -> None:
+    """Solo desde la ventana: los favoritos van arriba."""
+    with CERROJO:
+        todo = _todo()
+        _halla(todo, numero)["favorito"] = si
+        _guarda(todo)
+
+
+def anota(numero, texto) -> None:
+    """Una nota sobre la persona, con la fecha de ahora. Solo desde la ventana."""
+    dicho = " ".join(str(texto or "").split())
+    if not dicho:
+        raise Fallo("La nota está vacía.", "CONTACTO_NOTA", 400)
+    if len(dicho) > APUNTE:
+        raise Fallo(f"La nota es muy larga: {APUNTE} letras como mucho.", "CONTACTO_NOTA", 422)
+    with CERROJO:
+        todo = _todo()
+        apuntes = _halla(todo, numero)["apuntes"]
+        apuntes.append({"id": max((a["id"] for a in apuntes), default=0) + 1, "cuando": time.time(), "texto": dicho})
+        _guarda(todo)
+
+
+def quita_nota(numero, nota) -> None:
+    with CERROJO:
+        todo = _todo()
+        c = _halla(todo, numero)
+        c["apuntes"] = [a for a in c["apuntes"] if str(a["id"]) != str(nota)]
+        _guarda(todo)
 
 
 def quita(numero=None, busca=None) -> str:
@@ -429,6 +470,12 @@ def desde_ventana(dato: dict) -> dict:
             pon(*(dato["pon"].get(k) for k in _CAMPOS))
         elif dato.get("quita"):
             quita(dato.get("n"))
+        elif isinstance(dato.get("favorito"), bool):
+            favorito(dato.get("n"), dato["favorito"])
+        elif dato.get("anota") is not None:
+            anota(dato.get("n"), dato["anota"])
+        elif dato.get("nota_quita") is not None:
+            quita_nota(dato.get("n"), dato["nota_quita"])
         elif isinstance(dato.get("cambia"), dict):
             cambia(dato.get("n"), None, *(None if dato["cambia"].get(k) is None else str(dato["cambia"][k]) for k in _CAMPOS))
         else:

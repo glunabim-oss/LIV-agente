@@ -205,8 +205,10 @@ class Api:
         if t not in self.enteros:
             return {"boards": []}
         b = self.enteros[t]
-        busca = ((v.get("q") or {}).get("rules") or [{"compare_value": [""]}])[0]["compare_value"][0].lower()
-        hay, n = [x for x in b["items"] if busca in x["name"].lower()], min(v["n"], self.de_una)
+        q = v.get("q") or {}
+        buscas = [r["compare_value"][0].lower() for r in q.get("rules") or [{"compare_value": [""]}]]
+        encaja = any if q.get("operator") == "or" else all
+        hay, n = [x for x in b["items"] if encaja(d in x["name"].lower() for d in buscas)], min(v["n"], self.de_una)
         return {"boards": [{"id": t, "name": b["name"], "columns": b["columns"], "groups": b["groups"],
                             "items_page": {"cursor": f"{t}|{n}" if len(hay) > n else None, "items": [self._item(t, x) for x in hay[:n]]}}]}
 

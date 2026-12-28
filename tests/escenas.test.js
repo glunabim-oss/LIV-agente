@@ -51,6 +51,10 @@ function abre(contesta=()=>null,guarda=()=>null,piezas={}){
   const ids=Object.fromEntries([...html.matchAll(/\bid="([^"]+)"/g)].map(([,id])=>[id,new El()]));
   for(const [,id] of html.matchAll(/<[^>]*\bid="([^"]+)"[^>]*\bhidden\b[^>]*>/g))ids[id].hidden=true;
   for(const [,sitio] of html.matchAll(/data-sitio="([^"]+)"/g)){const b=new El('button');b.dataset.sitio=sitio;ids.correoSitios.append(b)}
+  for(const x of ['desarrollo','congelado','terminado']){const b=new El('button');b.dataset.donde=x;b.append(new El('i'));ids.caDonde.append(b)}
+  for(const x of ['resumen','tareas','archivos','reuniones','finanzas','actividad']){const b=new El('button');b.dataset.hoja=x;ids.caHojas.append(b)}
+  for(const x of ['personas','empresas','sugeridos']){const b=new El('button');b.dataset.ver=x;ids.geVer.append(b)}
+  for(const x of ['resumen','proyectos','correos','reuniones','notas']){const b=new El('button');b.dataset.hoja=x;ids.geHojas.append(b)}
   for(const x of ['semana','mes']){const b=new El('button');b.dataset.vista=x;ids.agendaVistas.append(b)}
   // Los botones que la página trae escritos: los que cambian de escena y las frases a un clic.
   const temas=html.slice(html.indexOf('id="temas"')), enTemas=[], deEscena=[], deFrase=[];
@@ -93,7 +97,7 @@ function abre(contesta=()=>null,guarda=()=>null,piezas={}){
     setTimeout:(fn,ms)=>relojes.push({fn,ms}),clearTimeout:n=>{if(relojes[n-1])relojes[n-1].fn=null},
   };
   vm.createContext(caja);
-  vm.runInContext(ui('reuniones.js')+'\n'+ui('cuaderno.js')+'\n'+ui('conexiones.js')+'\n'+ui('tablon.js')+'\n'+ui('sistema.js')+'\n'+ui('monday.js')+'\n'+ui('carta.js')+'\n'+ui('semana.js')+'\n'+ui('marco.js')+'\n'+ui('escenas.js')+'\nthis.E=LivEscenas;this.R=LivReuniones;',caja);
+  vm.runInContext(ui('cartera.js')+'\n'+ui('gente.js')+'\n'+ui('reuniones.js')+'\n'+ui('cuaderno.js')+'\n'+ui('conexiones.js')+'\n'+ui('tablon.js')+'\n'+ui('sistema.js')+'\n'+ui('monday.js')+'\n'+ui('carta.js')+'\n'+ui('semana.js')+'\n'+ui('marco.js')+'\n'+ui('escenas.js')+'\nthis.E=LivEscenas;this.R=LivReuniones;',caja);
   const E=caja.E;
   E.arranca(manos);
   const espera=()=>new Promise(r=>setImmediate(r));
@@ -886,13 +890,55 @@ test('Los botones de la ficha dicen la frase o la dejan empezada, con el nombre 
   const v=abre(()=>GENTE());
   v.E.pon('contactos');await v.espera();
   v.ids.gente.children[2].onclick();
-  v.ids.personaEscribe.onclick();
-  assert.deepEqual(v.hecho.at(-1),['escribe','Escribe un correo a Luis Ortega diciendo que ']);
   v.ids.personaCorreos.onclick();
   assert.deepEqual(v.hecho.at(-1),['di','Enséñame los últimos correos de Luis Ortega']);
   v.ids.personaCita.onclick();
   assert.deepEqual(v.hecho.at(-1),['escribe','Apunta una reunión con Luis Ortega el ']);
   assert.ok(v.hecho.every(([,frase])=>!frase.includes('@')),'la dirección no hace falta decirla: la pone LIV en este PC');
+  // Escribirle abre la hoja del correo con su dirección puesta: no pasa por Claude.
+  v.ids.personaEscribe.onclick();
+  assert.deepEqual([v.E.cual(),v.ids.rPara.value,v.hecho.length],['correo','luis@hidrotec.test',2]);
+});
+
+const LLENO=(p,mas={})=>({...p,favorito:false,proyectos:[],citas:[],reuniones:[],quedo:[],apuntes:[],correos:[],...mas});
+test('La ficha entera de una persona junta lo suyo por hojas; el segundo clic la abre, y «Contactos» vuelve a la lista',async()=>{
+  const luis=LLENO(LUIS,{proyectos:[{n:4,nombre:'Nave <b>Hidrotec</b>',codigo:'P-1',estado:'en marcha',suyo:true},{n:5,nombre:'Torre',codigo:'',estado:'cerrado',suyo:false}],
+    citas:[{n:9,titulo:'Llamada',cuando:'mañana',hora:'10:00'}],reuniones:[{id:3,titulo:'Obra',cuando:'20 dic',proyecto:'',dicho:'con acta',momento:50}],
+    quedo:[{que:'Mandar las fichas',plazo:'mar 30',en:'Obra',reunion:3}],apuntes:[{k:2,texto:'Llamarle por la tarde',cuando:'hoy 09:00',momento:90}]});
+  const v=abre(()=>GENTE([LLENO(ANA),luis])), hoja=x=>v.ids.geHojas.children.find(b=>b.dataset.hoja===x).onclick();
+  v.E.pon('contactos');await v.espera();
+  v.ids.gente.children[1].onclick();
+  assert.deepEqual([v.ids.persona.hidden,v.ids.personaVista.hidden,v.ids.geHojas.hidden,v.ids.directorio.dataset.entera],[true,false,true,undefined]);
+  assert.match(v.ids.geCorto.textContent,/luis@hidrotec\.test.*600 111 222.*Nave <b>Hidrotec<\/b>.*es de su empresa.*Llamada/);
+  assert.ok(!v.ids.geCorto.etiquetas.includes('script'));
+  v.ids.gente.children[1].onclick();
+  assert.deepEqual([v.ids.directorio.dataset.entera,v.ids.geHojas.hidden,v.ids.geResumen.hidden,v.ids.geNotasHoja.hidden],['si',false,false,true]);
+  assert.deepEqual(v.ids.geActividad.children.map(li=>li.textContent),['Llamarle por la tardeNota tuya · hoy 09:00','ObraReunión · 20 dic'],'lo más nuevo arriba');
+  assert.match(v.ids.geDatos.textContent,/Próximo compromisoLlamadamañana · 10:00Mandar las fichaspara el mar 30 · lo dice el acta de «Obra»/);
+  hoja('notas');
+  assert.deepEqual([v.ids.geResumen.hidden,v.ids.geNotasHoja.hidden],[true,false]);
+  assert.equal(v.pedido.length,1,'nada de esto pide nada');
+  v.ids.personaVuelve.onclick();
+  assert.equal(v.ids.directorio.dataset.entera,undefined);
+  v.ids.geObras.children[0].children[0].onclick();await v.espera();
+  assert.deepEqual([v.E.cual(),plano(v.pedido.at(-1))],['proyectos',{cual:'proyectos',n:4}]);
+});
+
+test('Favoritos arriba, una nota que falla no se pierde, y las empresas llevan a su gente',async()=>{
+  let responde=GENTE([LLENO(ANA),LLENO(ANGEL),LLENO(LUIS,{favorito:true})]);
+  const mandado=[],v=abre(()=>GENTE([LLENO(ANA),LLENO(ANGEL),LLENO(LUIS)]),c=>{mandado.push(plano(c));return responde});
+  const nombres=()=>v.ids.gente.children.map(li=>li.children[1].children[0].textContent);
+  v.E.pon('contactos');await v.espera();
+  v.ids.gente.children[2].onclick();v.ids.geEstrella.onclick();await v.espera();
+  assert.deepEqual([mandado,nombres()],[[{n:2,favorito:true}],['Luis Ortega','Ana Ruiz','Ángel Díaz']]);
+  responde=new Error('La nota es muy larga. [CONTACTO_NOTA]');
+  v.ids.geNotaTexto.value=' Algo ';
+  await v.ids.geNotaNueva.onsubmit(sinMas);
+  assert.deepEqual([mandado.at(-1),v.ids.geNotaTexto.value,v.ids.geDice.textContent],[{n:2,anota:'Algo'},' Algo ','La nota es muy larga.']);
+  v.ids.geVer.children[1].onclick();
+  assert.deepEqual([v.ids.gente.hidden,v.ids.empresas.children.map(li=>li.children[1].textContent)],[true,['Estudio Díaz1 persona','Hidrotec1 persona']]);
+  v.ids.empresas.children[1].onclick();
+  assert.deepEqual([v.ids.gente.hidden,v.ids.genteBusca.value,nombres()],[false,'Hidrotec',['Luis Ortega']]);
 });
 
 test('La ficha enseña lo último que te ha escrito esa persona, y un clic lo abre en el panel del correo',async()=>{
@@ -1025,11 +1071,11 @@ test('Una lista de contactos pedida antes de guardar no pisa lo guardado, llegue
 // Claude, que lo escrito no se pise ni se pierda, que borrar pida dos clics, que lo que escribió
 // otro (una nota, el nombre de una carpeta) entre como texto, y que la ventana enseñe el que LIV toca.
 const FILA=(n,nombre,mas={})=>({n,nombre,codigo:'',cliente:'',nota:'',estado:'activo',estado_dice:'en marcha',entrega:'',dias:null,plazo:'',
-                                pendientes:0,vencidas:0,atencion:false,...mas});
+                                pendientes:0,vencidas:0,atencion:false,donde:'desarrollo',fase:'',avance:null,ciudad:'',responsable:'',...mas});
 const HOSPITAL=FILA(1,'Hospital de Talca',{codigo:'P-2026-014',cliente:'Constructora Andes',nota:'Climatización de quirófanos',
                                            entrega:'2027-03-15',dias:81,plazo:'15 mar 2027',pendientes:2,vencidas:1,atencion:true});
 const NAVE=FILA(2,'Nave Hidrotec',{cliente:'Hidrotec',entrega:'2026-12-29',dias:5,plazo:'mar 29',atencion:true});
-const VIEJO=FILA(3,'Clínica Sur',{estado:'cerrado',estado_dice:'cerrado',entrega:'2026-06-01',dias:-206,plazo:'1 jun'});
+const VIEJO=FILA(3,'Clínica Sur',{estado:'cerrado',estado_dice:'cerrado',donde:'terminado',entrega:'2026-06-01',dias:-206,plazo:'1 jun'});
 const TORRE=FILA(4,'Torre Norte');
 const FICHA=(fila,mas={})=>({...fila,entrega_larga:fila.entrega?'lunes 15 de marzo de 2027':'',tareas:[],hechas:[],citas:[],gente:[],bitacora:[],notas:0,
                              carpeta:'',carpeta_vale:false,carpeta_dice:'',archivos:[],archivos_todos:true,...mas});
@@ -1042,9 +1088,9 @@ const forma=v=>Object.fromEntries(['oNombre','oCliente','oCodigo','oEntrega','oE
 const guardar=v=>v.ids.obraForma.onsubmit({preventDefault(){}});
 const sinMas={preventDefault(){},stopPropagation(){}};
 const filas=lista=>lista.children.map(li=>li.children.map(k=>k.textContent));
-// De cada proyecto de la lista: sus siglas, [el nombre, para cuándo es] y los renglones de debajo.
-const listaObras=v=>v.ids.obras.children.map(li=>[li.children[0].textContent,li.children[1].children[0].children.map(k=>k.textContent),
-                                                  ...li.children[1].children.slice(1).map(k=>k.textContent)]);
+// De cada proyecto de la lista: [su nombre y los renglones de debajo], la fase, el avance y para cuándo es.
+const listaObras=v=>v.ids.obras.children.map(li=>[li.children[0].children.map(k=>k.textContent),...li.children.slice(1).map(k=>k.textContent)]);
+const hojas=v=>Object.fromEntries(['caResumen','caTareas','caArchivos','caReuniones','caFinanzas','caActividad'].map(id=>[id,!v.ids[id].hidden]));
 
 test('El panel de proyectos pide la lista al abrirse y la pinta con lo que le falta a cada uno y la ficha del elegido',async()=>{
   const ficha=FICHA(HOSPITAL,{
@@ -1060,15 +1106,16 @@ test('El panel de proyectos pide la lista al abrirse y la pinta con lo que le fa
   assert.deepEqual(v.pedido,[{cual:'proyectos'}]);
   assert.deepEqual(v.hecho,[],'no hace falta nada más: ni el tablero ni Claude');
   // La lista: el que pide atención lleva su marca; el elegido es el de la ficha que llegó.
-  assert.equal(v.ids.obrasCuenta.textContent,'2');
-  assert.deepEqual(v.ids.obras.children.map(li=>li.className),['carta urge','carta elegida urge']);
-  assert.deepEqual(listaObras(v),[['NH',['Nave Hidrotec','mar 29'],'Hidrotec'],
-                                  ['HT',['Hospital de Talca','15 mar 2027'],'Constructora Andes','2 pendientes · 1 vencida']]);
-  // Lo vencido va marcado dentro de su renglón; el nombre, entero, para que quepa en dos renglones.
-  const pende=v.ids.obras.children[1].children[1].children[2];
-  assert.deepEqual([pende.className,pende.children.map(k=>[k.tag,k.textContent])],['que obra-pende',[['#text',' · '],['i','1 vencida']]]);
-  assert.deepEqual(v.ids.obras.children.map(li=>li.children.length),[2,2],'las siglas y sus datos: el plazo va junto al nombre');
-  assert.equal(v.ids.obrasCerradas.hidden,true);
+  assert.deepEqual(v.ids.caDonde.children.map(b=>[b.textContent,b.attrs['aria-pressed']]),[['2','true'],['','false'],['','false']]);
+  assert.deepEqual(v.ids.obras.children.map(li=>li.className),['ca-fila urge','ca-fila elegida urge']);
+  assert.deepEqual(listaObras(v),[[['Nave Hidrotec','Hidrotec'],'','','mar 29'],
+                                  [['Hospital de Talca','P-2026-014 · Constructora Andes','2 pendientes · 1 vencida'],'','','15 mar 2027']]);
+  // Al lado, el elegido en corto; su ficha entera se abre aparte.
+  assert.deepEqual([v.ids.cartera.hidden,v.ids.obraEntera.hidden,v.ids.caPrevia.hidden],[false,true,false]);
+  assert.match(v.ids.caPrevia.textContent,/Hospital de Talca.*lunes 15 de marzo de 2027 · en 81 días.*Pendiente · 2.*Pedir presupuesto/s);
+  v.ids.obras.children[1].onclick();
+  assert.deepEqual([v.ids.cartera.hidden,v.ids.obraEntera.hidden,v.pedido.length],[true,false,1],'el segundo clic abre su ficha, sin pedir nada');
+  assert.deepEqual(Object.entries(hojas(v)).filter(x=>x[1]).map(x=>x[0]),['caResumen']);
   // La ficha, a la vista; el formulario, guardado.
   assert.deepEqual([v.ids.obraVista.hidden,v.ids.obraForma.hidden],[false,true]);
   assert.deepEqual([v.ids.obraNombre.textContent,v.ids.obraDe.textContent,v.ids.obraQue.textContent,v.ids.obraQue.hidden],
@@ -1099,7 +1146,7 @@ test('Sin ningún proyecto el panel lo dice, y la ficha es el formulario en blan
   const v=abre(()=>OBRAS([],null));
   v.E.pon('proyectos');await v.espera();
   assert.match(v.ids.obras.textContent,/Aún no hay ninguno/);
-  assert.equal(v.ids.obrasCuenta.textContent,'');
+  assert.equal(v.ids.obraEntera.hidden,false);
   assert.deepEqual([v.ids.obraVista.hidden,v.ids.obraForma.hidden],[true,false]);
   assert.deepEqual([v.ids.obraFormaTitulo.textContent,v.ids.obraGuarda.textContent],['Proyecto nuevo','Apuntar']);
   assert.deepEqual([v.ids.obraCancela.hidden,v.ids.obraBorra.hidden,v.ids.oEstadoFila.hidden],[true,true,true],'no hay a dónde volver ni qué borrar');
@@ -1141,8 +1188,8 @@ test('«Nuevo» deja el formulario en blanco; al apuntarlo queda elegido, y lo q
   assert.deepEqual(v.hecho.slice(1),[['proyecto',{pon:{nombre:'Torre Norte',cliente:'Inmobiliaria Sur',codigo:'',entrega:'2027-02-01',nota:''}}],['refresca']]);
   assert.deepEqual([v.ids.obraVista.hidden,v.ids.obraForma.hidden,v.ids.obraNombre.textContent,v.ids.obraDe.textContent],
                    [false,true,'Torre Norte','Inmobiliaria Sur']);
-  assert.equal(v.ids.obras.children[2].className,'carta elegida');
-  assert.deepEqual(listaObras(v)[2],['TN',['Torre Norte'],'sin nada pendiente']);
+  assert.equal(v.ids.obras.children[2].className,'ca-fila elegida');
+  assert.deepEqual(listaObras(v)[2],[['Torre Norte'],'','','']);
   // «Cancelar» vuelve a la ficha sin pedir nada.
   v.ids.obraNueva.onclick();v.ids.oNombre.value='A medias';
   v.ids.obraCancela.onclick();
@@ -1274,7 +1321,7 @@ test('Elegir otro proyecto pide su ficha; y el que LIV toca se enseña aunque hu
                  :OBRAS([NAVE,HOSPITAL],FICHA(d.n===2?NAVE:HOSPITAL)));
   v.E.pon('proyectos');await v.espera();
   v.ids.obras.children[0].onclick();
-  assert.deepEqual(v.ids.obras.children.map(li=>li.className),['carta elegida urge','carta urge'],'se marca ya, antes de que llegue su ficha');
+  assert.deepEqual(v.ids.obras.children.map(li=>li.className),['ca-fila elegida urge','ca-fila urge'],'se marca ya, antes de que llegue su ficha');
   await v.espera();
   assert.deepEqual(v.pedido.at(-1),{cual:'proyectos',n:2,visto:0});
   assert.deepEqual([v.ids.obraNombre.textContent,v.ids.obraDe.textContent],['Nave Hidrotec','Hidrotec']);
@@ -1287,7 +1334,8 @@ test('Elegir otro proyecto pide su ficha; y el que LIV toca se enseña aunque hu
   assert.equal(v.E.cual(),'proyectos');
   assert.deepEqual(v.pedido.at(-1),{cual:'proyectos',n:2,visto:0},'la ventana dice hasta dónde sabía');
   assert.equal(v.ids.obraNombre.textContent,'Hospital de Talca');
-  assert.equal(v.ids.obras.children[1].className,'carta elegida urge');
+  assert.equal(v.ids.obras.children[1].className,'ca-fila elegida urge');
+  assert.equal(v.ids.obraEntera.hidden,false,'el que LIV toca se enseña entero');
   // Y a partir de ahí, lo que pide ya cuenta con ello.
   v.E.paso({tema:'proyectos'});await v.espera();
   assert.deepEqual(v.pedido.at(-1),{cual:'proyectos',n:1,visto:5});
@@ -1462,44 +1510,87 @@ test('Al elegir carpeta, lo que no se deja mirar se dice; «cancelar» cierra si
   v.ids.obraEligeCierra.onclick();
   assert.deepEqual([v.ids.obraElige.hidden,v.ids.obraArchivos.hidden,v.ids.obraCarpetaDice.hidden],[true,false,true]);
   assert.equal(v.hecho.length,3,'cancelar no guarda nada');
-  // Elegir otro proyecto también cierra lo que se estaba eligiendo.
+  // Volver a la lista también cierra lo que se estaba eligiendo.
   v.ids.obraCarpetaElige.onclick();await v.espera();await v.espera();
-  v.ids.obras.children[0].onclick();
+  v.ids.obraVuelve.onclick();
   assert.equal(v.ids.obraElige.hidden,true);
 });
 
-test('Los cerrados se guardan aparte, y buscar filtra lo que ya está en la ventana sin pedir nada',async()=>{
-  const v=abre(()=>OBRAS([NAVE,HOSPITAL,VIEJO]));
+test('Cada lista enseña los suyos; buscar mira en las tres sin pedir nada, y el cliente elegido vale siempre',async()=>{
+  const PARADO=FILA(5,'Oficinas Sur',{donde:'congelado',cliente:'Hidrotec',estado:'pausa'});
+  const v=abre(()=>OBRAS([NAVE,HOSPITAL,PARADO,VIEJO])), nombres=()=>listaObras(v).map(f=>f[0][0]), [marcha,parados,terminados]=v.ids.caDonde.children;
   v.E.pon('proyectos');await v.espera();
-  assert.deepEqual([v.ids.obras.children.length,v.ids.obrasCuenta.textContent],[2,'2']);
-  assert.deepEqual([v.ids.obrasCerradas.hidden,v.ids.obrasCerradas.textContent],[false,'Ver el cerrado']);
-  v.ids.obrasCerradas.onclick();
-  assert.deepEqual(listaObras(v)[2],['CS',['Clínica Sur'],'cerrado'],'un cerrado no enseña su plazo');
-  assert.deepEqual([v.ids.obras.children[2].className,v.ids.obrasCerradas.textContent],['carta quieta','Ocultar los cerrados']);
-  v.ids.obrasCerradas.onclick();
-  assert.equal(v.ids.obras.children.length,2);
-  // Buscar mira en todos, cerrados incluidos: por nombre, cliente o código, sin tildes.
-  v.ids.obrasBusca.value='  CLINICA ';v.ids.obrasBusca.oninput();
-  assert.deepEqual([filas(v.ids.obras).map(f=>f[1]),v.ids.obrasCuenta.textContent,v.ids.obrasCerradas.hidden],[['Clínica Surcerrado'],'1 de 3',true]);
-  v.ids.obrasBusca.value='andes';v.ids.obrasBusca.oninput();
-  assert.deepEqual(filas(v.ids.obras).map(f=>f[0]),['HT']);
+  assert.deepEqual([nombres(),v.ids.caDonde.children.map(b=>b.textContent)],[['Nave Hidrotec','Hospital de Talca'],['2','1','1']]);
+  parados.onclick();assert.deepEqual(nombres(),['Oficinas Sur']);
+  terminados.onclick();assert.deepEqual(nombres(),['Clínica Sur']);
+  // Por nombre, cliente, código, ciudad o quien lo lleva; sin tildes.
+  v.ids.obrasBusca.value='  TALCA ';v.ids.obrasBusca.oninput();
+  assert.deepEqual([nombres(),v.ids.caDonde.children.map(b=>b.attrs['aria-pressed'])],[['Hospital de Talca'],['false','false','false']]);
   v.ids.obrasBusca.value='p-2026';v.ids.obrasBusca.oninput();
-  assert.equal(v.ids.obras.children.length,1);
+  assert.equal(nombres().length,1);
   v.ids.obrasBusca.value='aeropuerto';v.ids.obrasBusca.oninput();
-  assert.equal(v.ids.obras.textContent,'Ninguno encaja con «aeropuerto».');
-  assert.equal(v.pedido.length,1,'buscar no pide nada');
-  assert.deepEqual(v.hecho,[]);
+  assert.deepEqual([v.ids.obras.textContent,v.ids.caTitulos.hidden],['Ninguno encaja con «aeropuerto».',true]);
+  marcha.onclick();
+  assert.deepEqual([v.ids.obrasBusca.value,nombres().length],['',2],'elegir una lista deja de buscar');
+  assert.deepEqual(v.ids.caCliente.children.map(o=>o.textContent),['Todos los clientes','Constructora Andes','Hidrotec']);
+  v.ids.caCliente.value='Hidrotec';v.ids.caCliente.onchange();
+  assert.deepEqual(nombres(),['Nave Hidrotec']);
+  terminados.onclick();
+  assert.equal(v.ids.obras.textContent,'Ninguno de Hidrotec en esta lista.');
+  assert.deepEqual([v.pedido.length,v.hecho],[1,[]],'nada de esto pide nada');
 });
 
-test('Para dejar a la vista al proyecto elegido, la lista se mueve lo justo: nada si ya se ve',()=>{
-  const {hasta}=abre().E._;
-  // (dónde empieza la fila, dónde acaba, por dónde va la lista, lo que se ve de una vez)
-  assert.equal(hasta(60,120,0,190),0,'ya se ve entera: no se mueve');
-  assert.equal(hasta(150,230,0,190),40,'asoma por abajo: baja lo justo para que quepa');
-  assert.equal(hasta(300,380,0,190),190);
-  assert.equal(hasta(60,120,100,190),60,'quedó por arriba: sube hasta su borde');
-  assert.equal(hasta(100,290,100,190),100,'justo en el borde: no se mueve');
+// ───── Lo que viene de Monday ─────
+const ALLI={id:'1',tablero:'201',en:'Master Proyectos',estado:'En curso',grupo:'En desarrollo',datos:[['Fase','Cálculo']],suyo:'203',suyo_nombre:'Suyo',mide:true,total:9,hechas:5,actual:'Cálculo',
+  etapas:[{n:'Análisis',hechas:4,total:4},{n:'Cálculo',hechas:1,total:3},{n:'Entrega',hechas:0,total:2}],
+  tareas:[{id:'61',nombre:'<b>Cargas</b>',estado:'En curso',quien:'Ana Ruiz',dia:'2027-01-20',plazo:'20 ene 2027',tarde:false}]};
+const DE_MONDAY=FILA('m1','Torre Sur',{fase:'Cálculo',avance:{pct:56,de:'5 de 9 tareas terminadas'},ciudad:'Talca'});
+const FICHA_M=FICHA(DE_MONDAY,{alli:ALLI,solo_monday:true,entrega_alli:'',reuniones:[]});
+
+test('Uno que solo está en Monday se ve con su avance, sus etapas y sus tareas, y se trae con un clic',async()=>{
+  const v=abre(()=>OBRAS([DE_MONDAY],FICHA_M,{origen:'Master Proyectos'}),()=>null,{proyecto:()=>OBRAS([{...DE_MONDAY,n:7}],{...FICHA_M,n:7,solo_monday:false},{vez:1})});
+  v.E.pon('proyectos');await v.espera();
+  assert.deepEqual(listaObras(v),[[['Torre Sur','Talca'],'Cálculo','56 %','']]);
+  assert.equal(v.ids.caOrigen.textContent,'De este PC y de Monday · Master Proyectos');
+  assert.match(v.ids.caPrevia.textContent,/Pendiente · 4<b>Cargas<\/b>En curso · Ana Ruiz/);
+  assert.ok(!v.ids.caPrevia.etiquetas.includes('script'));
+  v.ids.obras.children[0].onclick();
+  const etapas=v.ids.caAvance.children.find(k=>k.className==='ca-etapas');
+  assert.deepEqual(etapas.children.map(li=>[li.className,li.textContent]),[['ca-hecha','Análisis4 tareas'],['ca-esta','Cálculo1 de 3'],['','Entrega0 de 2']]);
+  // Aquí no está apuntado: no se le ponen tareas, notas ni carpeta hasta traerlo.
+  for(const id of ['obraTareaNueva','obraNotaNueva','obraEdita','obraGenteMas','obraCarpetaHacer'])assert.equal(v.ids[id].hidden,true,id);
+  assert.equal(v.ids.caTrae.hidden,false);
+  assert.match(v.ids.caAlli.textContent,/Cargas.*y 3 más en su tablero/);
+  await v.ids.caTraelo.onclick();await v.espera();
+  assert.deepEqual(plano(v.hecho)[0],['proyecto',{trae:'m1'}]);
+  assert.deepEqual([v.ids.caTrae.hidden,v.ids.obraTareaNueva.hidden,v.ids.obraEdita.hidden],[true,false,false]);
 });
+
+test('Las finanzas se piden al abrir su hoja y no antes, se dicen tal como vienen, y no se quedan las de otro',async()=>{
+  const F={falta:'',sin_nada:[],mal:['Caja'],buscado:['P-1'],tableros:[{id:'9',n:'Pagos',filas:[{id:'71',nombre:'Anticipo',estados:[{n:'Estado',t:'Pagado',color:'#00c875'}],cifras:[['Monto Bruto','5355000'],['Nota','12,5 %']]}]}]};
+  let mal=null;
+  const v=abre(d=>d.finanzas?mal||F:OBRAS([DE_MONDAY,NAVE],d.n===2?FICHA(NAVE):FICHA_M)), abreHoja=x=>v.ids.caHojas.children.find(b=>b.dataset.hoja===x).onclick();
+  v.E.pon('proyectos');await v.espera();
+  v.ids.obras.children[0].onclick();
+  assert.equal(v.pedido.length,1);
+  abreHoja('finanzas');
+  assert.match(v.ids.caDinero.textContent,/Mirando sus renglones/);
+  await v.espera();
+  assert.deepEqual(v.pedido.at(-1),{cual:'proyectos',finanzas:'m1'});
+  assert.match(v.ids.caDinero.textContent,/PagosAnticipoPagadoMonto Bruto5\.355\.000Nota12,5 %No he podido mirar: Caja\./);
+  abreHoja('resumen');abreHoja('finanzas');
+  assert.equal(v.pedido.length,2,'ya mirado, no se vuelve a pedir');
+  v.ids.obraVuelve.onclick();
+  v.ids.obras.children[1].onclick();await v.espera();
+  assert.deepEqual([v.ids.caDinero.children.length,hojas(v).caResumen,v.ids.caHojas.children.find(b=>b.dataset.hoja==='finanzas').hidden],[0,true,true],'uno que no está en Monday no tiene esa hoja');
+  mal=new Error('Monday no contesta. [MONDAY_RED]');
+  v.ids.obras.children[0].onclick();await v.espera();
+  v.ids.obras.children[0].onclick();abreHoja('finanzas');await v.espera();
+  assert.equal(v.ids.caDinero.textContent,'PagosAnticipoPagadoMonto Bruto5.355.000Nota12,5 %No he podido mirar: Caja.Tal como está en Monday ahora. Yo no sumo ni calculo nada aquí.Volver a mirar');
+  v.ids.caDinero.children.at(-1).onclick();await v.espera();
+  assert.equal(v.ids.caDinero.textContent,'Monday no contesta.');
+});
+
 
 test('La entrega se dice entera: cuánto falta, si ya pasó, y sin alarma en lo que no está en marcha',async()=>{
   const casos=[
@@ -1521,12 +1612,11 @@ test('La entrega se dice entera: cuánto falta, si ya pasó, y sin alarma en lo 
   // En la lista, el plazo de uno en marcha que ya pasó va marcado.
   const v=abre(()=>OBRAS([{...NAVE,dias:-2,plazo:'hace 2 días'},{...HOSPITAL,dias:-2,estado:'pausa',estado_dice:'en pausa'}]));
   v.E.pon('proyectos');await v.espera();
-  assert.deepEqual(v.ids.obras.children.map(li=>li.children[1].children[0].children[1].className),['tarde','']);
-  assert.deepEqual(listaObras(v)[1],['HT',['Hospital de Talca','15 mar 2027'],'en pausa · Constructora Andes','2 pendientes · 1 vencida']);
-  // Con algo pendiente y sin cliente apuntado, no hace falta el renglón de en medio.
-  const w=abre(()=>OBRAS([{...HOSPITAL,cliente:'',vencidas:0}]));
+  assert.deepEqual(v.ids.obras.children.map(li=>li.children[3].className),['ca-entrega tarde','ca-entrega']);
+  // Sin código ni cliente apuntado, no hace falta el renglón de en medio.
+  const w=abre(()=>OBRAS([{...HOSPITAL,cliente:'',codigo:'',vencidas:0}]));
   w.E.pon('proyectos');await w.espera();
-  assert.deepEqual(listaObras(w),[['HT',['Hospital de Talca','15 mar 2027'],'2 pendientes']]);
+  assert.deepEqual(listaObras(w),[[['Hospital de Talca','2 pendientes'],'','','15 mar 2027']]);
 });
 
 test('Los botones de la ficha dicen la frase o la dejan empezada con el nombre del proyecto, y una cita se abre en tu calendario',async()=>{

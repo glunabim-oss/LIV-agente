@@ -20,7 +20,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import (VERSION, actualiza, agenda, avisos, conectores, contactos, copia, cobros, correo, cuaderno, diario, encargos, escenas, fluida, habilidades, iniciativa, instala, lugar, maquina, monday, monday_agentes, monday_guia, monday_proyectos, monday_tablero, nube, oye, pc, pedidos, programas, proyectos, registro, reuniones, rutinas, tareas,
+from . import (VERSION, actualiza, agenda, avisos, cartera, conectores, copia, cobros, correo, cuaderno, diario, encargos, escenas, fluida, gente, habilidades, iniciativa, instala, lugar, maquina, monday, monday_agentes, monday_guia, monday_proyectos, monday_tablero, nube, oye, pc, pedidos, programas, proyectos, registro, reuniones, rutinas, tareas,
                tablero, taller,
                tecla, tiempo, vozpro)
 from .agente import Agente
@@ -67,6 +67,8 @@ ARCHIVOS = {
     # LIV en video (ui/video.js): un clip por cada cosa que hace, sacados de su dibujo.
     "/video.js": ("video.js", "text/javascript"),
     "/marco.js": ("marco.js", "text/javascript"),          # el buscador, la frase de su columna y las pestanas
+    "/cartera.js": ("cartera.js", "text/javascript"),      # los proyectos, en lista y uno entero
+    "/gente.js": ("gente.js", "text/javascript"),          # los contactos, en lista y uno entero
     "/semana.js": ("semana.js", "text/javascript"),        # la agenda por horas
     "/modulos.css": ("modulos.css", "text/css; charset=utf-8"),
     "/tinta.js": ("tinta.js", "text/javascript"),          # y como tinta de luz, para quien no la quiere ver como persona
@@ -707,11 +709,11 @@ class Puerta(BaseHTTPRequestHandler):
             self._responde(_json(tablero.vivo(True)))
         elif ruta == "contacto":
             # Un clic en el panel de contactos: anadir a alguien, cambiar sus datos o borrarlo. No pasa por Claude.
-            self._responde(_json(contactos.desde_ventana(dato)))
+            self._responde(_json(gente.desde_ventana(dato)))
         elif ruta == "proyecto":
             # Un clic en el panel de proyectos: apuntar uno, cambiar sus datos, su gente o su carpeta, darle
             # una tarea o una nota, o borrarlo. No pasa por Claude.
-            self._responde(_json(proyectos.desde_ventana(dato)))
+            self._responde(_json(cartera.desde_ventana(dato)))
         elif ruta == "cuaderno":
             # Un clic en el cuaderno: apuntar, escribir en una nota, quitarla o abrirla en este PC. No pasa por Claude.
             self._responde(_json(cuaderno.desde_ventana(dato)))

@@ -21,6 +21,7 @@ PAGINA, PAGINAS = 200, 3         # filas del tablero que los junta
 CON_TAREAS = 30                  # proyectos en marcha de los que se mira su propio tablero
 DE_UNA = 5                       # tableros por consulta
 TAREAS = 40                      # tareas abiertas que se guardan de cada uno
+ETAPAS = 14                     # etapas (grupos de su tablero)
 DATOS = 14                       # y otras columnas que se apuntan
 VIEJO, VIEJO_GRATIS = 3600, 6 * 3600
 SOLO = 6 * 3600                  # con la ventana en otra cosa, cada cuanto se vuelve a mirar
@@ -168,12 +169,20 @@ def _propio(p: dict, tableros: list[tuple[dict, list[str]]]) -> dict | None:
     return None
 
 
-def _tareas(t: dict, filas: list[dict]) -> dict:
-    """Con las mismas cuentas que el panel de Monday."""
-    como_alli = [{"id": f["id"], "name": f["nombre"], "url": f["url"], "column_values": {k: c["t"] for k, c in f["celdas"].items()}} for f in filas]
-    parte = monday._cuenta(t, como_alli, dt.date.today(), time.time())
-    return {"total": parte["fila"]["total"], "hechas": parte["fila"]["hechas"], "mide": parte["fila"]["mide"],
-            "tareas": [{k: a[k] for k in ("nombre", "estado", "quien", "dia")} for a in parte["tareas"][:TAREAS]]}
+def _tareas(t: dict, filas: list[dict], grupos: dict) -> dict:
+    """Con las mismas cuentas que el panel de Monday. Las etapas son los grupos de su tablero, en su orden."""
+    def cuenta(suyas):
+        como_alli = [{"id": f["id"], "name": f["nombre"], "url": f["url"], "column_values": {k: c["t"] for k, c in f["celdas"].items()}} for f in suyas]
+        return monday._cuenta(t, como_alli, dt.date.today(), time.time())
+    parte, etapas = cuenta(filas), []
+    if parte["fila"]["mide"]:
+        for g, nombre in grupos.items():
+            suyas = [f for f in filas if f["grupo"] == g]
+            if suyas and nombre:
+                etapas.append({"n": nombre, "total": len(suyas), "hechas": cuenta(suyas)["fila"]["hechas"]})
+    return {"id": t["id"], "total": parte["fila"]["total"], "hechas": parte["fila"]["hechas"], "mide": parte["fila"]["mide"],
+            "etapas": etapas[:ETAPAS] if len(etapas) > 1 else [],
+            "tareas": [{k: a[k] for k in ("id", "nombre", "estado", "quien", "dia")} for a in parte["tareas"][:TAREAS]]}
 
 
 def trae() -> list[dict]:
@@ -211,7 +220,7 @@ def trae() -> list[dict]:
                 raise
             hay = {}
         for p, o in tanda:
-            p["suyo"] = {"nombre": o["nombre"], "url": o["url"], **_tareas(o, hay[o["id"]][0])} if o["id"] in hay else antes.get(p["id"])
+            p["suyo"] = {"nombre": o["nombre"], "url": o["url"], **_tareas(o, hay[o["id"]][0], hay[o["id"]][2])} if o["id"] in hay else antes.get(p["id"])
     if _tablero() and _tablero()["id"] == t["id"]:           # si mientras tanto ha elegido otro, esto ya no vale
         _guarda(proyectos=salen, visto=time.time(), de={"id": t["id"], "nombre": t["nombre"]}, mal="")
     return salen
