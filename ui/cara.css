@@ -629,8 +629,11 @@ body:has(#hablado .llave) .saldos{display:none}
 .temas button:hover{color:var(--texto);background:var(--hueco)}
 .temas button[aria-pressed="true"]{color:var(--enlace);font-weight:600;background:var(--alza)}
 .temas button[aria-pressed="true"] .dib{color:var(--enlace)}
-/* cuantas cosas hay en ese panel */
-.temas button b{min-width:18px;padding:0 5px;border-radius:999px;background:var(--acento);color:var(--sobre-acento);font-size:11px;font-weight:700;line-height:18px;text-align:center}
+/* cuantas cosas hay en ese panel, y cuantos chats trabajan ahora */
+.temas button[data-marcha]::after{content:attr(data-marcha);animation:late-marcha 1.8s ease-in-out infinite}
+@keyframes late-marcha{50%{opacity:.55}}
+@media (prefers-reduced-motion:reduce){.temas button[data-marcha]::after{animation:none}}
+.temas button b,.temas button[data-marcha]::after{min-width:18px;padding:0 5px;border-radius:999px;background:var(--acento);color:var(--sobre-acento);font-size:11px;font-weight:700;line-height:18px;text-align:center}
 
 /* ===== con un panel a la vista: ella en una hoja estrecha, a un lado, y el panel entero ===== */
 /* Las dos hojas son hermanas: la misma altura, el mismo borde y la misma sombra. En la de ella todo baja a la

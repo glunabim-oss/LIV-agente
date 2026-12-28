@@ -136,10 +136,10 @@ def _actos(cual: str) -> list:
 def panel() -> dict:
     cual = elegido()
     filas = [programas._fila(programas.POR_ID[p]) for p in OFICIO]
-    vista = programas._VISTA
+    vista = programas._VISTAS.get(hilo.en()) if hilo.en() else programas._VISTA
     nombre = programas.POR_ID[cual].nombre if cual else ""
     return {"programas": [{k: f[k] for k in ("id", "nombre", "estado", "dice", "cerrado") if k in f} for f in filas],
             "elegido": cual, "imagenes": puestas(), "caben": CUANTAS,
-            "vista": {k: vista[k] for k in ("n", "programa", "accion")} if vista and (vista.get("chat") == hilo.en() if hilo.en() else vista["programa"] == nombre) else None,
+            "vista": {k: vista[k] for k in ("n", "programa", "accion")} if vista and (hilo.en() or vista["programa"] == nombre) else None,
             "actos": [{"cuando": str(a.get("cuando") or "")[11:16], "accion": fichas.HACE.get(de, {}).get(str(a.get("accion") or ""), str(a.get("accion") or "")), "como": a.get("como"),
                        "bien": a.get("bien") is True} for a, de in _actos(cual)]}

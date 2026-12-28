@@ -5,13 +5,15 @@
      s.empieza()      va a empezar un turno
      s.recibe(ev)     una linea: la cuenta y la pasa, una sola vez
      s.acabado()      si ya ha llegado su `fin`
+     s.cual()         el id del turno, si se sabe
      s.sigue()        pedir lo que falta hasta el `fin`. Falla si no hay nada que seguir */
 const LivSesion = (() => {
 const CADA = 1200, INTENTOS = 12;                  // si LIV no contesta, unos quince segundos
 
-/** @param {{dame: Function, pasa: Function, espera?: Function}} manos */
+/** `antes`: el turno que se vio justo antes de este: si es lo que contesta LIV, este no llego a empezar.
+    @param {{dame: Function, pasa: Function, espera?: Function, antes?: string}} manos */
 function crea(manos){
-  let id = '', sec = 0, fin = true, antes = '';
+  let id = '', sec = 0, fin = true, antes = manos.antes || '';
   const espera = manos.espera || (ms => new Promise(r => setTimeout(r, ms)));
   function empieza(){ antes = id || antes; id = ''; sec = 0; fin = false; }
   function recibe(ev){
@@ -42,7 +44,7 @@ function crea(manos){
   }
   /** Lo que ya habia pasado antes de abrir esta ventana: desde ahi se sigue. */
   function retoma(turno){ id = turno.id; sec = 0; fin = false; }
-  return {empieza, recibe, sigue, retoma, acabado:() => fin};
+  return {empieza, recibe, sigue, retoma, acabado:() => fin, cual:() => id};
 }
 return Object.freeze({crea});
 })();

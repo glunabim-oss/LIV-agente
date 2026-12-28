@@ -1,7 +1,7 @@
 """Lo que la ventana necesita para seguir donde estaba: el turno que hay en marcha, o el ultimo, linea a linea.
 
 La ventana se recarga, se corta o se cierra; el turno sigue aqui. Cada linea lleva de que turno es y su numero, asi que
-quien se perdio algo pide desde donde se quedo. Solo se guarda el ultimo, y solo mientras LIV esta abierta: lo hablado
+quien se perdio algo pide desde donde se quedo. De cada chat se guarda el ultimo, y solo mientras LIV esta abierta: lo hablado
 de otros dias esta en el diario, y lo que se hace en los planos, en su historial.
 """
 from __future__ import annotations
@@ -21,7 +21,10 @@ class Sesion:
         self._id, self._dicho, self._hilo = "", "", ""
         self._lineas: list[dict] = []
         self._marcha = False
-        self.contadas: set[str] = set()            # los cambios sin aclarar que ya ha visto la ventana
+
+    @property
+    def id(self) -> str:
+        return self._id
 
     def empieza(self, dicho: str = "", hilo: str = "") -> str:
         with self._cerrojo:

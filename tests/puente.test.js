@@ -128,7 +128,7 @@ async function abre(rutas={},{llave='#llave',estado={},prepara=()=>{}}={}){
   caja.globalThis=caja;caja.window=caja;               // como en un navegador
   prepara(caja);
   vm.createContext(caja);
-  vm.runInContext(ui('formato.js')+'\n'+(caja.LivEscucha?'':ui('escucha.js')+'\n')+(caja.LivAtenta?'':ui('atenta.js')+'\n')+ui('red.js')+'\n'+ui('sesion.js')+'\n'+ui('permisos.js')+'\n'+ui('trabajos.js')+'\n'+ui('puente.js')+'\n;globalThis.__=({ver:()=>({etapa,ocupada,viva,cerrada})})',caja);
+  vm.runInContext(ui('formato.js')+'\n'+(caja.LivEscucha?'':ui('escucha.js')+'\n')+(caja.LivAtenta?'':ui('atenta.js')+'\n')+ui('red.js')+'\n'+ui('sesion.js')+'\n'+ui('permisos.js')+'\n'+ui('trabajos.js')+'\n'+ui('puente.js')+'\n;globalThis.__=({ver:()=>({etapa,ocupada:ocupada(),viva,cerrada})})',caja);
   await new Promise(r=>setTimeout(r,20));
   const lineas=()=>ids.hablado.children.map(k=>[[k.className,...k.nombres].join(' ').trim(),k.textContent]);
   const escribe=async t=>{ids.dicho.value=t;await ids.barra.onsubmit({preventDefault(){}})};
@@ -3147,7 +3147,95 @@ test('Al recargar a mitad de un trabajo, sigue viéndose hasta el final, en «Tr
   assert.equal(v.ver().ocupada,false);
   assert.deepEqual(deClase(v,'dice').map(k=>k.textContent),['Voy por la mitad y ya.']);
   assert.ok(v.escena('pon').includes('charla'));
-  assert.deepEqual({...v.llamo('sesion')[1][1]},{turno:'tu_1',sec:3});
+  assert.deepEqual({...v.llamo('sesion')[1][1]},{turno:'tu_1',sec:3,hilo:CHAT.id});
+});
+
+// ───── Varios a la vez ─────────────────────
+const DOS='t_bbbbbbbbbbbb', OTRO={...CHAT,id:DOS,titulo:'Resume el PDF',programa:''};
+const respira=(n=12)=>new Promise(r=>setTimeout(r,n));
+// Dos chats y ella, cada turno abierto hasta que la prueba lo suelta; y a quién se le ha mandado cada cosa.
+async function varios(mas={}){
+  const abiertos={}, idos=[], pedidos=[];
+  const v=await abre({trabajos:()=>({carpetas:[],chats:[CHAT,OTRO],proyectos:[]}),trabajo_abre:c=>{pedidos.push(c.id);return {id:c.id,antes:0,turnos:[],dibujos:[]}},
+    turno:(c,h)=>new Promise(r=>{const de=(h||v_cab()).hilo;idos.push([de,c.texto]);abiertos[de]=eventos=>r(eventos)}),mientras:c=>{idos.push(['mientras '+c.chat,c.texto]);return {cogida:true}},
+    para:()=>({parada:true}),...mas});
+  function v_cab(){const c=v.cabeceras.filter(x=>x[0]==='turno').at(-1);return {hilo:c&&c[1]['X-Hilo']}}
+  const va=async id=>{v.caja.escena=id==='liv'?'ella':'charla';if(id!=='liv')await vm.runInContext('LivTrabajos.abre("'+id+'")',v.caja);v.manos().llega(v.caja.escena)};
+  const dichos=id=>[...v.ids.hablado.children,...v.ids.fondo.children].filter(k=>k.hilo===id).map(k=>k.textContent);
+  return {v,abiertos,idos,pedidos,va,dichos};
+}
+
+test('Dos chats y ella trabajan a la vez, y lo que contesta cada uno queda en el suyo',async()=>{
+  const {v,abiertos,idos,va,dichos}=await varios();
+  await va(CHAT.id);const uno=v.escribe('limpia');await respira();
+  await va(DOS);assert.equal(v.ver().ocupada,false,'el otro chat está libre');
+  assert.equal(v.ids.parar.hidden,true);
+  const dos=v.escribe('resume');await respira();
+  await va('liv');const ella=v.escribe('hola');await respira();
+  assert.deepEqual(idos,[[CHAT.id,'limpia'],[DOS,'resume'],['liv','hola']]);
+  abiertos[DOS]([{t:'accion',ve:'leer el PDF',ok:true,tema:'archivos'},{t:'texto',d:'Trata de ductos.'},FIN]);await dos;
+  assert.match(v.ids.aviso.textContent,/«Resume el PDF» ha acabado/);
+  assert.equal(v.escena('paso').length,0,'un chat que no se mira no mueve la ventana');
+  assert.equal(v.ver().ocupada,true,'ella sigue pensando');
+  abiertos.liv([{t:'texto',d:'Hola.'},FIN]);await ella;
+  assert.deepEqual([v.ver().ocupada,v.ver().etapa],[false,'reposo']);
+  await va(CHAT.id);
+  assert.deepEqual([v.ver().ocupada,v.ver().etapa,v.ids.parar.hidden],[true,'pensando',false],'al volver, se ve que sigue');
+  abiertos[CHAT.id]([{t:'texto',d:'Limpio.'},FIN]);await uno;
+  assert.deepEqual([dichos(CHAT.id).slice(0,2),dichos('liv').slice(0,2)],[['limpia','Limpio.'],['hola','Hola.']]);
+  assert.equal(v.ver().ocupada,false);
+});
+
+test('«Parar» y lo que se dice mientras van al chat que se tiene delante, no a los demás',async()=>{
+  const {v,abiertos,idos,va}=await varios();
+  await va(CHAT.id);const uno=v.escribe('limpia');await respira();
+  await va(DOS);const dos=v.escribe('resume');await respira();
+  await v.escribe('solo la conclusión');
+  assert.deepEqual(idos.at(-1),['mientras '+DOS,'solo la conclusión']);
+  v.ids.parar.onclick();await respira();
+  assert.deepEqual(v.llamo('para').map(c=>({...c[1]})),[{chat:DOS}]);
+  assert.equal(v.ids.parar.disabled,true);
+  await va(CHAT.id);assert.equal(v.ids.parar.disabled,false,'este no se está parando');
+  abiertos[DOS]([{t:'parado',quita:[]},FIN]);abiertos[CHAT.id]([{t:'texto',d:'Hecho.'},FIN]);await Promise.all([uno,dos]);
+});
+
+test('Un trabajo que empieza mientras te has ido a otro chat no te quita lo que miras',async()=>{
+  const {v,abiertos,va,dichos}=await varios();
+  const nace={id:'t_cccccccccccc',titulo:'Escala el plano',carpeta:'',programa:'',cuando:'',usd:0,como:'marcha'};
+  v.caja.escena='charla';v.manos().llega('charla');
+  const va1=v.escribe('escala el plano');await respira();
+  await va(DOS);
+  abiertos.nuevo([{t:'trabajo',trabajo:nace},{t:'texto',d:'Escalado.'},FIN]);await va1;
+  assert.equal(vm.runInContext('LivTrabajos.abierto()',v.caja),DOS);
+  assert.deepEqual(dichos('nuevo'),[],'nada se queda sin dueño');
+  assert.equal(v.ids.hablado.children.some(k=>k.hilo===nace.id),false);
+});
+
+test('Lo que ella acaba hablando contigo mientras miras un chat se avisa',async()=>{
+  const {v,abiertos,va}=await varios();
+  await va('liv');const ella=v.escribe('¿qué tengo mañana?');await respira();
+  await va(DOS);
+  abiertos.liv([{t:'texto',d:'Una llamada.'},FIN]);await ella;
+  assert.match(v.ids.aviso.textContent,/Te he contestado a lo de antes/);
+});
+
+test('Al recargar con dos trabajando, se siguen los dos; y el que no se abre trae lo suyo al abrirlo',async()=>{
+  const linea=(id,d)=>numera(id,[{t:'texto',d}]);
+  const sigue={tu_1:[{t:'texto',d:' Uno.',turno:'tu_1',sec:2},{...FIN,turno:'tu_1',sec:3}],tu_2:[{t:'texto',d:' Dos.',turno:'tu_2',sec:2},{...FIN,turno:'tu_2',sec:3}]};
+  let suelta;const puerta=new Promise(r=>{suelta=r});
+  const guardado={id:DOS,antes:0,turnos:[{dicho:'lo de ayer',eventos:[{t:'texto',d:'Era esto.'}]}],dibujos:[]};
+  const v=await abre({trabajos:()=>({carpetas:[],chats:[CHAT,OTRO],proyectos:[]}),trabajo_abre:c=>c.id===DOS?guardado:{id:c.id,antes:0,turnos:[],dibujos:[]},
+    sesion:async c=>{if(!c.turno)return {turno:{id:'tu_1',dicho:'limpia',hilo:CHAT.id,marcha:true,eventos:linea('tu_1','Voy.')},
+      turnos:[{id:'tu_2',dicho:'resume',hilo:DOS,marcha:true,eventos:linea('tu_2','Leo.')}],permisos:[],abiertas:[]};
+      await puerta;return {turno:{id:c.turno,marcha:false,eventos:sigue[c.turno]},permisos:[]}}});
+  await respira(30);
+  assert.equal(v.ver().ocupada,true);
+  await vm.runInContext('LivTrabajos.abre("'+DOS+'")',v.caja);
+  assert.deepEqual(v.ids.hablado.children.filter(k=>k.hilo===DOS).map(k=>k.textContent),['lo de ayer','Era esto.','resume','Leo.']);
+  suelta();
+  for(let i=0;i<200&&vm.runInContext('turnos.size',v.caja);i++)await respira(5);
+  assert.equal(v.ids.hablado.children.filter(k=>k.hilo===DOS)[3].textContent,'Leo. Dos.');
+  assert.equal(vm.runInContext('turnos.size',v.caja),0);
 });
 
 test('Un chat que se queda esperando tu clic lo dice aunque estés en otro panel, y lleva hasta él',async()=>{

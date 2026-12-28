@@ -24,7 +24,7 @@ from collections import deque
 
 from . import herramientas as caja
 from . import diario as _diario
-from . import correo, cuaderno, documentos, habilidades, hilo, lugar, manejo, memoria, nube, paginas, personalidad, permiso, programas, taller, trabajos, vista, vozpro
+from . import correo, cuaderno, documentos, habilidades, hilo, lugar, manejo, memoria, nube, paginas, personalidad, permiso, programas, reparto, taller, trabajos, vista, vozpro
 from .errores import Fallo
 from .propuesta import huella
 from .habla import MARCAS, consulta, sin_marcas
@@ -275,6 +275,7 @@ class Agente:
         self.internet = got.get("internet", True) if internet is None else internet
         self.cerrojo = threading.Lock()
         self._para = threading.Event()     # la persona ha dicho que pare lo que esta haciendo
+        self._aguarda = False              # cumpliendo un clic, que aun no es un turno
         self._puerta = threading.Lock()
         self._mientras: list[str] | None = None    # lo que dice mientras trabaja; None, si no se trabaja
         self.rastro = deque(maxlen=6)      # lo ultimo hablado, para enlazar conversaciones
@@ -423,7 +424,7 @@ class Agente:
 
     def para(self) -> bool:
         """Dejar lo que esta haciendo: el paso que este a medias se acaba y no se empieza otro."""
-        if not self.cerrojo.locked():             # manejando el PC tambien esta echado
+        if not self.cerrojo.locked() and not self._aguarda:    # manejando el PC tambien esta echado
             return False
         self._para.set()
         return True
@@ -468,7 +469,20 @@ class Agente:
             if quedan:                            # dicho cuando ya acababa: vuelve a la ventana, que lo pide
                 emite({"t": "sin_oir", "d": quedan})
             self.ultima = time.monotonic()
+            reparto.suelta(self)                  # los programas que haya usado, para el siguiente
             self.cerrojo.release()
+
+    def _entra(self, mano, args, emite) -> None:
+        """Si lo que va a hacer es dentro de un programa, coger el sitio. Espera si lo tiene otro chat."""
+        if mano.nombre == "plano_autocad":
+            cual = "autocad"
+        elif mano.nombre == "usar_programa":
+            cual = programas.cual(args.get("programa"))
+            if (cual, args.get("herramienta")) in reparto.SUELTAS:
+                return
+        else:
+            return
+        reparto.coge(cual, self, self._para, lambda dice: emite({"t": "accion", "ve": dice, "ok": True, "espera": True}))
 
     def _toca_nueva(self) -> str:
         """Por que hay que empezar otra conversacion antes de este turno, o ''."""
@@ -698,6 +712,13 @@ class Agente:
                 self._a_disenar(emite)
             elif en == "revit" and espera:
                 self._a_disenar(emite, "para cambiar el modelo de Revit sigo con Opus")
+        try:
+            self._entra(mano, args, emite)
+        except reparto.Dejalo:
+            return "No se ha hecho: la persona ha dicho que pares.", True
+        except Fallo as exc:
+            emite(caja.con_tema({"t": "accion", "ve": ve, "ok": False, "dice": str(exc)}, mano))
+            return str(exc), True
         if espera or recelo:
             self._numero += 1
             args, propuesta = copy.deepcopy(args), None      # lo que se aprueba es esto, aunque luego cambie el mensaje
@@ -749,8 +770,12 @@ class Agente:
     def otra_vez(self, nombre: str, args: dict, emite) -> bool:
         """Volver a ensenar la tarjeta de algo que se aprobo y no llego a salir. Se prepara de nuevo: el dibujo puede ser otro."""
         with self.cerrojo, hilo.dentro(self.chat):
+            self._para.clear()
             antes, hechos = self._numero, []
-            self._una(self.manos.get(nombre), args, emite, hechos, nombre)
+            try:
+                self._una(self.manos.get(nombre), args, emite, hechos, nombre)
+            finally:
+                reparto.suelta(self)
             return self._numero in self.pendientes and self._numero > antes
 
     def otro(self, chat: str) -> "Agente":
@@ -761,15 +786,31 @@ class Agente:
     def decide(self, numero, si: bool, emite) -> dict:
         """Tu respuesta a algo que esperaba permiso. Si es que si, se hace y LIV lo cuenta."""
         with hilo.dentro(self.chat):
-            return self._decide(numero, si, emite)
+            self._para.clear()
+            self._aguarda = True
+            try:
+                return self._decide(numero, si, emite)
+            finally:
+                self._aguarda = False
+                reparto.suelta(self)
 
     def _decide(self, numero, si: bool, emite) -> dict:
         try:
-            mano, args, propuesta = self.pendientes.pop(int(numero))
+            mano, args, propuesta = self.pendientes[int(numero)]
         except (KeyError, TypeError, ValueError):
             raise Fallo("Eso ya no esta esperando permiso.", "PERMISO_NADA", 404) from None
-        self.tarjetas.pop(int(numero), None)
         ve = mano.ve(args)
+        if si:
+            try:
+                self._entra(mano, args, emite)
+            except reparto.Dejalo:                # lo ha parado antes de empezar: no se ha tocado nada
+                self.pendientes.pop(int(numero), None)
+                self.tarjetas.pop(int(numero), None)
+                self.notas.append(f"[La persona aprobó «{ve}», pero lo PARÓ antes de empezar. No se ha hecho.]")
+                emite({"t": "parado", "quita": [int(numero)]})
+                return {"usd": 0.0, "mes": nube.gasto()["usd"], "segundos": 0.0, "dijo": ""}
+        self.pendientes.pop(int(numero), None)
+        self.tarjetas.pop(int(numero), None)
         if not si:
             self.notas.append(f"[La persona dijo que NO a: {ve}. No se ha hecho.]")
             emite({"t": "accion", "ve": ve + " · no", "ok": True})
@@ -802,6 +843,11 @@ class Agente:
         # Lo que ha esperado un clic es siempre una orden: se confirma en corto, sea lo que sea.
         emite({**caja.con_tema({"t": "accion", "ve": ve, "ok": bien, "dice": "" if bien else claro or salida}, mano), "breve": True})
         self.tarea += aparte                      # lo que ha costado en la pantalla es de la misma tarea
+        if self._para.is_set():                   # lo paro mientras se hacia: lo hecho, hecho esta, y no sigue
+            self.notas.append(f"[La persona APROBÓ: {ve}. Se ha ejecutado. {'Resultado' if bien else 'FALLÓ'}: {fuera}{salida[:1500]}\n"
+                              "Y después te PARÓ: no sigas con lo demás, salvo que lo pida.]")
+            emite({"t": "parado", "quita": []})
+            return {"usd": round(aparte, 5), "mes": nube.gasto()["usd"], "tarea": round(self.tarea, 5), "segundos": 0.0, "dijo": ""}
         fin = self.turno(f"[La persona APROBÓ: {ve}. Se ha ejecutado. "
                           f"{'Resultado' if bien else 'FALLÓ'}:\n{fuera}{salida}\n"
                           "Si queda algo de lo que pidió, sigue sin contarlo. Si no, confírmaselo en menos de doce "

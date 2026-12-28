@@ -525,9 +525,21 @@ recibe lo hablado en ese, no lo de los demás.
 - «Borrar» quita ese chat del todo (pide dos clics). No deshace nada de lo que
   LIV hizo en tus planos o archivos.
 
-LIV hace un trabajo cada vez. Mientras trabaja en uno puedes abrir y leer los
-otros; en la lista se ve cuál está «trabajando...» y cuál «espera tu clic». Al
-acabar te avisa, con un botón para verlo.
+VARIOS A LA VEZ. Cada chat lo lleva su propio agente y trabajan al mismo tiempo:
+uno en AutoCAD, otro con un informe de Word, otro leyendo un PDF. Hasta cuatro
+chats a la vez, y LIV aparte, libre para seguir hablando contigo. El número en
+la pestaña «Trabajar» dice cuántos hay en marcha; en la lista se ve cuál está
+«trabajando...» y cuál «espera tu clic». Al acabar uno te avisa, con un botón
+para verlo. «Parar» para solo el que tienes delante.
+- Dentro de AutoCAD, Revit, SketchUp o Blender solo entra uno cada vez: tienen
+  un plano o un modelo delante, y dos a la vez se lo pisarían. El segundo espera
+  a que el primero acabe, y te dice a cuál espera.
+- Lo que preparas en Revit desde un chat se aplica o se descarta desde ese chat.
+- Cada agente gasta lo suyo: tres trabajos a la vez cuestan lo mismo que esos
+  tres uno detrás de otro, pero se gastan en menos tiempo.
+- Con varios en marcha, los chats contestan por escrito, sin voz, salvo que
+  digas «consulta».
+
 Si le pides trabajo desde su pantalla («LIV»), se abre un chat con lo que
 llevabais hablado. Lo que pides desde otra pestaña (Correo, Agenda...) sale en
 «Desde otras pestañas» y no se guarda como chat.

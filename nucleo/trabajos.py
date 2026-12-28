@@ -115,6 +115,13 @@ def programa(chat: str) -> str:
         return ""
 
 
+def titulo(chat: str) -> str:
+    try:
+        return str(fila(chat).get("titulo") or "")
+    except Fallo:
+        return ""
+
+
 def pon_programa(chat: str, cual: str) -> None:
     _cambia(chat, programa=cual)
 
@@ -263,13 +270,13 @@ def _nombre_programa(cual) -> str:
     return p.nombre if p else ""
 
 
-def vista(chat: dict, marcha: str = "", esperan=()) -> dict:
+def vista(chat: dict, marcha=(), esperan=()) -> dict:
     return {"id": chat["id"], "titulo": str(chat.get("titulo") or "Trabajo"), "carpeta": str(chat.get("carpeta") or ""),
             "programa": _nombre_programa(chat.get("programa")), "cuando": _cuando(chat.get("tocado")), "usd": round(float(chat.get("usd") or 0.0), 3),
-            "como": "marcha" if chat["id"] == marcha else "espera" if chat["id"] in esperan else ""}
+            "como": "marcha" if chat["id"] in marcha else "espera" if chat["id"] in esperan else ""}
 
 
-def panel(marcha: str = "", esperan=()) -> dict:
+def panel(marcha=(), esperan=()) -> dict:
     todo = _todo()
     ids = {c["id"] for c in todo["carpetas"]}
     chats = [vista(c, marcha, esperan) for c in sorted(todo["chats"], key=lambda c: -float(c.get("tocado") or 0))]
@@ -319,8 +326,8 @@ def carpeta_nueva(nombre) -> str:
         return una["id"]
 
 
-def haz(dato: dict, ocupado: str = "") -> dict:
-    """Lo que se ordena desde la ventana. Devuelve que se ha tocado. `ocupado`: el chat en el que se trabaja ahora."""
+def haz(dato: dict, ocupados=()) -> dict:
+    """Lo que se ordena desde la ventana. Devuelve que se ha tocado. `ocupados`: los chats en los que se trabaja ahora."""
     que, cual = dato.get("hace"), str(dato.get("id") or "")
     if que == "carpeta":
         return {"carpeta": carpeta_nueva(dato.get("nombre"))}
@@ -346,7 +353,7 @@ def haz(dato: dict, ocupado: str = "") -> dict:
             _de(todo["chats"], cual, "Ese chat")["carpeta"] = a
         elif que == "borra":
             _de(todo["chats"], cual, "Ese chat")
-            if cual == ocupado:
+            if cual in ocupados:
                 raise Fallo("Estoy trabajando en ese chat. Espera a que acabe, o pulsa «Parar».", "OCUPADA", 409)
             todo["chats"] = [c for c in todo["chats"] if c["id"] != cual]
         else:

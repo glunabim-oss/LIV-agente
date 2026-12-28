@@ -110,7 +110,9 @@ class SoloClaudeTests(unittest.TestCase):
     def test_what_is_said_goes_through_the_same_turn_as_what_is_typed(self):
         puente = (UI / "puente.js").read_text(encoding="utf-8")
         charla = puente[puente.index("async function atiende()"):puente.index("async function conversaFluida()")]
-        self.assertEqual(re.findall(r"turno\('(\w+)'", charla), ["turno"])
+        self.assertEqual((re.findall(r"turno\('(\w+)'", charla), charla.count("sirve(libre)")), ([], 1))
+        sirve = puente[puente.index("function sirve(quien)"):puente.index("function miraTurno()")]
+        self.assertEqual(re.findall(r"turno\('(\w+)'", sirve), ["turno"])
 
 
 class CallarTests(CasoServidor):

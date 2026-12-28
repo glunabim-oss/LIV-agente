@@ -7,6 +7,7 @@ ya lo sabe, porque lo acaba de apuntar).
 """
 from __future__ import annotations
 
+import threading
 import time
 
 from . import lugar, pc
@@ -14,6 +15,7 @@ from .errores import Fallo
 
 MAS = 200                  # datos como mucho
 LARGO = 300                # letras por dato
+CERROJO = threading.Lock()     # varios chats pueden apuntar a la vez
 
 
 def todo() -> list[dict]:
@@ -25,11 +27,12 @@ def recuerda(dato: str) -> str:
     dato = " ".join(str(dato or "").split())[:LARGO]
     if not dato:
         raise Fallo("No hay nada que recordar.", "MEMORIA_VACIA", 400)
-    datos = todo()
-    if any(pc.plano(d["texto"]) == pc.plano(dato) for d in datos):
-        return "Eso ya lo tenia apuntado."
-    datos.append({"texto": dato, "cuando": time.strftime("%Y-%m-%d")})
-    lugar.guarda(lugar.MEMORIA, datos[-MAS:])
+    with CERROJO:
+        datos = todo()
+        if any(pc.plano(d["texto"]) == pc.plano(dato) for d in datos):
+            return "Eso ya lo tenia apuntado."
+        datos.append({"texto": dato, "cuando": time.strftime("%Y-%m-%d")})
+        lugar.guarda(lugar.MEMORIA, datos[-MAS:])
     return "Apuntado."
 
 
@@ -38,11 +41,12 @@ def olvida(parte: str) -> str:
     palabras = pc.plano(parte).split()
     if not palabras:
         raise Fallo("Dime que olvidar.", "MEMORIA_VACIA", 400)
-    datos = todo()
-    fuera = [d for d in datos if all(p in pc.plano(d["texto"]) for p in palabras)]
-    if not fuera:
-        return "No tenia nada apuntado sobre eso."
-    lugar.guarda(lugar.MEMORIA, [d for d in datos if d not in fuera])
+    with CERROJO:
+        datos = todo()
+        fuera = [d for d in datos if all(p in pc.plano(d["texto"]) for p in palabras)]
+        if not fuera:
+            return "No tenia nada apuntado sobre eso."
+        lugar.guarda(lugar.MEMORIA, [d for d in datos if d not in fuera])
     return "Olvidado: " + "; ".join(d["texto"] for d in fuera)
 
 

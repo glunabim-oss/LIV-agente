@@ -57,7 +57,9 @@ _CERROJO = threading.RLock()
 _HACE: dict[str, str] = {}        # lo que se esta haciendo ahora con cada conexion: «conectando», «instalando»
 _FALLO: dict[str, str] = {}       # lo ultimo que fue mal en cada una
 _VISTA: dict = {}                 # la ultima imagen que ha devuelto un programa
+_VISTAS: dict[str, dict] = {}     # y la ultima de cada chat de «Trabajar»
 _PREPARADO: list[str] = []        # lo que se ha preparado en Revit y todavia no se ha aplicado
+_PREPARA = [""]                   # y que chat lo preparo
 # Un script libre con nombre de otra manera, en un programa que cambie sus herramientas.
 SUENA_A_SCRIPT = re.compile(r"(execute|eval|run|send)_?(code|script|lisp|csharp|c_sharp|python|command|shell|sql)"
                             r"|graphql|all_.*api|arbitrary")
@@ -1131,10 +1133,21 @@ def _en_autocad(herramienta: str, datos: dict, como: str, propuesta: Propuesta |
             return llama()
 
 
+def _de_otro_chat() -> None:
+    """Lo preparado en Revit se aplica todo junto: lo de un chat no puede salir con el clic dado en otro."""
+    from . import trabajos                         # aqui, que trabajos importa este modulo
+    otro = _PREPARA[0]
+    if _PREPARADO and otro and otro != hilo.en() and trabajos.hay(otro):
+        raise Fallo(f"En Revit hay cambios preparados desde otro chat, «{trabajos.fila(otro)['titulo']}», sin aplicar. Dile a la persona que "
+                    "primero los aplique o los descarte allí: si no, saldrían mezclados.", "REVIT_DE_OTRO", 409)
+
+
 def usa(args: dict, propuesta: Propuesta | None = None):
     """Hacerlo. Aqui ya se ha mirado si pedia permiso; se vuelve a mirar que se puede. `propuesta` es la que se aprobo."""
     p, herramienta, datos, como, enlace = _mira(args)
     proyecto, empezo = _proyecto(args), time.monotonic()
+    if p.id == "revit" and herramienta in ("stage_sql", "apply_changes"):
+        _de_otro_chat()
     try:
         salida = (_en_autocad(herramienta, datos, como, propuesta) if p.id == "autocad"
                   else _mcp()._resultado(enlaces.ACTIVOS.llama(p.id, herramienta, datos), CABE))
@@ -1155,6 +1168,7 @@ def usa(args: dict, propuesta: Propuesta | None = None):
         llaves.guarda(p.id, cerrado=False, contesta="")
     if p.id == "revit":
         if herramienta == "stage_sql":
+            _PREPARA[0] = hilo.en()
             _PREPARADO.append(_corto(datos.get("sql") or json.dumps(datos, ensure_ascii=False), 1200))
             del _PREPARADO[:-8]
         elif herramienta == "apply_changes" and como == "cambia":
@@ -1213,13 +1227,19 @@ def _ensena(p: Programa, herramienta: str, salida: list) -> None:
             _VISTA.clear()
             _VISTA.update(n=int(time.time() * 1000), programa=p.nombre, accion=herramienta, chat=hilo.en(),
                           tipo=bloque["source"]["media_type"], dato=bloque["source"]["data"])
+            if hilo.en():
+                _VISTAS.pop(hilo.en(), None)
+                _VISTAS[hilo.en()] = dict(_VISTA)
+                for viejo in list(_VISTAS)[:-6]:
+                    del _VISTAS[viejo]
             return
 
 
 def imagen(n) -> tuple[bytes, str]:
-    if not _VISTA or str(n) != str(_VISTA["n"]):
+    suya = next((v for v in (_VISTA, *_VISTAS.values()) if v and str(v["n"]) == str(n)), None)
+    if suya is None:
         raise Fallo("Esa imagen ya no está.", "PROGRAMA_IMAGEN", 404)
-    return base64.b64decode(_VISTA["dato"]), _VISTA["tipo"]
+    return base64.b64decode(suya["dato"]), suya["tipo"]
 
 
 # ───── Lo que lee Claude ──────────────────────────────────────────────────

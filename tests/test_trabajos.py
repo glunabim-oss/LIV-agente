@@ -144,7 +144,9 @@ class ChatsTests(Caso):
         self.assertIn("ALFA", hablado)
         self.assertNotIn("BETA", sistema + hablado)
         self.dile("hola", "liv")
-        self.assertNotIn("ALFA", "".join(self.pedido()), "ni a la charla con ella")
+        con_ella = "".join(self.pedido())
+        self.assertIn("«Limpia el plano ALFA»", con_ella, "ella sabe que chats hay")
+        self.assertFalse([x for x in ("limpia el plano ALFA", "céntralo", "Limpio.") if x in con_ella], "pero no lo que se habla en ellos")
         d = self.dice("trabajos")[1]
         self.assertEqual({c["id"]: c["como"] for c in d["chats"]}, {a["id"]: "", b: ""})
         visto = self.dice("trabajo_abre", {"id": a["id"]})[1]
@@ -223,10 +225,10 @@ class ChatsTests(Caso):
             self.assertEqual(chat["como"], "marcha")
             self.assertEqual(self.dice("trabajo", {"hace": "borra", "id": chat["id"]})[1]["codigo"], "OCUPADA")
             self.assertEqual(self.dice("trabajo_abre", {"id": chat["id"]})[1]["turnos"], [], "lo que esta en marcha lo cuenta la sesion")
-            self.liv.agente().cerrojo.acquire()
-            codigo, _, crudo = self.pide("/api/turno", {"texto": "hola"}, mas={"X-Hilo": "liv"})
+            self.liv.agente(chat["id"]).cerrojo.acquire()
+            codigo, _, crudo = self.pide("/api/turno", {"texto": "hola"}, mas={"X-Hilo": chat["id"]})
             self.assertEqual((codigo, json.loads(crudo)["codigo"]), (409, "OCUPADA"))
-            self.liv.agente().cerrojo.release()
+            self.liv.agente(chat["id"]).cerrojo.release()
             sigue.set()
             va.join(5)
         self.assertEqual(self.dice("trabajo", {"hace": "borra", "id": chat["id"]})[0], 200)
@@ -250,12 +252,12 @@ class ChatsTests(Caso):
         taller.pon(png(), "planta.png")
         chat = self.dile("¿qué ves?", "nuevo")[0]["trabajo"]["id"]
         self.assertIn({"t": "con", "d": ["planta.png"]}, self.dice("trabajo_abre", {"id": chat})[1]["turnos"][0]["eventos"])
-        turno = self.liv.sesion.empieza("a", chat)
-        self.liv.activo = chat
+        v = self.liv.arranca(chat, "a", chat)
         with mock.patch.object(agente.Agente, "dice_mientras", return_value=True):
-            self.dice("mientras", {"texto": "deja las cotas"})
-        self.assertEqual([(e["t"], e["d"]) for e in self.liv.sesion.turno()["eventos"]], [("mientras", "deja las cotas")])
-        self.assertTrue(turno)
+            self.dice("mientras", {"texto": "deja las cotas", "chat": chat})
+            self.dice("mientras", {"texto": "esto es para ella", "chat": ""})
+        self.assertEqual([(e["t"], e["d"]) for e in v.sesion.turno()["eventos"]], [("mientras", "deja las cotas")])
+        self.liv.acaba(v)
 
     def test_a_model_made_apart_comes_back_to_its_chat(self):
         self.abre()

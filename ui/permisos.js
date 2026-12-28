@@ -52,11 +52,11 @@ function pon(ev, alDecidir){
     sueltaTira = manos.tira(tira, {en:'permiso', alPintar:() => { si.disabled = manos.subiendo() > 0; }});
   }
   async function decide(quiere){
-    if(!alDecidir && manos.ocupada()){
+    if(!alDecidir && manos.ocupada(caja.hilo)){
       // Aun esta acabando su frase: el clic no se pierde, se cumple en cuanto termine.
       si.disabled = no.disabled = true;
       (quiere ? si : no).textContent = 'voy…';
-      while(manos.ocupada() && !manos.cerrada()) await new Promise(r => setTimeout(r, 120));
+      while(manos.ocupada(caja.hilo) && !manos.cerrada()) await new Promise(r => setTimeout(r, 120));
       if(manos.cerrada()) return;
     }
     if(quiere && ev.bandeja && manos.subiendo()){ manos.aviso('Espera a que termine de subir lo que adjuntas.'); return; }

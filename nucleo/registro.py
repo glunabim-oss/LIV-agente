@@ -8,22 +8,25 @@ salvo que tu lo copies. COMPROBAR.cmd ensena las ultimas.
 from __future__ import annotations
 
 import json
+import threading
 import time
 
 from . import lugar
 
 GUARDA = 300          # turnos que se conservan
+CERROJO = threading.Lock()
 
 
 def apunta(dato: dict) -> None:
     """Una linea por turno. Si no se puede escribir, LIV sigue: es un registro, no un requisito."""
     linea = json.dumps({"cuando": time.strftime("%Y-%m-%d %H:%M:%S"), **dato}, ensure_ascii=False)
     try:
-        lugar.TURNOS.parent.mkdir(parents=True, exist_ok=True)
-        previas = []
-        if lugar.TURNOS.is_file():
-            previas = lugar.TURNOS.read_text(encoding="utf-8").splitlines()
-        lugar.TURNOS.write_text("\n".join(previas[-(GUARDA - 1):] + [linea]) + "\n", encoding="utf-8")
+        with CERROJO:                             # dos chats que acaban a la vez
+            lugar.TURNOS.parent.mkdir(parents=True, exist_ok=True)
+            previas = []
+            if lugar.TURNOS.is_file():
+                previas = lugar.TURNOS.read_text(encoding="utf-8").splitlines()
+            lugar.TURNOS.write_text("\n".join(previas[-(GUARDA - 1):] + [linea]) + "\n", encoding="utf-8")
     except OSError:
         pass
 
