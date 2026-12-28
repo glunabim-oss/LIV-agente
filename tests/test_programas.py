@@ -443,6 +443,39 @@ class AutocadTests(unittest.TestCase):
             self.assertEqual((junto["que"], junto["puntos"], junto["ojo"]),
                              ("Hacer 4 cambios seguidos en el dibujo", ["Dibujar una línea (3 veces)", "Borrar 2 objetos"], ["Borra 2 objetos."]))
 
+    CODIGO = ("var vistas = new FilteredElementCollector(d).OfClass(typeof(ViewPlan)).ToList();\n"
+              "foreach (var v in vistas) v.SetCategoryHidden(c.Id, !deja.Contains(c.Id));")
+    EXPLICA = {"titulo": "Dejar solo los ejes y los nombres de los recintos en las diez plantas limpias",
+               "cambia": ["En las 10 copias «MEP_LIMPIA» se ven solo los ejes y los nombres de los recintos."],
+               "no_toca": ["Las cotas y los textos de evacuación siguen ocultos.", "Las plantas originales."]}
+
+    def test_a_script_is_explained_to_someone_who_does_not_read_code(self):
+        orden = {"programa": "Revit", "herramienta": "execute_csharp", "datos": {"code": self.CODIGO}, "proyecto": "ID-014 Torre Norte", "explica": self.EXPLICA}
+        with mock.patch.object(programas, "_mira", return_value=(programas.POR_ID["revit"], "execute_csharp", orden["datos"], "script", self.enlace)):
+            c = permiso.claro("usar_programa", orden, programas.propone(orden))
+            self.assertEqual(c, {"que": self.EXPLICA["titulo"], "donde": "Revit · ID-014 Torre Norte", "puntos": self.EXPLICA["cambia"], "no_toca": self.EXPLICA["no_toca"],
+                                 "leido": ["Cambia qué se ve en las vistas y cómo.", "No tiene nada que borre, guarde ni saque archivos."], "si": "Sí, hazlo", "codigo": True})
+            borra = {**orden, "datos": {"code": self.CODIGO + "\nd.Delete(viejas);"}}
+        with mock.patch.object(programas, "_mira", return_value=(programas.POR_ID["revit"], "execute_csharp", borra["datos"], "script", self.enlace)):
+            c = permiso.claro("usar_programa", borra)
+            self.assertEqual((c["ojo"], c["leido"][-1]), (["Borra elementos del modelo."], "No tiene nada que guarde ni saque archivos."), "lo diga o no quien lo ha escrito")
+
+    def test_without_a_good_explanation_the_person_is_not_asked(self):
+        malas = ({}, {"explica": {"titulo": "Cambiar vistas", "cambia": []}}, {"explica": {**self.EXPLICA, "titulo": "x" * 111}},
+                 {"explica": {**self.EXPLICA, "cambia": ["Llamo a SetCategoryHidden en cada vista"]}}, {"explica": {**self.EXPLICA, "cambia": ["Uso execute_csharp"]}},
+                 {"explica": {**self.EXPLICA, "no_toca": ["una"] * 6}}, {"explica": "nada"})
+        for mal in malas:
+            with self.assertRaises(Fallo) as fallo:
+                programas.explicado(mal)
+            self.assertEqual((fallo.exception.code, "explica" in str(fallo.exception)), ("PROGRAMA_SIN_EXPLICAR", True), mal)
+        for bien in ("Paso el modelo a SketchUp; la bomba consume 3 kWh.", "Creo la(s) capa(s) de MEP en AutoCAD.", "Renombro «planta_01» y OneDrive no cambia."):
+            self.assertEqual(programas.explicado({"explica": {**self.EXPLICA, "cambia": [bien]}})["cambia"], [bien])
+
+    def test_what_it_is_for_is_never_cut_in_the_middle_of_a_word(self):
+        largo = "Quito las cotas viejas de la planta. " * 12
+        self.assertTrue(permiso._frases(largo, 300).endswith("planta."))
+        self.assertEqual(permiso._frases("Corto.", 300), "Corto.")
+
     def nombra(self, nombre):
         h = mock.Mock(description="", input_schema={"properties": {}})
         h.name = nombre

@@ -1,11 +1,13 @@
 """Que pare cuando se le dice, y que oiga lo que se le dice mientras trabaja."""
+import dataclasses
 import json
 import threading
 import time
 import unittest
 from unittest import mock
 
-from nucleo import agente, habla, lugar, nube
+from nucleo import agente, habla, herramientas, lugar, nube, permiso, programas
+from nucleo.propuesta import Propuesta
 from tests.apoyo import Red, _http, casa_de_prueba, respuesta
 from tests.test_agente import usa
 
@@ -70,6 +72,18 @@ class PararTests(unittest.TestCase):
         dicho = json.dumps(ultimo, ensure_ascii=False)
         self.assertIn("te ha PARADO", dicho)
         self.assertIn("modela una caldera", dicho)
+
+    def test_a_card_that_replaces_another_takes_it_away(self):
+        """«Sustituye a la anterior, que no hay que aprobar»: la persona tenia que adivinar cual."""
+        a, orden = self.pon(Lenta()), {"programa": "Revit", "herramienta": "execute_csharp", "datos": {"code": "x"}}
+        with mock.patch.object(programas, "_pide_permiso", return_value=True), mock.patch.object(programas, "propone", return_value=Propuesta.de("x")), \
+                mock.patch.object(permiso, "claro", return_value={"que": "x"}):
+            manos = herramientas.por_nombre()
+            suya = dataclasses.replace(manos["usar_programa"], propone=programas.propone, pregunta=programas._pide_permiso)
+            for mas in ({}, {"programa": "Blender"}, {}, {"sustituye": True}):
+                a._una(suya, {**orden, **mas}, self.visto.append, [], "usar_programa")
+        self.assertEqual([e["n"] for e in self.visto if e["t"] == "retira"], [3], "la ultima de ese programa, y ninguna otra")
+        self.assertEqual((sorted(a.pendientes), sorted(a.tarjetas)), ([1, 2, 4], [1, 2, 4]))
 
     def test_what_was_left_unread_is_still_counted(self):
         a = self.pon(Lenta(T("Miro la válvula.")))

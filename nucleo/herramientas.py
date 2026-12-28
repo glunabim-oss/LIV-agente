@@ -954,7 +954,16 @@ CATALOGO = (
                    "additionalProperties": True},
          "proyecto": {**TEXTO, "description": "Opcional. Para qué proyecto de la persona es: queda en el registro."},
          "para_que": {**TEXTO, "description": "Si cambia algo, ponlo siempre: una frase corta para la persona con lo que va a cambiar y "
-                                              "por qué, sin palabras técnicas ni códigos («quito las cotas viejas de la planta 2»). Sale en el permiso."}},
+                                              "por qué, sin palabras técnicas ni códigos («quito las cotas viejas de la planta 2»). Sale en el permiso."},
+         "explica": {"type": "object", "additionalProperties": False, "required": ["titulo", "cambia"], "properties": {
+             "titulo": {**TEXTO, "description": "Qué va a pasar, empezando por el verbo: «Dejar solo los ejes y los nombres de los recintos en las diez plantas limpias»."},
+             "cambia": {"type": "array", "items": TEXTO, "description": "De una a cinco frases cortas: qué cambia, en cuántas vistas u objetos y cómo queda."},
+             "no_toca": {"type": "array", "items": TEXTO, "description": "Lo que se queda igual y a la persona le importaría: las plantas originales, las cotas, el archivo."}},
+             "description": "Obligatorio cuando le mandas código a un programa (execute_csharp, dwg_send_code, execute_blender_code…). Es lo que lee la persona "
+                            "para decidir, y no sabe programar: como se lo dirías hablando a un ingeniero, sin nombres de funciones, clases ni categorías. "
+                            "Cada tarjeta se entiende sola: no nombres otras tarjetas ni permisos."},
+         "sustituye": {"type": "boolean", "description": "true si esto reemplaza a lo último que le has enseñado de ese programa y aún espera su clic: LIV retira "
+                                                         "esa tarjeta, para que no tenga que adivinar cuál aprobar."}},
         programas.usa, programas.ve, ("programa", "herramienta"), sale=True, propone=programas.propone,
         pregunta=programas._pide_permiso, mancha=programas.es_ajeno),
     Herramienta(

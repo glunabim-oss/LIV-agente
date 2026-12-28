@@ -3435,3 +3435,16 @@ test('Lo que se cortó a medias se nombra aparte, y si no hay nada más, no se o
   assert.match(v.ids.aviso.textContent,/No llegó a acabar «Trabajo 0»: mira cómo quedó\./);
   assert.deepEqual(v.ids.aviso.children.filter(k=>k.tag==='button').map(k=>k.textContent),['Ver']);
 });
+test('Un código de LIV se pregunta en palabras: qué cambia, qué no y lo leído en él; el código queda plegado',async()=>{
+  const tarjeta=n=>({t:'permiso',n,ve:'Revit',detalle:'var d = context.Doc;',claro:{que:'Dejar solo los ejes',donde:'Revit · ID-014 Torre Norte',puntos:['En 10 vistas.'],
+    no_toca:['Las cotas.'],leido:['Cambia las vistas.','No tiene nada que guarde.'],ojo:['Borra elementos del modelo.'],si:'Sí, hazlo',codigo:true}});
+  const v=await abre({turno:()=>[tarjeta(7),{t:'retira',n:7},tarjeta(8),FIN]});
+  v.ids.dicho.value='deja solo los ejes';await v.ids.barra.onsubmit({preventDefault(){}});
+  assert.equal(v.ids.hablado.children.filter(k=>k.className==='permiso').length,1,'la que reemplaza quita a la vieja');
+  const caja=v.ids.hablado.children.find(k=>k.className==='permiso'), todo=caja.children[0];
+  assert.deepEqual(todo.children.map(k=>k.className),['pm-que','pm-donde','pm-rotulo','pm-puntos','pm-rotulo','pm-puntos','pm-leido']);
+  assert.deepEqual([caja.children[1].className,caja.children[1].textContent,caja.children[2].textContent],['pm-ojo','Borra elementos del modelo.','Sí, hazlo'],'el aviso, pegado al botón');
+  assert.equal(todo.children.at(-1).textContent,'He mirado el código: cambia las vistas; no tiene nada que guarde.');
+  const mas=caja.children.at(-1);
+  assert.deepEqual([mas.open,mas.children[0].textContent],[false,'Ver el código']);
+});

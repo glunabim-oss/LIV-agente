@@ -549,6 +549,10 @@ body[data-escena="ella"]:not([data-escribe]) .barra{display:none}
   max-height:30vh;overflow:auto;overflow-wrap:anywhere}
 .permiso .pm-ojo{padding:8px 12px;border-radius:10px;font-size:14px;color:var(--aviso);background:var(--alza)}
 .permiso .pm-vuelta{font-size:13.5px;color:var(--suave)}
+.permiso .pm-rotulo{margin:6px 0 -2px;font-size:12.5px;font-weight:600;color:var(--suave)}
+.permiso .pm-leido{padding:8px 12px;border-radius:10px;font-size:14px;color:var(--texto);background:var(--alza)}
+.pm-todo.de-codigo{gap:5px}
+.de-codigo .pm-puntos{margin:0;padding:0 0 0 20px;gap:2px;background:none;max-height:none}
 .pm-mas{flex:1 1 100%;min-width:0}
 .pm-mas summary{cursor:pointer;font-size:13px;color:var(--enlace);padding:4px 0}
 .permiso .pm-mas pre{max-height:24vh}
@@ -577,6 +581,7 @@ body:not([data-escena="charla"]) main>.permiso::before,
 body:not([data-escena="charla"]) main>.permiso>:is(p,pre,.lleva,.pm-todo,.pm-mas){grid-column:1/-1}
 /* En la columna de al lado lo que se recorre es el texto: los botones no se van nunca de la vista. */
 body:not([data-escena="charla"]) main>.permiso:has(>.pm-todo){grid-template-rows:auto minmax(80px,1fr) auto auto;min-height:min(300px,100%);max-height:100%}
+body:not([data-escena="charla"]) main>.permiso:has(>.pm-ojo){grid-template-rows:auto minmax(48px,1fr) auto auto auto}
 body:not([data-escena="charla"]) main>.permiso>.pm-todo{align-self:stretch;min-height:0;overflow-y:auto;align-content:start;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
 body:not([data-escena="charla"]) main>.permiso .pm-puntos{max-height:none;overflow:visible}
 body:not([data-escena="charla"]) main>.permiso .pm-mas pre{max-height:16vh}

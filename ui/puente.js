@@ -1604,6 +1604,7 @@ function pasa(ev){
     case 'mientras': if(repaso)di(ev.d,'pides'); T.parrafo=null; break;       // en vivo ya se escribió al decirlo
     case 'con': if(repaso)conImagenes(ev.d); break;
     case 'permiso': if(!repaso){if(!lejos()){LivTablero.paso({ve:ev.ve,espera:true});LivEscenas.paso(ev);LivInforme.ve('chat')}LivPermisos.pon({...ev,hilo:esChat(T.hilo)?T.hilo:''})} T.parrafo=null; break;
+    case 'retira': LivPermisos.quita(ev.n); break;      // hay otra tarjeta en su lugar
     case 'operacion': if(!repaso)LivPermisos.aclara(ev.operacion); T.parrafo=null; break;
     // Has dicho que pare: lo que esperaba tu permiso de eso ya no vale.
     case 'parado':

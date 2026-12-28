@@ -749,6 +749,8 @@ class Agente:
                 emite(caja.con_tema({"t": "accion", "ve": ve, "ok": False, "dice": getattr(exc, "claro", "") or str(exc)}, mano))
                 return str(exc), True
             claro = {} if recelo else permiso.claro(mano.nombre, args, propuesta)
+            if args.get("sustituye") is True and mano.nombre == "usar_programa":
+                self._retira(args, emite)
             tarjeta = {**caja.con_tema({"t": "permiso", "n": self._numero, "ve": ve, "detalle": detalle[:DETALLE], "huella": huella(mano.nombre, args, propuesta),
                                         **({"claro": claro} if claro else {})}, mano), "breve": True}
             self.pendientes[self._numero], self.tarjetas[self._numero] = (mano, args, propuesta), tarjeta
@@ -779,6 +781,15 @@ class Agente:
         hechos.append(ve)
         emite(caja.con_tema({"t": "accion", "ve": ve, "ok": True, "sale": mano.sale}, mano, args))
         return salida if isinstance(salida, list) else str(salida), False
+
+    def _retira(self, args: dict, emite) -> None:
+        """Lo ultimo de ese programa que esperaba su clic ya no vale: hay otra tarjeta en su lugar. El modelo ya lo sabe."""
+        cual = programas.cual(args.get("programa"))
+        viejas = [n for n, (mano, suyos, _p) in self.pendientes.items() if mano.nombre == "usar_programa" and programas.cual(suyos.get("programa")) == cual]
+        if viejas:
+            self.pendientes.pop(viejas[-1], None)
+            self.tarjetas.pop(viejas[-1], None)
+            emite({"t": "retira", "n": viejas[-1]})
 
     def comprueba(self, numero, vista: str) -> None:
         """Que lo que la persona tenia delante al pulsar es lo que se va a hacer."""

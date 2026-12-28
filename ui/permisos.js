@@ -13,15 +13,19 @@ let manos = null;
 function conecta(m){ manos = m; }
 
 // Lo que se aprueba, en palabras: que hace, donde, a que afecta y si tiene vuelta atras. La orden exacta va
-// entera en los detalles; si es codigo libre, ya abiertos.
+// entera en los detalles; si es una orden de Windows, ya abiertos. De un codigo, lo que dice quien lo ha escrito y, aparte,
+// lo que LIV ha leido en el: son dos cosas distintas y se ven distintas.
 function enClaro(c, detalle){
-  const todo = crea('div', 'pm-todo');
+  const todo = crea('div', c.codigo ? 'pm-todo de-codigo' : 'pm-todo');
   const pon_ = (clase, texto, tag = 'p') => { if(texto) todo.append(crea(tag, clase, texto)); };
   pon_('pm-que', '¿' + c.que[0].toUpperCase() + c.que.slice(1) + '?', 'h4');
   pon_('pm-donde', c.donde);
   if(c.para) pon_('pm-para', 'Para qué: ' + c.para);
+  if(c.codigo) pon_('pm-rotulo', 'Qué va a cambiar', 'h5');
   if(c.puntos) todo.append(puntos(c.puntos));
-  for(const x of c.ojo || []) pon_('pm-ojo', x);
+  if(c.no_toca){ pon_('pm-rotulo', 'Qué se queda igual', 'h5'); todo.append(puntos(c.no_toca)); }
+  if(c.leido) pon_('pm-leido', 'He mirado el código: ' + c.leido.map(x => x[0].toLowerCase() + x.slice(1).replace(/\.$/, '')).join('; ') + '.');
+  if(!c.codigo) for(const x of c.ojo || []) pon_('pm-ojo', x);
   pon_('pm-vuelta', c.vuelta);
   if(detalle && c.abre) todo.append(laOrden(detalle, true));
   return todo;
@@ -31,10 +35,10 @@ function puntos(cuales){
   for(const x of cuales) lista.append(crea('li', '', x));
   return lista;
 }
-function laOrden(detalle, abierta){
+function laOrden(detalle, abierta, codigo){
   const mas = crea('details', 'pm-mas');
   mas.open = abierta;
-  mas.append(crea('summary', '', 'Ver la orden exacta'), crea('pre', '', detalle));
+  mas.append(crea('summary', '', codigo ? 'Ver el código' : 'Ver la orden exacta'), crea('pre', '', detalle));
   return mas;
 }
 function pon(ev, alDecidir){
@@ -67,8 +71,10 @@ function pon(ev, alDecidir){
     // Con el clic va la huella de lo que se tenia delante: si no es lo que hay, LIV no lo hace.
     if(alDecidir) await alDecidir(quiere); else await manos.decide({n:ev.n, si:quiere, ...(ev.huella ? {huella:ev.huella} : {})}, caja.hilo);
   }
+  // Un codigo se explica largo y hay que recorrerlo: lo que hay que mirar bien va pegado a los botones, siempre a la vista.
+  if(claro && claro.codigo && claro.ojo) partes.push(crea('p', 'pm-ojo', claro.ojo.join(' ')));
   caja.append(...partes, si, no);
-  if(claro && ev.detalle && !claro.abre) caja.append(laOrden(ev.detalle, false));      // debajo de los botones: abrirla no los esconde
+  if(claro && ev.detalle && !claro.abre) caja.append(laOrden(ev.detalle, false, claro.codigo));      // debajo de los botones: abrirla no los esconde
   if(!alDecidir) cajas.set(ev.n, caja);
   manos.cuelga(caja, ev.hilo);
 }

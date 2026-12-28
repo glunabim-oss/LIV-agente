@@ -1073,11 +1073,37 @@ def detalle(args: dict) -> str:
     return propone(args).detalle
 
 
+# Nombres de funciones y de clases. «SketchUp» y «OneDrive» son nombres propios; «kWh» y «MEP_LIMPIA», tampoco son codigo.
+_DE_CODIGO = re.compile(r"[{}]|=>|\w+\(\)|\b\w*[a-z]\w*_\w+|\b[a-z]{3,}[A-Z]\w*|\b(?!SketchUp|OneDrive|PowerPoint|WhatsApp|SharePoint)(?:[A-Z][a-z]+){2,}\b")
+
+
+def explicado(args: dict) -> dict:
+    """Lo que el modelo le cuenta a la persona de un codigo que ha escrito: que hace, que cambia y que no. Sin eso no se pide el
+    clic: nadie puede aprobar un codigo que no sabe leer. Los nombres de cosas suyas van entre comillas, y ahi no se mira."""
+    e = args.get("explica") if isinstance(args.get("explica"), dict) else {}
+    frases = lambda x: [_corto(f, 400) for f in (x if isinstance(x, list) else []) if str(f or "").strip()]      # noqa: E731
+    titulo, cambia, no_toca = _corto(e.get("titulo"), 400).rstrip(" ."), frases(e.get("cambia")), frases(e.get("no_toca"))
+    mal = ("falta `explica`, con `titulo` y `cambia`" if not titulo or not cambia
+           else "es demasiado largo: el título, en menos de 110 letras, y cada frase, en menos de 160" if len(titulo) > 110 or any(len(f) > 160 for f in cambia + no_toca)
+           else "son demasiadas frases: cinco como mucho en cada lista" if max(len(cambia), len(no_toca)) > 5
+           else "lleva palabras de programar: " + ", ".join(sorted(set(raro))[:4]) if (raro := [m[0] for f in (titulo, *cambia, *no_toca) for m in
+                                                                                       _DE_CODIGO.finditer(re.sub(r"«[^»]*»|\"[^\"]*\"", "", f))])
+           else "")
+    if mal:
+        fallo = Fallo(f"Antes de pedirle el clic a la persona tienes que explicarle ese código para que pueda decidir, y {mal}. Vuelve a pedirlo con `explica` bien "
+                      "puesto. No se ha hecho nada.", "PROGRAMA_SIN_EXPLICAR", 400)
+        fallo.claro = "Preparo mejor la explicación antes de pedirte permiso"
+        raise fallo
+    return {"titulo": titulo, "cambia": cambia, "no_toca": no_toca}
+
+
 def propone(args: dict) -> Propuesta:
     """Lo que se ensena al pedir permiso: entero, o no se pide. En AutoCAD lleva el dibujo donde se va a escribir."""
     p, herramienta, datos, como, enlace = _mira(args)
     if p.id == "sketchup" and not _su_abierto():
         raise _esta_cerrado(p, True)              # un permiso para algo que no se va a poder hacer no sirve
+    if como == "script":
+        explicado(args)
     proyecto = _proyecto(args)
     dibujo = None
     lineas = [f"Programa: {p.nombre}", f"Acción: {herramienta}" + (" (script libre)" if como == "script" else "")]

@@ -4,13 +4,16 @@ Una tarjeta con lo que va a pasar en palabras: que hace, donde, a que afecta y s
 datos de la orden, no de lo que cuente el modelo: lo que el diga va aparte y con su nombre («Para qué»). La orden
 exacta no se pierde: va entera en los detalles, a un clic. Si aqui no se sabe decir, se devuelve {} y la tarjeta
 ensena el texto de siempre.
+
+Cuando es codigo, lo que se quiere hacer solo lo sabe quien lo ha escrito: eso lo dice el, y al lado va lo que LIV ha leido
+en el codigo por su cuenta (nucleo/lee_codigo.py), con su nombre cada cosa.
 """
 from __future__ import annotations
 
 import collections
 import json
 
-from . import entrega, historial, plano, programas
+from . import entrega, historial, lee_codigo, plano, programas
 from .errores import Fallo
 from .propuesta import Propuesta
 
@@ -39,6 +42,15 @@ MIRA = 400                                        # de cuantos objetos se pregun
 def _corto(x, tope: int = LIMITE) -> str:
     dicho = " ".join(str(x or "").split())
     return dicho if len(dicho) <= tope else dicho[:tope - 1].rstrip() + "…"
+
+
+def _frases(x, tope: int) -> str:
+    """Hasta donde quepa, pero por frases enteras."""
+    dicho = " ".join(str(x or "").split())
+    if len(dicho) <= tope:
+        return dicho
+    fin = max(dicho.rfind(c, 0, tope) for c in (". ", "; "))
+    return dicho[:fin].rstrip(" .;") + "." if fin > 40 else _corto(dicho, tope)
 
 
 def _lista(x) -> list:
@@ -145,8 +157,12 @@ def _programa(args: dict, propuesta: Propuesta | None) -> dict:
     p, herramienta, datos, como, _enlace = programas._mira(args)
     donde = p.nombre
     if como == "script":
-        return {"que": f"Ejecutar un programa escrito por LIV dentro de {p.nombre}", "donde": donde, "puntos": [], "vuelta": "", "si": "Sí, ejecutar", "abre": True,
-                "ojo": ["Es código libre: puede cambiar cualquier cosa del modelo. Si no lo esperabas, di que no."]}
+        e = programas.explicado(args)
+        campo = next((c for c in ("code", "script", "lisp") if isinstance(datos.get(c), str)), "")
+        hace, ojo = lee_codigo.lee(p.id, datos.get(campo) or "", campo == "lisp" or "lisp" in herramienta)
+        titulo = programas._proyecto(args) or (propuesta.dibujo.get("titulo") if propuesta else "")
+        return {"que": e["titulo"], "donde": donde + (f" · {titulo}" if titulo else ""), "puntos": e["cambia"], "no_toca": e["no_toca"], "leido": hace, "ojo": ojo,
+                "vuelta": "", "si": "Sí, hazlo", "codigo": True}
     if p.id == "autocad":
         titulo = propuesta.dibujo.get("titulo") if propuesta else ""
         return {**_autocad(herramienta, datos), "donde": donde + (f" · {titulo}" if titulo else "")}
@@ -177,6 +193,6 @@ def claro(herramienta: str, args: dict, propuesta: Propuesta | None = None) -> d
             return {}
     except Exception:                             # noqa: BLE001 - sin tarjeta clara se ensena la orden entera, nunca nada
         return {}
-    if sale and herramienta in ("usar_programa", "plano_autocad") and str(args.get("para_que") or "").strip():
-        sale["para"] = _corto(args["para_que"], 240)
+    if sale and "codigo" not in sale and herramienta in ("usar_programa", "plano_autocad") and str(args.get("para_que") or "").strip():
+        sale["para"] = _frases(args["para_que"], 300)
     return {k: v for k, v in sale.items() if v}

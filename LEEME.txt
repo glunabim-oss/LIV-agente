@@ -1522,7 +1522,12 @@ Cómo trabaja en ellos:
   va entera en «Ver la orden exacta».
 - En AutoCAD confirma sola qué dibujo tienes delante antes de pedirte permiso,
   y no escribe en otro: si cambias de dibujo, te lo dice y no toca nada.
-- Si pides un cambio con código libre, la tarjeta lo avisa y lo enseña abierto.
+- Si para hacerlo LIV tiene que escribir un código (en Revit, AutoCAD o
+  Blender), la tarjeta te lo cuenta en palabras: qué va a cambiar y qué se
+  queda igual. Aparte te dice lo que ha comprobado leyendo ese código, y avisa
+  junto a los botones si borra, guarda o saca archivos. El código está plegado
+  en «Ver el código», por si quieres mirarlo.
+- Si una tarjeta reemplaza a otra, la vieja se quita sola.
 - Avisa de lo delicado: a quién escribirá Google, si se sincroniza con el
   modelo central de Revit, si algo borra.
 - Gmail: deja el borrador; enviarlo lo haces tú.
