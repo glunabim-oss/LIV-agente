@@ -114,7 +114,7 @@ def sin_nadie(mano):
     """La misma herramienta para quien trabaja sin una persona delante (un encargo, lo que busca la voz): una
     direccion que no ha salido no espera un clic que nadie dara; se dice, y que la busque."""
     def lee_sabida(args):
-        if nueva(args):
+        if mano.recela(args) if mano.recela else nueva(args):
             raise Fallo("Esa dirección no ha salido en ninguna búsqueda, así que no la abro. Búscala antes en internet, o "
                         "usa una de las que ya han salido.", "PAGINA_NUEVA", 403)
         return mano.hace(args)

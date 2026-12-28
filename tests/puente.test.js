@@ -126,7 +126,7 @@ async function abre(rutas={},{llave='#llave',estado={},prepara=()=>{}}={}){
   caja.globalThis=caja;caja.window=caja;               // como en un navegador
   prepara(caja);
   vm.createContext(caja);
-  vm.runInContext(ui('formato.js')+'\n'+(caja.LivEscucha?'':ui('escucha.js')+'\n')+ui('puente.js')+'\n;globalThis.__=({ver:()=>({etapa,ocupada,viva,cerrada})})',caja);
+  vm.runInContext(ui('formato.js')+'\n'+(caja.LivEscucha?'':ui('escucha.js')+'\n')+(caja.LivAtenta?'':ui('atenta.js')+'\n')+ui('puente.js')+'\n;globalThis.__=({ver:()=>({etapa,ocupada,viva,cerrada})})',caja);
   await new Promise(r=>setTimeout(r,20));
   const lineas=()=>ids.hablado.children.map(k=>[[k.className,...k.nombres].join(' ').trim(),k.textContent]);
   const escribe=async t=>{ids.dicho.value=t;await ids.barra.onsubmit({preventDefault(){}})};
@@ -393,6 +393,13 @@ test('Una acción que falla se ve como fallo, con su motivo',async()=>{
   const v=await abre({turno:()=>[{t:'accion',ve:'abrir · revit',ok:false,dice:'No encuentro eso.',sale:false},FIN]});
   await v.escribe('abre revit');
   assert.deepEqual(v.lineas()[1],['hace falla','abrir · revit · No encuentro eso.']);
+});
+
+test('Usando el PC hay un solo renglón, que va diciendo por dónde va; la tarea siguiente empieza otro',async()=>{
+  const v=await abre({turno:()=>[{t:'mano',paso:1,d:'mira la pantalla'},{t:'mano',paso:2,d:'clic'},{t:'accion',ve:'usar tu PC · rellenar la ficha',ok:true},
+    {t:'mano',paso:1,d:'escribe'},FIN]});
+  await v.escribe('rellena la ficha');
+  assert.deepEqual(v.lineas().slice(1,4).map(l=>l[1]),['En tu PC · paso 2 · clic','usar tu PC · rellenar la ficha','En tu PC · paso 1 · escribe']);
 });
 
 test('Lo que sale del PC queda marcado',async()=>{

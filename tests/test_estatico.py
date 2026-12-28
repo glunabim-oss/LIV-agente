@@ -332,7 +332,7 @@ class CatalogoTests(unittest.TestCase):
                           "editar_word", "editar_excel", "pdf_de_revision", "archivar_entregable",
                           "preparar_whatsapp", "leer_chat", "leer_pagina", "moverse", "mostrar", "proyectos_de_carpetas", "monday",
                           "monday_anotar", "monday_agente", "monday_responder", "monday_subir", "consumo", "mirar_web", "guardar_catalogo",
-                          "cuaderno", "apuntar_cuaderno", "resumen_y_avisos"])
+                          "cuaderno", "apuntar_cuaderno", "resumen_y_avisos", "usar_el_pc", "modelar_aparte"])
         self.assertEqual(herramientas.para_claude(herramientas.CATALOGO),
                          herramientas.para_claude(herramientas.CATALOGO))
 
@@ -342,11 +342,13 @@ class CatalogoTests(unittest.TestCase):
                           "borrar_proyecto",                                     # se lleva su bitácora, y no vuelve
                           "archivar_entregable",                                 # escribe en la carpeta de un proyecto
                           "monday_anotar",                                       # lo que dará por sabido de su Monday
-                          "monday_agente", "monday_responder", "monday_subir"])  # cambian algo allí
+                          "monday_agente", "monday_responder", "monday_subir",   # cambian algo allí
+                          "usar_el_pc"])                                         # el ratón y el teclado, en cualquier programa
 
     def test_what_leaves_the_pc_is_marked(self):
         self.assertEqual({h.nombre for h in herramientas.CATALOGO if h.sale},
-                         {"ver_pantalla", "leer_archivo", "tiempo_que_hace",    # la ciudad del panel
+                         {"ver_pantalla", "usar_el_pc",                          # lo que se ve en la pantalla
+                          "leer_archivo", "tiempo_que_hace",                     # la ciudad del panel
                           "lo_hablado",                                          # lo de otro día vuelve a viajar
                           "mirar_archivo",                                       # la imagen o las páginas, tal cual
                           "correo", "leer_correo",                               # lo que hay en el buzón y lo que dice

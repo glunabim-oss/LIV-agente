@@ -8,6 +8,7 @@
        dicho(texto)    la frase, ya cerrada
        nivel(0..1)     cuanto entra por el microfono
        cae(error)      se ha perdido y no se ha podido recuperar
+       antes()         (si esta) lo que se dijo antes de estar conectada, a trozos: va delante
 
    Y las cuentas para interrumpirla: que es su propia voz de vuelta por los altavoces y que es la persona. */
 const LivEscucha=(()=>{
@@ -107,8 +108,10 @@ const LivEscucha=(()=>{
       await contexto.audioWorklet.addModule('/escucha-entra.js');
       await engancha();
       const nodo=new AudioWorkletNode(contexto,'liv-entra',{numberOfOutputs:0});
+      let primera=true;
       nodo.port.onmessage=m=>{
         if(cerrada)return;
+        if(primera){primera=false;for(const pcm of (manos.antes?manos.antes():[]))manda(pcm)}
         manos.nivel(Math.min(1,m.data.fuerza*7));
         manda(m.data.pcm);
       };

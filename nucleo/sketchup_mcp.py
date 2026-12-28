@@ -785,10 +785,37 @@ def _colores(hechas) -> list[dict]:
     return salen
 
 
-def boceto(nombre=None, piezas=None, base=None, quita=None, vistas=None, solo=None, descripcion=None) -> tuple[dict, bytes]:
+def _quiere(vistas) -> list[str]:
+    quiere = [pc.plano(str(v)).strip() for v in vistas][:3]
+    if any(v not in boceto3d.VISTAS for v in quiere):
+        raise Fallo("Las vistas son: " + ", ".join(boceto3d.VISTAS) + ".", "SKETCHUP_VISTA", 400)
+    return quiere
+
+
+def _pinta(dato: dict, quiere: list[str], solo=None) -> bytes:
+    dibuja = [h for h in dato["piezas"] if not solo or h["de"] in solo]
+    if not dibuja:
+        raise Fallo("En `solo` van nombres de piezas de este boceto.", "SKETCHUP_BOCETO", 400)
+    return boceto3d.png([boceto3d.pinta(_colores(dibuja), v) for v in quiere])
+
+
+def dibujo(cual, vistas, solo=None, buzon: Path | None = None) -> bytes:
+    """Un boceto que ya esta, visto desde donde se diga."""
+    suyo = _lee_boceto(cual, buzon)
+    return _pinta(equipo(suyo["nombre"], suyo["piezas"]), _quiere(vistas), solo)
+
+
+def resumen(cual, buzon: Path | None = None) -> dict:
+    """Que es un boceto que ya esta: su nombre, sus medidas y sus piezas."""
+    suyo = _lee_boceto(cual, buzon)
+    return {"nombre": suyo["nombre"], "medidas_mm": _medidas(equipo(suyo["nombre"], suyo["piezas"])["caja"]),
+            "piezas": [p["nombre"] for p in suyo["piezas"]]}
+
+
+def boceto(nombre=None, piezas=None, base=None, quita=None, vistas=None, solo=None, descripcion=None, buzon=None) -> tuple[dict, bytes]:
     """Apuntarlo y dibujarlo. Con `base`, las piezas son las que cambian o se anaden: se reconocen por su nombre."""
     if base:
-        antes = _lee_boceto(base)
+        antes = _lee_boceto(base, buzon)
         nuevas = piezas or []
         if not isinstance(nuevas, list) or any(not isinstance(p, dict) or not p.get("nombre") for p in nuevas):
             raise Fallo("Al cambiar un boceto, cada pieza lleva el `nombre` de la que cambia, o uno nuevo si se añade.", "SKETCHUP_BOCETO", 400)
@@ -808,19 +835,15 @@ def boceto(nombre=None, piezas=None, base=None, quita=None, vistas=None, solo=No
     nombres = [str(p.get("nombre") or f"pieza {n}") for n, p in enumerate(piezas, 1)]
     if len(set(nombres)) < len(nombres):
         raise Fallo("Hay dos piezas con el mismo nombre: ponles nombres distintos, que con ellos se corrigen.", "SKETCHUP_BOCETO", 400)
-    quiere = [pc.plano(str(v)).strip() for v in vistas or ["frente", "iso"]][:3]
-    if any(v not in boceto3d.VISTAS for v in quiere):
-        raise Fallo("Las vistas son: " + ", ".join(boceto3d.VISTAS) + ".", "SKETCHUP_VISTA", 400)
-    dibuja = [h for h in dato["piezas"] if not solo or h["de"] in solo]
-    if not dibuja:
-        raise Fallo("En `solo` van nombres de piezas de este boceto.", "SKETCHUP_BOCETO", 400)
-    imagen = boceto3d.png([boceto3d.pinta(_colores(dibuja), v) for v in quiere])
+    quiere = _quiere(vistas or ["frente", "iso"])
+    imagen = _pinta(dato, quiere, solo)
+    buzon = buzon or _buzon()
     cual = f"b{int(time.time() * 1000)}{next(_NUMERO) % 10}"
-    _buzon().mkdir(parents=True, exist_ok=True)
-    provisional = _buzon() / f"boceto-{cual}.tmp"
+    buzon.mkdir(parents=True, exist_ok=True)
+    provisional = buzon / f"boceto-{cual}.tmp"
     provisional.write_text(json.dumps({"nombre": dato["nombre"], "piezas": [{**p, "nombre": n} for p, n in zip(piezas, nombres)],
                                        "descripcion": dato.get("descripcion", "")}, ensure_ascii=False), encoding="utf-8")
-    os.replace(provisional, _buzon() / f"boceto-{cual}.json")
+    os.replace(provisional, buzon / f"boceto-{cual}.json")
     return {"boceto": cual, "medidas_mm": _medidas(dato["caja"]), "piezas": nombres, "vistas": quiere,
             "ahora": "Compáralo con las fotos y el plano. Si algo no se parece, corrígelo con `base` y solo las piezas que cambian. "
                      "Cuando esté bien, crear_equipo con este `boceto`."}, imagen
@@ -891,6 +914,40 @@ def guardar_copia(nombre=None, ventana=None) -> dict:
     return {"guardado_en": str(ruta), "que_mirar": visto["que_mirar"]}
 
 
+COMO_BOCETO = (
+    "Dibuja un equipo SIN tocar el modelo y te devuelve su imagen, para que lo compares con las fotos y el plano y lo corrijas las veces "
+    "que haga falta antes de pedir permiso. Empieza siempre por aquí. TODO EN MILÍMETROS, alrededor del punto de inserción [0, 0, 0]: x = "
+    "ancho, y = fondo (el frente mira hacia -y), z = alto. Para corregir: `base` (el número del boceto anterior), en `piezas` solo las que "
+    "cambian o se añaden (con su `nombre`; sin `forma`, basta con los campos que cambian) y en `quita` las que sobran. `vistas`, hasta tres: frente, atras, derecha, izquierda, planta, abajo, "
+    "iso, iso_izquierda, iso_atras, iso_abajo; para comparar con una foto, la que mire desde el mismo lado, y sola si importa el detalle. `solo`: nombres de piezas, para verlas de cerca.\n"
+    "Cada pieza: `nombre` (único), `forma`, `en` [x, y, z], `color` #rrggbb, `opacidad` 0-1 y, si hace falta, `gira` [gx, gy, gz] en grados (alrededor "
+    "de su `en`), `espejo` x, y o z para tener también su otra mitad al otro lado del 0 (o {x: 300} si el plano va por ahí), y "
+    "`repite` {veces, paso: [x, y, z]} (una lista de dos hace una cuadrícula, o una fila en ronda) o {veces, alrededor: z, centro: [x, y, z], grados: 360} en "
+    "ronda (pernos, aspas, rejillas redondas). Nada mide menos de 1 mm, ni dos puntos seguidos están más cerca; el relieve de un texto, desde 0,5. "
+    "Formas:\n"
+    "- caja: `medidas` [ancho, fondo, alto]; `en` es su esquina más baja. `eje`: hacia dónde se levanta (z). `redondeo`: radio de las cuatro "
+    "aristas que van con el eje. `canto`: radio con que se redondean los bordes de sus dos tapas. `grosor`: la deja hueca, como un marco. Un "
+    "frontal de chapa: eje y, redondeo 12, canto 4.\n"
+    "- cilindro: `diametro`, `largo`, `eje`, `en` = centro de su base; `diametro_final` hace un cono; `canto`.\n"
+    "- tubo: `diametro`, `interior`, `largo`, `eje`, `en`.\n"
+    "- prisma: `perfil` [[a, b] o [a, b, radio], …] y `largo` por `eje`; el radio redondea esa esquina, y uno grande la vuelve un arco; `canto`. Con eje z el perfil es [x, "
+    "y]; con x, [y, z]; con y, [x, z]. Para paneles y relieves de cualquier contorno.\n"
+    "  Con `huecos` queda agujereado de lado a lado (sin canto): cada uno {diametro} o {medidas: [a, b], redondeo} o {perfil}, con `en` [a, b] su "
+    "centro y, si se repite, `repite` {veces, paso: [a, b]} o {veces, diametro} en círculo. Bridas, placas, bocas en un frontal.\n"
+    "- esfera: `diametro`, o `medidas` [x, y, z] para un huevo; `en` es su centro.\n"
+    "- transicion: de un contorno a otro a lo largo del eje: `desde` y `hasta` (cada uno {diametro} o {medidas: [a, b], redondeo} o {perfil}, "
+    "con `en` [a, b] su centro; un `perfil` se mueve eso) y `largo`. Reducciones, campanas.\n"
+    "- secciones: UNA superficie suave que pasa por varios contornos: `secciones` [{a: altura en el eje, y su contorno como los de transicion}, "
+    "…] y `eje`. Para todo lo que no es recto ni redondo: asientos, carcasas abombadas, volutas, asas gruesas, patas que se afinan. Con 4 a 8 suele "
+    "bastar. `recto`: true la hace con quiebros.\n"
+    "- torno: `perfil` [[radio, altura], …] que da la vuelta al `eje`, de una punta a la otra, sin cerrarlo (radio 0 solo en las puntas): mandos, manómetros, bridas, purgadores.\n"
+    "- tuberia: `recorrido` [[x, y, z], …], `diametro` y `codo` (radio de curva). Los codos salen solos. Con `medidas` [ancho, "
+    "alto] y `redondeo` en vez de `diametro` es una barra plana o cuadrada que sigue el recorrido; `cerrado`: true la une con su principio (marcos, "
+    "juntas, aros).\n"
+    "- texto: `texto`, `alto`, `cara` (frente, atras, derecha, izquierda, arriba, abajo), `relieve`, `negrita`, `gira` (un número: grados dentro de su "
+    "cara, 90 de abajo arriba); `en` es su centro.")
+
+
 # ───── El servidor ──────────────────────────────────────────────
 
 def servidor():
@@ -935,38 +992,7 @@ def servidor():
     def _ver(desde: str = "actual", ids: list[int] | None = None, ventana: int | None = None):
         return Image(data=hace(ver, desde, ids, ventana), format="png")
 
-    @su.tool(name="boceto", annotations=mira, description=(
-        "Dibuja un equipo SIN tocar el modelo y te devuelve su imagen, para que lo compares con las fotos y el plano y lo corrijas las veces "
-        "que haga falta antes de pedir permiso. Empieza siempre por aquí. TODO EN MILÍMETROS, alrededor del punto de inserción [0, 0, 0]: x = "
-        "ancho, y = fondo (el frente mira hacia -y), z = alto. Para corregir: `base` (el número del boceto anterior), en `piezas` solo las que "
-        "cambian o se añaden (con su `nombre`; sin `forma`, basta con los campos que cambian) y en `quita` las que sobran. `vistas`, hasta tres: frente, atras, derecha, izquierda, planta, abajo, "
-        "iso, iso_izquierda, iso_atras, iso_abajo; para comparar con una foto, la que mire desde el mismo lado, y sola si importa el detalle. `solo`: nombres de piezas, para verlas de cerca.\n"
-        "Cada pieza: `nombre` (único), `forma`, `en` [x, y, z], `color` #rrggbb, `opacidad` 0-1 y, si hace falta, `gira` [gx, gy, gz] en grados (alrededor "
-        "de su `en`), `espejo` x, y o z para tener también su otra mitad al otro lado del 0 (o {x: 300} si el plano va por ahí), y "
-        "`repite` {veces, paso: [x, y, z]} (una lista de dos hace una cuadrícula, o una fila en ronda) o {veces, alrededor: z, centro: [x, y, z], grados: 360} en "
-        "ronda (pernos, aspas, rejillas redondas). Nada mide menos de 1 mm, ni dos puntos seguidos están más cerca; el relieve de un texto, desde 0,5. "
-        "Formas:\n"
-        "- caja: `medidas` [ancho, fondo, alto]; `en` es su esquina más baja. `eje`: hacia dónde se levanta (z). `redondeo`: radio de las cuatro "
-        "aristas que van con el eje. `canto`: radio con que se redondean los bordes de sus dos tapas. `grosor`: la deja hueca, como un marco. Un "
-        "frontal de chapa: eje y, redondeo 12, canto 4.\n"
-        "- cilindro: `diametro`, `largo`, `eje`, `en` = centro de su base; `diametro_final` hace un cono; `canto`.\n"
-        "- tubo: `diametro`, `interior`, `largo`, `eje`, `en`.\n"
-        "- prisma: `perfil` [[a, b] o [a, b, radio], …] y `largo` por `eje`; el radio redondea esa esquina, y uno grande la vuelve un arco; `canto`. Con eje z el perfil es [x, "
-        "y]; con x, [y, z]; con y, [x, z]. Para paneles y relieves de cualquier contorno.\n"
-        "  Con `huecos` queda agujereado de lado a lado (sin canto): cada uno {diametro} o {medidas: [a, b], redondeo} o {perfil}, con `en` [a, b] su "
-        "centro y, si se repite, `repite` {veces, paso: [a, b]} o {veces, diametro} en círculo. Bridas, placas, bocas en un frontal.\n"
-        "- esfera: `diametro`, o `medidas` [x, y, z] para un huevo; `en` es su centro.\n"
-        "- transicion: de un contorno a otro a lo largo del eje: `desde` y `hasta` (cada uno {diametro} o {medidas: [a, b], redondeo} o {perfil}, "
-        "con `en` [a, b] su centro; un `perfil` se mueve eso) y `largo`. Reducciones, campanas.\n"
-        "- secciones: UNA superficie suave que pasa por varios contornos: `secciones` [{a: altura en el eje, y su contorno como los de transicion}, "
-        "…] y `eje`. Para todo lo que no es recto ni redondo: asientos, carcasas abombadas, volutas, asas gruesas, patas que se afinan. Con 4 a 8 suele "
-        "bastar. `recto`: true la hace con quiebros.\n"
-        "- torno: `perfil` [[radio, altura], …] que da la vuelta al `eje`, de una punta a la otra, sin cerrarlo (radio 0 solo en las puntas): mandos, manómetros, bridas, purgadores.\n"
-        "- tuberia: `recorrido` [[x, y, z], …], `diametro` y `codo` (radio de curva). Los codos salen solos. Con `medidas` [ancho, "
-        "alto] y `redondeo` en vez de `diametro` es una barra plana o cuadrada que sigue el recorrido; `cerrado`: true la une con su principio (marcos, "
-        "juntas, aros).\n"
-        "- texto: `texto`, `alto`, `cara` (frente, atras, derecha, izquierda, arriba, abajo), `relieve`, `negrita`, `gira` (un número: grados dentro de su "
-        "cara, 90 de abajo arriba); `en` es su centro."))
+    @su.tool(name="boceto", annotations=mira, description=COMO_BOCETO)
     def _boceto(nombre: str = "", piezas: list[dict[str, Any]] | None = None, base: str = "", quita: list[str] | None = None,
                 vistas: list[str] | None = None, solo: list[str] | None = None, descripcion: str = ""):
         dicho, imagen = hace(boceto, nombre, piezas, base, quita, vistas, solo, descripcion)

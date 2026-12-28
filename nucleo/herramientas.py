@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Callable
 
 from .errores import Fallo
-from . import (agenda, archivos, avisos, consumo, contactos, correo, cuaderno, diario, edita, encargos, habilidades, iniciativa, memoria, paginas, pc, personalidad,
+from . import (agenda, archivos, avisos, consumo, contactos, correo, cuaderno, diario, edita, encargos, habilidades, iniciativa, manejo, memoria, paginas, pc, personalidad,
                monday, monday_agentes, monday_tablero, programas, proyectos, reuniones, rutinas,
                tablero, taller, tareas, tiempo, vista, whatsapp)
 
@@ -1230,6 +1230,29 @@ CATALOGO = (
          "vuelve": {"type": "string", "enum": list(iniciativa.TIPOS), "description": "La clase de avisos que vuelve a querer."},
          "pausa": {**TEXTO, "description": "Hasta qué día no cuenta nada: «el lunes», «2027-01-04»."}},
         iniciativa.dice, lambda a: "resumen y avisos", sale=True, mancha=lambda a: not any(v not in (None, "") for v in a.values())),
+    Herramienta(
+        "usar_el_pc",
+        "Hace una tarea manejando el ratón y el teclado en CUALQUIER programa o web que la persona tenga en su PC, mirando la "
+        "pantalla. Es el último recurso, porque es lento y gasta más: antes mira si lo hace otra herramienta tuya o un programa "
+        "conectado (`programas`), y si solo quiere saber qué hay en la pantalla usa ver_pantalla. Quien la hace no ha oído la "
+        "conversación: en `tarea` escribe todo lo que necesita (en qué programa, qué datos, dónde se guarda y cómo se sabe que "
+        "está hecho). Si hay que enviar, publicar, borrar o guardar encima, dilo con todas las letras solo si la persona lo ha "
+        "pedido; si no, lo dejará preparado para que lo pulse ella. No entra en bancos, contraseñas, pagos ni consolas.",
+        {"tarea": {**TEXTO, "description": "La tarea entera, que se entienda sola, en segunda persona."}},
+        lambda a: "Esto espera el permiso de la persona.", lambda a: "usar tu PC · " + _corta(a.get("tarea"), 60), ("tarea",),
+        permiso=True, sale=True, detalle=manejo.detalle, ajeno=True),
+    Herramienta(
+        "modelar_aparte",
+        "Modela en 3D un equipo o una pieza de verdad (una caldera, una bomba, una válvula, un mueble) APARTE, para SketchUp: uno busca la ficha y las fotos y "
+        "lo dibuja, y otro lo compara con ellas y se lo devuelve si está pobre. Tú sigues atendiendo a la persona. Es lo que se usa siempre que pida modelar algo que "
+        "existe, o dejarlo más detallado; no hace falta que SketchUp esté abierto. Al acabar, la persona ve el dibujo con un botón para ponerlo en su modelo. Las fotos que haya "
+        "mandado hace un rato van solas. Para un volumen sencillo, mover o borrar, no: eso hazlo con `usar_programa`.",
+        {"que": {**TEXTO, "description": "Qué hay que modelar, que se entienda solo: marca y modelo exactos, medidas o partes que haya dicho, y lo que le importa a la persona."},
+         "titulo": {**TEXTO, "description": "De dos a seis palabras: «Baxi Luna Duo-Tec MP+ 1.50»."},
+         "boceto": {**TEXTO, "description": "Opcional. El número de un boceto anterior («b12»), para cambiarlo en vez de empezar otro."},
+         "sustituye": {"type": "integer", "description": "Opcional. Si va en lugar de uno que ya está en el modelo, su id (lo da mirar_modelo)."}},
+        lambda a: encargos.modelar(a.get("que", ""), a.get("titulo") or "", a.get("boceto") or "", a.get("sustituye")),
+        lambda a: "modelar aparte · " + _corta(a.get("titulo") or a.get("que"), 50), ("que", "titulo")),
 )
 
 # La busqueda en internet la hace Anthropic en sus servidores: aqui solo se pide.
@@ -1253,12 +1276,13 @@ TEMAS = {
     "monday": ("monday", "monday_anotar", "monday_agente", "monday_responder", "monday_subir"),
     "archivos": ("buscar_archivos", "leer_archivo", "escribir_archivo", "mirar_archivo", "encargar", "encargos",
                  "editar_word", "editar_excel", "pdf_de_revision", "archivar_entregable", "leer_chat"),
-    "pc": ("abrir", "equipo", "ver_pantalla", "ejecutar"),
+    "pc": ("abrir", "equipo", "ver_pantalla", "ejecutar", "usar_el_pc"),
 }
 # `mostrar` no tiene un tema fijo: el que se le pida (nucleo/vista.py).
 SIN_TEMA = ("recordar", "olvidar", "habilidad", "guardar_habilidad", "borrar_habilidad", "cambiar_caracter",
             "pensar_a_fondo", "lo_hablado", "borrar_lo_hablado", "preparar_whatsapp", "leer_pagina", "mirar_web", "guardar_catalogo",
-            "moverse", "mostrar", "consumo", "cuaderno", "apuntar_cuaderno", "resumen_y_avisos")
+            "moverse", "mostrar", "consumo", "cuaderno", "apuntar_cuaderno", "resumen_y_avisos",
+            "modelar_aparte")                         # se pide desde donde se este trabajando, y ahi se queda
 _TEMA = {nombre: tema_ for tema_, nombres in TEMAS.items() for nombre in nombres}
 
 
@@ -1281,7 +1305,8 @@ borrar_habilidad cambiar_caracter encargar rutina vigilar_carpeta guardar_adjunt
 apuntar_cita cambiar_cita borrar_cita cita_a_calendario enviar_cita apuntar_tarea cambiar_tarea borrar_tarea
 apuntar_contacto cambiar_contacto borrar_contacto apuntar_proyecto cambiar_proyecto anotar_proyecto borrar_proyecto
 proyectos_de_carpetas grabar_reunion reunion_de_archivo usar_acta editar_word editar_excel pdf_de_revision
-archivar_entregable preparar_whatsapp moverse mostrar borrar_lo_hablado monday_anotar monday_subir apuntar_cuaderno""".split())
+archivar_entregable preparar_whatsapp moverse mostrar borrar_lo_hablado monday_anotar monday_subir apuntar_cuaderno
+usar_el_pc modelar_aparte""".split())
 # Las que dejan una lista en su panel: leersela en alto es repetir lo que tiene delante.
 A_LA_VISTA = frozenset("agenda tareas proyectos contactos correo buscar_archivos programas avisos_puestos rutinas encargos monday".split())
 # Un paso dentro de un programa (SketchUp, Revit, Monday): se trabaja con varios seguidos, y contarlos no hace falta.

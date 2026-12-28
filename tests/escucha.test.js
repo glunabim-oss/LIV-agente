@@ -28,8 +28,8 @@ function monta(responde){
     AudioWorkletNode:class{constructor(){this.port={};m.nodo=this}}};
   caja.window=caja;
   const L=vm.runInNewContext(guion('sonido.js')+'\n'+guion('escucha.js')+'\n;LivEscucha',caja);
-  m.abre=()=>L.abre(async()=>{m.pases++;return {pase:'pase'+m.pases,donde:'wss://api.elevenlabs.io/x',oidos:OIDOS}},
-    {parcial:t=>m.visto.push(['parcial',t]),dicho:t=>m.visto.push(['dicho',t]),nivel:n=>m.visto.push(['nivel',n]),cae:e=>m.visto.push(['cae',e.message])});
+  m.abre=antes=>L.abre(async()=>{m.pases++;return {pase:'pase'+m.pases,donde:'wss://api.elevenlabs.io/x',oidos:OIDOS}},
+    {parcial:t=>m.visto.push(['parcial',t]),dicho:t=>m.visto.push(['dicho',t]),nivel:n=>m.visto.push(['nivel',n]),cae:e=>m.visto.push(['cae',e.message]),antes});
   m.habla=(...n)=>m.nodo.port.onmessage({data:{pcm:Int16Array.from(n).buffer,fuerza:.1}});
   return m;
 }
@@ -129,4 +129,14 @@ test('callar, colgar y despedirse solo si es eso lo que se dice',()=>{
   assert.ok(L.cuelga('cierra el micrófono')&&!L.cuelga('cuelga el cuadro en la agenda'));
   for(const si of ['eso es todo, gracias','vale, hasta luego','nada más'])assert.ok(L.adios(si),si);
   for(const no of ['nada más llegar me avisas','no hay nada más que añadir a la lista'])assert.ok(!L.adios(no),no);
+});
+
+test('lo que se dijo detrás de «Oye LIV», antes de estar conectada, va delante',async()=>{
+  const m=monta(ws=>ws.empieza());
+  let veces=0;
+  await m.abre(()=>{veces++;return [Int16Array.from([7]).buffer,Int16Array.from([8]).buffer]});
+  m.habla(9);m.habla(10);
+  const dichos=m.sockets[0].mandado.map(x=>Buffer.from(x.audio_base_64,'base64').readInt16LE(0));
+  assert.deepEqual(dichos,[7,8,9,10]);
+  assert.equal(veces,1);
 });

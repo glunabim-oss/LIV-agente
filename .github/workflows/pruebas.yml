@@ -26,7 +26,8 @@ jobs:
           node-version: "22"
       - name: El paquete de Claude y el revisor
         # pytest no es para estas pruebas: lo usa por dentro el validador oficial de IFC.
-        run: python -m pip install --quiet anthropic pyflakes pytest "mcp>=2,<3" "pypdf>=5,<8"
+        run: python -m pip install --quiet anthropic pyflakes pytest "mcp>=2,<3" "pypdf>=5,<8" $(python -E -s -B -c "from nucleo.oye import PIDE; print(' '.join(PIDE))" | tr -d '\r')
+        shell: bash
       - name: El motor de modelos IFC, con las versiones que instala LIV
         shell: bash
         # Sin el, las pruebas de choques, cubicaciones y reglas se saltan: aqui tienen que correr, tambien en Windows.

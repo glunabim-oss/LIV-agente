@@ -7,6 +7,8 @@ description: Modelar en 3D cualquier elemento con detalle (un equipo, una válvu
 
 Vale para lo que pidan: una bomba, un cassette, una rejilla, una válvula, una silla, una farola. Lo que se espera es que quien lo conozca
 lo reconozca al verlo. Una caja con las medidas correctas no vale.
+**Si hablas con la persona y es para SketchUp, no lo hagas aquí: `modelar_aparte`.** Lo hacen entre dos, uno dibuja y otro revisa, y tú sigues libre.
+Lo que viene es para quien modela, y para Blender, Revit o AutoCAD.
 Trabaja sin ir contándolo: al principio una frase corta («Busco la ficha y lo modelo») y nada más hasta el permiso.
 
 **No empieces mirando si el programa está abierto, ni te pares si no contesta.** En SketchUp, los pasos 1, 2 y 3 (la ficha, las fotos y el

@@ -108,9 +108,9 @@ class ProgramaTests(Limpio):
             self.assertIn("que está conectado", taller.nota())
             fila["cerrado"] = True
             self.assertIn("ahora no contesta", taller.nota())
-            self.assertNotIn("boceto", taller.nota())
+            self.assertNotIn("modelar_aparte", taller.nota())
             taller.elige("sketchup")
-            self.assertIn("ve haciendo el boceto", taller.nota())
+            self.assertIn("`modelar_aparte`", taller.nota())
 
     def test_by_voice_she_opens_it_on_that_program(self):
         red = Red(respuesta([usa("mostrar", {"panel": "charla", "cual": "Revit"})], "tool_use"), T("Listo."))

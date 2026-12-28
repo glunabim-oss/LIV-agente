@@ -237,6 +237,75 @@ def apunta(usd: float) -> dict:
     return got
 
 
+TOPE_CODIGO = "TOPE_MES"
+AVISA = 0.8                       # con esto gastado se avisa, antes de llegar
+
+
+def tope_mes() -> float | None:
+    """Lo mas que la persona quiere gastar en Claude al mes, en dolares. None: no ha puesto tope."""
+    dicho = lugar.ajustes().get("tope_mes")
+    return float(dicho) if isinstance(dicho, (int, float)) and not isinstance(dicho, bool) and 0 < dicho < 100_000 else None
+
+
+def deja() -> None:
+    """Antes de cada llamada a Claude: con el tope del mes alcanzado, no se hace."""
+    tope = tope_mes()
+    if tope is not None and float(gasto().get("usd", 0.0)) >= tope:
+        raise Fallo(f"He llegado al tope de {_dolares(tope)} que pusiste para este mes, así que no gasto más en Claude. Puedes subirlo en "
+                    "Ajustes, en «Gasto».", TOPE_CODIGO, 402)
+
+
+def _dolares(n: float) -> str:
+    return (f"{n:.0f}" if n == int(n) else f"{n:.2f}".replace(".", ",")) + " dólares"
+
+
+def aviso_tope() -> str:
+    """Lo que hay que decirle a la persona del tope del mes, una sola vez por escalon. Vacio si no toca."""
+    tope = tope_mes()
+    if tope is None:
+        return ""
+    with _SUMA:
+        got = gasto()
+        va = float(got.get("usd", 0.0))
+        paso = 2 if va >= tope else 1 if va >= AVISA * tope else 0
+        if not paso or (got.get("avisado") == paso and got.get("de") == tope) or (got.get("de") == tope and int(got.get("avisado") or 0) > paso):
+            return ""
+        try:
+            lugar.guarda(lugar.GASTO, {**got, "avisado": paso, "de": tope})
+        except OSError:
+            return ""
+    if paso == 2:
+        return f"He llegado al tope de {_dolares(tope)} de este mes en Claude. Hasta que lo subas en Ajustes, o empiece el mes, no puedo seguir."
+    return f"Llevas gastados {_dolares(round(va, 2))} en Claude este mes, de los {_dolares(tope)} que pusiste como tope."
+
+
+def pon_topes(dato: dict) -> dict:
+    """Desde Ajustes: el tope del mes y los de un encargo o un modelado. Vacio quita el del mes."""
+    cambia = {}
+    for clave, menos, mas in (("tope_mes", 1.0, 5000.0), ("tope_modelo", 0.25, 20.0), ("tope_encargo", 0.05, 20.0)):
+        if clave not in dato:
+            continue
+        dicho = dato[clave]
+        if clave == "tope_mes" and dicho in (None, "", 0):
+            cambia[clave] = None
+            continue
+        try:
+            n = float(str(dicho).replace(",", ".").replace("$", "").strip())
+        except ValueError:
+            n = float("nan")
+        if not menos <= n <= mas:
+            raise Fallo(f"Pon una cantidad en dólares, entre {menos:g} y {mas:g}.".replace("0.", "0,"), "TOPE_RARO", 400)
+        cambia[clave] = round(n, 2)
+    if cambia:
+        lugar.ajusta(**cambia)
+    return topes()
+
+
+def topes() -> dict:
+    from . import encargos, modela               # aqui: los dos importan este modulo
+    return {"mes": tope_mes(), "modelo": modela.tope(), "encargo": encargos.tope(), "gastado": round(float(gasto().get("usd", 0.0)), 2)}
+
+
 def gasto() -> dict:
     mes = time.strftime("%Y-%m")
     got = lugar.lee(lugar.GASTO, {})
