@@ -5,6 +5,7 @@ En la guia de la persona (monday_guia.py), un apartado puede llevar lineas como 
     Antes de «Pagado»: Monto Cancelado, Fecha de Pago, Documento
     A «Ganado» solo desde «Pre-Cierre»
     No escribir en: Monto Bruto, Saldo Pendiente
+    Comprobantes: en las actualizaciones
     Solo consulta
 
 Valen para el tablero que se llama como el apartado, o para los de esa carpeta. Se miran con los datos de Monday recien
@@ -27,6 +28,7 @@ _ANTES = re.compile(r"^[-*•\s]*antes de «([^»]+)»\s*:\s*(.+)$", re.I)
 _DESDE = re.compile(r"^[-*•\s]*a «([^»]+)» solo desde («[^»]+»(?:\s*(?:,|o)\s*«[^»]+»)*)\.?\s*$", re.I)
 _NO = re.compile(r"^[-*•\s]*no escribir en\s*:\s*(.+)$", re.I)
 _CONSULTA = re.compile(r"^[-*•\s]*solo consulta\b", re.I)
+_PAPELES = re.compile(r"^[-*•\s]*comprobantes\s*:\s*en (?:las actualizaciones|los comentarios)\b", re.I)
 DURA = 30 * 60                   # lo que vale haber avisado de un cambio
 _AVISADO: dict[str, float] = {}
 _CERROJO = threading.Lock()
@@ -37,7 +39,7 @@ _misma = lambda a, b: bool(set(monday_guia._raices(a))) and set(monday_guia._rai
 
 
 def _lee(texto: str) -> dict:
-    r = {"antes": [], "desde": [], "no": [], "consulta": False}
+    r = {"antes": [], "desde": [], "no": [], "consulta": False, "papeles": False}
     for linea in texto.splitlines():
         if m := _ANTES.match(linea):
             r["antes"].append((m[1].strip(), _trozos(m[2])))
@@ -45,6 +47,8 @@ def _lee(texto: str) -> dict:
             r["desde"].append((m[1].strip(), re.findall(r"«([^»]+)»", m[2])))
         elif m := _NO.match(linea):
             r["no"] += _trozos(m[1])
+        elif _PAPELES.match(linea):
+            r["papeles"] = True
         elif _CONSULTA.match(linea):
             r["consulta"] = True
     return r
@@ -55,8 +59,8 @@ def cuantas() -> int:
     return len(r["antes"]) + len(r["desde"]) + len(r["no"]) + sum(1 for p in monday_guia._hay().get("partes") or [] if _lee(p["d"])["consulta"])
 
 
-def _de(t: dict) -> dict:
-    """Las de un tablero. Con dos apartados que podrian ser, ninguno: aplicar la regla de otro es peor que no aplicarla."""
+def apartados(t: dict) -> list[dict]:
+    """Los de un tablero. Con dos que podrian ser, ninguno: aplicar la regla de otro es peor que no aplicarla."""
     partes = monday_guia._hay().get("partes") or []
     for nombre in (t["nombre"], t.get("carpeta") or ""):
         suyas = [p for p in partes if _misma(p["t"], nombre)]
@@ -64,8 +68,17 @@ def _de(t: dict) -> dict:
             suyas = [p for p in partes if busca <= set(monday_guia._raices(p["t"]))]
             suyas = suyas if len(suyas) == 1 else []
         if suyas:
-            return _lee("\n".join(p["d"] for p in suyas))
-    return _lee("")
+            return suyas
+    return []
+
+
+def _de(t: dict) -> dict:
+    return _lee("\n".join(p["d"] for p in apartados(t)))
+
+
+def a_comentarios(t: dict) -> bool:
+    """Si su guia dice que los comprobantes de ese tablero van en las actualizaciones y no en una columna."""
+    return _de(t)["papeles"]
 
 
 def _faltas(reglas: dict, columnas: list[dict], celdas: dict, cambios: dict, nueva: bool) -> list[str]:

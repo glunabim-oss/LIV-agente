@@ -357,6 +357,42 @@ def _numero(x) -> float | None:
     return float(limpio.replace(",", ".")) if re.fullmatch(r"-?\d+,\d{1,2}", limpio) else None
 
 
+_PARTE = re.compile(r"%|porcentaje|por ciento", re.I)
+_OTRA_PARTE = re.compile(r"\biva\b|impuesto|retenci|cancelad|pagad|avance|descuento", re.I)
+_DE_LA_CUOTA = re.compile(r"cuota|saldo|pendiente|por cobrar|a pagar", re.I)
+_pesos = lambda n: f"{n:,.0f}".replace(",", ".")                                    # noqa: E731
+
+
+def _cuadra(fila: dict, columnas: list[dict], importe: float | None, pone=()) -> str:
+    """Si el importe pagado es el que tocaba en esa cuota; vacio si lo es. En muchos tableros cada cuota lleva el importe
+    del proyecto entero y aparte su porcentaje: lo que se debe es uno por otro."""
+    if importe is None:
+        return ""
+    nuevo = {x["columna"]: x["valor"] for x in pone}
+    vale = lambda c: _numero(nuevo.get(c["id"]) or fila["celdas"].get(c["id"], {}).get("t"))      # noqa: E731
+    son = [c for c in columnas if c["tipo"] in ("numbers", "formula")]
+    # Lo que se escribe ahora con el pago no sirve para comprobarlo: es el mismo numero.
+    cifras = [(c["n"], _numero(fila["celdas"].get(c["id"], {}).get("t"))) for c in son if not _PARTE.search(c["n"])]
+    cifras = [(n, x) for n, x in cifras if x]
+    partes = [c for c in son if c["tipo"] == "numbers" and _PARTE.search(c["n"]) and not _OTRA_PARTE.search(c["n"])]
+    igual = lambda x: abs(x - importe) < 1                                              # noqa: E731
+    if not cifras or any(igual(x) for n, x in cifras if _DE_LA_CUOTA.search(n)):
+        return ""
+    if not (parte := next(((c["n"], v) for c in partes if (v := vale(c))), None)):
+        if any(igual(x) for _, x in cifras):
+            return ""
+        return ("El importe del comprobante no coincide con ninguna cifra de esa cuota" + (f", y «{partes[0]['n']}» está vacío: no sé cuánto tocaba." if partes else "."))
+    tanto = parte[1] if parte[1] > 1 else parte[1] * 100
+    toca = [(n, x * tanto / 100) for n, x in cifras]
+    bruto = next(((n, x) for n, x in toca if re.search(r"brut", n, re.I)), None)
+    dan = [n for n, x in toca if igual(x)]
+    if dan and (bruto is None or bruto[0] in dan or not all(re.search(r"net", n, re.I) for n in dan)):
+        return ""
+    base = bruto or max(toca, key=lambda x: x[1])
+    return (f"El importe del comprobante {'es el neto, sin el impuesto' if dan else 'no es el de esa cuota'}: "
+            f"tocaban {_pesos(base[1])}, el {tanto:g} % de «{base[0]}».").replace(".5 %", ",5 %")
+
+
 def _mira_plan(t: dict, cuota: str, cambios: list[dict], columna: str, papel: dict | None) -> tuple[dict, list[str]]:
     """El cambio comprobado contra Monday tal como esta ahora, y lo que no cumple de su guia."""
     p = mt._plan({"tablero": t["id"], "tarea": cuota, "cambios": cambios, "columna": columna}, trae=(papel["nombre"], papel["datos"]) if papel else ("", b""))
@@ -396,8 +432,8 @@ def _dudas(c: dict, d: dict, p: dict | None, pagadas: list[dict], columnas: list
     if importe is None:
         out.append("No se lee cuánto se ha pagado.")
     else:
-        if p and cifras(p["tarea"]) and not any(abs(n - importe) < 1 for n in cifras(p["tarea"])):
-            out.append("El importe del comprobante no coincide con ninguna cifra de esa cuota.")
+        if p and (no := _cuadra(p["tarea"], columnas, importe, [{"columna": x["c"]["id"], "valor": x["dice"]} for x in p["cambios"]])):
+            out.append(no)
         igual = [f for f in pagadas if any(n > 0 and abs(n - importe) < 1 for n in cifras(f))]
         if igual and not p:
             out.append(f"Ya hay una cuota pagada por ese importe: «{igual[0]['nombre'][:80]}». Puede que esté registrado.")
@@ -442,7 +478,7 @@ def _prepara(c: dict, principal) -> dict:
         if cuota and cuota not in suyas:
             mal.append(f"la cuota «{_corta(cuota, 40)}» no está entre las pendientes")
             cuota = ""
-        columna = d["columna_archivo"] if any(x["id"] == d["columna_archivo"] and x["tipo"] == "file" for x in columnas) else ""
+        columna = d["columna_archivo"] if not monday_reglas.a_comentarios(t) and any(x["id"] == d["columna_archivo"] and x["tipo"] == "file" for x in columnas) else ""
         if cuota and (cambios or papel):
             try:
                 p, faltas = _mira_plan(t, cuota, cambios, columna, papel)
@@ -588,11 +624,10 @@ def elige(cual, cuota, valores=None) -> dict:
     if t["id"] != c["tablero"]["id"]:
         raise Fallo("Has cambiado de tablero de cobros. Vuelve a prepararlo.", "COBRO_TABLERO", 409)
     p, faltas = _mira_plan(t, str(cuota), _con_valores(c, valores), c.get("columna_archivo") or "", _papel(c))
-    dudas = [x for x in c.get("dudas") or [] if not x.startswith(("El importe del comprobante no coincide", "Ya hay una cuota pagada"))]
+    dudas = [x for x in c.get("dudas") or [] if not x.startswith(("El importe del comprobante", "Ya hay una cuota pagada"))]
     importe = _numero(c["dice"]["importe"])
-    cifras = [n for x in p["columnas"] if x["tipo"] in ("numbers", "formula") and (n := _numero(p["tarea"]["celdas"].get(x["id"], {}).get("t"))) is not None]
-    if importe is not None and cifras and not any(abs(n - importe) < 1 for n in cifras):
-        dudas.insert(0, "El importe del comprobante no coincide con ninguna cifra de esa cuota.")
+    if no := _cuadra(p["tarea"], p["columnas"], importe, [{"columna": x["c"]["id"], "valor": x["dice"]} for x in p["cambios"]]):
+        dudas.insert(0, no)
     return vista_de(_cambia(cual, como="listo", dudas=dudas, **_apunta_plan(c, p, faltas)))
 
 

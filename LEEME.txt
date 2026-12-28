@@ -588,6 +588,8 @@ estado, con lo que hay ahora al lado.
 - Mira en tu banco que el dinero ha entrado: un comprobante se puede
   falsificar, y LIV no ve tu cuenta.
 - Si has subido tu guía de Monday, comprueba sus reglas antes de proponerlo.
+- Si cada cuota lleva el importe del proyecto entero y aparte su porcentaje,
+  hace la cuenta y te dice cuánto tocaba. Si el porcentaje está vacío, avisa.
 - «Prepararlos siempre» los deja listos sin preguntarte. Cada lectura cuesta
   unos céntimos de Claude.
 - Solo mira los correos que llegan desde que lo tienes. Para uno anterior,
@@ -708,8 +710,8 @@ minutos, no usa Claude y lo guarda en este PC. Lee a fondo hasta 80 tableros
 
 Aquí LIV va pequeña, arriba a la derecha, para dejarle el sitio a los datos.
 
-Arriba eliges qué ver: «Resumen», cómo va todo, o «Tableros», un tablero
-entero como en Monday.
+Arriba eliges qué ver: «Resumen», cómo va todo; «Tableros», un tablero entero
+como en Monday; o «Diagnóstico», cómo está montado.
 
 En «Tableros»:
 - Están sus grupos, columnas y colores. Elige el tablero arriba y busca una
@@ -764,11 +766,40 @@ En «Resumen»:
     Antes de «Pagado»: Monto Cancelado, Fecha de Pago
     A «Ganado» solo desde «Pre-Cierre»
     No escribir en: Monto Bruto, Saldo Pendiente
+    Comprobantes: en las actualizaciones
     Solo consulta
   Si un cambio de LIV se salta una, no te lo pide: te dice qué falta. Si le
   dices que siga, el aviso sale en el permiso. En los de solo consulta no
   cambia nada. Después de cada cambio vuelve a leer la tarea para comprobarlo.
   Lo que cambias tú con tu mano no se frena.
+
+En «Diagnóstico»:
+- Un botón recorre todo tu Monday y lo compara con tu guía. Solo lee, tarda
+  unos minutos y no usa Claude. Se queda en este PC.
+- A la izquierda, tus tableros por áreas. Pulsa uno para ver con cuáles se
+  une, qué trae de otros, qué calcula Monday, sus subelementos y sus
+  automatizaciones. Los que se unen con él quedan con el borde a trazos.
+- A la derecha, lo que no cuadra. «No coincide»: falta un tablero, una columna
+  o un estado que dice tu guía, o hay algo roto. «Por mirar»: puede tener su
+  motivo, como un nombre repetido.
+- Las automatizaciones se comprueban por lo que dejan hecho: si cada fila
+  «Ganado» tiene la suya donde Monday tenía que crearla. Mira hasta 600 filas
+  de cada tablero.
+- «Guardar el resultado» deja un archivo en Descargas para mandarlo a quien
+  te ayude. Lleva tableros, columnas y cuentas, pero ninguna fila: ni clientes
+  ni importes. Los tableros de proyecto van numerados, sin su nombre.
+- Los paneles (dashboards) no se pueden leer desde fuera de Monday.
+- Para que compare, pon en el apartado de cada tablero de tu guía lo que
+  esperas, tal cual:
+    Área: Finanzas
+    Columnas: Monto Bruto, Fecha de Pago
+    Enlaza con: Cartera Clientes
+    Subelementos: Participante, Monto Liquidado
+    Con «Ganado», Monday crea en: Pagos Clientes, Master Proyectos
+    Con «Pre-Cierre», Monday lo mueve a: CRM
+    Es una carpeta
+    Es un panel
+- Sin probar todavía con un Monday de verdad.
 
 Se pone al día al abrir la pestaña si lo último tiene más de media hora
 (cuatro horas en un plan gratis), y después de cada cambio que haga LIV.
@@ -1436,7 +1467,7 @@ tu usuario: copiada a otro PC no sirve. Y la imagen de tu firma (firma.png,
 firma.jpg o firma.gif, con firma.json). El cuaderno no está aquí, sino en
 Documentos\LIV\Cuaderno. Las llaves de tus programas (conexiones.json),
 cifradas igual, lo que LIV ha hecho en ellos (conexiones.jsonl), lo que sabe
-de tu Monday (monday.json, monday-estado.json y monday-proyectos.json) y lo de
+de tu Monday (los archivos que empiezan por «monday») y lo de
 Blender y SketchUp (carpeta programas). En SketchUp queda además el
 complemento de LIV; «Desconectar» lo quita. También el diario de lo hablado
 (diario.jsonl): lo que le dijiste y lo que contestó, para acordarse otro día;

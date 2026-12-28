@@ -47,7 +47,7 @@ ARCHIVOS = {
     **{f"/logo-{cual}": (f"logo-{cual}", "image/svg+xml" if cual.endswith("svg") else "image/png") for cual in
        ("revit.svg", "autocad.svg", "sketchup.svg", "blender.svg", "gmail.svg", "calendar.svg", "whatsapp.svg", "opera.svg",
         "monday.png", "dalux.png", "bimcollab.png", "cype.png", "openbim.png")},
-    "/cuaderno.js": ("cuaderno.js", "text/javascript"), "/monday.js": ("monday.js", "text/javascript"), "/tablon.js": ("tablon.js", "text/javascript"),
+    "/cuaderno.js": ("cuaderno.js", "text/javascript"), "/monday.js": ("monday.js", "text/javascript"), "/sistema.js": ("sistema.js", "text/javascript"), "/tablon.js": ("tablon.js", "text/javascript"),
     "/formato.js": ("formato.js", "text/javascript"), "/taller.js": ("taller.js", "text/javascript"),
     # El oido en directo de la conversacion fluida, y su microfono.
     "/escucha.js": ("escucha.js", "text/javascript"), "/escucha-entra.js": ("escucha-entra.js", "text/javascript"),

@@ -1090,16 +1090,16 @@ CATALOGO = (
         "tableros que sigue, lo atrasado, lo que vence esta semana, lo que no tiene responsable, lo parado, cómo estaba hace una semana y "
         "las automatizaciones que fallan. «guia»: cómo se trabaja en su Monday, si la persona te dio su guía; con un `tablero` ya te llega su parte. «mapa»: sus "
         "espacios y tableros, para qué sirve cada uno, sus columnas y sus estados. «agentes»: los agentes de Monday, qué hace cada uno, si "
-        "está activo y qué ha cambiado. «encargos»: lo que otras personas le han puesto a LIV allí. Con `tablero`, todo lo de ese: el boardId y el identificador de cada columna que hay que usar para "
+        "está activo y qué ha cambiado. «encargos»: lo que otras personas le han puesto a LIV allí. «diagnostico»: cómo se unen los tableros y en qué no coinciden con la guía. Con `tablero`, todo lo de ese: el boardId y el identificador de cada columna que hay que usar para "
         "escribir en él, y los estados exactos que admite. Los números son esos: no los cuentes ni los estimes tú.",
-        {"que": {**TEXTO, "enum": ["estado", "mapa", "agentes", "encargos", "guia"], "description": "Qué quieres ver. Sin nada, «estado»."},
+        {"que": {**TEXTO, "enum": ["estado", "mapa", "agentes", "encargos", "guia", "diagnostico"], "description": "Qué quieres ver. Sin nada, «estado»."},
          "tablero": {**TEXTO, "description": "Opcional. El nombre o el identificador de un tablero, para verlo a fondo con sus tareas abiertas."},
          "persona": {**TEXTO, "description": "Opcional. Alguien del equipo, para ver todo lo que lleva."},
          "agente": {**TEXTO, "description": "Opcional. Un agente de Monday, para verlo por dentro: sus instrucciones, sus trabajos y cómo le ha ido."},
          "encargo": {"type": "integer", "description": "Opcional. El número de un encargo, para leer su tarea entera con sus comentarios."}},
         lambda a: monday.dice(a.get("que"), a.get("tablero"), a.get("persona"), a.get("agente"), a.get("encargo")),
         lambda a: "Monday · " + (_corta(a.get("tablero") or a.get("persona") or a.get("agente"), 40) or (f"el encargo n.º {a['encargo']}" if a.get("encargo") else "")
-                                 or {"mapa": "cómo está montado", "agentes": "tus agentes", "encargos": "lo que me han puesto", "guia": "tu guía"}.get(str(a.get("que")), "cómo va todo")),
+                                 or {"mapa": "cómo está montado", "agentes": "tus agentes", "encargos": "lo que me han puesto", "guia": "tu guía", "diagnostico": "el diagnóstico"}.get(str(a.get("que")), "cómo va todo")),
         sale=True, ajeno=True),
     Herramienta(
         "monday_anotar",
@@ -1326,7 +1326,7 @@ apuntar_cita cambiar_cita borrar_cita cita_a_calendario enviar_cita apuntar_tare
 apuntar_contacto cambiar_contacto borrar_contacto apuntar_proyecto cambiar_proyecto anotar_proyecto borrar_proyecto
 proyectos_de_carpetas grabar_reunion reunion_de_archivo usar_acta editar_word editar_excel pdf_de_revision
 archivar_entregable preparar_whatsapp moverse mostrar borrar_lo_hablado monday_anotar monday_subir apuntar_cuaderno
-usar_el_pc modelar_aparte""".split())
+usar_el_pc modelar_aparte colocar_ventana""".split())
 # Las que dejan una lista en su panel: leersela en alto es repetir lo que tiene delante.
 A_LA_VISTA = frozenset("agenda tareas proyectos contactos correo buscar_archivos programas avisos_puestos rutinas encargos monday".split())
 # Un paso dentro de un programa (SketchUp, Revit, Monday): se trabaja con varios seguidos, y contarlos no hace falta.

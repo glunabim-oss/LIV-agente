@@ -571,7 +571,12 @@ def _de_monday(marca) -> float:
 # ───── En segundo plano ───────────────────────────────────────────────────
 
 HACEN = {"aprender": ("aprender_monday", lambda: aprende()), "mirar": ("estado_monday", lambda: mira()),
-         "poner al dia": ("estado_monday", lambda: mira(False))}
+         "poner al dia": ("estado_monday", lambda: mira(False)), "diagnosticar": ("diagnostico_monday", lambda: _diagnostica())}
+
+
+def _diagnostica() -> None:
+    from . import monday_sistema                             # el tambien mira el mapa
+    monday_sistema.diagnostica()
 
 
 def _haz(que: str) -> None:
@@ -690,6 +695,8 @@ def _dice_tablero(t: dict) -> str:
     for c in t["columnas"]:
         out.append(f"- {c['id']} · {c['titulo']} · {c['tipo']}" + (" · estados: " + ", ".join(e["n"] + (" (terminado)" if e["hecho"] else "") for e in c["estados"]) if c.get("estados") else "")
                    + (f" · {c['dice']}" if c.get("dice") else ""))
+    from . import monday_sistema
+    out += monday_sistema.un_tablero(t["id"])
     out.append("GRUPOS: " + (", ".join(t["grupos"]) or "ninguno"))
     out.append("DUEÑOS: " + (", ".join(gente.get(i, i) for i in t["duenos"]) or "ninguno") + " · ESTÁN: " + (", ".join(gente.get(i, i) for i in t["estan"][:40]) or "nadie más"))
     out.append("AUTOMATIZACIONES: " + ("no se dejan ver" if autos is None else "\n" + "\n".join(f"- {'activa' if a['va'] else 'apagada'}: {a['n']}" for a in autos) if autos else "ninguna"))
@@ -804,8 +811,11 @@ def dice(que=None, tablero=None, persona=None, agente=None, encargo=None) -> str
     if persona:
         return AJENO + _cabe(_dice_persona(persona))
     que = pc.plano(str(que or "estado"))
+    if que == "diagnostico":
+        from . import monday_sistema
+        return AJENO + _cabe(monday_sistema.dice())
     if que not in ("estado", "mapa", "agentes"):
-        raise Fallo("En `que` va «estado», «mapa», «agentes», «encargos» o «guia».", "MONDAY_QUE", 400)
+        raise Fallo("En `que` va «estado», «mapa», «agentes», «encargos», «guia» o «diagnostico».", "MONDAY_QUE", 400)
     return AJENO + _cabe({"estado": _dice_estado, "mapa": _dice_mapa, "agentes": _dice_agentes}[que]())
 
 
@@ -942,10 +952,10 @@ def panel(persona=None, agente=None) -> dict:
         suyas = [a for a in _con_dueno() if str(persona) in a["quien"].split(", ")]
         dentro = {"persona": str(persona), "tareas": sorted(suyas, key=_urge)[:GUARDA]}
     en = lambda g: [t["nombre"] for t in _lista(m.get("tableros")) if g["id"] in t["estan"]]          # noqa: E731
-    from . import monday_agentes
+    from . import monday_agentes, monday_sistema
     suyos = monday_agentes.panel(agente) if m.get("hecho") else None
     return {
-        "conectado": True, "guia": _su_guia(), "agentes": suyos, "dentro": dentro, "va": va, "falla": dict(_FALLO) if _FALLO and not va else None, "rutinas": en_rutinas(), "parada": PARADA, "dias": SEMANA,
+        "conectado": True, "sistema": monday_sistema.resumen(), "guia": _su_guia(), "agentes": suyos, "dentro": dentro, "va": va, "falla": dict(_FALLO) if _FALLO and not va else None, "rutinas": en_rutinas(), "parada": PARADA, "dias": SEMANA,
         "mapa": {"hecho": m["hecho"], "general": notas["general"], "sin_leer": len(m.get("sin_leer") or []), "mal": m.get("mal") or [],
                  "gente": [{"id": g["id"], "nombre": g["nombre"], "agente": bool(g.get("agente"))} for g in _lista(m.get("gente"))],
                  "tableros": [{**{k: t[k] for k in ("id", "nombre", "espacio", "url", "cuantas", "dice")}, "nota": notas["tablero"].get(t["id"], ""), "sigue": t["id"] in m["sigue"],
@@ -982,7 +992,13 @@ def desde_ventana(dato: dict) -> dict:
     if hace == "agente" or hace.startswith("liv_"):
         from . import monday_agentes
         monday_agentes.desde_ventana(dato)
-    elif hace in ("aprender", "mirar"):
+    elif hace == "sistema":                                   # el diagnostico entero: pesa, y solo lo pide su pestana
+        from . import monday_sistema
+        return monday_sistema.panel()
+    elif hace == "informe":
+        from . import monday_sistema
+        return {"ruta": monday_sistema.guarda_informe()}
+    elif hace in ("aprender", "mirar", "diagnosticar"):
         _FALLO.clear()
         empieza(hace)
     elif hace == "para":
@@ -1023,7 +1039,8 @@ def olvida() -> None:
         suyo = {"notas": notas, "a_mano": _mapa().get("a_mano") or {}}
         lugar.guarda(lugar.MONDAY, suyo if any(notas.values()) or suyo["a_mano"] else {})
         lugar.guarda(lugar.MONDAY_ESTADO, {})
-    from . import monday_agentes, monday_proyectos, monday_tablero
+    from . import monday_agentes, monday_proyectos, monday_sistema, monday_tablero
+    monday_sistema.olvida()
     monday_agentes.olvida()
     monday_proyectos.olvida()
     monday_tablero.olvida()

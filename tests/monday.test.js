@@ -36,7 +36,7 @@ function abre(){
   const manos={cual:()=>'monday',di:f=>hecho.push(['di',f]),escribe:t=>hecho.push(['escribe',t]),conexion:q=>hecho.push(['conexion',q]),
     escena:async x=>{hecho.push(['escena',plano(x)]);return c.d},monday:async x=>{hecho.push(['monday',plano(x)]);if(c.falla)throw new Error(c.falla);return c.d},
     tabla:async x=>{hecho.push(['tabla',plano(x)]);if(c.falla)throw new Error(c.falla);return x.tarea?{fila:c.fila}:x.sigue?c.mas:c.tabla},archivo:async(x,a)=>{hecho.push(['archivo',plano(x),a.name]);return {fila:c.fila}}};
-  const [M,T]=vm.runInNewContext(ui('tablon.js')+'\n'+ui('monday.js')+'\n;[LivMonday,LivTablon._]',{document:doc,console,setTimeout:(f,ms)=>relojes.push([f,ms]),clearTimeout(){},window:{screen:{availWidth:2000,availHeight:1000,availLeft:0,availTop:0},open:(...x)=>hecho.push(['abre',...x])}});
+  const [M,T]=vm.runInNewContext(ui('tablon.js')+'\n'+ui('sistema.js')+'\n'+ui('monday.js')+'\n;[LivMonday,LivTablon._]',{document:doc,console,setTimeout:(f,ms)=>relojes.push([f,ms]),clearTimeout(){},window:{screen:{availWidth:2000,availHeight:1000,availLeft:0,availTop:0},open:(...x)=>hecho.push(['abre',...x])}});
   M.arranca(manos);
   return {M,T,ids,hecho,relojes,c,manos,boton:(d,t)=>ids[d].todos(k=>k.tag==='button'&&k.textContent===t)[0]};
 }
@@ -315,4 +315,54 @@ test('Tu guía se da en «Lo que sé», y ahí se compara, se cambia o se quita'
   assert.ok(v.ids.mLado.textContent.includes('«<b>guía</b>.pdf», 17 apartados'));
   v.boton('mLado','Compararla con mis tableros').onclick();assert.equal(v.hecho.at(-1)[0],'di');
   v.boton('mLado','Quitarla').onclick();await quieto();assert.equal(v.hecho.at(-1)[1].hace,'guia_fuera');
+});
+
+/* ---------- el diagnostico ---------- */
+const SISTEMA=()=>({hecho:1.8e9,guia:'g.md',sin_ver:0,cosas:[{n:'mal',donde:'Clientes',d:'No está la columna «Email».'},{n:'ojo',donde:'Ventas',d:'De 2 en «Ganado», 1 no aparece en «Cobros».',q:['<img src=x>']}],
+  apartados:[{t:'Clientes',area:'Comercial',es:'',tableros:['1'],efectos:[]},{t:'Ventas',area:'Comercial',es:'',tableros:['2'],efectos:[{t:'Con «Ganado», crea lo suyo en «Cobros»',v:'1 de 2 están',bien:false}]},
+    {t:'Cobros',area:'Finanzas',es:'',tableros:[],efectos:[]},{t:'Panel',area:'',es:'panel',tableros:[],efectos:[]}],
+  tableros:[{id:'1',n:'CLIENTES',filas:3,autos:[],da:[],recibe:[{id:'2',n:'Ventas',por:'Cliente'}],espejos:[],formulas:[],sub:[],cuentas:null},
+    {id:'2',n:'Ventas',filas:9,autos:null,da:[{n:'Cliente',a:[{id:'1',n:'CLIENTES'}]}],recibe:[],espejos:[{n:'Email',de:[{id:'1',n:'CLIENTES',c:['Correo']}]}],formulas:[{n:'Total',dice:'«Neto» * 1.19'}],sub:[],cuentas:{codigos:9,codigos_varias:0}},
+    {id:'3',n:'Suelto',filas:1,autos:[],da:[],recibe:[],espejos:[],formulas:[],sub:[],cuentas:null}]});
+const pausa=()=>new Promise(r=>setImmediate(r));
+async function diagnostico(hecho=true){
+  const v=abre(),de=v.manos.monday;
+  v.manos.monday=async x=>x.hace==='sistema'?(v.hecho.push(['monday',plano(x)]),hecho?SISTEMA():{hecho:0}):x.hace==='informe'?{ruta:'C:\\Descargas\\d.md'}:de(x);
+  v.c.d.sistema=hecho?{hecho:1.8e9,mal:1,ojo:1}:null;
+  await v.M.trae();
+  v.ids.mVistas.children.find(b=>b.dataset.vista==='sistema').onclick();
+  await pausa();
+  return v;
+}
+test('El diagnóstico: sin hacer, explica qué es; y hacerlo es un clic',async()=>{
+  const v=await diagnostico(false);
+  assert.equal(v.ids.mSistema.hidden,false);
+  assert.equal(v.ids.diEmpieza.hidden,false);assert.equal(v.ids.diHecho.hidden,true);
+  await v.ids.diVa.onclick();
+  assert.deepEqual(v.hecho.at(-1),['monday',{hace:'diagnosticar'}]);
+});
+test('El diagnóstico: las áreas, lo que no cuadra y a quién toca cada tablero',async()=>{
+  const v=await diagnostico();
+  assert.deepEqual(v.ids.diCifras.children.map(c=>c.firstChild.textContent),['2 de 3','1','1','0 de 1']);
+  assert.deepEqual(v.ids.diMapa.children.map(g=>g.firstChild.textContent),['Comercial','Finanzas','Tu guía no habla de ellos']);
+  assert.equal(v.ids.diLado.todos(k=>k.tag==='li').length,2);
+  assert.equal(v.ids.diLado.todos(k=>k.tag==='img').length,0,'los nombres entran como texto');
+  const p=n=>v.ids.diMapa.todos(k=>k.tag==='button'&&k.firstChild.textContent===n)[0];
+  assert.match(p('Cobros').textContent,/no lo encuentro/);
+  p('Ventas').onclick();
+  assert.equal(v.ids.diTitulo.textContent,'Ventas');
+  for(const t of ['por la columna «Cliente»','CLIENTES: Correo','«Neto» * 1.19','1 de 2 están','Monday no deja verlas','cada uno con una sola fila'])assert.ok(v.ids.diLado.textContent.includes(t),t);
+  assert.match(p('Clientes').className,/di-unido/);
+  assert.doesNotMatch(p('Suelto').className,/di-unido/);
+  v.ids.diTodo.onclick();
+  assert.equal(v.ids.diTitulo.textContent,'Lo que no cuadra');
+});
+test('El diagnóstico no se vuelve a pedir con cada estado, y el resultado se guarda',async()=>{
+  const v=await diagnostico(),veces=()=>v.hecho.filter(h=>h[1]&&h[1].hace==='sistema').length;
+  await v.M.trae();await v.M.trae();
+  assert.equal(veces(),1);
+  v.c.d.sistema={hecho:1.9e9,mal:0,ojo:0};await v.M.trae();await pausa();
+  assert.equal(veces(),2);
+  await v.ids.diGuarda.onclick();
+  assert.equal(v.ids.diDice.textContent,'Guardado en C:\\Descargas\\d.md');
 });

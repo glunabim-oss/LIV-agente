@@ -27,7 +27,7 @@ class LeerTests(unittest.TestCase):
         self.assertEqual(r["desde"], [("Pagado", ["Facturado", "Pendiente"])])
         self.assertEqual((r["no"], r["consulta"]), (["Responsable"], True))
         self.assertEqual(mr._lee("Antes de cambiarlo se mira.\nEs de solo consulta casi siempre.\nPasa a «Pagado» desde «Facturado»."),
-                         {"antes": [], "desde": [], "no": [], "consulta": False})
+                         {"antes": [], "desde": [], "no": [], "consulta": False, "papeles": False})
 
     def test_columns_are_the_same_with_or_without_the_small_words(self):
         self.assertTrue(mr._misma("Fecha Pago", "Fecha de pago"))
