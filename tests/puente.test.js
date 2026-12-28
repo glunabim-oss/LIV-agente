@@ -851,7 +851,8 @@ test('Un aviso sin voz natural, o con la voz rota, se dice con la de Windows',as
   const rota=await abre({pulso:()=>({llamada:false,avisos:[{texto:'Sacar la pizza',tarde:''}]}),
                          di:()=>{throw Error('La voz no ha arrancado.')}});
   await rota.relojes.find(([,ms])=>ms===1500)[0]();
-  await new Promise(r=>setTimeout(r,20));
+  // En Windows los relojes van de 16 en 16 ms: se espera a que pase, y si no pasa en 2 s es que se ha quedado colgada.
+  for(let i=0;i<200&&!(rota.dichoSistema.length&&rota.ver().etapa==='reposo');i++)await new Promise(r=>setTimeout(r,10));
   assert.deepEqual(rota.dichoSistema,['Aviso. Sacar la pizza']);
   assert.equal(rota.ver().etapa,'reposo');
 });
