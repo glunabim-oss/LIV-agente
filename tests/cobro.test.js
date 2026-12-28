@@ -50,6 +50,16 @@ test('Lo que asoma pregunta antes de leerlo, y se puede callar',async()=>{
   assert.deepEqual(visto.pedido.at(-1),{que:'fuera',id:'a1',calla:true});
   assert.equal(visto.quitada,1);
 });
+test('De una captura no se ofrece un correo que no hay, y se ve el porcentaje del que hablan',()=>{
+  const {C,manos}=monta(), captura={n:0,carpeta:'',quien:'Hidrotec',asunto:'La captura que me has mandado'};
+  const t=C.tarjeta(LISTO({...captura,dice:{importe:'500000',porcentaje:'40 %'}}),manos);
+  assert.match(t.textContent,/Pago en una captura/);
+  assert.match(t.textContent,/Porcentaje 40 %/);
+  assert.equal(t.boton('Ver el correo'),undefined);
+  const no=C.tarjeta(LISTO({...captura,como:'no',texto:'Es un saludo.'}),manos);
+  assert.match(no.textContent,/Ahí no veo un pago recibido/);
+  assert.equal(no.boton('No avisar'),undefined);
+});
 test('Lo listo enseña lo de antes y lo que quedaría, recuerda el banco, y registra lo corregido',async()=>{
   const {C,manos,visto}=monta(()=>LISTO({como:'hecho',texto:'Hecho en Monday.',despues:'el reparto.'}));
   const t=C.tarjeta(LISTO({faltas:['Falta Documento']}),manos);

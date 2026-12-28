@@ -210,6 +210,14 @@ class Api:
         return {"boards": [{"id": t, "name": b["name"], "columns": b["columns"], "groups": b["groups"],
                             "items_page": {"cursor": f"{t}|{n}" if len(hay) > n else None, "items": [self._item(t, x) for x in hay[:n]]}}]}
 
+    def Esqueleto(self, q, v, quien):
+        return {"boards": [{"id": t, "name": b["name"], "state": "active", **({"access_level": b.get("acceso", "edit")} if "access_level" in q else {}), "items_count": len(b["items"]),
+                            "columns": b["columns"], "groups": b["groups"]} for t in v["t"][:v["n"]] if (b := self.enteros.get(t))]}
+
+    def Subelementos(self, q, v, quien):
+        return {"boards": [{"id": t, "items_page": {"items": [{"id": x["id"], "subitems": [{"id": f"{x['id']}{n}"} for n in range(x.get("subs", 0))] or None}
+                                                              for x in self.enteros[t]["items"][:v["n"]]]}} for t in v["t"]]}
+
     def SigueTablero(self, q, v, quien):
         t, desde = v["c"].split("|")
         return {"next_items_page": {"cursor": None, "items": [self._item(t, x) for x in self.enteros[t]["items"][int(desde):]]}}
@@ -245,7 +253,7 @@ class Api:
             time.sleep(self.lento)
         if quien not in (self.dueno, LLAVE_DE_LIV) or cabeceras.get("API-Version") != "dev":
             return 401, {"errors": [{"message": "Not Authenticated"}]}
-        if self.vieja and ("agent_id: $a" in dato["query"] or "label_style" in dato["query"]) or self.sin_identity and " identity" in dato["query"]:
+        if self.vieja and ("agent_id: $a" in dato["query"] or "label_style" in dato["query"] or "access_level" in dato["query"]) or self.sin_identity and " identity" in dato["query"]:
             return 200, {"errors": [{"message": "Unknown argument or field for this version. Cannot query field.", "extensions": {"code": "GRAPHQL_VALIDATION_FAILED"}}]}
         if nombre in self.falla:
             http, codigo, dicho = self.falla[nombre]

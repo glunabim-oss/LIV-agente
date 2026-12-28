@@ -12,7 +12,8 @@ aprendes tú con la persona, y se queda guardado.
 1. Llama a `monday` con «mapa». Si dice que lo está recorriendo por primera vez, dilo en una
    frase y para ahí: se sigue cuando acabe.
    Si el mapa dice que hay una guía de la persona, léela con «guia»: de ahí salen casi todas las notas. Compárala con
-   los tableros de verdad; donde no coincidan manda el tablero, y eso es lo que tienes que preguntar.
+   los tableros de verdad; donde no coincidan manda el tablero, y eso es lo que tienes que preguntar. Si ya hay un
+   diagnóstico hecho, «diagnostico» trae esa comparación y cómo se unen los tableros: no la repitas tú.
 2. Llama a `monday` con «agentes», y mira por dentro con `agente` los que estén activos: sus
    instrucciones dicen lo que hacen. De los tableros con más tareas o más automatizaciones, mira
    cada uno con `tablero`. No hace falta mirarlos todos.

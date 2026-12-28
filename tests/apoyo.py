@@ -13,7 +13,7 @@ import zlib
 from pathlib import Path
 from unittest import mock
 
-from nucleo import (actualiza, bimcollab, bimcollab_mcp, cobros, contactos, copia, correo, dalux_mcp, cuaderno, encargos, enlaces, google, iniciativa, lugar, monday_api, monday_proyectos, paginas,
+from nucleo import (actualiza, bimcollab, bimcollab_mcp, cobros, contactos, copia, correo, dalux_mcp, cuaderno, encargos, enlaces, google, iniciativa, lugar, monday_api, monday_proyectos, paginas, pedidos, taller,
                     programas, proyectos, reuniones, rutinas, tiempo)
 
 
@@ -52,7 +52,7 @@ def casa_de_prueba(caso):
                           ("MEMORIA", raiz / "memoria.json"), ("AVISOS", raiz / "avisos.json"),
                           ("AJUSTES", raiz / "ajustes.json"), ("GASTO", raiz / "gasto.json"), ("TURNOS", raiz / "turnos.jsonl"),
                           ("DIARIO", raiz / "diario.jsonl"), ("RUTINAS", raiz / "rutinas.json"), ("INICIATIVA", raiz / "iniciativa.json"),
-                          ("COBROS", raiz / "cobros.json"), ("COBROS_HOJAS", raiz / "cobros"),
+                          ("COBROS", raiz / "cobros.json"), ("COBROS_HOJAS", raiz / "cobros"), ("PEDIDOS", raiz / "pedidos.json"),
                           ("CORREO", raiz / "correo.json"), ("FIRMA", raiz / "firma.json"),
                           ("AGENDA", raiz / "agenda.json"),
                           ("TAREAS", raiz / "tareas.json"),
@@ -61,7 +61,7 @@ def casa_de_prueba(caso):
                           ("REUNIONES", raiz / "reuniones.json"), ("SALA", raiz / "reuniones"),
                           ("PERSONALIDAD", raiz / "personalidad.txt"), ("HABILIDADES", raiz / "habilidades"),
                           ("MCP", raiz / "mcp.json"), ("CONEXIONES", raiz / "conexiones.json"),
-                          ("MONDAY", raiz / "monday.json"), ("MONDAY_ESTADO", raiz / "monday-estado.json"),
+                          ("MONDAY", raiz / "monday.json"), ("MONDAY_ESTADO", raiz / "monday-estado.json"), ("MONDAY_SISTEMA", raiz / "monday-sistema.json"),
                           ("MONDAY_AGENTES", raiz / "monday-agentes.json"), ("MONDAY_PROYECTOS", raiz / "monday-proyectos.json"), ("MONDAY_GUIA", raiz / "monday-guia.json"),
                           ("ACTOS", raiz / "conexiones.jsonl"), ("PROGRAMAS", raiz / "programas"),
                           ("BIMCOLLAB", raiz / "bimcollab.json"),
@@ -105,8 +105,10 @@ def casa_de_prueba(caso):
     parche = mock.patch.object(iniciativa, "_MIRADA", [time.monotonic()])      # el pulso de otra prueba no saca el resumen del dia
     parche.start()
     caso.addCleanup(parche.stop)
-    for nombre, valor in (("_NUEVAS", []), ("_VIVOS", set())):                 # ni los pagos que esperaban en otra
-        parche = mock.patch.object(cobros, nombre, valor)
+    for donde, nombre, valor in ((cobros, "_NUEVAS", []), (cobros, "_VIVOS", set()), (cobros, "_CAPTURAS", {}),      # ni lo que esperaba en otra
+                                 (pedidos, "_NUEVOS", []), (pedidos, "_VIVOS", set()),
+                                 (taller, "_PUESTAS", []), (taller, "_ULTIMAS", {})):
+        parche = mock.patch.object(donde, nombre, valor)
         parche.start()
         caso.addCleanup(parche.stop)
     # Lo ultimo mirado del correo y el ultimo contacto tocado viven en memoria: los de otra prueba no valen aqui.

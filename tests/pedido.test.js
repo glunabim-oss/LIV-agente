@@ -1,0 +1,94 @@
+'use strict';
+// node --test tests/pedido.test.js
+// La tarjeta de lo que piden por correo (ui/pedido.js): qué enseña en cada momento y que solo su botón apunta.
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+const plano=x=>JSON.parse(JSON.stringify(x)), pausa=(ms=5)=>new Promise(r=>setTimeout(r,ms));
+class El{
+  constructor(tag){this.tag=tag;this.hijos=[];this._t='';this.className='';this.value='';this.atributos={};this.isConnected=true}
+  append(...k){for(const x of k){const e=typeof x==='string'?Object.assign(new El('#'),{_t:x}):x;e.padre=this;this.hijos.push(e)}}
+  replaceChildren(...k){this.hijos=[];this.append(...k)}
+  setAttribute(n,v){this.atributos[n]=v}
+  get childElementCount(){return this.hijos.length}
+  get textContent(){return this._t+this.hijos.map(h=>h.textContent).join(' ')}
+  set textContent(v){this._t=String(v);this.hijos=[]}
+  todos(){return this.hijos.flatMap(h=>[h,...h.todos()])}
+  querySelectorAll(tag){return this.todos().filter(e=>e.tag===tag)}
+  boton(t){return this.todos().find(e=>e.tag==='button'&&e.textContent.includes(t))}
+}
+function monta(contesta=()=>({})){
+  const visto={ido:[],pedido:[],carta:[],quitada:0,caja:null};
+  const ctx={document:{createElement:t=>new El(t)},window:{LIV_COBRO_CADA:2},setTimeout,Object,String,Promise};
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'../ui/pedido.js'),'utf8')+'\nthis.P=LivPedido;',ctx);
+  const manos={ve:d=>visto.ido.push(plano(d)),quita:()=>visto.quitada++,pon:c=>{visto.caja=c},responde:x=>visto.carta.push(plano(x)),
+    pide:async d=>{visto.pedido.push(plano(d));const r=contesta(d);if(r instanceof Error)throw r;return r}};
+  return {P:ctx.P,manos,visto};
+}
+const OBS=(mas={})=>({id:'a1',clase:'observaciones',n:7,carpeta:'INBOX',quien:'Luis <b>',asunto:'Obs rev B',como:'listo',usd:.031,resumen:'Piden dos cambios.',proyecto:'Hospital de Talca',
+  proyectos:['Hospital de Talca','Torre Norte'],plazo:'2027-01-08',puntos:[{texto:'Acotar el ducto',donde:'CL-03'},{texto:'Corregir el caudal',donde:''}],dudas:[],respuesta:'Recibido.',conocido:true,...mas});
+const PPTO=(mas={})=>OBS({clase:'presupuesto',proyecto:'',plazo:'',puntos:[],cliente:'Hidrotec',contacto:'Luis Ortega',telefono:'',lugar:'Curicó',tamano:'300 m²',piden:['Proyecto de clima'],falta:['Los planos'],conocido:false,...mas});
+
+test('Lo que asoma pregunta antes de leerlo, y al estar leído se repinta',async()=>{
+  const {P,manos,visto}=monta(d=>d.que==='prepara'?OBS({como:'leyendo'}):OBS());
+  const t=P.tarjeta(OBS({como:'asoma',usd:0}),manos);
+  assert.match(t.textContent,/Observaciones Luis <b>/);
+  assert.deepEqual(visto.pedido,[]);
+  t.boton('Prepararlo').onclick();
+  await pausa(40);
+  assert.deepEqual(visto.pedido.map(x=>x.que).slice(0,2),['prepara','ver']);
+  assert.ok(t.boton('Apuntar 2 tareas'));
+  assert.match(t.textContent,/Claude 0,031 \$/);
+});
+test('Se apuntan solo las marcadas, con su proyecto y su día, y dos clics valen uno',async()=>{
+  const {P,manos,visto}=monta(()=>OBS({como:'hecho',texto:'1 tarea apuntada.'}));
+  const t=P.tarjeta(OBS(),manos), marcas=t.querySelectorAll('input').filter(i=>i.type==='checkbox');
+  assert.equal(t.querySelectorAll('select')[0].value,'Hospital de Talca');
+  marcas[1].checked=false;marcas[1].onchange();
+  const b=t.boton('Apuntar 1 tarea');
+  b.onclick();b.onclick();
+  await pausa();
+  assert.deepEqual(visto.pedido,[{que:'apunta',id:'a1',proyecto:'Hospital de Talca',para:'2027-01-08',cuales:[0]}]);
+  assert.match(t.textContent,/1 tarea apuntada/);
+  t.boton('Ver las tareas').onclick();
+  assert.deepEqual(visto.ido,[{tema:'agenda'}]);
+});
+test('Sin ninguna marcada no se puede apuntar, y si falla no se pierde lo elegido',async()=>{
+  const {P,manos}=monta(()=>Error('Hay 500 tareas. [TAREAS_LLENO]'));
+  const t=P.tarjeta(OBS({proyecto:'Nave'}),manos), marcas=t.querySelectorAll('input').filter(i=>i.type==='checkbox');
+  assert.match(t.textContent,/Nave \(no está en tus proyectos\)/);
+  marcas[0].checked=false;marcas[0].onchange();
+  t.boton('Apuntar 1 tarea').onclick();
+  await pausa();
+  assert.match(t.textContent,/Hay 500 tareas\.(?! \[)/);
+  assert.equal(marcas[0].checked,false);
+  marcas[1].checked=false;marcas[1].onchange();
+  assert.equal(t.boton('Apuntar 0 tareas').disabled,true);
+});
+test('Un presupuesto enseña qué piden y qué falta; responder abre la carta escrita y no envía nada',async()=>{
+  const {P,manos,visto}=monta(()=>PPTO({como:'hecho',texto:'Hecho.'}));
+  const t=P.tarjeta(PPTO(),manos);
+  for(const x of [/Piden presupuesto/,/Cliente Hidrotec/,/Tamaño 300 m²/,/Qué piden Proyecto de clima/,/Falta por saber Los planos/,/Para cuándo \(no lo dicen\)/])assert.match(t.textContent,x);
+  assert.doesNotMatch(t.textContent,/Teléfono/);
+  t.boton('Responder').onclick();
+  assert.deepEqual(visto.carta,[{n:7,carpeta:'INBOX',texto:'Recibido.'}]);
+  assert.deepEqual(visto.pedido,[]);
+  t.querySelectorAll('input').find(i=>i.type==='checkbox').checked=true;
+  t.boton('Apuntar la tarea').onclick();
+  await pausa();
+  assert.deepEqual(visto.pedido,[{que:'apunta',id:'a1',proyecto:'',para:'',titulo:'Preparar presupuesto: Hidrotec',contacto:true}]);
+});
+test('Los ajustes dicen lo que gasta y guardan lo que se marca',async()=>{
+  const d={avisa:true,sola:false,callados:['x@y.test'],correo:false}, {P,manos,visto}=monta(()=>d);
+  await P.ajustes(manos);
+  assert.match(visto.caja.textContent,/no gasta voz/);
+  assert.match(visto.caja.textContent,/Falta poner tu correo/);
+  const [,sola]=visto.caja.querySelectorAll('input');
+  sola.checked=true;sola.onchange();
+  visto.caja.boton('Volver a avisar').onclick();
+  await pausa();
+  assert.deepEqual(visto.pedido.slice(1),[{que:'cambia',sola:true},{que:'cambia',vuelve:'x@y.test'}]);
+});

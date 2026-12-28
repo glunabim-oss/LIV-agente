@@ -258,7 +258,7 @@ def _plan(args: dict, pide: bool = False, trae: tuple[str, bytes] | None = None)
     nombre, datos = _el_archivo(args.get("archivo")) if trae is None else trae
     if not datos and trae is None:
         raise Fallo("Ese archivo está vacío.", "SUBE_VACIO", 400)
-    de_archivos = [c for c in columnas if c["tipo"] == "file"]
+    de_archivos = [] if monday_reglas.a_comentarios(t) else [c for c in columnas if c["tipo"] == "file"]
     if not datos:
         columna = None
     elif args.get("columna"):

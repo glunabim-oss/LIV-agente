@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Callable
 
 from .errores import Fallo
-from . import (agenda, archivos, avisos, consumo, contactos, cobros, correo, cuaderno, diario, edita, encargos, habilidades, iniciativa, manejo, memoria, paginas, pantallas, pc, personalidad,
+from . import (agenda, archivos, avisos, consumo, contactos, cobros, correo, cuaderno, diario, edita, encargos, habilidades, iniciativa, manejo, memoria, paginas, pantallas, pc, pedidos, personalidad,
                monday, monday_agentes, monday_tablero, programas, proyectos, reuniones, rutinas,
                tablero, taller, tareas, tiempo, vista, whatsapp)
 
@@ -1093,16 +1093,16 @@ CATALOGO = (
         "tableros que sigue, lo atrasado, lo que vence esta semana, lo que no tiene responsable, lo parado, cómo estaba hace una semana y "
         "las automatizaciones que fallan. «guia»: cómo se trabaja en su Monday, si la persona te dio su guía; con un `tablero` ya te llega su parte. «mapa»: sus "
         "espacios y tableros, para qué sirve cada uno, sus columnas y sus estados. «agentes»: los agentes de Monday, qué hace cada uno, si "
-        "está activo y qué ha cambiado. «encargos»: lo que otras personas le han puesto a LIV allí. Con `tablero`, todo lo de ese: el boardId y el identificador de cada columna que hay que usar para "
+        "está activo y qué ha cambiado. «encargos»: lo que otras personas le han puesto a LIV allí. «diagnostico»: cómo se unen los tableros y en qué no coinciden con la guía. Con `tablero`, todo lo de ese: el boardId y el identificador de cada columna que hay que usar para "
         "escribir en él, y los estados exactos que admite. Los números son esos: no los cuentes ni los estimes tú.",
-        {"que": {**TEXTO, "enum": ["estado", "mapa", "agentes", "encargos", "guia"], "description": "Qué quieres ver. Sin nada, «estado»."},
+        {"que": {**TEXTO, "enum": ["estado", "mapa", "agentes", "encargos", "guia", "diagnostico"], "description": "Qué quieres ver. Sin nada, «estado»."},
          "tablero": {**TEXTO, "description": "Opcional. El nombre o el identificador de un tablero, para verlo a fondo con sus tareas abiertas."},
          "persona": {**TEXTO, "description": "Opcional. Alguien del equipo, para ver todo lo que lleva."},
          "agente": {**TEXTO, "description": "Opcional. Un agente de Monday, para verlo por dentro: sus instrucciones, sus trabajos y cómo le ha ido."},
          "encargo": {"type": "integer", "description": "Opcional. El número de un encargo, para leer su tarea entera con sus comentarios."}},
         lambda a: monday.dice(a.get("que"), a.get("tablero"), a.get("persona"), a.get("agente"), a.get("encargo")),
         lambda a: "Monday · " + (_corta(a.get("tablero") or a.get("persona") or a.get("agente"), 40) or (f"el encargo n.º {a['encargo']}" if a.get("encargo") else "")
-                                 or {"mapa": "cómo está montado", "agentes": "tus agentes", "encargos": "lo que me han puesto", "guia": "tu guía"}.get(str(a.get("que")), "cómo va todo")),
+                                 or {"mapa": "cómo está montado", "agentes": "tus agentes", "encargos": "lo que me han puesto", "guia": "tu guía", "diagnostico": "el diagnóstico"}.get(str(a.get("que")), "cómo va todo")),
         sale=True, ajeno=True),
     Herramienta(
         "monday_anotar",
@@ -1144,8 +1144,8 @@ CATALOGO = (
         permiso=True, sale=True, detalle=monday_agentes.detalle_respuesta),
     Herramienta(
         "monday_subir",
-        "Sube un archivo a una tarea de Monday y, con el mismo permiso, cambia sus columnas y la comenta. Es la buena para «llegó el pago de este "
-        "proyecto, súbelo»: el comprobante a la tarea y el estado a pagado, de una vez. Antes mira el archivo (la imagen que te ha mandado ya la ves; "
+        "Sube un archivo a una tarea de Monday y, con el mismo permiso, cambia sus columnas y la comenta. Para un pago que le han mandado por correo o en "
+        "una captura, mejor `registrar_pago`. Antes mira el archivo (la imagen que te ha mandado ya la ves; "
         "uno de su PC, con `mirar_archivo`) y comprueba que el nombre, el importe o la factura cuadran con la tarea; si algo no cuadra, dilo y no subas nada. "
         "Si no lo has hecho en esta conversación, mira antes `monday` con ese tablero: ahí van sus estados exactos y lo que su guía manda rellenar. Pon en "
         "`cambios` todo lo que pida y el archivo diga (importe, fecha, medio de pago, número de documento), no solo el estado; lo que falte, pregúntalo.",
@@ -1267,13 +1267,24 @@ CATALOGO = (
         lambda a: pantallas.coloca(a.get("programa", ""), a.get("pantalla") or "", a.get("como") or ""),
         lambda a: "colocar ventana · " + _corta(a.get("programa"), 40), ("programa",)),
     Herramienta(
-        "pago_de_correo",
-        "Prepara el registro en Monday de un pago que ha llegado por correo: lee el comprobante, busca la cuota pendiente y enseña a la persona una tarjeta con "
-        "lo que cambiaría y un botón para registrarlo. Es lo que se usa cuando habla de un pago o un comprobante que está en un correo; no hace falta que "
-        "leas antes el correo entero ni que mires Monday. Si el comprobante lo ha mandado ella en la ventana o está en su PC, usa monday_subir.",
+        "registrar_pago",
+        "Prepara el registro en Monday de un pago recibido: lee el comprobante, busca la cuota pendiente, comprueba el importe y el porcentaje, y enseña a la persona "
+        "una tarjeta con lo que cambiaría y un botón para registrarlo. Es la que se usa cuando ha llegado un pago, sea en un correo (di su `numero`) o en las capturas "
+        "de WhatsApp que acaba de mandarte en la ventana (sin `numero`). No leas antes el correo ni mires Monday: lo hace ella. Solo si el comprobante es un "
+        "archivo de su PC, o no es un pago, usa monday_subir.",
+        {"numero": {"type": "integer", "description": "El n.º del correo, tal como lo da `correo`. Sin él, son las capturas que ha mandado."},
+         "carpeta": {**TEXTO, "description": "La carpeta donde está el correo, si no es la bandeja de entrada."},
+         "dicho": {**TEXTO, "description": "Con capturas: lo que ha dicho del pago, con sus palabras (proyecto, cuota, porcentaje)."}},
+        cobros.dice, lambda a: "pago · " + ("correo n.º " + _corta(a.get("numero"), 8) if a.get("numero") else "captura"), (), sale=True),
+    Herramienta(
+        "pedido_de_correo",
+        "Saca de un correo las observaciones a un proyecto, una por una, o los datos de una solicitud de presupuesto, leyendo también sus adjuntos. Enseña a la persona "
+        "una tarjeta para apuntar las tareas con un clic y responder. Es la que se usa cuando quiere pasar a tareas las observaciones de un correo o atender a quien pide "
+        "cotización. No hace falta que leas antes el correo.",
         {"numero": {"type": "integer", "description": "El n.º del correo, tal como lo da `correo`."},
-         "carpeta": {**TEXTO, "description": "La carpeta donde está, si no es la bandeja de entrada."}},
-        cobros.dice, lambda a: "pago por correo · n.º " + _corta(a.get("numero"), 8), ("numero",), sale=True),
+         "carpeta": {**TEXTO, "description": "La carpeta donde está, si no es la bandeja de entrada."},
+         "clase": {"type": "string", "enum": ["observaciones", "presupuesto"], "description": "Lo que trae, si se sabe."}},
+        pedidos.dice, lambda a: "lo que piden · correo n.º " + _corta(a.get("numero"), 8), ("numero",), sale=True),
 )
 
 # La busqueda en internet la hace Anthropic en sus servidores: aqui solo se pide.
@@ -1289,7 +1300,7 @@ TEMAS = {
     "agenda": ("agenda", "apuntar_cita", "cambiar_cita", "borrar_cita", "cita_a_calendario", "enviar_cita",
                "avisar", "avisos_puestos", "quitar_aviso", "rutina", "rutinas", "vigilar_carpeta",
                "tiempo_que_hace", "tareas", "apuntar_tarea", "cambiar_tarea", "borrar_tarea"),
-    "correo": ("correo", "leer_correo", "guardar_adjunto", "enviar_correo", "guardar_borrador", "pago_de_correo"),
+    "correo": ("correo", "leer_correo", "guardar_adjunto", "enviar_correo", "guardar_borrador", "registrar_pago", "pedido_de_correo"),
     "contactos": ("contactos", "apuntar_contacto", "cambiar_contacto", "borrar_contacto"),
     "proyectos": ("proyectos", "proyectos_de_carpetas", "apuntar_proyecto", "cambiar_proyecto", "anotar_proyecto", "borrar_proyecto"),
     "reuniones": ("reuniones", "grabar_reunion", "reunion_de_archivo", "usar_acta"),
@@ -1329,7 +1340,7 @@ apuntar_cita cambiar_cita borrar_cita cita_a_calendario enviar_cita apuntar_tare
 apuntar_contacto cambiar_contacto borrar_contacto apuntar_proyecto cambiar_proyecto anotar_proyecto borrar_proyecto
 proyectos_de_carpetas grabar_reunion reunion_de_archivo usar_acta editar_word editar_excel pdf_de_revision
 archivar_entregable preparar_whatsapp moverse mostrar borrar_lo_hablado monday_anotar monday_subir apuntar_cuaderno
-usar_el_pc modelar_aparte""".split())
+usar_el_pc modelar_aparte colocar_ventana""".split())
 # Las que dejan una lista en su panel: leersela en alto es repetir lo que tiene delante.
 A_LA_VISTA = frozenset("agenda tareas proyectos contactos correo buscar_archivos programas avisos_puestos rutinas encargos monday".split())
 # Un paso dentro de un programa (SketchUp, Revit, Monday): se trabaja con varios seguidos, y contarlos no hace falta.

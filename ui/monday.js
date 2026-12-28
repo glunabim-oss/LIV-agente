@@ -515,6 +515,8 @@ function pinta(fuerza, viene){
   $('mVistas').hidden = !m;
   $('mTodo').hidden = !m || v.vista !== 'resumen';
   $('mEntero').hidden = !m || v.vista !== 'tablero';
+  $('mSistema').hidden = !m || v.vista !== 'sistema';
+  if(m && v.vista === 'sistema') LivSistema.pon(d.sistema, !!d.va);
   for(const b of $('mVistas').children) b.setAttribute('aria-pressed', String(b.dataset.vista === v.vista));
   if(!m){
     $('mEmpiezaTitulo').textContent = d.conectado ? 'Déjame conocer tu Monday' : 'Conecta tu Monday';
@@ -540,6 +542,7 @@ function pinta(fuerza, viene){
 function arranca(m){
   manos = m;
   LivTablon.arranca(m);
+  LivSistema.arranca(m, () => manda({hace:'diagnosticar'}));
   for(const b of $('mVistas').children) b.onclick = () => vista(b.dataset.vista);
   $('mEmpiezaVa').onclick = () => { if(v.d && v.d.conectado) manda({hace:'aprender'}); else manos.conexion('monday'); };
   $('mPara').onclick = () => manda({hace:'para'});
