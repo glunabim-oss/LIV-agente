@@ -89,12 +89,12 @@ const acompana=texto=>{if(typeof LivCara.dice==='function')LivCara.dice(String(t
 // el gesto no se vería. Si no se ha podido ver, no se ha hecho: devuelve el paso ya como fallado, y así se lee en la
 // pantalla y así se le cuenta a quien habla.
 const SIN_FIGURA='ahora mismo solo se ve mi retrato, y el retrato no hace eso';
-const COMO_RED='ahora me ves como una red de luz, y así no hago gestos: pídeme que vuelva a ser yo';
+const COMO_TINTA='ahora me ves como tinta de luz, y así no hago gestos: pídeme que vuelva a ser yo';
 const EN_CALMA='con los efectos de animación de Windows quitados, eso no lo hago';
 const NO_CABE='en una ventana tan pequeña solo se me ve el rostro: agrándala';
 function noPuede(){                 // por qué ha dicho que no: su figura, si está, lo dice en <body> (data-video, o data-encuadre)
   const ve=document.body.dataset||{};
-  if(ve.vista==='red')return COMO_RED;
+  if(ve.vista==='tinta')return COMO_TINTA;
   if(!ve.encuadre&&ve.video===undefined)return SIN_FIGURA;
   return typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches?EN_CALMA:'aún estoy con lo que me has pedido antes';
 }
@@ -110,7 +110,7 @@ function muevete(ev){
   const no=dice=>({...ev,ok:false,dice});
   const de=document.body.dataset||{}, antes=de.vista||de.encuadre, con_ella=LivEscenas.cual()==='ella';
   if(!hace('encuadre',ev.encuadre)||!hace('color',ev.color))return no(SIN_FIGURA);
-  if(ev.encuadre&&ev.encuadre!=='rostro'&&ev.encuadre!=='varia'&&ev.encuadre!=='red'){
+  if(ev.encuadre&&ev.encuadre!=='rostro'&&ev.encuadre!=='varia'&&ev.encuadre!=='tinta'){
     if(!con_ella)LivEscenas.pon('ella');
     const cabe=loQueCabe();
     if(cabe&&cabe!==ev.encuadre){                                    // no cabe: ni se hace, ni se queda apuntado para otro día

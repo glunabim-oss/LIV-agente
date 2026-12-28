@@ -66,7 +66,7 @@ ARCHIVOS = {
     "/atuendo.png": ("atuendo.png", "image/png"),
     # LIV en video (ui/video.js): un clip por cada cosa que hace, sacados de su dibujo.
     "/video.js": ("video.js", "text/javascript"),
-    "/red.js": ("red.js", "text/javascript"),              # y como una red de luz, para quien no la quiere ver como persona
+    "/tinta.js": ("tinta.js", "text/javascript"),          # y como tinta de luz, para quien no la quiere ver como persona
     "/clip-espera.webm": ("clip-espera.webm", "video/webm"), "/clip-oye.webm": ("clip-oye.webm", "video/webm"),
     "/clip-piensa.webm": ("clip-piensa.webm", "video/webm"), "/clip-habla.webm": ("clip-habla.webm", "video/webm"),
     "/clip-espera2.webm": ("clip-espera2.webm", "video/webm"), "/clip-habla2.webm": ("clip-habla2.webm", "video/webm"),

@@ -149,7 +149,7 @@ def _equipo(args) -> str:
 # VISTAS y COLORES en ui/video.js, que es quien se ve: han de ser los mismos.
 GESTOS = {"asiente": "asentir", "sonrie": "sonreír", "saluda": "saludar", "gira": "dar una vuelta", "baila": "bailar"}
 ENCUADRES = {"varia": "cambiando de plano", "rostro": "de cerca", "medio": "de medio cuerpo", "entero": "de cuerpo entero",
-             "red": "como una red de luz"}
+             "tinta": "como tinta de luz"}
 COLORES = {"azul": "en azul", "natural": "con mis colores"}
 
 
@@ -167,7 +167,7 @@ def _moverse(args) -> str:
     if "gesto" in pide and pide["gesto"] not in GESTOS:
         raise Fallo("Ese movimiento no lo sé hacer.", "MOVERSE_GESTO", 404)
     if "encuadre" in pide and pide["encuadre"] not in ENCUADRES:
-        raise Fallo("Solo se me puede ver de cerca, de medio cuerpo, de cuerpo entero o como una red de luz.", "MOVERSE_ENCUADRE", 404)
+        raise Fallo("Solo se me puede ver de cerca, de medio cuerpo, de cuerpo entero o como tinta de luz.", "MOVERSE_ENCUADRE", 404)
     if "color" in pide and pide["color"] not in COLORES:
         raise Fallo("Solo se me puede ver con mis colores o en azul.", "MOVERSE_COLOR", 404)
     return ("Lo haces ahora en la ventana; si en este PC no se puede, la ventana se lo dice a la persona. "
@@ -1051,7 +1051,7 @@ CATALOGO = (
          "encuadre": {**TEXTO, "enum": list(ENCUADRES), "description":
                       "Opcional. Cuánto se ve de ti, y así se queda. Solo si pide verte más o menos: "
                       "para un gesto no hace falta. `varia`, lo normal: ir cambiando sola de plano. "
-                      "`red`: dejas de verte como persona y eres una red de neuronas de luz («ponte como red», «no quiero verte "
+                      "`tinta`: dejas de verte como persona y eres tinta de luz («ponte como tinta», «no quiero verte "
                       "como persona»); así no haces gestos. Para «vuelve a ser tú», `varia`."},
          "color": {**TEXTO, "enum": list(COLORES), "description":
                    "Opcional. «Ponte en azul», `azul`; «vuelve a tus colores», `natural`. Así se queda."}},

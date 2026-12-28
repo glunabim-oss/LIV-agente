@@ -52,9 +52,9 @@ class NombresTests(unittest.TestCase):
             self.assertEqual(list(nombres), opciones)
             self.assertEqual(MOVERSE.pide[campo]["enum"], opciones)
         self.assertIn(f"const COLORES = {list(herramientas.COLORES)}", guion)
-        self.assertIn("VISTAS = ['varia', ...PLANOS, 'red']", guion)
+        self.assertIn("VISTAS = ['varia', ...PLANOS, 'tinta']", guion)
         self.assertIn(f"const PLANOS = {list(herramientas.ENCUADRES)[1:-1]}", guion)
-        self.assertEqual(list(herramientas.ENCUADRES)[-1], "red")
+        self.assertEqual(list(herramientas.ENCUADRES)[-1], "tinta")
 
 
 class HerramientaTests(unittest.TestCase):

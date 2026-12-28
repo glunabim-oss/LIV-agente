@@ -3007,12 +3007,12 @@ test('En la lista de correos no sale «Adjuntar» hasta que hay algo puesto',asy
   assert.equal(v.ids.correoLleva.hidden,false);
 });
 
-test('Como una red de luz se la puede poner junto a un panel, y si se le pide un gesto dice por qué no',async()=>{
-  const v=await abre({turno:()=>[{...MUEVE,gesto:undefined,encuadre:'red'},{...MUEVE,encuadre:undefined},FIN]});
+test('Como tinta de luz se la puede poner junto a un panel, y si se le pide un gesto dice por qué no',async()=>{
+  const v=await abre({turno:()=>[{...MUEVE,gesto:undefined,encuadre:'tinta'},{...MUEVE,encuadre:undefined},FIN]});
   const pedido=conFigura(v,cual=>cual!=='gesto');
-  v.caja.document.body.dataset={vista:'red',encuadre:'rostro'};v.caja.escena='agenda';
-  await v.escribe('ponte como red y baila');
-  assert.deepEqual(pedido,['encuadre red','gesto gira']);
+  v.caja.document.body.dataset={vista:'tinta',encuadre:'rostro'};v.caja.escena='agenda';
+  await v.escribe('ponte como tinta y baila');
+  assert.deepEqual(pedido,['encuadre tinta','gesto gira']);
   assert.equal(v.lineas()[1][0],'hace');assert.match(v.lineas()[2][1],/así no hago gestos/);
   assert.deepEqual(v.escena('pon'),[],'no hace falta quitar el panel');
 });

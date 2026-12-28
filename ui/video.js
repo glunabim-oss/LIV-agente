@@ -14,7 +14,7 @@
    plano, segun lo que hace (ver «de un plano a otro»); en Ajustes, o pidiendoselo, se la deja en uno. Lo
    elegido se recuerda; lo que de verdad cabe en la ventana lo dice la hoja de estilos (--toma).
 
-   Tambien se la puede ver como una red de luz (red.js): entonces los clips se paran y pinta ella.
+   Tambien se la puede ver como tinta de luz (tinta.js): entonces los clips se paran y pinta ella.
 
    Hacia fuera es una figura mas de LivCara (ver LivCara.cuerpo en ui/cara.js): recibe el estado y
    cuanto suena la voz, y nada mas. Si los clips no llegan o no se pueden ver, sigue el retrato. */
@@ -43,7 +43,7 @@ const GESTOS = {
   gira:    '/clip-cuerpo-gira.webm',
   baila:   '/clip-cuerpo-baila.webm',
 };
-const PLANOS = ['rostro', 'medio', 'entero'], VISTAS = ['varia', ...PLANOS, 'red'], RECUERDO = 'liv-vista';
+const PLANOS = ['rostro', 'medio', 'entero'], VISTAS = ['varia', ...PLANOS, 'tinta'], RECUERDO = 'liv-vista';
 const COLORES = ['azul', 'natural'], RECUERDO_COLOR = 'liv-tono';
 // Cuando va cambiando de plano: cuanto aguanta cada uno, en segundos, y en que orden van.
 const AGUANTA = {espera: 20, habla: 9}, ORDEN = {espera: ['entero', 'medio', 'rostro'], habla: ['medio', 'rostro', 'entero']};
@@ -92,7 +92,7 @@ function escoge(cual){
   return videos[de[Math.floor(Math.random()*de.length)]] || null;
 }
 function anda(video){
-  if(document.hidden || elegido === 'red' || CALMA && que === 'espera') return;       // con «menos movimiento», en espera se queda quieta
+  if(document.hidden || elegido === 'tinta' || CALMA && que === 'espera') return;       // con «menos movimiento», en espera se queda quieta
   const va = video.play();
   if(va && va.catch) va.catch(() => {});                         // la corto otro cambio: no pasa nada
 }
@@ -125,7 +125,7 @@ function pon(cual){
 }
 let sonrisa = 0;
 function mira(){
-  if(!viva || document.hidden || elegido === 'red') return;
+  if(!viva || document.hidden || elegido === 'tinta') return;
   if(fase !== 'espera' || !sonrisa) sonrisa = reloj() + SONRIE[0] + Math.random()*(SONRIE[1] - SONRIE[0]);
   else if(reloj() > sonrisa && !gesto && elegido === 'varia' && motor.puede('sonrie')){ sonrisa = 0; gesto = 'sonrie'; }
   if(reloj() - leido > .15) lee_plano();
@@ -152,15 +152,15 @@ const motor = Object.freeze({
   },
   gesto(nombre){
     if(!motor.puede(nombre)) return false;
-    if(elegido === 'red') return LivRed.destello();                // la red no tiene cuerpo: decir que si es encenderse
+    if(elegido === 'tinta') return LivTinta.destello();                // la tinta no tiene cuerpo: decir que si es encenderse
     gesto = nombre;
     mira();
     return true;
   },
-  puede: nombre => viva && !CALMA && (elegido !== 'red' || nombre === 'asiente') && !!GESTOS[nombre] && listos(nombre).length > 0,
+  puede: nombre => viva && !CALMA && (elegido !== 'tinta' || nombre === 'asiente') && !!GESTOS[nombre] && listos(nombre).length > 0,
   // Si, con la lente tan grande como esta ahora, ese gesto se veria.
-  cabe: nombre => elegido === 'red' || !DE_CUERPO.test(GESTOS[nombre] || '') || caja.clientHeight >= MINIMO,
-  encuadre: nombre => (entera() || elegido === 'red' || nombre === 'red' && hay_red()) && (nombre === undefined ? elegido : elige(nombre, true)),
+  cabe: nombre => elegido === 'tinta' || !DE_CUERPO.test(GESTOS[nombre] || '') || caja.clientHeight >= MINIMO,
+  encuadre: nombre => (entera() || elegido === 'tinta' || nombre === 'tinta' && hay_tinta()) && (nombre === undefined ? elegido : elige(nombre, true)),
   color: nombre => nombre === undefined ? color : pinta(nombre, true),
   mira(){}, atiende(){}, clava(){},                               // un clip no se vuelve a mirar nada
   cabeza: () => ({giro: 0, cabeceo: 0, ladeo: 0, ojos: 0, grados: 0}),
@@ -169,23 +169,23 @@ const motor = Object.freeze({
 
 /* ---------- cuanto se ve de ella ---------- */
 const recuerda = (donde, que) => { try{ localStorage.setItem(donde, que); }catch(e){} };     // sin sitio, vale hasta cerrar
-const hay_red = () => typeof LivRed === 'object' && LivRed.hay();
+const hay_tinta = () => typeof LivTinta === 'object' && LivTinta.hay();
 function elige(nombre, guarda){
-  if(!VISTAS.includes(nombre) || nombre === 'red' && !hay_red()) return elegido;
+  if(!VISTAS.includes(nombre) || nombre === 'tinta' && !hay_tinta()) return elegido;
   const antes = elegido, de = document.body.dataset;
   elegido = nombre;
   if(guarda) recuerda(RECUERDO, nombre);
   if(selector) selector.value = nombre;
-  if(hay_red()) LivRed.pon(nombre === 'red');
-  if(nombre === 'red'){                                           // no espera a los clips: ella no los necesita
+  if(hay_tinta()) LivTinta.pon(nombre === 'tinta');
+  if(nombre === 'tinta'){                                           // no espera a los clips: ella no los necesita
     enciende();
     gesto = '';
     if(puesto) puesto.pause();
-    de.vista = 'red';
+    de.vista = 'tinta';
     encuadra('rostro');                                           // en la lente, tambien junto a un panel
     return elegido;
   }
-  if(antes === 'red'){
+  if(antes === 'tinta'){
     delete de.vista; delete de.encuadre; delete de.lado;          // y si aun no hay clips, el retrato
     if(puesto) anda(puesto);
   }

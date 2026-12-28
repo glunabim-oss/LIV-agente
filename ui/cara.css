@@ -138,7 +138,7 @@ header{
   background:var(--tarjeta);color:var(--texto);font-size:14px;
 }
 .aspecto{display:none}
-body:is([data-encuadre],[data-red]) .aspecto{display:flex;flex-direction:column;gap:4px}
+body:is([data-encuadre],[data-tinta]) .aspecto{display:flex;flex-direction:column;gap:4px}
 .menu button{
   min-height:40px;padding:0 12px;border:0;border-radius:10px;background:transparent;cursor:pointer;
   text-align:left;font-size:14.5px;color:var(--suave);transition:background .2s,color .2s;
@@ -214,11 +214,12 @@ body[data-video] #clips{opacity:1;pointer-events:auto}
 #clips video.cuerpo{object-position:50% 0;transform:scale(1.35);transform-origin:50% 3%}
 body[data-escena="ella"][data-encuadre="entero"] #clips video.cuerpo{transform:none}
 body[data-video] #nucleo{opacity:0;transition:opacity .5s}
-/* Como una red de luz (red.js): ni lente, ni clips, ni retrato. Es algo mayor que la lente, sin ocupar mas. */
-#red{left:-11%;top:-11%;width:122%;height:122%;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .5s,visibility 0s .5s}
-body[data-vista="red"] #red{opacity:1;visibility:visible;transition:opacity .5s}
-body.suena[data-vista="red"] #red{pointer-events:auto}
-body[data-vista="red"] :is(.anillos,.aro){visibility:hidden}
+/* Como tinta de luz (tinta.js): ni lente, ni clips, ni retrato. Es algo mayor que la lente, sin ocupar mas. */
+#tinta{left:-30%;top:-11%;width:160%;height:122%;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .5s,visibility 0s .5s}
+body:not([data-escena="ella"]) #tinta{left:-14%;width:128%}
+body[data-vista="tinta"] #tinta{opacity:1;visibility:visible;transition:opacity .5s}
+body.suena[data-vista="tinta"] #tinta{pointer-events:auto}
+body[data-vista="tinta"] :is(.anillos,.aro){visibility:hidden}
 /* De un plano a otro (video.js): se apaga, cambia de sitio sin que se vea y vuelve a encenderse. */
 body.corta .lente{opacity:0;transition:opacity .24s}
 body.corta :is(.aro,.cristal,.anillos){transition:none}
