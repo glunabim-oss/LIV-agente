@@ -4,8 +4,9 @@
    senal a uno de los suyos, que hace lo mismo. Nada esta grabado, asi que no se repite.
 
    Que esta haciendo y cuanto suena la voz se lo pregunta a LivCara. En espera gira despacio y salta alguna
-   chispa; al oir se encoge y se activa por fuera, de donde le llega; al pensar gira mas y la recorren muchas; al
-   hablar se ensancha con la voz, y se encienden primero las de dentro. Al callar se apaga poco a poco.
+   chispa; al oir se activa por fuera, de donde le llega; al pensar gira mas y la recorren muchas; al hablar se
+   enciende el nucleo con la voz, y cada golpe de voz lanza una onda de luz del centro al borde. Al callar se
+   apaga poco a poco. El tamano no cambia nunca: solo cambia la luz.
 
    Va en un lienzo 2D: no hace falta tarjeta grafica. */
 const LivRed = (() => {
@@ -65,6 +66,7 @@ function geodesica(){
 /* ---------- como se mueve ---------- */
 let forma = null, senales = [], puesta = false, antes = 0, quieta = '';
 let t = 0, giro = 0, debe = 0, voz = 0, oye = 0, piensa = 0;
+let ondas = [], media = 0, ultima = -9;   // las ondas de luz en marcha: por donde van (0 el centro, 1 el borde) y cuanto brillan
 const uno = n => Math.floor(Math.random()*n);
 function lanza(de, viene, vida){
   const a = forma.nudos[de].junto.filter(j => j !== viene);
@@ -76,12 +78,17 @@ function anda(dt, fase, nivel){
   oye = hacia(oye, fase === 'oye' ? 1 : 0, 6);
   piensa = hacia(piensa, fase === 'piensa' ? 1 : 0, 5);
   t += dt; giro += dt*(.13 + .44*piensa);
+  // Un golpe de voz es sonar mas que hace un momento: asi vale igual para una voz fuerte que para una floja.
+  const golpe = voz > .05 && (voz > media*1.12 && t - ultima > .45 || t - ultima > .90);
+  media = hacia(media, voz, 4);
+  if(golpe){ ondas.push({va: 0, brilla: .75 + .5*voz}); ultima = t; }
+  for(const o of ondas) o.va += dt*1.35;
+  ondas = ondas.filter(o => o.va < 1.5);
   // Las que se encienden solas: pocas en espera, muchas al pensar, y al oir y al hablar, segun suene.
-  for(debe += dt*(1.6 + 16*piensa + oye*(4 + 22*nivel) + 34*voz); debe > 1; debe--){
+  for(debe += dt*(1.6 + 16*piensa + oye*(4 + 22*nivel) + 5*voz); debe > 1; debe--){
     const i = voz > .12 ? fuera + uno(nudos.length - fuera) : uno(oye > .5 ? fuera : nudos.length);
     nudos[i].on = 1;
     lanza(i, -1, 4 + Math.round(4*piensa));
-    if(voz > .3) lanza(i, -1, 4);
   }
   const llegan = [];
   senales = senales.filter(s => {
@@ -122,23 +129,32 @@ function pinta(cual, escala){
   const {nudos, lados} = forma, {tonos, brillos} = tinta(cual), W = lienzo.width, H = lienzo.height;
   const cabe = Math.min(W, H), K = cabe*.40, u = Math.max(cabe/420, .6*escala);       // en pequeno, los trazos no se pierden
   const cg = Math.cos(giro), sg = Math.sin(giro), ci = Math.cos(INCLINA), si = Math.sin(INCLINA);
-  const talla = (1 + .016*Math.sin(t*1.2) - .09*oye)*(1 + .10*voz);
+  const tenue = .8 - .45*Math.min(1, voz*3);                       // al hablar, las senales sueltas se apartan: que se vea la onda
+  const late = Math.min(1, voz*1.4);                              // cuanto se enciende el nucleo
   for(const n of nudos){
-    const r = Math.hypot(n.x, n.y, n.z), k = talla*(1 + .014*Math.sin(t*.9 + n.late) + voz*.09*Math.sin(r*7 - t*9));
+    const dentro = Math.hypot(n.x, n.y, n.z) < .6, k = 1 + .010*Math.sin(t*.9 + n.late);
     const a = (n.x*cg - n.z*sg)*k, b = (n.x*sg + n.z*cg)*k, y = n.y*k*ci - b*si;
     n.cerca = Math.min(1, Math.max(0, (n.y*k*si + b*ci + 1)/2));
     const f = K/(1.16 - .18*n.cerca);
     n.X = W/2 + a*f; n.Y = H/2 - y*f;
     n.m = .5 + n.y*.42 + .12*Math.sin(t*.4 + n.x*2);
+    let luz = late*(dentro ? 1.1 : .12*n.cerca);
+    const lejos = Math.hypot(n.X - W/2, n.Y - H/2)/K;
+    for(const o of ondas) luz += o.brilla*Math.exp(-(((lejos - o.va)/.10)**2))*(.45 + .55*n.cerca);
+    n.luz = Math.min(1, Math.max(n.on*tenue, luz));
   }
   x.clearRect(0, 0, W, H);
   x.lineCap = 'round';
-  x.globalAlpha = .28 + .30*voz;
+  x.globalAlpha = .28;
   x.drawImage(brillos[PASOS], W/2 - K*1.15, H/2 - K*1.15, K*2.3, K*2.3);
+  if(late > .01){
+    x.globalAlpha = late;
+    x.drawImage(brillos[PASOS*.7 | 0], W/2 - K*.95, H/2 - K*.95, K*1.9, K*1.9);
+  }
   x.globalAlpha = 1;
   for(const [i, j] of lados){
-    const p = nudos[i], q = nudos[j], z = (p.cerca + q.cerca)/2, on = Math.max(p.on, q.on);
-    raya(p.X, p.Y, q.X, q.Y, `rgba(${tonos[paso((p.m + q.m)/2)]},${(.08 + .30*z*z + .32*on).toFixed(3)})`, (.6 + .7*z + .5*on)*u);
+    const p = nudos[i], q = nudos[j], z = (p.cerca + q.cerca)/2, on = Math.max((p.luz + q.luz)/2, p.on*tenue, q.on*tenue);
+    raya(p.X, p.Y, q.X, q.Y, `rgba(${tonos[paso((p.m + q.m)/2)]},${(.08 + .30*z*z + .45*on).toFixed(3)})`, (.6 + .7*z + .5*on)*u);
   }
   for(const s of senales){
     const p = nudos[s.de], q = nudos[s.a], z = (p.cerca + q.cerca)/2, cola = Math.max(0, s.va - .45), d = (5 + 8*z)*u;
@@ -149,14 +165,14 @@ function pinta(cual, escala){
     x.drawImage(brillos[PASOS], bx - d, by - d, 2*d, 2*d);
   }
   for(const n of [...nudos].sort((a, b) => a.cerca - b.cerca)){
-    const r = (1 + 2*n.cerca)*n.gordo*(1 + .45*n.on)*u, h = r*(3.2 + 2.6*n.on), i = paso(n.m);
-    x.globalAlpha = Math.min(1, .22 + .35*n.cerca + .6*n.on);
+    const r = (1 + 2*n.cerca)*n.gordo*(1 + .30*n.luz)*u, h = r*(3.2 + 2.6*n.luz), i = paso(n.m);
+    x.globalAlpha = Math.min(1, .22 + .35*n.cerca + .6*n.luz);
     x.drawImage(brillos[i], n.X - h, n.Y - h, 2*h, 2*h);
     x.globalAlpha = 1;
     x.fillStyle = `rgba(${tonos[i]},${(.28 + .70*n.cerca).toFixed(3)})`;
     x.beginPath(); x.arc(n.X, n.Y, r, 0, VUELTA); x.fill();
-    if(n.on > .12 || n.gordo > 1.4){                              // encendido, el centro es blanco
-      x.fillStyle = `rgba(255,255,255,${(Math.max(n.on, .5)*n.cerca*.95).toFixed(3)})`;
+    if(n.luz > .12 || n.gordo > 1.4){                              // encendido, el centro es blanco
+      x.fillStyle = `rgba(255,255,255,${(Math.max(n.luz, .5)*n.cerca*.95).toFixed(3)})`;
       x.beginPath(); x.arc(n.X, n.Y, r*.48, 0, VUELTA); x.fill();
     }
   }
@@ -176,7 +192,7 @@ function cuadro(ahora){
   if(como && como === quieta) return;
   quieta = como;
   if(lienzo.width !== ancho || lienzo.height !== alto){ lienzo.width = ancho; lienzo.height = alto; }
-  if(como){ senales = []; voz = oye = piensa = 0; for(const n of forma.nudos) n.on = 0; }
+  if(como){ senales = []; ondas = []; voz = oye = piensa = media = 0; for(const n of forma.nudos) n.on = 0; }
   else anda(CALMA ? dt*.4 : dt, fase, LivCara.fuerza());
   pinta(color, escala);
 }
@@ -201,7 +217,8 @@ return Object.freeze({
     for(let i = forma.fuera; i < forma.nudos.length; i++){ forma.nudos[i].on = 1; lanza(i, -1, 3); lanza(i, -1, 3); }
     return true;
   },
-  cuantas: () => senales.length,                                  // senales en marcha: para las pruebas
+  cuantas: () => senales.length,                                  // senales y ondas en marcha: para las pruebas
+  ondas: () => ondas.length,
   forma: () => forma,
 });
 })();

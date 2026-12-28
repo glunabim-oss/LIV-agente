@@ -39,8 +39,20 @@ test('Se nota en qué anda: en espera casi nada, pensando y hablando mucho, y al
   ve.fase='piensa';pasa(1500);const piensa=pasa(4000);
   ve.fase='habla';ve.fuerza=.6;pasa(1500);const habla=pasa(4000);
   ve.fase='espera';ve.fuerza=0;pasa(6000);const calla=pasa(4000);
-  assert.ok(piensa>espera*3&&habla>espera*3&&calla<habla/3,[espera,piensa,habla,calla].join());
+  assert.ok(piensa>espera*3&&habla>espera*1.5&&calla<habla,[espera,piensa,habla,calla].join());
   assert.equal(ve.malos,0,'nada se pinta en un sitio imposible');
+});
+
+test('Al hablar lanza ondas de luz con cada golpe de voz, también si es floja, y no cambia de tamaño en nada de lo que hace',()=>{
+  const {R,ve,pasa}=monta();R.pon(true);
+  const ancho=()=>{let m=0;for(let i=0;i<60;i++){pasa(20);m=Math.max(m,...R.forma().nudos.map(n=>Math.hypot(n.X-200,n.Y-200)))}return m};
+  const van=[ancho()];assert.equal(R.ondas(),0);
+  for(const [fase,fuerza] of [['oye',.6],['piensa',0],['habla',.9],['habla',.12]]){
+    ve.fase=fase;ve.fuerza=fuerza;pasa(1200);van.push(ancho());
+    assert.equal(R.ondas()>0,fase==='habla',fase+' '+fuerza);
+  }
+  assert.ok(Math.max(...van)/Math.min(...van)<1.02,van.join());
+  ve.fase='espera';ve.fuerza=0;pasa(2500);assert.equal(R.ondas(),0,'al callar se apagan');
 });
 
 test('No gasta si no se la ve: quitada, con la ventana escondida o sin sitio',()=>{
