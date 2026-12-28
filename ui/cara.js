@@ -22,7 +22,7 @@
 
    Y lo que la persona le pide que haga:
      LivCara.gesto(nombre)      uno de LivGestos.GESTOS (saluda, gira, reverencia...): true si su figura lo va a hacer
-     LivCara.encuadre(nombre)   'varia', 'rostro', 'medio' o 'entero', como en Ajustes: devuelve el que queda elegido
+     LivCara.encuadre(nombre)   'varia', 'rostro', 'medio', 'entero' o 'red', como en Ajustes: devuelve el que queda elegido
      LivCara.color(nombre)      'natural' o 'azul': igual
    Dan false si quien esta es el retrato: ni hace gestos, ni se le puede ver mas que la cara, y siempre va en azul. */
 const LivCara = (() => {
@@ -550,6 +550,9 @@ return Object.freeze({
   atiende(giro, cabeceo, segundos){ atiende = {giro, cabeceo}; atiende_hasta = t + segundos; if(cuerpo) cuerpo.atiende(giro, cabeceo, segundos); },
   voz(nivel){ fuerza = Math.max(0, Math.min(1, +nivel || 0)); if(cuerpo) cuerpo.voz(fuerza); },
   nivel(){ return suave; },
+  // Que esta haciendo y cuanto suena la voz: lo pregunta la red de luz (red.js).
+  fase: () => fase,
+  fuerza: () => fuerza,
   boca(){ return cuerpo ? cuerpo.boca() : boca; },      // cuanto abre ahora, de 0 a 1
   dice(texto){ if(cuerpo && typeof cuerpo.dice === 'function') cuerpo.dice(texto); },
   gesto(nombre){ return !!cuerpo && typeof cuerpo.gesto === 'function' && cuerpo.gesto(nombre) === true; },

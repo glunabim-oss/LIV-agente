@@ -14,7 +14,7 @@ const posa=async()=>{for(let i=0;i<120;i++)await null};
 
 // `falta`: clips que no llegan. `calma`: quien la usa pide menos movimiento. `rechaza`: LivCara no la acepta.
 // `recuerdo`: lo que eligió ver la última vez (nada: va cambiando de plano). `cabe`: si la ventana da para verla de medio cuerpo o entera.
-async function monta({falta=[],calma=false,rechaza=false,recuerdo='rostro',cabe=true,alto=300}={}){
+async function monta({falta=[],calma=false,rechaza=false,recuerdo='rostro',cabe=true,alto=300,red=null}={}){
   const ve={pedidos:[],motor:null,videos:[],clics:0}, oyentes={}, espera=[];
   let ahora=0, late=null;
   const video=()=>{
@@ -38,6 +38,7 @@ async function monta({falta=[],calma=false,rechaza=false,recuerdo='rostro',cabe=
     setInterval:fn=>{late=fn},setTimeout:(fn,ms)=>espera.push({cuando:ahora+ms,fn}),
     LivCara:{tabla:()=>Uint8Array.from({length:768},(_,i)=>i%3===2?255:0),cuerpo(m){if(rechaza)return false;ve.motor=m;m.estado('espera');m.voz(0);return true}},
     fetch:async ruta=>{ve.pedidos.push(ruta);return {ok:!falta.includes(ruta),blob:async()=>({ruta})}}};
+  if(red!==null){ve.red=[];mundo.LivRed={hay:()=>red,pon(si){ve.red.push(si)},destello(){ve.red.push('destello');return true}}}
   vm.createContext(mundo);GUION.runInContext(mundo);
   const L=vm.runInContext('LivVideo',mundo);
   await posa();
@@ -244,4 +245,25 @@ test('No va cambiando si se la deja en un plano, si no cabe, ni con menos movimi
   const chica=await monta({recuerdo:null,cabe:false});chica.pasa(60000);
   assert.deepEqual([chica.ve.clase,chica.L.plano()],[undefined,'rostro']);
   const quieta=await monta({recuerdo:null,calma:true});quieta.m.estado('oye');quieta.pasa(30000);assert.equal(plano(quieta),'medio');
+});
+
+test('Como una red de luz: los clips se paran, solo dice que sí, y al volver sigue donde iba',async()=>{
+  const {m,L,pasa,andan,ve,document}=await monta({recuerdo:null,red:true}), de=document.body.dataset;
+  pasa(1200);assert.equal(andan().length,1);
+  ve.selector.value='red';assert.equal(m.encuadre('red'),'red');
+  assert.deepEqual([de.vista,de.encuadre,de.lado,ve.guardado,ve.red.at(-1)],['red','rostro',undefined,'red',true]);
+  m.estado('habla');pasa(3000,.5);assert.deepEqual([andan(),de.encuadre],[[],'rostro'],'ni clips ni cambios de plano');
+  assert.deepEqual([m.puede('saluda'),m.gesto('baila'),m.cabe('baila'),m.gesto('asiente'),ve.red.at(-1)],[false,false,true,true,'destello']);
+  m.estado('espera');assert.equal(m.encuadre('varia'),'varia');pasa(600,0);
+  assert.deepEqual([de.vista,de.encuadre,ve.red.at(-1),andan().length,L.que()],['varia','entero',false,1,'espera']);
+});
+
+test('Si se dejó como red, se abre así desde el principio, haya clips o no; y si la red no se puede ver, no se ofrece',async()=>{
+  let v=await monta({recuerdo:'red',red:true});v.pasa(800);
+  assert.deepEqual([v.document.body.dataset.vista,v.andan(),v.ve.red[0]],['red',[],true]);
+  v=await monta({recuerdo:'red',red:true,falta:['/clip-espera.webm']});
+  assert.deepEqual([v.document.body.dataset.vista,v.L.lista()],['red',false]);
+  v.ve.selector.value='rostro';v.oyentes['vista change']();
+  assert.deepEqual([v.document.body.dataset.vista,v.document.body.dataset.encuadre],[undefined,undefined],'sin clips, el retrato');
+  for(const red of [false,null]){v=await monta({recuerdo:'red',red});assert.deepEqual([v.document.body.dataset.vista,v.m.encuadre('red')],['varia','varia'])}
 });
