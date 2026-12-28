@@ -21,7 +21,7 @@ import uuid
 from collections import Counter
 from pathlib import Path
 
-from . import VERSION, enlaces, evidencia_cad as ev, guion_cad, lugar, operaciones as op, pc, plano, programas
+from . import autocad, VERSION, enlaces, evidencia_cad as ev, guion_cad, lugar, operaciones as op, pc, plano, programas
 from .errores import Fallo
 
 LARGO = 40                                        # segundos: mas de lo que espera el conector (30)
@@ -76,7 +76,7 @@ class Ensayo:
     # ───── Hablar con AutoCAD ─────
 
     def _pide(self, h, datos=None, plazo=60):
-        return plano._pide(h, datos, plazo)
+        return autocad.pide(h, datos, plazo)
 
     def _documentos(self) -> list[dict]:
         return [d for d in self._pide("dwg_list_open_documents").get("documents") or [] if isinstance(d, dict)]
@@ -85,11 +85,11 @@ class Ensayo:
     def _el_de_delante() -> int:
         """El conector solo abre o cambia de dibujo si tiene fijado el que hay delante. Con esto no se escribe en nada."""
         try:
-            return programas._confirma_dibujo(sin_dibujo=True)["pid"]
+            return autocad.confirma(sin_dibujo=True)["pid"]
         except Fallo as fallo:                    # tenia fijado otro; al decirlo ya se ha pasado al de ahora
             if fallo.code != "AUTOCAD_OTRO":
                 raise
-            return programas._confirma_dibujo(sin_dibujo=True)["pid"]
+            return autocad.confirma(sin_dibujo=True)["pid"]
 
     def _espera_autocad(self) -> None:
         """Antes de hacer copias o de preguntar nada: que AutoCAD conteste. Si no, se dice que hacer y se espera."""
@@ -143,7 +143,7 @@ class Ensayo:
 
     def _fija(self) -> None:
         """Antes de cada cambio: que lo que hay delante sea la copia. Si no, no se hace."""
-        programas._fija_dibujo(self.uno)
+        autocad.fija(self.uno)
         delante = next((d for d in self._documentos() if d.get("active")), {})
         if str(delante.get("document_id")) != self.uno["id"] or str(delante.get("name") or "").casefold() != self.uno["titulo"].casefold():
             raise Fallo("El dibujo que está delante no es la copia del ensayo.", "ENSAYO_NO_ES_LA_COPIA", 409)
@@ -172,7 +172,7 @@ class Ensayo:
     def _manda(self, ordenes=None, datos_guion=None, plazo=120) -> dict:
         """Un cambio, UNA vez, y lo que consta de el."""
         fallo, dentro, desde = None, None, time.monotonic()
-        with programas.CAD:
+        with autocad.CAD:
             self._fija()
             desde = time.monotonic()
             try:
@@ -194,7 +194,7 @@ class Ensayo:
             except Fallo as exc:
                 negadas[_codigo(exc)] += 1
                 if exc.code in ("ENLACE_CERRADO", "ENLACE_CAIDO"):
-                    plano._abre()
+                    autocad.abre()
                 self.duerme(1)
         return {"contesta_a_los": None, "antes_dijo": dict(negadas)}
 
@@ -356,7 +356,7 @@ class Ensayo:
             fallo = exc
         out = {"sabido": ev.sabido(fallo), "codigo": _codigo(fallo) if fallo else ""}
         try:
-            programas._fija_dibujo(self.uno)
+            autocad.fija(self.uno)
             out["fijar_la_1_con_la_2_delante"] = "lo permite"
         except Fallo as exc:
             out["fijar_la_1_con_la_2_delante"] = exc.code
@@ -447,7 +447,7 @@ class Ensayo:
         a_medias = hilo.is_alive()
         enlaces.ACTIVOS.cierra("autocad", 3)
         hilo.join(50)
-        plano._abre()                             # otro conector, como al volver a abrir LIV
+        autocad.abre()                             # otro conector, como al volver a abrir LIV
         espera = self._espera()
         return {"cortado_a_medias": a_medias, "sabido": hecho.get("sabido") or op.SIN_RESPUESTA, "codigo": hecho.get("codigo") or "SIN_VOLVER",
                 "lectura": espera, **self._observa(antes, debe)}
@@ -550,7 +550,7 @@ class Ensayo:
         return rutas
 
     def corre(self, dicho: str = "") -> dict:
-        plano._abre()
+        autocad.abre()
         enlace = enlaces.ACTIVOS._vivos.get("autocad") or {}
         self.informe["conector"] = enlace.get("version") or ""
         self._espera_autocad()

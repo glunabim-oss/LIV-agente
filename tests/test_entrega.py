@@ -93,7 +93,7 @@ class ArchivarTests(ConObra):
     def test_with_a_word_that_cannot_be_read_nothing_is_archived(self):
         self.usa(**LISTO)
         self.haz("word")
-        with mock.patch.object(informes, "_word", return_value="desconocido"):
+        with mock.patch.object(informes, "como_word", return_value="desconocido"):
             plan = self.plan()
             self.assertIn("No puedo leer el Word", plan["porque"])
             self.assertNotIn("sello", plan, "sin plan no hay boton de archivar")

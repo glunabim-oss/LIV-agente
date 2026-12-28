@@ -23,6 +23,10 @@ ANTERIOR = "0a7ce341ec468bda126b8085bb43e271767fff6c"          # la 0.71.0
 TRABAJA = r'''
 import json, os, sys
 from nucleo import VERSION, agenda, almacen, contactos, historial, lugar, memoria, proyectos, tareas
+try:
+    from nucleo.control_cad import Apunte
+except ImportError:                                              # hasta la 0.75 estaba con el historial
+    Apunte = historial.Apunte
 marca, dibujo = sys.argv[1:3]
 tareas.pon("Revisar planta " + marca)
 agenda.pon("Visita " + marca, "2030-01-0" + dibujo, "10:00")
@@ -32,7 +36,7 @@ memoria.recuerda("Prefiere los planos en milímetros (" + marca + ")")
 lugar.ajusta(**{"prueba_" + marca: True})
 sitio = {"pid": 7, "id": "d" + dibujo, "titulo": marca + ".dwg"}
 try:
-    a = historial.Apunte(sitio, "plano_autocad", [{"que": "limpiar", "quitar": ["GAS"]}], [{"cmd": "erase_entities", "params": {"handles": ["A"]}}],
+    a = Apunte(sitio, "plano_autocad", [{"que": "limpiar", "quitar": ["GAS"]}], [{"cmd": "erase_entities", "params": {"handles": ["A"]}}],
                      {"dibujo": marca + ".dwg", "que": "Limpiar el plano", "puntos": ["Borra 1 objetos"]})
     a.envia()
 except historial.Fallo as fallo:

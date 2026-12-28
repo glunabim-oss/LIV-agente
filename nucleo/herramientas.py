@@ -17,7 +17,7 @@ from typing import Callable
 
 from .errores import Fallo
 from .propuesta import Propuesta
-from . import (agenda, archivos, avisos, consumo, contactos, cobros, correo, cuaderno, diario, edita, encargos, entrega, habilidades, historial, informes, iniciativa, manejo, memoria, paginas, pantallas, pc, pedidos, personalidad,
+from . import (agenda, archivos, avisos, consumo, contactos, control_cad, cobros, correo, cuaderno, diario, edita, encargos, entrega, habilidades, historial, informes, iniciativa, manejo, memoria, paginas, pantallas, pc, pedidos, personalidad,
                monday, monday_agentes, monday_tablero, plano, programas, proyectos, repartir, reuniones, rutinas,
                tablero, taller, tareas, tiempo, vista, whatsapp)
 
@@ -1339,7 +1339,7 @@ CATALOGO = (
         {"dibujo": {**TEXTO, "description": "Parte del nombre del dibujo. Sin él, los últimos de todos."},
          "cuantos": {"type": "integer", "description": "Cuántos, si pide más de 8."},
          "resuelve": {"type": "string", "enum": ["se_hizo", "no_se_hizo", "arreglado"], "description": "Lo que dice la persona del cambio que quedó sin saberse. Espera su clic."}},
-        historial.cuenta, historial.ve, (), sale=True, propone=historial.propone, pregunta=lambda a: bool(a.get("resuelve"))),
+        control_cad.cambios, historial.ve, (), sale=True, propone=control_cad.propone, pregunta=lambda a: bool(a.get("resuelve"))),
     Herramienta(
         "repartir",
         "Reparte varios trabajos: cada uno va a su propio chat de «Trabajar», con su agente, y se hacen a la vez mientras tú sigues atendiendo a la persona. "

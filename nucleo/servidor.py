@@ -19,12 +19,12 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import (VERSION, actualiza, agenda, avisos, cartera, conectores, copia, copia_plano, cobros, correo, cuaderno, despacho, diario, encargos, entrega, escenas, estante, fluida, gente, habilidades, historial, informes, iniciativa, instala, lugar, maquina, monday, monday_agentes, monday_guia, monday_proyectos, monday_tablero, nube, oye, pc, pedidos, procesos, programas, proyectos, reuniones, rutinas, tareas,
+from . import (VERSION, actualiza, agenda, avisos, cartera, conectores, control_cad, copia, copia_plano, cobros, correo, cuaderno, despacho, diario, ejecuta_cad, encargos, entrega, escenas, estante, fluida, gente, habilidades, historial, informes, iniciativa, instala, lugar, maquina, monday, monday_agentes, monday_guia, monday_proyectos, monday_tablero, nube, oye, pc, pedidos, procesos, programas, proyectos, reuniones, rutinas, tareas,
                tablero, taller,
                tecla, tiempo, vozpro)
 from .coordinador import Coordinador
 from .errores import Fallo
-from . import habla, hilo, plano, trabajos, turno
+from . import habla, hilo, trabajos, turno
 from .habla import nombra, sin_marcas
 
 WEB = Path(__file__).resolve().parent.parent / "ui"
@@ -429,16 +429,16 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
             # Un cambio en un plano que quedo sin saberse, o que no llego a salir: lo que dice la persona con su clic.
             como = str(dato.get("como") or "")
             if como == "mira":
-                dice = plano.comprueba(str(dato.get("id") or ""))
+                dice = ejecuta_cad.comprueba(str(dato.get("id") or ""))
             elif como == "revisado":
-                dice = historial.revisa(str(dato.get("id") or ""))
+                dice = control_cad.revisa(str(dato.get("id") or ""))
                 a.agente(self._chat(dato)).anota(f"[Sobre cambios en planos que el historial no puede leer, la persona ha mirado sus planos y ha pulsado que siga: {dice}]")
             else:
-                dice = historial.cierra(historial.busca(str(dato.get("id") or "")), como)
+                dice = control_cad.cierra(control_cad.busca(str(dato.get("id") or "")), como)
                 a.agente(self._chat(dato)).anota(f"[Sobre un cambio en un plano que no se sabía cómo quedó, la persona ha pulsado: {dice}]")
             self._responde(_json({"dice": dice}))
         elif ruta == "otra_vez":
-            fila = historial.busca(str(dato.get("id") or ""))
+            fila = control_cad.busca(str(dato.get("id") or ""))
             if fila.op.estado != "esperando":
                 raise Fallo("De ese cambio no se sabe si se hizo: primero hay que aclararlo.", "PLANO_SIN_ACLARAR", 409)
             if fila.op.accion != "plano_autocad":
@@ -447,7 +447,7 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
 
             def repite(emite):
                 if a.agente(self._v.chat).otra_vez(fila.op.accion, args, emite):
-                    historial.cierra(fila, "")     # la tarjeta nueva ocupa su sitio
+                    control_cad.cierra(fila, "")     # la tarjeta nueva ocupa su sitio
             self._fluye(repite)
         elif ruta == "voz":
             audio = a.audio(dato.get("n"))

@@ -106,8 +106,8 @@ def veda(quien: dict) -> str:
     if programa in NAVEGADORES and (BANCO.search(titulo) or SECRETOS.search(titulo)):
         return "Parece un banco, un pago o tus contraseñas: eso lo haces tú."
     if programa == "acad.exe":
-        from . import historial                    # con el raton tambien se cambia un plano: el mismo control
-        return historial.quieto()
+        from . import control_cad                  # con el raton tambien se cambia un plano: el mismo control
+        return control_cad.quieto()
     return ""
 
 

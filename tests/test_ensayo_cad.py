@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from nucleo import ensayo_cad, enlaces, evidencia_cad as ev, guion_cad, llaves, lugar, operaciones as op, plano, programas
+from nucleo import autocad, ensayo_cad, enlaces, evidencia_cad as ev, guion_cad, llaves, lugar, operaciones as op, plano, programas
 from nucleo.errores import Fallo
 from tests.apoyo import casa_de_prueba
 
@@ -278,7 +278,7 @@ class EnteroTests(Montado):
 
     def test_not_connected_is_said_to_the_person_and_not_to_claude(self):
         dicho = []
-        with mock.patch.object(plano, "_abre", side_effect=Fallo("x", "PROGRAMA_SIN_CONECTAR", 409)), mock.patch.object(enlaces.ACTIVOS, "cierra_todo"), \
+        with mock.patch.object(autocad, "abre", side_effect=Fallo("x", "PROGRAMA_SIN_CONECTAR", 409)), mock.patch.object(enlaces.ACTIVOS, "cierra_todo"), \
                 mock.patch.object(ensayo_cad, "_imprime", side_effect=lambda *q: dicho.append(" ".join(q))):
             self.assertEqual(ensayo_cad.main([]), 1)
         self.assertIn("Abre LIV, conéctalo en «Conexiones»", dicho[0])
@@ -539,7 +539,7 @@ class SeCuentaLoQuePasaTests(Montado):
 
     def test_autocad_closed_is_said_and_nothing_else(self):
         dicho = []
-        with mock.patch.object(plano, "_abre", side_effect=Fallo("AutoCAD está cerrado.", "PROGRAMA_CERRADO", 409)), mock.patch.object(enlaces.ACTIVOS, "cierra_todo"), \
+        with mock.patch.object(autocad, "abre", side_effect=Fallo("AutoCAD está cerrado.", "PROGRAMA_CERRADO", 409)), mock.patch.object(enlaces.ACTIVOS, "cierra_todo"), \
                 mock.patch.object(ensayo_cad, "_imprime", side_effect=lambda *q: dicho.append(" ".join(q))):
             self.assertEqual(ensayo_cad.main([]), 1)
         self.assertIn("AutoCAD está cerrado.", dicho[0])

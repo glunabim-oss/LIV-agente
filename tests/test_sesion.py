@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from nucleo import actualiza, agente, almacen, coordinador, historial, lugar, pc, servidor, sesion
+from nucleo import control_cad, actualiza, agente, almacen, coordinador, lugar, pc, servidor, sesion
 from nucleo.errores import Fallo
 from tests.apoyo import Red, respuesta
 from tests.test_agente import usa
@@ -258,9 +258,9 @@ class SinAclararTests(Cortado):
         guion = f"""
 import os, sys
 from pathlib import Path
-from nucleo import lugar, historial
+from nucleo import lugar, control_cad
 lugar.OPERACIONES = Path(sys.argv[1])
-historial.Apunte({{"pid": 7, "id": "d1"}}, "plano_autocad", {LIMPIA['pasos']!r}, [{{"cmd": "erase_entities", "params": {{"handles": ["A"]}}}}],
+control_cad.Apunte({{"pid": 7, "id": "d1"}}, "plano_autocad", {LIMPIA['pasos']!r}, [{{"cmd": "erase_entities", "params": {{"handles": ["A"]}}}}],
                  {{"dibujo": "Planta.dwg", "que": "Limpiar el plano", "para": "dejo solo la arquitectura"}})
 os._exit(9)
 """
@@ -319,7 +319,7 @@ class VolverTests(Cortado):
     def test_going_back_to_one_that_does_not_follow_the_record_is_said(self):
         with mock.patch.object(actualiza, "se_puede", return_value=True), mock.patch.object(actualiza, "anterior", return_value="0.71.0"):
             actualiza.pide_volver()               # sin nada apuntado en planos, no hay nada que decir
-            historial.Apunte({"pid": 7, "id": "d1"}, "plano_autocad", [], [], {}).no_sale(Fallo("x", "AUTOCAD_OTRO", 409))
+            control_cad.Apunte({"pid": 7, "id": "d1"}, "plano_autocad", [], [], {}).no_sale(Fallo("x", "AUTOCAD_OTRO", 409))
             with self.assertRaisesRegex(Fallo, "con la 0.71.0 no podré preparar planos"):
                 actualiza.pide_volver()
             with mock.patch.object(actualiza, "anterior", return_value="0.72.0"):

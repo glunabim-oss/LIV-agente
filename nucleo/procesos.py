@@ -13,7 +13,7 @@ import sys
 import threading
 import time
 
-from . import estante, pc, tablero
+from . import pc                                                # los paneles, dentro de quien los usa: `vive` no los necesita
 from .errores import Fallo
 
 WINDOWS = sys.platform == "win32"
@@ -138,6 +138,7 @@ def _descripcion(ruta: str) -> str:
 
 
 def nombre(exe: str, ruta: str = "") -> str:
+    from . import tablero
     exe = exe.lower()
     if exe in SABIDOS:
         return SABIDOS[exe]
@@ -154,6 +155,7 @@ def nombre(exe: str, ruta: str = "") -> str:
 
 def _graficas() -> dict | None:
     """pid -> tanto por ciento de la grafica. None si este Windows no lo cuenta (o la primera vez, que no hay con que comparar)."""
+    from . import tablero
     if _GPU["falla"]:
         return None
     try:
@@ -217,6 +219,7 @@ def agrupa(abiertas: list[dict]) -> list[dict]:
 
 def ve(asa) -> str:
     """Poner delante una ventana que este PC tiene abierta ahora mismo. No se abre ni se cierra nada."""
+    from . import tablero
     una = next((v for v in tablero.abiertas() if str(v["asa"]) == str(asa)), None)
     if una is None:
         raise Fallo("Esa ventana ya no está abierta.", "VENTANA_NO", 404)
@@ -244,6 +247,7 @@ def archivo_de(exe: str, titulo: str) -> list[str]:
 
 def _su_archivo(uno: dict) -> dict | None:
     """El archivo que tiene delante ese programa, si esta en las carpetas que LIV mira: con el se va a su carpeta."""
+    from . import estante, tablero
     if uno["exe"] not in ABRE:
         return None
     hay = {}
@@ -261,6 +265,7 @@ def _su_archivo(uno: dict) -> dict | None:
 
 def lista() -> dict | None:
     """Los programas, del que mas memoria usa al que menos. None donde no se sabe mirar."""
+    from . import tablero
     if not WINDOWS:
         return None
     with CERROJO:

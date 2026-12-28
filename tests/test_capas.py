@@ -1,0 +1,71 @@
+"""Quien puede llamar a quien en lo de AutoCAD. Si esto se tuerce, se vuelve a escribir en un plano por dos caminos."""
+import ast
+import re
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from nucleo import ejecuta_cad, programas
+from nucleo.errores import Fallo
+
+RAIZ = Path(programas.__file__).parent
+CAD = ("autocad", "orden_cad", "control_cad", "ejecuta_cad", "plano", "historial")
+
+
+def conoce(modulo: str, dentro: bool = True) -> set[str]:
+    """Los modulos de LIV que ese importa. `dentro`: tambien los que solo se importan al llamar a una funcion."""
+    out, arbol = set(), ast.parse((RAIZ / f"{modulo}.py").read_text(encoding="utf-8"))
+    for n in ast.walk(arbol) if dentro else arbol.body:
+        if isinstance(n, ast.ImportFrom) and n.level == 1:
+            out |= {n.module.split(".")[0]} if n.module else {a.name for a in n.names}
+    return {m for m in out if (RAIZ / f"{m}.py").is_file()} - {modulo}
+
+
+def alcanza(modulo: str) -> set[str]:
+    """Todo lo que se carga al cargar ese."""
+    visto, faltan = set(), [modulo]
+    while faltan:
+        for m in conoce(faltan.pop(), False) - visto:
+            visto.add(m)
+            faltan.append(m)
+    return visto
+
+
+class CapasTests(unittest.TestCase):
+    def test_nothing_of_autocad_goes_round_in_circles(self):
+        for m in CAD:
+            self.assertNotIn(m, alcanza(m), m)
+        orden = ("autocad", "historial", "orden_cad", "control_cad", "ejecuta_cad", "plano")      # cada uno solo conoce a los de antes
+        for i, m in enumerate(orden):
+            self.assertFalse(conoce(m) & set(orden[i:]), m)
+
+    def test_programs_do_not_know_who_uses_them(self):
+        self.assertFalse((alcanza("programas") | conoce("programas")) & set(CAD))
+
+    def test_the_history_only_reads(self):
+        """Contar lo que se hizo no puede cambiarlo, ni decidir si un dibujo queda libre."""
+        texto = (RAIZ / "historial.py").read_text(encoding="utf-8")
+        self.assertFalse(re.findall(r"almacen\.(?:nueva|cambia|cierra_ilegible|revisado)\b|\bop\.(?:crea|reclama|resuelve|suelta|cancela|observa|envia)\(", texto))
+        self.assertFalse(conoce("historial") & {"control_cad", "ejecuta_cad", "plano"})
+
+    def test_only_one_place_sends_a_change(self):
+        """Anotar que se manda y anotar que se contesto solo lo hace el camino comun."""
+        for m in RAIZ.glob("*.py"):
+            if m.stem not in ("ejecuta_cad", "control_cad"):
+                self.assertNotRegex(m.read_text(encoding="utf-8"), r"\bapunte\.(?:envia|responde|no_sale)\(", m.name)
+
+    def test_without_who_controls_it_autocad_is_not_touched(self):
+        self.assertIs(programas.EJECUTORES["autocad"], ejecuta_cad)
+        self.assertEqual(set(programas.EJECUTORES), programas.CON_EJECUTOR)
+        with mock.patch.dict(programas.EJECUTORES, clear=True), mock.patch.object(programas, "_mira", return_value=(
+                programas.POR_ID["autocad"], "dwg_erase_entities", {"handles": ["A"]}, "cambia", {"version": "", "herramientas": []})), \
+                mock.patch.object(programas.enlaces.ACTIVOS, "llama") as llama:
+            for haz in (programas.usa, programas.propone):
+                with self.assertRaises(Fallo) as f:
+                    haz({"programa": "autocad", "herramienta": "dwg_erase_entities", "datos": {}})
+                self.assertEqual(f.exception.code, "PROGRAMA_SIN_CONTROL")
+        llama.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

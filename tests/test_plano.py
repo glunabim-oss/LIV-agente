@@ -5,7 +5,7 @@ import threading
 import unittest
 from unittest import mock
 
-from nucleo import agente, almacen, copia_plano, encargos, enlaces, guion_cad, herramientas, historial, llaves, lugar, nube, permiso, plano, programas
+from nucleo import control_cad, autocad, agente, almacen, copia_plano, encargos, enlaces, guion_cad, herramientas, llaves, lugar, nube, permiso, plano, programas
 from nucleo.errores import Fallo
 from tests.apoyo import Red, casa_de_prueba, respuesta
 
@@ -558,7 +558,7 @@ class DosTarjetasTests(ConPlano):
                 self.assertEqual(tarjeta["claro"]["donde"], "AutoCAD · Planta.dwg")
                 self.acad.abre("d2", "Otra.dwg", PLANTA)
                 with self.assertRaises(Fallo):    # al cambiar de dibujo, primero lo dice y pide mirarlo
-                    programas._confirma_dibujo()
+                    autocad.confirma()
                 otra, tarjeta = pide()
                 self.assertEqual(tarjeta["claro"]["donde"], "AutoCAD · Otra.dwg")
                 hecho = self.aprueba_la(una)
@@ -573,7 +573,7 @@ class DosTarjetasTests(ConPlano):
         una, _t = self.borra("B1")
         self.acad.abre("d2", "Otra.dwg", PLANTA)
         with self.assertRaises(Fallo):
-            programas._confirma_dibujo()
+            autocad.confirma()
         self.borra("B2")                          # deja el conector fijado en el otro
         self.acad.abre("d1")
         self.assertTrue(self.aprueba_la(una)["ok"])
@@ -597,9 +597,9 @@ class DosTarjetasTests(ConPlano):
         dice = []
 
         def prueba():
-            dice.append(programas.CAD.acquire(blocking=False))
+            dice.append(autocad.CAD.acquire(blocking=False))
             if dice[0]:
-                programas.CAD.release()
+                autocad.CAD.release()
         hilo = threading.Thread(target=prueba)
         hilo.start()
         hilo.join()
@@ -666,7 +666,7 @@ class CabezaTests(ConPlano):
 
     def test_saying_how_it_ended_waits_for_the_click(self):
         """De punta a punta: el agente lo pide, sale la tarjeta y solo el clic lo apunta."""
-        apunte = historial.Apunte({"pid": 7, "id": "d1"}, "plano_autocad", [], [], {"dibujo": "Planta.dwg", "que": "Centrar el plano"})
+        apunte = control_cad.Apunte({"pid": 7, "id": "d1"}, "plano_autocad", [], [], {"dibujo": "Planta.dwg", "que": "Centrar el plano"})
         apunte.envia()
         apunte.responde(Fallo("x", "LO_QUE_SEA", 500))
         apunte.observa("ilegible")

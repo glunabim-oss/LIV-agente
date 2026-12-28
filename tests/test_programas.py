@@ -15,7 +15,7 @@ from importlib.util import find_spec
 from pathlib import Path
 from unittest import mock
 
-from nucleo import agente, comprobar, enlaces, fichas, google, herramientas, llaves, lugar, permiso, programas
+from nucleo import autocad, agente, comprobar, enlaces, fichas, google, herramientas, llaves, lugar, permiso, programas
 from nucleo.errores import Fallo
 from nucleo.propuesta import Propuesta
 from nucleo.programas import POR_ID, PROGRAMAS, clase
@@ -429,7 +429,7 @@ class AutocadTests(unittest.TestCase):
                  {"handle": "A3", "ok": True, "entity": {"type": "DBText", "layer": "M-TEXTO", "text": "Ducto 300x200"}}, {"handle": "A4", "ok": False, "entity": None}]
         suya = Propuesta.de("", dibujo={"id": "d1", "titulo": "Planta.dwg", "pid": 1})
         borra = {**self.ORDEN, "herramienta": "dwg_erase_entities", "datos": {"handles": '["A1","A2","A3","A4"]'}, "para_que": "quito los ductos viejos"}
-        with mock.patch.object(programas, "_dwg", return_value={"entities": cosas}), mock.patch.object(programas, "clase", return_value="cambia"):
+        with mock.patch.object(autocad, "pregunta", return_value={"entities": cosas}), mock.patch.object(programas, "clase", return_value="cambia"):
             for h in ("dwg_erase_entities", "dwg_batch_execute"):
                 self.nombra(h)
             self.assertEqual(permiso.claro("usar_programa", borra, suya), {

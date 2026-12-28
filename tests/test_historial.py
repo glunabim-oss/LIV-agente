@@ -11,7 +11,7 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
-from nucleo import almacen, copia, copia_plano, herramientas, historial, lugar, operaciones as op, permiso, plano, programas
+from nucleo import control_cad, autocad, almacen, copia, copia_plano, herramientas, historial, lugar, operaciones as op, permiso, plano, programas
 from nucleo.errores import Fallo
 from nucleo.propuesta import Propuesta
 from tests.apoyo import casa_de_prueba
@@ -89,7 +89,7 @@ class PlanoTests(ConHistorial):
         self.assertEqual(self.acad.mandado, [])
         # y si falla justo en el «voy a enviar», tampoco
         suya = plano.propone(LIMPIA)
-        with mock.patch.object(historial.Apunte, "envia", side_effect=Fallo("x", "ALMACEN_DISCO", 500)), self.assertRaises(Fallo) as f:
+        with mock.patch.object(control_cad.Apunte, "envia", side_effect=Fallo("x", "ALMACEN_DISCO", 500)), self.assertRaises(Fallo) as f:
             plano.hace(LIMPIA, suya)
         self.assertEqual((f.exception.code, self.acad.mandado), ("PLANO_SIN_ANOTAR", []))
         self.assertIn("No se hizo", historial.cuenta({}))
@@ -197,7 +197,7 @@ class PlanoTests(ConHistorial):
         # en otro dibujo, si
         self.acad.abre("d2", "Otra.dwg", PLANTA)
         with self.assertRaises(Fallo):
-            programas._confirma_dibujo()
+            autocad.confirma()
         self.assertTrue(plano.propone(OTRA))
 
     def test_the_person_says_how_it_ended_and_the_doubt_is_kept(self):
@@ -206,24 +206,24 @@ class PlanoTests(ConHistorial):
         args = {"resuelve": "se_hizo"}
         mano = herramientas.por_nombre()["cambios_en_planos"]
         self.assertEqual((mano.espera(args), mano.espera({})), (True, False))
-        propuesta = historial.propone(args)
+        propuesta = control_cad.propone(args)
         tarjeta = permiso.claro("cambios_en_planos", args, propuesta)
         self.assertEqual((tarjeta["donde"], tarjeta["puntos"][1]), ("AutoCAD · Planta.dwg", "La persona dice que se hizo."))
         with self.assertRaisesRegex(Fallo, "con su clic"):
-            historial.cuenta(args)
-        self.assertIn("Apuntado", historial.cuenta(args, propuesta))
+            control_cad.cambios(args)
+        self.assertIn("Apuntado", control_cad.cambios(args, propuesta))
         o = self.una().op
         self.assertEqual((o.estado, o.ultimo.sabido, o.declarado), ("resuelta_por_ti", op.SIN_RESPUESTA, "se_hizo"))
         self.assertIn("La persona dice que se hizo.", historial.cuenta({}))
         self.assertTrue(plano.propone(OTRA), "y el dibujo queda libre")
         with self.assertRaisesRegex(Fallo, "ningún cambio sin aclarar"):
-            historial.propone(args)
+            control_cad.propone(args)
 
     def test_the_same_file_opened_again_warns(self):
         self.sin_saber()
         self.acad.abre("d9", "Planta.dwg", PLANTA)
         with self.assertRaises(Fallo):
-            programas._confirma_dibujo()
+            autocad.confirma()
         self.assertIn("No sé si se hizo mi cambio anterior en este plano («Limpiar el plano»", plano.propone(OTRA).datos["ojo"][0])
 
     def test_stopping_liv_in_the_middle_is_not_known_either(self):
@@ -369,9 +369,9 @@ class CorteTests(unittest.TestCase):
         guion = f"""
 import os, sys
 from pathlib import Path
-from nucleo import lugar, historial
+from nucleo import lugar, control_cad
 lugar.OPERACIONES = Path(sys.argv[1])
-a = historial.Apunte({{"pid": 7, "id": "d1"}}, "plano_autocad", [], [{{"cmd": "erase_entities", "params": {{"handles": ["A"]}}}}], {{"dibujo": "Planta.dwg", "que": "Limpiar el plano"}})
+a = control_cad.Apunte({{"pid": 7, "id": "d1"}}, "plano_autocad", [], [{{"cmd": "erase_entities", "params": {{"handles": ["A"]}}}}], {{"dibujo": "Planta.dwg", "que": "Limpiar el plano"}})
 if {tras!r} == "enviar":
     a.envia()
 os._exit(9)
@@ -387,7 +387,7 @@ os._exit(9)
         self.corta("enviar")
         self.assertIn("NO SÉ SI SE HIZO: LIV se cerró mientras AutoCAD trabajaba.", historial.cuenta({}))
         self.assertIn("cambio anterior", historial.dudoso({"pid": 7, "id": "d1", "titulo": "Planta.dwg"}))
-        self.assertIsNotNone(historial.pendiente({"pid": 7, "id": "d1"}), "y ocupa su dibujo")
+        self.assertIsNotNone(control_cad.pendiente({"pid": 7, "id": "d1"}), "y ocupa su dibujo")
         self.assertEqual(almacen.eventos(almacen.lista(1)[0].op.id)[-1][3], "enviando", "mirar no escribe nada")
 
 
@@ -396,7 +396,7 @@ class AlmacenTests(unittest.TestCase):
         casa_de_prueba(self)
 
     def apunta(self, cual="d1"):
-        return historial.Apunte({"pid": 7, "id": cual}, "plano_autocad", [], [], {"dibujo": "Planta.dwg", "que": "Centrar el plano"})
+        return control_cad.Apunte({"pid": 7, "id": cual}, "plano_autocad", [], [], {"dibujo": "Planta.dwg", "que": "Centrar el plano"})
 
     def test_without_a_base_reading_makes_none(self):
         self.assertEqual((almacen.lista(), almacen.eventos("x"), lugar.OPERACIONES.exists()), ([], [], False))
@@ -429,12 +429,12 @@ class AlmacenTests(unittest.TestCase):
         guion = """
 import sys
 from pathlib import Path
-from nucleo import lugar, historial
+from nucleo import lugar, control_cad
 from nucleo.errores import Fallo
 lugar.OPERACIONES = Path(sys.argv[1])
 sys.stdin.readline()
 try:
-    historial.Apunte({"pid": 7, "id": "d1"}, "plano_autocad", [], [], {}).envia()
+    control_cad.Apunte({"pid": 7, "id": "d1"}, "plano_autocad", [], [], {}).envia()
     print("enviado")
 except Fallo as f:
     print(f.code)

@@ -1,0 +1,257 @@
+"""De quien es cada dibujo de AutoCAD: un cambio lo coge, lo ocupa mientras no se sepa como quedo, y solo se suelta cuando consta.
+
+Dos reglas. Si no se puede anotar que se va a hacer, no se hace. Y de lo que no se sabe se dice que no se sabe: cuando
+AutoCAD no contesta, el cambio puede estar hecho.
+
+Por aqui pasa todo lo que LIV escribe en AutoCAD: los cambios de `plano_autocad` y las ordenes de una en una de
+`usar_programa`. Mientras uno siga sin saberse, en ese dibujo no se escribe nada mas, ni con el raton. Que la persona diga
+como quedo aclara el cambio, pero el dibujo no se suelta hasta que consta que AutoCAD ya no sigue con el.
+"""
+from __future__ import annotations
+
+import collections
+import hashlib
+import json
+
+from . import almacen, autocad, evidencia_cad as ev, hilo, historial, operaciones as op, procesos
+from .errores import Fallo
+from .propuesta import Propuesta
+
+
+def destino(dibujo: dict) -> str:
+    return f"autocad:{dibujo.get('pid') or ''}:{dibujo.get('id') or ''}"
+
+
+class Apunte:
+    """Un cambio que se esta haciendo. Quien lo hace avisa aqui de cada paso."""
+
+    def __init__(self, dibujo: dict, accion: str, pasos: list, ordenes: list, tarjeta: dict, parametros: dict | None = None):
+        """El clic ya esta dado. Se anota y se gasta en el mismo momento."""
+        cuenta = collections.Counter()
+        for o in ordenes:
+            cuenta[o["cmd"]] += len(o["params"]["handles"])
+        propuesta = op.crea(destino(dibujo), accion, parametros=parametros or {"pasos": pasos}, alcance={
+            "objetos": len({h for o in ordenes for h in o["params"]["handles"]}), "ordenes": dict(cuenta),
+            "huella": hashlib.sha256(json.dumps(ordenes, sort_keys=True).encode("utf-8")).hexdigest()})
+        ensenada = op.ensena(propuesta)
+        lista = op.decide(ensenada, True, ensenada.huella)
+        self.op, self.anotado = op.reclama(lista), True
+        # De que turno y de que chat es: si se corta, con esto se sabe que llego a hacer.
+        almacen.nueva([propuesta, ensenada, lista, self.op], {**tarjeta, **{k: v for k, v in (("chat", hilo.en()), ("turno", hilo.turno())) if v}})
+
+    @classmethod
+    def suelta(cls, dibujo: dict, herramienta: str, datos: dict, que: str, puntos: list) -> "Apunte":
+        """Una orden de una en una. De sus datos se guarda la huella, no el contenido."""
+        crudo = json.dumps(datos, ensure_ascii=False, sort_keys=True, default=str)
+        return cls(dibujo, historial.SUELTA, [], [], {"dibujo": dibujo.get("titulo") or "", "que": que, "puntos": puntos, "suelta": True},
+                   {"herramienta": herramienta, "huella": hashlib.sha256(crudo.encode("utf-8")).hexdigest()})
+
+    def envia(self, copia: str = "", prueba: dict | None = None, archivo: str = "") -> None:
+        """Lo ultimo antes de llamar a AutoCAD. Si no se puede escribir, o ya no es suyo, no se llama."""
+        sigue = op.envia(self.op)
+        almacen.cambia(self.op, sigue, tarjeta={"copia": copia, "archivo": archivo} if copia or archivo else None, prueba=prueba)
+        self.op = sigue
+
+    def no_sale(self, exc: BaseException) -> None:
+        """No se ha llegado a mandar nada."""
+        self._cierra(op.responde(self.op, op.NO_ENVIADO, _codigo(exc)))
+
+    def responde(self, exc: BaseException | None = None) -> str:
+        """Lo que ha contestado AutoCAD, en una de las palabras de `operaciones`."""
+        sabido = ev.sabido(exc)
+        self._cierra(op.responde(self.op, sabido, _codigo(exc) if exc else ""))
+        return sabido
+
+    def observa(self, que: str, puede_seguir: bool = False, datos: dict | None = None) -> None:
+        """Lo que se ha visto al releer el plano."""
+        self._cierra(op.observa(self.op, que, puede_seguir, datos))
+
+    def _cierra(self, *pasos: op.Operacion) -> None:
+        """Lo de AutoCAD ya ha pasado: que no se pueda anotar no lo cambia. En la base se queda en marcha, y la proxima vez se mira."""
+        try:
+            if self.anotado:
+                almacen.cambia(self.op, *pasos)
+        except Fallo:
+            self.anotado = False
+        self.op = pasos[-1]
+
+
+def _codigo(exc: BaseException) -> str:
+    if not isinstance(exc, Fallo):
+        return type(exc).__name__[:60]
+    dijo = ev.sabido(exc) == op.SIN_RESPUESTA and not ev.se_corto(exc)
+    return ((historial.CON_ERROR if dijo else "") + ev.codigo(exc))[:60]
+
+
+def pendiente(dibujo: dict) -> almacen.Fila | None:
+    """El cambio que ocupa ese dibujo, si lo hay. Si no se sabe lo que hay, es un fallo: no saberlo no es estar libre."""
+    suyo = destino(dibujo)
+    fila = next(iter(almacen.abiertas(suyo)), None)
+    almacen.sin_revisar()                         # despues de leer: si la base estaba rota, la marca es de ahora mismo
+    if rota := next(iter(almacen.ilegibles(suyo)), None):
+        fallo = Fallo(f"En este dibujo hay un cambio de LIV que no puedo leer en el historial ({historial._rota(rota)}): no sé qué era ni si se hizo. No cambio nada en él hasta que la "
+                      "persona lo mire y lo diga en la tarjeta que tiene en la ventana. No he tocado nada.", "PLANO_SIN_ACLARAR", 409)
+        fallo.claro = "Hay un cambio anterior en este plano que no puedo leer en mi historial. Mira el plano y pulsa el botón de la tarjeta."
+        raise fallo
+    if fila and fila.op.estado == "declarada":
+        if not _suelta(fila):
+            fallo = Fallo("La persona ya ha dicho cómo quedó el cambio anterior, pero AutoCAD no ha vuelto a contestar y puede seguir con él. No escribo en ese dibujo "
+                          "hasta que conteste. No he tocado nada: prueba dentro de un momento.", "PLANO_SIGUE", 409)
+            fallo.claro = "AutoCAD aún no ha vuelto a contestar y puede seguir con el cambio anterior. Espera un momento, o ciérralo si se ha quedado colgado."
+            raise fallo
+        return None
+    return fila
+
+
+def _ha_acabado(sitio: str) -> bool:
+    """Si el AutoCAD de ese destino ya no puede seguir con nada de antes."""
+    return autocad.ha_acabado((sitio.split(":") + ["", ""])[1])
+
+
+def _suelta(fila: almacen.Fila) -> bool:
+    if not _ha_acabado(fila.op.destino):
+        return False
+    almacen.cambia(fila.guardada, op.suelta(fila.op))
+    return True
+
+
+def quieto() -> str:
+    """Por que no se puede usar el raton ni el teclado en AutoCAD ahora mismo, o vacio. Por ahi tambien se cambia un plano."""
+    try:
+        filas, rotas = almacen.abiertas(), almacen.ilegibles()
+        if almacen.por_revisar() is not None:
+            return almacen.con_marca().claro
+    except Fallo:
+        return "No puedo leer el historial de cambios en tus planos: sin él no toco AutoCAD."
+    for f in filas:
+        if f.op.estado == "declarada" and _suelta(f):
+            continue
+        if procesos.vive("acad.exe", f.op.destino.split(":")[1]) is not False:
+            return f"En AutoCAD hay un cambio mío en marcha o sin aclarar ({historial.nombre(f)}). Hasta saber cómo quedó no toco AutoCAD, tampoco con el ratón."
+    if any(procesos.vive("acad.exe", (r["destino"].split(":") + [""])[1]) is not False for r in rotas):
+        return "En AutoCAD hay un cambio mío sin aclarar. Hasta que lo mires no toco AutoCAD, tampoco con el ratón."
+    return ""
+
+
+def libre(dibujo: dict) -> None:
+    """Para una orden suelta: que en ese dibujo no haya un cambio de LIV sin aclarar."""
+    if fila := pendiente(dibujo):
+        raise sin_aclarar(fila)
+
+
+def sin_aclarar(fila: almacen.Fila) -> Fallo:
+    fallo = Fallo(f"En este dibujo hay un cambio de LIV que no se sabe si se hizo: {historial.nombre(fila)}. Hasta aclararlo no cambio nada más en él. Pregúntale a la "
+                  "persona cómo ve el plano y, con lo que diga, usa `cambios_en_planos` con `resuelve`. No he tocado nada.", "PLANO_SIN_ACLARAR", 409)
+    fallo.claro = "Hay un cambio anterior en este plano que no sé si se hizo. Mira el plano y dime si está hecho."
+    return fallo
+
+
+def sin_saber(o: op.Operacion, cola: str = "") -> Fallo:
+    """Lo que se dice cuando no se sabe como quedo: que no se sabe, y que no se repita."""
+    return Fallo("NO SÉ si el cambio se ha hecho. " + (o.veredicto.dice if o.veredicto else "") + " No lo repitas. Díselo a la persona con esas palabras y que mire el plano; "
+                 "con lo que diga, usa `cambios_en_planos` con `resuelve`. Mientras, en ese dibujo no se cambia nada más." + cola, "PLANO_SIN_SABER", 504)
+
+
+def guarda_vista(fila: almacen.Fila, que: str, puede_seguir: bool = False, datos: dict | None = None) -> op.Operacion:
+    """Anotar una lectura nueva de un cambio que quedo sin saberse."""
+    queda = op.observa(fila.op, que, puede_seguir, datos)
+    almacen.cambia(fila.guardada, *(() if fila.op == fila.guardada else (fila.op,)), queda)
+    return queda
+
+
+def busca(cual: str) -> almacen.Fila:
+    fila = next((f for f in almacen.lista(400, solo_abiertas=True) if f.op.id == cual), None)
+    if fila is None or fila.op.estado not in ("incierta", "esperando"):
+        raise Fallo("Ese cambio ya estaba aclarado.", "PLANO_NADA_QUE_ACLARAR", 404)
+    return fila
+
+
+def cierra(fila: almacen.Fila, que: str) -> str:
+    """El clic de la persona: como quedo, o «ya no hace falta» para lo que no llego a salir.
+
+    Lo que dice queda apuntado siempre. Soltar el dibujo es otra cosa: solo si AutoCAD ya no puede seguir con aquello."""
+    if fila.op.estado == "esperando":
+        pasos, dice = [op.cancela(fila.op)], "No se hizo y ya no hace falta."
+    else:
+        pasos, dice = [op.resuelve(fila.op, que)], op.DECLARA[que]
+        if not op.puede_seguir(fila.op) or _ha_acabado(fila.op.destino):
+            pasos.append(op.suelta(pasos[0]))
+        else:
+            dice += " Queda apuntado. AutoCAD aún no ha vuelto a contestar y puede seguir con ello: hasta que conteste no escribo en ese dibujo."
+    almacen.cambia(fila.guardada, *(() if fila.op == fila.guardada else (fila.op,)), *pasos)
+    return dice
+
+
+def revisa(cual: str) -> str:
+    """El clic «Ya los he mirado», cuando no consta que cambio era. Aqui no hay a quien preguntarle luego: AutoCAD tiene que
+    haber acabado ya."""
+    rota = None if cual == historial.REVISAR else next((r for r in almacen.ilegibles() if r["id"] == cual), None)
+    if rota is None and (cual != historial.REVISAR or almacen.por_revisar() is None):
+        raise Fallo("Eso ya estaba aclarado.", "PLANO_NADA_QUE_ACLARAR", 404)
+    if not (_ha_acabado(rota["destino"]) if rota else autocad.ha_acabado()):
+        raise Fallo("AutoCAD está abierto y no me contesta: puede seguir con un cambio de antes. Espera a que responda, o guarda y ciérralo, y vuelve a pulsar.", "PLANO_SIGUE", 409)
+    if rota:
+        almacen.cierra_ilegible(cual)
+        return "Apuntado. Ya puedo volver a cambiar ese plano."
+    almacen.revisado()
+    return "Apuntado. Ya puedo volver a cambiar tus planos."
+
+
+def _la_dudosa(args: dict) -> almacen.Fila:
+    busca = str(args.get("dibujo") or "").strip().lower()
+    dudosas = [f for f in almacen.lista(400, solo_abiertas=True) if f.op.estado == "incierta" and busca in str(f.tarjeta.get("dibujo") or "").lower()]
+    if not dudosas:
+        raise Fallo("No hay ningún cambio sin aclarar" + (" en ese dibujo." if busca else "."), "PLANO_NADA_QUE_ACLARAR", 404)
+    return dudosas[0]
+
+
+def propone(args: dict) -> Propuesta:
+    """La tarjeta para apuntar lo que dice la persona de un cambio que LIV no sabe como acabo."""
+    if args.get("resuelve") not in op.DECLARA:
+        raise Fallo("`resuelve` es: se_hizo, no_se_hizo o arreglado.", "OPERACION_DECLARA", 400)
+    fila, dice = _la_dudosa(args), op.DECLARA[args["resuelve"]]
+    dibujo = fila.tarjeta.get("dibujo") or "sin nombre"
+    return Propuesta.de(f"Dibujo: {dibujo}\nCambio: {historial.nombre(fila)}\n{dice}\nNo se toca el plano: solo queda apuntado.", id=fila.op.id, dice=dice, dibujo_dicho=dibujo,
+                        cambio=historial.nombre(fila))
+
+
+def claro(propuesta: Propuesta | None) -> dict:
+    d = propuesta.datos if propuesta else {}
+    return {"que": "Apuntar cómo quedó un cambio que no estaba claro", "donde": "AutoCAD · " + d["dibujo_dicho"], "puntos": [d["cambio"][:1].upper() + d["cambio"][1:], d["dice"]],
+            "vuelta": "No toca el plano. Después puedo volver a cambiarlo.", "si": "Sí, es así"} if d else {}
+
+
+def _resuelve(args: dict, propuesta: Propuesta | None) -> str:
+    if propuesta is None:
+        raise Fallo("Eso lo confirma la persona con su clic.", "AUTOCAD_PERMISO", 403)
+    dice = cierra(busca(propuesta.datos["id"]), args["resuelve"])
+    if dice != propuesta.datos["dice"]:
+        return "Apuntado: " + dice
+    return "Apuntado: " + dice + " Ya se puede volver a cambiar ese dibujo. Si hay que repetir algo, mira antes el plano y pide permiso otra vez."
+
+
+def cambios(args: dict, propuesta: Propuesta | None = None) -> str:
+    """La herramienta `cambios_en_planos`: contar lo hecho o, con el clic de la persona, apuntar como quedo lo dudoso."""
+    return _resuelve(args, propuesta) if args.get("resuelve") else historial.cuenta(args)
+
+
+def reclama(dibujo: dict, apunta) -> Apunte:
+    """Coger el dibujo para un cambio. Si ya lo tiene otro, o no se sabe, no se hace."""
+    try:
+        return o_no_se_hace(apunta)
+    except almacen.Ocupado:
+        fila = pendiente(dibujo)
+        raise (sin_aclarar(fila) if fila else Fallo("Hay otro cambio en marcha en este dibujo. No he tocado nada.", "PLANO_OCUPADO", 409)) from None
+
+
+def o_no_se_hace(anota):
+    """Lo que no se puede anotar no se hace."""
+    try:
+        return anota()
+    except Fallo as fallo:
+        if fallo.code in ("ALMACEN_NUEVO", "ALMACEN_OCUPADO", "HISTORIAL_POR_REVISAR"):
+            raise
+        if fallo.code == "ALMACEN_OTRO":
+            raise Fallo("Otro cambio se me ha adelantado en este dibujo. No he tocado nada: vuelve a pedirlo.", "PLANO_OCUPADO", 409) from fallo
+        raise Fallo("No he tocado el plano: antes de cambiar algo lo anoto en el historial, y el disco no me deja escribir. Mira si queda sitio "
+                    "y vuelve a pedirlo.", "PLANO_SIN_ANOTAR", 507) from fallo

@@ -48,8 +48,8 @@ def _plan(chat: str, d: dict, cual=None, con_word: bool = True) -> dict:
     if base is None:
         raise Fallo(porque or f"«{p['nombre']}» no tiene carpeta. Enlázala en la pestaña Proyectos y lo archivo.", "ARCHIVA_CARPETA", 409)
     sitio = archivos._dentro(edita._entregables(base))
-    informes._se_sabe(d)
-    nombre, n, vivo = informes.nombre_de(d), int(informes.rev(d)[1:]), informes._al_dia(d)
+    informes.se_sabe(d)
+    nombre, n, vivo = informes.nombre_de(d), int(informes.rev(d)[1:]), informes.esta_al_dia(d)
     clases = [".pdf"] + ([".docx"] if con_word else [])
     fuentes = {".pdf": informes.pdf_vigente(d), ".docx": Path(d["word"]["ruta"]) if vivo else None}
     usadas = [int(m[1]) for h in (sitio.iterdir() if sitio.is_dir() else ()) if (m := re.fullmatch(re.escape(nombre) + r" - R(\d{2,})\.(?:pdf|docx)", h.name, re.I))]
@@ -57,16 +57,16 @@ def _plan(chat: str, d: dict, cual=None, con_word: bool = True) -> dict:
     hechos = [c for c in clases if fuentes[c] and destino[c].is_file() and _igual(fuentes[c], destino[c])]
     antes = d.get("archivado") or {}
     # Lo mismo que ya se archivo, aunque despues se haya borrado el Word o el PDF de Documentos.
-    mismo = antes.get("sitio") == str(sitio) and informes._archivado(d).get("al_dia") and all((sitio / f"{nombre} - {antes['rev']}{c}").is_file() for c in clases)
+    mismo = antes.get("sitio") == str(sitio) and informes.como_archivado(d).get("al_dia") and all((sitio / f"{nombre} - {antes['rev']}{c}").is_file() for c in clases)
     if mismo or len(hechos) == len(clases):
         raise Fallo(f"Ya está archivado en «{p['nombre']}», y es el mismo.", "ARCHIVA_YA", 409)
     otro = any(c not in hechos and destino[c].exists() for c in clases) or max(usadas, default=0) > n
-    if informes._word(d) == "tuyo" and (otro or not vivo):
+    if informes.como_word(d) == "tuyo" and (otro or not vivo):
         raise Fallo("Has cambiado el Word de este informe y eso no está en el borrador. Pulsa «Traer mis cambios de Word» y luego lo archivo.", "ENTREGA_WORD", 409)
     if otro:                                      # ese numero ya tiene otra cosa dentro: este sale con el siguiente, en un Word nuevo
         n, vivo = max(usadas) + 1, False
     plan = {"proyecto": p["id"], "nombre": p["nombre"], "sitio": str(sitio), "donde": f"{base.name} › {sitio.name}", "rev": f"R{n:02d}", "titulo": d["titulo"],
-            "archivos": [f"{nombre} - R{n:02d}{c}" for c in clases], "word": con_word, "faltan": informes._faltan(d), "version": d["version"],
+            "archivos": [f"{nombre} - R{n:02d}{c}" for c in clases], "word": con_word, "faltan": informes.que_falta(d), "version": d["version"],
             "huella": informes.huella_word(d) if vivo else ""}
     plan["sello"] = hashlib.sha256(json.dumps(plan, sort_keys=True).encode()).hexdigest()[:20]
     return plan
@@ -74,17 +74,17 @@ def _plan(chat: str, d: dict, cual=None, con_word: bool = True) -> dict:
 
 def _archiva(chat: str, visto: dict, al_tocar=None) -> tuple[str, str]:
     """Lo que se ha aprobado, y nada mas. Lo que se ha hecho, y lo que no ha salido bien."""
-    with informes._CERROJO:
-        d = informes._con_informe(chat)
+    with informes.CERROJO:
+        d = informes.con_informe(chat)
         plan = _plan(chat, d, visto.get("proyecto"), visto.get("word") is not False)
         if plan["sello"] != visto.get("sello"):
             raise Fallo("El informe o la carpeta han cambiado desde que te lo enseñé. No he archivado nada: vuelve a pedirlo.", "ENTREGA_CAMBIA", 409)
         if informes.rev(d) != plan["rev"]:
             d["minimo"] = int(plan["rev"][1:])
-            informes._guarda(chat, d)
+            informes.guarda_hoja(chat, d)
     informes.exporta(chat, "pdf", True, al_tocar)                 # el Word y el PDF de esa revision, si no estan hechos
-    with informes._CERROJO:
-        d = informes._con_informe(chat)
+    with informes.CERROJO:
+        d = informes.con_informe(chat)
         pdf, word = informes.pdf_vigente(d), Path(d["word"]["ruta"])
         if d["version"] != plan["version"] or informes.rev(d) != plan["rev"] or pdf is None or (plan["huella"] and informes.huella_word(d) != plan["huella"]):
             raise Fallo("El informe ha cambiado mientras hacía el PDF. No he archivado nada: vuelve a pedirlo.", "ENTREGA_CAMBIA", 409)
@@ -106,7 +106,7 @@ def _archiva(chat: str, visto: dict, al_tocar=None) -> tuple[str, str]:
                         "ARCHIVA_FALLO", 502) from exc
         d["archivado"] = {"rev": plan["rev"], "version": d["version"], "huella": informes.huella_word(d), "base": d["word"]["huella"], "proyecto": plan["proyecto"],
                           "nombre": plan["nombre"], "donde": plan["donde"], "sitio": plan["sitio"], "cuando": int(time.time())}
-        informes._guarda(chat, d)
+        informes.guarda_hoja(chat, d)
     que = "PDF y Word" if plan["word"] else "PDF"
     aviso, dice = "", f"Archivado el {plan['rev']} en «{plan['nombre']}», en {plan['donde']}: {que}."
     try:
@@ -121,7 +121,7 @@ def _archiva(chat: str, visto: dict, al_tocar=None) -> tuple[str, str]:
 
 def haz(chat: str, dato: dict, al_tocar=None) -> dict:
     """El boton de archivar: sin `sello`, ensena que haria; con el, lo hace. Con el informe como queda."""
-    d = informes._con_informe(chat)
+    d = informes.con_informe(chat)
     if dato.get("hace") == "abre_archivado":
         sitio = archivos._dentro(Path((d.get("archivado") or {}).get("sitio") or archivos.casa()))
         if not d.get("archivado") or not sitio.is_dir():
@@ -154,7 +154,7 @@ def propone(args: dict) -> Propuesta:
     chat = hilo.en()
     if not chat:
         raise Fallo("Un informe se archiva desde su chat de «Trabajar»: hay que abrirlo y pedirlo ahí.", "INFORME_SIN_CHAT", 409)
-    plan = _plan(chat, informes._con_informe(chat), args.get("proyecto"))
+    plan = _plan(chat, informes.con_informe(chat), args.get("proyecto"))
     return Propuesta.de("Copiar en  " + plan["sitio"] + "\n" + "\n".join(plan["archivos"]) + "\n" + COMPARTE, chat=chat, plan=plan)
 
 
