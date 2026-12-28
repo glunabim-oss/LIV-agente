@@ -325,6 +325,15 @@ function pinta_correo(){
     b.onclick = () => manos.cobro({que:'ver', id:c.id});
     return b;
   }));
+  const piden = (v && v.pedidos) || [];
+  $('correoPiden').hidden = !piden.length;
+  $('correoPiden').replaceChildren(...piden.slice(0, 5).map(p => {
+    const b = boton('', '');
+    b.append(crea('b', '', p.quien), crea('span', '', p.como === 'leyendo' ? 'leyéndolo…' : LivPedido.ROTULO[p.clase] + (p.como === 'listo' ? ' · listo' : '')));
+    b.title = p.asunto;
+    b.onclick = () => manos.pide({que:'ver', id:p.id});
+    return b;
+  }), ...(piden.length > 5 ? [crea('p', 'callado', 'y ' + (piden.length - 5) + ' más')] : []));
   $('correos').replaceChildren(...((lista && lista.correos) || []).map(c => {
     const elegida = abierto && abierto.n === c.n && abierto.carpeta === lista.carpeta;
     const li = crea('li', 'carta' + (c.leido ? '' : ' nueva') + (elegida ? ' elegida' : '')), datos = crea('div', 'de');
@@ -455,6 +464,13 @@ function pinta_correo(){
     pago.onclick = () => manos.cobro(v.pago.id && v.pago.como !== 'asoma' ? {que:'ver', id:v.pago.id} : {que:'prepara', n:abierto.n, carpeta:abierto.carpeta});
     hacer.append(pago);
   }
+  if(v.pedido && v.pedido.como !== 'hecho'){
+    // Observaciones o alguien que pide precio: se saca aparte, con sus adjuntos, y se ve en su tarjeta.
+    const pide = boton('', v.pedido.clase === 'presupuesto' ? 'Atender el presupuesto' : 'Sacar las observaciones');
+    pide.title = 'Leo el correo con sus adjuntos y te preparo las tareas. No se apunta nada hasta tu clic';
+    pide.onclick = () => manos.pide(v.pedido.id && v.pedido.como !== 'asoma' ? {que:'ver', id:v.pedido.id} : {que:'prepara', n:abierto.n, carpeta:abierto.carpeta, clase:v.pedido.clase});
+    hacer.append(pide);
+  }
   const lee = boton('', 'Léemelo'), responde = boton('lleno', borrador ? 'Seguir escribiéndolo' : 'Responder'), resume = boton('', 'Resúmelo');
   const cual_es = 'el correo n.º ' + abierto.n + ' de «' + abierto.carpeta + '»';
   lee.onclick = () => manos.di('Léeme ' + cual_es);
@@ -499,6 +515,15 @@ function pinta_correo(){
 
 // La hoja para escribir un correo, en el sitio del que se lee.
 function escribe_correo(o){ buzon.sale = ''; LivCarta.abre(o); }
+// Contestar a un correo desde fuera de su panel (una tarjeta), con el texto ya escrito.
+async function responde(x){
+  pon('correo');
+  await trae_correo({abre:x.n, carpeta:x.carpeta});
+  const suyo = buzon.vista && buzon.vista.abierto;
+  if(!suyo || suyo.n !== x.n){ return; }
+  const c = suyo.responde || {};
+  escribe_correo({para:c.a || '', asunto:c.asunto || '', texto:x.texto || '', responde_a:x.n, carpeta:x.carpeta});
+}
 function carta_enviada(texto, borrador){
   buzon.sale = texto;
   // Si se esta viendo la carpeta donde ha quedado, que salga ya en la lista.
@@ -1289,6 +1314,6 @@ function arranca(m){
   pinta_proyectos();
 }
 
-return Object.freeze({arranca, pon, paso, pinta, vuelve, cual, escribir,
+return Object.freeze({arranca, pon, paso, pinta, vuelve, cual, escribir, responde,
                       _:{siglas, llego, mes, buzon, fila_tarea, gente, fotos, visor, obras, hasta}});
 })();

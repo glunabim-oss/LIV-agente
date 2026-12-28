@@ -7,7 +7,7 @@ import threading
 from types import SimpleNamespace
 from unittest import mock
 
-from nucleo import cobros, contactos, correo, encargos, escenas, herramientas, iniciativa, lugar, monday_guia, nube
+from nucleo import cobros, contactos, correo, encargos, escenas, herramientas, iniciativa, lugar, monday_guia, nube, taller
 
 from tests import buzon as B
 from tests import monday_api_falsa as M
@@ -32,7 +32,7 @@ CUERPO = "Buenas tardes, Ana:\n\nHemos realizado la transferencia del anticipo d
 
 
 def leido(**mas):
-    return {"es_cobro": True, "por_que": "", "importe": "1250000", "moneda": "CLP", "fecha": "2026-12-23", "quien_paga": "Hidrotec SpA", "medio": "Transferencia", "referencia": "OP-7781",
+    return {"es_cobro": True, "por_que": "", "importe": "1250000", "moneda": "CLP", "fecha": "2026-12-23", "quien_paga": "Hidrotec SpA", "medio": "Transferencia", "referencia": "OP-7781", "porcentaje": "",
             "adjunto": 1, "cuota": "30001", "otras": [], "columna_archivo": "comp",
             "cambios": [{"columna": "canc", "valor": "1250000"}, {"columna": "fecha", "valor": "2026-12-23"}, {"columna": "medio", "valor": "Transferencia"},
                         {"columna": "doc", "valor": "OP-7781"}, {"columna": "est", "valor": "Pagado"}],
@@ -357,6 +357,77 @@ class HacerloTests(ConPagos):
         self.assertEqual((self.fila()["est"], self.api.subido), ("Pagado", []))
 
 
+class CapturaTests(ConPagos):
+    """El pago que llega por WhatsApp: la persona pega la captura."""
+    def manda(self, *respuestas, dicho_="", fotos=1):
+        self.claude(*(respuestas or (dicho(),)))
+        for i in range(fotos):
+            taller.pon(png(300, 200 + i), f"captura {i + 1}")
+        c = cobros.desde_ventana({"que": "prepara", "captura": True, "dicho": dicho_})
+        self.assertTrue(espera(lambda: not cobros._VIVOS))
+        return cobros.vista_de(cobros._uno(cobros._todo(), c["id"]))
+
+    def test_it_ends_in_the_same_card_and_the_same_row(self):
+        c = self.manda(dicho_="es el anticipo de la nave", fotos=2)
+        self.assertEqual((c["como"], c["quien"], c["n"], c["cuota"]["id"], c["archivo"]["nombre"]), ("listo", "Hidrotec SpA", 0, "30001", "captura 1.png"))
+        self.assertNotIn("Quien manda el correo no está en tus contactos.", c["dudas"])
+        bloques = self.red.pedidos[0]["messages"][0]["content"]
+        self.assertEqual([b["type"] for b in bloques], ["text", "image", "image"])
+        self.assertIn("La persona dice de ellas: «es el anticipo de la nave»", bloques[0]["text"])
+        self.assertIn("en una captura", cobros.toca()[0]["nota"])
+        self.assertEqual(self.cambiado(), [])
+        self.assertEqual(cobros.hazlo(c["id"])["como"], "hecho")
+        self.assertEqual((self.fila()["est"], self.fila()["comp"]), ("Pagado", ["captura 1.png"]))
+
+    def test_the_same_capture_twice_is_the_same_payment(self):
+        c = self.manda()
+        cobros.hazlo(c["id"])
+        taller.pon(png(300, 200), "otra vez")
+        self.assertEqual(cobros.desde_ventana({"que": "prepara", "captura": True})["como"], "hecho")
+        self.assertEqual(len(self.red.pedidos), 1)
+
+    def test_without_a_board_the_captures_stay_put(self):
+        taller.pon(png(300, 200), "x")
+        with mock.patch.object(cobros, "tablero", return_value=None):
+            self.cae("COBRO_TABLERO", cobros.desde_ventana, {"que": "prepara", "captura": True})
+        self.assertEqual(len(taller.puestas()), 1)
+        taller.quita()
+        self.cae("COBRO_CAPTURA", cobros.desde_ventana, {"que": "prepara", "captura": True})
+
+    def test_after_closing_liv_it_asks_to_paste_it_again(self):
+        c = self.manda(dicho("max_tokens"))
+        cobros._CAPTURAS.clear()
+        cobros.prepara(c["id"])
+        self.assertTrue(espera(lambda: not cobros._VIVOS))
+        self.assertIn("Vuelve a pegarlas", cobros._uno(cobros._todo(), c["id"])["texto"])
+
+    def test_by_voice_it_takes_the_last_ones_she_sent(self):
+        self.claude(dicho())
+        taller.pon(png(300, 200), "x")
+        taller.toma()
+        self.assertIn("No lo registres tú", herramientas.por_nombre()["registrar_pago"].hace({"dicho": "pago de la nave"}))
+        self.assertTrue(espera(lambda: not cobros._VIVOS))
+        self.assertEqual(cobros.toca()[0]["cobro"]["como"], "listo")
+
+    def con_tanto(self, puesto):
+        """El tablero con la columna del porcentaje acordado, y lo que tiene la primera cuota."""
+        self.api.enteros["301"] = M.un_tablero("Pagos clientes", [*COLUMNAS, ("tanto", "% Pactado", "numbers")], [("g1", "Pendientes", "#579bfc"), ("g2", "Recibidos", "#00c875")],
+                                               [(i, n, g, {**v, **({"tanto": puesto} if puesto and i == "30001" else {})}) for i, n, g, v in FILAS])
+
+    def test_the_percentage_of_the_chat_fills_an_empty_one_but_never_changes_one(self):
+        pone = [*leido()["cambios"], {"columna": "tanto", "valor": "40"}]
+        self.con_tanto("")
+        c = self.manda(dicho(porcentaje="40", importe="500000", cambios=pone))
+        self.assertEqual(next(x["valor"] for x in c["cambios"] if x["id"] == "tanto"), "40")
+        self.assertFalse([x for x in c["dudas"] if "importe" in x], "500.000 es el 40 % de 1.250.000")
+        self.con_tanto("50")
+        c = self.manda(dicho(porcentaje="40", importe="500000", cambios=pone), fotos=3)
+        self.assertNotIn("tanto", [x["id"] for x in c["cambios"]])
+        self.assertIn("Hablan del 40 % y en Monday «% Pactado» de esa cuota es 50 %. No lo cambio: si está mal, corrígelo tú allí.", c["dudas"])
+        cobros.hazlo(c["id"], {"tanto": "40"})
+        self.assertEqual(self.fila()["tanto"], "50")
+
+
 class VentanaTests(ConPagos):
     def test_the_open_mail_offers_it_and_the_list_says_what_waits(self):
         cobros.vigila()
@@ -370,11 +441,11 @@ class VentanaTests(ConPagos):
     def test_an_old_mail_can_be_prepared_by_asking(self):
         self.claude(dicho())
         n = self.llega()
-        dice = herramientas.por_nombre()["pago_de_correo"].hace({"numero": n})
+        dice = herramientas.por_nombre()["registrar_pago"].hace({"numero": n})
         self.assertIn("No lo registres tú", dice)
         self.assertTrue(espera(lambda: not cobros._VIVOS))
         self.assertEqual(cobros.toca()[0]["cobro"]["como"], "listo")
-        herramientas.por_nombre()["pago_de_correo"].hace({"numero": n})
+        herramientas.por_nombre()["registrar_pago"].hace({"numero": n})
         self.assertEqual((cobros.toca()[0]["cobro"]["como"], len(self.red.pedidos)), ("listo", 1), "no se lee dos veces")
 
     def test_from_the_window(self):
@@ -391,7 +462,7 @@ class VentanaTests(ConPagos):
         self.cae("COBRO_NADA", cobros.desde_ventana, {"que": "hazlo", "id": "x"})
 
     def test_a_job_nobody_watches_cannot_use_it(self):
-        self.assertNotIn("pago_de_correo", encargos.PUEDE)
+        self.assertNotIn("registrar_pago", encargos.PUEDE)
 
     def test_numbers_as_people_write_them(self):
         for dicho_, vale in (("1.250.000", 1250000), ("$ 1.250.000", 1250000), ("1250000", 1250000), ("12.50", 12.5), ("1.250,75", 1250.75), ("1,250.75", 1250.75), ("12,5", 12.5), ("", None),

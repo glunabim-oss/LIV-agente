@@ -1,0 +1,177 @@
+'use strict';
+/* Lo que piden por correo: observaciones a un proyecto o un presupuesto. La tarjeta y sus ajustes.
+     LivPedido.tarjeta(p, manos)    desde que asoma hasta que queda apuntado; se repinta sola
+     LivPedido.ajustes(manos)       la caja de Ajustes
+   manos = {pide(datos), ve(donde), quita(), responde(carta), pon(caja)}. Las tareas se apuntan con su boton; la respuesta se
+   abre en la hoja del correo y la envia la persona. Los textos los han escrito otros: siempre como texto. */
+const LivPedido = (() => {
+const crea = (tag, clase, texto) => { const e = document.createElement(tag); if(clase) e.className = clase; if(texto) e.textContent = texto; return e; };
+const boton = (clase, texto, hace) => { const b = crea('button', clase, texto); b.type = 'button'; b.onclick = hace; return b; };
+const llano = e => String((e && e.message) || 'No se ha podido hacer.').replace(/\s*\[[A-Z][A-Z0-9_]+\]$/, '');
+const opcion = (valor, texto) => { const o = crea('option', '', texto); o.value = valor; return o; };
+const fecha = v => /^\d{4}-\d\d-\d\d$/.test(v || '') ? v.split('-').reverse().join('/') : v;
+const CADA = window.LIV_COBRO_CADA || 1500;
+const ROTULO = {observaciones:'Observaciones', presupuesto:'Piden presupuesto'};
+
+function campo(titulo, entra){
+  const l = crea('label', 'pe-campo');
+  l.append(crea('span', '', titulo), entra);
+  return l;
+}
+function lista(titulo, textos, clase){
+  if(!textos || !textos.length) return null;
+  const s = crea('div', clase || ''), ul = crea('ul', 'pa-pegas');
+  ul.append(...textos.map(x => crea('li', '', x)));
+  s.append(crea('h4', '', titulo), ul);
+  return s;
+}
+function datos(pares){
+  const dl = crea('dl', 'co-leido');
+  dl.append(...pares.filter(([, v]) => v).map(([t, v]) => { const d = crea('div'); d.append(crea('dt', '', t), crea('dd', '', v)); return d; }));
+  return dl.childElementCount === 0 ? null : dl;
+}
+
+function tarjeta(p, manos){
+  const t = crea('section', 'pa co pe-carta');
+  t.ariaLabel = 'Un correo que pide algo';
+  t.pedido = p.id;
+  let ocupado = false, dicho = '', manda_ = () => ({});
+  const dice = crea('p', 'callado');
+  dice.setAttribute('role', 'status');
+  const pon = nuevo => { p = nuevo; dibuja(); };
+  async function manda(cuerpo, vuelve){
+    if(ocupado) return;
+    ocupado = true; dicho = ''; dice.textContent = 'Un momento…';
+    for(const b of t.querySelectorAll('button')) b.disabled = true;
+    try{
+      const sale = await manos.pide(cuerpo);
+      ocupado = false;
+      if(vuelve) vuelve(sale); else pon(sale);
+    }catch(e){                                        // lo elegido no se pierde: solo se dice que ha fallado
+      ocupado = false; dice.textContent = llano(e);
+      for(const b of t.querySelectorAll('button')) b.disabled = false;
+    }
+  }
+  function mira(){
+    setTimeout(async () => {
+      if(!t.isConnected || p.como !== 'leyendo') return;
+      try{ const n = await manos.pide({que:'ver', id:p.id}); if(n.como !== 'leyendo'){ pon(n); return; } }catch(e){}
+      mira();
+    }, CADA);
+  }
+  const quita = calla => manda({que:'fuera', id:p.id, calla:!!calla}, manos.quita);
+  const correo = () => boton('', 'Ver el correo', () => manos.ve({tema:'correo', correo:{abre:p.n, carpeta:p.carpeta}}));
+  const responde = () => {
+    const b = boton('', 'Responder', () => manos.responde({n:p.n, carpeta:p.carpeta, texto:p.respuesta || ''}));
+    b.title = 'Te abro la respuesta escrita: la cambias y la envías tú';
+    return b;
+  };
+  function donde(){                                   // de que proyecto y para cuando: lo mismo en los dos
+    const s = crea('select'), hay = p.proyectos || [], dia = crea('input'), fila = crea('div', 'pe-donde');
+    s.append(opcion('', 'Sin proyecto'), ...hay.map(n => opcion(n, n)));
+    if(p.proyecto && !hay.includes(p.proyecto)) s.append(opcion(p.proyecto, p.proyecto + ' (no está en tus proyectos)'));
+    s.value = p.proyecto || '';
+    dia.type = 'date'; dia.value = p.plazo || '';
+    fila.append(campo('Proyecto', s), campo(p.plazo ? 'Para cuándo' : 'Para cuándo (no lo dicen)', dia));
+    return {fila, lee:() => ({proyecto:s.value, para:dia.value})};
+  }
+  function observaciones(){
+    const d = donde(), ul = crea('ul', 'pe-puntos'), hace = boton('lleno', '', () => manda({que:'apunta', id:p.id, ...manda_()}));
+    const marcas = p.puntos.map(x => {
+      const li = crea('li'), l = crea('label'), i = crea('input'), s = crea('span', '', x.texto);
+      i.type = 'checkbox'; i.checked = true; i.onchange = cuenta;
+      if(x.donde) s.append(crea('small', '', x.donde));
+      l.append(i, s); li.append(l); ul.append(li);
+      return i;
+    });
+    function cuenta(){
+      const n = marcas.filter(i => i.checked).length;
+      hace.textContent = n === 1 ? 'Apuntar 1 tarea' : 'Apuntar ' + n + ' tareas';
+      hace.disabled = !n;
+    }
+    manda_ = () => ({...d.lee(), cuales:marcas.map((i, k) => i.checked ? k : -1).filter(k => k >= 0)});
+    cuenta();
+    return [[p.resumen ? crea('p', '', p.resumen) : null, d.fila, ul, lista('Ojo con', p.dudas, 'co-dudas')], [hace, responde(), correo(), boton('', 'Descartar', () => quita(false))]];
+  }
+  function presupuesto(){
+    const d = donde(), titulo = crea('input'), partes = [];
+    titulo.type = 'text'; titulo.maxLength = 200;
+    titulo.value = 'Preparar presupuesto: ' + (p.proyecto || p.cliente || p.quien);
+    let guarda = null;
+    if(!p.conocido){
+      const l = crea('label', 'pa-casilla'), s = crea('span', '', 'Guardar a ' + (p.contacto || p.quien) + ' en mis contactos');
+      guarda = crea('input'); guarda.type = 'checkbox'; guarda.checked = false;
+      l.append(guarda, s); partes.push(l);
+    }
+    manda_ = () => ({...d.lee(), titulo:titulo.value, contacto:!!(guarda && guarda.checked)});
+    return [[p.resumen ? crea('p', '', p.resumen) : null,
+      datos([['Cliente', p.cliente], ['Contacto', p.contacto], ['Teléfono', p.telefono], ['Lugar', p.lugar], ['Tamaño', p.tamano], ['Lo quieren', fecha(p.plazo)]]),
+      lista('Qué piden', p.piden), lista('Falta por saber', p.falta), campo('Tarea', titulo), d.fila, ...partes, lista('Ojo con', p.dudas, 'co-dudas')],
+      [boton('lleno', 'Apuntar la tarea', () => manda({que:'apunta', id:p.id, ...manda_()})), responde(), correo(), boton('', 'Descartar', () => quita(false))]];
+  }
+  const PINTA = {
+    asoma:() => [[crea('p', '', p.clase === 'presupuesto' ? 'Si quieres, lo leo con sus adjuntos y te digo qué piden, para cuándo y qué falta por preguntar.'
+      : 'Si quieres, lo leo con sus adjuntos y te saco las observaciones una por una, para apuntarlas como tareas.')],
+      [boton('lleno', 'Prepararlo', () => manda({que:'prepara', id:p.id})), correo(), boton('', 'No es eso', () => quita(false))]],
+    leyendo:() => [[crea('p', 'co-leyendo', 'Leo el correo y sus adjuntos…')], [correo(), boton('', 'Dejarlo', () => quita(false))]],
+    listo:() => p.clase === 'presupuesto' ? presupuesto() : observaciones(),
+    hecho:() => [[crea('p', 'co-bien', p.texto || 'Apuntado.')], [boton('lleno', 'Listo', manos.quita), responde(), boton('', 'Ver las tareas', () => manos.ve({tema:'agenda'}))]],
+    no:() => [[crea('p', '', 'No veo que pidan nada de eso. ' + (p.texto || ''))], [boton('lleno', 'Vale', () => quita(false)), correo(), boton('', 'No avisar de este remitente', () => quita(true))]],
+    mal:() => [[crea('p', 'co-mal', p.texto || 'No he podido leerlo.')], [boton('lleno', 'Volver a probar', () => manda({que:'prepara', id:p.id})), correo(), boton('', 'Descartar', () => quita(false))]],
+  };
+  function dibuja(){
+    const alto = crea('div', 'co-cabeza'), abajo = crea('div', 'pa-abajo');
+    const [cuerpo, botones] = (PINTA[p.como] || PINTA.mal)();
+    alto.append(crea('p', 'pa-dia', ROTULO[p.clase] || 'Correo'), crea('h3', '', p.quien || 'Sin nombre'), crea('p', 'pa-dia', p.asunto || ''));
+    abajo.append(...botones);
+    if(p.usd > 0) abajo.append(crea('span', 'co-costo', 'Claude ' + p.usd.toFixed(3).replace('.', ',') + ' $'));
+    dice.textContent = dicho;
+    t.acabada = p.como === 'hecho';
+    t.replaceChildren(alto, ...cuerpo.filter(Boolean), abajo, dice);
+    if(p.como === 'leyendo') mira();
+  }
+  t.pon = pon;
+  dibuja();
+  return t;
+}
+
+/* ---------- los ajustes ---------- */
+async function ajustes(manos){
+  const caja = crea('div', 'pr-caja');
+  let d = null, dice = '';
+  async function cambia(cuerpo){
+    try{ d = await manos.pide({que:'cambia', ...cuerpo}); dice = 'Guardado.'; }catch(e){ dice = llano(e); }
+    dibuja();
+  }
+  const casilla = (texto, puesta, hace, nota) => {
+    const l = crea('label', 'pa-casilla'), i = crea('input'), s = crea('span', '', texto);
+    i.type = 'checkbox'; i.checked = puesta; i.onchange = () => hace(i.checked);
+    s.append(crea('small', '', nota));
+    l.append(i, s);
+    return l;
+  };
+  function dibuja(){
+    if(!d){ caja.replaceChildren(crea('p', 'callado', dice || 'Mirando…')); return; }
+    const uno = crea('section'), dos = crea('section'), pie = crea('p', 'pr-dice', dice);
+    uno.append(crea('h3', '', 'Observaciones y presupuestos que llegan por correo'),
+      casilla('Avisarme cuando lleguen', d.avisa, v => cambia({avisa:v}), 'Los reconozco en este PC por sus palabras, sin gastar en Claude. El aviso es callado: no gasta voz.'),
+      casilla('Leerlos y prepararlos sin preguntar', d.sola, v => cambia({sola:v}), 'Claude lee cada correo con sus adjuntos: unos céntimos cada uno, más si traen muchos planos. No se apunta ni se envía nada hasta tu clic.'));
+    if(!d.correo) uno.append(crea('p', 'pr-mal', 'Falta poner tu correo.'));
+    if(d.callados.length){
+      dos.append(crea('h3', '', 'Remitentes de los que no aviso'));
+      for(const x of d.callados){
+        const linea = crea('p', 'co-callado', x + ' ');
+        linea.append(boton('', 'Volver a avisar', () => cambia({vuelve:x})));
+        dos.append(linea);
+      }
+    }
+    pie.setAttribute('role', 'status');
+    caja.replaceChildren(uno, ...(d.callados.length ? [dos] : []), pie);
+  }
+  dibuja();
+  manos.pon(caja);
+  try{ d = await manos.pide({}); }catch(e){ dice = llano(e); }
+  dibuja();
+}
+return Object.freeze({tarjeta, ajustes, ROTULO});
+})();

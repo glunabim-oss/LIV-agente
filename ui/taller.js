@@ -31,7 +31,7 @@ const COMO={mira:'miró',cambia:'cambió',script:'script'};
 let manos=null, vista=null, pedido=0, foto={n:0,url:''};
 const puestas=[];                                  // {n,nombre,url}, en el orden en que se pusieron
 const idas=new Map();                              // las que ya salieron, por si el turno falla y vuelven
-let suben=[], subiendo=0;
+let suben=[], subiendo=0, cobra=false;              // cobra: hay un tablero de Monday donde registrar pagos
 
 /* ---------- las imagenes ---------- */
 const deFoto=a=>/^image\//.test((a&&a.type)||'')&&!/svg/.test(a.type);
@@ -64,6 +64,7 @@ function recibe(archivos){
       try{
         const lista=await prepara(a), nombre=a.name&&!/^image\.png$/i.test(a.name)?a.name:'captura '+(idas.size+puestas.length+1);
         const r=await manos.sube(lista,nombre);
+        cobra=!!r.cobra;
         puestas.push({n:r.n,nombre,url:URL.createObjectURL(lista)});
       }catch(e){manos.fallo(e)}
       finally{subiendo--;pintaPuestas()}
@@ -94,6 +95,13 @@ function pintaPuestas(){
     return una;
   }));
   if(subiendo)caja.append(crea('span','sube','subiendo…'));
+  // El comprobante que llega por WhatsApp: de la captura a su tarjeta, sin tener que explicarlo.
+  else if(cobra&&puestas.length){
+    const b=crea('button','co-pego','Registrar este pago');
+    b.type='button';b.title='Leo la captura y te preparo el cambio en Monday. No cambia nada hasta que lo apruebes';
+    b.onclick=async()=>{b.disabled=true;try{await manos.paga();van()}catch(e){b.disabled=false;manos.fallo(e)}};
+    caja.append(b);
+  }
 }
 function van(){
   const salen=puestas.splice(0);

@@ -578,24 +578,47 @@ la cuenta algo falla, COMPROBAR.cmd dice si entra o no.
 La imagen de firma va dentro del correo, como la ponen los programas de
 correo; cómo se ve en Outlook, en Gmail o en el móvil está sin comprobar.
 
-PAGOS POR CORREO. Cuando llega un comprobante de pago, LIV lo reconoce por sus
-palabras, en tu PC y sin gastar, y te enseña una tarjeta. Con «Prepararlo»,
-Claude lee el correo y el comprobante, busca la cuota en tu tablero de cobros
-de Monday y te enseña cómo quedaría: el importe, la fecha, el medio y el
-estado, con lo que hay ahora al lado.
+OBSERVACIONES Y PRESUPUESTOS. Cuando llega un correo con observaciones a un
+proyecto, o alguien pide un presupuesto, LIV lo reconoce por sus palabras, en
+tu PC y sin gastar. Te avisa callada, sin usar la voz, y lo deja señalado
+encima de la lista de correos.
+- Observaciones: las saca una por una del correo y de sus adjuntos (PDF, fotos,
+  Word y Excel), con su lámina, el proyecto y el plazo. Desmarcas las que no y
+  «Apuntar» crea una tarea por cada una.
+- Presupuestos: quién lo pide, qué, dónde, para cuándo y qué falta por
+  preguntar. «Apuntar la tarea» la deja en tu agenda; si quieres, guarda
+  también a la persona en tus contactos.
+- «Responder» abre la respuesta ya escrita. La cambias y la envías tú.
+- No se apunta ni se envía nada sin tu clic, y en Monday no toca nada.
+- Cada lectura cuesta unos céntimos de Claude, más si traen muchos planos.
+- Con las palabras a veces se equivoca. Para un correo que no haya señalado,
+  dile «sácame las observaciones de este correo».
+- Lee hasta 4 fotos o PDF y 3 Word o Excel de cada correo. Los DWG, los RVT y
+  los ZIP no los abre, y te lo dice.
+- Avisos y a quién no hacer caso: Ajustes, «Observaciones y presupuestos».
+
+PAGOS. Si te mandan el comprobante por WhatsApp, haz una captura, pégala en LIV
+con Ctrl+V y pulsa «Registrar este pago», o dile «llegó el pago de la nave».
+Puedes pegar varias: el comprobante y la conversación donde se habló del
+porcentaje. Si llega por correo, LIV lo reconoce y te avisa.
+Claude lo lee, busca la cuota en tu tablero de cobros de Monday y te enseña
+cómo quedaría: el importe, la fecha, el medio y el estado, con lo que hay ahora
+al lado.
 - En Monday no cambia nada hasta que pulsas «Registrarlo en Monday». Antes
   puedes corregir cualquier dato o elegir otra cuota.
 - Mira en tu banco que el dinero ha entrado: un comprobante se puede
   falsificar, y LIV no ve tu cuenta.
 - Si has subido tu guía de Monday, comprueba sus reglas antes de proponerlo.
 - Si cada cuota lleva el importe del proyecto entero y aparte su porcentaje,
-  hace la cuenta y te dice cuánto tocaba. Si el porcentaje está vacío, avisa.
+  hace la cuenta y te dice cuánto tocaba. Si el porcentaje está vacío y sale en
+  la conversación, propone ponerlo. Si ya hay otro, no lo cambia: te lo dice.
+- LIV no entra en tu WhatsApp: solo ve las capturas que tú le pegas.
 - «Prepararlos siempre» los deja listos sin preguntarte. Cada lectura cuesta
   unos céntimos de Claude.
 - Solo mira los correos que llegan desde que lo tienes. Para uno anterior,
   ábrelo y pulsa «Registrar este pago».
-- El tablero, los avisos y a quién no hacer caso: Ajustes, «Pagos por correo».
-- Sin probar con un Monday ni un correo de verdad.
+- El tablero, los avisos y a quién no hacer caso: Ajustes, «Pagos».
+- Ni esto ni lo de arriba está probado con tu correo ni tu Monday de verdad.
 
 LA AGENDA
 ---------

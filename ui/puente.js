@@ -152,11 +152,12 @@ function di(texto,clase='dice'){
   return p;
 }
 let manoViva=null;                                     // el renglón de lo que hace con el ratón, mientras lo hace
-function aviso(msg='',fijo=false,botones=[]){
+function aviso(msg='',fijo=false,botones=[],llano=false){
   clearTimeout(avisoReloj);
   if(enHoja())dichoAjuste(msg);                 // con la hoja de ajustes delante, el aviso de detrás no se vería
   $('aviso').hidden=!msg;
   $('aviso').textContent=msg;
+  $('aviso').classList.toggle('calmado',llano);     // algo que ha llegado, no algo que va mal
   // Un aviso puede ofrecer algo: entonces lleva sus botones.
   for(const b of msg?botones:[]){
     const boton=document.createElement('button');
@@ -425,6 +426,7 @@ const AJUSTES={correo:()=>pideCorreo(),voz:()=>pideModo(),clave:()=>pideLlave('C
   oye:()=>LivAtenta.ajustes({pide:async datos=>estado.oye=await dame('oye',datos),pon:ponAjuste,estado:estado.oye}),
   gasto:()=>LivGasto.ajustes({pide:datos=>dame('topes',datos),pon:ponAjuste}),
   cobros:()=>LivCobro.ajustes({pide:datos=>dame('cobros',datos),pon:ponAjuste}),
+  pedidos:()=>LivPedido.ajustes({pide:datos=>dame('pedidos',datos),pon:ponAjuste}),
   programa:()=>LivPrograma.pinta({pide:datos=>dame('programa',datos),pon:ponAjuste,reinicia:seReinicia})};
 const enHoja=()=>!!$('ajuste').open;
 function abreAjuste(cual){
@@ -453,7 +455,9 @@ function cuentaSola(x){
   LivParte.fuera(x.resumen?'Tu resumen de hoy está listo.':x.texto);
   if(!ocupada)anuncia(x.texto);
 }
-// Un pago que ha llegado por correo: su tarjeta. Si ya está a la vista, se pone al día en vez de salir otra.
+// Una tarjeta se empieza a leer por su principio, haya lo que haya encima.
+const alaVista=(hilo,pieza)=>{hilo.scrollTop=Math.max(0,pieza.offsetTop-hilo.offsetTop-6)};
+// Un pago que ha llegado, por correo o en una captura: su tarjeta. Si ya está a la vista, se pone al día en vez de salir otra.
 function ensenaCobro(c,texto){
   const hilo=$('hablado'), vieja=[...hilo.children].find(k=>k.cobro===c.id);
   if(vieja)vieja.pon(c);
@@ -462,7 +466,7 @@ function ensenaCobro(c,texto){
     const pieza=LivCobro.tarjeta(c,{pide:datos=>dame('cobros',datos),ve:va=>{aviso();LivEscenas.paso({ok:true,pedido:true,...va})},
       quita:()=>{pieza.remove();aviso();if(!hilo.childElementCount)document.body.classList.remove('hablando')}});
     hilo.append(pieza);
-    hilo.scrollTop=LivEscenas.cual()==='charla'?hilo.scrollHeight:0;
+    alaVista(hilo,pieza);
   }
   if(!texto)return;
   if(sinCharla())aviso(texto,true,[{texto:'Ver',hace:()=>{aviso();LivEscenas.pon('ella')}}]);
@@ -472,6 +476,33 @@ function ensenaCobro(c,texto){
 // Desde el panel de correo: preparar el que está abierto, o volver a uno que esperaba.
 async function cobroDeCorreo(datos){
   try{const c=await dame('cobros',datos);LivEscenas.pon('ella');ensenaCobro(c)}
+  catch(e){aviso(sinCodigo(e),true)}
+}
+// Observaciones o una solicitud de presupuesto. Llegan varias al día: el aviso es una línea callada, sin gastar voz,
+// y la tarjeta sale cuando se pide.
+function ensenaPedido(p){
+  const hilo=$('hablado'), vieja=[...hilo.children].find(k=>k.pedido===p.id);
+  LivEscenas.pon('ella');
+  if(vieja){vieja.pon(p);alaVista(hilo,vieja);return}
+  for(const k of [...hilo.children])if(k.pedido&&k.acabada)k.remove();      // las ya apuntadas no estorban a la siguiente
+  document.body.classList.add('hablando');
+  const pieza=LivPedido.tarjeta(p,{pide:async datos=>{const d=await dame('pedidos',datos);if(datos.que==='apunta')vigila();return d},
+    ve:va=>{aviso();LivEscenas.paso({ok:true,pedido:true,...va})},
+    responde:x=>{aviso();LivEscenas.responde(x)},
+    quita:()=>{pieza.remove();aviso();if(!hilo.childElementCount)document.body.classList.remove('hablando')}});
+  hilo.append(pieza);
+  alaVista(hilo,pieza);
+}
+function cuentaPedido(x){
+  // Si su tarjeta está a la vista, se pone al día donde está.
+  const vieja=x.pedido&&[...$('hablado').children].find(k=>k.pedido===x.pedido.id);
+  if(vieja)vieja.pon(x.pedido);
+  if(vieja&&!sinCharla())return;
+  aviso(x.texto,true,[{texto:'Ver',hace:()=>{aviso();if(x.pedido)ensenaPedido(x.pedido);else LivEscenas.paso({ok:true,pedido:true,tema:'correo'})}},{texto:'Luego',hace:()=>aviso()}],true);
+  LivParte.fuera(x.texto);
+}
+async function pedidoDeCorreo(datos){
+  try{ensenaPedido(await dame('pedidos',datos))}
   catch(e){aviso(sinCodigo(e),true)}
 }
 // Un modelado que ha acabado: el dibujo, en la conversación. Ponerlo en SketchUp es su clic.
@@ -1893,6 +1924,7 @@ async function late(){
   for(const x of d.novedades||[]){
     if(x.resumen||x.asuntos){cuentaSola(x);continue}
     if(x.cobro){ensenaCobro(x.cobro,x.texto);continue}
+    if(x.clase==='pedido'){cuentaPedido(x);continue}
     di(x.clase==='monday'?'encargo · Monday':x.clase==='liv'?x.titulo:(x.clase==='vigila'?'vigilancia · ':x.clase==='reunion'?'reunión · ':'rutina · ')+x.titulo,'hace');
     if(x.clase==='reunion')cuentaReunion();
     if(x.clase==='monday'&&LivEscenas.cual()==='monday')LivMonday.trae();   // el encargo aparece donde se está mirando
@@ -2017,6 +2049,7 @@ const MANOS={
   // Lo que falle se devuelve, para que la ficha lo diga junto al dato que no vale.
   contacto:cuerpo=>dame('contacto',cuerpo),
   cobro:cobroDeCorreo,
+  pide:pedidoDeCorreo,
   // Los proyectos: apuntar uno, cambiarlo, añadirle una tarea, una nota, gente o su carpeta. Se guardan
   // en este PC; no pasa por Claude. Lo que falle se devuelve, para que la ficha lo diga.
   proyecto:cuerpo=>dame('proyecto',cuerpo),
@@ -2085,6 +2118,12 @@ async function arranca(){
     pide:cuerpo=>dame('taller',cuerpo),
     sube:async(imagen,nombre)=>(await pide('taller_imagen',imagen,'application/octet-stream',{'X-Nombre':encodeURIComponent(nombre)})).json(),
     quita:n=>dame('taller_imagen',{quita:n}),
+    // Las capturas de un pago, con lo que haya escrito de él: su tarjeta sale donde está ella.
+    paga:async()=>{
+      await LivTaller.listas();
+      const c=await dame('cobros',{que:'prepara',captura:true,dicho:$('dicho').value.trim()});
+      $('dicho').value='';LivEscenas.pon('ella');ensenaCobro(c);
+    },
     foto:MANOS.programaImagen,di:MANOS.di,fallo:e=>aviso(sinCodigo(e),true),
     barra:()=>LivEscenas.escribir(true),abre:()=>LivEscenas.pon('charla'),
     conecta:cual=>{LivEscenas.pon('conexiones');LivConexiones.elige(cual)},

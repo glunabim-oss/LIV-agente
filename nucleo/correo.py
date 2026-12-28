@@ -231,6 +231,30 @@ def ronda(salir, cada=ASOMA, y_luego=None) -> None:
             return
 
 
+def recien(desde, cuantos: int = 15, pesa: int = 12 * 1024 * 1024) -> dict:
+    """Los correos que han entrado despues del numero `desde`, para quien los vigila (cobros.py, pedidos.py). Sin numero no trae
+    ninguno, solo por donde se va: los de antes ya los conoce la persona. No marca nada como leido."""
+    quien, out = cuenta()["direccion"], []
+    with _buzon() as buzon:
+        sitio = _elige(buzon, "")
+        _abre(buzon, sitio)
+        numeros = _busca(buzon, [], [])
+        ultimo = max(numeros, default=0)
+        # Si el servidor ha vuelto a contar, se empieza otra vez desde hoy.
+        nuevos = sorted((n for n in numeros if n > desde), reverse=True)[:cuantos] if isinstance(desde, int) and desde <= ultimo else []
+        pesan = _trae(buzon, nuevos, "(UID RFC822.SIZE BODY.PEEK[HEADER.FIELDS (FROM)])") if nuevos else {}
+        for n in reversed(nuevos):
+            if n not in pesan or int(pesan[n].get("peso") or 0) > pesa:
+                continue
+            try:
+                crudo, datos, entero = _baja(buzon, sitio, n)
+                if entero:
+                    out.append({"n": n, "mensaje": _mensaje(crudo), "llego": datos["llego"]})
+            except Fallo:
+                continue
+    return {"cuenta": quien, "carpeta": sitio["lee"], "ultimo": ultimo, "correos": out}
+
+
 def _apunta_visto(que: str, dato, callada: bool = False) -> None:
     """Lo ultimo mirado. La bandeja de entrada se apunta ademas aparte, para la cuenta de sin leer; y una
     mirada callada no le cambia a la persona la carpeta que tiene delante."""

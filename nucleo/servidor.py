@@ -20,7 +20,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import (VERSION, actualiza, agenda, avisos, conectores, contactos, copia, cobros, correo, cuaderno, diario, encargos, escenas, fluida, habilidades, iniciativa, instala, lugar, maquina, monday, monday_agentes, monday_guia, monday_proyectos, monday_tablero, nube, oye, pc, programas, proyectos, registro, reuniones, rutinas, tareas,
+from . import (VERSION, actualiza, agenda, avisos, conectores, contactos, copia, cobros, correo, cuaderno, diario, encargos, escenas, fluida, habilidades, iniciativa, instala, lugar, maquina, monday, monday_agentes, monday_guia, monday_proyectos, monday_tablero, nube, oye, pc, pedidos, programas, proyectos, registro, reuniones, rutinas, tareas,
                tablero, taller,
                tecla, tiempo, vozpro)
 from .agente import Agente
@@ -36,7 +36,7 @@ ARCHIVOS = {
     "/escenas.js": ("escenas.js", "text/javascript"), "/tareas.js": ("tareas.js", "text/javascript"),
     "/carta.js": ("carta.js", "text/javascript"), "/programa.js": ("programa.js", "text/javascript"),
     "/parte.js": ("parte.js", "text/javascript"), "/atenta.js": ("atenta.js", "text/javascript"),
-    "/gasto.js": ("gasto.js", "text/javascript"), "/cobro.js": ("cobro.js", "text/javascript"),
+    "/gasto.js": ("gasto.js", "text/javascript"), "/cobro.js": ("cobro.js", "text/javascript"), "/pedido.js": ("pedido.js", "text/javascript"),
     # Las reuniones: grabarlas con el microfono de la ventana, y su panel.
     "/graba.js": ("graba.js", "text/javascript"), "/reuniones.js": ("reuniones.js", "text/javascript"),
     # Las conexiones con los programas de la persona, y su panel.
@@ -472,7 +472,7 @@ class Puerta(BaseHTTPRequestHandler):
                 taller.quita()
             elif dato.get("quita") is not None:
                 taller.quita(dato["quita"])
-            self._responde(_json({"n": puesta, "imagenes": taller.puestas()}))
+            self._responde(_json({"n": puesta, "imagenes": taller.puestas(), "cobra": cobros.tablero() is not None}))
         elif ruta == "fluida_pase":
             self._responde(_json(fluida.pase()))
         elif ruta == "fluida_apunta":
@@ -566,6 +566,10 @@ class Puerta(BaseHTTPRequestHandler):
             try:
                 novedades = novedades + cobros.toca()          # y los pagos que han llegado por correo
             except Exception:                  # noqa: BLE001 - un correo raro tampoco
+                pass
+            try:
+                novedades = novedades + pedidos.toca()         # las observaciones y las solicitudes de presupuesto
+            except Exception:                  # noqa: BLE001 - ni otro
                 pass
             while a.decir:
                 novedades.append({"clase": "liv", "titulo": "versión y copia", "texto": a.decir.pop(0)})
@@ -767,8 +771,11 @@ class Puerta(BaseHTTPRequestHandler):
             else:
                 self._responde(_json(oye.desde_ventana(dato)))
         elif ruta == "cobros":
-            # Un pago que ha llegado por correo: prepararlo, corregirlo, descartarlo o, con su clic, registrarlo en Monday.
+            # Un pago que ha llegado por correo o en una captura: prepararlo, corregirlo, descartarlo o, con su clic, registrarlo en Monday.
             self._responde(_json(cobros.desde_ventana(dato)))
+        elif ruta == "pedidos":
+            # Observaciones o una solicitud de presupuesto de un correo: prepararlo, descartarlo o, con su clic, apuntar las tareas.
+            self._responde(_json(pedidos.desde_ventana(dato)))
         elif ruta == "iniciativa":
             self._responde(_json(iniciativa.desde_ventana(dato)))
         elif ruta == "programa":

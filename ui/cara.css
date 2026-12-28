@@ -502,6 +502,8 @@ body[data-escena="ella"]:not([data-escribe]) .barra{display:none}
 .aviso button::first-letter{text-transform:uppercase}
 .aviso button:first-of-type{color:var(--sobre-acento);background:var(--aviso);border-color:var(--aviso)}
 .aviso button:hover{color:var(--texto);background:var(--alza)}
+.aviso.calmado{color:var(--texto);background:var(--tarjeta);border-color:var(--borde-vivo)}
+.aviso.calmado button:first-of-type,.aviso.calmado button:first-of-type:hover{background:var(--acento);border-color:var(--acento)}
 .aviso button:first-of-type:hover{color:var(--sobre-acento);background:var(--aviso);filter:brightness(1.08)}
 
 /* ----- lo que espera tu permiso, y los formularios (la clave, el correo, la voz) ----- */
@@ -2407,6 +2409,18 @@ body:not([data-escena="charla"]) #hablado:has(>.pa:last-child)>:not(:last-child)
 .co button:disabled{opacity:.5;cursor:default}
 .co-esperan{display:grid;gap:4px;margin-bottom:8px}
 .co-esperan button{display:flex;flex-wrap:wrap;gap:2px 8px;padding:8px 12px;border:1px solid var(--borde-vivo);border-radius:11px;background:var(--hueco);font:inherit;font-size:13.5px;color:var(--suave);text-align:left;cursor:pointer}
+.co-pego{align-self:center}
+.imagenes .co-pego{position:static;width:auto;height:auto;padding:8px 14px;border-radius:999px;border:1px solid var(--borde-vivo);background:var(--hueco);font:inherit;font-size:14px;color:var(--texto)}
+.pe-donde{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:12px}
+.pe-campo{display:grid;gap:4px;font-size:13.5px;color:var(--apagado)}
+.pe-puntos{display:grid;gap:2px;margin:0;padding:0;list-style:none}
+/* Los botones, siempre a la vista aunque la lista sea larga. En un pago no: antes hay que pasar por lo que cambiaria. */
+.pe-carta .pa-abajo{position:sticky;bottom:-14px;margin-inline:-4px;padding:10px 4px 12px;background:var(--tarjeta);box-shadow:0 14px 0 var(--tarjeta)}
+.pe-puntos label{display:grid;grid-template-columns:18px minmax(0,1fr);gap:10px;align-items:start;padding:7px 8px;border-radius:9px;font-size:15px;line-height:1.4;color:var(--texto);cursor:pointer}
+.pe-puntos label:hover{background:var(--hueco)}
+.pe-puntos input{width:16px;height:16px;margin:3px 0 0;padding:0}
+.pe-puntos small{display:block;font-size:13px;color:var(--apagado)}
+.pe-puntos input:not(:checked)+span{color:var(--apagado)}
 .co-esperan button:hover{border-color:var(--acento)}
 .co-esperan b{color:var(--texto)}
 .pa-medidor{width:min(340px,100%);height:14px}

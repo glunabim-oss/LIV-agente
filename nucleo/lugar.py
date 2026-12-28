@@ -34,6 +34,7 @@ GASTO = AGENTE / "gasto.json"
 TURNOS = AGENTE / "turnos.jsonl"
 DIARIO = AGENTE / "diario.jsonl"          # lo hablado, para recordarlo otro dia
 COBROS = AGENTE / "cobros.json"           # los pagos que han llegado por correo, y como quiere la persona que se lleven
+PEDIDOS = AGENTE / "pedidos.json"         # las observaciones y las solicitudes de presupuesto que llegan por correo
 COBROS_HOJAS = AGENTE / "cobros"          # el comprobante de cada uno, mientras no se registra
 INICIATIVA = AGENTE / "iniciativa.json"   # lo que ya ha contado sin que le pregunten
 RUTINAS = AGENTE / "rutinas.json"         # lo que hace sola a su hora, y las carpetas que vigila

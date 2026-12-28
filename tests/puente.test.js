@@ -718,6 +718,24 @@ test('Un pago que llega por correo sale en su tarjeta, y al avanzar es la misma 
   assert.deepEqual(visto,[['nueva','asoma'],['pon','listo']]);
 });
 
+test('Lo que piden por correo se avisa callado, sin gastar voz; la tarjeta sale al pulsar Ver, y las acabadas se quitan',async()=>{
+  const dichos=[], hechas=[], p={id:'b1',clase:'observaciones',n:7,carpeta:'INBOX',como:'asoma',quien:'Luis'};
+  const llega=[[{clase:'pedido',texto:'Luis manda observaciones.',pedido:p}],[{clase:'pedido',texto:'Ana pide un presupuesto.',pedido:{...p,id:'b2'}}]];
+  const v=await abre({pulso:()=>({llamada:false,avisos:[],encargos:[],novedades:llega.shift()||[]}),di:c=>{dichos.push(c.texto);return wav()}},{prepara:c=>{
+    c.LivParte={fuera(){}};
+    c.LivPedido={tarjeta(x){const e=c.document.createElement('section');e.pedido=x.id;e.acabada=true;hechas.push(x.id);return e}}}});
+  const late=v.relojes.find(([,ms])=>ms===1500)[0];
+  await late();
+  assert.match(v.ids.aviso.textContent,/Luis manda observaciones/);
+  assert.deepEqual([hechas.length,dichos.length],[0,0]);
+  const ver=()=>[...v.ids.aviso.children].find(b=>b.textContent==='Ver').onclick();
+  ver();
+  assert.deepEqual(hechas,['b1']);
+  await late();ver();
+  assert.deepEqual([...v.ids.hablado.children].map(e=>e.pedido).filter(Boolean),['b2']);
+  assert.deepEqual(dichos,[]);
+});
+
 test('Una rutina que salta dice lo que tenía que decir, sin anunciarse; si falla, lo dice',async()=>{
   const dichos=[];
   const acaban=[{n:4,titulo:'Parte de la mañana',como:'hecho',dice:'Hoy hay 8 grados y tienes un aviso a las 12.',origen:'rutina'},

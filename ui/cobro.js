@@ -1,5 +1,5 @@
 'use strict';
-/* Un pago que ha llegado por correo: la tarjeta con lo leido y lo que cambiaria en Monday, y sus ajustes.
+/* Un pago que ha llegado por correo o en una captura: la tarjeta con lo leido y lo que cambiaria en Monday, y sus ajustes.
      LivCobro.tarjeta(c, manos)     desde que asoma hasta que queda registrado; se repinta sola
      LivCobro.ajustes(manos)        la caja de Ajustes
    manos = {pide(datos), ve(donde), quita(), pon(caja), ajusta()}. Nada cambia en Monday hasta «Registrarlo en Monday».
@@ -41,7 +41,7 @@ function campo(x){                                    // una columna de Monday: 
 
 function tarjeta(c, manos){
   const t = crea('section', 'pa co');
-  t.ariaLabel = 'Un pago que ha llegado por correo';
+  t.ariaLabel = 'Un pago que ha llegado';
   t.cobro = c.id;
   let ocupado = false, dicho = '', campos = [];
   const dice = crea('p', 'callado');
@@ -71,13 +71,13 @@ function tarjeta(c, manos){
     }, CADA);
   }
   const quita = calla => manda({que:'fuera', id:c.id, calla:!!calla}, manos.quita);
-  const correo = () => boton('', 'Ver el correo', () => manos.ve({tema:'correo', correo:{abre:c.n, carpeta:c.carpeta}}));
+  const correo = () => !c.n ? null : boton('', 'Ver el correo', () => manos.ve({tema:'correo', correo:{abre:c.n, carpeta:c.carpeta}}));
   const monday = () => boton('', 'Verlo en Monday', () => manos.ve({tema:'monday', ...(c.tablero ? {tablero:c.tablero.id} : {})}));
 
   function leido(){                                   // lo que dice el comprobante
     const d = c.dice || {}, dl = crea('dl', 'co-leido');
     dl.append(...[dato('Importe', [cifra(d.importe), d.moneda].filter(Boolean).join(' ')), dato('Fecha', fecha(d.fecha)), dato('Paga', d.quien_paga), dato('Medio', d.medio),
-      dato('Referencia', d.referencia), dato('Comprobante', c.archivo && c.archivo.nombre + ' · ' + c.archivo.pesa)].filter(Boolean));
+      dato('Referencia', d.referencia), dato('Porcentaje', d.porcentaje && d.porcentaje.replace(/\s*%$/, '') + ' %'), dato('Comprobante', c.archivo && c.archivo.nombre + ' · ' + c.archivo.pesa)].filter(Boolean));
     return dl;
   }
   function cuota(){                                   // de cual es: la elegida, y las demas por si no es esa
@@ -116,15 +116,15 @@ function tarjeta(c, manos){
     hecho:() => [[crea('p', 'co-bien', 'Registrado en Monday.'), c.texto ? crea('p', 'callado', c.texto) : null, c.despues ? crea('p', '', 'Después: ' + c.despues) : null],
       [boton('lleno', 'Listo', manos.quita), monday()]],
     medias:() => [[crea('p', 'co-mal', c.texto || 'Se ha quedado a medias. Míralo en Monday.')], [boton('lleno', 'Verlo en Monday', monday().onclick), correo(), boton('', 'Cerrar', manos.quita)]],
-    no:() => [[crea('p', '', 'No es un pago recibido. ' + (c.texto || ''))], [boton('lleno', 'Vale', () => quita(false)), correo(), boton('', 'No avisar de este remitente', () => quita(true))]],
+    no:() => [[crea('p', '', (c.n ? 'No es un pago recibido. ' : 'Ahí no veo un pago recibido. ') + (c.texto || ''))], [boton('lleno', 'Vale', () => quita(false)), correo(), c.n ? boton('', 'No avisar de este remitente', () => quita(true)) : null]],
     mal:() => [[crea('p', 'co-mal', c.texto || 'No he podido leerlo.')], [boton('lleno', 'Volver a probar', () => manda({que:'prepara', id:c.id})), correo(), boton('', 'Descartar', () => quita(false))]],
   };
   function dibuja(){
     campos = [];
     const alto = crea('div', 'co-cabeza'), abajo = crea('div', 'pa-abajo');
     const [cuerpo, botones] = (PINTA[c.como] || PINTA.mal)();
-    alto.append(crea('p', 'pa-dia', 'Pago por correo'), crea('h3', '', c.quien || 'Sin nombre'), crea('p', 'pa-dia', c.asunto || ''));
-    abajo.append(...botones);
+    alto.append(crea('p', 'pa-dia', c.n ? 'Pago por correo' : 'Pago en una captura'), crea('h3', '', c.quien || 'Sin nombre'), crea('p', 'pa-dia', c.asunto || ''));
+    abajo.append(...botones.filter(Boolean));
     if(c.usd > 0) abajo.append(crea('span', 'co-costo', 'Claude ' + c.usd.toFixed(3).replace('.', ',') + ' $'));
     dice.textContent = dicho;
     t.replaceChildren(alto, ...cuerpo.filter(Boolean), abajo, dice);
@@ -153,8 +153,9 @@ async function ajustes(manos){
   function dibuja(){
     if(!d){ caja.replaceChildren(crea('p', 'callado', dice || 'Mirando…')); return; }
     const uno = crea('section'), dos = crea('section'), tres = crea('section'), pie = crea('p', 'pr-dice', dice);
-    uno.append(crea('h3', '', 'Pagos que llegan por correo'),
-      casilla('Avisarme cuando llegue un comprobante', d.avisa, v => cambia({avisa:v}), 'Lo reconozco en este PC por sus palabras, sin gastar en Claude.'),
+    uno.append(crea('h3', '', 'Pagos'),
+      crea('p', 'callado', 'Si te llegan por WhatsApp, pega la captura en LIV con Ctrl+V y pulsa «Registrar este pago».'),
+      casilla('Avisarme cuando llegue uno por correo', d.avisa, v => cambia({avisa:v}), 'Lo reconozco en este PC por sus palabras, sin gastar en Claude.'),
       casilla('Leerlo y prepararlo sin preguntar', d.sola, v => cambia({sola:v}), 'Claude lee el correo y el comprobante: unos céntimos cada uno. En Monday no cambia nada hasta tu clic.'));
     if(!d.correo) uno.append(crea('p', 'pr-mal', 'Falta poner tu correo.'));
     if(!d.monday) uno.append(crea('p', 'pr-mal', 'Falta conectar Monday, en «Conexiones».'));
