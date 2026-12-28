@@ -843,6 +843,42 @@ body[data-escena="charla"] .taller{
 .taller li .que{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .taller li em{flex:none;font-style:normal;color:var(--tenue)}
 .taller li.mal em{color:var(--aviso)}
+/* Los planos que ha cambiado: los ultimos, y la hoja con cada cambio y su copia. */
+#plFilas{display:flex;flex-direction:column}
+#plFilas button{
+  display:flex;flex-direction:column;gap:2px;min-width:0;padding:8px 0;border:0;border-top:1px solid var(--borde);background:none;text-align:left;
+  font-size:13.5px;line-height:1.4;color:var(--enlace);cursor:pointer;
+}
+#plFilas button:first-child{border-top:0}
+#plFilas button:hover{color:var(--texto)}
+#plFilas .pl-obra{color:var(--suave)}
+#plFilas span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#plFilas em{font-style:normal;font-size:12.5px;color:var(--apagado)}
+#plFilas .ojo em{color:var(--aviso)}
+#plTodos{padding-left:0}.pl-solo{display:none}
+.pl-hoja .ajuste-lados{overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
+.pl-hoja .ajuste-lados button{flex:none;padding:8px 14px;min-width:0}
+.pl-hoja .ajuste-lados :is(span,small){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl-hoja .ajuste-lados small{font-size:12.5px;font-weight:400;color:var(--apagado)}
+.pl-hoja h3{font-size:18px;font-weight:700;overflow-wrap:anywhere}
+.pl-carpeta{margin-top:2px;font-size:12.5px;color:var(--apagado);overflow-wrap:anywhere}
+.pl-cambios{list-style:none}
+.pl-cambios>li{padding:16px 0;border-top:1px solid var(--borde)}
+.pl-cambios>li:first-child{border-top:0}
+.pl-que{display:flex;gap:12px;align-items:baseline;justify-content:space-between;font-size:15px}
+.pl-que time{flex:none;font-size:13px;color:var(--apagado)}
+.pl-cambios ul{margin:6px 0 0;padding-left:1.2em;list-style:disc;font-size:14px;line-height:1.55;color:var(--suave)}
+.pl-quedo{margin-top:8px;font-size:14px;line-height:1.5;color:var(--suave)}
+.pl-quedo::before{content:"";display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:var(--borde-vivo)}
+.pl-quedo.bien::before{background:var(--bien)}
+.pl-quedo.ojo::before{background:var(--aviso)}
+.pl-cambios .tr-liso{margin:4px 0 0 -11px}
+.pl-cambios small{display:block;margin-top:4px;font-size:12.5px;line-height:1.45;color:var(--apagado)}
+.pl-pie{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;padding:12px 26px;border-top:1px solid var(--borde);font-size:12.5px;color:var(--apagado)}
+.pl-pie .tr-liso{margin:0 -11px}
+.pl-dice{flex:1 0 100%;font-size:14px;line-height:1.45;color:var(--texto)}
+.pl-dice:empty{display:none}
+.pl-dice.mal{color:var(--aviso)}
 /* Sin nada dicho todavia: como se empieza. */
 body[data-escena="charla"] .saludo{display:none}
 body:not(.hablando)[data-escena="charla"] .empieza{
@@ -2150,7 +2186,8 @@ button.mo-cifra:hover{background:var(--alza)}
   .tr-acciones select{max-width:130px}
   /* Estrecha: del programa queda cual es y como esta, en un renglon. */
   body[data-escena="charla"] .taller{padding:0;overflow:visible}
-  .taller :is(figure,.hecho,.prueba){display:none}
+  .taller :is(figure,.hecho,.prueba),.pl-lado h3,#plFilas{display:none}
+  .pl-solo{display:block}
   .taller .programa{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
   .taller label{margin:0}.taller select{width:auto}.taller .como,#tConecta{margin:0}
   /* Con algo dicho, al lado de ella va lo dicho; sin nada, como esta. */

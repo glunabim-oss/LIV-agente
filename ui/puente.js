@@ -2410,6 +2410,7 @@ async function arranca(){
     llama:async()=>{sinEscucha=false;LivAtenta.tono();try{await conversa()}finally{if(!viva)LivAtenta.suelta()}},
     cambia:(que,e)=>{if(etapa==='reposo')$('estado').textContent=rotulo('reposo');if(e)aviso('«Oye LIV» se ha apagado. '+sinCodigo(e),true)},
   });
+  LivPlanos.arranca({pide:cuerpo=>dame('planos',cuerpo),fallo:e=>sinCodigo(e)});
   LivTaller.arranca({
     pide:cuerpo=>dame('taller',esChat(LivTrabajos.abierto())?{...cuerpo,chat:LivTrabajos.abierto()}:cuerpo),
     sube:async(imagen,nombre)=>(await pide('taller_imagen',imagen,'application/octet-stream',{'X-Nombre':encodeURIComponent(nombre)})).json(),
@@ -2421,7 +2422,7 @@ async function arranca(){
       $('dicho').value='';await verOtras();ensenaCobro(c);
     },
     foto:MANOS.programaImagen,di:MANOS.di,fallo:e=>aviso(sinCodigo(e),true),
-    barra:()=>LivEscenas.escribir(true),abre:()=>LivEscenas.pon('charla'),
+    barra:()=>LivEscenas.escribir(true),abre:()=>LivEscenas.pon('charla'),planos:LivPlanos.pinta,
     conecta:cual=>{LivEscenas.pon('conexiones');LivConexiones.elige(cual)},
   });
   pon('reposo');

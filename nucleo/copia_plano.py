@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+import stat
 import time
 from pathlib import Path
 
@@ -52,6 +53,40 @@ def _suyas(nombre: str) -> list[Path]:
     return sorted((r for r in carpeta().iterdir() if patron.fullmatch(r.name)), key=lambda r: (r.stat().st_mtime_ns, r.name), reverse=True) if carpeta().is_dir() else []
 
 
+def nombres() -> set[str]:
+    """Las copias que siguen ahi."""
+    try:
+        return {r.name for r in carpeta().iterdir() if r.suffix.lower() == ".dwg"} if carpeta().is_dir() else set()
+    except OSError:
+        return set()
+
+
+def abre(nombre: str) -> str:
+    """Abrir una copia, en solo lectura: si se guardara encima se perderia el plano de antes."""
+    if nombre not in nombres():
+        raise Fallo(f"Esa copia ya no está en {DONDE}. Guardo las {GUARDA} últimas de cada plano.", "COPIA_NADA", 404)
+    ruta = carpeta() / nombre
+    try:
+        os.chmod(ruta, stat.S_IREAD)
+        fija = " Es de solo lectura, para que no se pierda: si quieres volver a ella, guárdala con otro nombre."
+    except OSError:
+        fija = " No la guardes encima: es tu plano de antes."
+    pc._lanza(str(ruta), "la copia")
+    return "Abierta." + fija
+
+
+def abre_carpeta() -> str:
+    if not carpeta().is_dir():
+        raise Fallo("Todavía no hay ninguna copia.", "COPIA_NADA", 404)
+    pc._lanza(str(carpeta()), "la carpeta de las copias")
+    return "Abierta la carpeta de las copias."
+
+
+def _borra(ruta: Path) -> None:
+    os.chmod(ruta, stat.S_IREAD | stat.S_IWRITE)  # Windows no borra uno de solo lectura
+    ruta.unlink()
+
+
 def haz(ruta: Path) -> str:
     """Copiarlo. Da el nombre de la copia; si no se puede, no se cambia el plano."""
     nuevo = None
@@ -84,7 +119,7 @@ def haz(ruta: Path) -> str:
     for vieja in _suyas(nombre)[GUARDA:]:
         try:
             if vieja != destino:                  # la que se acaba de hacer, nunca
-                vieja.unlink()
+                _borra(vieja)
         except OSError:
             pass                                  # abierta en AutoCAD
     return destino.name

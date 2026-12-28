@@ -20,7 +20,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import (VERSION, actualiza, agenda, avisos, cartera, conectores, copia, cobros, correo, cuaderno, despacho, diario, encargos, escenas, estante, fluida, gente, habilidades, historial, iniciativa, instala, lugar, maquina, monday, monday_agentes, monday_guia, monday_proyectos, monday_tablero, nube, oye, pc, pedidos, procesos, programas, proyectos, registro, reuniones, rutinas, tareas,
+from . import (VERSION, actualiza, agenda, avisos, cartera, conectores, copia, copia_plano, cobros, correo, cuaderno, despacho, diario, encargos, escenas, estante, fluida, gente, habilidades, historial, iniciativa, instala, lugar, maquina, monday, monday_agentes, monday_guia, monday_proyectos, monday_tablero, nube, oye, pc, pedidos, procesos, programas, proyectos, registro, reuniones, rutinas, tareas,
                tablero, taller,
                tecla, tiempo, vozpro)
 from .agente import Agente
@@ -51,7 +51,7 @@ ARCHIVOS = {
     "/cuaderno.js": ("cuaderno.js", "text/javascript"), "/monday.js": ("monday.js", "text/javascript"), "/sistema.js": ("sistema.js", "text/javascript"), "/tablon.js": ("tablon.js", "text/javascript"),
     # Las peticiones, las tarjetas que esperan un clic, y seguir donde se estaba si se recarga o se corta.
     "/red.js": ("red.js", "text/javascript"), "/permisos.js": ("permisos.js", "text/javascript"), "/sesion.js": ("sesion.js", "text/javascript"),
-    "/formato.js": ("formato.js", "text/javascript"), "/taller.js": ("taller.js", "text/javascript"), "/trabajos.js": ("trabajos.js", "text/javascript"),
+    "/formato.js": ("formato.js", "text/javascript"), "/taller.js": ("taller.js", "text/javascript"), "/planos.js": ("planos.js", "text/javascript"), "/trabajos.js": ("trabajos.js", "text/javascript"),
     # El oido en directo de la conversacion fluida, y su microfono.
     "/escucha.js": ("escucha.js", "text/javascript"), "/escucha-entra.js": ("escucha-entra.js", "text/javascript"),
     "/rostro.jpg": ("rostro.jpg", "image/jpeg"), "/cerrados.jpg": ("cerrados.jpg", "image/jpeg"),
@@ -929,6 +929,12 @@ class Puerta(Cuenta, BaseHTTPRequestHandler):
                 if "programa" in dato:
                     taller.elige(dato["programa"])
                 self._responde(_json(taller.panel()))
+        elif ruta == "planos":
+            # Lo que LIV ha cambiado en cada plano. Con `abre`, la copia de antes de ese cambio; con `carpeta`, donde estan todas.
+            if dato.get("abre") or dato.get("carpeta"):
+                self._responde(_json({"dice": historial.abre_copia(dato["abre"]) if dato.get("abre") else copia_plano.abre_carpeta()}))
+            else:
+                self._responde(_json({"planos": historial.por_plano(), "guarda": copia_plano.GUARDA, "donde": copia_plano.DONDE}))
         elif ruta == "trabajos":
             self._responde(_json(a.trabajos()))
         elif ruta == "trabajo_abre":

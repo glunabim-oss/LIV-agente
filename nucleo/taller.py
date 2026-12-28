@@ -12,7 +12,7 @@ import base64
 import threading
 import time
 
-from . import fichas, hilo, lugar, programas, trabajos
+from . import fichas, hilo, historial, lugar, programas, trabajos
 from .documentos import PESO_FOTO, _clase, a_medida
 from .errores import Fallo
 
@@ -141,5 +141,6 @@ def panel() -> dict:
     return {"programas": [{k: f[k] for k in ("id", "nombre", "estado", "dice", "cerrado") if k in f} for f in filas],
             "elegido": cual, "imagenes": puestas(), "caben": CUANTAS,
             "vista": {k: vista[k] for k in ("n", "programa", "accion")} if vista and (hilo.en() or vista["programa"] == nombre) else None,
+            "planos": historial.breve() if cual in ("", "autocad") else {"filas": [], "total": 0},
             "actos": [{"cuando": str(a.get("cuando") or "")[11:16], "accion": fichas.HACE.get(de, {}).get(str(a.get("accion") or ""), str(a.get("accion") or "")), "como": a.get("como"),
                        "bien": a.get("bien") is True} for a, de in _actos(cual)]}

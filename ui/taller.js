@@ -121,6 +121,7 @@ async function trae(cuerpo={}){
   for(const {n} of d.imagenes||[])if(idas.has(n)&&!puestas.some(f=>f.n===n)){puestas.push(idas.get(n));idas.delete(n)}
   pintaPuestas();
   pinta();
+  if(manos.planos)manos.planos(d.planos);
 }
 function pinta(){
   const lista=$('tPrograma'), p=vista.programas.find(x=>x.id===vista.elegido);

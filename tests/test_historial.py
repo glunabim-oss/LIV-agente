@@ -11,7 +11,7 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
-from nucleo import almacen, copia, herramientas, historial, lugar, operaciones as op, permiso, plano, programas
+from nucleo import almacen, copia, copia_plano, herramientas, historial, lugar, operaciones as op, permiso, plano, programas
 from nucleo.errores import Fallo
 from nucleo.propuesta import Propuesta
 from tests.apoyo import casa_de_prueba
@@ -265,6 +265,99 @@ class PlanoTests(ConHistorial):
         self.assertIn("Limpiar el plano", historial.cuenta({"dibujo": "planta"}))
         self.assertIn("ningún cambio en un dibujo que se llame «torre»", historial.cuenta({"dibujo": "Torre"}))
         self.assertIn("Limpiar el plano", historial.cuenta({"cuantos": "muchos"}))
+
+
+class PorPlanoTests(ConHistorial):
+    """La lista de «Trabajar»: que le hizo LIV a cada plano, y la copia de antes."""
+
+    def lanza(self):
+        parche = mock.patch.object(copia_plano.pc, "_lanza")
+        self.addCleanup(parche.stop)
+        return parche.start()
+
+    def apunta(self, dibujo="Planta.dwg", **tarjeta):
+        o = op.crea("autocad:1:" + str(len(almacen.lista(400))), "plano_autocad", parametros={"n": len(almacen.lista(400))}, alcance={})
+        almacen.nueva([o], {"dibujo": dibujo, "que": "Centrar el plano", "puntos": [], **tarjeta})
+        return o
+
+    def test_a_real_change_is_listed_under_its_plan_with_its_copy(self):
+        self.aprueba(**LIMPIA)
+        uno, = historial.por_plano()
+        cambio, = uno["cambios"]
+        self.assertEqual((uno["nombre"], uno["hechos"], uno["duda"]), ("Planta.dwg", 1, False))
+        self.assertTrue(uno["carpeta"] and not uno["carpeta"].endswith("Planta.dwg"), uno["carpeta"])
+        self.assertTrue(uno["ultimo"].startswith("Hoy, "))
+        self.assertEqual((cambio["color"], cambio["copia"], cambio["misma"], cambio["sin_carpeta"]), ("bien", "si", False, False))
+        self.assertIn("Hecho y comprobado", cambio["dice"])
+        self.assertTrue(cambio["puntos"])
+
+    def test_two_changes_without_saving_say_they_share_the_copy(self):
+        self.aprueba(**LIMPIA)
+        self.aprueba(**OTRA)
+        uno, = historial.por_plano()
+        self.assertEqual([c["misma"] for c in uno["cambios"]], [True, False], "la de arriba no es el plano justo antes de ese cambio")
+
+    def test_plans_with_the_same_name_in_two_folders_are_not_mixed(self):
+        for sitio in ("C:\\Obras\\Torre\\Planta.dwg", "C:\\Obras\\Nave\\Planta.dwg", "c:\\obras\\torre\\planta.dwg"):
+            self.apunta(archivo=sitio)
+        self.assertEqual(sorted((p["carpeta"].lower(), len(p["cambios"])) for p in historial.por_plano()), [("c:\\obras\\nave", 1), ("c:\\obras\\torre", 2)])
+        self.apunta()                             # de este solo consta el nombre: no se sabe de cual es
+        self.assertEqual(sorted((p["carpeta"] == "", len(p["cambios"])) for p in historial.por_plano()), [(False, 1), (False, 2), (True, 1)])
+
+    def test_plans_with_the_same_name_say_which_job_they_are_from(self):
+        for sitio in ("C:\\Obras\\ID-014 Torre Norte\\Planos\\Planta.dwg", "C:\\Obras\\Nave\\Planos\\Planta.dwg", "C:\\Obras\\Edificio\\Planos\\Planta.dwg",
+                      "C:\\Obras\\Edificio\\Planos\\Corte.dwg"):
+            self.apunta(dibujo=sitio.rsplit("\\", 1)[1], archivo=sitio)
+        self.apunta()
+        self.assertEqual([p["obra"] for p in historial.por_plano()], ["Carpeta sin apuntar", "Planos", "Edificio", "Nave", "ID-014 Torre Norte"])
+
+    def test_an_old_change_goes_with_the_only_plan_of_that_name_and_says_so(self):
+        self.apunta()
+        self.apunta(archivo="C:\\Obras\\Torre\\Planta.dwg")
+        uno, = historial.por_plano()
+        self.assertEqual([c["sin_carpeta"] for c in uno["cambios"]], [False, True])
+
+    def test_what_did_not_happen_or_is_not_known_is_not_counted_as_done(self):
+        with self.assertRaises(Fallo):
+            self.corta(True)
+        uno, = historial.por_plano()
+        self.assertEqual((uno["hechos"], uno["duda"], uno["cambios"][0]["color"]), (0, True, "ojo"))
+
+    def test_the_copy_opens_read_only_so_it_cannot_be_overwritten_by_mistake(self):
+        self.aprueba(**LIMPIA)
+        lanza, cambio = self.lanza(), historial.por_plano()[0]["cambios"][0]
+        self.assertIn("solo lectura", historial.abre_copia(cambio["id"]))
+        ruta = Path(lanza.call_args.args[0])
+        self.assertEqual((ruta.parent, ruta.name), (copia_plano.carpeta(), self.una().tarjeta["copia"]))
+        self.assertFalse(ruta.stat().st_mode & 0o200)
+
+    def test_a_copy_that_is_gone_or_a_made_up_one_opens_nothing(self):
+        lanza = self.lanza()
+        self.aprueba(**LIMPIA)
+        cual = self.una().op.id
+        (copia_plano.carpeta() / self.una().tarjeta["copia"]).unlink()
+        self.assertEqual(historial.por_plano()[0]["cambios"][0]["copia"], "ya_no")
+        fuera = self.apunta(copia="../../otro.dwg")
+        for mal_ in (cual, fuera.id, "../otro.dwg", None, {"a": 1}):
+            with self.assertRaises(Fallo) as e:
+                historial.abre_copia(mal_)
+            self.assertEqual(e.exception.status, 404)
+        lanza.assert_not_called()
+
+    def test_opened_copies_are_still_cleaned_up(self):
+        plano_ = lugar.AGENTE / "Nave.dwg"
+        for i in range(copia_plano.GUARDA + 2):
+            plano_.write_bytes(b"AC1032" + bytes([i]))
+            suya = copia_plano.carpeta() / copia_plano.haz(plano_)
+            os.utime(suya, (1_000_000 + i, 1_000_000 + i))
+            os.chmod(suya, 0o444)
+        self.assertLessEqual(len(copia_plano._suyas("Nave")), copia_plano.GUARDA)
+
+    def test_the_side_of_the_panel_survives_a_history_that_cannot_be_read(self):
+        self.aprueba(**LIMPIA)
+        self.assertEqual((historial.breve()["total"], "cambios" in historial.breve()["filas"][0]), (1, False))
+        with mal():
+            self.assertEqual(historial.breve(), {"filas": [], "total": 0})
 
 
 class CorteTests(unittest.TestCase):

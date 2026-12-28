@@ -418,7 +418,7 @@ def hace(args: dict, propuesta: Propuesta | None = None) -> str:
             prueba["foto"][1] = antes.contador
             ruta, _sin_guardar = copia_plano.archivo(dibujo, _pide("dwg_list_open_documents").get("documents") or [], visto["archivo"])
             copia = copia_plano.haz(ruta)
-            _o_no_se_hace(lambda: apunte.envia(copia, prueba))        # queda escrito ANTES de llamar
+            _o_no_se_hace(lambda: apunte.envia(copia, prueba, str(ruta)))        # queda escrito ANTES de llamar
         except BaseException as exc:
             apunte.no_sale(exc)
             raise

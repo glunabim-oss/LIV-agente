@@ -11,6 +11,7 @@ from __future__ import annotations
 import collections
 import hashlib
 import json
+import re
 from datetime import datetime
 
 from . import almacen, copia_plano, evidencia_cad as ev, operaciones as op, programas
@@ -44,10 +45,10 @@ class Apunte:
         self.op, self.anotado = op.reclama(lista), True
         almacen.nueva([propuesta, ensenada, lista, self.op], tarjeta)
 
-    def envia(self, copia: str = "", prueba: dict | None = None) -> None:
+    def envia(self, copia: str = "", prueba: dict | None = None, archivo: str = "") -> None:
         """Lo ultimo antes de llamar a AutoCAD. Si no se puede escribir, o ya no es suyo, no se llama."""
         sigue = op.envia(self.op)
-        almacen.cambia(self.op, sigue, tarjeta={"copia": copia} if copia else None, prueba=prueba)
+        almacen.cambia(self.op, sigue, tarjeta={"copia": copia, "archivo": archivo} if copia else None, prueba=prueba)
         self.op = sigue
 
     def no_sale(self, exc: BaseException) -> None:
@@ -238,11 +239,89 @@ def cuenta(args: dict, propuesta: Propuesta | None = None) -> str:
         lineas.append("- Lo aprobó la persona. " + como_quedo(f.op))
         if f.tarjeta.get("copia"):
             lineas.append(f"- El plano de antes está en {copia_plano.DONDE}: «{f.tarjeta['copia']}»")
+    if any(f.tarjeta.get("copia") for f in filas):
+        lineas.append("\nLa persona tiene esta lista, con un botón para abrir cada copia, en «Trabajar», a la derecha: «Planos que he cambiado».")
     if not filas:
         lineas.append("No tengo apuntado ningún cambio" + (f" en un dibujo que se llame «{busca}»" if busca else "") + ". El historial empieza en la versión 0.61.0.")
     if almacen.apartadas():
         lineas.append("\nHubo un historial anterior que apareció dañado. No está en esta lista, pero el archivo sigue guardado aparte.")
     return "Cambios de `plano_autocad`, el más nuevo primero:\n" + "\n".join(lineas).strip() + _sueltas()
+
+
+# ───── La lista de la ventana, por plano ─────
+
+def _dia(iso: str) -> str:
+    try:
+        cuando = datetime.fromisoformat(iso.replace("Z", "+00:00")).astimezone()
+    except ValueError:
+        return "sin fecha"
+    dias = (datetime.now().astimezone().date() - cuando.date()).days
+    return {0: "Hoy", 1: "Ayer"}.get(dias, cuando.strftime("%d/%m/%Y")) + cuando.strftime(", %H:%M")
+
+
+def _color(o: op.Operacion) -> str:
+    if o.estado == "completada" or (o.estado == "resuelta_por_ti" and o.declarado != "no_se_hizo"):
+        return "bien"
+    return "ojo" if o.estado in ("parcial", "incierta", "reclamada", "enviando", "verificando") else "no"
+
+
+def _obras(planos: list[dict]) -> None:
+    """De que obra es cada plano: su carpeta «ID-…»; si no la hay, la que lo distingue de otro con el mismo nombre."""
+    partes = {p["clave"]: [x for x in re.split(r"[\\/]", p["carpeta"]) if x] for p in planos}
+    for p in planos:
+        suyas = partes[p["clave"]][::-1]
+        otras = [partes[q["clave"]] for q in planos if q is not p and q["nombre"].lower() == p["nombre"].lower() and q["carpeta"]]
+        p["obra"] = next((x for x in suyas if re.match(r"ID-", x, re.I)), "") or next((x for x in suyas if otras and all(x not in o for o in otras)), "") \
+            or (suyas[0] if suyas else "Carpeta sin apuntar")
+
+
+def por_plano() -> list[dict]:
+    """Los planos que LIV ha cambiado, el ultimo primero, cada uno con sus cambios.
+
+    Se separan por su archivo: hay un «Planta.dwg» en cada obra. De los cambios antiguos solo consta el nombre: van con su
+    plano si no hay mas que uno con ese nombre, y si no, aparte."""
+    filas, quedan = almacen.lista(400), copia_plano.nombres()
+    titulo = lambda f: str(f.tarjeta.get("dibujo") or "sin nombre")
+    sitios = collections.defaultdict(set)
+    for f in filas:
+        if f.tarjeta.get("archivo"):
+            sitios[titulo(f).lower()].add(str(f.tarjeta["archivo"]).lower())
+    grupos: dict[str, list] = {}
+    for f in filas:
+        suyo, mismos = str(f.tarjeta.get("archivo") or "").lower(), sitios[titulo(f).lower()]
+        grupos.setdefault(suyo or (next(iter(mismos)) if len(mismos) == 1 else titulo(f).lower()), []).append(f)
+    out = []
+    for clave, suyas in grupos.items():
+        archivo = next((str(f.tarjeta["archivo"]) for f in suyas if f.tarjeta.get("archivo")), "")
+        cambios = []
+        for i, f in enumerate(suyas):
+            copia = str(f.tarjeta.get("copia") or "")
+            cambios.append({"id": f.op.id, "que": f.tarjeta.get("que") or "Un cambio", "cuando": _dia(f.op.creada), "puntos": [str(p) for p in f.tarjeta.get("puntos") or []],
+                            "dice": como_quedo(f.op), "color": _color(f.op), "copia": ("si" if copia in quedan else "ya_no") if copia else "",
+                            "misma": bool(copia) and any(g.tarjeta.get("copia") == copia for g in suyas[i + 1:]),
+                            "sin_carpeta": bool(archivo) and not f.tarjeta.get("archivo")})
+        out.append({"clave": hashlib.sha256(clave.encode("utf-8")).hexdigest()[:12], "nombre": titulo(suyas[0]), "carpeta": re.sub(r"[\\/][^\\/]*$", "", archivo),
+                    "hechos": sum(c["color"] == "bien" or f.op.estado == "parcial" for c, f in zip(cambios, suyas)),
+                    "duda": any(f.op.estado == "incierta" for f in suyas), "ultimo": cambios[0]["cuando"], "cambios": cambios})
+    _obras(out)
+    return out
+
+
+def breve(cuantos: int = 5) -> dict:
+    """Para el lado de «Trabajar». Si el historial no se puede leer, el resto del panel sale igual."""
+    try:
+        todos = por_plano()
+    except Fallo:
+        return {"filas": [], "total": 0}
+    return {"filas": [{k: p[k] for k in ("clave", "nombre", "carpeta", "obra", "hechos", "duda", "ultimo")} for p in todos[:cuantos]], "total": len(todos)}
+
+
+def abre_copia(cual) -> str:
+    """El plano de antes de un cambio. Se dice por su numero, nunca por una ruta."""
+    fila = next((f for f in almacen.lista(400) if f.op.id == cual), None)
+    if fila is None or not fila.tarjeta.get("copia"):
+        raise Fallo("De ese cambio no hay copia.", "COPIA_NADA", 404)
+    return copia_plano.abre(str(fila.tarjeta["copia"]))
 
 
 def _sueltas() -> str:
