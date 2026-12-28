@@ -3238,6 +3238,69 @@ test('Al recargar con dos trabajando, se siguen los dos; y el que no se abre tra
   assert.equal(vm.runInContext('turnos.size',v.caja),0);
 });
 
+// ───── Los que reparte LIV ─────────────────────
+test('Lo que LIV reparte se sigue solo: sale en su chat, se cuenta en la pestaña y avisa al acabar',async()=>{
+  let solas=[], suelta;const puerta=new Promise(r=>{suelta=r}), pestana={dataset:{escena:'charla'}};
+  const v=await abre({trabajos:()=>({carpetas:[],chats:[CHAT,OTRO],proyectos:[]}),pulso:()=>({llamada:false,avisos:[],solas}),
+    trabajo_abre:c=>({id:c.id,antes:0,turnos:[],dibujos:[]}),
+    turno:()=>{solas=[{hilo:CHAT.id,turno:'tu_1',dicho:'limpia el plano'},{hilo:DOS,turno:'tu_2',dicho:'resume'}];return [{t:'accion',ve:'repartir · 2 trabajos',ok:true,reparte:true,breve:true},{t:'texto',d:'Dos en marcha.'},FIN]},
+    sesion:async c=>{if(!c.turno)return {turno:null,permisos:[]};
+      if(c.turno==='tu_2')await puerta;
+      return {turno:{id:c.turno,marcha:false,eventos:numera(c.turno,[{t:'texto',d:'Hecho '+c.turno},FIN])},permisos:[]}}});
+  v.caja.document.querySelector=q=>q.includes('charla')?pestana:null;
+  await v.escribe('limpia el plano y resume');
+  for(let i=0;i<100&&!v.llamo('sesion').some(c=>c[1].turno==='tu_2');i++)await respira(5);
+  assert.equal(v.escena('paso').length,1,'repartir no se la lleva a «Trabajar»');
+  await respira(20);
+  assert.equal(vm.runInContext('turnos.has("'+DOS+'")',v.caja),true);
+  assert.equal(pestana.dataset.marcha,1);
+  assert.match(v.ids.aviso.textContent,/ha acabado/);
+  assert.equal(v.ver().ocupada,false,'ella queda libre');
+  // El pulso lo vuelve a decir mientras sigue: no se sigue dos veces.
+  const [late]=v.relojes.find(([,ms])=>ms===1500), antes=v.llamo('sesion').length;
+  await late();await late();
+  assert.equal(v.llamo('sesion').length,antes);
+  await vm.runInContext('LivTrabajos.abre("'+DOS+'")',v.caja);
+  suelta();await respira(30);
+  assert.deepEqual(v.ids.hablado.children.filter(k=>k.hilo===DOS).map(k=>k.textContent).slice(0,2),['resume','Hecho tu_2']);
+  assert.equal(pestana.dataset.marcha,undefined);
+});
+
+test('Si acaban varios, un aviso los nombra a todos, y delante el que espera tu clic',async()=>{
+  const {v,abiertos,va}=await varios();
+  await va(CHAT.id);const uno=v.escribe('limpia');await respira();
+  await va(DOS);const dos=v.escribe('resume');await respira();
+  await va('liv');
+  abiertos[DOS]([{t:'texto',d:'Hecho.'},FIN]);await dos;
+  assert.match(v.ids.aviso.textContent,/^«Resume el PDF» ha acabado\./);
+  abiertos[CHAT.id]([{t:'texto',d:'Hecho.'},FIN]);await uno;
+  assert.match(v.ids.aviso.textContent,/^«Resume el PDF» y «Limpia el plano» han acabado\./);
+  await va(CHAT.id);const mas=v.escribe('y céntralo');await respira();
+  await va(DOS);const otra=v.escribe('y mándalo');await respira();await va('liv');
+  abiertos[CHAT.id]([{t:'texto',d:'Hecho.'},FIN]);await mas;
+  abiertos[DOS]([{t:'permiso',n:9,ve:'enviar correo',detalle:'x'},FIN]);await otra;
+  assert.match(v.ids.aviso.textContent,/^«Resume el PDF» espera tu clic\. «Limpia el plano» ha acabado\./);
+});
+
+test('Un chat en cola que se está mirando pasa a trabajar delante de ti',async()=>{
+  let solas=[], suelta;const puerta=new Promise(r=>{suelta=r}), nota={t:'nota',d:'En cola: empieza solo'};
+  let hay=[{dicho:'resume',eventos:[nota]}];
+  const v=await abre({trabajos:()=>({carpetas:[],chats:[{...OTRO,como:'cola'}],proyectos:[]}),pulso:()=>({llamada:false,avisos:[],solas}),
+    trabajo_abre:c=>({id:c.id,antes:0,turnos:hay,dibujos:[]}),
+    sesion:async c=>{if(!c.turno)return {turno:null,permisos:[]};await puerta;return {turno:{id:'tu_2',marcha:false,eventos:numera('tu_2',[{t:'texto',d:'Hecho.'},FIN])},permisos:[]}}});
+  v.caja.escena='charla';await vm.runInContext('LivTrabajos.abre("'+DOS+'")',v.caja);v.manos().llega('charla');
+  const visto=()=>v.ids.hablado.children.filter(k=>k.hilo===DOS).map(k=>k.textContent);
+  assert.deepEqual(visto(),['resume',nota.d]);
+  assert.match(v.ids.trTodo.children[0].children[0].children[1].textContent,/en cola/);
+  hay=[];solas=[{hilo:DOS,turno:'tu_2',dicho:'resume'}];
+  vm.runInContext('aviso("Otro ha acabado.",true)',v.caja);
+  await v.relojes.find(([,ms])=>ms===1500)[0]();await respira(20);
+  assert.deepEqual([visto(),v.ver().ocupada,v.ids.parar.hidden],[['resume'],true,false]);
+  assert.match(v.ids.aviso.textContent,/Otro ha acabado/,'que empiece solo no borra el aviso');
+  suelta();await respira(30);
+  assert.deepEqual([visto().slice(0,2),v.ver().ocupada],[['resume','Hecho.'],false]);
+});
+
 test('Un chat que se queda esperando tu clic lo dice aunque estés en otro panel, y lleva hasta él',async()=>{
   const v=await abre({trabajos:()=>({carpetas:[],chats:[CHAT],proyectos:[]}),trabajo_abre:c=>({id:c.id,antes:0,turnos:[],dibujos:[]}),
     turno:()=>[{t:'permiso',n:3,ve:'limpiar',detalle:'x'},{t:'texto',d:'Lo tienes para aprobar.'},FIN]});

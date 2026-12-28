@@ -1594,6 +1594,7 @@ function pasa(ev){
       if(ev.bandeja)miraLleva();                       // un correo se ha llevado lo que adjuntaste
       if(lejos()){if(ev.trabaja)esTrabajo();break}
       LivTablero.paso(ev);
+      if(ev.reparte)late();                            // los chats que acaba de abrir, sin esperar al pulso
       LivEscenas.paso(ev);                             // si el paso es de un tema, se enseña su panel
       break;
     }
@@ -1651,9 +1652,24 @@ async function traeTarjetas(){
 // Al abrir o al recargar: lo último que se habló vuelve a verse, sin voz ni gestos; las tarjetas que esperaban un clic
 // vuelven igual, y si LIV seguía trabajando, se sigue viendo lo que hace.
 let repaso=false;
+// Los trabajos que LIV ha repartido o que salen de la cola empiezan sin que los pida la ventana: se siguen igual.
+let retomado=false;
+function sigueSolas(solas){
+  if(!retomado||cerrada)return;
+  for(const x of solas||[]){
+    if(turnos.has(x.hilo)||ultimos.get(x.hilo)===x.turno)continue;
+    const t=nuevoTurno(x.hilo), delanteDe=LivTrabajos.abierto()===x.hilo;
+    for(const k of piezas(x.hilo))if(!esPermiso(k))k.remove();        // decía que estaba en la cola
+    t.dicho=x.dicho;t.entero=false;t.ses.retoma({id:x.turno});
+    con(t,()=>di(x.dicho,'pides'));
+    turno('',null,false,{sigue:t});
+    LivTrabajos.trae();
+    if(delanteDe)LivTrabajos.abre(x.hilo);                            // con lo que ya tuviera de antes
+  }
+}
 async function retoma(){
   let d;
-  try{d=await dame('sesion',{})}catch(e){return}
+  try{d=await dame('sesion',{})}catch(e){retomado=true;return}
   const t=d.turno, suyo=t&&t.hilo||'liv', siguen=[];
   if(t&&t.eventos){
     if(esChat(suyo))await LivTrabajos.abre(suyo);    // con lo que ya tenía guardado, que incluye este turno si acabó
@@ -1675,6 +1691,7 @@ async function retoma(){
   if(t&&suyo!=='liv'&&(t.marcha||(d.permisos||[]).length))LivEscenas.pon('charla');
   miraHilos();
   for(const v of siguen)turno('',null,false,{sigue:v});
+  retomado=true;
 }
 
 // Las imágenes que han salido con un mensaje, debajo de él. Hablando, se espera a saber qué se ha dicho.
@@ -1706,8 +1723,21 @@ function acabaAparte(t){
   const pide=chat&&[...$('fondo').children,...$('hablado').children].some(k=>k.hilo===suyo&&esPermiso(k)), dijo=dichoEn(t);
   if(chat&&LivTrabajos.abierto()!==suyo)limpiaFondo(suyo);
   if(t.mal||(chat?seVe(suyo):deQuien(hiloDeAqui())===''||!dijo))return;
-  aviso(chat?'«'+LivTrabajos.titulo(suyo)+'» '+(pide?'espera tu clic.':'ha acabado.'):'Te he contestado a lo de antes.',true,
-    [{texto:'Ver',hace:()=>{aviso();verHilo(suyo)}}],!pide);
+  if(chat){cuentaChats(suyo,pide);return}
+  aviso('Te he contestado a lo de antes.',true,[{texto:'Ver',hace:()=>{aviso();verHilo(suyo)}}],true);
+}
+// Si acaban varios, un solo aviso que los nombra a todos; delante, los que esperan tu clic.
+let contados=[];
+function cuentaChats(id,pide){
+  if(avisoDe!=='chats'||$('aviso').hidden)contados=[];
+  contados=[...contados.filter(c=>c.id!==id&&!seVe(c.id)&&LivTrabajos.titulo(c.id)),{id,pide}];
+  const van=si=>contados.filter(c=>c.pide===si).map(c=>'«'+LivTrabajos.titulo(c.id)+'»');
+  const junta=l=>l.length>1?l.slice(0,-1).join(', ')+' y '+l.at(-1):l[0];
+  const esperan=van(true), hechos=van(false), primero=(contados.find(c=>c.pide)||contados[0]).id;
+  const dice=[esperan.length&&junta(esperan)+(esperan.length>1?' esperan tu clic.':' espera tu clic.'),
+    hechos.length&&junta(hechos)+(hechos.length>1?' han acabado.':' ha acabado.')].filter(Boolean).join(' ');
+  aviso(dice,true,[{texto:'Ver',hace:()=>{aviso();verHilo(primero)}}],!esperan.length);
+  avisoDe='chats';
 }
 const sinCharla=()=>!['ella','charla'].includes(LivEscenas.cual());
 // Lo dicho en un turno: lo que haya detrás de tu última petición.
@@ -1738,7 +1768,7 @@ async function turno(ruta,cuerpo,audio=false,como={}){
     // Grabando una reunión se le puede escribir, pero contesta por escrito: su voz saldría en la grabación.
     callada=LivGraba.activa();recuerdaDicho(' ');
     document.body.classList.remove('lee');document.body.classList.remove('mucha');
-    aviso();
+    if(!como.sigue)aviso();                            // lo que empieza solo no borra lo que se te estaba diciendo
     pon(audio?'entendiendo':'pensando');
     $('leeDicho').hidden=true;
     delante=t.quien;
@@ -2139,6 +2169,7 @@ async function late(){
   if(cerrada)return;
   let d;
   try{d=await dame('pulso',micro?{mic:micro}:{})}catch(e){return}   // sin servidor se reintenta solo
+  sigueSolas(d.solas);
   for(const a of d.avisos||[]){
     di(a.cita?'agenda':(a.tarea?'recordatorio':'aviso')+(a.tarde?' · era para '+a.tarde:''),'hace');
     di(a.texto,'dice');

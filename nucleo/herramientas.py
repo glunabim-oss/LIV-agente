@@ -18,7 +18,7 @@ from typing import Callable
 from .errores import Fallo
 from .propuesta import Propuesta
 from . import (agenda, archivos, avisos, consumo, contactos, cobros, correo, cuaderno, diario, edita, encargos, habilidades, historial, iniciativa, manejo, memoria, paginas, pantallas, pc, pedidos, personalidad,
-               monday, monday_agentes, monday_tablero, plano, programas, proyectos, reuniones, rutinas,
+               monday, monday_agentes, monday_tablero, plano, programas, proyectos, repartir, reuniones, rutinas,
                tablero, taller, tareas, tiempo, vista, whatsapp)
 
 
@@ -1325,6 +1325,20 @@ CATALOGO = (
          "cuantos": {"type": "integer", "description": "Cuántos, si pide más de 8."},
          "resuelve": {"type": "string", "enum": ["se_hizo", "no_se_hizo", "arreglado"], "description": "Lo que dice la persona del cambio que quedó sin saberse. Espera su clic."}},
         historial.cuenta, historial.ve, (), sale=True, propone=historial.propone, pregunta=lambda a: bool(a.get("resuelve"))),
+    Herramienta(
+        "repartir",
+        "Reparte varios trabajos: cada uno va a su propio chat de «Trabajar», con su agente, y se hacen a la vez mientras tú sigues atendiendo a la persona. "
+        "Úsala en cuanto en lo que pide haya dos o más trabajos distintos que no dependan uno del otro y lleven varios pasos («limpia el plano, redacta el informe "
+        "y revisa el PDF»). No es para lo de un momento (abrir, apuntar, avisar, un correo corto): eso hazlo tú. Tampoco para los pasos de un mismo trabajo: si el informe "
+        "necesita lo que salga del PDF, los dos van en uno. Esos agentes pueden lo mismo que tú y piden permiso igual, pero no han oído esta conversación.",
+        {"trabajos": {"type": "array", "description": "Los trabajos, cada uno entero.", "items": {"type": "object", "required": ["que", "titulo"], "properties": {
+            "que": {**TEXTO, "description": "Todo lo que hay que hacer, que se entienda solo: con qué archivo, plano, proyecto o medidas, qué resultado y lo que la persona haya dicho que importa. "
+                                            "Escríbelo como se lo pediría ella. No añadas nada que no haya pedido."},
+            "titulo": {**TEXTO, "description": "De dos a seis palabras: «Limpiar el plano de Talca»."},
+            "programa": {**TEXTO, "enum": list(taller.OFICIO), "description": "Opcional. Si es dentro de un programa, cuál."},
+            "proyecto": {**TEXTO, "description": "Opcional. El proyecto de la persona al que pertenece, para guardarlo en su carpeta."},
+            "fotos": {"type": "boolean", "description": "Opcional. Verdadero si necesita las imágenes que acaba de mandar la persona."}}}}},
+        lambda a: repartir.reparte(a.get("trabajos")), repartir.ve, ("trabajos",), detalle=repartir.detalle, recela=lambda a: True),
 )
 
 # La busqueda en internet la hace Anthropic en sus servidores: aqui solo se pide.
@@ -1358,7 +1372,7 @@ SIN_TEMA = ("recordar", "olvidar", "habilidad", "guardar_habilidad", "borrar_hab
             "modelar_aparte", "colocar_ventana",
             # Abrir AutoCAD o mirar la pantalla no es querer ver «Tu PC»: la ventana se queda donde esta.
             "abrir", "ver_pantalla", "ejecutar", "usar_el_pc", "plano_autocad",
-            "cambios_en_planos")
+            "cambios_en_planos", "repartir")
 # Con estas se esta trabajando: la ventana pasa a «Trabajar», que es donde se ve lo que se va haciendo.
 TRABAJA = ("usar_programa", "usar_el_pc", "modelar_aparte", "plano_autocad")
 _TEMA = {nombre: tema_ for tema_, nombres in TEMAS.items() for nombre in nombres}
@@ -1384,7 +1398,7 @@ apuntar_cita cambiar_cita borrar_cita cita_a_calendario enviar_cita apuntar_tare
 apuntar_contacto cambiar_contacto borrar_contacto apuntar_proyecto cambiar_proyecto anotar_proyecto borrar_proyecto
 proyectos_de_carpetas grabar_reunion reunion_de_archivo usar_acta editar_word editar_excel pdf_de_revision
 archivar_entregable preparar_whatsapp moverse mostrar borrar_lo_hablado monday_anotar monday_subir apuntar_cuaderno
-usar_el_pc modelar_aparte colocar_ventana""".split())
+usar_el_pc modelar_aparte colocar_ventana repartir""".split())
 # Las que dejan una lista en su panel: leersela en alto es repetir lo que tiene delante.
 A_LA_VISTA = frozenset("agenda tareas proyectos contactos correo buscar_archivos programas avisos_puestos rutinas encargos monday".split())
 # Un paso dentro de un programa (SketchUp, Revit, Monday): se trabaja con varios seguidos, y contarlos no hace falta.
@@ -1429,6 +1443,8 @@ def con_tema(suceso: dict, mano, args=None) -> dict:
         suceso = {**suceso, "bandeja": True}
     if nombre in DE_TAREAS:
         suceso = {**suceso, "tarea": True}
+    if nombre == "repartir":
+        suceso = {**suceso, "reparte": True}            # la ventana mira ya que chats hay
     if nombre == "moverse" and suceso.get("ok"):
         suceso = {**suceso, **_movimiento(args)}
     if de_que:

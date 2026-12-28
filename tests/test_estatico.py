@@ -325,7 +325,7 @@ class CatalogoTests(unittest.TestCase):
                           "preparar_whatsapp", "leer_chat", "leer_pagina", "moverse", "mostrar", "proyectos_de_carpetas", "monday",
                           "monday_anotar", "monday_agente", "monday_responder", "monday_subir", "consumo", "mirar_web", "guardar_catalogo",
                           "cuaderno", "apuntar_cuaderno", "resumen_y_avisos", "usar_el_pc", "modelar_aparte",
-                          "colocar_ventana", "registrar_pago", "pedido_de_correo", "plano_autocad", "cambios_en_planos"])
+                          "colocar_ventana", "registrar_pago", "pedido_de_correo", "plano_autocad", "cambios_en_planos", "repartir"])
         self.assertEqual(herramientas.para_claude(herramientas.CATALOGO),
                          herramientas.para_claude(herramientas.CATALOGO))
 

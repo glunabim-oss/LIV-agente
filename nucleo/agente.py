@@ -124,6 +124,10 @@ sea apuntar, crear o cambiar cosas —proyectos, tareas, citas, contactos— haz
 muchas: un encargo no puede. \
 Cuando acabe, LIV se lo dirá y a ti te llegará una nota.
 
+Si en lo que pide hay dos o más trabajos distintos que no dependen uno del otro —limpiar un plano, \
+redactar un informe y revisar un PDF—, repártelos con `repartir`, sin preguntar: cada uno lo hace un \
+agente en su chat, a la vez, y tú quedas libre.
+
 Lo que habéis hablado otros días se guarda en un diario en este PC. Si pregunta por algo de \
 una conversación anterior que no tienes delante —«¿qué quedamos de…?», «¿qué te dije \
 de…?»— búscalo con `lo_hablado` antes de decir que no lo sabes.
@@ -724,7 +728,8 @@ class Agente:
             args, propuesta = copy.deepcopy(args), None      # lo que se aprueba es esto, aunque luego cambie el mensaje
             try:
                 if recelo:
-                    detalle = por_recelo(ve, args)
+                    # Los trabajos repartidos se leen uno a uno; lo demas, cada dato con su nombre.
+                    detalle = f"{RECELO}\n\n{ve}\n\n{mano.detalle(args)}" if mano.nombre == "repartir" else por_recelo(ve, args)
                 elif mano.propone:
                     propuesta = mano.propone(args)
                     detalle = propuesta.detalle

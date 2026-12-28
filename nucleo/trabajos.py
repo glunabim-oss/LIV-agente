@@ -26,6 +26,7 @@ RECUERDA, TROZO = 8, 600           # lo que se le cuenta a Claude al retomarlo: 
 LARGO = 20_000                     # letras que se guardan de una respuesta
 ES = re.compile(r"t_[0-9a-f]{12}")
 CORTADO = "LIV se cerró a mitad de esto. Mira cómo quedó antes de volver a pedirlo."
+ESPERA_SITIO = "En cola: empieza solo cuando acabe otro trabajo. Si LIV se cierra antes, no se hace y hay que pedirlo otra vez."
 _CERROJO = threading.RLock()
 
 
@@ -91,7 +92,22 @@ def _nombrada(dicho, carpetas: list) -> str:
     return son[0] if len(son) == 1 else ""
 
 
-def nuevo(dicho, carpeta: str = "", programa: str = "") -> dict:
+def carpeta_de(nombre: str) -> str:
+    """La carpeta de un proyecto dicho por su nombre: la que haya, o una nueva si es un proyecto apuntado. Si no, ninguna."""
+    if not nombre:
+        return ""
+    with _CERROJO:
+        suyo, carpetas = agenda._plano(nombre), _todo()["carpetas"]
+        una = next((c["id"] for c in carpetas if agenda._plano(c["nombre"]) == suyo), "") or _nombrada(nombre, carpetas)
+        if una or not any(suyo in (agenda._plano(p["nombre"]), agenda._plano(p["codigo"])) for p in proyectos._todo()["proyectos"]):
+            return una
+        try:
+            return carpeta_nueva(nombre)
+        except Fallo:
+            return ""
+
+
+def nuevo(dicho, carpeta: str = "", programa: str = "", nombre: str = "") -> dict:
     """Un chat para lo que se acaba de pedir. Sin carpeta dicha, va a la del proyecto que nombre, si la hay."""
     with _CERROJO:
         todo = _todo()
@@ -101,7 +117,7 @@ def nuevo(dicho, carpeta: str = "", programa: str = "") -> dict:
         if carpeta not in ids:
             carpeta = _nombrada(dicho, todo["carpetas"])
         ahora = int(time.time())
-        chat = {"id": "t_" + uuid.uuid4().hex[:12], "titulo": titulo_de(dicho), "carpeta": carpeta, "programa": programa,
+        chat = {"id": "t_" + uuid.uuid4().hex[:12], "titulo": nombre or titulo_de(dicho), "carpeta": carpeta, "programa": programa,
                 "creado": ahora, "tocado": ahora, "usd": 0.0}
         todo["chats"].append(chat)
         _guarda(todo)
@@ -148,6 +164,11 @@ def empieza(chat: str, turno: str, dicho: str) -> None:
         _suma(chat, {"turno": turno, "dicho": str(dicho or "")[:LARGO]})
     except OSError:
         raise Fallo("No he podido guardar este chat en el disco, y no empiezo sin guardarlo.", "TRABAJOS_DISCO", 500) from None
+
+
+def en_cola(chat: str, dicho: str) -> None:
+    """Lo pedido, que empezara cuando quepa. Si LIV se cierra antes, al abrir el chat se ve que no se hizo."""
+    _suma(chat, {"turno": "tu_cola", "dicho": str(dicho or "")[:LARGO], "ev": [{"t": "nota", "d": ESPERA_SITIO}]})
 
 
 def _resume(eventos: list) -> list:
@@ -215,10 +236,14 @@ def turnos(chat: str, marcha: str = "") -> list[dict]:
         if not isinstance(dato, dict) or not isinstance(dato.get("turno"), str):
             continue
         uno = sale.setdefault(dato["turno"], {"t": dato.get("t"), "turno": dato["turno"], "dicho": "", "eventos": None})
+        if dato["turno"] != "tu_cola":
+            sale.pop("tu_cola", None)              # ya le ha llegado el turno: lo que cuenta es eso
         if dato.get("dicho"):
             uno["dicho"] = str(dato["dicho"])
         if isinstance(dato.get("ev"), list):
             uno["eventos"] = [e for e in dato["ev"] if isinstance(e, dict) and e.get("t")]
+    if marcha:
+        sale.pop("tu_cola", None)
     sale.pop(marcha, None)
     return [u if u["eventos"] is not None else {**u, "eventos": [{"t": "nota", "d": CORTADO}]} for u in sale.values()]
 
@@ -270,16 +295,16 @@ def _nombre_programa(cual) -> str:
     return p.nombre if p else ""
 
 
-def vista(chat: dict, marcha=(), esperan=()) -> dict:
+def vista(chat: dict, marcha=(), esperan=(), cola=()) -> dict:
     return {"id": chat["id"], "titulo": str(chat.get("titulo") or "Trabajo"), "carpeta": str(chat.get("carpeta") or ""),
             "programa": _nombre_programa(chat.get("programa")), "cuando": _cuando(chat.get("tocado")), "usd": round(float(chat.get("usd") or 0.0), 3),
-            "como": "marcha" if chat["id"] in marcha else "espera" if chat["id"] in esperan else ""}
+            "como": "marcha" if chat["id"] in marcha else "espera" if chat["id"] in esperan else "cola" if chat["id"] in cola else ""}
 
 
-def panel(marcha=(), esperan=()) -> dict:
+def panel(marcha=(), esperan=(), cola=()) -> dict:
     todo = _todo()
     ids = {c["id"] for c in todo["carpetas"]}
-    chats = [vista(c, marcha, esperan) for c in sorted(todo["chats"], key=lambda c: -float(c.get("tocado") or 0))]
+    chats = [vista(c, marcha, esperan, cola) for c in sorted(todo["chats"], key=lambda c: -float(c.get("tocado") or 0))]
     for c in chats:
         if c["carpeta"] not in ids:
             c["carpeta"] = ""

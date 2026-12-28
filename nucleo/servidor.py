@@ -25,7 +25,7 @@ from . import (VERSION, actualiza, agenda, avisos, cartera, conectores, copia, c
                tecla, tiempo, vozpro)
 from .agente import Agente
 from .errores import Fallo
-from . import habla, hilo, plano, sesion, trabajos
+from . import habla, hilo, plano, repartir, sesion, trabajos
 from .habla import CONFIRMA, DATO, Hablador, SinMarcas, nombra, sin_marcas
 
 WEB = Path(__file__).resolve().parent.parent / "ui"
@@ -247,8 +247,9 @@ class Sentidos:
 class Vuelta:
     """Un turno en marcha: de que chat es («» es hablar con ella; None, un chat que aun no tiene nombre), sus lineas y su voz."""
 
-    def __init__(self, chat: str | None):
+    def __init__(self, chat: str | None, sola: bool = False):
         self.chat = chat
+        self.sola = sola                           # la ha puesto en marcha LIV al repartir, no la ventana
         self.sesion = sesion.Sesion()
         self.hablador = None
 
@@ -270,6 +271,8 @@ class Liv:
         self.activo = ""                   # de quien es el ultimo turno que ha empezado
         self._vueltas: list[Vuelta] = []   # los turnos en marcha: uno por chat, varios chats a la vez
         self._sesiones: dict[str, sesion.Sesion] = {}      # el ultimo turno de cada chat, para volver a el
+        self._cola: list[dict] = []        # trabajos repartidos que aun no caben
+        repartir.LANZA[0] = self.reparte
         self._acabados: list[str] = []     # los que han acabado desde que se lo conto a ella
         self._contado = "ninguno en marcha"
         self._cambiados: set[str] = set()  # los que trabajaban al elegir otro modelo: lo cogen al acabar
@@ -323,7 +326,7 @@ class Liv:
             acabados, self._acabados = self._acabados, []
         def nombres(cuales):
             return ", ".join(f"«{t}»" for t in (trabajos.titulo(c) for c in cuales) if t)
-        partes = [f"{dice}: {hay}" for dice, hay in (("trabajando ahora", nombres(sorted(marchan))), ("esperan su clic", nombres(sorted(esperan - marchan))),
+        partes = [f"{dice}: {hay}" for dice, hay in (("trabajando ahora", nombres(sorted(marchan))), ("en cola", nombres(self.en_cola())), ("esperan su clic", nombres(sorted(esperan - marchan))),
                                                      ("han acabado", nombres(c for c in dict.fromkeys(acabados) if c not in marchan | esperan))) if hay]
         dicho = "; ".join(partes) or "ninguno en marcha"
         if dicho == self._contado:
@@ -374,6 +377,52 @@ class Liv:
                 self._cambiados.discard(v.chat)
                 if not self._agentes[v.chat].pendientes:
                     del self._agentes[v.chat]      # el siguiente turno lo hace otro, con el modelo elegido
+        self._saca()                               # ha quedado un sitio
+
+    def reparte(self, desde: str, hechos: list | None) -> set[str]:
+        """Varios trabajos a la vez, cada uno en su chat. Sin `hechos`, solo dice si desde aqui se puede. Da los que se quedan en cola."""
+        va = self.vuelta(desde)
+        if va is not None and va.sola:
+            raise Fallo("Este trabajo ya te lo ha repartido LIV: hazlo tú entero, sin repartirlo otra vez.", "REPARTIR_OTRA_VEZ", 409)
+        if not hechos:
+            return set()
+        for x in hechos:
+            try:
+                trabajos.en_cola(x["chat"], x["que"])
+            except (OSError, Fallo):
+                pass                               # empezara igual; si LIV se cierra antes, el chat saldria vacio
+        with self._reparto:
+            self._cola.extend(hechos)
+        self._saca()
+        return set(self.en_cola())
+
+    def _saca(self) -> None:
+        """De la cola, los que ya caben."""
+        salen = []
+        with self._reparto:
+            while self._cola and self._cabe():
+                x = next((x for x in self._cola if self.vuelta(x["chat"]) is None), None)
+                if x is None:
+                    break
+                self._cola.remove(x)
+                if not trabajos.hay(x["chat"]):
+                    continue
+                v = Vuelta(x["chat"], sola=True)
+                v.sesion.empieza(x["que"], x["chat"])
+                self._vueltas.append(v)
+                self._sesiones[x["chat"]] = v.sesion
+                salen.append(SinVentana(self, v, x["que"], x["fotos"]))
+        for s in salen:
+            threading.Thread(target=s.haz, daemon=True, name="liv-reparto").start()
+
+    def solas(self) -> list[dict]:
+        """Los turnos que ha puesto en marcha LIV, para que la ventana los siga."""
+        with self._reparto:
+            return [{"hilo": v.chat, "turno": v.sesion.id, "dicho": v.sesion.turno()["dicho"]} for v in self._vueltas if v.sola]
+
+    def en_cola(self) -> list[str]:
+        with self._reparto:
+            return [x["chat"] for x in self._cola]
 
     def ocupada(self) -> bool:
         with self._reparto:
@@ -429,12 +478,13 @@ class Liv:
         return chat
 
     def trabajos(self) -> dict:
-        return trabajos.panel(self.en_marcha(), self.esperan())
+        return trabajos.panel(self.en_marcha(), self.esperan(), self.en_cola())
 
     def olvida_trabajo(self, chat: str) -> None:
         with self._reparto:
             self._agentes.pop(chat, None)
             self._sesiones.pop(chat, None)
+            self._cola = [x for x in self._cola if x["chat"] != chat]
             if self.activo == chat:
                 self.activo = ""
 
@@ -533,7 +583,172 @@ def _json(dato) -> bytes:
     return json.dumps(dato, ensure_ascii=False).encode("utf-8")
 
 
-class Puerta(BaseHTTPRequestHandler):
+class Cuenta:
+    """Llevar un turno de principio a fin y apuntar lo que pasa. Quien hereda pone `liv`, `_v`, `_dicho` y como se empieza."""
+
+    def _linea(self, evento) -> bool:
+        """Contarle algo a la ventana. Aunque ya no este, queda apuntado: al volver lo pide."""
+        evento = self._v.sesion.apunta(self._v.sesion.id, evento)
+        if not self._hay:
+            return False
+        try:
+            self.wfile.write(_json(evento) + b"\n")
+            self.wfile.flush()
+            return True
+        except OSError:
+            self._hay = False
+            return False
+
+    def _entero(self, trabajo):
+        a, v = self.liv, self._v
+        self._hay, fin = True, {"como": "fallo"}
+        try:
+            self._cabeceras(200, "application/x-ndjson; charset=utf-8")
+        except OSError:
+            self._hay = False
+        try:
+            fin = self._cuenta(trabajo)
+        finally:
+            for x in a.por_aclarar():
+                self._linea({"t": "operacion", "operacion": x})
+            if v.chat:
+                try:
+                    trabajos.acaba(v.chat, v.sesion.id, v.sesion.turno("")["eventos"] + [{"t": "fin", **fin}])
+                except (OSError, Fallo):
+                    self._linea({"t": "nota", "d": "No he podido guardar esto en el disco: al volver a abrir el chat no saldrá."})
+            self._linea({"t": "fin", **fin})
+
+    def _cuenta(self, trabajo) -> dict:
+        """El agente trabaja en su hilo y aqui se va contando lo que pasa. Da lo que lleva el `fin`."""
+        a, v = self.liv, self._v
+        cola: queue.Queue = queue.Queue()
+        hablador = v.hablador = Hablador(cola.put, a.sentidos.di, a.guarda)
+        visto = SinMarcas()                       # a la pantalla no van las indicaciones para la voz
+
+        def cuenta(evento):
+            # Trabajo en un programa pedido hablando con ella: pasa a su propio chat, y la ventana lo sabe antes de verlo.
+            if v.chat == "" and (evento.get("trabaja") or evento.get("pedido") and evento.get("tema") == "charla" and evento.get("programa")):
+                chat = a.pasa_a_trabajo(v, evento, self._dicho)
+                if chat:
+                    cola.put({"t": "trabajo", "trabajo": trabajos.vista(chat, {chat["id"]})})
+            cola.put(evento)
+
+        def corre():
+            try:
+                fin = trabajo(cuenta) or {}
+            except Fallo as fallo:
+                cola.put({"t": "fallo", "d": str(fallo), "codigo": fallo.code})
+                fin = {}
+            except Exception as exc:              # noqa: BLE001
+                cola.put({"t": "fallo", "d": f"LIV ha fallado por dentro "
+                                             f"({type(exc).__name__}).", "codigo": "INTERNO"})
+                fin = {}
+            cola.put({"t": "_fin", "fin": fin})
+        threading.Thread(target=corre, daemon=True, name="liv-turno").start()
+        fin, como = {}, "completo"
+        # Cuánto tarda cada parte: sin esto, «va lento» no dice dónde.
+        empezo, oido_s, primera, voz, oyo, fallo = time.monotonic(), 0.0, None, None, "", ""
+        audio_s, acabo, frases = None, None, []
+        while True:
+            evento = cola.get()
+            tipo = evento["t"]
+            if tipo == "oido":
+                oido_s, oyo, audio_s = float(evento.get("s") or 0), evento["d"], evento.get("audio")
+            elif tipo == "fallo":
+                fallo, como = evento.get("codigo", ""), "fallo"
+            elif tipo == "parado":
+                como = "parado"
+            elif tipo in ("voz", "muda") and voz is None:
+                voz = time.monotonic()
+            if tipo == "_dicha":
+                frases.append({k: v for k, v in evento.items() if k != "t"})
+                continue
+            suelto = ""
+            if tipo == "texto":
+                if primera is None:
+                    primera = time.monotonic()
+                hablador.alimenta(evento["d"])
+                evento = {**evento, "d": visto.pasa(evento["d"])}
+                if not evento["d"]:
+                    continue                      # era una indicacion, o un trozo de una
+            elif tipo in ("accion", "permiso"):
+                hablador.paso()                   # lo que dijo antes de hacerlo no hace falta oirlo
+                if hablador.consulta:
+                    pass                          # la ha pedido para oirla: entera
+                elif evento.get("breve") == "dato":
+                    if hablador.queda is None:
+                        hablador.breve(DATO)
+                elif evento.get("breve"):
+                    # Al trabajar, una frase; o ninguna, si la persona la quiere callada. Un fallo y lo que
+                    # espera su clic se dicen siempre: sin oirlo, no se enteraria.
+                    hecho = tipo == "accion" and evento.get("ok")
+                    hablador.breve(0 if hecho and lugar.cuando_habla() == "callada" else CONFIRMA)
+                elif hablador.queda is not None and not evento.get("ok"):
+                    hablador.breve()
+            elif tipo == "sigue":
+                hablador.paso()
+                suelto = visto.resto()
+            elif tipo == "_fin":
+                fin, acabo = evento["fin"], time.monotonic()
+                hablador.cierra()
+                suelto = visto.resto()
+            # Un corchete que se quedo abierto no era una indicacion: sale como texto.
+            if suelto and not self._linea({"t": "texto", "d": suelto}):
+                hablador.calla()
+            if tipo == "_fin":
+                continue
+            elif tipo == "_voz_fin":
+                break
+            # Si la ventana se fue, el turno se termina: cortarlo a medias dejaria al agente a mitad de una
+            # accion. Sin nadie que lo oiga, no se gasta voz.
+            if not self._linea(evento):
+                hablador.calla()
+        tiempos = {"audio": audio_s, "oido": round(oido_s, 1),
+                   "piensa": round(max(0.0, primera - empezo - oido_s), 1) if primera else None,
+                   # de la primera palabra a la ultima: lo que tarda Claude en escribirlo todo
+                   "escribe": round(acabo - primera, 1) if acabo and primera else None,
+                   "voz": round(voz - primera, 1) if voz and primera else None,
+                   "muda": any(not f["ok"] for f in frases),
+                   "letras": sum(f["letras"] for f in frases if f["paga"]),
+                   "total": round(time.monotonic() - empezo, 1)}
+        agente = a.agente(v.chat or "")
+        if fin or fallo:
+            registro.apunta({"modelo": agente.modelo, **tiempos, "usd": fin.get("usd", 0),
+                             "oyo": oyo[:200], "dijo": str(fin.get("dijo", ""))[:200],
+                             "fallo": fallo, "frases": frases,
+                             **{k + "_estado": v for k, v in a.sentidos.estado().items()}})
+        fin = {k: v for k, v in fin.items() if k != "dijo"}
+        if fin:
+            fin["tiempos"] = tiempos
+            fin["con"] = nube.NOMBRES.get(agente.modelo, "")
+        return {"como": como, **fin}
+
+
+class SinVentana(Cuenta):
+    """Un turno que pone en marcha LIV al repartir: nadie espera su respuesta, y la ventana lo sigue por su sesion."""
+
+    def __init__(self, liv, v, que: str, fotos=()):
+        self.liv, self._v, self._dicho, self._fotos = liv, v, que, list(fotos)
+
+    def _cabeceras(self, *_):
+        raise OSError("sin ventana")
+
+    def haz(self) -> None:
+        a, v = self.liv, self._v
+
+        def trabajo(emite):
+            trabajos.empieza(v.chat, v.sesion.id, self._dicho)
+            v.hablador.calla()
+            if self._fotos:
+                emite({"t": "con", "d": [f["nombre"] for f in self._fotos]})
+            return a.agente(v.chat).turno(self._dicho, emite, imagenes=self._fotos)
+        try:
+            self._entero(trabajo)
+        finally:
+            a.acaba(v)
+
+
+class Puerta(Cuenta, BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     server_version = "LIV"
     sys_version = ""
@@ -860,7 +1075,7 @@ class Puerta(BaseHTTPRequestHandler):
                                               {"t": "texto", "d": hecho["corto"] or hecho["dice"]}])
                     except (OSError, Fallo):       # la ventana lo ensena igual; al reabrir el chat no saldria
                         pass
-            self._responde(_json({"llamada": llamada, "avisos": tocan, "encargos": hechos, "novedades": novedades,
+            self._responde(_json({"llamada": llamada, "solas": a.solas(), "avisos": tocan, "encargos": hechos, "novedades": novedades,
                                   # Si LIV ha pedido grabar una reunion: el microfono lo tiene la ventana.
                                   "graba": reuniones.pedido(),
                                   "danados": [d["que"] for d in lugar.danados()],
@@ -1202,19 +1417,6 @@ class Puerta(BaseHTTPRequestHandler):
         elif lugar.cuando_habla() == "consulta" or v.chat and len(a._vueltas) > 1:
             v.hablador.calla()
 
-    def _linea(self, evento) -> bool:
-        """Contarle algo a la ventana. Aunque ya no este, queda apuntado: al volver lo pide."""
-        evento = self._v.sesion.apunta(self._v.sesion.id, evento)
-        if not self._hay:
-            return False
-        try:
-            self.wfile.write(_json(evento) + b"\n")
-            self.wfile.flush()
-            return True
-        except OSError:
-            self._hay = False
-            return False
-
     def _fluye(self, trabajo, dicho="", de: str | None = None, nuevo: bool = False):
         """Un turno entero, que siempre acaba en `fin` y dice como: completo, parado o fallo. Sin `fin`, es que se corto.
         `de`: de que conversacion es; si no se dice, de la que tenga delante la ventana. `nuevo`: de un chat que empieza."""
@@ -1229,130 +1431,6 @@ class Puerta(BaseHTTPRequestHandler):
             self._entero(trabajo)
         finally:
             a.acaba(self._v)
-
-    def _entero(self, trabajo):
-        a, v = self.liv, self._v
-        self._hay, fin = True, {"como": "fallo"}
-        try:
-            self._cabeceras(200, "application/x-ndjson; charset=utf-8")
-        except OSError:
-            self._hay = False
-        try:
-            fin = self._cuenta(trabajo)
-        finally:
-            for x in a.por_aclarar():
-                self._linea({"t": "operacion", "operacion": x})
-            if v.chat:
-                try:
-                    trabajos.acaba(v.chat, v.sesion.id, v.sesion.turno("")["eventos"] + [{"t": "fin", **fin}])
-                except (OSError, Fallo):
-                    self._linea({"t": "nota", "d": "No he podido guardar esto en el disco: al volver a abrir el chat no saldrá."})
-            self._linea({"t": "fin", **fin})
-
-    def _cuenta(self, trabajo) -> dict:
-        """El agente trabaja en su hilo y aqui se va contando lo que pasa. Da lo que lleva el `fin`."""
-        a, v = self.liv, self._v
-        cola: queue.Queue = queue.Queue()
-        hablador = v.hablador = Hablador(cola.put, a.sentidos.di, a.guarda)
-        visto = SinMarcas()                       # a la pantalla no van las indicaciones para la voz
-
-        def cuenta(evento):
-            # Trabajo en un programa pedido hablando con ella: pasa a su propio chat, y la ventana lo sabe antes de verlo.
-            if v.chat == "" and (evento.get("trabaja") or evento.get("pedido") and evento.get("tema") == "charla" and evento.get("programa")):
-                chat = a.pasa_a_trabajo(v, evento, self._dicho)
-                if chat:
-                    cola.put({"t": "trabajo", "trabajo": trabajos.vista(chat, {chat["id"]})})
-            cola.put(evento)
-
-        def corre():
-            try:
-                fin = trabajo(cuenta) or {}
-            except Fallo as fallo:
-                cola.put({"t": "fallo", "d": str(fallo), "codigo": fallo.code})
-                fin = {}
-            except Exception as exc:              # noqa: BLE001
-                cola.put({"t": "fallo", "d": f"LIV ha fallado por dentro "
-                                             f"({type(exc).__name__}).", "codigo": "INTERNO"})
-                fin = {}
-            cola.put({"t": "_fin", "fin": fin})
-        threading.Thread(target=corre, daemon=True, name="liv-turno").start()
-        fin, como = {}, "completo"
-        # Cuánto tarda cada parte: sin esto, «va lento» no dice dónde.
-        empezo, oido_s, primera, voz, oyo, fallo = time.monotonic(), 0.0, None, None, "", ""
-        audio_s, acabo, frases = None, None, []
-        while True:
-            evento = cola.get()
-            tipo = evento["t"]
-            if tipo == "oido":
-                oido_s, oyo, audio_s = float(evento.get("s") or 0), evento["d"], evento.get("audio")
-            elif tipo == "fallo":
-                fallo, como = evento.get("codigo", ""), "fallo"
-            elif tipo == "parado":
-                como = "parado"
-            elif tipo in ("voz", "muda") and voz is None:
-                voz = time.monotonic()
-            if tipo == "_dicha":
-                frases.append({k: v for k, v in evento.items() if k != "t"})
-                continue
-            suelto = ""
-            if tipo == "texto":
-                if primera is None:
-                    primera = time.monotonic()
-                hablador.alimenta(evento["d"])
-                evento = {**evento, "d": visto.pasa(evento["d"])}
-                if not evento["d"]:
-                    continue                      # era una indicacion, o un trozo de una
-            elif tipo in ("accion", "permiso"):
-                hablador.paso()                   # lo que dijo antes de hacerlo no hace falta oirlo
-                if hablador.consulta:
-                    pass                          # la ha pedido para oirla: entera
-                elif evento.get("breve") == "dato":
-                    if hablador.queda is None:
-                        hablador.breve(DATO)
-                elif evento.get("breve"):
-                    # Al trabajar, una frase; o ninguna, si la persona la quiere callada. Un fallo y lo que
-                    # espera su clic se dicen siempre: sin oirlo, no se enteraria.
-                    hecho = tipo == "accion" and evento.get("ok")
-                    hablador.breve(0 if hecho and lugar.cuando_habla() == "callada" else CONFIRMA)
-                elif hablador.queda is not None and not evento.get("ok"):
-                    hablador.breve()
-            elif tipo == "sigue":
-                hablador.paso()
-                suelto = visto.resto()
-            elif tipo == "_fin":
-                fin, acabo = evento["fin"], time.monotonic()
-                hablador.cierra()
-                suelto = visto.resto()
-            # Un corchete que se quedo abierto no era una indicacion: sale como texto.
-            if suelto and not self._linea({"t": "texto", "d": suelto}):
-                hablador.calla()
-            if tipo == "_fin":
-                continue
-            elif tipo == "_voz_fin":
-                break
-            # Si la ventana se fue, el turno se termina: cortarlo a medias dejaria al agente a mitad de una
-            # accion. Sin nadie que lo oiga, no se gasta voz.
-            if not self._linea(evento):
-                hablador.calla()
-        tiempos = {"audio": audio_s, "oido": round(oido_s, 1),
-                   "piensa": round(max(0.0, primera - empezo - oido_s), 1) if primera else None,
-                   # de la primera palabra a la ultima: lo que tarda Claude en escribirlo todo
-                   "escribe": round(acabo - primera, 1) if acabo and primera else None,
-                   "voz": round(voz - primera, 1) if voz and primera else None,
-                   "muda": any(not f["ok"] for f in frases),
-                   "letras": sum(f["letras"] for f in frases if f["paga"]),
-                   "total": round(time.monotonic() - empezo, 1)}
-        agente = a.agente(v.chat or "")
-        if fin or fallo:
-            registro.apunta({"modelo": agente.modelo, **tiempos, "usd": fin.get("usd", 0),
-                             "oyo": oyo[:200], "dijo": str(fin.get("dijo", ""))[:200],
-                             "fallo": fallo, "frases": frases,
-                             **{k + "_estado": v for k, v in a.sentidos.estado().items()}})
-        fin = {k: v for k, v in fin.items() if k != "dijo"}
-        if fin:
-            fin["tiempos"] = tiempos
-            fin["con"] = nube.NOMBRES.get(agente.modelo, "")
-        return {"como": como, **fin}
 
 
 def _tipo(audio: bytes) -> str:

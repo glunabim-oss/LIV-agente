@@ -540,6 +540,17 @@ para verlo. «Parar» para solo el que tienes delante.
 - Con varios en marcha, los chats contestan por escrito, sin voz, salvo que
   digas «consulta».
 
+REPARTIR. No hace falta abrir los chats uno a uno: dile a LIV todo seguido,
+«limpia el plano, redacta el informe y revisa el PDF», y ella abre un chat para
+cada trabajo, le explica a su agente lo que hay que hacer y los pone en marcha.
+Mientras, sigue libre para ti.
+- Si son más de cuatro, los demás salen «en cola» y empiezan solos según acaban
+  los otros. Para quitar uno de la cola, borra su chat.
+- Cada agente pide permiso igual que siempre: el aviso te dice cuál espera.
+- Lo que va seguido (el informe con lo que salga del PDF) va en un solo chat. Lo
+  de un momento, como abrir algo o apuntar una cita, lo hace ella.
+- Si cierras LIV con trabajos en cola, no se hacen: lo verás al abrir su chat.
+
 Si le pides trabajo desde su pantalla («LIV»), se abre un chat con lo que
 llevabais hablado. Lo que pides desde otra pestaña (Correo, Agenda...) sale en
 «Desde otras pestañas» y no se guarda como chat.

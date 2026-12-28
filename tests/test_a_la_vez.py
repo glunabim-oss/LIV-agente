@@ -5,9 +5,10 @@ import time
 import unittest
 from unittest import mock
 
-from nucleo import agente, herramientas, hilo, programas, reparto, servidor, trabajos
+from nucleo import agente, herramientas, hilo, programas, proyectos, repartir, reparto, servidor, taller, trabajos
 from nucleo.errores import Fallo
-from tests.apoyo import casa_de_prueba, respuesta
+from tests.apoyo import casa_de_prueba, png, respuesta
+from tests.test_agente import usa
 from tests.test_servidor import Caso
 
 
@@ -15,9 +16,10 @@ class Pausa:
     """Turnos que no acaban hasta que se les dice, cada uno por el chat que lo lleva."""
 
     def __init__(self):
-        self.dentro, self.sigue = {}, {}
+        self.dentro, self.sigue, self.fotos = {}, {}, {}
 
-    def turno(self, este, texto, emite, **_mas):
+    def turno(self, este, texto, emite, **mas):
+        self.fotos[texto] = [f["nombre"] for f in mas.get("imagenes") or ()]
         with este.cerrojo:
             este._para.clear()
             self.sigue[este.chat] = threading.Event()
@@ -33,7 +35,7 @@ class Pausa:
         return self.dentro.setdefault(texto, threading.Event()).wait(5)
 
 
-class ALaVezTests(Caso):
+class ConPausa(Caso):
     def setUp(self):
         super().setUp()
         self.abre(respuesta([{"type": "text", "text": "x"}]))
@@ -52,6 +54,8 @@ class ALaVezTests(Caso):
         self.assertTrue(self.pausa.espera(texto))
         return t
 
+
+class ALaVezTests(ConPausa):
     def test_two_chats_and_her_work_at_the_same_time(self):
         uno, dos = self.lanza("limpia el plano", "nuevo"), self.lanza("resume el informe", "nuevo")
         ella = self.lanza("hola", "liv")
@@ -118,6 +122,138 @@ class ALaVezTests(Caso):
         self.pausa.sigue[chat].set()
         va.join(5)
         self.assertEqual(self.liv.agente(chat).elegido, "claude-haiku-5-5")
+
+
+class RepartirTests(ConPausa):
+    """Una frase con varios trabajos: LIV abre los chats y los pone en marcha."""
+
+    def reparte(self, *trabajos_, desde=""):
+        with hilo.dentro(desde):
+            return repartir.reparte([t if isinstance(t, dict) else {"que": t, "titulo": t.capitalize()} for t in trabajos_])
+
+    def espera(self, dice):
+        for _ in range(200):
+            if dice():
+                return
+            time.sleep(0.02)
+        self.fail("no ha llegado a pasar")
+
+    def ids(self):
+        return {c["titulo"]: c["id"] for c in trabajos.panel()["chats"]}
+
+    def acaba_ya(self, *cuales):
+        for c in cuales:
+            self.espera(lambda: c in self.pausa.sigue)
+            self.pausa.sigue[c].set()
+
+    def test_one_sentence_opens_and_starts_every_chat(self):
+        proyectos.pon("Hospital de Talca")
+        dice = self.reparte({"que": "limpia el plano", "titulo": "Limpiar el plano", "programa": "autocad", "proyecto": "Hospital de Talca"},
+                            {"que": "redacta el informe", "titulo": "Redactar el informe"})
+        self.assertIn("En marcha, cada uno en su chat de «Trabajar»: «Limpiar el plano», «Redactar el informe».", dice)
+        self.assertTrue(self.pausa.espera("limpia el plano") and self.pausa.espera("redacta el informe"))
+        ids, d = self.ids(), self.dice("trabajos")[1]
+        self.assertEqual({c["id"]: (c["como"], c["programa"]) for c in d["chats"]},
+                         {ids["Limpiar el plano"]: ("marcha", "AutoCAD"), ids["Redactar el informe"]: ("marcha", "")})
+        self.assertEqual([(c["nombre"], c["proyecto"]) for c in d["carpetas"]], [("Hospital de Talca", True)])
+        solas = self.dice("pulso")[1]["solas"]
+        self.assertEqual({(s["hilo"], s["dicho"]) for s in solas}, {(ids["Limpiar el plano"], "limpia el plano"), (ids["Redactar el informe"], "redacta el informe")})
+        self.acaba_ya(*ids.values())
+        self.espera(lambda: not self.liv._vueltas)
+        self.assertEqual(self.dice("pulso")[1]["solas"], [])
+        # La ventana lo sigue por su sesion, y al abrir el chat esta entero.
+        uno = next(s for s in solas if s["dicho"] == "limpia el plano")
+        t = self.dice("sesion", {"turno": uno["turno"], "sec": 0, "hilo": uno["hilo"]})[1]["turno"]
+        self.assertEqual([(e["t"], e.get("d") or e.get("como")) for e in t["eventos"]], [("texto", "Hecho: limpia el plano"), ("fin", "completo")])
+        self.assertEqual([(x["dicho"], x["eventos"][0]["d"]) for x in self.dice("trabajo_abre", {"id": uno["hilo"]})[1]["turnos"]],
+                         [("limpia el plano", "Hecho: limpia el plano")])
+        self.assertEqual(self.sentidos.dichas, [], "nada de esto se dice en voz alta")
+
+    def test_what_does_not_fit_waits_and_starts_by_itself(self):
+        dice = self.reparte(*[f"trabajo {n}" for n in range(6)])
+        self.assertIn("En cola, empiezan solos según acaben otros: «Trabajo 4», «Trabajo 5».", dice)
+        ids = self.ids()
+        como = {c["titulo"]: c["como"] for c in self.dice("trabajos")[1]["chats"]}
+        self.assertEqual([como[f"Trabajo {n}"] for n in range(6)], ["marcha"] * 4 + ["cola"] * 2)
+        visto = self.dice("trabajo_abre", {"id": ids["Trabajo 5"]})[1]["turnos"]
+        self.assertEqual((visto[0]["dicho"], visto[0]["eventos"][0]["d"]), ("trabajo 5", trabajos.ESPERA_SITIO))
+        self.assertIn("en cola: «Trabajo 4», «Trabajo 5»", self.liv.como_van())
+        self.dice("trabajo", {"hace": "borra", "id": ids["Trabajo 4"]})        # borrar el chat lo saca de la cola
+        self.acaba_ya(ids["Trabajo 1"])
+        self.assertTrue(self.pausa.espera("trabajo 5"))
+        self.assertEqual(self.liv.en_cola(), [])
+        self.acaba_ya(*(ids[f"Trabajo {n}"] for n in (0, 2, 3, 5)))
+        self.espera(lambda: not self.liv._vueltas)
+        self.assertNotIn("trabajo 4", self.pausa.dentro)
+        visto = self.dice("trabajo_abre", {"id": ids["Trabajo 5"]})[1]["turnos"]
+        self.assertEqual([(v["dicho"], v["eventos"][0]["d"]) for v in visto], [("trabajo 5", "Hecho: trabajo 5")], "ya no dice que esta en la cola")
+
+    def test_a_job_does_not_split_itself_again(self):
+        self.reparte("limpia el plano")
+        self.assertTrue(self.pausa.espera("limpia el plano"))
+        chat = self.ids()["Limpia el plano"]
+        with self.assertRaises(Fallo) as mal:
+            self.reparte("la mitad", "la otra mitad", desde=chat)
+        self.assertEqual((mal.exception.code, list(self.ids())), ("REPARTIR_OTRA_VEZ", ["Limpia el plano"]))
+        self.acaba_ya(chat)
+
+    def test_one_wrong_job_starts_none(self):
+        for codigo, mandado in (("REPARTIR_NADA", []), ("REPARTIR_NADA", [{"que": "limpia"}, {"titulo": "Sin nada"}]), ("REPARTIR_NADA", "limpia"),
+                                ("REPARTIR_MUCHOS", [{"que": "x"}] * 9), ("REPARTIR_LARGO", [{"que": "x" * 6000}] * 2)):
+            with self.assertRaises(Fallo) as mal:
+                repartir.reparte(mandado)
+            self.assertEqual((mal.exception.code, self.ids()), (codigo, {}))
+
+    def test_the_pictures_go_only_to_who_needs_them(self):
+        taller.pon(png(), "captura.png")
+        taller.toma()                                       # han ido con lo que ha dicho
+        self.reparte({"que": "mira esto", "titulo": "Mirar", "fotos": True}, {"que": "redacta", "titulo": "Redactar"})
+        self.assertTrue(self.pausa.espera("mira esto") and self.pausa.espera("redacta"))
+        self.assertEqual(self.pausa.fotos, {"mira esto": ["captura.png"], "redacta": []})
+        self.acaba_ya(*self.ids().values())
+
+    def test_stopping_one_of_them(self):
+        self.reparte("limpia el plano", "redacta el informe")
+        self.assertTrue(self.pausa.espera("limpia el plano") and self.pausa.espera("redacta el informe"))
+        ids = self.ids()
+        self.assertEqual(self.dice("para", {"chat": ids["Limpia el plano"]})[1], {"parada": True})
+        self.espera(lambda: self.liv.vuelta(ids["Limpia el plano"]) is None)
+        self.assertIsNotNone(self.liv.vuelta(ids["Redacta el informe"]))
+        self.acaba_ya(ids["Redacta el informe"])
+
+
+class PedidoDeVerasTests(Caso):
+    """La frase entera, con Claude de mentira: ella reparte y los demas trabajan."""
+
+    PIDE = {"trabajos": [{"que": "Limpia el plano ALFA", "titulo": "Limpiar el plano"}, {"que": "Redacta el informe BETA", "titulo": "Redactar el informe"}]}
+
+    def test_she_splits_it_without_asking_and_each_one_only_knows_its_part(self):
+        texto = lambda d: respuesta([{"type": "text", "text": d}])                       # noqa: E731
+        self.abre(respuesta([usa("repartir", self.PIDE)], "tool_use"), texto("Listo."), texto("Listo."), texto("Listo."))
+        eventos = self.turno(dato={"texto": "limpia el plano ALFA y redacta el informe BETA"}, mas={"X-Hilo": "liv"})
+        paso = next(e for e in eventos if e["t"] == "accion")
+        self.assertEqual((paso["ve"], paso["ok"], paso["reparte"]), ("repartir · 2 trabajos", True, True))
+        self.assertFalse([e for e in eventos if e["t"] in ("permiso", "trabajo")], "ni pide permiso ni se la lleva a un chat")
+        for _ in range(250):
+            if not self.liv._vueltas:
+                break
+            time.sleep(0.02)
+        chats = {c["titulo"]: c["id"] for c in trabajos.panel()["chats"]}
+        for titulo, suyo, ajeno in (("Limpiar el plano", "ALFA", "BETA"), ("Redactar el informe", "BETA", "ALFA")):
+            dicho = trabajos.turnos(chats[titulo])
+            self.assertEqual([t["eventos"][0]["d"] for t in dicho], ["Listo."])
+            self.assertIn(suyo, dicho[0]["dicho"])
+            suyos = [p for p in self.red.pedidos if suyo in json.dumps(p["messages"]) and ajeno not in json.dumps(p["messages"])]
+            self.assertEqual(len(suyos), 1)
+
+    def test_after_reading_something_foreign_it_waits_for_the_click_and_shows_it_all(self):
+        self.abre(respuesta([{"type": "text", "text": "x"}]))
+        a, eventos = agente.Agente(cliente=object(), catalogo=herramientas.CATALOGO), []
+        a.ajeno = True
+        a._una(herramientas.por_nombre()["repartir"], self.PIDE, eventos.append, [], "repartir")
+        (tarjeta,) = eventos
+        self.assertEqual((tarjeta["t"], trabajos.panel()["chats"]), ("permiso", []), "sin su clic no empieza ninguno")
+        self.assertEqual(tarjeta["detalle"].split("repartir · 2 trabajos\n\n")[1], "1. Limpiar el plano\nLimpia el plano ALFA\n\n2. Redactar el informe\nRedacta el informe BETA")
 
 
 class RepartoTests(unittest.TestCase):
