@@ -151,7 +151,8 @@ test('Al abrir enseña el modelo, el gasto y la tecla, y no pide la clave si ya 
   assert.equal(v.ids.modelo.value,'claude-opus-5-6');
   assert.equal(v.ids.modelo.children.length,2);
   assert.equal(v.ids.gasto.textContent,'1,50');
-  assert.equal(v.ids.estado.textContent,'en espera · Ctrl + Alt + Espacio');
+  assert.equal(v.ids.estado.textContent,'LIV · Disponible');
+  assert.equal(v.ids.atajoVoz.textContent,'Ctrl + Alt + Espacio');
   assert.equal(v.ids.aviso.hidden,true);
   assert.equal(v.ids.hablado.children.length,0);
 });
@@ -2949,7 +2950,7 @@ test('«Terminar» desde cualquier panel cierra la grabación, y vuelve a estar 
   assert.deepEqual(v.escena('pon').at(-1),'reuniones');
   await v.ids.grabandoFin.onclick();
   assert.equal(v.ids.grabando.hidden,true);
-  assert.match(v.ids.estado.textContent,/en espera/);
+  assert.match(v.ids.estado.textContent,/Disponible/);
 });
 
 test('Lo que se corta al grabar se avisa, sin códigos',async()=>{

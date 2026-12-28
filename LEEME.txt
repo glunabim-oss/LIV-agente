@@ -197,18 +197,25 @@ una línea, encima de las pestañas.
 Con la ventana ancha (1280 puntos o más), mientras hace algo sale a su
 derecha «Ahora»: la orden, paso a paso.
 
+EL BUSCADOR, arriba en el centro (o Ctrl + K). Escribe unas letras y salen
+tus proyectos, contactos, tareas, citas, reuniones, tableros y tareas de
+Monday y archivos recientes que se llamen así: un clic los abre. Busca en
+este PC, sin gastar. Con Intro se lo preguntas a LIV.
+
 SEGÚN LO QUE LE PIDAS, LA VENTANA CAMBIA. Si le preguntas por tu agenda se
 abre el panel de la agenda; si por el correo, el del correo; y así. Ella se
-queda a un lado, en una columna: se acerca, se aparta y hace gestos según lo
-que esté haciendo. Lo hablado no se ve ahí: «Leer lo que te he contestado» lo
-abre en «Trabajar». La columna se ensancha cuando hay algo que aprobar, para
-que lo leas bien. Abajo hay una pestaña para cada
-panel (su nombre, con una raya encima de la que está abierta), por si
-quieres abrirlo tú, y «LIV» (o Esc) vuelve con ella sola:
-- Agenda: el mes entero, con las citas en su día y las tareas que vencen.
-  Un clic en un día enseña lo que tiene; un clic en una cita la abre en tu
-  programa de calendario. Al lado, tus tareas: cada una se marca hecha con
-  su casilla, se borra con su × y se añade escribiéndola arriba.
+queda a un lado, en una columna, con lo que conviene saber de ese panel, un
+clic para hacerlo y dónde escribirle. Lo hablado no se ve ahí: «Leer lo que
+te he contestado» lo abre en «Trabajar». La columna se ensancha cuando hay
+algo que aprobar, para que lo leas bien. Abajo hay una pestaña para cada
+panel, por si quieres abrirlo tú. El logo de arriba (o Esc) vuelve con ella
+sola:
+- Agenda: la semana por horas, con las citas en azul, las tareas en morado y
+  las entregas de tus proyectos en ámbar; o el mes entero (se elige arriba y
+  se queda como lo dejes). Un clic en un día enseña lo que tiene; un clic en
+  una cita la abre en tu programa de calendario. Al lado, tus tareas: cada
+  una se marca hecha con su casilla, se borra con su × y se añade con
+  «+ Nueva tarea». Y lo que llevas tú en Monday: un clic abre la tarea allí.
   Y lo próximo, los avisos pendientes, las rutinas y las carpetas
   vigiladas (cada una se quita con su ×) y el tiempo de la ciudad que tú
   escribas (sin ciudad no pide nada; con «quitar» la olvida; datos de
@@ -644,7 +651,7 @@ lo que querías, y te avisa si coincide con otra cita.
 Al apuntar, cambiar o buscar algo, el calendario se pone solo en ese día.
 Si no lo ves, dile «muéstramelo».
 
-El mes entero se ve en la pestaña «Agenda», que lleva al lado cuántas
+La semana y el mes se ven en la pestaña «Agenda», que lleva al lado cuántas
 cosas tienes hoy. Diez minutos antes de cada cita con hora, LIV te
 lo dice en voz alta («avísame media hora antes» lo cambia). Para eso
 tiene que estar abierta.
@@ -738,10 +745,19 @@ columnas, estados, personas, agentes y automatizaciones. Solo mira, tarda unos
 minutos, no usa Claude y lo guarda en este PC. Lee a fondo hasta 80 tableros
 (25 en un plan gratis), empezando por los que más usas.
 
-Aquí LIV va pequeña, arriba a la derecha, para dejarle el sitio a los datos.
+Arriba eliges qué ver: «Áreas», tus tableros repartidos; «Resumen», cómo va
+todo; «Tableros», un tablero entero como en Monday; o «Diagnóstico», cómo
+está montado. Menos en «Áreas», LIV va pequeña, arriba a la derecha, para
+dejarle el sitio a los datos.
 
-Arriba eliges qué ver: «Resumen», cómo va todo; «Tableros», un tablero entero
-como en Monday; o «Diagnóstico», cómo está montado.
+En «Áreas»:
+- Comercial, Finanzas, Operaciones y Dirección, con sus tableros y cuántas
+  tareas atrasadas lleva cada uno. Un clic abre el tablero. El área la dice
+  tu guía («Área: Finanzas»); sin guía, su carpeta o su espacio si se llaman
+  así. Lo que no se sabe va en «Otros tableros».
+- Los paneles (dashboards) se abren en su web: Monday no deja leerlos.
+- «Mi trabajo»: lo que llevas tú en los tableros que LIV sigue, lo más
+  urgente primero.
 
 En «Tableros»:
 - Están sus grupos, columnas y colores. Elige el tablero arriba y busca una
@@ -1002,7 +1018,7 @@ pasa por Claude ni cambia nada en Monday.
 - Si sale de ese tablero o desconectas Monday, su nota se va a .trash; si
   habías escrito en ella, se queda.
 
-Se ve en la pestaña «Cuaderno» y se lee de izquierda a derecha: el cliente,
+Se ve en «Proyectos», pulsando «Cuaderno», y se lee de izquierda a derecha: el cliente,
 sus proyectos y los equipos o criterios que lleva cada uno, unidos con un
 hilo. La tarjeta de un proyecto dice cómo va, para cuándo es, qué parte de
 sus tareas está hecha y si tiene alguna atrasada. Al pasar por encima de una
@@ -1094,8 +1110,9 @@ Lo que conviene saber:
 
 TUS PROGRAMAS (CONEXIONES)
 --------------------------
-LIV puede trabajar en los programas que usas. Nada viene conectado: abre la
-pestaña «Conexiones», elige uno y sigue sus pasos. Se conecta el que quieras,
+LIV puede trabajar en los programas que usas. Nada viene conectado: abre
+«Conexiones» (en los ajustes, «Programas conectados», o desde «Tu PC»), elige
+uno y sigue sus pasos. Se conecta el que quieras,
 cuando quieras, y «Desconectar» borra su llave de este PC.
 
 Los que ya se pueden conectar:

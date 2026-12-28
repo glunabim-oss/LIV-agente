@@ -515,6 +515,15 @@ def del_mes(anio=None, mes=None, ahora: dt.datetime | None = None) -> dict:
     return dias
 
 
+def entre(desde: str, hasta: str, ahora: dt.datetime | None = None) -> dict:
+    """Las pendientes que vencen de un dia a otro, los dos incluidos: dia -> tareas. Es la semana de la ventana."""
+    hoy = (ahora or dt.datetime.now()).date()
+    dias: dict[str, list] = {}
+    for t in sorted((t for t in _todo()["tareas"] if not t["hecha"] and desde <= t["para"] <= hasta), key=lambda t: (t["para"], t["hora"] or "99", PESO[t["prioridad"]], t["id"])):
+        dias.setdefault(t["para"], []).append(_vista(t, hoy))
+    return dias
+
+
 def recuerda(ahora: dt.datetime | None = None) -> list[dict]:
     """Los recordatorios que ya tocan, dichos para la voz. Cada uno se da UNA vez; la tarea sigue pendiente."""
     ahora = ahora or dt.datetime.now()

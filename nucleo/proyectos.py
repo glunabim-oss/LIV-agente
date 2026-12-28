@@ -938,6 +938,20 @@ def nombres() -> list[str]:
     return sorted((p["nombre"] for p in _todo()["proyectos"] if p["estado"] != "cerrado"), key=agenda._plano)
 
 
+def entregas(desde: str, hasta: str = "9999") -> list[dict]:
+    """Las entregas de los proyectos en marcha entre dos dias: los de LIV y los de Monday, cada proyecto una vez."""
+    from . import cuaderno, monday_proyectos
+    salen, alli = [], (monday_proyectos._todo().get("de") or {}).get("id") or ""
+    for o in cuaderno._obras():
+        p, m = o["p"], o["m"]
+        if p and p["estado"] != "activo" or not p and m["hecho"]:
+            continue
+        dia = (p["entrega"] if p else "") or (m or {}).get("dia") or ""
+        if len(dia) == 10 and desde <= dia <= hasta:
+            salen.append({"dia": dia, "nombre": o["nombre"], "n": p["id"] if p else 0, "monday": m["id"] if m else "", "tablero": alli if m else ""})
+    return sorted(salen, key=lambda e: (e["dia"], e["nombre"]))
+
+
 def resumen(ahora: dt.datetime | None = None) -> dict:
     """Para la pestana de la ventana: cuantos hay en marcha y cuantos piden atencion."""
     hoy = (ahora or dt.datetime.now()).date()
@@ -945,7 +959,8 @@ def resumen(ahora: dt.datetime | None = None) -> dict:
     reparto = _reparto(lista) if lista else {}
     filas = [_fila(p, reparto[p["id"]], hoy) for p in lista]
     return {"activos": sum(1 for f in filas if f["estado"] == "activo"),
-            "atencion": sum(1 for f in filas if f["atencion"])}
+            "atencion": sum(1 for f in filas if f["atencion"]),
+            "proxima": next(iter(entregas(hoy.isoformat())), None)}
 
 
 _CAMPOS = ("nombre", "cliente", "codigo", "entrega", "nota")

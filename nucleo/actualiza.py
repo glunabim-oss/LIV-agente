@@ -18,6 +18,7 @@ import re
 import shutil
 import threading
 import time
+import urllib.error
 import zipfile
 from pathlib import Path, PurePosixPath
 
@@ -37,6 +38,7 @@ PROGRAMA = Path(__file__).resolve().parent.parent
 _VERSION = re.compile(r'^VERSION = "(\d+\.\d+\.\d+)"', re.M)
 
 CERROJO = threading.RLock()
+PAUSAS = (2, 6)                 # segundos, cuando GitHub esta saturado
 _VA = {"que": "", "mal": ""}    # lo que se esta haciendo ahora, y por que fallo lo ultimo
 _VISTO = [0.0]                  # la ultima vez que el pulso miro si tocaba
 
@@ -56,8 +58,20 @@ def _numero(version) -> tuple[int, ...]:
 
 # ───── Mirar si hay algo nuevo ───────────────────────────────────────────
 
+def _baja(*que, **como):
+    """Bajar de GitHub. Si es el quien esta saturado (un 5xx), se le vuelve a pedir dos veces mas; lo demas falla ya."""
+    for pausa in (*PAUSAS, None):
+        try:
+            return red.baja(*que, **como)
+        except urllib.error.HTTPError as exc:
+            if exc.code < 500 or pausa is None:
+                raise
+            exc.close()
+            time.sleep(pausa)
+
+
 def _json(ruta: str):
-    crudo, _, _ = red.baja(API + ruta, 3_000_000, "application/vnd.github+json", plazo=30)
+    crudo, _, _ = _baja(API + ruta, 3_000_000, "application/vnd.github+json", plazo=30)
     return json.loads(crudo)
 
 
@@ -68,7 +82,7 @@ def _comprobada(sha: str) -> bool:
 
 
 def _version_de(sha: str) -> str:
-    crudo, _, _ = red.baja(f"https://raw.githubusercontent.com/{REPO}/{sha}/nucleo/__init__.py", 20_000, plazo=20)
+    crudo, _, _ = _baja(f"https://raw.githubusercontent.com/{REPO}/{sha}/nucleo/__init__.py", 20_000, plazo=20)
     hay = _VERSION.search(crudo.decode("utf-8", "replace"))
     return hay[1] if hay else ""
 
@@ -185,7 +199,7 @@ def prepara() -> dict:
             raise Fallo("Ya estoy en ello.", "ACTUALIZA_YA", 409)
         _VA.update(que="baja", mal="")
     try:
-        crudo, _, _ = red.baja(CODIGO + nueva["sha"], PESA, "application/zip", espera=30, plazo=600)
+        crudo, _, _ = _baja(CODIGO + nueva["sha"], PESA, "application/zip", espera=30, plazo=600)
         if len(crudo) > PESA:
             raise ValueError("pesa demasiado")
         archivos = _revisa(crudo, nueva)

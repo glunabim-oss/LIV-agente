@@ -568,6 +568,27 @@ def del_mes(anio=None, mes=None, ahora: dt.datetime | None = None) -> dict:
     return {"mes": f"{primero:%Y-%m}", "hoy": ahora.date().isoformat(), "dias": dias}
 
 
+def de_la_semana(dia=None, ahora: dt.datetime | None = None) -> dict:
+    """De lunes a domingo, la semana de ese dia (o la de hoy): cada dia con sus citas, para la vista por horas.
+    Una cita de varios dias sale en cada uno; con la hora de empezar solo en el primero."""
+    ahora = ahora or dt.datetime.now()
+    try:
+        cual = dt.date.fromisoformat(str(dia))
+    except ValueError:
+        cual = ahora.date()
+    lunes = cual - dt.timedelta(days=cual.weekday())
+    dias = {(lunes + dt.timedelta(days=i)).isoformat(): [] for i in range(7)}
+    for inicio, fin, c in _entre(_todo()["citas"], dt.datetime.combine(lunes, dt.time()), dt.datetime.combine(lunes + dt.timedelta(days=7), dt.time())):
+        d, ultimo = max(inicio.date(), lunes), (fin - dt.timedelta(seconds=1)).date()
+        while d <= ultimo and d.isoformat() in dias:
+            empieza = bool(c["hora"]) and d == inicio.date()
+            if len(dias[d.isoformat()]) < POR_DIA:
+                dias[d.isoformat()].append({"n": c["id"], "titulo": c["titulo"], "hora": f"{inicio:%H:%M}" if empieza else "", "fin": f"{fin:%H:%M}" if empieza and fin.date() == d else "",
+                                            "lugar": c["lugar"], "repite": bool(c["repite"]), "dicho": describe(c, inicio.date())})
+            d += dt.timedelta(days=1)
+    return {"lunes": lunes.isoformat(), "hoy": ahora.date().isoformat(), "dias": dias}
+
+
 def vencidas(ahora: dt.datetime | None = None) -> list[dict]:
     """Los avisos de las citas que estan al caer. Cada vez de cada cita se avisa UNA vez."""
     ahora = ahora or dt.datetime.now()

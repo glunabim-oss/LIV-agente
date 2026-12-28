@@ -5,6 +5,7 @@
 <title>LIV</title>
 <link rel="icon" href="/icono.svg">
 <link rel="stylesheet" href="/cara.css">
+<link rel="stylesheet" href="/modulos.css">
 <script defer src="/sonido.js"></script>
 <script defer src="/oido.js"></script>
 <script defer src="/escucha.js"></script>
@@ -27,6 +28,8 @@
 <script defer src="/tablon.js"></script>
 <script defer src="/sistema.js"></script>
 <script defer src="/monday.js"></script>
+<script defer src="/semana.js"></script>
+<script defer src="/marco.js"></script>
 <script defer src="/escenas.js"></script>
 <script defer src="/puente.js"></script>
 <script defer src="/tinta.js"></script>
@@ -34,17 +37,25 @@
 </head>
 <body data-escena="ella">
   <header>
-    <div class="marca"><img src="/gela.svg" alt="GELA Engineering Lab" width="125" height="38"><b>LIV</b></div>
+    <button type="button" class="marca" data-escena="ella" title="Volver con LIV (también con Esc)"><img src="/gela.svg" alt="GELA Engineering Lab" width="125" height="38"><b>LIV</b></button>
+    <!-- Buscar en lo que hay en este PC o, con lo mismo escrito, preguntarselo a ella. -->
+    <form class="buscador" id="buscador" role="search">
+      <svg class="dib" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6"/><path d="m15 15 5.500 5.500"/></svg>
+      <input type="text" id="busca" maxlength="300" autocomplete="off" spellcheck="false" placeholder="Pregúntale a LIV o busca…" aria-label="Pregúntale a LIV o busca" role="combobox" aria-expanded="false" aria-controls="hallado">
+      <kbd>Ctrl + K</kbd>
+      <ul class="hallado" id="hallado" role="listbox" aria-label="Lo que he encontrado" hidden></ul>
+    </form>
     <div class="lado">
       <!-- Mientras se graba una reunion, se ve en cualquier panel, y se puede terminar desde aqui. -->
       <div class="grabando" id="grabando" role="status" hidden>
         <button type="button" id="grabandoVer" title="Ver la grabación">Grabando <b id="grabandoReloj"></b></button>
         <button type="button" id="grabandoFin">Terminar</button>
       </div>
-      <div class="reloj"><b id="hora" aria-hidden="true"></b><span id="fecha" aria-hidden="true"></span><span class="clima" id="clima" hidden></span></div>
+      <div class="reloj"><span class="clima" id="clima" hidden></span><b id="hora" aria-hidden="true"></b><span id="fecha" aria-hidden="true"></span></div>
       <button type="button" class="pr-hay" id="hayVersion" title="Hay una versión nueva de LIV" hidden>Actualizar</button>
+      <button type="button" class="icono" data-escena="charla" title="La conversación" aria-label="La conversación"><svg class="dib" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.500 4.500h15A1.500 1.500 0 0 1 21 6v9.500a1.500 1.500 0 0 1-1.500 1.500H12l-4.500 3.500V17h-3A1.500 1.500 0 0 1 3 15.500V6a1.500 1.500 0 0 1 1.500-1.500zM7.500 9h9M7.500 12.500h6"/></svg></button>
       <details class="ajustes" id="ajustes">
-        <summary>Ajustes</summary>
+        <summary class="icono" title="Ajustes" aria-label="Ajustes"><svg class="dib" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.400 13.500a7.700 7.700 0 0 0 0-3l2-1.500-2-3.400-2.300 1a7.700 7.700 0 0 0-2.600-1.500L14.100 2.600H9.900l-.4 2.500a7.700 7.700 0 0 0-2.600 1.500l-2.300-1-2 3.400 2 1.500a7.700 7.700 0 0 0 0 3l-2 1.500 2 3.400 2.300-1a7.700 7.700 0 0 0 2.600 1.500l.4 2.500h4.200l.4-2.500a7.700 7.700 0 0 0 2.600-1.500l2.300 1 2-3.400z"/></svg></summary>
         <div class="menu">
           <label for="modelo">Con qué modelo pienso</label>
           <select id="modelo" title="Con qué modelo piensa. Auto: uno rápido para conversar, y el más capaz solo para lo que pide pensar despacio y para los encargos." aria-label="Modelo"></select>
@@ -69,6 +80,7 @@
               <option value="natural">Con mis colores</option>
             </select>
           </div>
+          <button type="button" data-escena="conexiones" title="Monday, Revit, AutoCAD, SketchUp y lo demás">Programas conectados</button>
           <button id="nueva" type="button" title="Empezar una conversación nueva">Conversación nueva</button>
           <button id="correo" type="button" title="Tu cuenta y la imagen de tu firma">Correo y firma</button>
           <button id="voz" type="button" title="Cómo te escucho y te hablo: en línea o en este PC">Voz y oído</button>
@@ -123,6 +135,9 @@
       <p>Háblame o escríbeme. Abro lo que necesites, miro tu pantalla y llevo tu agenda y tu correo.</p>
     </div>
 
+    <!-- En su columna, junto a un panel: lo que conviene saber de el, y un clic para hacerlo. Sale de los datos: no gasta. -->
+    <div class="apunte" id="apunte" hidden><p id="apunteDice"></p><button type="button" id="apunteHaz"></button></div>
+
     <main id="hablado" aria-live="polite"></main>
 
     <footer class="mando">
@@ -130,7 +145,7 @@
       <button class="ver-dicho" id="leeDicho" type="button" hidden>Leer lo que te he contestado</button>
       <div class="botones">
         <button class="tecla" id="escribir" type="button" title="Escribirle (también vale ponerte a teclear)" aria-controls="barra" aria-expanded="false">
-          <svg class="dib" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.500 10h.01M10 10h.01M13.500 10h.01M17 10h.01M8 14h8"/></svg>Escribir</button>
+          <svg class="dib" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.500 10h.01M10 10h.01M13.500 10h.01M17 10h.01M8 14h8"/></svg><span>Escribir</span></button>
         <button class="mic" id="mic" type="button" aria-label="Hablar con LIV">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -138,7 +153,7 @@
           </svg>
         </button>
         <button class="tecla" id="callar" type="button" title="Que se calle (también vale la tecla Esc)">
-          <svg class="dib" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>Callar</button>
+          <svg class="dib" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.200a4 4 0 0 1 0 5.600M18.700 6.500a7.800 7.800 0 0 1 0 11"/></svg><span>Callar</span></button>
       </div>
       <form class="barra" id="barra">
         <!-- Las imagenes que se le mandan: van con lo siguiente que digas. -->
@@ -146,34 +161,41 @@
         <button class="imagen" id="ponImagen" type="button" title="Mandarle una imagen (también vale pegarla con Ctrl+V o arrastrarla)" aria-label="Mandarle una imagen">
           <svg class="dib" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m5 17 4.500-4 3 2.500 3.500-3.500 4 4"/></svg></button>
         <input type="file" id="eligeImagen" accept="image/*" multiple hidden aria-label="Imágenes para LIV">
-        <textarea id="dicho" rows="1" placeholder="Escribe aquí…" autocomplete="off" aria-label="Escribe a LIV"></textarea>
+        <textarea id="dicho" rows="1" placeholder="Escríbele a LIV" autocomplete="off" aria-label="Escríbele a LIV"></textarea>
         <button class="envia" type="submit" aria-label="Enviar">
           <svg class="dib" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button>
       </form>
       <p class="pie" id="pie"></p>
+      <p class="atajo-voz" id="atajoVoz" hidden></p>
     </footer>
 
     <!-- ===== Los paneles por tema. Aparece el del tema en el que LIV esta trabajando. ===== -->
     <section class="tema" id="tAgenda" aria-label="Agenda">
       <div class="cabeza">
         <h2>Agenda</h2>
+        <div class="mo-vistas" id="agendaVistas" role="group" aria-label="Cómo ver la agenda">
+          <button type="button" data-vista="semana" aria-pressed="true">Semana</button>
+          <button type="button" data-vista="mes" aria-pressed="false">Mes</button>
+        </div>
+        <button type="button" class="lleno nueva-tarea" id="tareaAbre">+ Nueva tarea</button>
         <div class="frases">
           <button type="button" data-di="¿Qué tengo mañana?">¿Qué tengo mañana?</button>
           <button type="button" data-di="¿Qué tengo esta semana?">¿Y esta semana?</button>
           <button type="button" data-di="¿Qué tareas tengo pendientes?">¿Qué tengo pendiente?</button>
         </div>
-        <button type="button" class="vuelve" data-escena="ella">Volver con LIV</button>
       </div>
       <div class="cuerpo c-agenda">
         <section class="panel mes">
           <h3><span id="mesNombre"></span>
             <span class="mueve">
-              <button type="button" id="mesAntes" aria-label="Mes anterior">‹</button>
+              <button type="button" id="mesAntes" aria-label="Anterior">‹</button>
               <button type="button" id="mesHoy">Hoy</button>
-              <button type="button" id="mesDespues" aria-label="Mes siguiente">›</button>
+              <button type="button" id="mesDespues" aria-label="Siguiente">›</button>
             </span></h3>
-          <div class="semana" aria-hidden="true"><span>lun</span><span>mar</span><span>mié</span><span>jue</span><span>vie</span><span>sáb</span><span>dom</span></div>
+          <div class="semana" id="mesSemana" aria-hidden="true"><span>lun</span><span>mar</span><span>mié</span><span>jue</span><span>vie</span><span>sáb</span><span>dom</span></div>
           <div class="cal" id="calendario"></div>
+          <div class="sem" id="semanaRejilla" hidden></div>
+          <p class="sem-clave" id="semanaClave" hidden><span class="cita">Cita</span><span class="hacer-ya">Tarea</span><span class="entrega">Entrega</span></p>
         </section>
         <section class="panel tareas" id="pTareas" aria-label="Tareas">
           <h3>Tareas <i id="nTareas"></i></h3>
@@ -227,6 +249,10 @@
             <h3>Próximas citas <i id="nAgenda"></i></h3>
             <ul id="agenda"></ul>
           </section>
+          <section class="panel citas" id="pMias" hidden>
+            <h3>Lo que llevas en Monday <i id="misCuantas"></i></h3>
+            <ul id="misTareas"></ul>
+          </section>
           <section class="panel" id="pPendientes" hidden>
             <h3>Avisos <i id="nPendientes"></i></h3>
             <ul id="pendientes"></ul>
@@ -246,8 +272,11 @@
     <section class="tema" id="tProyectos" aria-label="Proyectos">
       <div class="cabeza">
         <h2>Proyectos</h2>
+        <div class="mo-vistas" role="group" aria-label="Qué ver de los proyectos">
+          <button type="button" data-escena="proyectos" aria-pressed="true">Cartera</button>
+          <button type="button" data-escena="cuaderno" aria-pressed="false">Cuaderno</button>
+        </div>
         <span class="nota">Cada obra con lo suyo. Pregúntame «¿cómo va el hospital?» o dime «apunta en la nave que…».</span>
-        <button type="button" class="vuelve" data-escena="ella">Volver con LIV</button>
       </div>
       <div class="cuerpo c-proyectos">
         <section class="panel obras">
@@ -356,13 +385,13 @@
       <div class="cabeza">
         <h2>Monday</h2>
         <div class="mo-vistas" id="mVistas" role="group" aria-label="Qué ver" hidden>
-          <button type="button" data-vista="resumen" aria-pressed="true">Resumen</button>
+          <button type="button" data-vista="areas" aria-pressed="true">Áreas</button>
+          <button type="button" data-vista="resumen" aria-pressed="false">Resumen</button>
           <button type="button" data-vista="tablero" aria-pressed="false">Tableros</button>
           <button type="button" data-vista="sistema" aria-pressed="false">Diagnóstico</button>
         </div>
         <span class="nota" id="mNota"></span>
         <div class="frases" id="mFrases" hidden><button type="button" id="mResumen">Cómo va la empresa</button><button type="button" id="mAlDia">Volver a mirar</button></div>
-        <button type="button" class="vuelve" data-escena="ella">Volver con LIV</button>
       </div>
       <div class="mo-va" id="mVa" role="status" hidden>
         <span id="mVaDice"></span><progress id="mVaBarra" aria-label="Cuánto llevo"></progress><button type="button" id="mPara">Parar</button>
@@ -372,6 +401,28 @@
         <h3 id="mEmpiezaTitulo"></h3>
         <p id="mEmpiezaDice"></p>
         <div class="hacer"><button type="button" class="lleno" id="mEmpiezaVa"></button></div>
+      </div>
+      <!-- Lo primero: el Monday de la empresa por areas, y lo que lleva la persona. -->
+      <div class="cuerpo c-areas" id="mAreas" hidden>
+        <div class="ar-todo">
+          <input type="search" id="arBusca" maxlength="80" autocomplete="off" placeholder="Buscar tablero, proyecto o cliente" aria-label="Buscar tablero, proyecto o cliente">
+          <div class="ar-lista" id="arLista"></div>
+        </div>
+        <div class="lateral">
+          <section class="panel citas" aria-labelledby="arMioTitulo">
+            <h3><span id="arMioTitulo">Mi trabajo</span> <i id="arMioCuantas"></i></h3>
+            <ul id="arMio"></ul>
+            <button type="button" class="ver-mas" id="arAgenda">Ver en Agenda</button>
+          </section>
+          <section class="panel">
+            <h3>Acciones rápidas</h3>
+            <div class="ar-hace">
+              <button type="button" id="arPagos">Consultar pagos pendientes</button>
+              <button type="button" id="arUrge">Qué pide atención</button>
+              <button type="button" id="arMira">Volver a mirar Monday</button>
+            </div>
+          </section>
+        </div>
       </div>
       <div class="cuerpo c-monday" id="mTodo" hidden>
         <div class="mo-cifras" id="mCifras"></div>
@@ -431,7 +482,6 @@
       <div class="cabeza">
         <h2>Conexiones</h2>
         <span class="nota">Trabajo en tus programas cuando me lo pides. Lo que cambie algo espera tu clic.</span>
-        <button type="button" class="vuelve" data-escena="ella">Volver con LIV</button>
       </div>
       <div class="cuerpo c-conexiones">
         <section class="panel cx-lista" aria-label="Tus programas">
@@ -497,7 +547,6 @@
         <h2>Reuniones</h2>
         <span class="nota">Grabo el sonido de tu reunión y te escribo el acta. La pantalla no se graba nunca.</span>
         <div class="frases"><button type="button" id="jComo" hidden>Cómo funciona</button></div>
-        <button type="button" class="vuelve" data-escena="ella">Volver con LIV</button>
       </div>
       <div class="cuerpo c-reuniones">
         <section class="panel junta-nueva" aria-label="Grabar una reunión">
@@ -604,7 +653,6 @@
           <button type="button" id="correoRefresca" title="Volver a mirar esta carpeta. No marca nada como leído.">Actualizar</button>
           <button type="button" id="correoAjustes" title="Tu cuenta y la imagen de tu firma">Cuenta y firma</button>
         </div>
-        <button type="button" class="vuelve" data-escena="ella">Volver con LIV</button>
       </div>
       <div class="cuerpo c-correo">
         <section class="panel bandeja">
@@ -661,7 +709,11 @@
     <section class="tema" id="tCuaderno" aria-label="Cuaderno">
       <div class="cabeza">
         <button type="button" class="cu-atras" id="cuAtras" hidden>Ver todo</button>
-        <h2>Cuaderno</h2>
+        <h2>Proyectos</h2>
+        <div class="mo-vistas" role="group" aria-label="Qué ver de los proyectos">
+          <button type="button" data-escena="proyectos" aria-pressed="false">Cartera</button>
+          <button type="button" data-escena="cuaderno" aria-pressed="true">Cuaderno</button>
+        </div>
         <div class="cu-mandos" id="cuMandos">
           <input type="search" id="cuBusca" maxlength="80" autocomplete="off" placeholder="Buscar un proyecto, un cliente o un equipo…" aria-label="Buscar en el cuaderno">
           <div class="mo-vistas" id="cuFiltro" role="group" aria-label="Qué proyectos" hidden>
@@ -670,7 +722,6 @@
           </div>
           <button type="button" class="cu-otra" id="cuOtra">Nota nueva</button>
         </div>
-        <button type="button" class="vuelve" data-escena="ella">Volver con LIV</button>
       </div>
       <p class="callado cae" id="cuDice" role="alert" hidden></p>
       <div class="cuerpo c-cuaderno">
@@ -727,7 +778,6 @@
       <div class="cabeza">
         <h2>Contactos</h2>
         <span class="nota">A quien esté aquí le escribo por su nombre: «mándale esto a Luis».</span>
-        <button type="button" class="vuelve" data-escena="ella">Volver con LIV</button>
       </div>
       <div class="cuerpo c-contactos">
         <section class="panel gente">
@@ -779,7 +829,6 @@
           <button type="button" data-di="Abre mis descargas">Abre mis descargas</button>
           <button type="button" data-di="Abre mis documentos">Abre mis documentos</button>
         </div>
-        <button type="button" class="vuelve" data-escena="ella">Volver con LIV</button>
       </div>
       <div class="cuerpo c-archivos">
         <section class="panel arch">
@@ -806,7 +855,6 @@
           <button type="button" data-di="Mira mi pantalla">Mira mi pantalla</button>
           <button type="button" data-di="¿Cómo va mi PC?">¿Cómo va mi PC?</button>
         </div>
-        <button type="button" class="vuelve" data-escena="ella">Volver con LIV</button>
       </div>
       <div class="cuerpo c-pc">
         <section class="panel vivo">
@@ -888,7 +936,6 @@
     </ol>
     <div class="cabeza c-charla" id="cabezaCharla">
       <h2>Trabajar</h2>
-      <button type="button" class="vuelve" data-escena="ella">Volver con LIV</button>
     </div>
   </div>
 
@@ -908,19 +955,16 @@
     </div>
   </aside>
 
-  <nav class="temas" id="temas" aria-label="Paneles">
-    <button type="button" data-escena="ella" aria-pressed="true">LIV</button>
-    <button type="button" data-escena="monday" aria-pressed="false">Monday</button>
-    <button type="button" data-escena="agenda" aria-pressed="false">Agenda <b id="cAgenda" hidden></b></button>
-    <button type="button" data-escena="proyectos" aria-pressed="false">Proyectos <b id="cProyectos" hidden></b></button>
-    <button type="button" data-escena="cuaderno" aria-pressed="false">Cuaderno</button>
-    <button type="button" data-escena="reuniones" aria-pressed="false">Reuniones <b id="cReuniones" hidden></b></button>
-    <button type="button" data-escena="correo" aria-pressed="false">Correo <b id="cCorreo" hidden></b></button>
-    <button type="button" data-escena="contactos" aria-pressed="false">Contactos</button>
-    <button type="button" data-escena="conexiones" aria-pressed="false">Conexiones</button>
-    <button type="button" data-escena="archivos" aria-pressed="false">Archivos <b id="cArchivos" hidden></b></button>
-    <button type="button" data-escena="pc" aria-pressed="false">Tu PC</button>
-    <button type="button" data-escena="charla" aria-pressed="false">Trabajar</button>
+  <nav class="temas" id="temas" aria-label="Módulos">
+    <button type="button" data-escena="charla" aria-pressed="false"><svg class="dib" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7.500" width="18" height="12" rx="2"/><path d="M9 7.500V5.500a1.500 1.500 0 0 1 1.500-1.500h3A1.500 1.500 0 0 1 15 5.500v2M3 12.500c5.500 2.600 12.500 2.600 18 0"/></svg><span>Trabajar</span></button>
+    <button type="button" data-escena="monday" aria-pressed="false"><svg class="dib" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.500" y="4" width="17" height="16" rx="2"/><path d="M3.500 9.300h17M3.500 14.700h17M9.200 4v16M14.800 4v16"/></svg><span>Monday</span></button>
+    <button type="button" data-escena="agenda" aria-pressed="false"><svg class="dib" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.500" y="5" width="17" height="15.500" rx="2"/><path d="M3.500 9.500h17M8 3v4M16 3v4"/></svg><span>Agenda</span><b id="cAgenda" hidden></b></button>
+    <button type="button" data-escena="proyectos" aria-pressed="false"><svg class="dib" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18.500V6.500a1.500 1.500 0 0 1 1.500-1.500h4.700l2 2.500h8.300A1.500 1.500 0 0 1 21 9v9.500a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 18.500z"/></svg><span>Proyectos</span><b id="cProyectos" hidden></b></button>
+    <button type="button" data-escena="reuniones" aria-pressed="false"><svg class="dib" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.500" r="3.200"/><path d="M2.800 19.500a6.200 6.200 0 0 1 12.400 0M16 5.700a3.200 3.200 0 0 1 0 5.900M17.500 14a6.200 6.200 0 0 1 3.700 5.500"/></svg><span>Reuniones</span><b id="cReuniones" hidden></b></button>
+    <button type="button" data-escena="correo" aria-pressed="false"><svg class="dib" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.500" width="18" height="13.500" rx="2"/><path d="m3.500 7 8.500 6.500L20.500 7"/></svg><span>Correo</span><b id="cCorreo" hidden></b></button>
+    <button type="button" data-escena="contactos" aria-pressed="false"><svg class="dib" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.800"/><path d="M4.500 20a7.500 7.500 0 0 1 15 0"/></svg><span>Contactos</span></button>
+    <button type="button" data-escena="archivos" aria-pressed="false"><svg class="dib" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.500 3.500H7A1.500 1.500 0 0 0 5.500 5v14A1.500 1.500 0 0 0 7 20.500h10a1.500 1.500 0 0 0 1.500-1.500V8.500zM13.500 3.500v5h5"/></svg><span>Archivos</span><b id="cArchivos" hidden></b></button>
+    <button type="button" data-escena="pc" aria-pressed="false"><svg class="dib" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.500" width="18" height="12" rx="2"/><path d="M12 16.500v4M8 20.500h8"/></svg><span>Tu PC</span></button>
   </nav>
 
   <!-- Una imagen del correo, grande. Se cierra con Esc, con su boton o tocando fuera. -->

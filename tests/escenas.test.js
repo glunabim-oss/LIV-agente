@@ -22,11 +22,15 @@ class El{
     this.oye={};
     const clases=new Set();
     this.classList={toggle:(c,si)=>{si?clases.add(c):clases.delete(c)},add:c=>clases.add(c),contains:c=>clases.has(c)};
-    this.style={};this.parentNode={hidden:false};
+    this.style={setProperty(){}};this.parentNode={hidden:false};
   }
   append(...k){this.children.push(...k.map(x=>typeof x==='string'?Object.assign(new El('#text'),{_texto:x}):x))}
   replaceChildren(...k){this.children=[...k]}
   setAttribute(k,v){this.attrs[k]=String(v)}
+  removeAttribute(k){delete this.attrs[k]}
+  blur(){this.fuera=true}
+  select(){}
+  scrollIntoView(){this.visto=true}
   addEventListener(que,fn){(this.oye[que]=this.oye[que]||[]).push(fn)}
   querySelectorAll(){return this.botones||[]}
   contains(otro){return otro===this||(this.botones||[]).includes(otro)}
@@ -47,6 +51,7 @@ function abre(contesta=()=>null,guarda=()=>null,piezas={}){
   const ids=Object.fromEntries([...html.matchAll(/\bid="([^"]+)"/g)].map(([,id])=>[id,new El()]));
   for(const [,id] of html.matchAll(/<[^>]*\bid="([^"]+)"[^>]*\bhidden\b[^>]*>/g))ids[id].hidden=true;
   for(const [,sitio] of html.matchAll(/data-sitio="([^"]+)"/g)){const b=new El('button');b.dataset.sitio=sitio;ids.correoSitios.append(b)}
+  for(const x of ['semana','mes']){const b=new El('button');b.dataset.vista=x;ids.agendaVistas.append(b)}
   // Los botones que la página trae escritos: los que cambian de escena y las frases a un clic.
   const temas=html.slice(html.indexOf('id="temas"')), enTemas=[], deEscena=[], deFrase=[];
   for(const [etiqueta,nombre] of html.matchAll(/<button[^>]*\bdata-escena="([^"]+)"[^>]*>/g)){
@@ -68,7 +73,7 @@ function abre(contesta=()=>null,guarda=()=>null,piezas={}){
     remota:async dato=>{hecho.push(['remota',plano(dato)]);const r=piezas.remota?await piezas.remota(plano(dato)):'blob:web-'+dato.k;if(r instanceof Error)throw r;return r},
     enlace:async dato=>{hecho.push(['enlace',plano(dato)]);const r=piezas.enlace?await piezas.enlace(plano(dato)):{abierto:'x'};if(r instanceof Error)throw r;return r},
     envia:async dato=>{hecho.push(['envia',plano(dato)]);const r=piezas.envia?await piezas.envia(plano(dato)):{dice:'Enviado a luis@acme.test.'};if(r instanceof Error)throw r;return r},
-    editaTarea:t=>hecho.push(['edita',t.n]),
+    editaTarea:t=>hecho.push(['edita',t.n]),nuevaTarea:()=>hecho.push(['nueva']),abre:(...x)=>hecho.push(['abre',...x]),
     adjunto:async dato=>{
       hecho.push(['adjunto',plano(dato)]);
       const r=piezas.adjunto?await piezas.adjunto(plano(dato)):{nombre:'planos.pdf',ruta:DONDE+'\\planos.pdf',carpeta:DONDE,peso:'1,2 MB',estaba:false,abierto:!!dato.abre};
@@ -84,11 +89,11 @@ function abre(contesta=()=>null,guarda=()=>null,piezas={}){
       querySelectorAll:que=>que==='#temas [data-escena]'?enTemas:que==='button[data-escena]'?deEscena:que==='[data-escena]'?[body,...deEscena]
                             :que==='[data-di]'?deFrase:[],
       addEventListener:(que,fn)=>{(oye[que]=oye[que]||[]).push(fn)}},
-    Date,Math,JSON,Object,String,Number,Array,Promise,
+    localStorage:{getItem:()=>piezas.agenda||'mes',setItem:(k,x)=>hecho.push(['recuerda',x])},Date,Math,JSON,Object,String,Number,Array,Promise,
     setTimeout:(fn,ms)=>relojes.push({fn,ms}),clearTimeout:n=>{if(relojes[n-1])relojes[n-1].fn=null},
   };
   vm.createContext(caja);
-  vm.runInContext(ui('reuniones.js')+'\n'+ui('cuaderno.js')+'\n'+ui('conexiones.js')+'\n'+ui('tablon.js')+'\n'+ui('sistema.js')+'\n'+ui('monday.js')+'\n'+ui('carta.js')+'\n'+ui('escenas.js')+'\nthis.E=LivEscenas;this.R=LivReuniones;',caja);
+  vm.runInContext(ui('reuniones.js')+'\n'+ui('cuaderno.js')+'\n'+ui('conexiones.js')+'\n'+ui('tablon.js')+'\n'+ui('sistema.js')+'\n'+ui('monday.js')+'\n'+ui('carta.js')+'\n'+ui('semana.js')+'\n'+ui('marco.js')+'\n'+ui('escenas.js')+'\nthis.E=LivEscenas;this.R=LivReuniones;',caja);
   const E=caja.E;
   E.arranca(manos);
   const espera=()=>new Promise(r=>setImmediate(r));
@@ -113,7 +118,6 @@ test('Al abrir se ve a ella sola, y un paso con tema enseña el panel de ese tem
   assert.equal(v.E.cual(),'agenda');
   assert.equal(v.body.dataset.escena,'agenda');
   assert.equal(v.pestana('agenda').attrs['aria-pressed'],'true');
-  assert.equal(v.pestana('ella').attrs['aria-pressed'],'false');
   v.E.paso({tema:'pc',ve:'abrir · excel'});
   assert.equal(v.E.cual(),'pc');
 });
@@ -638,7 +642,12 @@ test('en la conversación entera la barra está siempre: «Escribir» solo lleva
   v.ids.escribir.onclick();v.ids.escribir.onclick();
   assert.equal(v.body.dataset.escribe,undefined);
   assert.equal(v.ids.dicho.enfocado,2);
+  // Junto a un panel también está siempre; con un tablero a todo lo ancho espera detrás de «Escribir», para no taparlo.
   v.E.pon('agenda');
+  v.ids.escribir.onclick();
+  assert.equal(v.body.dataset.escribe,undefined);
+  assert.equal(v.ids.dicho.enfocado,3);
+  v.E.pon('monday');v.body.dataset.ancho='si';
   v.ids.escribir.onclick();
   assert.equal(v.body.dataset.escribe,'si');
 });
@@ -1680,4 +1689,83 @@ test('La primera vez trae las otras carpetas por detrás, y al volver a una ya v
   assert.equal(recibidos.attrs['aria-pressed'],'true');
   assert.match(v.ids.correos.textContent,/Juan Pérez/);
   suelta();
+});
+
+// ───── El marco: el buscador, la frase de su columna y la agenda por horas ─────
+const escribe=async(v,texto)=>{v.ids.busca.value=texto;v.ids.busca.oninput();v.pasaTiempo();await v.espera();await v.espera()};
+const teclea=(v,key)=>v.ids.busca.onkeydown({key,preventDefault(){},stopPropagation(){}});
+test('El buscador mira en este PC: preguntar a LIV va primero, y con las flechas se elige lo encontrado',async()=>{
+  const v=abre(d=>d.cual==='busca'?{hay:[{que:'proyecto',n:3,t:'Torre Norte',d:'P-012'},{que:'tarea',n:9,t:'Medir <b>tiro</b>',d:''}]}:null);
+  await escribe(v,'tor');
+  assert.deepEqual(v.pedido.at(-1),{cual:'busca',texto:'tor'});
+  assert.deepEqual(v.ids.hallado.children.map(l=>l.children[1].textContent),['Preguntar a LIV','Torre Norte','Medir <b>tiro</b>']);
+  assert.ok(!v.ids.hallado.etiquetas.slice(0).includes('#html'));
+  teclea(v,'ArrowDown');
+  v.ids.buscador.onsubmit({preventDefault(){}});
+  assert.equal(v.E.cual(),'proyectos');
+  assert.equal(v.ids.busca.value,'');
+  assert.equal(v.ids.hallado.hidden,true);
+  assert.equal(v.hecho.filter(h=>h[0]==='di').length,0,'abrir algo no gasta');
+});
+test('Intro sin elegir nada se lo pregunta a LIV, y Esc cierra el buscador sin salir del panel',async()=>{
+  const v=abre(()=>({hay:[]}));
+  v.E.pon('contactos');
+  await escribe(v,'cómo va la nave');
+  teclea(v,'Escape');
+  assert.equal(v.ids.busca.value,'');
+  assert.equal(v.E.cual(),'contactos');
+  await escribe(v,'cómo va la nave');
+  v.ids.buscador.onsubmit({preventDefault(){}});
+  assert.deepEqual(v.hecho.filter(h=>h[0]==='di'),[['di','cómo va la nave']]);
+});
+test('Una búsqueda que llega tarde no pisa la de ahora',async()=>{
+  const sueltas=[], v=abre(d=>d.cual==='busca'?new Promise(r=>sueltas.push([d.texto,r])):null);
+  await escribe(v,'to');await escribe(v,'torre');
+  sueltas[1][1]({hay:[{que:'tablero',n:'7',t:'La de ahora',d:''}]});await v.espera();await v.espera();
+  sueltas[0][1]({hay:[{que:'tablero',n:'8',t:'La vieja',d:''}]});await v.espera();await v.espera();
+  assert.deepEqual(v.ids.hallado.children.map(l=>l.children[1].textContent),['Preguntar a LIV','La de ahora']);
+});
+test('La frase de su columna sale de lo que ya se sabe, y su clic no pasa por LIV',()=>{
+  const v=abre();
+  v.E.pon('agenda');
+  v.E.pinta({agenda:[],tareas:{pendientes:[],total:2,vencidas:2,hoy:0},proyectos:{activos:2,atencion:0,proxima:{dia:'2099-03-05',nombre:'Nave Hidrotec',n:4,monday:'',tablero:''}}});
+  assert.equal(v.ids.apunteDice.textContent,'Tienes 2 tareas vencidas.');
+  v.E.pon('proyectos');
+  assert.match(v.ids.apunteDice.textContent,/«Nave Hidrotec», el 5 de marzo/);
+  v.ids.apunteHaz.onclick();
+  assert.equal(v.hecho.filter(h=>h[0]==='di').length,0);
+  v.E.pon('ella');
+  assert.equal(v.ids.apunte.hidden,true);
+});
+test('Lo que no tiene pestaña marca la del sitio donde vive',()=>{
+  const v=abre();
+  v.E.pon('cuaderno');assert.equal(v.pestana('proyectos').attrs['aria-pressed'],'true');
+  v.E.pon('conexiones');assert.equal(v.pestana('pc').attrs['aria-pressed'],'true');
+  assert.equal(v.pestana('proyectos').attrs['aria-pressed'],'false');
+});
+const SEMANA=()=>({lunes:'2026-12-28',hoy:'2026-12-28',dias:{'2026-12-28':[CITA(1,'Coordinación','10:00',{fin:'11:30'}),CITA(2,'Llamada','11:00',{fin:'12:00'}),CITA(3,'<i>Feria</i>')],
+  '2026-12-29':[],'2026-12-30':[],'2026-12-31':[],'2027-01-01':[],'2027-01-02':[],'2027-01-03':[]},
+  tareas:{'2026-12-29':[{n:8,texto:'Medir',hora:'07:30',prioridad:'alta'}]},entregas:[{dia:'2026-12-30',nombre:'Torre Norte',n:4,monday:'',tablero:''}],mio:null});
+const dentro=(e,clase)=>e.children.flatMap(k=>[...(String(k.className).split(' ').includes(clase)?[k]:[]),...dentro(k,clase)]);
+test('La agenda por semanas pone cada cosa en su día y a su hora, y lo que se pisa, al lado',async()=>{
+  const v=abre(d=>d.cual==='semana'?SEMANA():MES(),undefined,{agenda:'semana'});
+  v.E.pon('agenda');await v.espera();await v.espera();
+  const r=v.ids.semanaRejilla;
+  assert.equal(dentro(r,'sem-dia').length,5,'el fin de semana, solo si tiene algo');
+  const citas=dentro(r,'cita').filter(b=>b.style.width);
+  assert.deepEqual(citas.map(b=>[b.style.left,b.style.width]),[['0%','50%'],['50%','50%']]);
+  assert.equal(citas[0].style.top,3/11*100+'%','de 7 a 18: las 10 son la cuarta hora');
+  assert.equal(r.etiquetas.includes('i')&&!dentro(r,'sem-ahora').length,false,'lo que dice una cita no crea nada');
+  dentro(r,'hacer-ya')[0].onclick();assert.deepEqual(v.hecho.at(-1),['edita',8]);
+  dentro(r,'entrega')[0].onclick();assert.equal(v.E.cual(),'proyectos');
+  assert.equal(v.ids.mesNombre.textContent,'28 dic – 1 ene 2027');
+});
+test('De semana a mes se cambia con un clic y se recuerda',async()=>{
+  const v=abre(d=>d.cual==='semana'?SEMANA():MES(),undefined,{agenda:'semana'});
+  v.E.pon('agenda');await v.espera();
+  assert.equal(v.ids.calendario.hidden,true);
+  v.ids.agendaVistas.children[1].onclick();
+  assert.equal(v.ids.calendario.hidden,false);
+  assert.equal(v.ids.semanaRejilla.hidden,true);
+  assert.deepEqual(v.hecho.filter(h=>h[0]==='recuerda'),[['recuerda','mes']]);
 });

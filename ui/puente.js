@@ -70,8 +70,13 @@ function enReposo(){
   if(cerrada)return 'cerrada';
   if(LivGraba.activa())return 'grabando la reunión';
   if(LivAtenta.despierta())return 'di «Oye LIV»';
-  const tecla=estado&&estado.tecla&&estado.tecla.puesta?' · '+estado.tecla.dicha:'';
-  return 'en espera'+tecla;
+  return 'LIV · Disponible';
+}
+// La tecla que la llama va aparte, bajo los botones: así lo que se lee junto a su cara es solo cómo está.
+function pintaTecla(){
+  const puesta=estado&&estado.tecla&&estado.tecla.puesta;
+  $('atajoVoz').hidden=!puesta;
+  $('atajoVoz').textContent=puesta?estado.tecla.dicha:'';
 }
 // Lo que se lee bajo la cara. Mientras habla, cómo callarla; y si ya se le bajó la voz, que te escucha.
 function rotulo(nombre){
@@ -131,6 +136,7 @@ function pon(nombre){
   if(nombre!=='escuchando'&&nombre!=='respondiendo')LivCara.voz(nombre==='reposo'?0:.14);
   $('estado').textContent=nombre==='escuchando'&&charla&&charla.duerme?QUIETA:rotulo(nombre);
   $('estado').classList.toggle('vivo',nombre!=='reposo');
+  $('estado').classList.toggle('libre',nombre==='reposo'&&!cerrada&&!LivGraba.activa());
   $('mic').classList.toggle('oyendo',viva);
   document.body.classList.toggle('suena',nombre==='respondiendo');
   document.body.classList.toggle('activa',nombre!=='reposo');
@@ -172,6 +178,7 @@ const fallo=e=>aviso((e&&e.message)||String(e),true);
 const ensena=filas=>{LivCara.lecturas(filas);LivTablero.sentidos(filas)};
 function lecturas(){
   if(!estado)return;
+  pintaTecla();
   let nombre=(estado.modelos.find(m=>m.id===estado.modelo)||{}).nombre||estado.modelo;
   // En «Auto» se dice con cuáles: el que conversa y el que se consulta para lo difícil.
   if(estado.modelo==='auto'&&estado.cerebros)nombre='Auto · '+estado.cerebros.charla+' y '+estado.cerebros.fondo;
@@ -2045,6 +2052,8 @@ const MANOS={
   apunta:async cuerpo=>{const d=await dame('tarea',cuerpo);LivTablero.pinta(d);LivEscenas.pinta(d)},
   // Un clic en una tarea, esté donde esté, la abre en su ficha, que vive en la agenda.
   editaTarea:t=>{LivEscenas.pon('agenda');LivTareas.edita(t)},
+  nuevaTarea:()=>{LivEscenas.pon('agenda');LivTareas.nueva()},
+  agenda:()=>LivEscenas.pon('agenda'),
   // El día marcado en el calendario es el de la tarea que se está escribiendo: no se vuelve a pedir.
   diaElegido:(dia,clic)=>LivTareas.dia(dia,clic),
   // Los contactos: añadir a alguien, cambiar sus datos o borrarlo. Se guardan en este PC; no pasa por Claude.

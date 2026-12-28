@@ -163,7 +163,7 @@ class PaginaTests(unittest.TestCase):
     def test_the_window_wears_the_brand(self):
         # La cabecera lleva el logo de GELA Engineering Lab, con su nombre para quien no ve la imagen.
         pagina = (UI / "index.html").read_text(encoding="utf-8")
-        self.assertRegex(pagina, r'<div class="marca"><img src="/gela\.svg" alt="GELA Engineering Lab"[^>]*><b>LIV</b></div>')
+        self.assertRegex(pagina, r'<button type="button" class="marca" data-escena="ella"[^>]*><img src="/gela\.svg" alt="GELA Engineering Lab"[^>]*><b>LIV</b></button>')
         hoja = (UI / "cara.css").read_text(encoding="utf-8")
         self.assertIn("url(/plano.svg)", hoja)
         # Los dos colores del logo, tal cual: en el logo, en el icono y, el cian, en la hoja.
@@ -207,31 +207,22 @@ class PaginaTests(unittest.TestCase):
         self.assertIn('body:not([data-escena="ella"]) .saldos{display:none}', hoja)
         self.assertIn('body:has(#hablado .llave) .saldos{display:none}', hoja)
 
-    def test_the_tabs_are_plain_labels(self):
-        # Las pestañas son rótulos: la palabra sola, sin caja ni pastilla. La que está abierta se sabe por su
-        # tramo de raya, que va dentro del botón: así no se pierde cuando la fila se desliza de lado.
+    def test_the_modules_have_an_icon_and_a_plain_name(self):
+        # Las nueve pestañas del diseño: dibujo y nombre escrito normal, y la abierta se distingue sin depender del color solo.
         hoja = re.sub(r"/\*.*?\*/", "", (UI / "cara.css").read_text(encoding="utf-8"), flags=re.S)
         boton = re.search(r"\.temas button\{([^}]*)\}", hoja).group(1)
-        self.assertIn("border:0", boton)
-        self.assertIn("background:none", boton)
-        self.assertIn("text-transform:uppercase", boton)
-        self.assertNotIn("border-radius", boton)
-        marca = re.search(r"\.temas button::after\{([^}]*)\}", hoja).group(1)
-        self.assertIn("top:0", marca)
-        self.assertIn("transform:scaleX(0)", marca)
-        self.assertIn('.temas button[aria-pressed="true"]::after{transform:scaleX(1)}', hoja)
-        # Las frases a un clic de la cabeza de cada panel van igual: rótulos, no pastillas.
-        frase = re.search(r"\.frases button\{([^}]*)\}", hoja).group(1)
-        for trozo in ("border:0", "background:none", "text-transform:uppercase"):
-            self.assertIn(trozo, frase)
+        self.assertNotIn("uppercase", boton)
+        self.assertRegex(hoja, r'\.temas button\[aria-pressed="true"\]\{[^}]*font-weight:600[^}]*background')
+        frase = re.search(r"\.frases button\{([^}]*)\}", hoja).group(1)          # las frases a un clic siguen siendo rótulos
         self.assertNotIn("border-radius", frase)
-        # Y siguen siendo botones de verdad, uno por panel, con el suyo marcado al abrir.
         pagina = (UI / "index.html").read_text(encoding="utf-8")
         nav = pagina[pagina.index('<nav class="temas"'):pagina.index("</nav>")]
-        self.assertEqual(re.findall(r'data-escena="(\w+)" aria-pressed="(\w+)"', nav),
-                         [("ella", "true"), ("monday", "false"), ("agenda", "false"), ("proyectos", "false"), ("cuaderno", "false"), ("reuniones", "false"),
-                          ("correo", "false"), ("contactos", "false"), ("conexiones", "false"), ("archivos", "false"),
-                          ("pc", "false"), ("charla", "false")])
+        self.assertEqual(re.findall(r'data-escena="(\w+)" aria-pressed="false"><svg class="dib".*?</svg><span>([^<]+)</span>', nav),
+                         [("charla", "Trabajar"), ("monday", "Monday"), ("agenda", "Agenda"), ("proyectos", "Proyectos"), ("reuniones", "Reuniones"),
+                          ("correo", "Correo"), ("contactos", "Contactos"), ("archivos", "Archivos"), ("pc", "Tu PC")])
+        # Lo que no tiene pestaña se alcanza por otro sitio.
+        for fuera in ("cuaderno", "conexiones"):
+            self.assertRegex(pagina.replace(nav, ""), rf'<button[^>]*data-escena="{fuera}"')
 
     def test_every_served_file_exists(self):
         for ruta, (nombre, _) in servidor.ARCHIVOS.items():

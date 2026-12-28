@@ -398,5 +398,5 @@ function arranca(m){
   pinta_todo();
 }
 
-return Object.freeze({arranca, trae, pinta, graba, dice, _:{v, reloj, toma}});
+return Object.freeze({arranca, trae, elige, pinta, graba, dice, _:{v, reloj, toma}});
 })();

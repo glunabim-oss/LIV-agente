@@ -36,6 +36,7 @@ const mayuscula = t => t.charAt(0).toUpperCase() + t.slice(1);
 
 const ESCENAS = ['ella', 'monday', 'agenda', 'proyectos', 'cuaderno', 'reuniones', 'correo', 'contactos', 'conexiones', 'archivos', 'pc', 'charla'];
 const TEMAS = ['monday', 'agenda', 'proyectos', 'cuaderno', 'reuniones', 'correo', 'contactos', 'conexiones', 'archivos', 'pc'];      // los que LIV puede abrir sola
+const MODULO = {cuaderno:'proyectos', conexiones:'pc'};      // los que no tienen pestana: en cual estan
 let manos = null, escena = 'ella';
 
 /* ---------- cambiar de escena ---------- */
@@ -45,8 +46,10 @@ function pon(nombre, callada){                   // `callada`: el correo se va a
   if(cambia) cierra_visor();
   escena = nombre;
   document.body.dataset.escena = nombre;
+  if(nombre !== 'monday') delete document.body.dataset.ancho;      // el ancho entero es solo de los tableros
   for(const b of document.querySelectorAll('#temas [data-escena]'))
-    b.setAttribute('aria-pressed', String(b.dataset.escena === nombre));
+    b.setAttribute('aria-pressed', String(b.dataset.escena === (MODULO[nombre] || nombre)));
+  LivMarco.escena(nombre);
   if(!manos) return true;
   if(nombre === 'agenda'){ trae_mes(); if(cambia) manos.refresca(); }
   else if(nombre === 'correo'){ if(!callada && (cambia || !buzon.vista)) trae_correo({}); }
@@ -114,8 +117,29 @@ function al_dia(dia){
   if(d.getFullYear() !== mes.anio || d.getMonth() + 1 !== mes.mes){ mes.datos = null; mes.tareas = {}; }
   mes.anio = d.getFullYear(); mes.mes = d.getMonth() + 1; mes.elegido = dia;
 }
+/* La agenda se ve por semanas, con sus horas, o por meses. Se queda como se dejo. */
+const POR = 'liv-agenda';
+let por = '';
+function por_semana(){
+  if(!por){ try{ por = localStorage.getItem(POR) || 'semana'; }catch(e){ por = 'semana'; } }
+  return por !== 'mes';
+}
+function vista_agenda(cual){
+  por = cual;
+  try{ localStorage.setItem(POR, cual); }catch(e){}
+  if(cual === 'mes' && LivSemana.dia()) al_dia(LivSemana.dia());
+  trae_mes();
+}
+function pinta_vista(){
+  const s = por_semana();
+  for(const b of $('agendaVistas').children) b.setAttribute('aria-pressed', String((b.dataset.vista === 'semana') === s));
+  $('semanaRejilla').hidden = $('semanaClave').hidden = !s;
+  $('calendario').hidden = $('mesSemana').hidden = s;
+}
 async function trae_mes(){
   if(!mes.anio) este_mes();
+  pinta_vista();
+  if(por_semana()) LivSemana.trae(mes.elegido);
   const pedido = ++mes.pedido;
   pinta_mes();
   let visto;
@@ -172,7 +196,7 @@ function fila_del_dia(t){                        // en la lista de un dia: a que
 }
 function pinta_mes(){
   const primero = new Date(mes.anio, mes.mes - 1, 1), hoy = iso(new Date());
-  $('mesNombre').textContent = mayuscula(primero.toLocaleDateString('es-ES', {month:'long', year:'numeric'}));
+  if(!por_semana()) $('mesNombre').textContent = mayuscula(primero.toLocaleDateString('es-ES', {month:'long', year:'numeric'}));
   const hueco = (primero.getDay() + 6) % 7;      // la semana empieza en lunes
   const dias = new Date(mes.anio, mes.mes, 0).getDate(), casillas = Math.ceil((hueco + dias)/7)*7;
   const todas = [];
@@ -268,6 +292,7 @@ async function trae_correo(pide){
   if(visto.lista && visto.lista.sitio && !visto.lista.busca) buzon.listas[visto.lista.sitio] = visto.lista;
   if(!(visto.cuenta && visto.cuenta.puesta)) buzon.listas = {};
   LivCarta.gente(visto.gente);
+  if(visto.lista && visto.lista.sitio === 'entrada' && !visto.lista.busca && typeof visto.lista.sin_leer === 'number') LivMarco.pinta({correo:{sin_leer:visto.lista.sin_leer}});
   if(pide.abre !== undefined && LivCarta.abierta()) LivCarta.cierra();       // lo escrito se queda en su hoja
   pinta_correo();
   if(pide.abre !== undefined) a_la_vista($('abierto'));
@@ -1185,12 +1210,15 @@ function cuenta(id, n){
   $(id).hidden = !n;
 }
 let tareas_vistas = '';                         // lo ultimo que se supo de las tareas, para notar un cambio
+let lo_visto = null;
 function pinta(d){
   if(!d) return;
   const ahora = Date.now()/1000, hoy = iso(new Date());
   const citas = Array.isArray(d.agenda) ? d.agenda : [];
   const t = d.tareas && Array.isArray(d.tareas.pendientes) ? d.tareas : {pendientes:[], total:0, vencidas:0, hoy:0};
   // Si las tareas han cambiado (un clic en su tarjeta, o LIV apunto una), el calendario se vuelve a pedir.
+  lo_visto = {tareas:t};
+  LivMarco.pinta(d);
   const firma = JSON.stringify(d.tareas || null);
   if(firma !== tareas_vistas){
     const primera = !tareas_vistas;
@@ -1211,8 +1239,8 @@ function pinta(d){
 
 /* ---------- escribir, callar y los ajustes ---------- */
 function escribir(abre){
-  // En la conversacion entera la barra esta siempre: «Escribir» solo lleva el cursor a ella.
-  if(escena === 'charla' && abre !== false){ $('dicho').focus(); return; }
+  // Junto a un panel la barra esta siempre: «Escribir» solo lleva el cursor a ella.
+  if(escena !== 'ella' && !document.body.dataset.ancho && abre !== false){ $('dicho').focus(); return; }
   const abierta = abre === undefined ? document.body.dataset.escribe !== 'si' : !!abre;
   if(abierta) document.body.dataset.escribe = 'si'; else delete document.body.dataset.escribe;
   $('escribir').setAttribute('aria-expanded', String(abierta));
@@ -1228,6 +1256,33 @@ function tecla(e){
      && !(e.target && e.target.isContentEditable) && !$('ajuste').open && !$('tGrande').open) escribir(true);
 }
 
+/* ---------- lo que abre el buscador, y el clic de la frase de su columna ---------- */
+function abre_entrega(e){
+  if(e.n){ obras.nueva = false; obras.forma = false; obras.elegido = e.n; pon('proyectos'); if(obras.vista) trae_proyectos(); }
+  else if(e.tablero){ pon('monday'); LivMonday.mira(e.tablero, e.monday); }
+}
+function abre_hallado(x){
+  if(x.que === 'proyecto') abre_entrega({n:x.n});
+  else if(x.que === 'contacto'){ pon('contactos'); elige(x.n); }
+  else if(x.que === 'tablero'){ pon('monday'); LivMonday.mira(x.n); }
+  else if(x.que === 'monday'){ pon('monday'); LivMonday.mira(x.tablero, x.n); }
+  else if(x.que === 'tarea'){ const t = lo_visto && (lo_visto.tareas.pendientes || []).find(t => t.n === x.n); if(t) manos.editaTarea(t); else pon('agenda'); }
+  else if(x.que === 'cita'){ al_dia(x.dia); if(escena === 'agenda') trae_mes(); else pon('agenda'); }
+  else if(x.que === 'reunion'){ pon('reuniones'); LivReuniones.elige(x.n); }
+  else if(x.que === 'archivo') manos.abre('archivo', x.n, x.t);
+}
+function haz_apunte(que, dato){
+  if(que === 'di') manos.di(dato);
+  else if(que === 'tarea') manos.nuevaTarea();
+  else if(que === 'tareas') $('tareas').scrollIntoView({block:'nearest', behavior:'smooth'});
+  else if(que === 'proyecto' || que === 'monday') abre_entrega(dato);
+  else if(que === 'obra') $('obraNueva').onclick();
+  else if(que === 'redactar') $('correoEscribe').onclick();
+  else if(que === 'contacto') $('personaNueva').onclick();
+  else if(que === 'archivo') manos.escribe('Busca el archivo ');
+  else pon(que);
+}
+
 function arranca(m){
   if(manos) return;
   manos = m;
@@ -1235,9 +1290,14 @@ function arranca(m){
   // cualquier parte de la ventana volvia a pedir el panel que ya estaba a la vista.
   for(const b of document.querySelectorAll('button[data-escena]')) b.onclick = () => pon(b.dataset.escena);
   for(const b of document.querySelectorAll('[data-di]')) b.onclick = () => manos.di(b.dataset.di);
-  $('mesAntes').onclick = () => mueve(-1);
-  $('mesDespues').onclick = () => mueve(1);
-  $('mesHoy').onclick = () => mueve(0);
+  $('mesAntes').onclick = () => por_semana() ? LivSemana.mueve(-1) : mueve(-1);
+  $('mesDespues').onclick = () => por_semana() ? LivSemana.mueve(1) : mueve(1);
+  $('mesHoy').onclick = () => por_semana() ? LivSemana.mueve(0) : mueve(0);
+  for(const b of $('agendaVistas').children) b.onclick = () => vista_agenda(b.dataset.vista);
+  $('tareaAbre').onclick = () => manos.nuevaTarea();
+  LivSemana.arranca({escena:manos.escena, cita:manos.cita, tarea:t => manos.editaTarea(t), obra:abre_entrega, mia:a => { pon('monday'); LivMonday.mira(a.t, a.id); },
+    elige:dia => { const otro = dia.slice(0, 7) !== mes.anio + '-' + dos(mes.mes); al_dia(dia); if(otro) trae_mes(); else pinta_mes(); if(manos.diaElegido) manos.diaElegido(dia, true); }});
+  LivMarco.arranca({busca:async texto => (await manos.escena({cual:'busca', texto})).hay, pregunta:manos.di, elige:abre_hallado, haz:haz_apunte});
   $('correoRefresca').onclick = () => { buzon.sale = ''; trae_correo({refresca:true, sitio:la_carpeta()}); };
   $('correoEscribe').onclick = () => { if(!LivCarta.abierta()) escribe_correo(); };
   for(const b of $('correoSitios').children)

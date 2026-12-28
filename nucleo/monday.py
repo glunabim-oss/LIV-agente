@@ -529,6 +529,8 @@ def mira(todos: bool = True) -> dict:
                 raise
         nuevas[t["id"]] = parte
         _apunta_vistas({t["id"]: parte}, mal)                 # segun van saliendo: si se corta, lo mirado no se pierde
+    from . import monday_areas
+    monday_areas.apunta_yo()
     _paso("Mirando las automatizaciones")
     try:
         got = _pide("get_automation_runs", mode="history", accountWide=True, filters={"stateFilter": ["failure", "exhausted"], "dateRange": {
@@ -952,10 +954,10 @@ def panel(persona=None, agente=None) -> dict:
         suyas = [a for a in _con_dueno() if str(persona) in a["quien"].split(", ")]
         dentro = {"persona": str(persona), "tareas": sorted(suyas, key=_urge)[:GUARDA]}
     en = lambda g: [t["nombre"] for t in _lista(m.get("tableros")) if g["id"] in t["estan"]]          # noqa: E731
-    from . import monday_agentes, monday_sistema
+    from . import monday_agentes, monday_areas, monday_sistema
     suyos = monday_agentes.panel(agente) if m.get("hecho") else None
     return {
-        "conectado": True, "sistema": monday_sistema.resumen(), "guia": _su_guia(), "agentes": suyos, "dentro": dentro, "va": va, "falla": dict(_FALLO) if _FALLO and not va else None, "rutinas": en_rutinas(), "parada": PARADA, "dias": SEMANA,
+        "conectado": True, "areas": monday_areas.panel() if m.get("hecho") else None, "sistema": monday_sistema.resumen(), "guia": _su_guia(), "agentes": suyos, "dentro": dentro, "va": va, "falla": dict(_FALLO) if _FALLO and not va else None, "rutinas": en_rutinas(), "parada": PARADA, "dias": SEMANA,
         "mapa": {"hecho": m["hecho"], "general": notas["general"], "sin_leer": len(m.get("sin_leer") or []), "mal": m.get("mal") or [],
                  "gente": [{"id": g["id"], "nombre": g["nombre"], "agente": bool(g.get("agente"))} for g in _lista(m.get("gente"))],
                  "tableros": [{**{k: t[k] for k in ("id", "nombre", "espacio", "url", "cuantas", "dice")}, "nota": notas["tablero"].get(t["id"], ""), "sigue": t["id"] in m["sigue"],
@@ -1019,6 +1021,9 @@ def desde_ventana(dato: dict) -> dict:
         _cambia_tarea(dato)
     elif hace == "abre":
         _abre_en_su_web(dato)
+    elif hace == "abre_monday":                               # sus dashboards: Monday no deja leerlos desde fuera
+        from . import monday_areas
+        _abre_url(monday_areas.raiz())
     elif hace == "nota":
         anota([{"de": dato.get("de"), "cual": dato.get("cual"), "nota": dato.get("nota")}])
     elif hace == "guia_fuera":

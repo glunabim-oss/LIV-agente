@@ -643,11 +643,17 @@ class VentanaTests(Base):
         self.assertEqual(self.todos()[0]["bitacora"], [])
 
     def test_the_tab_counts_the_ones_that_need_a_look(self):
-        self.assertEqual(proyectos.resumen(ahora=AHORA), {"activos": 2, "atencion": 1}, "la nave se entrega en 5 días")
+        def cuenta():
+            r = proyectos.resumen(ahora=AHORA)
+            return r["activos"], r["atencion"], (r["proxima"] or {}).get("nombre")
+        self.assertEqual(cuenta()[:2], (2, 1), "la nave se entrega en 5 días")
+        primera = cuenta()[2]
+        self.assertIn("nave", primera.lower(), "la próxima entrega es la suya")
         tareas.pon("Vencida", "2026-12-20", "hospital", ahora=AHORA)
-        self.assertEqual(proyectos.resumen(ahora=AHORA), {"activos": 2, "atencion": 2})
+        self.assertEqual(cuenta(), (2, 2, primera))
         proyectos.cambia("nave", estado="en pausa", ahora=AHORA)
-        self.assertEqual(proyectos.resumen(ahora=AHORA), {"activos": 1, "atencion": 1}, "uno parado no pide nada")
+        self.assertEqual(cuenta()[:2], (1, 1), "uno parado no pide nada")
+        self.assertNotEqual(cuenta()[2], primera, "ni es la próxima entrega")
         self.assertEqual([p["atencion"] for p in proyectos.panel(ahora=AHORA)["proyectos"]], [True, False])
         self.assertEqual(tablero.vivo(True)["proyectos"], proyectos.resumen())
 
@@ -839,7 +845,7 @@ class RutaTests(CasoServidor):
             self.assertEqual(self.dice("proyecto_abre", {"n": "hospital"})[1]["codigo"], "PROYECTO_CUAL")
             self.assertEqual([llamada.args[0] for llamada in lanza.call_args_list], [str(obra), str(obra / "Memoria.docx")])
         self.assertEqual([a["nombre"] for a in tablero.recientes()], ["Memoria.docx"], "lo abierto sale en los últimos archivos")
-        self.assertEqual(self.dice("tablero", {"ligero": True})[1]["proyectos"], {"activos": 1, "atencion": 0})
+        self.assertEqual(self.dice("tablero", {"ligero": True})[1]["proyectos"], {"activos": 1, "atencion": 0, "proxima": None})
         self.assertEqual(self.dice("proyecto", {"n": 1, "quita": True})[1]["total"], 0)
         self.assertEqual(self.red.pedidos, [], "nada de esto pasa por Claude")
 

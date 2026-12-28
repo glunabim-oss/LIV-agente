@@ -21,7 +21,7 @@ const boton = (clase, texto, al) => { const b = crea('button', clase, texto); b.
 const cuantas = (n, una, varias) => n + ' ' + (n === 1 ? una : varias);
 const en_llano = e => String((e && e.message) || 'No se ha podido.').replace(/\s*\[[A-Z][A-Z0-9_]+\]$/, '');
 const RONDA = 1500, DE_UNA = 60;
-const v = {d:null, vista:'resumen', ver:'todo', mira:null, toca:'', lado:'tableros', segura:'', edita:'', dice:'', ronda:0, pide:0, tope:DE_UNA};
+const v = {d:null, vista:'areas', ver:'todo', mira:null, toca:'', lado:'tableros', segura:'', edita:'', dice:'', ronda:0, pide:0, tope:DE_UNA};
 let manos = null;
 
 function hace(s){
@@ -46,6 +46,11 @@ async function pide(){
 function trae(){
   if(v.vista === 'tablero' && v.d && v.d.mapa) LivTablon.trae();
   return pide();
+}
+/* Los tableros piden todo el ancho: ella pasa a la cabecera. Las areas llevan su columna, como los demas paneles. */
+function ancho(){
+  const si = manos.cual() === 'monday' && v.vista !== 'areas' && !!(v.d && v.d.mapa);
+  if(si) document.body.dataset.ancho = 'si'; else delete document.body.dataset.ancho;
 }
 function vista(cual){
   v.vista = cual;
@@ -503,7 +508,61 @@ function pinta_lado(){
 }
 
 /* ---------- todo ---------- */
+/* ---------- por areas ---------- */
+const TONO = {Comercial:'comercial', Finanzas:'finanzas', Operaciones:'operaciones', 'Dirección':'direccion'};
+const DIBUJO = {
+  comercial:'M8 8V6.500A1.500 1.500 0 0 1 9.500 5h5A1.500 1.500 0 0 1 16 6.500V8M3.500 8h17v11h-17zM3.500 13h17', finanzas:'M4 20V10M10 20V4M16 20v-8M21 20H3',
+  operaciones:'M12 3l8 4.500v9L12 21l-8-4.500v-9zM12 12l8-4.500M12 12v9M12 12L4 7.500', direccion:'M3 20h18M5 20V9l7-5 7 5v11M10 20v-6h4v6', '':'M4 5h16v14H4zM4 10h16M10 10v9',
+};
+function dibujo(tono){
+  const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
+  s.setAttribute('class', 'dib'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', DIBUJO[tono]); s.append(p);
+  return s;
+}
+const llano = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function renglon(texto, pie, ojo, al, titulo){
+  const b = boton('ar-fila', undefined, al);
+  if(titulo) b.title = titulo;
+  b.append(crea('b', '', texto), crea('span', ojo ? 'mo-ojo' : '', pie), crea('i', '', '›'));
+  return b;
+}
+function pinta_areas(){
+  const a = v.d.areas || {areas:[], mio:{tareas:[], total:0, yo:''}, espacio:''}, busca = llano($('arBusca').value).split(/\s+/).filter(Boolean);
+  const vale = (...que) => { const t = llano(que.join(' ')); return busca.every(p => t.includes(p)); };
+  const abre = t => mira(t.id), cajas = [];
+  for(const area of a.areas){
+    const filas = [];
+    for(const f of area.filas){
+      if(f.es === 'panel'){
+        if(vale(f.n, area.n)) filas.push(renglon(f.n, 'en su web', false, () => manda({hace:'abre_monday'}), 'Es un panel de Monday: se ve en su web'));
+        continue;
+      }
+      const dentro = f.es === 'carpeta' ? f.tableros.filter(t => vale(t.n, f.n, area.n)) : f.tableros;
+      if(f.es === 'carpeta' && dentro.length){
+        const abierta = busca.length > 0 || v.carpeta === f.n, tarde = dentro.reduce((n, t) => n + t.tarde, 0);
+        const c = renglon(f.n, tarde ? cuantas(tarde, 'atrasada', 'atrasadas') : cuantas(dentro.length, 'tablero', 'tableros'), tarde, () => { v.carpeta = v.carpeta === f.n ? '' : f.n; pinta_areas(); });
+        c.setAttribute('aria-expanded', String(abierta));
+        filas.push(c);
+        if(abierta) for(const t of dentro){ const r = renglon(t.n, t.tarde ? cuantas(t.tarde, 'atrasada', 'atrasadas') : '', t.tarde, () => abre(t)); r.className += ' ar-dentro'; filas.push(r); }
+      }else if(f.es !== 'carpeta' && vale(f.n, area.n)){
+        const t = f.tableros[0];
+        filas.push(renglon(f.n, t.tarde ? cuantas(t.tarde, 'atrasada', 'atrasadas') : t.cuantas ? String(t.cuantas) : '', t.tarde, () => abre(t)));
+      }
+    }
+    if(!filas.length) continue;
+    const tono = TONO[area.n] || '', s = crea('section', 'panel ar-area' + (tono ? ' ar-' + tono : '')), h = crea('h3'), marco = crea('span', 'ar-dibujo');
+    marco.append(dibujo(tono)); h.append(marco, crea('span', '', area.n)); s.append(h, ...filas);
+    cajas.push(s);
+  }
+  if(!cajas.length) cajas.push(crea('p', 'vacio', busca.length ? 'Ningún tablero se llama así. Con «Ctrl + K» busco también en tareas y proyectos.' : 'Todavía no he recorrido tus tableros.'));
+  $('arLista').replaceChildren(...cajas);
+  const m = a.mio, van = m.tareas.filter(t => vale(t.nombre, t.tablero)).slice(0, 8);
+  $('arMioCuantas').textContent = m.total || '';
+  $('arMio').replaceChildren(...(van.length ? van.map(t => { const li = crea('li'); li.append(renglon(t.nombre, [t.tablero, t.tarde ? cuantas(t.tarde, 'día', 'días') + ' tarde' : t.dia ? cuando(t.dia) : ''].filter(Boolean).join(' · '), t.tarde, () => mira(t.t, t.id))); return li; })
+    : [crea('li', 'vacio', busca.length && m.total ? 'Nada tuyo se llama así.' : m.yo ? 'No llevas ninguna tarea abierta en los tableros que sigo.' : 'Pulsa «Volver a mirar Monday» y sabré cuáles son tuyas.')]));
+}
 function pinta(fuerza, viene){
+  ancho();
   const d = v.d, m = d && d.mapa, e = d && d.estado;
   $('mDice').textContent = v.dice || (d && d.falla ? d.falla.dice : '');
   $('mDice').hidden = !$('mDice').textContent;
@@ -514,6 +573,8 @@ function pinta(fuerza, viene){
   $('mEmpieza').hidden = !!m;
   $('mVistas').hidden = !m;
   $('mTodo').hidden = !m || v.vista !== 'resumen';
+  $('mAreas').hidden = !m || v.vista !== 'areas';
+  if(m && v.vista === 'areas') pinta_areas();
   $('mEntero').hidden = !m || v.vista !== 'tablero';
   $('mSistema').hidden = !m || v.vista !== 'sistema';
   if(m && v.vista === 'sistema') LivSistema.pon(d.sistema, !!d.va);
@@ -546,6 +607,11 @@ function arranca(m){
   for(const b of $('mVistas').children) b.onclick = () => vista(b.dataset.vista);
   $('mEmpiezaVa').onclick = () => { if(v.d && v.d.conectado) manda({hace:'aprender'}); else manos.conexion('monday'); };
   $('mPara').onclick = () => manda({hace:'para'});
+  $('arBusca').oninput = () => { if(v.d) pinta_areas(); };
+  $('arAgenda').onclick = () => manos.agenda();
+  $('arPagos').onclick = () => manos.di('¿Qué pagos de clientes están pendientes en Monday? Dime proyecto, cuota y lo que se debe');
+  $('arUrge').onclick = () => vista('resumen');
+  $('arMira').onclick = () => manda({hace:'mirar'});
   $('mAlDia').onclick = () => manda({hace:'mirar'});
   $('mResumen').onclick = () => manos.di('¿Cómo va la empresa en Monday? Dime lo que más urge');
   $('mTodas').onclick = () => { if(!v.mira) v.ver = 'todo'; entra(null); };

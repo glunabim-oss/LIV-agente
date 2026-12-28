@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import urllib.error
 import zipfile
 from pathlib import Path
 from unittest import mock
@@ -93,6 +94,25 @@ class ActualizaTests(unittest.TestCase):
         actualiza.mira()
         self.assertEqual(actualiza.hay()["version"], "9.9.7")
         self.assertEqual(actualiza.estado()["nueva"]["titulo"], "Cosas nuevas")
+
+    def test_when_github_is_saturated_it_asks_again_and_with_anything_else_it_does_not(self):
+        falsa = GitHub((A, "9.9.9", BIEN))
+        for codigo, veces, bien in ((503, 2, True), (503, 3, False), (404, 1, False)):
+            quedan, pedidas = [veces], []
+
+            def baja(direccion, *a, **k):
+                if "raw.githubusercontent.com" in direccion:
+                    pedidas.append(1)
+                    if quedan[0]:
+                        quedan[0] -= 1
+                        raise urllib.error.HTTPError(direccion, codigo, "no", {}, io.BytesIO())
+                return falsa.baja(direccion, *a, **k)
+            with self.subTest(codigo=codigo, veces=veces), mock.patch.object(actualiza, "PAUSAS", (0, 0)), mock.patch.object(actualiza.red, "baja", baja):
+                actualiza.sitio().mkdir(parents=True, exist_ok=True)
+                lugar.guarda(actualiza.sitio() / "estado.json", {})
+                actualiza.mira()
+                self.assertEqual((bool(actualiza.hay()), len(pedidas)), (bien, 1 if codigo == 404 else 3))
+                self.assertEqual(bool(actualiza._VA["mal"]), not bien)
 
     def test_with_the_same_or_older_there_is_nothing(self):
         falsa = self.red((A, VERSION, BIEN), (B, "0.1.0", BIEN))
