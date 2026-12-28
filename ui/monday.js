@@ -368,7 +368,7 @@ const LADO = {
   tableros(){
     const como = {}, m = v.d.mapa;
     for(const f of (v.d.estado || {tableros:[]}).tableros) como[f.id] = f;
-    const orden = [...m.tableros].sort((a, b) => b.sigue - a.sigue);
+    const orden = m.tableros.filter(t => t.sigue || !t.oculto).sort((a, b) => b.sigue - a.sigue);
     const out = [crea('p', 'callado', 'Los marcados son los que vigilo. Elige los importantes para la empresa.')];
     const ul = crea('ul');
     for(const t of orden){
@@ -574,6 +574,8 @@ function pinta_areas(){
     cajas.push(s);
   }
   if(!cajas.length) cajas.push(crea('p', 'vacio', busca.length ? 'Ningún tablero se llama así. Con «Ctrl + K» busco también en tareas y proyectos.' : 'Todavía no he recorrido tus tableros.'));
+  const n = a.ocultos || 0, fuera = crea('p', 'ar-ocultos callado', n ? n === 1 ? 'Hay 1 tablero oculto. ' : 'Hay ' + n + ' tableros ocultos. ' : '');
+  if(a.areas.length && !busca.length){ const b = boton('ver-mas', 'Elegir cuáles se ven', () => { LivElige.pon(v.d.mapa.tableros, LivTablon.cual().id); LivElige.abre(b, true); }); fuera.append(b); cajas.push(fuera); }
   $('arLista').replaceChildren(...cajas);
   const m = a.mio, van = m.tareas.filter(t => vale(t.nombre, t.tablero)).slice(0, 8);
   $('arMioCuantas').textContent = m.total || '';
@@ -624,7 +626,8 @@ function pinta(fuerza, viene){
 
 function arranca(m){
   manos = m;
-  LivTablon.arranca({...m, ve:id => mira(id)});
+  LivTablon.arranca(m);
+  LivElige.arranca({ve:id => mira(id), oculta:async (id, si) => toma(await manos.monday({hace:'oculta', tablero:id, si}))});
   $('mtAtras').onclick = vuelve;
   LivSistema.arranca(m, () => manda({hace:'diagnosticar'}));
   for(const b of $('mVistas').children) b.onclick = () => pestana(b.dataset.vista);

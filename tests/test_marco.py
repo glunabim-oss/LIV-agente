@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest import mock
 
 from nucleo import agenda, busca, contactos, escenas, lugar, monday, monday_areas, monday_proyectos, monday_reglas, monday_sistema, proyectos, tareas
+from nucleo.errores import Fallo
 from tests.apoyo import casa_de_prueba
 
 LUNES = dt.date(2026, 12, 28)
@@ -47,6 +48,19 @@ class AreasTests(Caso):
     def test_without_a_guide_the_folder_or_the_space_decide_and_what_is_unknown_is_not_guessed(self):
         van = self.monta([tablero(1, "Cobros", "02 Finanzas"), tablero(2, "Obras", "", "Operaciones"), tablero(3, "Ideas para la web")], [])
         self.assertEqual({a["n"]: [f["n"] for f in a["filas"]] for a in van}, {"Finanzas": ["Cobros"], "Operaciones": ["Obras"], "Otros tableros": ["Ideas para la web"]})
+
+    def test_automation_boards_are_hidden_and_the_person_decides(self):
+        hay = [tablero(1, "Cartera", "Comercial"), tablero(2, "W1. Crea pago", "02 Finanzas"), tablero(3, "WF / De leads a CRM", "Comercial"), tablero(4, "W de Wolfram", "Comercial")]
+        lee = lambda: [f["n"] for a in monday_areas.areas() for f in a["filas"]]          # noqa: E731
+        self.monta(hay, [])
+        self.assertEqual(sorted(lee()), ["Cartera", "W de Wolfram"])
+        self.assertEqual(monday_areas.panel()["ocultos"], 2)
+        self.assertEqual(monday_areas.donde()["2"], {"area": "Finanzas", "de": ""}, "de los ocultos tambien se sabe, para elegirlos")
+        monday.desde_ventana({"hace": "oculta", "tablero": "2", "si": False})
+        monday.desde_ventana({"hace": "oculta", "tablero": "1", "si": True})
+        self.assertEqual(sorted(lee()), ["W de Wolfram", "W1. Crea pago"])
+        with self.assertRaises(Fallo):
+            monday.desde_ventana({"hace": "oculta", "tablero": "99", "si": True})
 
     def test_my_work_is_only_mine_most_urgent_first_and_says_when_it_does_not_know_who_i_am(self):
         base = {"t": "1", "tablero": "Obras", "estado": "", "url": ""}

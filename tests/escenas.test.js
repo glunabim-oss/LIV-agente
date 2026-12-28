@@ -109,7 +109,7 @@ function abre(contesta=()=>null,guarda=()=>null,piezas={}){
     setTimeout:(fn,ms)=>relojes.push({fn,ms}),clearTimeout:n=>{if(relojes[n-1])relojes[n-1].fn=null},
   };
   vm.createContext(caja);
-  vm.runInContext(ui('cartera.js')+'\n'+ui('gente.js')+ui('antes.js')+ui('equipo.js')+ui('archivos.js')+'\n'+ui('reuniones.js')+'\n'+ui('cuaderno.js')+'\n'+ui('conexiones.js')+'\n'+ui('tablon.js')+'\n'+ui('sistema.js')+'\n'+ui('monday.js')+'\n'+ui('carta.js')+'\n'+ui('semana.js')+'\n'+ui('marco.js')+'\n'+ui('escenas.js')+'\nthis.E=LivEscenas;this.R=LivReuniones;',caja);
+  vm.runInContext(ui('cartera.js')+'\n'+ui('gente.js')+ui('antes.js')+ui('equipo.js')+ui('archivos.js')+'\n'+ui('reuniones.js')+'\n'+ui('cuaderno.js')+'\n'+ui('conexiones.js')+'\n'+ui('elige.js')+ui('tablon.js')+'\n'+ui('sistema.js')+'\n'+ui('monday.js')+'\n'+ui('carta.js')+'\n'+ui('semana.js')+'\n'+ui('marco.js')+'\n'+ui('escenas.js')+'\nthis.E=LivEscenas;this.R=LivReuniones;',caja);
   vm.runInContext('this.LivEquipo=LivEquipo',caja);
   const E=caja.E;
   E.arranca(manos);

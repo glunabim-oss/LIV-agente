@@ -37,7 +37,7 @@ function abre(vista='resumen'){
   const manos={cual:()=>'monday',di:f=>hecho.push(['di',f]),agenda:()=>hecho.push(['agenda']),escribe:t=>hecho.push(['escribe',t]),conexion:q=>hecho.push(['conexion',q]),
     escena:async x=>{hecho.push(['escena',plano(x)]);return c.d},monday:async x=>{hecho.push(['monday',plano(x)]);if(c.falla)throw new Error(c.falla);return c.d},
     tabla:async x=>{hecho.push(['tabla',plano(x)]);if(c.falla)throw new Error(c.falla);return x.ficha||'escribe' in x?c.ficha:x.tarea?{fila:c.fila}:x.sigue?c.mas:c.tabla},archivo:async(x,a)=>{hecho.push(['archivo',plano(x),a.name]);return {fila:c.fila}}};
-  const [M,T]=vm.runInNewContext(ui('tablon.js')+'\n'+ui('sistema.js')+'\n'+ui('monday.js')+'\n;[LivMonday,LivTablon._]',{document:doc,console,setTimeout:(f,ms)=>relojes.push([f,ms]),clearTimeout(){},window:{addEventListener(){},screen:{availWidth:2000,availHeight:1000,availLeft:0,availTop:0},open:(...x)=>hecho.push(['abre',...x])}});
+  const [M,T]=vm.runInNewContext(ui('elige.js')+'\n'+ui('tablon.js')+'\n'+ui('sistema.js')+'\n'+ui('monday.js')+'\n;[LivMonday,LivTablon._]',{document:doc,console,setTimeout:(f,ms)=>relojes.push([f,ms]),clearTimeout(){},window:{addEventListener(){},screen:{availWidth:2000,availHeight:1000,availLeft:0,availTop:0},open:(...x)=>hecho.push(['abre',...x])}});
   M.arranca(manos);
   M._.v.vista=vista;
   return {body:doc.body,doc,oye,M,T,ids,hecho,relojes,c,manos,boton:(d,t)=>ids[d].todos(k=>k.tag==='button'&&k.textContent===t)[0]};
@@ -450,8 +450,8 @@ const AREAS=()=>({espacio:'Empresa',areas:[
 test('Por áreas: cada tablero en la suya, y un clic lo abre sin gastar',async()=>{
   const v=abre('areas');v.c.d.areas=AREAS();await v.M.trae();
   assert.equal(v.ids.mAreas.hidden,false);
-  assert.deepEqual(v.ids.arLista.children.map(s=>s.firstChild.textContent),['Comercial','Operaciones']);
-  const boton=t=>v.ids.arLista.todos(k=>k.tag==='button'&&k.firstChild.textContent===t)[0];
+  assert.deepEqual(v.ids.arLista.todos(k=>k.tag==='h3').map(s=>s.textContent),['Comercial','Operaciones']);
+  const boton=t=>v.ids.arLista.todos(k=>k.className.startsWith('ar-fila')&&k.firstChild.textContent===t)[0];
   assert.equal(boton('Torre Norte'),undefined,'una carpeta empieza cerrada');
   assert.match(boton('En desarrollo').textContent,/2 atrasadas/);
   boton('En desarrollo').onclick();
@@ -464,11 +464,12 @@ test('Por áreas: cada tablero en la suya, y un clic lo abre sin gastar',async()
 });
 test('De un tablero se vuelve a donde se estaba: a Áreas, y al tablero anterior',async()=>{
   const v=abre('areas'),b=v.ids.mtAtras;v.c.d.areas=AREAS();v.c.tabla=TABLA();await v.M.trae();
-  const boton=t=>v.ids.arLista.todos(k=>k.tag==='button'&&k.firstChild.textContent===t)[0];
+  const boton=t=>v.ids.arLista.todos(k=>k.className.startsWith('ar-fila')&&k.firstChild.textContent===t)[0];
   v.ids.arLista.scrollTop=120;
   boton('Cartera').onclick();await quieto();
   assert.deepEqual([b.hidden,b.textContent],[false,'Volver a Áreas']);
-  v.ids.mtElige.value='2';v.ids.mtElige.onchange();await quieto();
+  v.ids.mtElige.onclick();v.ids.mtLista.todos(k=>k.className==='el-uno'&&k.textContent.startsWith('<img'))[0].onclick();await quieto();
+  assert.equal(v.ids.mtTableros.hidden,true,'al elegir se cierra');
   assert.equal(b.textContent,'Volver a «Obras»');
   v.M.mira('2','8');await quieto();
   assert.equal(b.textContent,'Volver a «Obras»','señalar otra tarea del mismo no es ir a otro sitio');
@@ -492,4 +493,43 @@ test('Los tableros piden todo el ancho; las áreas llevan la columna de LIV',asy
   assert.equal(body(),undefined);
   v.ids.mVistas.children[1].onclick();assert.equal(body(),'si');
   v.ids.mVistas.children[0].onclick();assert.equal(body(),undefined);
+});
+
+// ───── Elegir tablero, y cuáles se ven ─────
+const VARIOS=()=>[
+  {id:'1',nombre:'2. Leads',area:'Comercial',de:'',cuantas:5,sigue:true,oculto:false,papel:{},elegibles:[],columnas:[]},
+  {id:'2',nombre:'1. Cartera',area:'Comercial',de:'',cuantas:0,sigue:false,oculto:false,papel:{},elegibles:[],columnas:[]},
+  {id:'3',nombre:'W1. De leads a CRM',area:'Comercial',de:'',cuantas:0,sigue:false,oculto:true,papel:{},elegibles:[],columnas:[]},
+  {id:'4',nombre:'Torre Norte',area:'Operaciones',de:'En desarrollo',cuantas:3,sigue:false,oculto:false,papel:{},elegibles:[],columnas:[]},
+  {id:'5',nombre:'Suelto',area:'Otros tableros',de:'',cuantas:0,sigue:false,oculto:false,papel:{},elegibles:[],columnas:[]}];
+test('Elegir tablero: por áreas y en su orden, sin los ocultos, y el buscador deja los que tocan',async()=>{
+  const v=abre('tablero');v.c.d.mapa.tableros=VARIOS();v.c.tabla=TABLA();await v.M.trae();await quieto();
+  const filas=()=>v.ids.mtLista.todos(k=>k.className==='el-uno').map(k=>k.children.find(x=>x.tag==='b').textContent);
+  v.ids.mtElige.onclick();
+  assert.equal(v.ids.mtTableros.hidden,false);
+  assert.deepEqual(v.ids.mtLista.todos(k=>k.tag==='h4').map(k=>k.textContent),['Comercial','Operaciones','Otros tableros']);
+  assert.deepEqual(filas(),['1. Cartera','2. Leads','Torre Norte','Suelto']);
+  assert.match(v.ids.mtListaPie.textContent,/Hay 1 oculto/);
+  v.ids.mtListaBusca.value='desarrollo';v.ids.mtListaBusca.oninput();
+  assert.deepEqual(filas(),['Torre Norte'],'también por su carpeta');
+  v.ids.mtElige.onclick();assert.equal(v.ids.mtTableros.hidden,true,'el mismo botón la cierra');
+});
+test('Ocultar un tablero: se elige en una lista con todos, y si falla la casilla vuelve a como estaba',async()=>{
+  const v=abre('tablero');v.c.d.mapa.tableros=VARIOS();v.c.tabla=TABLA();await v.M.trae();await quieto();
+  v.ids.mtElige.onclick();
+  v.ids.mtListaPie.todos(k=>k.textContent==='Elegir cuáles se ven')[0].onclick();
+  const casilla=n=>v.ids.mtLista.todos(k=>k.className==='el-uno'&&k.textContent===n)[0].children[0];
+  assert.deepEqual([casilla('W1. De leads a CRM').checked,casilla('Suelto').checked],[false,true]);
+  let c=casilla('Suelto');c.checked=false;await c.onchange();
+  assert.deepEqual(v.hecho.at(-1),['monday',{hace:'oculta',tablero:'5',si:true}]);
+  c=casilla('2. Leads');c.checked=false;v.c.falla='No llego. [MONDAY_RED]';await c.onchange();
+  assert.equal(c.checked,true);
+  assert.match(v.ids.mtListaPie.textContent,/^No llego\./);
+});
+test('En Áreas se dice cuántos hay ocultos y se puede elegir ahí mismo',async()=>{
+  const v=abre('areas');v.c.d.areas={...AREAS(),ocultos:2};v.c.d.mapa.tableros=VARIOS();await v.M.trae();
+  const pie=v.ids.arLista.children.at(-1);
+  assert.match(pie.textContent,/Hay 2 tableros ocultos\. Elegir cuáles se ven/);
+  pie.children[0].onclick();
+  assert.equal(v.ids.mtListaTitulo.textContent,'Qué tableros se ven');
 });

@@ -2,7 +2,7 @@
    Los colores, la letra y todo lo comun estan en cara.css. */
 
 /* ----- la cabecera ----- */
-.marca{border:0;background:none;padding:0;cursor:pointer;font:inherit;color:inherit;text-align:left}
+.marca{border:0;background:none;padding:0;cursor:pointer;font-family:inherit;text-align:left}
 .icono{width:40px;height:40px;padding:0;border:0;border-radius:12px;background:none;cursor:pointer;display:grid;place-items:center;list-style:none}
 .icono .dib{width:22px;height:22px;color:var(--suave)}
 .icono:hover{background:var(--alza)}
@@ -112,6 +112,35 @@ summary.icono::-webkit-details-marker{display:none}
 #arMio .ar-fila span{order:3;flex:0 0 100%}
 #arMio li{padding:0;display:block}
 .ver-mas{margin-top:8px;padding:6px 0;border:0;background:none;cursor:pointer;font-size:14px;font-weight:600;color:var(--enlace)}
+.ar-ocultos{grid-column:1/-1;display:flex;align-items:center;gap:10px;font-size:13.5px}
+
+/* ----- elegir un tablero ----- */
+.mt-barra>.el-abre{display:flex;align-items:center;gap:10px;max-width:min(440px,46vw);min-height:42px;padding:0 14px;border:1px solid var(--borde-vivo);border-radius:10px;background:var(--tarjeta);color:var(--texto);text-align:left}
+.el-abre:hover,.el-abre[aria-expanded="true"]{border-color:var(--acento)}
+.el-abre b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:650}
+.el-abre span{flex:none;font-size:12.5px;font-weight:400;color:var(--apagado)}
+.el-abre i{flex:none;width:8px;height:8px;margin:-4px 2px 0 2px;border:solid var(--apagado);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.el-caja{position:fixed;inset:auto;margin:0;padding:0;width:min(780px,calc(100vw - 24px));flex-direction:column;border:1px solid var(--borde-vivo);border-radius:16px;background:var(--tarjeta);box-shadow:0 18px 48px rgba(16,42,77,.24);color:var(--texto);overflow:hidden}
+.el-caja:popover-open{display:flex}
+.el-cabeza{flex:none;display:flex;align-items:center;gap:16px;padding:14px 16px;border-bottom:1px solid var(--borde)}
+.el-cabeza h3{flex:none;margin:0;font-size:16px;font-weight:650;letter-spacing:0;text-transform:none;color:var(--texto)}
+.el-cabeza input{flex:1;min-width:0;height:40px;padding:0 13px;border:1px solid var(--borde-vivo);border-radius:10px;background:var(--hueco);font:inherit;font-size:14.5px;color:var(--texto)}
+.el-lista{flex:1;min-height:0;overflow-y:auto;padding:14px 16px;columns:2;column-gap:22px;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
+.el-lista>.vacio{column-span:all}
+.el-area{margin-bottom:16px}
+.el-area h4{margin:0 0 4px;padding:0 8px;font-size:13px;font-weight:650;color:var(--enlace);break-after:avoid}
+.el-carpeta{margin:8px 0 2px;padding:0 8px;font-size:12px;color:var(--apagado);break-after:avoid}
+.el-uno{width:100%;min-height:34px;display:flex;align-items:center;gap:10px;padding:5px 8px;border:0;border-radius:8px;background:none;cursor:pointer;text-align:left;font:inherit;font-size:14px;color:var(--texto);break-inside:avoid}
+.el-uno:hover{background:var(--hueco)}
+.el-uno b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.el-uno span{flex:none;font-size:12.5px;color:var(--apagado)}
+.el-uno[aria-current]{background:var(--alza);color:var(--enlace)}
+.el-uno[aria-current] b{font-weight:650}
+.el-uno input{flex:none;width:17px;height:17px;accent-color:var(--acento)}
+.el-pie{flex:none;display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:54px;padding:8px 16px;border-top:1px solid var(--borde);font-size:13.5px}
+.el-pie button{flex:none;border:0;background:none;cursor:pointer;font:inherit;font-weight:600;color:var(--enlace)}
+.el-pie button.lleno{padding:8px 18px;border-radius:10px;background:var(--degradado);color:var(--sobre-acento)}
+@media (max-width:719px){.el-lista{columns:1}}
 .ar-hace{display:flex;flex-direction:column}
 .ar-hace button{min-height:40px;padding:6px 2px;border:0;border-top:1px solid var(--borde);background:none;cursor:pointer;text-align:left;font-size:14.5px;font-weight:500;color:var(--enlace)}
 .ar-hace button:first-child{border-top:0}

@@ -191,7 +191,8 @@ programa pero no se usa (de quién son los movimientos y su licencia, en
 ui\movimientos.LICENCIA.txt).
 
 Abajo a la izquierda, en pequeño, lo gastado: lo de Claude en el mes y, si
-has puesto su clave, lo de ElevenLabs (los créditos usados, los que da tu
+has puesto su clave, cuánta voz te queda. Púlsalo y se abre el detalle (en
+ElevenLabs,los créditos usados, los que da tu
 plan, los que quedan y cuándo se renuevan). Con la ventana estrecha va en
 una línea, encima de las pestañas.
 Con la ventana ancha (1280 puntos o más), mientras hace algo sale a su
@@ -242,7 +243,9 @@ Esc), vuelve con ella sola:
   que hace aparte, con un botón para pararlos. Mira TUS ARCHIVOS.
 - Tu PC: cómo va el equipo, qué está abierto y con qué te oye y te habla.
   Mira TU PC POR DENTRO.
-- Trabajar: todo lo hablado, entero, con sus títulos, listas y tablas, y la
+- LIV: ella y lo que charlas con ella. Lo de trabajo no sale ahí: si lo que le
+  pides es trabajo (modelar, un pago, un programa), se va a «Trabajar».
+- Trabajar: lo que trabajas con ella, con sus títulos, listas y tablas, y la
   barra de escribir siempre debajo. Es donde trabajar con ella en un programa:
   eliges a la derecha cuál (Revit, AutoCAD, SketchUp, Monday...) y ya no hace
   falta decirlo en cada orden. Mientras estás ahí la ventana no salta sola a
@@ -818,8 +821,13 @@ En «Áreas»:
   urgente primero.
 
 En «Tableros»:
-- Están sus grupos, columnas y colores. Elige el tablero arriba y busca una
-  tarea por su nombre.
+- Están sus grupos, columnas y colores. Arriba, el botón con el nombre del
+  tablero abre la lista de todos, repartidos por áreas y con buscador. Al lado
+  buscas una tarea por su nombre.
+- OCULTAR TABLEROS: en esa lista, o al final de «Áreas», pulsa «Elegir cuáles
+  se ven» y quita la marca de los que no quieras. Los que solo llevan
+  automatizaciones («W1…», «WF…») ya vienen quitados. Es solo en LIV: en
+  Monday no cambia nada, y si le preguntas por uno lo sigue conociendo.
 - Pulsa el nombre de una tarea y se abre entera al lado: sus datos, sus
   subtareas y lo que se ha escrito en ella. Los datos se cambian ahí mismo, y
   puedes escribir una actualización: sale a Monday al pulsar «Publicar», con
@@ -1332,6 +1340,13 @@ principal de cada incidencia, sin planos de corte ni colores.
 Cómo trabaja en ellos:
 - MIRAR lo hace al momento. CAMBIAR algo (crear, mover, borrar, guardar) te
   lo enseña antes, con los datos exactos, y espera a que pulses «Hazlo».
+- La tarjeta lo dice en palabras: qué va a hacer, en qué archivo, a cuántos
+  objetos afecta y de qué capas, para qué, y si se puede deshacer. El botón
+  dice lo que hace («Sí, borrar») y el otro lo deja como está. La orden exacta
+  va entera en «Ver la orden exacta».
+- En AutoCAD confirma sola qué dibujo tienes delante antes de pedirte permiso,
+  y no escribe en otro: si cambias de dibujo, te lo dice y no toca nada.
+- Si pides un cambio con código libre, la tarjeta lo avisa y lo enseña abierto.
 - Avisa de lo delicado: a quién escribirá Google, si se sincroniza con el
   modelo central de Revit, si algo borra.
 - Gmail: deja el borrador; enviarlo lo haces tú.
@@ -1506,8 +1521,8 @@ que contesta al momento, y consulta a Opus solo lo que pide pensar despacio
 fondo» cuando lo hace. Los encargos aparte, en «Auto», los hace Opus. Y
 también dibujar en SketchUp, Revit, AutoCAD o Blender.
 La voz profesional y la conversación fluida van aparte: las cobra ElevenLabs,
-en tu cuenta de ElevenLabs. Si has puesto tu clave de ElevenLabs, debajo de
-lo de Claude se ve lo que llevas gastado allí: los créditos usados y los que
+en tu cuenta de ElevenLabs. Si has puesto tu clave de ElevenLabs, al
+pulsar lo gastado se ve lo que llevas allí: los créditos usados y los que
 da tu plan, una barra, los que quedan y cuándo se renuevan, tal como los
 cuenta ElevenLabs (cambia de color cuando queda poco). Con el botón "voz"
 se lee además qué plan tienes.
@@ -1527,8 +1542,8 @@ antes. En la pantalla sale "conversación nueva" cuando pasa.
 UN TOPE AL MES. En Ajustes, «Gasto», pon lo más que quieres gastar en Claude
 al mes. LIV te avisa al llegar al 80 % y, con el tope alcanzado, deja de usar
 Claude hasta que lo subas o empiece otro mes: no contesta ni hace encargos,
-pero tu agenda, tus avisos y tus paneles siguen. De fábrica no hay tope. Un
-clic en lo gastado, abajo a la izquierda, abre lo mismo.
+pero tu agenda, tus avisos y tus paneles siguen. De fábrica no hay tope. En
+el detalle de lo gastado, un clic en Claude abre lo mismo.
 
 PARA GASTAR MENOS EN VOZ. ElevenLabs cobra dos cosas: las letras que LIV dice
 y, solo en la conversación fluida, el rato que el micrófono está abierto

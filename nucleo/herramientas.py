@@ -939,7 +939,9 @@ CATALOGO = (
          "herramienta": {**TEXTO, "description": "El nombre exacto de la herramienta, tal como lo da `programas`."},
          "datos": {"type": "object", "description": "Los campos de esa herramienta. {} si no lleva ninguno.",
                    "additionalProperties": True},
-         "proyecto": {**TEXTO, "description": "Opcional. Para qué proyecto de la persona es: queda en el registro."}},
+         "proyecto": {**TEXTO, "description": "Opcional. Para qué proyecto de la persona es: queda en el registro."},
+         "para_que": {**TEXTO, "description": "Si cambia algo, ponlo siempre: una frase corta para la persona con lo que va a cambiar y "
+                                              "por qué, sin palabras técnicas ni códigos («quito las cotas viejas de la planta 2»). Sale en el permiso."}},
         programas.usa, programas.ve, ("programa", "herramienta"), sale=True, detalle=programas.detalle,
         pregunta=programas._pide_permiso, mancha=programas.es_ajeno),
     Herramienta(
@@ -1311,13 +1313,15 @@ TEMAS = {
     "monday": ("monday", "monday_anotar", "monday_agente", "monday_responder", "monday_subir"),
     "archivos": ("buscar_archivos", "leer_archivo", "escribir_archivo", "mirar_archivo", "encargar", "encargos",
                  "editar_word", "editar_excel", "pdf_de_revision", "archivar_entregable", "leer_chat"),
-    "pc": ("abrir", "equipo", "ver_pantalla", "ejecutar", "usar_el_pc"),
+    "pc": ("equipo",),
 }
 # `mostrar` no tiene un tema fijo: el que se le pida (nucleo/vista.py).
 SIN_TEMA = ("recordar", "olvidar", "habilidad", "guardar_habilidad", "borrar_habilidad", "cambiar_caracter",
             "pensar_a_fondo", "lo_hablado", "borrar_lo_hablado", "preparar_whatsapp", "leer_pagina", "mirar_web", "guardar_catalogo",
             "moverse", "mostrar", "consumo", "cuaderno", "apuntar_cuaderno", "resumen_y_avisos",
-            "modelar_aparte", "colocar_ventana")
+            "modelar_aparte", "colocar_ventana",
+            # Abrir AutoCAD o mirar la pantalla no es querer ver «Tu PC»: la ventana se queda donde esta.
+            "abrir", "ver_pantalla", "ejecutar", "usar_el_pc")
 # Con estas se esta trabajando: la ventana pasa a «Trabajar», que es donde se ve lo que se va haciendo.
 TRABAJA = ("usar_programa", "usar_el_pc", "modelar_aparte")
 _TEMA = {nombre: tema_ for tema_, nombres in TEMAS.items() for nombre in nombres}

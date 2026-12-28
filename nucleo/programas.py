@@ -258,7 +258,8 @@ PROGRAMAS: tuple[Programa, ...] = (
                  "dwg_list_bake_suggestions dwg_create_bake_issue_draft dwg_list_code_modules dwg_save_code_module "
                  "dwg_delete_code_module dwg_save_skill dwg_delete_skill dwg_report_task_result"),
         prueba=("dwg_health", {}), avisa=_ojo_autocad,
-        consejo="Lee antes de tocar: dwg_get_drawing_info, dwg_list_layers, dwg_query_entities. Al cambiar varios "
+        consejo="Lee antes de tocar: dwg_get_drawing_info, dwg_list_layers, dwg_query_entities. El dibujo en el que se escribe lo "
+                "confirma LIV sola antes de pedir permiso: no llames a dwg_switch_target salvo que haya más de un AutoCAD abierto. Al cambiar varios "
                 "objetos, junta el cambio en dwg_batch_execute para que la persona apruebe una vez y se deshaga de una."),
     Programa(
         "blender", 6, "Blender", _DISENO, 1, "mirar la escena abierta y modelar con permiso", "local",
@@ -691,6 +692,72 @@ CERRADO = {"revit": re.compile(r"no active revit instances", re.I),
            "sketchup": re.compile(r"sketchup no está abierto", re.I)}
 
 
+# Lo que un conector dice con sus palabras (en ingles y con claves), en una frase para la persona.
+EN_CLARO = (
+    (re.compile(r"TARGET_UNCONFIRMED|DOCUMENT_UNCONFIRMED|TARGET_CHANGED|TARGET_LOST", re.I), "falta confirmar en qué dibujo se trabaja"),
+    (re.compile(r"DOCUMENT_CHANGED", re.I), "el dibujo abierto ya no es el mismo"),
+    (re.compile(r"HOST_BUSY|ACAD_BUSY|QUEUE_FULL|is busy", re.I), "está ocupado: seguramente tiene una orden o un cuadro abierto"),
+    (re.compile(r"PAIRING_REQUIRED", re.I), "su complemento no es de la misma versión que el conector: ponlo al día en «Conexiones»"),
+    (re.compile(r"read.?only", re.I), "está abierto solo para lectura"),
+    (re.compile(r"permission|unauthori[sz]ed|forbidden|\b40[13]\b", re.I), "no da permiso para eso"),
+    (re.compile(r"rate.?limit|too many requests|complexity|\b429\b", re.I), "pide esperar un momento: han sido muchas consultas seguidas"),
+    (re.compile(r"not found|does not exist|no such|\b404\b", re.I), "no encuentra lo que se le pide"),
+    (re.compile(r"invalid|validation|required|must be", re.I), "no entiende uno de los datos"),
+)
+
+
+def en_breve(p: Programa, fallo: Fallo) -> str:
+    """Lo que ve la persona de un fallo. Lo que ya dice LIV va tal cual; lo que dice el conector, en una frase.
+    El texto entero le llega al modelo y queda en el registro de «Conexiones»."""
+    if fallo.code != "MCP_FALLO" or p.clase == "propio":
+        return str(fallo)
+    porque = next((dice for busca, dice in EN_CLARO if busca.search(str(fallo))), "")
+    return f"{p.nombre} no lo ha hecho" + (f": {porque}." if porque else ".")
+
+
+# ───── AutoCAD: en que dibujo se escribe ─────
+_DIBUJO: dict = {}                                # el que vio la persona al dar permiso: {"id", "titulo"}
+
+
+def _dwg(herramienta: str, datos: dict | None = None) -> dict:
+    """Una pregunta a su conector sobre el propio enlace. No toca el dibujo."""
+    dicho = _mcp()._resultado(enlaces.ACTIVOS.llama("autocad", herramienta, datos or {}), CABE)
+    try:
+        hay = json.loads(dicho)
+    except (TypeError, ValueError):
+        return {}
+    hay = hay.get("result", hay) if isinstance(hay, dict) else {}
+    return hay if isinstance(hay, dict) else {}
+
+
+def _confirma_dibujo(sin_dibujo: bool = False) -> dict:
+    """Su conector no deja escribir hasta que se confirma en que AutoCAD y en que dibujo. Se hace ANTES de pedir
+    permiso, para que la persona sepa donde se escribe y no tenga que aprobar dos veces."""
+    estado = _dwg("dwg_get_current_target")
+    if estado.get("state") == "bound" and estado.get("pid"):
+        cual, cambia = estado["pid"], False
+    else:
+        abiertos = [t for t in _dwg("dwg_list_available_targets").get("targets") or [] if isinstance(t, dict) and t.get("pid")]
+        if not abiertos:
+            raise _esta_cerrado(POR_ID["autocad"], True)
+        if len(abiertos) > 1:
+            raise Fallo("Hay más de un AutoCAD abierto. Pregunta a la persona en cuál, y elígelo con dwg_switch_target.", "AUTOCAD_CUAL", 409)
+        cual, cambia = abiertos[0]["pid"], estado.get("state") == "lost"
+    orden = {"target": f"pid:{cual}", "verify": True, **({"rebind": True} if cambia else {})}
+    try:
+        estado = _dwg("dwg_switch_target", orden)
+    except Fallo as fallo:
+        if "DOCUMENT_CHANGED" not in str(fallo):
+            raise
+        # Lo que se miro era de otro dibujo: se pasa al de ahora, pero no se escribe en el sin mirarlo.
+        estado = _dwg("dwg_switch_target", {**orden, "rebind": True})
+        raise Fallo(f"El dibujo abierto ahora es otro: «{_corto(estado.get('document_title'), 90) or 'sin nombre'}». No he tocado nada. "
+                    "Míralo antes de cambiarlo y, si no es el que quería la persona, pregúntale.", "AUTOCAD_OTRO", 409) from None
+    if not estado.get("document_id") and not sin_dibujo:
+        raise Fallo("AutoCAD está abierto, pero sin ningún dibujo. Abre uno y vuelve a pedirlo.", "AUTOCAD_VACIO", 409)
+    return {"id": str(estado.get("document_id") or ""), "titulo": _corto(estado.get("document_title"), 90)}
+
+
 def _cerrado(p: Programa, dicho) -> bool:
     return p.id in CERRADO and bool(CERRADO[p.id].search(_corto(dicho, 4000)))
 
@@ -954,6 +1021,16 @@ def detalle(args: dict) -> str:
         raise _esta_cerrado(p, True)              # un permiso para algo que no se va a poder hacer no sirve
     proyecto = _proyecto(args)
     lineas = [f"Programa: {p.nombre}", f"Acción: {herramienta}" + (" (script libre)" if como == "script" else "")]
+    if p.id == "autocad" and como != "lee":
+        try:
+            dibujo = _confirma_dibujo(herramienta == "dwg_open_drawing")
+        except Fallo as fallo:
+            fallo.claro = en_breve(p, fallo)
+            raise
+        _DIBUJO.clear()
+        _DIBUJO.update(dibujo)
+        if dibujo["titulo"]:
+            lineas.append("Dibujo: " + dibujo["titulo"])
     if proyecto:
         lineas.append("Proyecto: " + proyecto)
     if p.id == "monday":
@@ -990,7 +1067,15 @@ def usa(args: dict):
     p, herramienta, datos, como, enlace = _mira(args)
     proyecto, empezo = _proyecto(args), time.monotonic()
     try:
-        salida = _mcp()._resultado(enlaces.ACTIVOS.llama(p.id, herramienta, datos), CABE)
+        try:
+            salida = _mcp()._resultado(enlaces.ACTIVOS.llama(p.id, herramienta, datos), CABE)
+        except Fallo as fallo:
+            # Con esta clave su conector no ha llegado a empezar: se confirma el dibujo aprobado y se hace, una sola vez.
+            if p.id != "autocad" or como == "lee" or "TARGET_UNCONFIRMED" not in str(fallo) or not _DIBUJO.get("id"):
+                raise
+            if _confirma_dibujo()["id"] != _DIBUJO["id"]:
+                raise Fallo(f"El dibujo abierto ya no es «{_DIBUJO['titulo']}», que es el que se aprobó. No he tocado nada.", "AUTOCAD_OTRO", 409) from None
+            salida = _mcp()._resultado(enlaces.ACTIVOS.llama(p.id, herramienta, datos), CABE)
         if _cerrado(p, salida):                   # el de Blender lo cuenta como si fuera una respuesta
             raise _esta_cerrado(p, True)
     except Fallo as fallo:
@@ -1000,6 +1085,7 @@ def usa(args: dict):
         apunta(p, herramienta, como, False, proyecto, enlace["version"], datos, str(fallo), time.monotonic() - empezo)
         if fallo.code == "ENLACE_LLAVE":
             _FALLO[p.id] = str(fallo)
+        fallo.claro = en_breve(p, fallo)
         raise fallo from None
     if p.id == "openbim" and herramienta in ("buscar_choques", "seguir_choques"):
         enlaces.ACTIVOS.aguanta(p.id, 2 * 3600 if isinstance(salida, str) and '"en_marcha"' in salida[:400] else 0)
@@ -1031,12 +1117,14 @@ def usa(args: dict):
 
 
 def ve(args: dict) -> str:
-    """La linea que se ensena en pantalla."""
+    """La linea que se ensena en pantalla: lo que hace, con palabras. El nombre de la herramienta sale en el permiso."""
+    suya = _corto(args.get("herramienta"), 48)
     try:
-        nombre = de(args.get("programa")).nombre
+        p = de(args.get("programa"))
     except Fallo:
-        nombre = _corto(args.get("programa"), 30) or "programa"
-    return nombre + " · " + (_corto(args.get("herramienta"), 48) or "?")
+        return (_corto(args.get("programa"), 30) or "programa") + " · " + (suya or "?")
+    hace = fichas.HACE.get(p.id, {}).get(suya, "").split(":")[0]
+    return p.nombre + " · " + (hace[:1].lower() + hace[1:] if hace[1:2].islower() or hace[1:2] == " " else hace or suya or "?")
 
 
 def tiene(herramienta: str) -> bool:

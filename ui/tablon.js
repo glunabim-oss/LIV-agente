@@ -21,7 +21,7 @@ let manos = null;
 
 /* ---------- pedirlo ---------- */
 async function trae(ya){
-  if(!v.id){ const t = v.lista.find(x => x.sigue) || v.lista[0]; if(!t) return pinta(); v.id = t.id; }
+  if(!v.id){ const t = v.lista.find(x => x.sigue && !x.oculto) || v.lista.find(x => !x.oculto) || v.lista[0]; if(!t) return pinta(); v.id = t.id; }
   if(!ya && v.d && v.d.id === v.id && Date.now() - v.visto < RATO) return pinta();
   const n = ++v.pide, id = v.id, busca = v.busca;
   v.yendo = true; v.dice = '';
@@ -323,10 +323,9 @@ function grupo(g, filas, columnas){
 function pinta(){
   v.menu = null;
   pinta_ficha();
-  const d = v.d && v.d.id === v.id ? v.d : null, elige = $('mtElige'), caja = $('mtTabla'), mas_columnas = $('mtColumnas');
+  const d = v.d && v.d.id === v.id ? v.d : null, caja = $('mtTabla'), mas_columnas = $('mtColumnas');
   $('mtDice').textContent = v.dice; $('mtDice').hidden = !v.dice;
-  elige.replaceChildren(...v.lista.map(t => { const o = crea('option', '', t.nombre + (t.espacio ? ' · ' + t.espacio : '')); o.value = t.id; o.selected = t.id === v.id; return o; }));
-  elige.value = v.id;
+  LivElige.pon(v.lista, v.id);
   $('mtAlDia').disabled = v.yendo; $('mtAlDia').textContent = v.yendo ? 'Mirando…' : 'Actualizar';
   if(!d){ mas_columnas.hidden = true; caja.replaceChildren(crea('p', 'vacio', v.yendo ? 'Trayendo el tablero de Monday…' : v.lista.length ? 'No he podido traerlo.' : 'Todavía no conozco ningún tablero.')); return; }
   const ancho = Math.floor(caja.clientWidth || 0), todas = v.todas.has(d.id);
@@ -357,10 +356,10 @@ function pinta(){
 function tableros(lista, gente){
   v.lista = [...lista].sort((a, b) => b.sigue - a.sigue);
   v.gente = gente;
+  LivElige.pon(v.lista, v.id);
 }
 function arranca(m){
   manos = m;
-  $('mtElige').onchange = () => m.ve($('mtElige').value);
   // Pulsar fuera de la lista abierta la cierra. Se espera a que el clic llegue a lo que se ha pulsado: si es otra
   // celda, se abre esa y aqui ya no hay nada que cerrar.
   document.addEventListener('click', e => { const abierta = v.menu; if(abierta && !abierta.caja.contains(e.target)) setTimeout(() => { if(v.menu === abierta) cierra(); }, 0); }, true);

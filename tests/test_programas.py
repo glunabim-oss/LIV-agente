@@ -15,7 +15,7 @@ from importlib.util import find_spec
 from pathlib import Path
 from unittest import mock
 
-from nucleo import agente, comprobar, enlaces, google, herramientas, llaves, lugar, programas
+from nucleo import agente, comprobar, enlaces, fichas, google, herramientas, llaves, lugar, permiso, programas
 from nucleo.errores import Fallo
 from nucleo.programas import POR_ID, PROGRAMAS, clase
 from tests.apoyo import Red, casa_de_prueba, respuesta
@@ -355,6 +355,116 @@ class ConectarTests(ConMonday):
         self.assertIn("tablero 3", programas.usa(self.orden("get_board_info", {"boardId": 3})))
 
 
+class AutocadTests(unittest.TestCase):
+    """Su conector no deja escribir hasta confirmar el dibujo: LIV lo confirma antes de pedir permiso, no despues."""
+
+    def setUp(self):
+        casa_de_prueba(self)
+        llaves.guarda("autocad", puesta=True)
+        self.dibujo, self.confirmado, self.pids, self.pedido = ("d1", "Planta.dwg"), False, [2772], []
+        enlace = self.enlace = {"version": "1", "herramientas": []}
+        for nombre in ("dwg_save_drawing", "dwg_open_drawing"):
+            h = mock.Mock(description="", input_schema={"properties": {}})
+            h.name = nombre
+            enlace["herramientas"].append(h)
+        for parche in (mock.patch.object(programas, "falta", return_value=""), mock.patch.object(programas, "_abre", side_effect=lambda p: enlace),
+                       mock.patch.object(enlaces.ACTIVOS, "llama", side_effect=self.acad), mock.patch.object(programas.pc, "corre", return_value=True),
+                       mock.patch.object(programas._mcp(), "_resultado", side_effect=lambda dicho, cabe: dicho), mock.patch.dict(programas._DIBUJO, clear=True)):
+            parche.start()
+            self.addCleanup(parche.stop)
+
+    def estado(self):
+        c = self.confirmado
+        return {"state": "bound" if c else "none", "pid": self.pids[0] if c else None, "document_id": c[0] if c else None, "document_title": c[1] if c else None}
+
+    def acad(self, _p, h, datos):
+        self.pedido.append(h)
+        if h == "dwg_get_current_target":
+            return json.dumps({"ok": True, "result": self.estado()})
+        if h == "dwg_list_available_targets":
+            return json.dumps({"ok": True, "result": {"targets": [{"pid": n} for n in self.pids]}})
+        if h == "dwg_switch_target":
+            if self.confirmado and self.confirmado != self.dibujo and not datos.get("rebind"):
+                raise Fallo("DOCUMENT_CHANGED: verification of pid:2772 expected document_id", "MCP_FALLO", 502)
+            self.confirmado = self.dibujo
+            return json.dumps({"ok": True, "result": self.estado()})
+        if not self.confirmado:
+            raise Fallo("An error occurred invoking 'dwg_save_drawing': TARGET_UNCONFIRMED: the instance and active drawing must be verified before writes.", "MCP_FALLO", 502)
+        return "guardado"
+
+    ORDEN = {"programa": "AutoCAD", "herramienta": "dwg_save_drawing", "datos": {}}
+
+    def test_the_drawing_is_confirmed_before_asking_and_one_yes_is_enough(self):
+        self.assertIn("Dibujo: Planta.dwg", programas.detalle(self.ORDEN))
+        self.assertIn("guardado", programas.usa(self.ORDEN))
+        self.assertEqual(self.pedido, ["dwg_get_current_target", "dwg_list_available_targets", "dwg_switch_target", "dwg_save_drawing"])
+
+    def test_if_the_connector_restarted_after_the_yes_it_writes_only_in_the_approved_drawing(self):
+        programas.detalle(self.ORDEN)
+        self.confirmado = False
+        self.assertIn("guardado", programas.usa(self.ORDEN))
+        programas.detalle(self.ORDEN)
+        self.confirmado, self.dibujo = False, ("d2", "Otra.dwg")
+        antes = self.pedido.count("dwg_save_drawing")
+        with self.assertRaisesRegex(Fallo, "ya no es «Planta.dwg»"):
+            programas.usa(self.ORDEN)
+        self.assertEqual(self.pedido.count("dwg_save_drawing"), antes + 1, "no se repite en el otro")
+
+    def test_another_drawing_in_front_is_not_offered_for_approval_without_looking_at_it(self):
+        programas.detalle(self.ORDEN)
+        self.dibujo = ("d2", "Otra.dwg")
+        with self.assertRaisesRegex(Fallo, "ahora es otro: «Otra.dwg»"):
+            programas.detalle(self.ORDEN)
+        self.assertIn("Dibujo: Otra.dwg", programas.detalle(self.ORDEN), "ya lo sabe")
+
+    def test_the_permission_says_in_words_what_will_happen_and_to_what(self):
+        cosas = [{"handle": "A1", "ok": True, "entity": {"type": "Line", "layer": "M-DUCTO"}}, {"handle": "A2", "ok": True, "entity": {"type": "Line", "layer": "M-DUCTO"}},
+                 {"handle": "A3", "ok": True, "entity": {"type": "DBText", "layer": "M-TEXTO", "text": "Ducto 300x200"}}, {"handle": "A4", "ok": False, "entity": None}]
+        programas._DIBUJO.update(id="d1", titulo="Planta.dwg")
+        borra = {**self.ORDEN, "herramienta": "dwg_erase_entities", "datos": {"handles": '["A1","A2","A3","A4"]'}, "para_que": "quito los ductos viejos"}
+        with mock.patch.object(programas, "_dwg", return_value={"entities": cosas}), mock.patch.object(programas, "clase", return_value="cambia"):
+            for h in ("dwg_erase_entities", "dwg_batch_execute"):
+                self.nombra(h)
+            self.assertEqual(permiso.claro("usar_programa", borra), {
+                "que": "Borrar 4 objetos", "donde": "AutoCAD · Planta.dwg", "para": "quito los ductos viejos", "si": "Sí, borrar",
+                "puntos": ["Son: 2 líneas, 1 texto", "De las capas: M-DUCTO, M-TEXTO", "Entre ellos, los textos: «Ducto 300x200»", "1 ya no están en el dibujo"],
+                "vuelta": "Si no te gusta, se deshace en AutoCAD con Ctrl+Z."})
+            guarda = permiso.claro("usar_programa", self.ORDEN)
+            self.assertEqual((guarda["ojo"], "vuelta" in guarda), (["Guarda encima del archivo que tienes abierto."], False), "un archivo no vuelve con Ctrl+Z")
+            varios = [{"cmd": "create_line", "params": {}}] * 3 + [{"cmd": "erase_entities", "params": {"handles": ["1", "2"]}}]
+            junto = permiso.claro("usar_programa", {**self.ORDEN, "herramienta": "dwg_batch_execute", "datos": {"commands": json.dumps(varios)}})
+            self.assertEqual((junto["que"], junto["puntos"], junto["ojo"]),
+                             ("Hacer 4 cambios seguidos en el dibujo", ["Dibujar una línea (3 veces)", "Borrar 2 objetos"], ["Borra 2 objetos."]))
+
+    def nombra(self, nombre):
+        h = mock.Mock(description="", input_schema={"properties": {}})
+        h.name = nombre
+        self.enlace["herramientas"].append(h)
+
+    def test_what_cannot_be_put_in_words_still_shows_the_whole_order(self):
+        self.assertEqual(permiso.claro("enviar_correo", {}), {})
+        self.assertEqual(permiso.claro("usar_programa", {"programa": "no existe"}), {})
+        libre = permiso.claro("ejecutar", {"orden": "Stop-Process -Name chrome", "para_que": "cerrar Chrome"})
+        self.assertEqual((libre["que"], libre["abre"]), ("cerrar Chrome", True), "el codigo libre sale ya abierto")
+
+    def test_without_a_drawing_or_with_two_autocads_it_says_so_instead_of_asking(self):
+        self.dibujo = (None, None)
+        with self.assertRaisesRegex(Fallo, "sin ningún dibujo"):
+            programas.detalle(self.ORDEN)
+        self.assertIn("Acción: dwg_open_drawing", programas.detalle({**self.ORDEN, "herramienta": "dwg_open_drawing", "datos": {}}), "abrir uno si se puede")
+        self.confirmado, self.pids = False, [1, 2]
+        with self.assertRaisesRegex(Fallo, "más de un AutoCAD"):
+            programas.detalle(self.ORDEN)
+
+    def test_what_the_person_sees_is_a_sentence_and_what_the_model_gets_is_everything(self):
+        with self.assertRaises(Fallo) as mal:
+            programas.usa(self.ORDEN)             # sin haber pasado por el permiso
+        self.assertIn("TARGET_UNCONFIRMED", str(mal.exception))
+        self.assertEqual(mal.exception.claro, "AutoCAD no lo ha hecho: falta confirmar en qué dibujo se trabaja.")
+        self.assertEqual(programas.ve(self.ORDEN), "AutoCAD · guardar el dibujo")
+        self.assertEqual(programas.ve({"programa": "AutoCAD", "herramienta": "dwg_algo_nuevo"}), "AutoCAD · dwg_algo_nuevo")
+
+
 class UsarTests(ConMonday):
     def setUp(self):
         super().setUp()
@@ -460,7 +570,7 @@ class ConClaudeTests(ConMonday):
         a = agente.Agente(cliente=red.cliente())
         a.turno("crea una visita en el tablero 5", self.visto.append)
         permiso = next(e for e in self.visto if e["t"] == "permiso")
-        self.assertEqual((permiso["ve"], permiso["tema"]), ("Monday · create_item", "monday"))
+        self.assertEqual((permiso["ve"], permiso["tema"]), ("Monday · create_item" if "create_item" not in fichas.HACE["monday"] else "Monday · crear una tarea", "monday"))
         self.assertIn("nada", programas.usa(self.orden("search")), "se hizo sin permiso")
         a.decide(permiso["n"], True, self.visto.append)
         self.assertIn("creado: Visita (van 1)", json.dumps(red.pedidos[-1], ensure_ascii=False))

@@ -57,7 +57,7 @@ ARCHIVOS = {
     # El busto sobre el que va la cara, su relieve (para que la cabeza gire) y su silueta.
     "/busto.jpg": ("busto.jpg", "image/jpeg"), "/relieve.png": ("relieve.png", "image/png"),
     "/silueta.png": ("silueta.png", "image/png"),
-    "/icono.svg": ("icono.svg", "image/svg+xml"),
+    "/liv.svg": ("liv.svg", "image/svg+xml"),
     # La marca de GELA Engineering Lab (la cabecera) y los trazos de plano de detras del retrato.
     "/gela.svg": ("gela.svg", "image/svg+xml"), "/plano.svg": ("plano.svg", "image/svg+xml"),
     # La letra de la ventana donde no hay Segoe UI (Selawik, con licencia abierta): viaja con LIV, no se pide a internet.
@@ -68,6 +68,7 @@ ARCHIVOS = {
     # LIV en video (ui/video.js): un clip por cada cosa que hace, sacados de su dibujo.
     "/video.js": ("video.js", "text/javascript"),
     "/marco.js": ("marco.js", "text/javascript"),          # el buscador, la frase de su columna y las pestanas
+    "/elige.js": ("elige.js", "text/javascript"),          # que tablero de Monday, y cuales se ocultan
     "/cartera.js": ("cartera.js", "text/javascript"),      # los proyectos, en lista y uno entero
     "/antes.js": ("antes.js", "text/javascript"),          # lo que conviene mirar antes de enviar un correo
     "/gente.js": ("gente.js", "text/javascript"),          # los contactos, en lista y uno entero

@@ -168,13 +168,13 @@ class PaginaTests(unittest.TestCase):
         self.assertIn("url(/plano.svg)", hoja)
         # Los dos colores del logo, tal cual: en el logo, en el icono y, el cian, en la hoja.
         logo = (UI / "gela.svg").read_text(encoding="utf-8")
-        icono = (UI / "icono.svg").read_text(encoding="utf-8")
+        icono = (UI / "liv.svg").read_text(encoding="utf-8")
         for dibujo in (logo, icono):
             self.assertIn('"#002047"', dibujo)
             self.assertIn('"#03b3fe"', dibujo)
         self.assertIn("--acento-claro:#03b3fe;", hoja)
         # Un dibujo es una imagen, no una pagina: sin guiones, sin nada de fuera.
-        for nombre in ("gela.svg", "icono.svg", "plano.svg"):
+        for nombre in ("gela.svg", "liv.svg", "plano.svg"):
             dibujo = (UI / nombre).read_text(encoding="utf-8")
             self.assertTrue(dibujo.startswith("<svg "), nombre)
             for prohibido in ("<script", "href=", "http://www.w3.org/1999/xlink", "url(", "<image", "<foreignObject", "onload"):
@@ -188,7 +188,7 @@ class PaginaTests(unittest.TestCase):
         self.assertNotIn('id="gasto', cabecera)
         for fuera in ("rapidas", "fichaDia", "fichaCorreo", "gastoVoz"):
             self.assertNotIn(f'id="{fuera}"', pagina)
-        for dentro in ("saldos", "indClaude", "gasto", "indVoz", "vozCreditos", "vozTope", "vozBarra", "vozResto", "vozVuelve"):
+        for dentro in ("saldos", "indClaude", "gasto", "indVoz", "vozCreditos", "vozTope", "vozBarra", "vozResto", "vozVuelve", "saldoBreve", "gastoBreve", "vozBreve"):
             self.assertEqual(pagina.count(f'id="{dentro}"'), 1, dentro)
         # Lo gastado va fuera del escenario, justo antes de las pestañas: cuando no cabe en la esquina pasa
         # a ser una línea encima de ellas, y para eso tiene que estar ahí en la página.
@@ -198,7 +198,7 @@ class PaginaTests(unittest.TestCase):
             self.assertIn(f'id="{dentro}"', bloque)
         hoja = re.sub(r"/\*.*?\*/", "", (UI / "cara.css").read_text(encoding="utf-8"), flags=re.S)
         # Con la ventana ancha, en la esquina de abajo a la izquierda; y pequeño: ni la mitad que el saludo.
-        self.assertRegex(hoja, r"\.saldos\{\s*position:fixed;left:40px;bottom:20px;")
+        self.assertRegex(hoja, r"\.saldos\{\s*position:fixed;left:32px;bottom:20px;")
         cifra = int(re.search(r"\.saldo \.cifra b\{font-size:(\d+)px", hoja).group(1))
         self.assertLessEqual(cifra, 18)
         # El saludo queda para cuando hay un panel a la vista; en el principal, solo ella.

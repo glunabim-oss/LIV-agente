@@ -6,11 +6,15 @@ que esta, si se llama como un area. Lo que no se sepa va aparte, sin inventarle 
 """
 from __future__ import annotations
 
+import re
+
 from . import monday, monday_api, monday_sistema, monday_reglas, monday_tablero, pc
 from .errores import Fallo
 
 AREAS = ("Comercial", "Finanzas", "Operaciones", "Dirección")
 SUELTOS = "Otros tableros"
+# Los que solo llevan automatizaciones («W1. Crea pago», «WF / De leads a CRM»): de fabrica no se ensenan.
+AUTOMATICO = re.compile(r"^\W*w\d+\b|\bwf\b|\bworkflows?\b|\bautomatizaci(?:on|ones)\b", re.I)
 MIAS = 60                       # tareas de la persona que se dan a la ventana
 
 
@@ -20,13 +24,32 @@ def _area_de(texto: str) -> str:
     return next((a for a in AREAS if pc.plano(a) in dicho), "")
 
 
-def _filas() -> dict[str, list[dict]]:
+def oculto(t: dict) -> bool:
+    """Si ese tablero no se ensena en las listas de la ventana. Manda lo que haya elegido la persona."""
+    elegido = (monday._mapa().get("ocultos") or {}).get(t["id"])
+    return elegido if isinstance(elegido, bool) else bool(AUTOMATICO.search(pc.plano(t["nombre"])))
+
+
+def oculta(cual, si: bool) -> None:
+    """Solo en LIV: en Monday no cambia nada, y LIV lo sigue conociendo si se le pregunta por el."""
+    t = monday._busca(cual)
+    monday._guarda(ocultos={**(monday._mapa().get("ocultos") or {}), t["id"]: si})
+
+
+def donde() -> dict[str, dict]:
+    """De cada tablero, su area y, si esta en una carpeta de la guia, cual. Tambien de los ocultos."""
+    return {t["id"]: {"area": a["n"], "de": f["n"] if f["es"] == "carpeta" else ""} for a in areas(todos=True) for f in a["filas"] for t in f["tableros"]}
+
+
+def _filas(todos: bool = False) -> dict[str, list[dict]]:
     """Area -> sus filas. Una carpeta de la guia es una fila con todos sus tableros."""
     apartados = {a["t"]: a for a in monday_sistema._apartados() if a["area"]}
     estado = {f["id"]: f for f in monday._estado().get("tableros") or []}
     areas: dict[str, list[dict]] = {}
     carpetas: dict[str, dict] = {}
     for t in monday._tableros():
+        if not todos and oculto(t):
+            continue
         uno = {"id": t["id"], "n": t["nombre"], "cuantas": t["cuantas"], "tarde": (estado.get(t["id"]) or {}).get("atrasadas") or 0}
         suyos = [apartados[p["t"]] for p in monday_reglas.apartados({"nombre": t["nombre"], "carpeta": t.get("carpeta") or ""}) if p["t"] in apartados]
         a = next((x for x in suyos if x["es"] != "panel"), None)
@@ -47,8 +70,8 @@ def _filas() -> dict[str, list[dict]]:
     return areas
 
 
-def areas() -> list[dict]:
-    hay = _filas()
+def areas(todos: bool = False) -> list[dict]:
+    hay = _filas(todos)
     conocidas = {pc.plano(a): a for a in AREAS}
     juntas: dict[str, list[dict]] = {}
     for n, filas in hay.items():
@@ -80,7 +103,8 @@ def mio() -> dict:
 
 def panel() -> dict:
     espacios = [e for e in dict.fromkeys(t["espacio"] for t in monday._tableros()) if e]
-    return {"areas": areas(), "mio": mio(), "espacio": espacios[0] if len(espacios) == 1 else ""}
+    return {"areas": areas(), "mio": mio(), "espacio": espacios[0] if len(espacios) == 1 else "",
+            "ocultos": sum(1 for t in monday._tableros() if oculto(t))}
 
 
 def raiz() -> str:

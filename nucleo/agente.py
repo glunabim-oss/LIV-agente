@@ -23,7 +23,7 @@ from collections import deque
 
 from . import herramientas as caja
 from . import diario as _diario
-from . import correo, cuaderno, documentos, habilidades, lugar, manejo, memoria, nube, paginas, personalidad, programas, taller, vista, vozpro
+from . import correo, cuaderno, documentos, habilidades, lugar, manejo, memoria, nube, paginas, personalidad, permiso, programas, taller, vista, vozpro
 from .errores import Fallo
 from .habla import MARCAS, consulta, sin_marcas
 
@@ -668,9 +668,10 @@ class Agente:
             except Fallo as exc:
                 # Lo que no se podria hacer ni con permiso no se le pide a nadie que lo apruebe.
                 del self.pendientes[self._numero]
-                emite(caja.con_tema({"t": "accion", "ve": ve, "ok": False, "dice": str(exc)}, mano))
+                emite(caja.con_tema({"t": "accion", "ve": ve, "ok": False, "dice": getattr(exc, "claro", "") or str(exc)}, mano))
                 return str(exc), True
-            emite({**caja.con_tema({"t": "permiso", "n": self._numero, "ve": ve, "detalle": detalle[:DETALLE]}, mano), "breve": True})
+            claro = {} if recelo else permiso.claro(mano.nombre, args)
+            emite({**caja.con_tema({"t": "permiso", "n": self._numero, "ve": ve, "detalle": detalle[:DETALLE], **({"claro": claro} if claro else {})}, mano), "breve": True})
             return ("NO ESTÁ HECHO. La orden se ha enseñado en la pantalla y espera a que la "
                     "persona la apruebe. Dile solo que lo tiene para aprobar, en menos de ocho palabras y sin "
                     "explicarlo, y termina."), False
@@ -678,7 +679,7 @@ class Agente:
         try:
             salida = mano.hace(args)
         except Fallo as exc:
-            emite(caja.con_tema({"t": "accion", "ve": ve, "ok": False, "dice": str(exc), "sale": mano.sale}, mano))
+            emite(caja.con_tema({"t": "accion", "ve": ve, "ok": False, "dice": getattr(exc, "claro", "") or str(exc), "sale": mano.sale}, mano))
             if mano.falla_ajeno(args, exc):
                 self.ajeno = True
                 return caja.DE_FUERA + str(exc), True
@@ -704,7 +705,7 @@ class Agente:
             self.notas.append(f"[La persona dijo que NO a: {ve}. No se ha hecho.]")
             emite({"t": "accion", "ve": ve + " · no", "ok": True})
             return {"usd": 0.0, "mes": nube.gasto()["usd"], "segundos": 0.0, "dijo": ""}
-        fuera, aparte = "", 0.0
+        fuera, aparte, claro = "", 0.0, ""
         vista.limpia()
         try:
             if mano.nombre == "usar_el_pc":
@@ -723,14 +724,14 @@ class Agente:
                 salida = " ".join(b.get("text", "") for b in salida if b.get("type") == "text")
             salida = str(salida)
         except Fallo as exc:
-            salida, bien = str(exc), False
+            salida, bien, claro = str(exc), False, getattr(exc, "claro", "")
             aparte = float(getattr(exc, "usd", 0.0) or 0.0)
             if mano.falla_ajeno(args, exc):
                 self.ajeno, fuera = True, caja.DE_FUERA
         except Exception as exc:                  # noqa: BLE001
             salida, bien = f"Ha fallado por dentro ({type(exc).__name__}).", False
         # Lo que ha esperado un clic es siempre una orden: se confirma en corto, sea lo que sea.
-        emite({**caja.con_tema({"t": "accion", "ve": ve, "ok": bien, "dice": "" if bien else salida}, mano), "breve": True})
+        emite({**caja.con_tema({"t": "accion", "ve": ve, "ok": bien, "dice": "" if bien else claro or salida}, mano), "breve": True})
         self.tarea += aparte                      # lo que ha costado en la pantalla es de la misma tarea
         fin = self.turno(f"[La persona APROBÓ: {ve}. Se ha ejecutado. "
                           f"{'Resultado' if bien else 'FALLÓ'}:\n{fuera}{salida}\n"

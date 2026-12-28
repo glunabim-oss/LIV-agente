@@ -98,10 +98,10 @@ header{
 }
 .marca{
   display:flex;align-items:center;gap:18px;white-space:nowrap;
-  font-size:20px;font-weight:700;letter-spacing:.14em;color:var(--texto);
+  font-size:30px;font-weight:700;letter-spacing:.1em;color:var(--texto);
 }
 .marca img{display:block;height:40px;width:auto}
-.marca b{font-weight:700;line-height:30px;padding-left:18px;border-left:1px solid var(--borde-vivo)}
+.marca b{font-weight:700;line-height:38px;padding-left:18px;border-left:1px solid var(--borde-vivo)}
 .lado{margin-left:auto;display:flex;align-items:center;gap:20px;color:var(--apagado);font-size:13.5px;white-space:nowrap}
 /* Grabando una reunion: se ve en cualquier panel. El punto late; el rojo es solo para esto. */
 .grabando{display:flex;align-items:center;border:1px solid #f0c4c0;border-radius:999px;background:#fff5f4;overflow:hidden}
@@ -308,11 +308,19 @@ body[data-encuadre] #nucleo{opacity:0;transition:opacity .5s}
 #ahora li.cuenta{display:block;font-size:11.5px;line-height:1.6;color:var(--tenue)}
 
 /* ----- lo gastado: abajo y a un lado, en pequeno ----- */
-/* Con la ventana ancha va en la esquina de abajo a la izquierda, a la altura de las pestanas: una cuenta
-   encima de otra, cada una con su nombre, su cifra y, debajo, lo que hay que saber de ella. */
-.saldos{
-  position:fixed;left:40px;bottom:20px;z-index:3;width:276px;
-  display:flex;flex-direction:column;gap:11px;animation:asoma .6s ease both;
+/* En la esquina de abajo a la izquierda, a la altura de las pestanas y sin marco: solo las dos cifras. Al pulsarlas
+   se abre encima la tarjeta con cada cuenta entera: su nombre, su cifra y, debajo, lo que hay que saber de ella. */
+.saldos{position:fixed;left:32px;bottom:20px;z-index:4;animation:asoma .6s ease both}
+.saldo-breve{
+  display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:2px;min-height:48px;padding:4px 8px;
+  border:0;border-radius:10px;background:none;cursor:pointer;font:inherit;font-size:12px;line-height:1.4;color:var(--tenue);white-space:nowrap;
+}
+.saldo-breve b{font-weight:600;color:var(--apagado)}
+.saldo-breve:hover,.saldo-breve[aria-expanded="true"]{background:var(--alza)}
+.saldo-breve .falta,.saldo-breve .falta b{color:var(--aviso);font-weight:600}
+.saldo-todo{
+  position:absolute;left:0;bottom:calc(100% + 8px);width:308px;padding:16px;display:flex;flex-direction:column;gap:11px;
+  border:1px solid var(--borde);border-radius:var(--radio);background:var(--tarjeta);box-shadow:var(--sombra);
 }
 #indClaude{cursor:pointer}
 .saldo{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:5px 12px}
@@ -344,6 +352,8 @@ body[data-encuadre] #nucleo{opacity:0;transition:opacity .5s}
 .saludo p{font-size:16px;line-height:1.55;color:var(--apagado)}
 .saludo .hola{font-size:34px;font-weight:700;letter-spacing:-.02em;line-height:1.15;color:var(--texto)}
 body.hablando .saludo,body[data-escena="ella"] .saludo{display:none}
+/* Dos hilos: en su pantalla, lo que se charla con ella; en «Trabajar», lo de trabajo. */
+body[data-escena="ella"] #hablado>[data-hilo="trabajo"],body:not([data-escena="ella"]) #hablado>[data-hilo="liv"]{display:none}
 body:not(.hablando) main{display:none}
 main{
   min-height:0;overflow-y:auto;width:min(900px,100%);padding:10px 8px 14px;
@@ -529,6 +539,19 @@ body[data-escena="ella"]:not([data-escribe]) .barra{display:none}
   /* Un correo largo se recorre dentro de su caja: los botones siguen a la vista. */
   max-height:30vh;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent;
 }
+/* El permiso en palabras: la pregunta, donde, a que afecta y la orden exacta plegada. */
+.pm-todo{flex:1 1 100%;min-width:0;display:grid;gap:8px;text-align:left}
+.pm-que{margin:0;font-size:19px;line-height:1.35;font-weight:650;color:var(--texto)}
+.permiso .pm-donde{font-size:13.5px;color:var(--suave)}
+.permiso .pm-para{font-size:14.5px;color:var(--texto)}
+.pm-puntos{margin:2px 0;padding:10px 14px 10px 30px;display:grid;gap:4px;background:var(--hueco);border-radius:10px;font-size:14.5px;line-height:1.45;color:var(--texto);
+  max-height:30vh;overflow:auto;overflow-wrap:anywhere}
+.permiso .pm-ojo{padding:8px 12px;border-radius:10px;font-size:14px;color:var(--aviso);background:var(--alza)}
+.permiso .pm-vuelta{font-size:13.5px;color:var(--suave)}
+.pm-mas{flex:1 1 100%;min-width:0}
+.pm-mas summary{cursor:pointer;font-size:13px;color:var(--enlace);padding:4px 0}
+.permiso .pm-mas pre{max-height:24vh}
+.permiso:has(>.pm-todo)>button{white-space:nowrap}
 .permiso button,.llave button{
   min-height:40px;font-size:14px;font-weight:600;cursor:pointer;padding:0 20px;border-radius:10px;
   background:transparent;color:var(--suave);border:1px solid var(--borde-vivo);
@@ -547,10 +570,15 @@ body:not([data-escena="charla"]) main>.permiso{
   order:1;position:sticky;bottom:0;z-index:1;flex:0 1 auto;min-height:216px;
   display:grid;grid-template-columns:auto auto minmax(0,1fr);align-content:start;
 }
-body:not([data-escena="charla"]) main>.permiso:has(pre){grid-template-rows:auto auto minmax(56px,auto)}
+body:not([data-escena="charla"]) main>.permiso:has(>pre){grid-template-rows:auto auto minmax(56px,auto)}
 body:not([data-escena="charla"]) main>.permiso:has(.lleva){min-height:286px}
 body:not([data-escena="charla"]) main>.permiso::before,
-body:not([data-escena="charla"]) main>.permiso>:is(p,pre,.lleva){grid-column:1/-1}
+body:not([data-escena="charla"]) main>.permiso>:is(p,pre,.lleva,.pm-todo,.pm-mas){grid-column:1/-1}
+/* En la columna de al lado lo que se recorre es el texto: los botones no se van nunca de la vista. */
+body:not([data-escena="charla"]) main>.permiso:has(>.pm-todo){grid-template-rows:auto minmax(80px,1fr) auto auto;min-height:min(300px,100%);max-height:100%}
+body:not([data-escena="charla"]) main>.permiso>.pm-todo{align-self:stretch;min-height:0;overflow-y:auto;align-content:start;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
+body:not([data-escena="charla"]) main>.permiso .pm-puntos{max-height:none;overflow:visible}
+body:not([data-escena="charla"]) main>.permiso .pm-mas pre{max-height:16vh}
 body:not([data-escena="charla"]) main>.permiso>pre{align-self:stretch;min-height:0;max-height:none}
 .llave{border-color:var(--borde);padding:18px 20px;gap:10px}
 .llave p{flex:1 1 100%;font-size:14px;line-height:1.6;color:var(--suave)}
@@ -945,13 +973,13 @@ li.tarea .que[role="button"]:hover,li.tarea .que[role="button"]:focus-visible{co
 .panel li.tarea .tarea-nota{grid-column:2;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;white-space:pre-line;overflow-wrap:anywhere;font-size:13px;line-height:17px;color:var(--suave)}
 .panel li.tarea .datos .proy{max-width:72%}
 /* Solo la casilla: el logo de arriba tambien es .marca, y le salia este cuadro detras. */
-button.marca{
+button.marca:not([data-escena]){
   flex:none;position:relative;width:20px;height:20px;padding:0;border:1.6px solid #8fabd0;border-radius:6px;background:var(--tarjeta);
   cursor:pointer;transition:border-color .15s,background .15s;
 }
-button.marca:hover{border-color:var(--acento)}
-button.marca[aria-pressed="true"]{background:var(--degradado);border-color:transparent}
-button.marca[aria-pressed="true"]::after{
+button.marca:not([data-escena]):hover{border-color:var(--acento)}
+button.marca:not([data-escena])[aria-pressed="true"]{background:var(--degradado);border-color:transparent}
+button.marca:not([data-escena])[aria-pressed="true"]::after{
   content:"";position:absolute;left:5.5px;top:1.5px;width:5px;height:10px;
   border:solid var(--sobre-acento);border-width:0 2px 2px 0;transform:rotate(45deg);
 }
@@ -1726,8 +1754,7 @@ button.mo-cifra:hover{background:var(--alza)}
 .mo-entero{display:flex;flex-direction:column;gap:12px;min-height:0}
 .mo-entero[hidden]{display:none}
 .mt-barra{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px}
-.mt-barra select,.mt-barra input{padding:9px 12px;border:1px solid var(--borde-vivo);border-radius:10px;background:var(--tarjeta);font-family:inherit;font-size:14px;color:var(--texto)}
-.mt-barra select{max-width:min(420px,50vw);font-weight:600}
+.mt-barra input{padding:9px 12px;border:1px solid var(--borde-vivo);border-radius:10px;background:var(--tarjeta);font-family:inherit;font-size:14px;color:var(--texto)}
 .mt-barra input{width:240px}
 .mt-barra>button{padding:9px 6px;border:0;background:none;color:var(--enlace);font-size:14px;font-weight:600;cursor:pointer}
 .mt-barra>.cu-atras{display:block;max-width:min(300px,30vw);min-height:42px;padding:0 16px 0 12px;border:1px solid var(--borde-vivo);border-radius:10px;background:var(--tarjeta);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1997,40 +2024,9 @@ button.mo-cifra:hover{background:var(--alza)}
 }
 
 /* ----- segun el tamano de la ventana ----- */
-/* En esa esquina el plano de fondo se aparta, igual que detras de ella: las cifras se leen sobre limpio. */
-@media (min-width:1840px){
-  body[data-escena="ella"] .escenario::before{
-    -webkit-mask-image:radial-gradient(ellipse 46% 60% at 50% 34%,transparent 62%,#000 100%),
-                       radial-gradient(ellipse 360px 190px at 170px 100%,transparent 56%,#000 100%);
-    mask-image:radial-gradient(ellipse 46% 60% at 50% 34%,transparent 62%,#000 100%),
-               radial-gradient(ellipse 360px 190px at 170px 100%,transparent 56%,#000 100%);
-    -webkit-mask-composite:source-in;mask-composite:intersect;
-  }
-}
-/* Sin sitio en la esquina (las pestanas llegan hasta ahi), lo gastado pasa a una linea encima de las
-   pestanas, tambien a la izquierda: nombre, cifra, la barra y lo que queda, todo seguido. */
-@media (max-width:1839px){
-  :root{--tira:38px}
-  .saldos{
-    position:static;flex:none;width:auto;z-index:2;padding:6px 40px 8px;
-    flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:2px 18px;
-  }
-  .saldo{display:flex;align-items:baseline;gap:8px;min-width:0}
-  .saldo + .saldo{padding:0 0 0 18px;border-top:0;border-left:1px solid var(--borde)}
-  .saldo .cifra b{font-size:14.5px}
-  .saldo .medidor{flex:none;align-self:center;width:64px;margin:0}
-  .saldo .resto{flex-wrap:nowrap;gap:0 7px;white-space:nowrap}
-  .saldo .resto span + span::before{content:"·";margin-right:7px}
-}
-/* Mas estrecha aun, la fecha en que se renuevan sobra en la linea: queda al pasar el raton. */
-@media (max-width:899px){
-  #vozVuelve{display:none}
-}
-/* Y en la mas estrecha, con la barra de escribir abierta o un aviso a la vista, la linea deja su sitio:
-   ahi no cabe todo, y lo que hay que leer es lo otro. */
-@media (max-width:719px){
-  body[data-escribe] .saldos,body:has(#aviso:not([hidden])) .saldos{display:none}
-}
+/* Al lado de las pestanas mientras quepa. Mas estrecha no cabe, y esta en «Tu PC» y en Ajustes. */
+@media (max-width:1439px){.saldos{left:12px}}
+@media (max-width:1219px){.saldos{display:none}}
 /* Las fichas flotantes necesitan sitio a los lados de la lente. */
 @media (max-width:1279px){
   body[data-escena="ella"] .flota{display:none}
@@ -2147,20 +2143,16 @@ button.mo-cifra:hover{background:var(--alza)}
   .cabeza .frases{display:none}
   .reloj .clima span{display:none}
   :root{--cabe-ancho:160px}
-  .saldos{padding:6px 24px 8px}
 }
 @media (max-width:719px){
   header{padding:0 16px;gap:10px;height:58px}
   .escenario{padding:0 14px}
-  .marca{gap:10px;font-size:15px;letter-spacing:.1em}
+  .marca{gap:10px;font-size:22px;letter-spacing:.08em}
   .marca img{height:28px}
   .marca b{padding-left:10px}
   .reloj{display:none}
   :root{--cabe-ancho:110px;--tira:56px}
-  .saldos{padding:6px 14px 8px}
   /* en dos lineas, una por cuenta, y sin la raya que las separaba de lado */
-  .saldo{flex:1 1 100%}
-  .saldo + .saldo{padding-left:0;border-left:0}
   .dice{font-size:22px}
   .saludo .hola{font-size:26px}
   .botones{gap:12px}

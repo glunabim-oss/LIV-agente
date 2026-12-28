@@ -956,11 +956,13 @@ def panel(persona=None, agente=None) -> dict:
     en = lambda g: [t["nombre"] for t in _lista(m.get("tableros")) if g["id"] in t["estan"]]          # noqa: E731
     from . import monday_agentes, monday_areas, monday_sistema
     suyos = monday_agentes.panel(agente) if m.get("hecho") else None
+    donde = monday_areas.donde() if m.get("hecho") else {}
     return {
         "conectado": True, "areas": monday_areas.panel() if m.get("hecho") else None, "sistema": monday_sistema.resumen(), "guia": _su_guia(), "agentes": suyos, "dentro": dentro, "va": va, "falla": dict(_FALLO) if _FALLO and not va else None, "rutinas": en_rutinas(), "parada": PARADA, "dias": SEMANA,
         "mapa": {"hecho": m["hecho"], "general": notas["general"], "sin_leer": len(m.get("sin_leer") or []), "mal": m.get("mal") or [],
                  "gente": [{"id": g["id"], "nombre": g["nombre"], "agente": bool(g.get("agente"))} for g in _lista(m.get("gente"))],
-                 "tableros": [{**{k: t[k] for k in ("id", "nombre", "espacio", "url", "cuantas", "dice")}, "nota": notas["tablero"].get(t["id"], ""), "sigue": t["id"] in m["sigue"],
+                 "tableros": [{**{k: t[k] for k in ("id", "nombre", "espacio", "url", "cuantas", "dice")}, "nota": notas["tablero"].get(t["id"], ""), **donde.get(t["id"], {}), "oculto": monday_areas.oculto(t),
+                               "sigue": t["id"] in m["sigue"],
                                "columnas": [c["titulo"] for c in t["columnas"] if c["tipo"] not in ("name", "subtasks")],
                                "papel": t["papel"], "elegibles": [{"id": c["id"], "n": c["titulo"], "tipo": PARA.get(c["tipo"]), "dia": c["tipo"] == "date", "estados": c.get("estados") or []}
                                                                   for c in t["columnas"] if c["tipo"] in PARA],
@@ -1015,6 +1017,9 @@ def desde_ventana(dato: dict) -> dict:
                     raise Fallo(f"Caben {SIGUE_MAX} tableros a la vez. Deja de seguir alguno.", "MONDAY_MUCHOS", 409)
                 sigue.append(t["id"])
             _guarda(sigue=sigue)
+    elif hace == "oculta":
+        from . import monday_areas
+        monday_areas.oculta(dato.get("tablero"), dato.get("si") is True)
     elif hace == "lee":
         _corrige(_busca(dato.get("tablero")), dato.get("papel"), dato.get("hechos") if isinstance(dato.get("hechos"), list) else [])
     elif hace == "cambia":

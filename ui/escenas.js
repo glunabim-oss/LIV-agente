@@ -51,6 +51,7 @@ function pon(nombre, callada){                   // `callada`: el correo se va a
     b.setAttribute('aria-pressed', String(b.dataset.escena === (MODULO[nombre] || nombre)));
   LivMarco.escena(nombre);
   if(!manos) return true;
+  if(cambia && manos.llega) manos.llega(nombre);
   if(nombre === 'agenda'){ trae_mes(); if(cambia) manos.refresca(); }
   else if(nombre === 'correo'){ if(!callada && (cambia || !buzon.vista)) trae_correo({}); }
   else if(nombre === 'contactos'){ if(cambia || (!gente.vista && !gente.pidiendo)) trae_contactos(); }
@@ -86,7 +87,7 @@ function paso(ev){
     return;
   }
   // Se ha puesto a trabajar en un programa o a modelar: se ve en «Trabajar», y no en la lista de conexiones.
-  if(ev && ev.trabaja){ if(escena !== 'charla') pon('charla'); LivTaller.trae(); return; }
+  if(ev && ev.trabaja){ if(manos && manos.esTrabajo) manos.esTrabajo(); if(escena !== 'charla') pon('charla'); LivTaller.trae(); return; }
   if(!TEMAS.includes(tema)) return;
   // En «Trabajar» se queda: mire un archivo, la agenda o un programa, lo que hace se lee ahi mismo. Solo se va a otro
   // panel si la persona pide verlo.

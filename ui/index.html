@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LIV</title>
-<link rel="icon" href="/icono.svg">
+<link rel="icon" href="/liv.svg">
 <link rel="stylesheet" href="/cara.css">
 <link rel="stylesheet" href="/modulos.css">
 <script defer src="/sonido.js"></script>
@@ -26,6 +26,7 @@
 <script defer src="/conexiones.js"></script>
 <script defer src="/formato.js"></script>
 <script defer src="/taller.js"></script>
+<script defer src="/elige.js"></script>
 <script defer src="/tablon.js"></script>
 <script defer src="/sistema.js"></script>
 <script defer src="/monday.js"></script>
@@ -515,7 +516,7 @@
       <div class="cuerpo mo-entero" id="mEntero" hidden>
         <div class="mt-barra">
           <button type="button" class="cu-atras" id="mtAtras" hidden></button>
-          <select id="mtElige" aria-label="Qué tablero"></select>
+          <button type="button" id="mtElige" class="el-abre" aria-haspopup="dialog" aria-expanded="false" aria-controls="mtTableros"></button>
           <form id="mtForma"><input type="search" id="mtBusca" maxlength="100" placeholder="Buscar una tarea" aria-label="Buscar una tarea en este tablero"></form>
           <button type="button" id="mtAlDia">Actualizar</button>
           <button type="button" id="mtColumnas" hidden></button>
@@ -1142,6 +1143,10 @@
 
   <!-- Lo gastado en Claude y en ElevenLabs: abajo y a un lado, en pequeno. Es lo unico que acompana a LIV. -->
   <aside class="saldos" id="saldos" aria-label="Lo gastado">
+    <button type="button" class="saldo-breve" id="saldoBreve" aria-expanded="false" aria-controls="saldoTodo" title="Lo gastado este mes. Pulsa para ver el detalle">
+      <span>Claude <b id="gastoBreve">0,00 $</b></span><span id="vozBreve" hidden></span>
+    </button>
+    <div class="saldo-todo" id="saldoTodo" hidden>
     <div class="saldo" id="indClaude"
          title="Lo que LIV calcula que llevas gastado en Claude este mes. La factura la da Anthropic.">
       <h3>Claude</h3>
@@ -1154,7 +1159,14 @@
       <div class="medidor" id="vozBarra" aria-hidden="true"></div>
       <p class="resto"><span id="vozResto"></span><span id="vozVuelve"></span></p>
     </div>
+    </div>
   </aside>
+  <!-- Los tableros de Monday, por areas, para elegir uno o cuales se ven. -->
+  <div class="el-caja" id="mtTableros" role="dialog" aria-labelledby="mtListaTitulo" popover="manual" hidden>
+    <div class="el-cabeza"><h3 id="mtListaTitulo">Tableros</h3><input type="search" id="mtListaBusca" maxlength="80" autocomplete="off" placeholder="Buscar tablero" aria-label="Buscar tablero"></div>
+    <div class="el-lista" id="mtLista"></div>
+    <div class="el-pie" id="mtListaPie"></div>
+  </div>
 
   <nav class="temas" id="temas" aria-label="Módulos">
     <button type="button" data-escena="ella" aria-pressed="false"><svg class="dib" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500l1.900 5.100a2.600 2.600 0 0 0 1.500 1.500l5.100 1.900-5.100 1.900a2.600 2.600 0 0 0-1.500 1.500L12 20.500l-1.900-5.100a2.600 2.600 0 0 0-1.500-1.500L3.500 12l5.100-1.900a2.600 2.600 0 0 0 1.500-1.500z"/></svg><span>LIV</span></button>

@@ -26,8 +26,9 @@ def es_de_fuera(numero: str) -> bool:
 
 def _llama(sitio: str, puerto: int, espera) -> socket.socket:
     numeros = list(dict.fromkeys(s[4][0] for s in socket.getaddrinfo(sitio, puerto, type=socket.SOCK_STREAM)))
-    if not numeros or not all(es_de_fuera(n) for n in numeros):
-        raise OSError("no es de internet")
+    de_aqui = next((n for n in numeros if not es_de_fuera(n)), None)
+    if not numeros or de_aqui:
+        raise OSError(f"no es de internet: {de_aqui or 'sin dirección'}")
     fallo = None
     for numero in numeros[:4]:                    # si uno no contesta (IPv6 sin red), el siguiente
         try:

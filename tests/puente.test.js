@@ -3048,3 +3048,45 @@ test('Si «Oye LIV» está encendida, al abrir la ventana ya escucha su nombre; 
   assert.deepEqual(await con({hay:true,puesto:false,listo:false,sensible:'normal'}),{puesto:[false],oculto:false});
   assert.deepEqual(await con({hay:false,puesto:false}),{puesto:[false],oculto:true});
 });
+
+// ───── Dos hilos: lo que se charla con ella y lo de trabajo ─────
+// Una ventana que cambia de escena de verdad: la de siempre solo dice que está con ella.
+function enEscena(){
+  const e={donde:'ella',v:null};
+  e.pon=caja=>{const antes=caja.LivEscenas;caja.LivEscenas=new Proxy({},{get:(_,k)=>k==='cual'?()=>e.donde:k==='pon'?a=>{e.donde=a;if(e.v)e.v.manos().llega(a);return true}:antes[k]})};
+  return e;
+}
+test('Lo de trabajo no sale en la pantalla de LIV: un modelo listo se avisa ahí y se ve en «Trabajar»',async()=>{
+  const e=enEscena(), v=e.v=await abre({},{prepara:caja=>{e.pon(caja);caja.LivGasto={dibujo:()=>new El('section'),ajustes(){}}}});
+  vm.runInContext("ensenaDibujo({n:3,usd:1,boceto:{boceto:'b3',nombre:'Caldera',medidas:'500 × 560 × 823',vale:true,revisado:true,pegas:[]}})",v.caja);
+  const hablando=()=>v.caja.document.body.classList.contains('hablando');
+  assert.equal(hablando(),false,'su pantalla no cambia');
+  assert.match(v.ids.aviso.textContent,/El modelo de «Caldera» está listo\. Ver en «Trabajar»/);
+  v.ids.aviso.children.find(k=>k.tag==='button').onclick();
+  assert.deepEqual([e.donde,hablando(),v.ids.aviso.hidden,v.ids.hablado.children[0].hilo],['charla',true,true,'trabajo']);
+  v.caja.LivEscenas.pon('ella');assert.equal(hablando(),false);
+});
+test('Lo que empieza charlando y resulta ser trabajo se va entero a «Trabajar», y lo de antes se queda con ella',async()=>{
+  let suelta;
+  const e=enEscena(), v=e.v=await abre({turno:()=>new Promise(r=>{suelta=()=>r([{t:'texto',d:'Hecho.'},FIN])})},{prepara:caja=>e.pon(caja)});
+  vm.runInContext("di('hola','pides');di('Hola.','dice')",v.caja);
+  v.ids.dicho.value='modela una caldera';const va=v.ids.barra.onsubmit({preventDefault(){}});
+  for(let i=0;i<20&&!suelta;i++)await new Promise(r=>setImmediate(r));
+  v.manos().esTrabajo();v.caja.LivEscenas.pon('charla');
+  suelta();await va;
+  assert.deepEqual(v.ids.hablado.children.map(k=>[k.textContent,k.hilo]).slice(0,4),[['hola','liv'],['Hola.','liv'],['modela una caldera','trabajo'],['Hecho.','trabajo']]);
+});
+
+test('El permiso se lee en palabras: la pregunta, a qué afecta y botones que dicen qué hacen; la orden exacta, plegada',async()=>{
+  const v=await abre({turno:()=>[{t:'permiso',n:7,ve:'AutoCAD · borrar objetos',detalle:'{"handles":["1049A"]}',claro:{que:'Borrar 148 objetos',donde:'AutoCAD · Planta.dwg',
+    para:'quito los ductos viejos',puntos:['Son: 120 líneas, 28 textos'],vuelta:'Si no te gusta, se deshace en AutoCAD con Ctrl+Z.',si:'Sí, borrar'}},FIN]});
+  v.ids.dicho.value='borra los ductos viejos';await v.ids.barra.onsubmit({preventDefault(){}});
+  const caja=v.ids.hablado.children.find(k=>k.className==='permiso'), todo=caja.children[0];
+  const de=c=>todo.children.find(k=>k.className===c);
+  assert.equal(de('pm-que').textContent,'¿Borrar 148 objetos?');
+  assert.equal(de('pm-para').textContent,'Para qué: quito los ductos viejos');
+  assert.equal(de('pm-puntos').children[0].textContent,'Son: 120 líneas, 28 textos');
+  const mas=caja.children.at(-1);
+  assert.deepEqual([mas.open,mas.children[1].textContent],[false,'{"handles":["1049A"]}'],'entera, pero sin estorbar');
+  assert.deepEqual(caja.children.filter(k=>k.tag==='button').map(k=>k.textContent),['Sí, borrar','No, déjalo como está']);
+});
