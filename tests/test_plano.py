@@ -21,6 +21,7 @@ class Acad:
         self.dibujos, self.fijado, self.escrito, self.entre = {}, None, [], lambda h: None
         self.abre("d1", "Planta.dwg", objetos)
         self.cerradas, self.pagina, self.pedido, self.mandado, self.a_medias = set(cerradas), pagina, [], [], False
+        self.vista = {"current_space": "model", "current_layout": "Model"}
 
     def abre(self, cual, titulo="", objetos=()):
         """Poner un dibujo delante, como hace la persona con la pestana."""
@@ -69,7 +70,7 @@ class Acad:
         return {}
 
     def dwg_get_drawing_info(self, _d):
-        return {"drawing_name": "Planta.dwg", "insunits": "Meters"}
+        return {"drawing_name": "Planta.dwg", "insunits": "Meters", **self.vista}
 
     def dwg_list_layers(self, _d):
         return {"layers": [{"name": c, "is_locked": c in self.cerradas, "is_frozen": False, "is_off": False} for c in {o["capa"] for o in self.o.values()} | {"VACIA"}]}
@@ -135,6 +136,11 @@ class PlanoTests(ConPlano):
         self.assertIn("- M-DUCTO: 2", dice)
         self.assertIn("Capas sin nada: VACIA", dice)
         self.assertEqual(self.acad.mandado, [])
+
+    def test_from_a_layout_the_card_says_the_change_goes_in_the_model(self):
+        self.assertNotIn("presentación", plano.propone(self.TODO).detalle)
+        self.acad.vista = {"current_space": "paper", "current_layout": "Layout1"}
+        self.assertIn("Estás viendo la presentación «Layout1» y el cambio se hace en Modelo", plano.claro(plano.propone(self.TODO))["ojo"][0])
 
     def test_clean_scale_and_centre_go_in_one_operation_with_one_yes(self):
         self.assertIn("en una sola operación", self.aprueba(**self.TODO))

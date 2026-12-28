@@ -23,15 +23,13 @@ from .errores import Fallo
 
 ENTRAN = ("MEMORIA", "AVISOS", "AJUSTES", "GASTO", "DIARIO", "RUTINAS", "CORREO", "FIRMA", "AGENDA", "TAREAS", "CONTACTOS",
           "PROYECTOS", "REUNIONES", "REVISIONES", "PERSONALIDAD", "MONDAY", "MONDAY_GUIA", "MONDAY_AGENTES", "MONDAY_PROYECTOS",
-          "MONDAY_SISTEMA", "MONDAY_ESTADO", "ACTOS", "TABLERO", "COBROS", "PEDIDOS")
+          "MONDAY_SISTEMA", "MONDAY_ESTADO", "ACTOS", "TABLERO", "COBROS", "PEDIDOS", "OPERACIONES")
 NO_ENTRAN = {"ENSAYO": "copias de un plano para ensayar", "CLAVE": "es una clave", "CLAVE_VOZ": "es una clave", "CONEXIONES": "lleva las llaves de los programas",
              "BIMCOLLAB": "es un permiso de entrada", "MCP": "puede llevar claves escritas a mano",
              "INICIATIVA": "solo dice que se ha contado ya", "COBROS_HOJAS": "siguen en el correo",
              "TURNOS": "solo sirve para buscar averias", "PROGRAMAS": "se vuelven a instalar", "PAQUETES": "se vuelven a bajar",
              "CAPTURAS": "son de usar y tirar", "VENTANA": "es del navegador",
-             "DANADOS": "son los archivos rotos",
-             "OPERACIONES": "esta versión ya sabe recuperarlo; se guardará desde la siguiente, para que volver a la de antes no deje una copia que no entiende"}
-YA_LEE = ("OPERACIONES",)                                    # lo que aun no se guarda, pero se acepta en una copia de una LIV mas nueva
+             "DANADOS": "son los archivos rotos"}
 CARPETAS = {"HABILIDADES": ("*",), "SALA": ("*.txt",)}       # de las reuniones, lo escrito y no el audio
 FIRMA_FOTO = re.compile(r"firma\.(png|jpe?g|gif|webp)")
 SECRETOS = {"CORREO": ("secreto",)}                          # campos que se quitan antes de guardar
@@ -61,7 +59,9 @@ def _dentro() -> tuple[dict[str, bytes], dict[str, tuple]]:
             ruta: Path = getattr(lugar, nombre)
             if not ruta.is_file():
                 continue
-            crudo = lugar.insiste(ruta.read_bytes)
+            crudo = almacen.entera() if nombre == "OPERACIONES" else lugar.insiste(ruta.read_bytes)
+            if crudo is None:
+                continue
             if nombre in SECRETOS:
                 dato = json.loads(crudo)
                 crudo = json.dumps({k: v for k, v in dato.items() if k not in SECRETOS[nombre]}, ensure_ascii=False).encode()
@@ -154,7 +154,7 @@ def _todas() -> list[Path]:
 
 def _vale(ruta: Path) -> dict[str, bytes]:
     """Lo que trae una copia, solo si es una copia de LIV entera. Lo que no se guarda tampoco se recupera."""
-    nombres = {getattr(lugar, n).name for n in (*ENTRAN, *YA_LEE)}
+    nombres = {getattr(lugar, n).name for n in ENTRAN}
     out = {}
     with zipfile.ZipFile(ruta) as z:
         if sum(i.file_size for i in z.infolist()) > PESA:

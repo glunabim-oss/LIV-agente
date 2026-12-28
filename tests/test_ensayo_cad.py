@@ -36,7 +36,7 @@ class Acad:
         self.original = Path(carpeta) / f"{SECRETO}.dwg"
         self.original.write_bytes(b"AC1032" + bytes(range(256)) * 40)
         self.abre(self.original)
-        self.cerrado = False
+        self.cerrado, self.papel = False, False
 
     # ───── lo que hace la persona ─────
     def abre(self, ruta):
@@ -49,7 +49,9 @@ class Acad:
     def pulsa(self, texto):
         """Las respuestas de la persona en la consola."""
         d = self.docs[self.delante]
-        if "Ctrl+Z" in texto and d["pasos"]:
+        if "pestaña «Modelo»" in texto:
+            self.papel, d["n"] = False, d["n"] + 1
+        elif "Ctrl+Z" in texto and d["pasos"]:
             d["hechos"].append(json.loads(json.dumps(d["objetos"])))
             d["objetos"], d["n"] = d["pasos"].pop(), d["n"] + 1
         elif "Ctrl+Y" in texto and d["hechos"]:
@@ -110,7 +112,8 @@ class Acad:
         return {}
 
     def dwg_get_drawing_info(self, _d):
-        return {"drawing_name": SECRETO, "insunits": "Meters"}
+        papel = self.papel and self.docs[self.delante]["ruta"] != self.original
+        return {"drawing_name": SECRETO, "insunits": "Meters", "current_space": "paper" if papel else "model", "current_layout": SECRETO if papel else "Model"}
 
     def dwg_list_layers(self, _d):
         return {"layers": [{"name": o["capa"], "is_locked": o["capa"] == "CERRADA"} for o in self.planta.values()]}
@@ -322,7 +325,7 @@ class AntesDeEmpezarTests(Montado):
 class LoQueFaltaTests(Montado):
     """Como acabo la segunda vez en su PC: tres preguntas sin respuesta y las demas bien."""
     def deja(self, **cambia):
-        pasos = {"2_lectura": {"objetos": 18298}, "1_contador": {"deshacer": {"lo_mueve": False}}, "atomico": {"sabido": op.REVERTIDO, "queda_como_estaba": True},
+        pasos = {"2_lectura": {"objetos": 18298}, "1_contador": {"deshacer": {"lo_mueve": True, "observado": op.COMO_EL_RESULTADO}, "se_vio": True}, "atomico": {"sabido": op.REVERTIDO, "queda_como_estaba": True},
                  "5_protegida": {"fallo": "QUERY_CHANGED"}, "4_otro_delante": {"sabido": op.RECHAZADO, "la_1_sigue_igual": True}, "6_desvio": {"por_1000": {"segundos": 2}},
                  "3_largo": {"sabido": op.SIN_RESPUESTA}, "7_cortada": {"sabido": op.SIN_RESPUESTA}, "7_reabierta": {"fallo": "MCP_FALLO"}}
         lugar.ENSAYO.mkdir(parents=True, exist_ok=True)
@@ -349,9 +352,45 @@ class LoQueFaltaTests(Montado):
         self.assertNotIn("de_antes", self.ensaya())
 
     def test_an_undo_that_does_nothing_is_tried_twice_and_explained(self):
-        informe = self.ensaya(lambda t: "1" if "¿Qué pasó?" in t else "" if "Ctrl+Z" in t else self.acad.pulsa(t))
+        informe = self.ensaya(lambda t: "1" if "¿Qué pasó" in t else "" if "Ctrl+Z" in t or "_U" in t else self.acad.pulsa(t))
         self.assertEqual({k: informe["pasos"]["1_contador"]["deshacer"][k] for k in ("lo_mueve", "dice_la_persona")}, {"lo_mueve": False, "dice_la_persona": "no hizo nada"})
         self.assertNotIn("rehacer", informe["pasos"]["1_contador"])
+
+    def test_an_undo_that_undoes_something_else_is_not_taken_for_ours(self):
+        """Paso en su PC: Ctrl+Z movio el contador, el dibujo seguia movido y la ventana le dijo «Lo ha deshecho»."""
+        preguntas = []
+
+        def responde(t):
+            preguntas.append(t)
+            if "Ctrl+Z" in t or "_U" in t:
+                self.acad.docs[self.acad.delante]["n"] += 1
+                return ""
+            return "2" if "¿Qué pasó" in t else self.acad.pulsa(t)
+        paso = self.ensaya(responde)["pasos"]["1_contador"]
+        self.assertEqual({k: paso["deshacer"][k] for k in ("lo_mueve", "volvio", "con", "observado", "dice_la_persona")},
+                         {"lo_mueve": True, "volvio": False, "con": "", "observado": op.COMO_EL_RESULTADO, "dice_la_persona": "deshizo otra cosa"})
+        self.assertTrue([t for t in preguntas if "_U" in t])
+        self.assertFalse([t for t in preguntas if "Lo ha deshecho" in t])
+        self.assertNotIn("rehacer", paso)
+
+    def test_if_the_copy_opens_in_a_layout_it_goes_to_the_model_first(self):
+        self.acad.papel = True
+        informe = self.ensaya()
+        paso = informe["pasos"]["1_contador"]
+        self.assertEqual((paso["en_modelo"], paso["leer_no_lo_mueve"], paso["deshacer"]["volvio"], paso["deshacer"]["con"], paso["deshacer"]["seguia_en_modelo"]), (True, True, True, "ctrl_z", True))
+        self.assertNotIn(SECRETO, json.dumps(informe, ensure_ascii=False))
+
+    def test_in_a_layout_nothing_is_moved_and_it_is_asked_again_next_time(self):
+        self.acad.papel, movidos = True, []
+        real = self.acad.pulsa
+
+        def responde(t):
+            if "¿Lo has visto" in t:
+                movidos.append(t)
+            return "" if "pestaña «Modelo»" in t else real(t)
+        paso = self.ensaya(responde)["pasos"]["1_contador"]
+        self.assertEqual((paso["hecho"], paso["en_modelo"], movidos), (False, False, []))
+        self.assertFalse(ensayo_cad.CONTESTADA["1_contador"](paso))
 
     def test_the_change_to_undo_is_one_you_can_see(self):
         """La primera vez se movio un objeto un milimetro: la persona solo vio el encuadre, y con razon dijo que no habia cambio."""

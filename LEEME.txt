@@ -356,7 +356,8 @@ asegurar al cambiar un plano, y siempre sobre una copia.
   cambio mira que el dibujo que tienes delante sea la copia; si te pasas a
   otro plano, no escribe en él. Al final comprueba que el original sigue igual.
 - Tarda entre 5 y 15 minutos. Te pide tres cosas a mano: Ctrl+Z, Ctrl+Y y
-  cerrar una copia sin guardar. Hacia el final AutoCAD se queda quieto unos
+  cerrar una copia sin guardar. Si la copia se abre en una presentación, te
+  pide pasar antes a la pestaña Modelo. Hacia el final AutoCAD se queda quieto unos
   40 segundos: es a propósito.
 - Si lo repites, se guarda lo que ya quedó contestado y solo hace lo que falta.
 - Si tienes los scripts de AutoCAD encendidos, te pregunta si puede probar un
@@ -1404,7 +1405,8 @@ Cómo trabaja en ellos:
   AutoCAD no contesta, te dice que no sabe si se hizo, no lo repite sola y te
   avisa en la siguiente tarjeta de ese dibujo. «Hecho» es lo que dice
   AutoCAD: LIV todavía no vuelve a leer el plano para comprobarlo. El
-  historial se queda en este PC un año, y aún no entra en la copia diaria.
+  historial se guarda un año y entra en la copia de seguridad diaria. Los
+  cambios van siempre en Modelo: si estás en una presentación, te lo avisa.
 - SCRIPTS (Revit, AutoCAD y Blender): apagados. Un script puede hacer
   cualquier cosa, así que los enciendes tú en el panel, y aun así cada uno
   se enseña entero y espera tu clic. En Blender hacen falta para modelar.

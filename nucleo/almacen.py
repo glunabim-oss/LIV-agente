@@ -129,6 +129,28 @@ def vale(ruta) -> bool:
         return False
 
 
+def entera() -> bytes | None:
+    """La base tal como esta ahora, para la copia de seguridad, aunque se este escribiendo. None si no hay o esta rota."""
+    if not lugar.OPERACIONES.is_file():
+        return None
+    a = lugar.OPERACIONES.with_name("operaciones.para-copia")
+    try:
+        a.unlink(missing_ok=True)
+        de, hasta = sqlite3.connect(lugar.OPERACIONES, timeout=ESPERA), sqlite3.connect(a)
+        try:
+            de.backup(hasta)
+        finally:
+            hasta.close()
+            de.close()
+        return lugar.insiste(a.read_bytes)
+    except sqlite3.Error as exc:
+        if vale(lugar.OPERACIONES):
+            raise OSError("no he podido copiar el historial de los planos") from exc
+        return None                               # rota: se aparta al usarla. No impide copiar lo demas
+    finally:
+        a.unlink(missing_ok=True)
+
+
 def pon(crudo: bytes) -> None:
     """La de una copia de seguridad, en su sitio. Se mira antes que este entera; la que hay no se toca si no."""
     nueva = lugar.OPERACIONES.with_name("operaciones.recuperada")

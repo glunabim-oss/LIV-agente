@@ -246,6 +246,13 @@ def propone(args: dict) -> Propuesta:
     """Lo que se ensena al pedir permiso. Aqui se decide todo: despues solo se hace lo que se ha visto."""
     with programas.CAD:
         plan = _prepara(args)
+        try:
+            info = _pide("dwg_get_drawing_info")
+        except Fallo:
+            info = {}                             # es solo para avisar
+    if str(info.get("current_space") or "").lower() == "paper":
+        plan["ojo"].insert(0, f"Estás viendo la presentación «{info.get('current_layout') or 'Layout'}» y el cambio se hace en Modelo. Pasa a la pestaña Modelo "
+                              "para verlo bien.")
     if duda := historial.dudoso(plan["dibujo"]):
         plan["ojo"].insert(0, duda)
     texto = "\n".join(["Programa: AutoCAD", "Dibujo: " + (plan["dibujo"]["titulo"] or "sin nombre"), *plan["puntos"], *("OJO: " + o for o in plan["ojo"]), "",

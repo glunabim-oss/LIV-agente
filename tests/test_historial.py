@@ -282,11 +282,23 @@ class AlmacenTests(unittest.TestCase):
         self.assertEqual({f.op.destino.split(":")[-1] for f in almacen.lista()}, {"dudosa", "nueva"})
         self.assertEqual(almacen.eventos(cerrada.op.id), [])
 
-    def test_the_backup_of_a_newer_liv_can_be_recovered(self):
+    def test_it_goes_in_the_daily_backup_whole(self):
+        self.apunta()
+        (lugar.AGENTE / "agenda.json").write_text("{}", encoding="utf-8")
+        with zipfile.ZipFile(copia.haz()) as z:
+            dentro = z.read("operaciones.db")
+        self.apunta("d2")
+        almacen.pon(dentro)
+        self.assertEqual([f.op.destino for f in almacen.lista()], ["autocad:7:d1"])
+        lugar.OPERACIONES.write_bytes(b"rota" * 900)
+        with zipfile.ZipFile(copia.haz()) as z:
+            self.assertEqual(set(z.namelist()) & {"operaciones.db", "agenda.json"}, {"agenda.json"}, "una rota no impide copiar lo demas")
+        self.assertEqual([r for r in os.listdir(lugar.AGENTE) if "para-copia" in r], [])
+
+    def test_a_broken_one_in_a_backup_does_not_stop_the_rest(self):
         self.apunta()
         buena = lugar.OPERACIONES.read_bytes()
         lugar.OPERACIONES.unlink()
-        self.assertNotIn("OPERACIONES", copia.ENTRAN)
         for crudo, quedan in ((buena, 1), (b"rota", 1)):
             with self.subTest(crudo=crudo[:4]):
                 hoja = io.BytesIO()

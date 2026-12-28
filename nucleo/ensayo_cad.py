@@ -32,7 +32,7 @@ VISIBLES = 300                                    # objetos que se mueven para q
 LECTURAS = 17                                     # las veces que se lee entero en todo el ensayo
 INFORME = "informe-ensayo-autocad.json"
 # Cuando una pregunta esta contestada, para no repetirla. Leer el plano se hace siempre.
-CONTESTADA = {"1_contador": lambda p: (p.get("deshacer") or {}).get("lo_mueve") is True or p.get("se_vio") is True and "deshacer" in p, "atomico": lambda p: "sabido" in p,
+CONTESTADA = {"1_contador": lambda p: p.get("en_modelo") is True and "deshacer" in p, "atomico": lambda p: "sabido" in p,
               "5_protegida": lambda p: "con_el_dibujo_aprobado" in p, "4_otro_delante": lambda p: "sabido" in p,
               "6_desvio": lambda p: "por_1000" in p, "3_largo": lambda p: "sabido" in p, "7_cortada": lambda p: "sabido" in p,
               "7_reabierta": lambda p: "sesion_nueva" in p}
@@ -248,9 +248,26 @@ class Ensayo:
                 "se_recalculan": sum(o.recalcula for o in self.base.objetos.values()),
                 "coordenada_mayor": f"{ev.lejos(self.base.objetos):.3g}", "unidad": self.unidad or "ninguna"}
 
+    def _en_modelo(self) -> tuple[bool, bool]:
+        """Si se ve Modelo, y si ha habido que cambiar. El cambio va en Modelo: desde una presentacion se ve por una ventana y Ctrl+Z puede
+        deshacer lo de la presentacion. Se le pide a la persona: hacerlo LIV seria otro cambio mas en la lista de deshacer."""
+        for vuelta in range(4):
+            if str(self._pide("dwg_get_drawing_info").get("current_space") or "").lower() != "paper":
+                return True, vuelta > 0
+            if vuelta == 3 or not self._pide_mano("La copia se está viendo en una presentación (Layout) y el cambio va en Modelo.\n"
+                                                  "      En AutoCAD, abajo a la izquierda, haz clic en la pestaña «Modelo» (o «Model»)"):
+                return False, vuelta > 0
+        return False, True
+
     def contador(self) -> dict:
         """1. Si el contador se esta quieto cuando nadie toca nada, y se mueve al editar, deshacer y rehacer."""
-        antes, (cuales, dx), out = self.base, self._a_la_vista(), {}
+        self.va = "ir a Modelo"
+        bien, cambio = self._en_modelo()
+        if not bien:
+            return {"hecho": False, "en_modelo": False, "por": "la copia estaba en una presentación y no en Modelo"}
+        if cambio:
+            self.base = self._lee()               # al cambiar de pestana AutoCAD ya ha anotado cosas suyas
+        antes, (cuales, dx), out = self.base, self._a_la_vista(), {"en_modelo": True}
         self.va = "contar"
         cero = self._contador()
         out["leer_no_lo_mueve"] = cero == antes.contador
@@ -268,16 +285,20 @@ class Ensayo:
         out["movidos"] = len(cuales)
         out["se_vio"] = str(self.pregunta(f"   >> He movido {len(cuales)} objetos. ¿Lo has visto en el dibujo? Pon S o N: ")).strip().lower() in ("s", "si", "sí")
         self.va, con = "deshacer", "ctrl_z"
-        # Un clic en un hueco vacio abre una seleccion y se come el Ctrl+Z: el clic va en la pestana, y Esc por si acaso.
-        if not self._pide_mano(f"En AutoCAD, haz clic en la pestaña del dibujo «{self.uno['titulo']}», pulsa Esc y después Ctrl+Z UNA vez"):
+        # Mover la vista con la rueda tambien entra en la lista de deshacer (`_u INTELLIPAN`) y se lleva el Ctrl+Z.
+        # Un clic en un hueco vacio abre una seleccion y tambien se lo come: el clic va en la pestana, y Esc por si acaso.
+        if not self._pide_mano(f"En AutoCAD, haz clic en la pestaña del dibujo «{self.uno['titulo']}», pulsa Esc y después Ctrl+Z UNA vez.\n"
+                               "      No muevas la vista ni uses la rueda del ratón: Ctrl+Z desharía eso y no mi cambio. Cuando lo hayas pulsado"):
             return out
-        dos = self._contador()
-        if dos == uno and self._pide_mano("No ha deshecho nada. Ahora sin atajo: escribe _U en la línea de comandos de AutoCAD y pulsa Enter"):
-            dos, con = self._contador(), "orden_u"
-        out["deshacer"] = {"lo_mueve": dos != uno, "con": con if dos != uno else "", "vuelve_al_de_antes": dos == cero,
-                           **self._observa(antes, ev.espera(antes, orden))}
-        if dos == uno:
-            dicho = str(self.pregunta("   >> Sigue igual. ¿Qué pasó? 1: lo pulsé y no hizo nada · 2: deshizo otra cosa · 3: no llegué a pulsarlo: ")).strip()
+        # Que el contador se mueva no es que lo haya deshecho: puede haber deshecho otra cosa. Manda como queda el dibujo.
+        dos, queda = self._contador(), self._observa(antes, ev.espera(antes, orden))
+        if queda["observado"] != op.COMO_ANTES and self._pide_mano("El dibujo sigue movido. Ahora sin atajo: en AutoCAD escribe _U y pulsa Enter UNA vez"):
+            dos, queda, con = self._contador(), self._observa(antes, ev.espera(antes, orden)), "orden_u"
+        volvio = queda["observado"] == op.COMO_ANTES
+        out["deshacer"] = {"lo_mueve": dos != uno, "con": con if volvio else "", "volvio": volvio, "vuelve_al_de_antes": dos == cero,
+                           "seguia_en_modelo": str(self._pide("dwg_get_drawing_info").get("current_space") or "").lower() != "paper", **queda}
+        if not volvio:
+            dicho = str(self.pregunta("   >> El dibujo sigue movido. ¿Qué pasó al pulsar? 1: lo pulsé y no hizo nada · 2: deshizo otra cosa · 3: no llegué a pulsarlo: ")).strip()
             out["deshacer"]["dice_la_persona"] = {"1": "no hizo nada", "2": "deshizo otra cosa", "3": "no lo pulsó"}.get(dicho, "")
         elif self._pide_mano("Lo ha deshecho. Ahora pulsa Ctrl+Y UNA vez"):
             out["rehacer"] = {"lo_mueve": self._contador() != dos, **self._observa(antes, ev.espera(antes, orden))}
