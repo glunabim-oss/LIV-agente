@@ -32,7 +32,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import bimcollab, dalux_mcp, enlaces, fichas, google, llaves, lugar, paquetes, pc, proyectos
+from . import bimcollab, dalux_mcp, enlaces, fichas, google, hilo, llaves, lugar, paquetes, pc, proyectos
 from .errores import Fallo
 from .propuesta import Propuesta
 
@@ -1211,7 +1211,7 @@ def _ensena(p: Programa, herramienta: str, salida: list) -> None:
     for bloque in salida:
         if bloque.get("type") == "image":
             _VISTA.clear()
-            _VISTA.update(n=int(time.time() * 1000), programa=p.nombre, accion=herramienta,
+            _VISTA.update(n=int(time.time() * 1000), programa=p.nombre, accion=herramienta, chat=hilo.en(),
                           tipo=bloque["source"]["media_type"], dato=bloque["source"]["data"])
             return
 
@@ -1302,6 +1302,8 @@ def apunta(p: Programa, herramienta: str, como: str, bien: bool, proyecto: str =
         linea["datos"] = crudo[:1500]
     if dice_:
         linea["dice"] = _corto(dice_, 300)
+    if hilo.en():
+        linea["chat"] = hilo.en()                 # en que trabajo se hizo
     try:
         with _CERROJO:
             lugar.ACTOS.parent.mkdir(parents=True, exist_ok=True)
@@ -1314,7 +1316,7 @@ def apunta(p: Programa, herramienta: str, como: str, bien: bool, proyecto: str =
         pass
 
 
-def actos(cuantos: int = 40, cual: str = "") -> list[dict]:
+def actos(cuantos: int = 40, cual: str = "", chat: str = "") -> list[dict]:
     """Lo ultimo que LIV ha hecho en los programas, lo mas nuevo primero."""
     try:
         lineas = lugar.ACTOS.read_text(encoding="utf-8").splitlines()
@@ -1326,7 +1328,7 @@ def actos(cuantos: int = 40, cual: str = "") -> list[dict]:
             dato = json.loads(linea)
         except ValueError:
             continue
-        if isinstance(dato, dict) and (not cual or dato.get("programa") == cual):
+        if isinstance(dato, dict) and (not cual or dato.get("programa") == cual) and (not chat or dato.get("chat") == chat):
             sale.append(dato)
             if len(sale) >= cuantos:
                 break

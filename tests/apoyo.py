@@ -64,6 +64,7 @@ def casa_de_prueba(caso):
                           ("MONDAY", raiz / "monday.json"), ("MONDAY_ESTADO", raiz / "monday-estado.json"), ("MONDAY_SISTEMA", raiz / "monday-sistema.json"),
                           ("MONDAY_AGENTES", raiz / "monday-agentes.json"), ("MONDAY_PROYECTOS", raiz / "monday-proyectos.json"), ("MONDAY_GUIA", raiz / "monday-guia.json"),
                           ("ACTOS", raiz / "conexiones.jsonl"), ("OPERACIONES", raiz / "operaciones.db"), ("PROGRAMAS", raiz / "programas"),
+                          ("TRABAJOS", raiz / "trabajos.json"), ("CHATS", raiz / "chats"),
                           ("BIMCOLLAB", raiz / "bimcollab.json"),
                           ("CAPTURAS", raiz / "capturas"), ("ENSAYO", raiz / "ensayo"), ("DANADOS", raiz / "danados"), ("VENTANA", raiz / "ventana"),
                           ("TABLERO", raiz / "tablero.json"), ("REVISIONES", raiz / "revisiones.json"),

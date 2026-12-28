@@ -42,17 +42,17 @@ def _lineas() -> list[dict]:
         except ValueError:
             continue                              # una linea rota no tumba el diario
         if isinstance(dato, dict) and isinstance(dato.get("t"), (int, float)):
-            todo.append({"t": float(dato["t"]), "p": str(dato.get("p") or ""), "d": str(dato.get("d") or "")})
+            todo.append({"t": float(dato["t"]), "p": str(dato.get("p") or ""), "d": str(dato.get("d") or ""), "c": str(dato.get("c") or "")})
     return todo
 
 
-def apunta(pides: str, dice: str, cuando: float | None = None) -> None:
-    """Un intercambio. Si no se puede escribir, LIV sigue: es memoria, no un requisito."""
+def apunta(pides: str, dice: str, cuando: float | None = None, chat: str = "") -> None:
+    """Un intercambio. `chat`: si fue en un chat de «Trabajar». Si no se puede escribir, LIV sigue: es memoria, no un requisito."""
     # Lo que LIV dijo, sin las indicaciones para la voz: son como lo dijo, no lo que dijo.
     pides, dice = " ".join(str(pides or "").split())[:LARGO], " ".join(sin_marcas(dice).split())[:LARGO]
     if not (pides or dice) or lugar.ajustes().get("diario") is False:
         return
-    linea = json.dumps({"t": int(cuando if cuando is not None else time.time()), "p": pides, "d": dice},
+    linea = json.dumps({"t": int(cuando if cuando is not None else time.time()), "p": pides, "d": dice, **({"c": chat} if chat else {})},
                        ensure_ascii=False)
     with _ESCRIBE:
         try:
@@ -117,8 +117,8 @@ def _dicho(e: dict, ahora: datetime, largo: int) -> str:
 
 
 def rastro(cuantos: int = 4, ahora: datetime | None = None) -> str:
-    """Lo ultimo hablado, para que una conversacion nueva no empiece de cero."""
-    ultimos = _lineas()[-cuantos:]
+    """Lo ultimo hablado, para que una conversacion nueva no empiece de cero. Lo de cada chat de «Trabajar» se queda en el suyo."""
+    ultimos = [e for e in _lineas() if not e["c"]][-cuantos:]
     ahora = ahora or datetime.now()
     return "\n".join(_dicho(e, ahora, 300) for e in ultimos)
 

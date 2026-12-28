@@ -33,7 +33,8 @@ const sesion=LivSesion.crea({dame:(ruta,cuerpo)=>dame(ruta,cuerpo),pasa:ev=>pasa
 const CORTADO='Se ha cortado la conexión con LIV. Miro por dónde iba…';
 async function fluye(ruta,cuerpo,audio){
   sesion.empieza();
-  try{await lee(ruta,cuerpo,audio,{'X-Hilo':hiloDelTurno||hiloDeAqui()},sesion.recibe)}
+  const hilo=hiloDelTurno||hiloDeAqui(), carpeta=hilo==='nuevo'&&LivTrabajos.carpeta();
+  try{await lee(ruta,cuerpo,audio,{'X-Hilo':hilo,...(carpeta?{'X-Carpeta':carpeta}:{})},sesion.recibe)}
   catch(e){if(e.dicho||cerrada)throw e}
   if(!sesion.acabado())await reconecta();
 }
@@ -125,40 +126,109 @@ function pon(nombre){
 // en la pantalla y en lo que se apunta, solo las palabras. Un enlace [así](…) no es una indicación.
 const INDICACION=/\[[A-Za-z][A-Za-z ]{0,28}[A-Za-z]\](?!\()[ \t]?/g;
 const sinMarcas=t=>String(t==null?'':t).replace(INDICACION,'').replace(/[ \t]{2,}/g,' ').trim();
-// Dos hilos que no se mezclan: lo que se charla con ella se ve en su pantalla, y lo de trabajo —lo pedido en «Trabajar»
-// o desde un panel, los modelos, los pagos— en «Trabajar». Un permiso, la clave o un aviso se ven estés donde estés.
+// Hilos que no se mezclan. «liv»: lo que se charla con ella, en su pantalla. `t_…`: cada chat de «Trabajar», que se
+// ve cuando está abierto («nuevo» mientras LIV le pone nombre). «trabajo»: lo pedido desde otras pestañas, los pagos y los
+// pedidos. Un permiso que no es de un chat, la clave o un aviso se ven estés donde estés.
 let hiloDelTurno='';
-const hiloDeAqui=()=>LivEscenas.cual()==='ella'?'liv':'trabajo';
-function deHilo(pieza,hilo){pieza.hilo=hilo;if(pieza.dataset)pieza.dataset.hilo=hilo;return pieza}
-function miraHilos(){
-  const aqui=hiloDeAqui();
-  document.body.classList.toggle('hablando',[...$('hablado').children].some(k=>!k.hilo||k.hilo===aqui));
+const esChat=hilo=>/^t_/.test(hilo||'');
+function hiloDeAqui(){
+  const donde=LivEscenas.cual(), abierto=LivTrabajos.abierto();
+  return donde==='ella'?'liv':donde!=='charla'||abierto==='otras'?'trabajo':abierto||'nuevo';
 }
-// Lo que empezó hablando con ella y ha resultado ser trabajo se va entero a «Trabajar», desde tu petición.
-function esTrabajo(){
-  if(!(ocupada||repaso)||hiloDelTurno==='trabajo')return;
-  hiloDelTurno='trabajo';
+function deHilo(pieza,hilo){pieza.hilo=hilo;if(pieza.dataset)pieza.dataset.hilo=hilo;return pieza}
+// Lo de un chat que no es el abierto espera aparte: así no estorba, y sigue vivo.
+const sitioDe=hilo=>$(esChat(hilo)&&hilo!==LivTrabajos.abierto()?'fondo':'hablado');
+const esPermiso=k=>/^permiso/.test(k.className);
+// Se abre un chat (`x`: lo guardado de él), las otras pestañas o la página de empezar: sale lo del anterior y entra lo suyo.
+function cambiaChat(id,x){
+  const hilo=$('hablado'), fondo=$('fondo'), marcha=ocupada?hiloDelTurno:'';
+  for(const k of [...hilo.children])if(esChat(k.hilo)&&(k.hilo!==id||x)){
+    k.remove();
+    if(k.hilo===marcha||esPermiso(k))fondo.append(k);
+  }
+  if(x){
+    limpiaFondo(id);
+    repite(id,x);
+  }
+  for(const k of [...fondo.children])if(k.hilo===id){k.remove();hilo.append(k)}
+  miraHilos();
+  hilo.scrollTop=hilo.scrollHeight;
+}
+function limpiaFondo(id){for(const k of [...$('fondo').children])if(k.hilo===id&&!esPermiso(k))k.remove()}
+// Lo guardado de un chat, vuelto a ver: sin voz, sin mover nada y sin tocar el turno que haya en marcha.
+function repite(id,x){
+  const antes=[parrafo,crudo,hiloDelTurno,manoViva,repaso], cuerpo=document.body.classList, como=['lee','mucha'].map(c=>cuerpo.contains(c));
+  [repaso,hiloDelTurno]=[true,id];
+  try{
+    if(x.antes){
+      const b=document.createElement('button');
+      b.type='button';b.className='tr-liso tr-antes';b.textContent='Ver lo anterior ('+x.antes+')';
+      b.onclick=()=>LivTrabajos.abre(id,true);
+      $('hablado').append(deHilo(b,id));
+    }
+    for(const t of x.turnos||[]){
+      parrafo=manoViva=null;
+      if(t.dicho)di(t.dicho,'pides');
+      for(const ev of t.eventos)pasa(ev);
+    }
+  }finally{[parrafo,crudo,hiloDelTurno,manoViva,repaso]=antes;['lee','mucha'].forEach((c,i)=>cuerpo.toggle(c,como[i]))}
+  for(const e of x.dibujos||[])if(!quitados.has(e.n))ensenaDibujo(e,true);
+}
+const quitados=new Set();                              // los dibujos que ya has dado por vistos
+// Lo de otras pestañas: se abre en «Trabajar», en su sitio de la lista.
+async function verOtras(){LivTrabajos.otras(true);await LivTrabajos.abre('otras');LivEscenas.pon('charla')}
+async function verHilo(hilo){
+  if(hilo==='liv')LivEscenas.pon('ella');
+  else if(!esChat(hilo))await verOtras();
+  else{if(LivTrabajos.abierto()!==hilo)await LivTrabajos.abre(hilo);LivEscenas.pon('charla')}
+}
+const hayDe=hilo=>[...$('hablado').children].some(k=>k.hilo===hilo);
+function miraHilos(){
+  const aqui=hiloDeAqui(), todos=[...$('hablado').children];
+  document.body.classList.toggle('hablando',todos.some(k=>!k.hilo||k.hilo===aqui));
+  LivTrabajos.otras(todos.some(k=>k.hilo==='trabajo'));
+}
+// Lo de este turno cambia de hilo, desde tu petición.
+function pasaA(nuevo){
+  hiloDelTurno=nuevo;
   const todos=[...$('hablado').children];
   for(let i=todos.length-1;i>=0;i--){
-    if(todos[i].hilo)deHilo(todos[i],'trabajo');
+    if(todos[i].hilo)deHilo(todos[i],nuevo);
     if(/^pides/.test(todos[i].className))break;
   }
   miraHilos();
 }
+// LIV le ha dado su propio chat a lo que haces: lo que empieza en «Trabajar», o lo que empezó hablando con ella y era trabajo.
+function naceChat(chat){
+  for(const k of [...$('hablado').children])if(esChat(k.hilo)){k.remove();if(esPermiso(k))$('fondo').append(k)}
+  LivTrabajos.nace(chat);
+  pasaA(chat.id);
+}
+// Trabajo que no ha podido tener su chat (el disco no deja guardarlo): se ve en «Trabajar» igual.
+function esTrabajo(){
+  if(!(ocupada||repaso)||hiloDelTurno==='trabajo'||esChat(hiloDelTurno))return;
+  pasaA('trabajo');
+  LivTrabajos.abre('otras');
+}
 function di(texto,clase='dice'){
-  if(clase==='pides'&&!repaso)hiloDelTurno=hiloDeAqui();
+  if(clase==='pides'&&!repaso&&!ocupada)hiloDelTurno=hiloDeAqui();
   const p=document.createElement(clase==='dice'?'div':'p');
   p.className=clase;
   if(clase==='dice')LivFormato.pinta(p,texto);else p.textContent=texto;
-  const hilo=$('hablado');
-  hilo.append(deHilo(p,(ocupada||repaso)&&hiloDelTurno||hiloDeAqui()));
+  // En la página de empezar no hay conversación: lo que LIV cuente por su cuenta se avisa y queda con lo de otras pestañas.
+  let suyo=(ocupada||repaso||clase==='pides')&&hiloDelTurno||hiloDeAqui();
+  if(suyo==='nuevo'&&!ocupada&&clase!=='pides'){suyo='trabajo';if(clase==='dice'&&texto)aviso(texto)}
+  const hilo=sitioDe(suyo);
+  hilo.append(deHilo(p,suyo));
+  if(repaso)return p;
   miraHilos();
-  while(hilo.childElementCount>80)hilo.firstElementChild.remove();
+  while(hilo.childElementCount>TOPE)hilo.firstElementChild.remove();
   hilo.scrollTop=hilo.scrollHeight;
   if(clase==='pides'&&!repaso)LivTablero.orden(texto);
   if(clase==='dice')acompana(texto);
   return p;
 }
+const TOPE=400;                                        // piezas a la vista; lo de antes de un chat sigue guardado
 let manoViva=null;                                     // el renglón de lo que hace con el ratón, mientras lo hace
 let avisoDe='';              // si el aviso solo decía que hay algo en otra pantalla: al llegar a ella, sobra
 function aviso(msg='',fijo=false,botones=[],llano=false){
@@ -484,20 +554,20 @@ function ensenaCobro(c,texto){
     alaVista(hilo,pieza);
   }
   if(!texto)return;
-  if(LivEscenas.cual()!=='charla'){aviso(texto,true,[{texto:'Ver en «Trabajar»',hace:()=>{aviso();LivEscenas.pon('charla')}}]);avisoDe='trabajo'}
+  if(!seVe('trabajo')){aviso(texto,true,[{texto:'Ver en «Trabajar»',hace:()=>{aviso();verOtras()}}]);avisoDe='trabajo'}
   LivParte.fuera(texto);
   if(!ocupada)anuncia(texto);
 }
 // Desde el panel de correo: preparar el que está abierto, o volver a uno que esperaba.
 async function cobroDeCorreo(datos){
-  try{const c=await dame('cobros',datos);LivEscenas.pon('charla');ensenaCobro(c)}
+  try{const c=await dame('cobros',datos);await verOtras();ensenaCobro(c)}
   catch(e){aviso(sinCodigo(e),true)}
 }
 // Observaciones o una solicitud de presupuesto. Llegan varias al día: el aviso es una línea callada, sin gastar voz,
 // y la tarjeta sale cuando se pide.
 function ensenaPedido(p){
   const hilo=$('hablado'), vieja=[...hilo.children].find(k=>k.pedido===p.id);
-  LivEscenas.pon('charla');
+  verOtras();
   if(vieja){vieja.pon(p);alaVista(hilo,vieja);return}
   for(const k of [...hilo.children])if(k.pedido&&k.acabada)k.remove();      // las ya apuntadas no estorban a la siguiente
   const pieza=LivPedido.tarjeta(p,{pide:async datos=>{const d=await dame('pedidos',datos);if(datos.que==='apunta')vigila();return d},
@@ -512,7 +582,7 @@ function cuentaPedido(x){
   // Si su tarjeta está a la vista, se pone al día donde está.
   const vieja=x.pedido&&[...$('hablado').children].find(k=>k.pedido===x.pedido.id);
   if(vieja)vieja.pon(x.pedido);
-  if(vieja&&LivEscenas.cual()==='charla')return;
+  if(vieja&&seVe('trabajo'))return;
   aviso(x.texto,true,[{texto:'Ver',hace:()=>{aviso();if(x.pedido)ensenaPedido(x.pedido);else LivEscenas.paso({ok:true,pedido:true,tema:'correo'})}},{texto:'Luego',hace:()=>aviso()}],true);
   LivParte.fuera(x.texto);
 }
@@ -521,14 +591,17 @@ async function pedidoDeCorreo(datos){
   catch(e){aviso(sinCodigo(e),true)}
 }
 // Un modelado que ha acabado: el dibujo, en la conversación. Ponerlo en SketchUp es su clic.
-function ensenaDibujo(e){
+function ensenaDibujo(e,callado=false){
+  const suyo=e.chat||'trabajo';
   const pieza=LivGasto.dibujo(e,{foto:async n=>URL.createObjectURL(await(await pide('encargo_imagen',{n})).blob()),pon:n=>dame('encargo_pon',{n}),
-    quita:()=>{pieza.remove();aviso();miraHilos()},
-    cambia:texto=>{LivEscenas.pon('charla');LivEscenas.escribir(true);$('dicho').value=texto;$('dicho').focus()}});
-  $('hablado').append(deHilo(pieza,'trabajo'));
+    quita:()=>{quitados.add(e.n);pieza.remove();aviso();miraHilos()},
+    cambia:async texto=>{await verHilo(suyo);LivEscenas.escribir(true);$('dicho').value=texto;$('dicho').focus()}});
+  // Si su chat no está abierto, el dibujo saldrá al abrirlo.
+  if(sitioDe(suyo)===$('hablado'))$('hablado').append(deHilo(pieza,suyo));
+  if(callado)return;
   miraHilos();
-  if(LivEscenas.cual()!=='charla'){
-    aviso('El modelo de «'+e.boceto.nombre+'» está listo.',true,[{texto:'Ver en «Trabajar»',hace:()=>{aviso();LivEscenas.pon('charla')}}]);
+  if(!seVe(suyo)){
+    aviso('El modelo de «'+e.boceto.nombre+'» está listo.',true,[{texto:'Ver en «Trabajar»',hace:()=>{aviso();verHilo(suyo)}}]);
     avisoDe='trabajo';
   }
 }
@@ -1465,7 +1538,10 @@ function pasa(ev){
       LivEscenas.paso(ev);                             // si el paso es de un tema, se enseña su panel
       break;
     }
-    case 'permiso': if(!repaso){LivTablero.paso({ve:ev.ve,espera:true});LivEscenas.paso(ev);LivPermisos.pon(ev)} parrafo=null; break;
+    case 'trabajo': if(!repaso)naceChat(ev.trabajo); break;
+    case 'mientras': if(repaso)di(ev.d,'pides'); parrafo=null; break;       // en vivo ya se escribió al decirlo
+    case 'con': if(repaso)conImagenes(ev.d); break;
+    case 'permiso': if(!repaso){LivTablero.paso({ve:ev.ve,espera:true});LivEscenas.paso(ev);LivPermisos.pon({...ev,hilo:esChat(hiloDelTurno)?hiloDelTurno:''})} parrafo=null; break;
     case 'operacion': if(!repaso)LivPermisos.aclara(ev.operacion); parrafo=null; break;
     // Has dicho que pare: lo que esperaba tu permiso de eso ya no vale.
     case 'parado':
@@ -1495,12 +1571,15 @@ function pasa(ev){
 }
 LivPermisos.conecta({
   tira:(caja,como)=>tiraLleva(caja,como),subiendo:()=>subiendo,ocupada:()=>ocupada,cerrada:()=>cerrada,aviso:t=>aviso(t),miraHilos,sinCodigo:e=>sinCodigo(e),
-  decide:cuerpo=>turno('permiso',cuerpo),otraVez:cuerpo=>turno('otra_vez',cuerpo),aclara:cuerpo=>dame('aclara',cuerpo),
+  // Lo que siga a un clic es de la conversación que lo pidió, se mire lo que se mire.
+  decide:(cuerpo,hilo)=>{hiloDelTurno=hilo||(LivEscenas.cual()==='ella'?'liv':'trabajo');return turno('permiso',cuerpo)},
+  otraVez:cuerpo=>{const aqui=hiloDeAqui();hiloDelTurno=aqui==='nuevo'?'trabajo':aqui;return turno('otra_vez',cuerpo)},aclara:cuerpo=>dame('aclara',cuerpo),
   dice:t=>di(t,'hace'),
-  cuelga(caja){
+  cuelga(caja,hilo){
+    if(hilo)deHilo(caja,hilo);
     // La barra se recoge, si no hay nada a medio escribir: el sitio es para leer lo que se aprueba.
     if(!$('dicho').value)LivEscenas.escribir(false);
-    $('hablado').append(caja);
+    sitioDe(hilo).append(caja);
     miraHilos();
     $('hablado').scrollTop=$('hablado').scrollHeight;
   },
@@ -1515,10 +1594,15 @@ let repaso=false;
 async function retoma(){
   let d;
   try{d=await dame('sesion',{})}catch(e){return}
-  const t=d.turno;
+  const t=d.turno, suyo=t&&t.hilo||'liv';
   if(t&&t.eventos){
     sesion.retoma(t);
-    repaso=true;hiloDelTurno=t.hilo||'liv';
+    hiloDelTurno=suyo;
+    if(esChat(suyo))await LivTrabajos.abre(suyo);    // con lo que ya tenía guardado, que incluye este turno si acabó
+    else if(suyo==='trabajo'){LivTrabajos.otras(true);await LivTrabajos.abre('otras')}
+  }
+  if(t&&t.eventos&&(t.marcha||!esChat(suyo))){
+    repaso=true;
     try{
       if(t.dicho)di(t.dicho,'pides');
       for(const ev of t.eventos)sesion.recibe(ev);
@@ -1526,7 +1610,7 @@ async function retoma(){
   }
   for(const ev of d.permisos||[])LivPermisos.pon(ev);
   for(const o of d.abiertas||[])LivPermisos.aclara(o);
-  if(t&&hiloDelTurno==='trabajo'&&(t.marcha||(d.permisos||[]).length))LivEscenas.pon('charla');
+  if(t&&suyo!=='liv'&&(t.marcha||(d.permisos||[]).length))LivEscenas.pon('charla');
   miraHilos();
   if(t&&t.marcha&&!sesion.acabado())turno('',null,false,true);
 }
@@ -1544,6 +1628,27 @@ function ensenaMandadas(fotos){
 }
 // Un turno que acaba con un panel delante: ella asiente si ha hecho algo, y lo que ha contestado queda a un clic.
 let hizo=false;
+let leeHilo='';
+// Si lo de ese hilo es lo que se tiene delante.
+const seVe=hilo=>LivEscenas.cual()!=='ella'&&hiloDeAqui()===hilo&&LivEscenas.cual()==='charla';
+// Las imágenes que fueron con algo dicho otro día: ya no están, pero se sabe cuáles eran.
+function conImagenes(nombres){
+  const suyos=[...$('hablado').children].filter(k=>k.className==='pides'), donde=suyos[suyos.length-1];
+  if(!donde)return;
+  const con=document.createElement('small');
+  con.textContent=' · con '+nombres.join(', ');
+  donde.append(con);
+}
+// Un chat que acaba, o que pide un clic, mientras miras otra cosa.
+function acabaAparte(){
+  const suyo=hiloDelTurno, pide=[...$('fondo').children,...$('hablado').children].some(k=>k.hilo===suyo&&esPermiso(k));
+  if(!esChat(suyo))return;
+  LivTrabajos.trae();
+  // En otro panel lo contestado ya queda a un clic; lo que espera tu permiso se dice siempre.
+  if(sinCharla()&&!pide||seVe(suyo)||conFallo){if(LivTrabajos.abierto()!==suyo)limpiaFondo(suyo);return}
+  if(LivTrabajos.abierto()!==suyo)limpiaFondo(suyo);
+  aviso('«'+LivTrabajos.titulo(suyo)+'» '+(pide?'espera tu clic.':'ha acabado.'),true,[{texto:'Ver',hace:()=>{aviso();verHilo(suyo)}}],!pide);
+}
 const sinCharla=()=>!['ella','charla'].includes(LivEscenas.cual());
 function acabaEnPanel(){
   // Lo dicho en este turno: lo que haya detrás de tu última petición.
@@ -1553,6 +1658,7 @@ function acabaEnPanel(){
     if(/^dice/.test(clase))dijo=($('hablado').children[i].textContent||'').replace(/\s+/g,' ').trim();
     if(dijo||/^pides/.test(clase))break;
   }
+  leeHilo=hiloDelTurno;
   $('leeDicho').hidden=!(sinCharla()&&dijo);
   $('leeDicho').textContent=dijo.length>70?dijo.slice(0,68).trimEnd()+'… Leer':dijo;
   if(hizo&&sinCharla()&&typeof LivCara.gesto==='function')LivCara.gesto('asiente');
@@ -1562,6 +1668,7 @@ function acabaEnPanel(){
 // Con `sigo`, el turno ya estaba en marcha cuando se abrió la ventana: no se manda nada, se sigue mirando.
 async function turno(ruta,cuerpo,audio=false,sigo=false){
   if(ocupada||cerrada)return;
+  if(audio)hiloDelTurno=hiloDeAqui();
   // Grabando una reunión se le puede escribir, pero contesta por escrito: su voz saldría en la grabación.
   ocupada=true;callada=LivGraba.activa();if(!sigo)parrafo=null;conFallo=false;recuerdaDicho(' ');
   $('parar').hidden=false;$('parar').disabled=false;
@@ -1587,7 +1694,7 @@ async function turno(ruta,cuerpo,audio=false,sigo=false){
   finally{
     ocupada=false;porEnsenar=[];
     $('parar').hidden=true;
-    acabaEnPanel();
+    acabaEnPanel();acabaAparte();
     if(mandadas.length||LivEscenas.cual()==='charla')LivTaller.trae();
     if(!viva)pon('reposo');
     else if(oreja)pon('escuchando');
@@ -1618,7 +1725,7 @@ async function mientrasTrabaja(texto){
     return;
   }
   if(porDecir.length||LivTaller.puestas()){porDecir.push(texto);return}
-  try{if((await dame('mientras',{texto})).cogida)return}catch(e){}
+  try{if((await dame('mientras',{texto})).cogida){if(esChat(hiloDelTurno)&&!seVe(hiloDelTurno))aviso('Se lo digo a «'+LivTrabajos.titulo(hiloDelTurno)+'», que es en lo que estoy.');return}}catch(e){}
   porDecir.push(texto);
   if(!ocupada&&!charla)turno('turno',{texto:porDecir.splice(0).join('\n')});
 }
@@ -1849,6 +1956,11 @@ $('barra').onsubmit=async e=>{
   e.preventDefault();
   const q=$('dicho').value.trim()||(LivTaller.puestas()?'Mira esto.':'');
   if(!q||cerrada)return;
+  // Con un chat trabajando, lo que se escribe en otro no es para él: se queda en la barra hasta que acabe.
+  if(ocupada&&LivEscenas.cual()==='charla'&&hiloDeAqui()!==hiloDelTurno&&!LivEscucha.frena(q)){
+    aviso('Estoy con «'+(LivTrabajos.titulo(hiloDelTurno)||'lo que me has pedido')+'». En cuanto acabe me pongo con esto; si no puede esperar, pulsa «Parar».');
+    return;
+  }
   if(oreja){
     // Con la conversación fluida abierta, lo escrito entra en ella como si lo hubieras dicho.
     $('dicho').value='';
@@ -1875,7 +1987,7 @@ $('modelo').onchange=async()=>{
   catch(e){fallo(e);if(estado)$('modelo').value=estado.modelo}
 };
 $('nueva').onclick=async()=>{
-  try{await dame('nueva');$('hablado').replaceChildren();miraHilos();
+  try{await dame('nueva');for(const k of [...$('hablado').children])if(!esChat(k.hilo))k.remove();miraHilos();
       document.body.classList.remove('lee');document.body.classList.remove('mucha');LivTablero.orden('');
       LivEscenas.pon('ella');pideLlave()}
   catch(e){fallo(e)}
@@ -1894,7 +2006,7 @@ $('ajusteCierra').onclick=cierraAjuste;
 $('ajuste').onclose=()=>{LivAtenta.finPrueba();$('ajusteCuerpo').replaceChildren();dichoAjuste('')};
 $('sonidoVe').onclick=()=>LivEscenas.pon('pc');
 // Fuera de LIV y de «Trabajar» no se ve la conversación: lo que haya contestado se lee con este botón.
-$('leeDicho').onclick=()=>LivEscenas.pon('charla');
+$('leeDicho').onclick=()=>verHilo(leeHilo||'trabajo');
 $('salir').onclick=async()=>{
   if(cerrada)return;
   cuelga();calla();
@@ -1973,6 +2085,7 @@ async function late(){
   }
   for(const e of d.encargos||[]){
     const suya=e.origen==='rutina';
+    if(e.chat){acabaEncargo(e);continue}
     di((suya?'rutina · ':'encargo · ')+e.titulo+(e.como==='hecho'?'':' · '+(e.como==='fallo'?'falló':'a medias')),'hace');
     const corto=e.corto||e.dice;
     di(suya?e.dice:corto,'dice');
@@ -1990,6 +2103,25 @@ async function late(){
   if(d.graba){if(d.graba.termina)LivGraba.termina();else grabaPedida(d.graba)}
   if(d.llamada&&!viva){sinEscucha=false;conversa()}
   else if(d.llamada&&oreja)callaYa();                // con la conversación abierta, la tecla de llamada la calla
+}
+
+// Un modelo encargado desde un chat: lo que cuenta queda en ese chat, y si no lo tienes delante, se avisa.
+function acabaEncargo(e){
+  const abierto=LivTrabajos.abierto()===e.chat, corto=e.corto||e.dice;
+  LivTrabajos.trae();
+  if(abierto){
+    for(const [texto,clase] of [['encargo · '+e.titulo+(e.como==='hecho'?'':' · '+(e.como==='fallo'?'falló':'a medias')),'hace'],[corto,'dice']]){
+      const p=document.createElement(clase==='dice'?'div':'p');
+      p.className=clase;
+      if(clase==='dice')LivFormato.pinta(p,texto);else p.textContent=texto;
+      $('hablado').append(deHilo(p,e.chat));
+    }
+    miraHilos();$('hablado').scrollTop=$('hablado').scrollHeight;
+  }
+  if(e.boceto)ensenaDibujo(e);
+  else if(!seVe(e.chat))aviso('«'+LivTrabajos.titulo(e.chat)+'»: '+corto,true,[{texto:'Ver',hace:()=>{aviso();verHilo(e.chat)}}],true);
+  if(!ocupada)anuncia((ACABO[e.como]||ACABO.hecho)(e.titulo)+corto);
+  vigila();
 }
 
 // ───── Grabar una reunión ─────────────────────
@@ -2121,7 +2253,7 @@ const MANOS={
   cita:async n=>{try{await dame('agenda_abre',{n});di('cita n.º '+n+' · abierta en tu calendario','hace')}catch(e){fallo(e)}},
   // Lo que pide el panel de un tema: el mes de la agenda o el buzón. Va del PC a la ventana, no al modelo.
   escena:cuerpo=>dame('escena',cuerpo),
-  llega:cual=>{miraHilos();if(avisoDe==='trabajo'&&cual==='charla')aviso()},
+  llega:cual=>{miraHilos();if(cual==='charla'){LivTrabajos.trae();if(LivTrabajos.abierto()==='otras'&&!hayDe('trabajo'))LivTrabajos.abre('')}if(avisoDe==='trabajo'&&cual==='charla')aviso()},
   esTrabajo:()=>esTrabajo(),
   // Dejar una frase empezada en la barra, para que la acabes tú.
   escribe:texto=>{LivEscenas.escribir(true);$('dicho').value=texto;$('dicho').focus()},
@@ -2174,14 +2306,14 @@ async function arranca(){
     cambia:(que,e)=>{if(etapa==='reposo')$('estado').textContent=rotulo('reposo');if(e)aviso('«Oye LIV» se ha apagado. '+sinCodigo(e),true)},
   });
   LivTaller.arranca({
-    pide:cuerpo=>dame('taller',cuerpo),
+    pide:cuerpo=>dame('taller',esChat(LivTrabajos.abierto())?{...cuerpo,chat:LivTrabajos.abierto()}:cuerpo),
     sube:async(imagen,nombre)=>(await pide('taller_imagen',imagen,'application/octet-stream',{'X-Nombre':encodeURIComponent(nombre)})).json(),
     quita:n=>dame('taller_imagen',{quita:n}),
     // Las capturas de un pago, con lo que haya escrito de él: su tarjeta sale donde está ella.
     paga:async()=>{
       await LivTaller.listas();
       const c=await dame('cobros',{que:'prepara',captura:true,dicho:$('dicho').value.trim()});
-      $('dicho').value='';LivEscenas.pon('charla');ensenaCobro(c);
+      $('dicho').value='';await verOtras();ensenaCobro(c);
     },
     foto:MANOS.programaImagen,di:MANOS.di,fallo:e=>aviso(sinCodigo(e),true),
     barra:()=>LivEscenas.escribir(true),abre:()=>LivEscenas.pon('charla'),
@@ -2200,6 +2332,9 @@ async function arranca(){
   tiraLleva($('rLleva'),{en:'hoja',alPintar:()=>LivAntes.mira()});
   if(correoPuesto())miraLleva();
   pon('reposo');
+  await LivTrabajos.arranca({dame,fallo:e=>aviso(sinCodigo(e),true),cambia:cambiaChat,viva:id=>ocupada&&hiloDelTurno===id,
+    taller:()=>LivTaller.trae(),programa:cual=>LivTaller.trae({programa:cual}),
+    escribe:frase=>{$('trLista').classList.remove('a-la-vista');LivEscenas.escribir(true);if(frase)$('dicho').value=frase;$('dicho').focus()}});
   await retoma();                                  // después de «reposo»: si LIV seguía trabajando, es lo que se tiene que ver
   miraMicro();
   setInterval(late,PULSO);

@@ -352,8 +352,9 @@ body[data-encuadre] #nucleo{opacity:0;transition:opacity .5s}
 .saludo p{font-size:16px;line-height:1.55;color:var(--apagado)}
 .saludo .hola{font-size:34px;font-weight:700;letter-spacing:-.02em;line-height:1.15;color:var(--texto)}
 body.hablando .saludo,body[data-escena="ella"] .saludo{display:none}
-/* Dos hilos: en su pantalla, lo que se charla con ella; en «Trabajar», lo de trabajo. */
-body[data-escena="ella"] #hablado>[data-hilo="trabajo"],body:not([data-escena="ella"]) #hablado>[data-hilo="liv"]{display:none}
+/* Cada hilo en su sitio: en su pantalla, lo que se charla con ella; en «Trabajar», el chat abierto o lo de otras pestanas. */
+body[data-escena="ella"] #hablado>[data-hilo]:not([data-hilo="liv"]),body:not([data-escena="ella"]) #hablado>[data-hilo="liv"],
+body[data-escena="charla"]:not([data-trabajo="otras"]) #hablado>[data-hilo="trabajo"]{display:none}
 body:not(.hablando) main{display:none}
 main{
   min-height:0;overflow-y:auto;width:min(900px,100%);padding:10px 8px 14px;
@@ -777,7 +778,10 @@ body[data-escena="cuaderno"] #tCuaderno{display:flex}
   }
   body[data-escena="charla"] .escenario::after{grid-column:2/-1}
   body[data-escena="charla"] .mando{display:contents}
-  body[data-escena="charla"] .ella{align-self:start}
+  body[data-escena="charla"] .ella{align-self:stretch;min-height:0;overflow:hidden}
+  body[data-escena="charla"] .tr-lista{display:flex}
+  body[data-escena="charla"]{--riel:clamp(236px,18.5vw,316px)}      /* los nombres de los chats se tienen que leer */
+  #trVer{display:none}
   body[data-escena="charla"] #cabezaCharla{padding:20px 24px 0}
   body[data-escena="charla"] .aviso{grid-area:aviso;margin:0 14px;width:auto}
   body[data-escena="charla"] .botones{grid-area:botones;align-self:end;padding:0 14px 16px}
@@ -839,15 +843,83 @@ body[data-escena="charla"] .taller{
 /* Sin nada dicho todavia: como se empieza. */
 body[data-escena="charla"] .saludo{display:none}
 body:not(.hablando)[data-escena="charla"] .empieza{
-  grid-area:tema;align-self:center;justify-self:center;display:flex;flex-direction:column;gap:18px;max-width:520px;padding:0 28px;
-  list-style:none;counter-reset:paso;
+  grid-area:tema;align-self:center;justify-self:center;display:flex;flex-direction:column;gap:14px;width:min(760px,100%);max-height:100%;
+  padding:8px 28px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent;
 }
-.empieza li{position:relative;padding-left:46px;font-size:15.5px;line-height:1.5;color:var(--apagado);counter-increment:paso}
-.empieza li::before{
-  content:counter(paso);position:absolute;left:0;top:-3px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;
-  background:var(--hueco);color:var(--enlace);font-size:14px;font-weight:700;
+.empieza h3{font-size:26px;font-weight:700;letter-spacing:-.02em;color:var(--texto)}
+.empieza p{margin-top:-8px;font-size:15px;line-height:1.5;color:var(--apagado)}
+.tr-atajos,.tr-ultimos{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px}
+.tr-atajos button,.tr-tarjeta{
+  display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;padding:13px 16px;border:1px solid var(--borde);border-radius:14px;
+  background:var(--tarjeta);text-align:left;cursor:pointer;transition:border-color .2s,background .2s;
 }
-.empieza b{color:var(--texto);font-weight:600}
+.tr-atajos button:hover,.tr-tarjeta:hover{border-color:var(--acento)}
+.tr-atajos b,.tr-tarjeta b{font-size:15px;font-weight:600;color:var(--texto)}
+.tr-atajos small,.tr-tarjeta small,.tr-tarjeta i{font-size:13px;font-style:normal;line-height:1.4;color:var(--apagado)}
+.tr-sigue h4{margin:6px 0 9px;font-size:11.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--rotulo)}
+.tr-tarjeta b,.tr-tarjeta i{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* La lista de chats, bajo ella */
+.tr-lista{display:none;flex-direction:column;gap:10px;width:100%;flex:1;min-height:0;margin-top:12px;padding-top:12px;border-top:1px solid var(--borde)}
+.tr-arriba{display:flex;gap:6px}
+.tr-nuevo{
+  flex:1;min-height:38px;padding:0 12px;border:0;border-radius:11px;background:var(--degradado);color:var(--sobre-acento);
+  font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap;
+}
+.tr-nuevo:hover{filter:brightness(1.08)}
+.tr-liso{
+  flex:none;min-height:38px;padding:0 11px;border:0;border-radius:11px;background:transparent;color:var(--enlace);
+  font-size:13.5px;font-weight:600;cursor:pointer;white-space:nowrap;transition:background .2s;
+}
+.tr-liso:hover{background:var(--alza)}
+.tr-liso.tr-seguro{color:var(--aviso)}
+.tr-todo{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:4px;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
+.tr-carpeta summary{
+  display:flex;align-items:center;gap:2px;min-height:34px;padding:0 2px 0 6px;border-radius:9px;list-style:none;cursor:pointer;
+  font-size:13.5px;font-weight:700;color:var(--suave);
+}
+.tr-carpeta summary::-webkit-details-marker{display:none}
+.tr-carpeta summary:hover{background:var(--alza)}
+.tr-carpeta summary::before{content:"";flex:none;width:6px;height:6px;margin-right:9px;border-right:2px solid var(--tenue);border-bottom:2px solid var(--tenue);transform:rotate(-45deg);transition:transform .15s}
+.tr-carpeta[open] summary::before{transform:rotate(45deg)}
+.tr-nombre{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tr-mini{flex:none;position:relative;width:28px;height:28px;border:0;border-radius:8px;background:transparent;color:var(--apagado);cursor:pointer;opacity:.55}
+.tr-carpeta summary:hover .tr-mini,.tr-mini:focus-visible{opacity:1}
+.tr-carpeta summary:not(:hover) .tr-lapiz:not(:focus-visible){width:0;opacity:0}      /* al pasar por encima o con el tabulador */
+.tr-mini:hover{background:var(--hueco);color:var(--enlace)}
+.tr-mas::before{content:"+";font-size:19px;font-weight:600;line-height:26px}
+.tr-lapiz::before{content:"···";font-size:14px;font-weight:700;letter-spacing:.5px;line-height:26px}
+.tr-chat{
+  display:flex;flex-direction:column;gap:1px;width:100%;min-width:0;padding:7px 10px;border:0;border-radius:10px;background:transparent;
+  text-align:left;cursor:pointer;transition:background .15s;
+}
+.tr-carpeta .tr-chat{padding-left:21px}
+.tr-chat:hover{background:var(--alza)}
+.tr-chat[aria-current="true"]{background:var(--hueco)}
+.tr-chat[aria-current="true"] b{color:var(--enlace)}
+.tr-chat b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:14px;font-weight:500;line-height:1.35;color:var(--texto)}
+.tr-chat small{font-size:12px;color:var(--tenue)}
+.tr-chat.marcha small,.tr-tarjeta.marcha small{color:var(--enlace);font-weight:600}
+.tr-chat.espera small,.tr-tarjeta.espera small{color:var(--aviso);font-weight:600}
+.tr-otras{margin-top:4px;border-top:1px solid var(--borde);border-radius:0 0 10px 10px}
+.tr-nada{padding:4px 10px 6px 21px;font-size:12.5px;line-height:1.45;color:var(--tenue)}
+.tr-todo>.tr-nada{padding-left:6px}
+.tr-forma{display:flex;flex-direction:column;gap:6px;padding:6px 4px 10px}
+.tr-forma input,.tr-nombra input,.tr-acciones select{
+  min-width:0;min-height:38px;padding:0 11px;border:1px solid var(--borde-vivo);border-radius:11px;background:var(--tarjeta);
+  font:inherit;font-size:14px;color:var(--texto);
+}
+.tr-forma input:focus-visible,.tr-nombra input:focus-visible,.tr-acciones select:focus-visible{outline:2px solid var(--acento);outline-offset:1px}
+.tr-pie{display:flex;flex-wrap:wrap;gap:2px}
+.tr-si{flex:none;min-height:38px;padding:0 14px;border:0;border-radius:11px;background:var(--acento);color:var(--sobre-acento);font-size:13.5px;font-weight:600;cursor:pointer}
+/* La cabecera del chat abierto */
+#cabezaCharla h2{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tr-acciones{display:flex;align-items:center;gap:2px;min-width:0}
+.tr-acciones select{max-width:230px;margin-right:4px;font-size:13.5px;color:var(--suave)}
+.tr-nombra{display:flex;gap:8px;flex:1;min-width:0;max-width:560px}
+.tr-nombra input{flex:1;font-size:16px;font-weight:600}
+.tr-antes{align-self:center}
+.pides small{font-size:.86em;color:var(--apagado)}
 body[data-escena="charla"] main>.dice:has(~ .pides){font-size:15.5px;color:var(--apagado)}
 body[data-escena="charla"] .pides{font-size:14.5px}
 body[data-escena="charla"] .pides::before{
@@ -2067,6 +2139,12 @@ button.mo-cifra:hover{background:var(--alza)}
     gap:10px 18px;
   }
   body[data-escena="charla"] .escenario{grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"ella cabeza" "taller taller" "tema tema" "mando mando"}
+  /* Estrecha: los chats salen encima al pedirlos. */
+  body[data-escena="charla"] .tr-lista.a-la-vista{
+    display:flex;position:fixed;inset:76px 16px 16px;z-index:30;margin:0;padding:18px;width:auto;border:1px solid var(--borde);border-radius:18px;
+    background:var(--fondo-solido,var(--tarjeta));box-shadow:0 20px 60px rgba(6,24,52,.25);
+  }
+  .tr-acciones select{max-width:130px}
   /* Estrecha: del programa queda cual es y como esta, en un renglon. */
   body[data-escena="charla"] .taller{padding:0;overflow:visible}
   .taller :is(figure,.hecho,.prueba){display:none}

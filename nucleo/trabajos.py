@@ -1,0 +1,360 @@
+"""Los chats de «Trabajar», cada uno con lo suyo, y las carpetas donde se ordenan.
+
+Un chat es un trabajo: guarda lo que se pidio, lo que LIV hizo y lo que contesto, y sigue ahi aunque LIV se cierre. Lo de un
+chat no llega a otro: cada uno tiene su propia conversacion con Claude (servidor.Liv.agente), y al retomarlo se le cuenta lo
+suyo y nada mas. Una carpeta puede ser la de un proyecto apuntado en LIV; entonces tambien se le dice cual es.
+
+En el disco hay una lista (trabajos.json: carpetas y chats, sin lo hablado) y un archivo por chat, al que solo se anade. De
+cada turno se escribe primero lo pedido y al acabar lo que paso: si LIV se cierra a mitad, se nota y se dice.
+"""
+from __future__ import annotations
+
+import json
+import re
+import threading
+import time
+import uuid
+from datetime import date, datetime
+
+from . import agenda, diario, lugar, programas, proyectos
+from .errores import Fallo
+
+NOMBRE, TITULO = 60, 70
+CARPETAS, CHATS = 200, 2000
+ENSENA = 40                        # turnos que se ven al abrir un chat; los de antes, si se piden
+RECUERDA, TROZO = 8, 600           # lo que se le cuenta a Claude al retomarlo: turnos, y letras de cada cosa dicha
+LARGO = 20_000                     # letras que se guardan de una respuesta
+ES = re.compile(r"t_[0-9a-f]{12}")
+CORTADO = "LIV se cerró a mitad de esto. Mira cómo quedó antes de volver a pedirlo."
+_CERROJO = threading.RLock()
+
+
+# ───── La lista ───────────────────────────────────────────────────────────
+
+def _todo() -> dict:
+    got = lugar.lee(lugar.TRABAJOS, {})
+    filas = lambda cual: [x for x in got.get(cual) or [] if isinstance(x, dict) and x.get("id")]      # noqa: E731
+    return {"carpetas": filas("carpetas"), "chats": filas("chats")}
+
+
+def _guarda(todo: dict) -> None:
+    try:
+        lugar.guarda(lugar.TRABAJOS, {"v": 1, **todo})
+    except OSError:
+        raise Fallo("No he podido guardar tus chats de trabajo en el disco.", "TRABAJOS_DISCO", 500) from None
+
+
+def _de(filas: list, cual, que: str) -> dict:
+    hay = next((x for x in filas if x["id"] == cual), None)
+    if hay is None:
+        raise Fallo(f"{que} ya no está.", "TRABAJO_NADA", 404)
+    return hay
+
+
+def hay(chat) -> bool:
+    return bool(ES.fullmatch(str(chat or ""))) and any(c["id"] == chat for c in _todo()["chats"])
+
+
+def fila(chat: str) -> dict:
+    return _de(_todo()["chats"], chat, "Ese chat")
+
+
+def _cambia(chat: str, **lo) -> None:
+    with _CERROJO:
+        todo = _todo()
+        _de(todo["chats"], chat, "Ese chat").update(lo)
+        _guarda(todo)
+
+
+# «Oye LIV, por favor, necesito limpiar el plano» se llama «Limpiar el plano»: fuera lo que no dice nada.
+RODEO = re.compile(r"^¿?(?:(?:hola|oye|buen[oa]s(?: d[ií]as| tardes| noches)?|ok|vale|ya|liv|alpha|por ?fa(?:vor)?|necesito(?! que)|quiero(?! que)|"
+                   r"me gustar[ií]a(?! que)|puedes|podr[ií]as|consulta|vamos a(?= \w+[aei]r\b))\b[\s,.:;!¡¿?]*)+", re.I)
+
+
+def titulo_de(dicho) -> str:
+    """Un nombre corto a partir de lo primero que se pide. La persona lo puede cambiar."""
+    llano = " ".join(str(dicho or "").split())
+    corto = RODEO.sub("", llano).strip(" .,:;¡!") or llano.strip(" .,:;¡!")
+    corto = re.split(r"(?<=\w{3})[.;:!]\s|(?<=\w\?)\s", corto)[0]
+    if corto.endswith("?") and "¿" not in corto:
+        corto = "¿" + corto                                    # se fue con el «oye LIV, ¿»
+    if len(corto) > 48:
+        corto = corto[:48].rsplit(" ", 1)[0].rstrip(" ,;:.") + "…"
+    return re.sub(r"^¿?\w", lambda m: m[0].upper(), corto) if corto.strip("¿? ") else "Trabajo nuevo"
+
+
+def _nombrada(dicho, carpetas: list) -> str:
+    """La carpeta de proyecto que se nombra al pedir algo, con su ID o sin el. Si encajan varias, ninguna: no se adivina."""
+    dichas = proyectos._palabras(dicho)
+    son = [c["id"] for c in carpetas if c.get("proyecto")
+           and proyectos._seguidas(proyectos._palabras(proyectos.ID_DELANTE.sub("", c["nombre"]) or c["nombre"]), dichas)]
+    return son[0] if len(son) == 1 else ""
+
+
+def nuevo(dicho, carpeta: str = "", programa: str = "") -> dict:
+    """Un chat para lo que se acaba de pedir. Sin carpeta dicha, va a la del proyecto que nombre, si la hay."""
+    with _CERROJO:
+        todo = _todo()
+        if len(todo["chats"]) >= CHATS:
+            raise Fallo("Hay demasiados chats guardados. Borra alguno que ya no uses.", "TRABAJOS_LLENO", 409)
+        ids = {c["id"] for c in todo["carpetas"]}
+        if carpeta not in ids:
+            carpeta = _nombrada(dicho, todo["carpetas"])
+        ahora = int(time.time())
+        chat = {"id": "t_" + uuid.uuid4().hex[:12], "titulo": titulo_de(dicho), "carpeta": carpeta, "programa": programa,
+                "creado": ahora, "tocado": ahora, "usd": 0.0}
+        todo["chats"].append(chat)
+        _guarda(todo)
+        return chat
+
+
+def programa(chat: str) -> str:
+    try:
+        return str(fila(chat).get("programa") or "")
+    except Fallo:
+        return ""
+
+
+def pon_programa(chat: str, cual: str) -> None:
+    _cambia(chat, programa=cual)
+
+
+# ───── Lo que pasa en cada chat ───────────────────────────────────────────
+
+def _hoja(chat: str):
+    if not ES.fullmatch(str(chat or "")):
+        raise Fallo("Ese chat ya no está.", "TRABAJO_NADA", 404)
+    return lugar.CHATS / f"{chat}.jsonl"
+
+
+def _suma(chat: str, linea: dict) -> None:
+    with _CERROJO:
+        hoja = _hoja(chat)
+        hoja.parent.mkdir(parents=True, exist_ok=True)
+        with hoja.open("a", encoding="utf-8") as f:
+            f.write(json.dumps({"t": int(time.time()), **linea}, ensure_ascii=False) + "\n")
+
+
+def empieza(chat: str, turno: str, dicho: str) -> None:
+    """Lo pedido, antes de ponerse: si LIV se cierra a mitad, no se pierde."""
+    try:
+        _suma(chat, {"turno": turno, "dicho": str(dicho or "")[:LARGO]})
+    except OSError:
+        raise Fallo("No he podido guardar este chat en el disco, y no empiezo sin guardarlo.", "TRABAJOS_DISCO", 500) from None
+
+
+def _resume(eventos: list) -> list:
+    """Lo que hace falta para volver a verlo: sin audios, sin tarjetas (viven mientras esperan) y con el texto junto."""
+    sale: list[dict] = []
+    for ev in eventos:
+        que = ev.get("t")
+        if que == "texto":
+            if sale and sale[-1]["t"] == "texto":
+                sale[-1]["d"] = (sale[-1]["d"] + ev["d"])[:LARGO]
+            else:
+                sale.append({"t": "texto", "d": ev["d"][:LARGO]})
+        elif que == "sigue":
+            sale.append({"t": "sigue"})
+        elif que == "mano":
+            if sale and sale[-1]["t"] == "mano":
+                sale.pop()
+            sale.append({k: ev[k] for k in ("t", "paso", "d") if k in ev})
+        elif que == "accion":
+            sale.append({"t": "accion", "ve": str(ev.get("ve") or "")[:400], "ok": bool(ev.get("ok")),
+                         **({"dice": str(ev["dice"])[:600]} if ev.get("dice") else {}), **({"sale": True} if ev.get("sale") else {})})
+        elif que in ("nota", "fallo", "mientras", "con"):
+            sale.append({k: v for k, v in ev.items() if k in ("t", "d", "codigo")})
+        elif que == "parado":
+            sale.append({"t": "parado"})
+        elif que == "fin":
+            sale.append({k: ev[k] for k in ("t", "como", "usd", "tokens", "tarea", "segundos", "tiempos", "con") if k in ev})
+    # Un parrafo se cierra solo si detras viene otro.
+    return [e for i, e in enumerate(sale) if e["t"] != "sigue" or (i + 1 < len(sale) and sale[i + 1]["t"] == "texto" and i and sale[i - 1]["t"] == "texto")]
+
+
+def acaba(chat: str, turno: str, eventos: list) -> None:
+    fin = next((e for e in reversed(eventos) if e.get("t") == "fin"), {})
+    _suma(chat, {"turno": turno, "ev": _resume(eventos)})
+    toca(chat, float(fin.get("usd") or 0.0))
+
+
+def toca(chat: str, usd: float = 0.0) -> None:
+    with _CERROJO:
+        if hay(chat):
+            _cambia(chat, tocado=int(time.time()), usd=round(float(fila(chat).get("usd") or 0.0) + usd, 5))
+
+
+def llega(chat: str, eventos: list) -> None:
+    """Algo que acaba fuera de un turno: un modelo encargado aparte."""
+    _suma(chat, {"turno": "tu_" + uuid.uuid4().hex, "dicho": "", "ev": _resume(eventos)})
+    toca(chat)
+
+
+def turnos(chat: str, marcha: str = "") -> list[dict]:
+    """Todos, del primero al ultimo. `marcha`: el que esta en curso, que lo cuenta la sesion y aqui no sale."""
+    fila(chat)
+    try:
+        crudo = lugar.insiste(lambda: _hoja(chat).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return []
+    except (OSError, UnicodeDecodeError):
+        raise Fallo("No he podido leer lo guardado de este chat.", "TRABAJO_ILEGIBLE", 500) from None
+    sale: dict[str, dict] = {}
+    for linea in crudo.splitlines():
+        try:
+            dato = json.loads(linea)
+        except ValueError:
+            continue                              # una linea a medio escribir no tumba el chat
+        if not isinstance(dato, dict) or not isinstance(dato.get("turno"), str):
+            continue
+        uno = sale.setdefault(dato["turno"], {"t": dato.get("t"), "turno": dato["turno"], "dicho": "", "eventos": None})
+        if dato.get("dicho"):
+            uno["dicho"] = str(dato["dicho"])
+        if isinstance(dato.get("ev"), list):
+            uno["eventos"] = [e for e in dato["ev"] if isinstance(e, dict) and e.get("t")]
+    sale.pop(marcha, None)
+    return [u if u["eventos"] is not None else {**u, "eventos": [{"t": "nota", "d": CORTADO}]} for u in sale.values()]
+
+
+def rastro(chat: str) -> str:
+    """Lo que se le cuenta a Claude al retomar un chat: de que carpeta es, que se pidio al principio y lo ultimo."""
+    try:
+        suyo = fila(chat)
+        todos = [t for t in turnos(chat, marcha="") if t["dicho"] or t["eventos"]]
+    except Fallo:
+        return ""
+    corta = lambda texto: texto if len(texto) <= TROZO else texto[:TROZO - 1] + "…"        # noqa: E731
+    partes = []
+    carpeta = next((c for c in _todo()["carpetas"] if c["id"] == suyo.get("carpeta")), None)
+    if carpeta:
+        partes.append(f"Está en la carpeta «{carpeta['nombre']}»" + (", que es de su proyecto con ese nombre." if carpeta.get("proyecto") else "."))
+    if len(todos) > RECUERDA and todos[0]["dicho"]:
+        partes.append("Empezó pidiendo: " + corta(todos[0]["dicho"]))
+    for t in todos[-RECUERDA:]:
+        # Un turno que solo es lo pedido es el que empieza ahora: se le dice aparte.
+        if t["eventos"] == [{"t": "nota", "d": CORTADO}] and t is todos[-1]:
+            continue
+        hizo = [e["ve"] + ("" if e.get("ok") else " (falló)") for e in t["eventos"] if e["t"] == "accion"]
+        dijo = " ".join(" ".join(e["d"] for e in t["eventos"] if e["t"] == "texto").split())
+        lineas = ([f"Persona: {corta(t['dicho'])}"] if t["dicho"] else []) + ([f"Hiciste: {corta('; '.join(hizo))}"] if hizo else []) \
+            + ([f"LIV: {corta(dijo)}"] if dijo else [])
+        if lineas:
+            partes.append("\n".join(lineas))
+    return "\n".join(partes)
+
+
+# ───── Lo que ve la ventana ───────────────────────────────────────────────
+
+def _cuando(t) -> str:
+    try:
+        m = datetime.fromtimestamp(float(t))
+    except (TypeError, ValueError, OSError, OverflowError):
+        return ""
+    lejos = (date.today() - m.date()).days
+    if lejos <= 0:
+        return f"{m:%H:%M}"
+    if lejos == 1:
+        return "ayer"
+    return diario.DIAS[m.weekday()] if lejos < 7 else f"{m.day} {diario.MESES[m.month - 1][:3]}" + ("" if m.year == date.today().year else f" {m.year}")
+
+
+def _nombre_programa(cual) -> str:
+    p = programas.POR_ID.get(str(cual or ""))
+    return p.nombre if p else ""
+
+
+def vista(chat: dict, marcha: str = "", esperan=()) -> dict:
+    return {"id": chat["id"], "titulo": str(chat.get("titulo") or "Trabajo"), "carpeta": str(chat.get("carpeta") or ""),
+            "programa": _nombre_programa(chat.get("programa")), "cuando": _cuando(chat.get("tocado")), "usd": round(float(chat.get("usd") or 0.0), 3),
+            "como": "marcha" if chat["id"] == marcha else "espera" if chat["id"] in esperan else ""}
+
+
+def panel(marcha: str = "", esperan=()) -> dict:
+    todo = _todo()
+    ids = {c["id"] for c in todo["carpetas"]}
+    chats = [vista(c, marcha, esperan) for c in sorted(todo["chats"], key=lambda c: -float(c.get("tocado") or 0))]
+    for c in chats:
+        if c["carpeta"] not in ids:
+            c["carpeta"] = ""
+    return {"carpetas": sorted(({"id": c["id"], "nombre": c["nombre"], "proyecto": bool(c.get("proyecto"))} for c in todo["carpetas"]),
+                               key=lambda c: agenda._plano(c["nombre"])),
+            "chats": chats, "danado": lugar.danado("TRABAJOS"),
+            "proyectos": sorted({p["nombre"] for p in proyectos._todo()["proyectos"]}, key=agenda._plano)}
+
+
+def abre(chat: str, marcha: str = "", entero: bool = False) -> dict:
+    todos = turnos(chat, marcha)
+    van = todos if entero else todos[-ENSENA:]
+    return {"id": chat, "turnos": [{"dicho": t["dicho"], "eventos": t["eventos"]} for t in van], "antes": len(todos) - len(van)}
+
+
+# ───── Ordenarlos ─────────────────────────────────────────────────────────
+
+def _texto(dicho, tope: int, que: str) -> str:
+    llano = " ".join(str(dicho or "").split())[:tope]
+    if not llano:
+        raise Fallo(f"Escribe un nombre para {que}.", "TRABAJO_SIN_NOMBRE", 400)
+    return llano
+
+
+def _libre(carpetas: list, nombre: str, menos: str = "") -> None:
+    if any(agenda._plano(c["nombre"]) == agenda._plano(nombre) and c["id"] != menos for c in carpetas):
+        raise Fallo(f"Ya tienes una carpeta «{nombre}».", "CARPETA_REPETIDA", 409)
+
+
+def carpeta_nueva(nombre) -> str:
+    """Una carpeta. Si se llama como un proyecto apuntado, queda unida a el."""
+    with _CERROJO:
+        todo, nombre = _todo(), _texto(nombre, NOMBRE, "la carpeta")
+        if len(todo["carpetas"]) >= CARPETAS:
+            raise Fallo("Hay demasiadas carpetas.", "CARPETAS_LLENO", 409)
+        suyo = agenda._plano(nombre)
+        p = next((p for p in proyectos._todo()["proyectos"] if suyo in (agenda._plano(p["nombre"]), agenda._plano(p["codigo"]))), None)
+        if p:
+            nombre = p["nombre"][:NOMBRE]
+        _libre(todo["carpetas"], nombre)
+        una = {"id": "c_" + uuid.uuid4().hex[:12], "nombre": nombre, "proyecto": p["id"] if p else 0}
+        todo["carpetas"].append(una)
+        _guarda(todo)
+        return una["id"]
+
+
+def haz(dato: dict, ocupado: str = "") -> dict:
+    """Lo que se ordena desde la ventana. Devuelve que se ha tocado. `ocupado`: el chat en el que se trabaja ahora."""
+    que, cual = dato.get("hace"), str(dato.get("id") or "")
+    if que == "carpeta":
+        return {"carpeta": carpeta_nueva(dato.get("nombre"))}
+    with _CERROJO:
+        todo = _todo()
+        if que == "carpeta_nombre":
+            una = _de(todo["carpetas"], cual, "Esa carpeta")
+            nombre = _texto(dato.get("nombre"), NOMBRE, "la carpeta")
+            _libre(todo["carpetas"], nombre, cual)
+            una["nombre"] = nombre
+        elif que == "carpeta_borra":              # sus chats no se borran: se quedan sueltos
+            _de(todo["carpetas"], cual, "Esa carpeta")
+            todo["carpetas"] = [c for c in todo["carpetas"] if c["id"] != cual]
+            for c in todo["chats"]:
+                if c.get("carpeta") == cual:
+                    c["carpeta"] = ""
+        elif que == "titulo":
+            _de(todo["chats"], cual, "Ese chat")["titulo"] = _texto(dato.get("titulo"), TITULO, "el chat")
+        elif que == "mueve":
+            a = str(dato.get("carpeta") or "")
+            if a:
+                _de(todo["carpetas"], a, "Esa carpeta")
+            _de(todo["chats"], cual, "Ese chat")["carpeta"] = a
+        elif que == "borra":
+            _de(todo["chats"], cual, "Ese chat")
+            if cual == ocupado:
+                raise Fallo("Estoy trabajando en ese chat. Espera a que acabe, o pulsa «Parar».", "OCUPADA", 409)
+            todo["chats"] = [c for c in todo["chats"] if c["id"] != cual]
+        else:
+            raise Fallo("Eso no se puede hacer con un chat.", "TRABAJO_QUE", 400)
+        _guarda(todo)
+        if que == "borra":
+            try:
+                lugar.insiste(lambda: _hoja(cual).unlink(missing_ok=True))
+            except OSError:
+                raise Fallo("El chat ya no sale en la lista, pero su archivo sigue en el disco: otro programa lo tiene abierto.", "TRABAJOS_DISCO", 500) from None
+    return {"id": cual}

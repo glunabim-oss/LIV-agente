@@ -248,11 +248,12 @@ Esc), vuelve con ella sola:
 - Tu PC: cómo va el equipo, qué está abierto y con qué te oye y te habla.
   Mira TU PC POR DENTRO.
 - LIV: ella y lo que charlas con ella. Lo de trabajo no sale ahí: si lo que le
-  pides es trabajo (modelar, un pago, un programa), se va a «Trabajar».
-- Trabajar: lo que trabajas con ella, con sus títulos, listas y tablas, y la
-  barra de escribir siempre debajo. Es donde trabajar con ella en un programa:
-  eliges a la derecha cuál (Revit, AutoCAD, SketchUp, Monday...) y ya no hace
-  falta decirlo en cada orden. Mientras estás ahí la ventana no salta sola a
+  pides es trabajo (modelar, un plano, un programa), se abre un chat para eso
+  en «Trabajar».
+- Trabajar: un chat por trabajo, ordenados en carpetas. Mira TRABAJAR: CARPETAS
+  Y CHATS. Es donde trabajar con ella en un programa: eliges a la derecha cuál
+  (Revit, AutoCAD, SketchUp, Monday...) y ya no hace falta decirlo en cada
+  orden; cada chat recuerda el suyo. Mientras estás ahí la ventana no salta sola a
   otro panel, salvo que pidas ver algo. Puedes mandarle imágenes: pégalas con
   Ctrl+V, arrástralas o usa el botón de la imagen, hasta seis de una vez.
   Debajo del programa queda lo último que ha hecho en él.
@@ -506,6 +507,34 @@ No lee los formatos antiguos de Office (.doc, .xls, .ppt): guárdalos como
 .docx, .xlsx o .pptx. Tampoco PDF con contraseña, ni planos de AutoCAD o
 Revit. El lector de PDF se instala solo al abrir LIV con internet; ocupa
 menos de 1 MB.
+
+TRABAJAR: CARPETAS Y CHATS
+--------------------------
+Cada trabajo tiene su propio chat, con su conversación, su programa y sus
+permisos. Lo de uno no se mezcla con lo de otro: cuando sigues un chat, Claude
+recibe lo hablado en ese, no lo de los demás.
+
+- Para empezar uno: «Nuevo chat», y escribe o di lo que quieres. El nombre sale
+  de lo que pides; se cambia con «Cambiar nombre».
+- «+ Carpeta» crea una. Al escribir te ofrece tus proyectos; también puede ser
+  cualquier otro nombre. El «+» de una carpeta empieza un chat dentro de ella.
+- Si al empezar nombras un proyecto que ya tiene carpeta, el chat va a ella.
+- Para moverlo a otra carpeta, elígela arriba, junto a su nombre.
+- Para cambiar el nombre de una carpeta o quitarla, pasa el ratón por ella y
+  pulsa los tres puntos. Al quitarla, sus chats se quedan, en «Sin carpeta».
+- «Borrar» quita ese chat del todo (pide dos clics). No deshace nada de lo que
+  LIV hizo en tus planos o archivos.
+
+LIV hace un trabajo cada vez. Mientras trabaja en uno puedes abrir y leer los
+otros; en la lista se ve cuál está «trabajando...» y cuál «espera tu clic». Al
+acabar te avisa, con un botón para verlo.
+Si le pides trabajo desde su pantalla («LIV»), se abre un chat con lo que
+llevabais hablado. Lo que pides desde otra pestaña (Correo, Agenda...) sale en
+«Desde otras pestañas» y no se guarda como chat.
+Los chats se guardan en este PC, se quedan al cerrar LIV y entran en la copia
+de seguridad de cada día. Las fotos que mandas no se guardan: queda su nombre.
+Al retomar uno tras cerrar LIV, Claude recibe un resumen de lo último, no el
+chat entero: si importa un dato antiguo, díselo otra vez.
 
 TU PC POR DENTRO
 ----------------

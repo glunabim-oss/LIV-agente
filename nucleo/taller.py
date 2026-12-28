@@ -12,7 +12,7 @@ import base64
 import threading
 import time
 
-from . import fichas, lugar, programas
+from . import fichas, hilo, lugar, programas, trabajos
 from .documentos import PESO_FOTO, _clase, a_medida
 from .errores import Fallo
 
@@ -89,7 +89,8 @@ def dichas(van: list[dict]) -> str:
 # ───── El programa ────────────────────────────────────────────────────────
 
 def elegido() -> str:
-    cual = str(lugar.ajustes().get("trabajo") or "")
+    """El de este chat; fuera de uno, el ultimo que se eligio, que es con el que empezara el siguiente."""
+    cual = trabajos.programa(hilo.en()) if hilo.en() else str(lugar.ajustes().get("trabajo") or "")
     return cual if cual in OFICIO else ""
 
 
@@ -97,7 +98,10 @@ def elige(cual) -> str:
     cual = str(cual or "")
     if cual and cual not in OFICIO:
         raise Fallo("Con ese programa no se trabaja desde aquí.", "TALLER_PROGRAMA", 400)
-    lugar.ajusta(trabajo=cual)
+    if hilo.en():
+        trabajos.pon_programa(hilo.en(), cual)
+    else:
+        lugar.ajusta(trabajo=cual)
     return cual
 
 
@@ -123,6 +127,12 @@ def nota() -> str:
             + "]")
 
 
+def _actos(cual: str) -> list:
+    """Lo ultimo hecho en los programas: en un chat, lo suyo, sea en el programa que sea; fuera, lo del programa elegido."""
+    chat = hilo.en()
+    return [(a, str(a.get("programa") or "")) for a in (programas.actos(8, chat=chat) if chat else programas.actos(8, cual) if cual else [])]
+
+
 def panel() -> dict:
     cual = elegido()
     filas = [programas._fila(programas.POR_ID[p]) for p in OFICIO]
@@ -130,6 +140,6 @@ def panel() -> dict:
     nombre = programas.POR_ID[cual].nombre if cual else ""
     return {"programas": [{k: f[k] for k in ("id", "nombre", "estado", "dice", "cerrado") if k in f} for f in filas],
             "elegido": cual, "imagenes": puestas(), "caben": CUANTAS,
-            "vista": {k: vista[k] for k in ("n", "programa", "accion")} if vista and vista["programa"] == nombre else None,
-            "actos": [{"cuando": str(a.get("cuando") or "")[11:16], "accion": fichas.HACE.get(cual, {}).get(str(a.get("accion") or ""), str(a.get("accion") or "")), "como": a.get("como"),
-                       "bien": a.get("bien") is True} for a in programas.actos(8, cual)] if cual else []}
+            "vista": {k: vista[k] for k in ("n", "programa", "accion")} if vista and (vista.get("chat") == hilo.en() if hilo.en() else vista["programa"] == nombre) else None,
+            "actos": [{"cuando": str(a.get("cuando") or "")[11:16], "accion": fichas.HACE.get(de, {}).get(str(a.get("accion") or ""), str(a.get("accion") or "")), "como": a.get("como"),
+                       "bien": a.get("bien") is True} for a, de in _actos(cual)]}

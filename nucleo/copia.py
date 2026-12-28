@@ -23,14 +23,14 @@ from .errores import Fallo
 
 ENTRAN = ("MEMORIA", "AVISOS", "AJUSTES", "GASTO", "DIARIO", "RUTINAS", "CORREO", "FIRMA", "AGENDA", "TAREAS", "CONTACTOS",
           "PROYECTOS", "REUNIONES", "REVISIONES", "PERSONALIDAD", "MONDAY", "MONDAY_GUIA", "MONDAY_AGENTES", "MONDAY_PROYECTOS",
-          "MONDAY_SISTEMA", "MONDAY_ESTADO", "ACTOS", "TABLERO", "COBROS", "PEDIDOS", "OPERACIONES")
+          "MONDAY_SISTEMA", "MONDAY_ESTADO", "ACTOS", "TABLERO", "COBROS", "PEDIDOS", "OPERACIONES", "TRABAJOS")
 NO_ENTRAN = {"ENSAYO": "copias de un plano para ensayar", "CLAVE": "es una clave", "CLAVE_VOZ": "es una clave", "CONEXIONES": "lleva las llaves de los programas",
              "BIMCOLLAB": "es un permiso de entrada", "MCP": "puede llevar claves escritas a mano",
              "INICIATIVA": "solo dice que se ha contado ya", "COBROS_HOJAS": "siguen en el correo",
              "TURNOS": "solo sirve para buscar averias", "PROGRAMAS": "se vuelven a instalar", "PAQUETES": "se vuelven a bajar",
              "CAPTURAS": "son de usar y tirar", "VENTANA": "es del navegador",
              "DANADOS": "son los archivos rotos"}
-CARPETAS = {"HABILIDADES": ("*",), "SALA": ("*.txt",)}       # de las reuniones, lo escrito y no el audio
+CARPETAS = {"HABILIDADES": ("*",), "SALA": ("*.txt",), "CHATS": ("*.jsonl",)}       # de las reuniones, lo escrito y no el audio
 FIRMA_FOTO = re.compile(r"firma\.(png|jpe?g|gif|webp)")
 SECRETOS = {"CORREO": ("secreto",)}                          # campos que se quitan antes de guardar
 GUARDA = 14                                                  # copias que se conservan de cada PC

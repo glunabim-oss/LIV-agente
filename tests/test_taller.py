@@ -5,7 +5,7 @@ import json
 import unittest
 from unittest import mock
 
-from nucleo import agente, habla, herramientas, programas, taller
+from nucleo import agente, habla, herramientas, programas, taller, trabajos
 from nucleo.errores import Fallo
 from tests.apoyo import Red, casa_de_prueba, png, respuesta
 from tests.test_agente import usa
@@ -90,11 +90,11 @@ class ProgramaTests(Limpio):
 
     def test_claude_is_told_where_the_person_is_working_and_only_when_it_changes(self):
         red = Red(T("Sí."), T("Sí."), T("Sí."))
-        a = agente.Agente(cliente=red.cliente(), diario=True)
-        taller.elige("revit")
+        chat = trabajos.nuevo("mira la vista", programa="revit")["id"]
+        a = agente.Agente(cliente=red.cliente(), diario=True, chat=chat)
         for _ in range(2):
             a.turno("hola", lambda e: None)
-        taller.elige("")
+        trabajos.pon_programa(chat, "")
         a.turno("hola", lambda e: None)
         dichos = [p["messages"][-1]["content"][-1]["text"] for p in red.pedidos]
         self.assertIn("Está trabajando con Revit, que aún no está conectado", dichos[0])

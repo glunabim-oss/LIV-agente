@@ -6,11 +6,12 @@ de otros dias esta en el diario, y lo que se hace en los planos, en su historial
 """
 from __future__ import annotations
 
+import re
 import threading
 import uuid
 
 V = 1
-HILOS = ("liv", "trabajo")
+HILOS = re.compile(r"liv|trabajo|t_[0-9a-f]{12}")       # con ella, desde un panel, o un chat de «Trabajar»
 COMO = ("completo", "parado", "fallo")
 
 
@@ -25,7 +26,7 @@ class Sesion:
     def empieza(self, dicho: str = "", hilo: str = "") -> str:
         with self._cerrojo:
             self._id, self._dicho, self._marcha, self._lineas = "tu_" + uuid.uuid4().hex, dicho, True, []
-            self._hilo = hilo if hilo in HILOS else ""
+            self._hilo = hilo if HILOS.fullmatch(hilo or "") else ""
             return self._id
 
     def apunta(self, turno: str, evento: dict) -> dict:
@@ -38,6 +39,11 @@ class Sesion:
             if evento["t"] == "fin":
                 self._marcha = False
             return evento
+
+    def muda(self, hilo: str) -> None:
+        """Lo que empezo hablando con ella ha resultado ser un trabajo."""
+        with self._cerrojo:
+            self._hilo = hilo
 
     def olvida(self) -> None:
         """Conversacion nueva: lo de antes no vuelve al recargar."""

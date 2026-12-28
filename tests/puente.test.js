@@ -67,7 +67,7 @@ async function abre(rutas={},{llave='#llave',estado={},prepara=()=>{}}={}){
   const taller=[];
   const todas={estado:()=>({...ESTADO,...estado}),pulso:()=>({llamada:false,avisos:[]}),calla:()=>({}),
     voz_consumo:()=>CONSUMO,fluida_apunta:()=>({apuntado:true}),tablero:()=>PANELES,
-    correo_bandeja:()=>LLEVA(),sesion:()=>({v:1,turno:null,permisos:[],abiertas:[]}),...rutas};
+    trabajos:()=>({carpetas:[],chats:[],proyectos:[]}),correo_bandeja:()=>LLEVA(),sesion:()=>({v:1,turno:null,permisos:[],abiertas:[]}),...rutas};
   const caja={
     document:{getElementById:id=>ids[id]||busca(ids.hablado,id),createElement:tag=>new El(tag),body:new El('body'),
       addEventListener:(tipo,fn)=>{teclas.push([tipo,fn])}},
@@ -128,7 +128,7 @@ async function abre(rutas={},{llave='#llave',estado={},prepara=()=>{}}={}){
   caja.globalThis=caja;caja.window=caja;               // como en un navegador
   prepara(caja);
   vm.createContext(caja);
-  vm.runInContext(ui('formato.js')+'\n'+(caja.LivEscucha?'':ui('escucha.js')+'\n')+(caja.LivAtenta?'':ui('atenta.js')+'\n')+ui('red.js')+'\n'+ui('sesion.js')+'\n'+ui('permisos.js')+'\n'+ui('puente.js')+'\n;globalThis.__=({ver:()=>({etapa,ocupada,viva,cerrada})})',caja);
+  vm.runInContext(ui('formato.js')+'\n'+(caja.LivEscucha?'':ui('escucha.js')+'\n')+(caja.LivAtenta?'':ui('atenta.js')+'\n')+ui('red.js')+'\n'+ui('sesion.js')+'\n'+ui('permisos.js')+'\n'+ui('trabajos.js')+'\n'+ui('puente.js')+'\n;globalThis.__=({ver:()=>({etapa,ocupada,viva,cerrada})})',caja);
   await new Promise(r=>setTimeout(r,20));
   const lineas=()=>ids.hablado.children.map(k=>[[k.className,...k.nombres].join(' ').trim(),k.textContent]);
   const escribe=async t=>{ids.dicho.value=t;await ids.barra.onsubmit({preventDefault(){}})};
@@ -3028,7 +3028,7 @@ test('En los paneles no se ve lo hablado: lo contestado queda a un clic, y asien
   v.caja.escena='agenda';
   await v.escribe('apunta llamar a Juan');
   assert.equal(v.ids.leeDicho.hidden,false);
-  v.ids.leeDicho.onclick();
+  await v.ids.leeDicho.onclick();
   assert.equal(v.caja.escena,'charla');
   await v.escribe('apunta otra');
   assert.equal(v.ids.leeDicho.hidden,true,'con la conversación delante sobra');
@@ -3078,6 +3078,7 @@ test('Lo de trabajo no sale en la pantalla de LIV: un modelo listo se avisa ahí
   assert.equal(hablando(),false,'su pantalla no cambia');
   assert.match(v.ids.aviso.textContent,/El modelo de «Caldera» está listo\. Ver en «Trabajar»/);
   v.ids.aviso.children.find(k=>k.tag==='button').onclick();
+  await new Promise(r=>setTimeout(r,10));
   assert.deepEqual([e.donde,hablando(),v.ids.aviso.hidden,v.ids.hablado.children[0].hilo],['charla',true,true,'trabajo']);
   v.caja.LivEscenas.pon('ella');assert.equal(hablando(),false);
 });
@@ -3132,11 +3133,12 @@ test('Recargar con un permiso pendiente: la tarjeta vuelve igual, con lo hablado
   assert.deepEqual(decididos,[{n:7,si:true,huella:'h7'}]);
 });
 
+const CHAT={id:'t_0123456789ab',titulo:'Limpia el plano',carpeta:'',programa:'AutoCAD',cuando:'10:20',usd:0,como:''};
 test('Al recargar a mitad de un trabajo, sigue viéndose hasta el final, en «Trabajar»',async()=>{
   const eventos=numera('tu_1',[{t:'accion',ve:'mirar el plano',ok:true,trabaja:true},{t:'texto',d:'Voy por '},{t:'texto',d:'la mitad'},{t:'texto',d:' y ya.'},FIN]);
   let vez=0;
   let suelta;const acaba=new Promise(r=>{suelta=r});
-  const v=await abre({sesion:async c=>{vez++;if(vez>1)await acaba;return vez===1?{turno:{id:'tu_1',dicho:'limpia el plano',hilo:'liv',marcha:true,eventos:eventos.slice(0,3)},permisos:[],abiertas:[]}
+  const v=await abre({trabajo_abre:c=>({id:c.id,antes:0,turnos:[],dibujos:[]}),trabajos:()=>({carpetas:[],chats:[CHAT],proyectos:[]}),sesion:async c=>{vez++;if(vez>1)await acaba;return vez===1?{turno:{id:'tu_1',dicho:'limpia el plano',hilo:CHAT.id,marcha:true,eventos:eventos.slice(0,3)},permisos:[],abiertas:[]}
     :{turno:{id:'tu_1',marcha:false,eventos:eventos.filter(e=>e.sec>c.sec)},permisos:[]}}});
   for(let i=0;i<200&&!v.ver().ocupada;i++)await new Promise(r=>setTimeout(r,5));
   assert.deepEqual([v.ver().ocupada,v.ver().etapa],[true,'pensando'],'parece libre y está trabajando');
@@ -3146,6 +3148,17 @@ test('Al recargar a mitad de un trabajo, sigue viéndose hasta el final, en «Tr
   assert.deepEqual(deClase(v,'dice').map(k=>k.textContent),['Voy por la mitad y ya.']);
   assert.ok(v.escena('pon').includes('charla'));
   assert.deepEqual({...v.llamo('sesion')[1][1]},{turno:'tu_1',sec:3});
+});
+
+test('Un chat que se queda esperando tu clic lo dice aunque estés en otro panel, y lleva hasta él',async()=>{
+  const v=await abre({trabajos:()=>({carpetas:[],chats:[CHAT],proyectos:[]}),trabajo_abre:c=>({id:c.id,antes:0,turnos:[],dibujos:[]}),
+    turno:()=>[{t:'permiso',n:3,ve:'limpiar',detalle:'x'},{t:'texto',d:'Lo tienes para aprobar.'},FIN]});
+  v.caja.escena='charla';
+  await vm.runInNewContext('LivTrabajos.abre("'+CHAT.id+'")',v.caja);
+  const va=v.escribe('limpia');v.caja.escena='agenda';await va;
+  assert.match(v.ids.aviso.textContent,/«Limpia el plano» espera tu clic/);
+  await v.ids.aviso.children.find(k=>k.tag==='button').onclick();await new Promise(r=>setTimeout(r,10));
+  assert.equal(v.caja.escena,'charla');
 });
 
 test('Si se corta a mitad, se dice, se pide lo que falta y no se repite nada',async()=>{

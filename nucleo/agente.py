@@ -24,7 +24,7 @@ from collections import deque
 
 from . import herramientas as caja
 from . import diario as _diario
-from . import correo, cuaderno, documentos, habilidades, lugar, manejo, memoria, nube, paginas, personalidad, permiso, programas, taller, vista, vozpro
+from . import correo, cuaderno, documentos, habilidades, hilo, lugar, manejo, memoria, nube, paginas, personalidad, permiso, programas, taller, trabajos, vista, vozpro
 from .errores import Fallo
 from .propuesta import huella
 from .habla import MARCAS, consulta, sin_marcas
@@ -252,7 +252,7 @@ class Agente:
 
     def __init__(self, cliente=None, catalogo=caja.CATALOGO, modelo: str = "",
                  esfuerzo: str = "", internet=None, extra=None, pasos: int = PASOS,
-                 diario: bool = False, sitio: int = SITIO):
+                 diario: bool = False, sitio: int = SITIO, chat: str = ""):
         got = lugar.ajustes()
         self._cliente = cliente
         self.base = tuple(catalogo)
@@ -271,6 +271,7 @@ class Agente:
         self.sitio = sitio                 # lo que puede escribir por vuelta; un acta es larga
         # Solo quien habla con la persona apunta lo hablado: un encargo o una consulta, no.
         self.lleva_diario = bool(diario)
+        self.chat = chat                   # el chat de «Trabajar» que lleva (trabajos.py); vacio, el que habla con ella
         self.internet = got.get("internet", True) if internet is None else internet
         self.cerrojo = threading.Lock()
         self._para = threading.Event()     # la persona ha dicho que pare lo que esta haciendo
@@ -315,7 +316,11 @@ class Agente:
                    + (HABLADA if self.lleva_diario and vozpro.hablada() else "")
                    + habilidades.para_el_modelo() + SABES + memoria.para_el_modelo())
         # Con diario, lo ultimo hablado sale de ahi: vale aunque LIV se haya cerrado entre medias.
-        if self.lleva_diario:
+        if self.chat:
+            antes = trabajos.rastro(self.chat)
+            sistema += ("\n\nESTE CHAT es un trabajo aparte, que la persona lleva por su cuenta: lo que pida va de esto. Lo hablado en "
+                        "otros se busca con `lo_hablado`, y solo si viene a cuento." + ("\nLO QUE LLEVÁIS EN ÉL (contexto; no lo repitas)\n" + antes if antes else ""))
+        elif self.lleva_diario:
             antes = _diario.rastro()
             if antes:
                 sistema += ("\n\nLO ÚLTIMO QUE HABLASTEIS (de conversaciones anteriores; es contexto: no lo "
@@ -455,7 +460,8 @@ class Agente:
         with self._puerta:
             self._mientras = []
         try:
-            return self._turno(dicho, emite, sigue, imagenes)
+            with hilo.dentro(self.chat or hilo.en()):     # un encargo trabaja para el chat que lo pidio
+                return self._turno(dicho, emite, sigue, imagenes)
         finally:
             with self._puerta:
                 quedan, self._mientras = self._mientras, None
@@ -499,7 +505,7 @@ class Agente:
         motivo = "" if sigue else self._toca_nueva()
         if motivo:
             self.nueva()
-            emite({"t": "accion", "ve": "conversación nueva · " + motivo, "ok": True})
+            emite({"t": "accion", "ve": "retomo este trabajo con lo último que llevábamos" if self.chat else "conversación nueva · " + motivo, "ok": True})
         elif not self.mensajes and not sigue:
             # Aun no se ha dicho nada: se vuelve a mirar que hay. Un conector que
             # acabo de arrancar, una habilidad nueva o un caracter cambiado a mano
@@ -522,7 +528,7 @@ class Agente:
                          "seguridad», entre recuperar la copia o empezar de cero. Si pregunta por ello, díselo.]" if rotos
                          else "[Los datos que estaban dañados ya están resueltos: vuelve a mirarlos.]")
         # Con que programa esta, si lo ha elegido, y si ha cambiado desde la ultima vez.
-        donde = taller.nota() if self.lleva_diario else ""
+        donde = taller.nota() if self.chat else ""
         if donde != self.donde:
             self.donde = donde
             notas.append(donde or "[Ya no está trabajando con un programa en concreto.]")
@@ -637,7 +643,7 @@ class Agente:
             self.rastro.append(("LIV", respuesta[:300]))
         if self.lleva_diario:
             # Lo que sigue a un permiso no lo dijo la persona: se apunta solo lo que LIV contesto.
-            _diario.apunta("" if sigue else dicho, respuesta)
+            _diario.apunta("" if sigue else dicho, respuesta, chat=self.chat)
         # Lo que costo pensar a fondo ya esta sumado al mes; aqui se suma a lo que costo el turno.
         self.tarea = (self.tarea if sigue else 0.0) + usd + self.de_mas
         return {"usd": round(usd + self.de_mas, 5), "mes": mes["usd"], "tokens": tokens, "tarea": round(self.tarea, 5),
@@ -742,13 +748,22 @@ class Agente:
 
     def otra_vez(self, nombre: str, args: dict, emite) -> bool:
         """Volver a ensenar la tarjeta de algo que se aprobo y no llego a salir. Se prepara de nuevo: el dibujo puede ser otro."""
-        with self.cerrojo:
+        with self.cerrojo, hilo.dentro(self.chat):
             antes, hechos = self._numero, []
             self._una(self.manos.get(nombre), args, emite, hechos, nombre)
             return self._numero in self.pendientes and self._numero > antes
 
+    def otro(self, chat: str) -> "Agente":
+        """Uno igual, con la conversacion de otro chat."""
+        return Agente(cliente=self._cliente, catalogo=self.base, modelo=self.elegido, esfuerzo=self.esfuerzo, internet=self.internet,
+                      extra=self.extra, pasos=self.pasos, diario=self.lleva_diario, sitio=self.sitio, chat=chat)
+
     def decide(self, numero, si: bool, emite) -> dict:
         """Tu respuesta a algo que esperaba permiso. Si es que si, se hace y LIV lo cuenta."""
+        with hilo.dentro(self.chat):
+            return self._decide(numero, si, emite)
+
+    def _decide(self, numero, si: bool, emite) -> dict:
         try:
             mano, args, propuesta = self.pendientes.pop(int(numero))
         except (KeyError, TypeError, ValueError):

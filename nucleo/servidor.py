@@ -25,7 +25,7 @@ from . import (VERSION, actualiza, agenda, avisos, cartera, conectores, copia, c
                tecla, tiempo, vozpro)
 from .agente import Agente
 from .errores import Fallo
-from . import habla, plano, sesion
+from . import habla, hilo, plano, sesion, trabajos
 from .habla import CONFIRMA, DATO, Hablador, SinMarcas, nombra, sin_marcas
 
 WEB = Path(__file__).resolve().parent.parent / "ui"
@@ -51,7 +51,7 @@ ARCHIVOS = {
     "/cuaderno.js": ("cuaderno.js", "text/javascript"), "/monday.js": ("monday.js", "text/javascript"), "/sistema.js": ("sistema.js", "text/javascript"), "/tablon.js": ("tablon.js", "text/javascript"),
     # Las peticiones, las tarjetas que esperan un clic, y seguir donde se estaba si se recarga o se corta.
     "/red.js": ("red.js", "text/javascript"), "/permisos.js": ("permisos.js", "text/javascript"), "/sesion.js": ("sesion.js", "text/javascript"),
-    "/formato.js": ("formato.js", "text/javascript"), "/taller.js": ("taller.js", "text/javascript"),
+    "/formato.js": ("formato.js", "text/javascript"), "/taller.js": ("taller.js", "text/javascript"), "/trabajos.js": ("trabajos.js", "text/javascript"),
     # El oido en directo de la conversacion fluida, y su microfono.
     "/escucha.js": ("escucha.js", "text/javascript"), "/escucha-entra.js": ("escucha-entra.js", "text/javascript"),
     "/rostro.jpg": ("rostro.jpg", "image/jpeg"), "/cerrados.jpg": ("cerrados.jpg", "image/jpeg"),
@@ -116,6 +116,8 @@ CABE = 8 * 1024 * 1024     # lo mas que se acepta en una peticion
 SUBE = correo.ENVIA + 4096 # ...salvo un archivo para adjuntar a un correo: lo que cabe en un correo
 MICROS = ("granted", "prompt", "denied")       # lo que un navegador dice de un permiso
 GUARDA = 40                # audios que se tienen listos a la vez
+DESPIERTOS = 7             # conversaciones con Claude a la vez en memoria: la de ella y los ultimos chats
+POR_AGENTE = 10_000        # la numeracion de los permisos de cada una, para que no se confundan
 
 
 # De mejor a peor entendiendo español. El pequeño lo entiende a medias.
@@ -246,9 +248,17 @@ class Liv:
 
     def __init__(self, agente=None, sentidos=None):
         self.clave = secrets.token_urlsafe(32)
-        self._agente = agente
+        # Uno por conversacion: «» es el que habla con ella; los demas, cada uno con un chat de «Trabajar».
+        self._agentes: dict[str, Agente] = {}
         if agente is not None:
             agente.lleva_diario = True     # quien atiende a la persona es quien apunta lo hablado
+            self._agentes[""] = agente
+        self._muestra = agente             # el primero: de el se copian el modelo y los conectores de los demas
+        self._van = len(self._agentes)     # cuantos se han hecho: los permisos de cada uno llevan su numeracion
+        self._recados: list[str] = []      # lo que debe saber el que habla con ella cuando se haga otro
+        self._reparto = threading.RLock()
+        self.activo = ""                   # de quien es el turno en marcha, o el ultimo
+        self.uno = threading.Lock()        # se hace un turno cada vez, sea de quien sea
         self.sentidos = sentidos or Sentidos()
         self.audios: dict[int, bytes] = {}
         self.cuenta = 0
@@ -264,14 +274,98 @@ class Liv:
         # Los encargos aparte trabajan con la clave, el modelo y los conectores de este agente.
         encargos.conecta(self.agente)
 
-    def agente(self) -> Agente:
-        if self._agente is None:
-            self._agente = Agente(extra=conectores.herramientas, diario=True)
-        return self._agente
+    def agente(self, chat: str | None = None) -> Agente:
+        """El del turno en marcha (o el ultimo), el que habla con ella (`\"\"`) o el de un chat."""
+        chat = self.activo if chat is None else chat
+        with self._reparto:
+            suyo = self._agentes.get(chat)
+            if suyo is None:
+                if self._muestra is None:
+                    self._muestra = suyo = Agente(extra=conectores.herramientas, diario=True, chat=chat)
+                else:
+                    suyo = self._muestra.otro(chat)
+                suyo._numero = POR_AGENTE * self._van
+                self._van += 1
+                if not chat:
+                    suyo.notas, self._recados = suyo.notas + self._recados, []
+                self._agentes[chat] = suyo
+                self._descansa()
+            return suyo
+
+    def _descansa(self) -> None:
+        """Los chats que llevan mas rato sin tocar se sueltan: lo suyo esta guardado, y se retoman igual."""
+        quietos = sorted((a.ultima, c) for c, a in self._agentes.items()
+                         if c and c != self.activo and not a.pendientes and not a.cerrojo.locked())
+        for _t, chat in quietos[:max(0, len(self._agentes) - DESPIERTOS)]:
+            del self._agentes[chat]
+
+    def ocupada(self) -> bool:
+        with self._reparto:
+            return any(a.cerrojo.locked() for a in self._agentes.values())
+
+    def de_permiso(self, numero) -> str:
+        """De que conversacion es algo que espera un clic. Si no es de ninguna, de la ultima: ella dira que ya no esta."""
+        with self._reparto:
+            return next((c for c, a in self._agentes.items() if isinstance(numero, int) and numero in a.pendientes), self.activo)
+
+    def tarjetas(self) -> list[dict]:
+        with self._reparto:
+            return [{**t, **({"hilo": c} if c else {})} for c, a in self._agentes.items() for _n, t in sorted(a.tarjetas.items())]
+
+    def esperan(self) -> set[str]:
+        with self._reparto:
+            return {c for c, a in self._agentes.items() if c and a.pendientes}
+
+    def nuevo_trabajo(self, dicho: str, carpeta: str = "") -> dict:
+        """Lo que se pide en «Trabajar» sin ningun chat abierto empieza uno, con el programa que este elegido alli."""
+        chat = trabajos.nuevo(dicho, carpeta, taller.elegido())
+        self.activo = chat["id"]
+        return chat
+
+    def pasa_a_trabajo(self, suceso: dict, dicho: str) -> dict | None:
+        """Hablando con ella ha salido trabajo en un programa: esa conversacion pasa entera a un chat, y ella queda libre
+        para otra cosa. Se llama desde el propio turno, asi que lo que siga ya es del chat."""
+        quien = self.agente("")
+        programa = quien._donde if quien._donde in taller.OFICIO else ""
+        if suceso.get("tema") == "charla" and suceso.get("programa"):
+            programa = taller.elegido()            # «vamos a trabajar en Revit»: se acaba de elegir
+        try:
+            chat = trabajos.nuevo(dicho or suceso.get("ve"), programa=programa)
+            trabajos.empieza(chat["id"], self.sesion.turno("")["id"], dicho)
+        except Fallo:
+            return None                            # sin poder guardarlo, se trabaja igual, como antes
+        with self._reparto:
+            quien.chat = chat["id"]
+            self._agentes[quien.chat] = self._agentes.pop("")
+            self._recados.append(f"[Lo de «{chat['titulo']}» que te pidió sigue en su propio chat, en «Trabajar».]")
+        self.activo = quien.chat
+        hilo.entra(quien.chat)
+        self.sesion.muda(quien.chat)
+        return chat
+
+    def trabajos(self) -> dict:
+        return trabajos.panel(self.activo if self.uno.locked() else "", self.esperan())
+
+    def olvida_trabajo(self, chat: str) -> None:
+        with self._reparto:
+            self._agentes.pop(chat, None)
+            if self.activo == chat:
+                self.activo = ""
+
+    def cambia(self, modelo: str, esfuerzo: str) -> None:
+        """Otro modelo: para ella y para todos los chats, que lo cogen al retomarlos."""
+        self.agente("").cambia(modelo, esfuerzo)
+        with self._reparto:
+            self._muestra = self._agentes[""]
+            for chat, a in list(self._agentes.items()):
+                if chat and a.pendientes:
+                    a.cambia(modelo, esfuerzo)
+                elif chat:
+                    del self._agentes[chat]
 
     def sigue(self, turno: str, sec, entera: bool) -> dict:
         """Lo que hace falta para seguir donde se estaba. `entera`: al abrir la ventana, tambien lo que quedo sin aclarar."""
-        out = {"v": sesion.V, "turno": self.sesion.turno(turno, sec), "permisos": [t for _n, t in sorted(self.agente().tarjetas.items())]}
+        out = {"v": sesion.V, "turno": self.sesion.turno(turno, sec), "permisos": self.tarjetas()}
         if entera:
             out["abiertas"] = self.por_aclarar(todas=True)
         return out
@@ -302,7 +396,7 @@ class Liv:
                 raise Fallo("Ese audio ya no esta.", "AUDIO_NADA", 404) from None
 
     def estado(self) -> dict:
-        agente = self.agente()
+        agente = self.agente("")
         out = {"version": VERSION, "clave": nube.hay_clave(), "paquete": nube.paquete_listo(),
                "modelo": agente.elegido, "esfuerzo": agente.esfuerzo,
                "modelos": [{"id": nube.AUTO, "nombre": "Auto"}]
@@ -311,7 +405,7 @@ class Liv:
                "cerebros": {"charla": nube.NOMBRES.get(agente.modelo, agente.modelo),
                             "fondo": nube.NOMBRES.get(agente.fondo, agente.fondo)},
                "gasto": nube.gasto(), "tecla": tecla.estado(),
-               "internet": agente.internet, "ocupada": agente.cerrojo.locked(),
+               "internet": agente.internet, "ocupada": self.ocupada(),
                "conectores": conectores.ACTIVOS.estado(),
                "equipo": maquina.estado(),
                "modo": lugar.modo(),
@@ -435,13 +529,14 @@ class Puerta(BaseHTTPRequestHandler):
         if ruta == "turno":
             self._turno(cuerpo if en_bytes else None, str(dato.get("texto") or ""))
         elif ruta == "permiso":
+            de = a.de_permiso(dato.get("n"))
             if dato.get("si"):
-                a.agente().comprueba(dato.get("n"), str(dato.get("huella") or ""))
+                a.agente(de).comprueba(dato.get("n"), str(dato.get("huella") or ""))
 
             def decide(emite):
                 self._segun_lo_dicho("")
                 return a.agente().decide(dato.get("n"), bool(dato.get("si")), emite)
-            self._fluye(decide)
+            self._fluye(decide, de=de)
         elif ruta == "sesion":
             # Al abrir, al recargar o si se corto: el turno desde donde se quedo, y lo que espera a la persona.
             self._responde(_json(a.sigue(str(dato.get("turno") or ""), dato.get("sec"), "turno" not in dato)))
@@ -516,9 +611,26 @@ class Puerta(BaseHTTPRequestHandler):
             self._responde(_json(vozpro.consumo(bool(dato.get("fresco")))))
         elif ruta == "taller":
             # El sitio de trabajo: el programa elegido y como va. Con `programa`, se elige otro.
-            if "programa" in dato:
-                taller.elige(dato["programa"])
-            self._responde(_json(taller.panel()))
+            # `chat`: el que se tiene abierto; sin el, lo que se elija es para el proximo.
+            chat = str(dato.get("chat") or "")
+            with hilo.dentro(chat if trabajos.hay(chat) else ""):
+                if "programa" in dato:
+                    taller.elige(dato["programa"])
+                self._responde(_json(taller.panel()))
+        elif ruta == "trabajos":
+            self._responde(_json(a.trabajos()))
+        elif ruta == "trabajo_abre":
+            # Un chat entero: lo que se pidio y lo que paso. El turno en marcha no va: lo cuenta la sesion.
+            chat = str(dato.get("id") or "")
+            marcha = a.sesion.turno("")["id"] if a.uno.locked() and a.activo == chat else ""
+            self._responde(_json({**trabajos.abre(chat, marcha, bool(dato.get("todo"))),
+                                  "dibujos": [e for e in reversed(encargos.vistos()) if e["chat"] == chat and e.get("boceto") and e["como"] != "marcha"]}))
+        elif ruta == "trabajo":
+            # Ordenar: carpetas, nombres, mover y borrar.
+            tocado = trabajos.haz(dato, a.activo if a.uno.locked() else "")
+            if dato.get("hace") == "borra":
+                a.olvida_trabajo(tocado["id"])
+            self._responde(_json({**a.trabajos(), **tocado}))
         elif ruta == "taller_imagen":
             # Una imagen para LIV, en el cuerpo; o quitar una (`quita`) o todas.
             puesta = 0
@@ -551,7 +663,7 @@ class Puerta(BaseHTTPRequestHandler):
             vista = escenas.datos(dato)
             if dato.get("cual") == "correo" and dato.get("abre") is not None and vista.get("abierto"):
                 # Al modelo solo se le dice cual ha abierto, por si luego habla de «este correo».
-                quien = a.agente()
+                quien = a.agente("")
                 quien.notas[:] = [n for n in quien.notas if not n.startswith(escenas.ABIERTO)]
                 quien.anota(escenas.nota_de_abierto(vista))
             self._responde(_json(vista))
@@ -592,20 +704,20 @@ class Puerta(BaseHTTPRequestHandler):
                 pass
             tocan = avisos.vencidos()
             for aviso in tocan:
-                a.agente().anota(f"[Saltó un aviso y ya se lo has dicho: {aviso['texto']}]")
+                a.agente("").anota(f"[Saltó un aviso y ya se lo has dicho: {aviso['texto']}]")
             try:
                 citas = agenda.vencidas()
             except Exception:                  # noqa: BLE001 - una agenda rota no tumba la tecla ni los avisos
                 citas = []
             for cita in citas:
-                a.agente().anota(f"[LIV le ha avisado de una cita de su agenda: {cita['texto']}]")
+                a.agente("").anota(f"[LIV le ha avisado de una cita de su agenda: {cita['texto']}]")
             # Los recordatorios de las tareas: se dicen una vez, y la tarea sigue pendiente.
             try:
                 recuerdos = tareas.recuerda()
             except Exception:                  # noqa: BLE001 - unas tareas rotas no tumban la tecla ni los avisos
                 recuerdos = []
             for r in recuerdos:
-                a.agente().anota(f"[LIV le ha recordado la tarea n.º {r['tarea']}, diciendo: {r['texto']}]")
+                a.agente("").anota(f"[LIV le ha recordado la tarea n.º {r['tarea']}, diciendo: {r['texto']}]")
             tocan = tocan + [c | {"cita": True} for c in citas] + recuerdos
             # Lo que hace sola: las rutinas a las que les llega la hora y las carpetas que vigila.
             try:
@@ -618,7 +730,7 @@ class Puerta(BaseHTTPRequestHandler):
             except Exception:                  # noqa: BLE001 - Monday no tumba la tecla ni los avisos
                 pass
             try:
-                novedades = novedades + iniciativa.toca(ocupada=a.agente().cerrojo.locked())
+                novedades = novedades + iniciativa.toca(ocupada=a.ocupada())
             except Exception:                  # noqa: BLE001 - el resumen y los avisos tampoco
                 pass
             try:
@@ -635,13 +747,21 @@ class Puerta(BaseHTTPRequestHandler):
             if tope:
                 novedades.append({"clase": "liv", "titulo": "gasto", "texto": tope})
             for novedad in novedades:
-                a.agente().anota(novedad.pop("nota", "") or f"[LIV le ha dicho por su cuenta: {novedad['texto']}]")
+                a.agente("").anota(novedad.pop("nota", "") or f"[LIV le ha dicho por su cuenta: {novedad['texto']}]")
             hechos = encargos.acabados()
             for hecho in hechos:
                 que = (f"La rutina «{hecho['titulo']}» ha saltado" if hecho.get("origen") == "rutina"
                        else f"El encargo {hecho['n']} «{hecho['titulo']}» ha acabado")
-                a.agente().anota(f"[{que} ({encargos.COMO[hecho['como']]}) y LIV ya se lo ha dicho: "
-                                 f"{hecho['dice'][:340]}]")
+                suyo = hecho["chat"] = hecho.get("chat") if trabajos.hay(hecho.get("chat")) else ""
+                a.agente(suyo).anota(f"[{que} ({encargos.COMO[hecho['como']]}) y LIV ya se lo ha dicho: "
+                                     f"{hecho['dice'][:340]}]")
+                if suyo:
+                    try:
+                        trabajos.llega(suyo, [{"t": "accion", "ve": f"encargo · {hecho['titulo']}", "ok": hecho["como"] == "hecho",
+                                               **({} if hecho["como"] == "hecho" else {"dice": encargos.COMO[hecho["como"]]})},
+                                              {"t": "texto", "d": hecho["corto"] or hecho["dice"]}])
+                    except (OSError, Fallo):       # la ventana lo ensena igual; al reabrir el chat no saldria
+                        pass
             self._responde(_json({"llamada": llamada, "avisos": tocan, "encargos": hechos, "novedades": novedades,
                                   # Si LIV ha pedido grabar una reunion: el microfono lo tiene la ventana.
                                   "graba": reuniones.pedido(),
@@ -655,7 +775,10 @@ class Puerta(BaseHTTPRequestHandler):
             self._responde(_json({"parada": parada}))
         elif ruta == "mientras":
             # Algo dicho con ella trabajando: le llega en el paso siguiente.
-            self._responde(_json({"cogida": a.agente().dice_mientras(dato.get("texto"))}))
+            cogida = a.agente().dice_mientras(dato.get("texto"))
+            if cogida:                             # para que se vea tambien al volver a este turno
+                a.sesion.apunta(a.sesion.turno("")["id"], {"t": "mientras", "d": str(dato.get("texto"))[:4000]})
+            self._responde(_json({"cogida": cogida}))
         elif ruta == "calla":
             if a.hablador is not None:
                 a.hablador.calla()
@@ -709,7 +832,7 @@ class Puerta(BaseHTTPRequestHandler):
             # Un correo escrito por la persona en la ventana y enviado con su clic. No pasa por Claude; solo se le
             # cuenta que lo ha hecho, por si luego habla de el.
             hecho = correo.escribe(dato)
-            a.agente().anota(hecho["nota"])
+            a.agente("").anota(hecho["nota"])
             self._responde(_json(hecho))
         elif ruta == "correo_adjunto":
             # Un clic de la persona sobre un adjunto: guardarlo y, si lo pide, abrirlo con el programa del PC.
@@ -764,16 +887,17 @@ class Puerta(BaseHTTPRequestHandler):
             imagen, clase = correo.firma_imagen()
             self._responde(imagen, clase)
         elif ruta == "modelo":
-            a.agente().cambia(str(dato.get("modelo") or ""), str(dato.get("esfuerzo") or ""))
+            a.cambia(str(dato.get("modelo") or ""), str(dato.get("esfuerzo") or ""))
             self._responde(_json(a.estado()))
         elif ruta == "nueva":
-            if not a.agente().cerrojo.acquire(blocking=False):
+            quien = a.agente("")                   # la que habla con ella: los chats de «Trabajar» no se tocan
+            if not quien.cerrojo.acquire(blocking=False):
                 raise Fallo("Todavia estoy con lo anterior.", "OCUPADA", 409)
             try:
-                a.agente().nueva()
+                quien.nueva()
                 a.sesion.olvida()
             finally:
-                a.agente().cerrojo.release()
+                quien.cerrojo.release()
             self._responde(_json({"nueva": True}))
         elif ruta == "agenda_abre":
             self._responde(_json({"dice": agenda.al_calendario(dato.get("n"), tablero.anota_archivo)}))
@@ -846,7 +970,8 @@ class Puerta(BaseHTTPRequestHandler):
         elif ruta == "encargo_pon":
             # El boceto de un encargo, a SketchUp: el clic en la ventana es el permiso.
             puesto = encargos.pon_boceto(dato.get("n"))
-            a.agente().anota(f"[La persona ha puesto en su modelo de SketchUp «{puesto['puesto']}», el boceto que le hiciste aparte.]")
+            de = encargos.chat_de(dato.get("n"))
+            a.agente(de if trabajos.hay(de) else "").anota(f"[La persona ha puesto en su modelo de SketchUp «{puesto['puesto']}», el boceto que le hiciste aparte.]")
             self._responde(_json(puesto))
         elif ruta == "topes":
             self._responde(_json(nube.pon_topes(dato)))
@@ -867,7 +992,7 @@ class Puerta(BaseHTTPRequestHandler):
         elif ruta == "programa":
             # La version de LIV y su copia de seguridad. Lo que cambia algo de verdad pide reiniciar.
             que, reinicia = str(dato.get("que") or ""), False
-            if que in ("instala", "vuelve", "recupera") and a.agente().cerrojo.locked():
+            if que in ("instala", "vuelve", "recupera") and a.ocupada():
                 raise Fallo("Espera a que termine lo que estoy haciendo.", "OCUPADA", 409)
             if que == "mira":
                 actualiza.mira()
@@ -918,6 +1043,8 @@ class Puerta(BaseHTTPRequestHandler):
     def _turno(self, audio, texto):
         a = self.liv
 
+        nuevo = self.headers.get("X-Hilo") == "nuevo"
+
         def trabajo(emite):
             dicho = texto
             if audio is not None:
@@ -934,11 +1061,19 @@ class Puerta(BaseHTTPRequestHandler):
                     return {}
                 emite({"t": "oido", "d": dicho, "s": round(time.monotonic() - empezo, 1),
                        "audio": _dura(audio)})
+            self._dicho = dicho
+            if nuevo and dicho.strip():
+                chat = a.nuevo_trabajo(dicho, self.headers.get("X-Carpeta") or "")
+                a.sesion.muda(chat["id"])
+                emite({"t": "trabajo", "trabajo": trabajos.vista(chat, chat["id"])})
+            if a.activo:
+                trabajos.empieza(a.activo, self._cual, dicho)
             self._segun_lo_dicho(dicho)
             # Las imagenes que haya puesto en la ventana van con lo que diga. Si falla, siguen puestas.
             van = taller.toma()
             if not van:
                 return a.agente().turno(dicho, emite)
+            emite({"t": "con", "d": [f["nombre"] for f in van]})
             try:
                 return a.agente().turno(dicho, emite, imagenes=van)
             except BaseException:
@@ -968,12 +1103,26 @@ class Puerta(BaseHTTPRequestHandler):
             self._hay = False
             return False
 
-    def _fluye(self, trabajo, dicho=""):
-        """Un turno entero, que siempre acaba en `fin` y dice como: completo, parado o fallo. Sin `fin`, es que se corto."""
-        a = self.liv
-        if a.agente().cerrojo.locked():
+    def _fluye(self, trabajo, dicho="", de: str | None = None):
+        """Un turno entero, que siempre acaba en `fin` y dice como: completo, parado o fallo. Sin `fin`, es que se corto.
+        `de`: de que conversacion es; si no se dice, de la que tenga delante la ventana."""
+        a, donde = self.liv, self.headers.get("X-Hilo") or ""
+        if de is None:
+            de = donde if donde.startswith("t_") else ""
+        if de and not trabajos.hay(de):
+            raise Fallo("Ese chat ya no está.", "TRABAJO_NADA", 404)
+        # El turno anterior acaba un instante antes de soltar esto: se le espera, para no decir «ocupada» sin estarlo.
+        if a.ocupada() or not a.uno.acquire(timeout=3):
             raise Fallo("Todavia estoy con lo anterior.", "OCUPADA", 409)
-        self._hay, self._cual, fin = True, a.sesion.empieza(dicho, self.headers.get("X-Hilo") or ""), {"como": "fallo"}
+        try:
+            a.activo, self._dicho = de, dicho
+            self._entero(trabajo, dicho, de or donde)
+        finally:
+            a.uno.release()
+
+    def _entero(self, trabajo, dicho, donde):
+        a = self.liv
+        self._hay, self._cual, fin = True, a.sesion.empieza(dicho, donde), {"como": "fallo"}
         try:
             self._cabeceras(200, "application/x-ndjson; charset=utf-8")
         except OSError:
@@ -983,6 +1132,11 @@ class Puerta(BaseHTTPRequestHandler):
         finally:
             for x in a.por_aclarar():
                 self._linea({"t": "operacion", "operacion": x})
+            if a.activo:
+                try:
+                    trabajos.acaba(a.activo, self._cual, a.sesion.turno("")["eventos"] + [{"t": "fin", **fin}])
+                except (OSError, Fallo):
+                    self._linea({"t": "nota", "d": "No he podido guardar esto en el disco: al volver a abrir el chat no saldrá."})
             self._linea({"t": "fin", **fin})
 
     def _cuenta(self, trabajo) -> dict:
@@ -992,9 +1146,17 @@ class Puerta(BaseHTTPRequestHandler):
         hablador = a.hablador = Hablador(cola.put, a.sentidos.di, a.guarda)
         visto = SinMarcas()                       # a la pantalla no van las indicaciones para la voz
 
+        def cuenta(evento):
+            # Trabajo en un programa pedido hablando con ella: pasa a su propio chat, y la ventana lo sabe antes de verlo.
+            if not a.activo and (evento.get("trabaja") or evento.get("pedido") and evento.get("tema") == "charla" and evento.get("programa")):
+                chat = a.pasa_a_trabajo(evento, self._dicho)
+                if chat:
+                    cola.put({"t": "trabajo", "trabajo": trabajos.vista(chat, chat["id"])})
+            cola.put(evento)
+
         def corre():
             try:
-                fin = trabajo(cola.put) or {}
+                fin = trabajo(cuenta) or {}
             except Fallo as fallo:
                 cola.put({"t": "fallo", "d": str(fallo), "codigo": fallo.code})
                 fin = {}

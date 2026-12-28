@@ -216,7 +216,8 @@ class PaginaTests(unittest.TestCase):
         frase = re.search(r"\.frases button\{([^}]*)\}", hoja).group(1)          # las frases a un clic siguen siendo rótulos
         self.assertNotIn("border-radius", frase)
         pagina = (UI / "index.html").read_text(encoding="utf-8")
-        nav = pagina[pagina.index('<nav class="temas"'):pagina.index("</nav>")]
+        nav = pagina[pagina.index('<nav class="temas"'):]
+        nav = nav[:nav.index("</nav>")]
         self.assertEqual(re.findall(r'data-escena="(\w+)" aria-pressed="false"><svg class="dib".*?</svg><span>([^<]+)</span>', nav),
                          [("ella", "LIV"), ("charla", "Trabajar"), ("monday", "Monday"), ("agenda", "Agenda"), ("proyectos", "Proyectos"), ("reuniones", "Reuniones"),
                           ("correo", "Correo"), ("contactos", "Contactos"), ("archivos", "Archivos"), ("pc", "Tu PC")])
@@ -239,7 +240,7 @@ class PaginaTests(unittest.TestCase):
                 self.assertIn(uno, ids, f"{guion} busca #{uno} y la página no lo tiene")
 
     def test_every_route_the_window_calls_exists_and_the_other_way_round(self):
-        fuente = (UI / "puente.js").read_text(encoding="utf-8")
+        fuente = "".join((UI / f).read_text(encoding="utf-8") for f in ("puente.js", "trabajos.js"))
         llamadas = set(re.findall(r"\b(?:dame|pide|fluye|turno)\('([\w/]+)'", fuente))
         servidas = set(re.findall(r'ruta == "(\w+)"', (RAIZ / "nucleo" / "servidor.py").read_text(encoding="utf-8")))
         self.assertGreaterEqual(len(llamadas), 10, llamadas)

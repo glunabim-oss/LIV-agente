@@ -27,6 +27,7 @@
 <script defer src="/conexiones.js"></script>
 <script defer src="/formato.js"></script>
 <script defer src="/taller.js"></script>
+<script defer src="/trabajos.js"></script>
 <script defer src="/elige.js"></script>
 <script defer src="/tablon.js"></script>
 <script defer src="/sistema.js"></script>
@@ -133,6 +134,15 @@
       <button class="frena" id="parar" type="button" title="Deja lo que está haciendo" hidden>Parar</button>
       <div class="onda" id="onda" aria-hidden="true"></div>
       <ul class="lecturas" id="lecturas" aria-hidden="true"></ul>
+      <!-- En «Trabajar», bajo ella: las carpetas y un chat por trabajo. -->
+      <nav class="tr-lista" id="trLista" aria-label="Tus chats de trabajo">
+        <div class="tr-arriba">
+          <button type="button" class="tr-nuevo" id="trNuevo">Nuevo chat</button>
+          <button type="button" class="tr-liso" id="trCarpeta" title="Crear una carpeta para ordenar tus chats">+ Carpeta</button>
+        </div>
+        <datalist id="trProyectos"></datalist>
+        <div class="tr-todo" id="trTodo"></div>
+      </nav>
     </section>
 
     <!-- Mientras hace algo, los pasos: salen a su derecha y se recogen solos. -->
@@ -150,6 +160,8 @@
     <div class="apunte" id="apunte" hidden><p id="apunteDice"></p><button type="button" id="apunteHaz"></button></div>
 
     <main id="hablado" aria-live="polite"></main>
+    <!-- Lo de un chat que sigue trabajando o espera un clic mientras se mira otro. -->
+    <div id="fondo" hidden></div>
 
     <footer class="mando">
       <p class="aviso" id="aviso" role="alert" hidden></p>
@@ -1150,13 +1162,30 @@
       <figure id="tVista" hidden><figcaption>Lo que se ve</figcaption><button type="button" id="tAmplia" title="Verlo grande"><img id="tFoto" alt=""></button></figure>
       <div class="hecho" id="tHecho" hidden><h3>Lo que he hecho aquí</h3><ul id="tActos"></ul></div>
     </aside>
-    <ol class="empieza" id="empieza">
-      <li><b>Elige el programa</b> a la derecha: Revit, AutoCAD, SketchUp, Blender…</li>
-      <li><b>Mándame imágenes</b> si hacen falta: pégalas con Ctrl+V, arrástralas aquí o usa el botón de la imagen.</li>
-      <li><b>Dime qué hago</b>, hablando o escribiendo. Lo que vaya a cambiar te lo enseño antes, con sus botones.</li>
-    </ol>
+    <section class="empieza" id="empieza" aria-label="Empezar un trabajo">
+      <h3>¿En qué trabajamos?</h3>
+      <p id="trDonde"></p>
+      <div class="tr-atajos" id="trAtajos">
+        <button type="button" data-programa="autocad" data-frase="Limpia el plano: deja solo la arquitectura, céntralo y "><b>Limpiar un plano</b><small>AutoCAD: limpiar, escalar, centrar u ordenar capas</small></button>
+        <button type="button" data-programa="sketchup" data-frase="Modela "><b>Modelar un equipo</b><small>Con sus medidas de catálogo, para SketchUp</small></button>
+        <button type="button" data-programa="" data-frase="Redacta un informe de "><b>Redactar un informe</b><small>En Word o PDF, con lo que me des</small></button>
+        <button type="button" data-programa="" data-frase="Lee el archivo "><b>Analizar archivos</b><small>PDF, Excel o IFC de tu PC, y las fotos que pegues</small></button>
+      </div>
+      <div class="tr-sigue" id="trSigue" hidden><h4>Continuar</h4><div class="tr-ultimos" id="trUltimos"></div></div>
+    </section>
     <div class="cabeza c-charla" id="cabezaCharla">
-      <h2>Trabajar</h2>
+      <button type="button" class="tr-liso" id="trVer">Chats</button>
+      <h2 id="trTitulo">Trabajar</h2>
+      <form class="tr-nombra" id="trPonNombre" hidden>
+        <input type="text" id="trNuevoNombre" maxlength="70" autocomplete="off" aria-label="Nombre del chat">
+        <button type="submit" class="tr-si">Guardar</button>
+      </form>
+      <div class="tr-acciones" id="trAcciones" hidden>
+        <select id="trMueve" title="En qué carpeta está" aria-label="Carpeta de este chat"></select>
+        <button type="button" class="tr-liso" id="trRenombra">Cambiar nombre</button>
+        <button type="button" class="tr-liso" id="trBorra">Borrar</button>
+      </div>
+      <button type="button" class="vuelve" id="trVuelve" hidden>Nuevo chat</button>
     </div>
   </div>
 

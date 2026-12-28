@@ -20,7 +20,7 @@ import re
 import threading
 import time
 
-from . import lugar, modela, monday, nube, paginas, registro, taller
+from . import hilo, lugar, modela, monday, nube, paginas, registro, taller
 from .errores import Fallo
 
 A_LA_VEZ = 2               # encargos en marcha a la vez
@@ -61,6 +61,7 @@ class Encargo:
         self.nota = ""
         self.para = threading.Event()
         self.contado = False               # si ya se le ha dicho a la persona que acabo
+        self.chat = "" if origen else hilo.en()      # el chat de «Trabajar» que lo encargo
         self.boceto = None                 # lo que ha dibujado, si era modelar (modela.py)
 
 
@@ -143,8 +144,9 @@ def _corre(e: Encargo, obrero) -> None:
             raise Fallo("Eso necesitaba tu permiso, y un encargo no puede pedirlo.", "ENCARGO_PERMISO", 403)
 
     try:
-        fin = obrero.turno(e.encargo if isinstance(obrero, modela.Pareja) else
-                           ANTES + (ACABA_RUTINA if e.origen == "rutina" else ACABA) + e.encargo, emite)
+        with hilo.dentro(e.chat):              # lo que haga y ensene es del chat que lo encargo
+            fin = obrero.turno(e.encargo if isinstance(obrero, modela.Pareja) else
+                               ANTES + (ACABA_RUTINA if e.origen == "rutina" else ACABA) + e.encargo, emite)
         dice = str(fin.get("dijo") or "").strip() or "He terminado, pero no tengo nada que contar."
         como = "hecho"
         if e.nota:                             # se quedo sin pasos, o se corto la respuesta
@@ -192,6 +194,11 @@ def _ensena(e, bloque: dict) -> None:
     """Como va quedando, en el panel de trabajo."""
     from . import programas                       # aqui, que programas importa medio LIV
     programas._ensena(programas.POR_ID["sketchup"], "boceto", [bloque])
+
+
+def chat_de(numero) -> str:
+    """El chat de «Trabajar» que lo encargo; vacio si no salio de ninguno."""
+    return _busca(numero).chat
 
 
 def imagen(numero) -> bytes:
@@ -323,7 +330,7 @@ def vistos() -> list[dict]:
     with CERROJO:
         return [{"n": e.numero, "titulo": e.titulo, "como": e.como, "paso": e.paso if e.como == "marcha" else "",
                  "pasos": e.pasos, "usd": round(e.usd, 4), "segundos": int((e.acabo or time.time()) - e.empezo),
-                 "dice": e.dice[:900], "origen": e.origen, **_lo_dibujado(e)} for e in reversed(TODOS)]
+                 "dice": e.dice[:900], "origen": e.origen, "chat": e.chat, **_lo_dibujado(e)} for e in reversed(TODOS)]
 
 
 def acabados() -> list[dict]:
@@ -335,6 +342,6 @@ def acabados() -> list[dict]:
                 e.contado = True
                 if e.como != "parado":         # el que lo paro ya lo sabe
                     out.append({"n": e.numero, "titulo": e.titulo, "como": e.como, "dice": e.dice[:900],
-                                "corto": corto(e.dice), "origen": e.origen,
+                                "corto": corto(e.dice), "origen": e.origen, "chat": e.chat,
                                 **({"usd": round(e.usd, 2), **_lo_dibujado(e)} if e.boceto else {})})
     return out

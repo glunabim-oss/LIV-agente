@@ -62,6 +62,8 @@ MONDAY_SISTEMA = AGENTE / "monday-sistema.json"  # como se unen sus tableros, y 
 MONDAY_ESTADO = AGENTE / "monday-estado.json"    # como iban sus tableros la ultima vez que se miraron
 ACTOS = AGENTE / "conexiones.jsonl"       # lo que LIV ha hecho en ellos: que, cuando y como acabo
 OPERACIONES = AGENTE / "operaciones.db"   # los cambios que ha hecho en tus planos, con su permiso y como quedaron
+TRABAJOS = AGENTE / "trabajos.json"       # las carpetas y los chats de «Trabajar»: sus nombres, no lo hablado
+CHATS = AGENTE / "chats"                  # y lo hablado y hecho en cada uno, un archivo por chat
 PROGRAMAS = AGENTE / "programas"          # los conectores que instala LIV, cada uno en su carpeta
 CAPTURAS = AGENTE / "capturas"
 VENTANA = AGENTE / "ventana"
@@ -84,7 +86,7 @@ _SIN_LEER: set[Path] = set()       # lo que esta en el disco pero no se dejo lee
 SUYO = {"MEMORIA": "lo que recuerdo de ti", "AVISOS": "tus avisos", "RUTINAS": "tus rutinas", "AGENDA": "tu agenda",
         "TAREAS": "tus tareas", "CONTACTOS": "tus contactos", "PROYECTOS": "tus proyectos", "REUNIONES": "tus reuniones y sus actas",
         "FIRMA": "la firma de tus correos", "COBROS": "los pagos", "PEDIDOS": "lo que piden por correo", "MONDAY": "tus notas sobre Monday",
-        "MONDAY_GUIA": "tu guía de Monday", "MONDAY_AGENTES": "los encargos de Monday"}
+        "MONDAY_GUIA": "tu guía de Monday", "MONDAY_AGENTES": "los encargos de Monday", "TRABAJOS": "tus carpetas y chats de «Trabajar»"}
 SIGUE = {"AJUSTES": "tus ajustes", "GASTO": "la cuenta de lo gastado", "CORREO": "tu cuenta de correo", "CONEXIONES": "los programas conectados",
          "BIMCOLLAB": "el permiso de BIMcollab", "INICIATIVA": "lo que ya te he contado", "REVISIONES": "las revisiones que he guardado",
          "TABLERO": "tus accesos y favoritos", "MONDAY_PROYECTOS": "los proyectos de Monday", "MONDAY_SISTEMA": "el diagnóstico de Monday",

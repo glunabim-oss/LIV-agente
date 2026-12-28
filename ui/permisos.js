@@ -65,12 +65,12 @@ function pon(ev, alDecidir){
     caja.remove(); cajas.delete(ev.n);
     LivTablero.paso({decide:quiere});
     // Con el clic va la huella de lo que se tenia delante: si no es lo que hay, LIV no lo hace.
-    if(alDecidir) await alDecidir(quiere); else await manos.decide({n:ev.n, si:quiere, ...(ev.huella ? {huella:ev.huella} : {})});
+    if(alDecidir) await alDecidir(quiere); else await manos.decide({n:ev.n, si:quiere, ...(ev.huella ? {huella:ev.huella} : {})}, caja.hilo);
   }
   caja.append(...partes, si, no);
   if(claro && ev.detalle && !claro.abre) caja.append(laOrden(ev.detalle, false));      // debajo de los botones: abrirla no los esconde
   if(!alDecidir) cajas.set(ev.n, caja);
-  manos.cuelga(caja);
+  manos.cuelga(caja, ev.hilo);
 }
 function quita(n){
   const c = cajas.get(n);
