@@ -33,7 +33,9 @@ const FRASES = 400;                              // frases de lo dicho que se pi
 
 const v = {vista:null, elegida:null, vez:null, busca:'', dice:'', forma:false, borra:'', reloj:0, pedido:0, pidiendo:0,
            ronda:0, modo:'acta', dicho:null, dicho_de:0, dicho_busca:'', dicho_pide:0, graba:null, sube:null, avisa:'',
-           proyectos:'', mandando:false, llamada:false, guia:false};
+           proyectos:'', mandando:false, llamada:false, guia:false, entera:false,
+           arregla:'', suena:null, ritmo:1};
+const RITMOS = [1, 1.25, 1.5, 2];
 let manos = null;
 
 /* ---------- pedir y mandar ---------- */
@@ -41,10 +43,13 @@ const la = () => (v.vista && v.vista.ficha) || null;
 function toma(d){
   if(!d || !Array.isArray(d.reuniones)) return;
   const antes = la(), f = d.ficha || null;
+  // Si LIV acaba de mirar o tocar una, se ensena esa entera.
+  if(f && v.vez !== null && d.vez !== v.vez && !v.mandando) v.entera = true;
   v.vista = d;
   v.vez = d.vez;
   if(!f || !antes || antes.id !== f.id){         // otra reunion a la vista: lo que se hacia con la anterior se deja
-    v.guia = false;
+    v.guia = false; v.arregla = '';
+    calla();
     v.borra = ''; v.forma = false; v.modo = 'acta'; v.dicho = null; v.dicho_busca = '';
     $('jDichoBusca').value = '';
   }else if(antes.estado !== f.estado) v.dicho = null;
@@ -83,7 +88,7 @@ async function manda(cuerpo){
 }
 function elige(n){
   const ya = la() && la().id === n;
-  v.elegida = n; v.dice = ''; v.guia = false;
+  v.elegida = n; v.dice = ''; v.guia = false; v.entera = true; v.arregla = '';
   pinta_lista();
   if(ya) pinta_ficha(); else trae();
 }
@@ -106,10 +111,10 @@ function dice(texto){ v.avisa = texto || ''; pinta_graba(); }
 // una se explica al lado, paso a paso: el navegador pide elegir una pantalla para dejar oir a los demas, y sin
 // saberlo parece que se graba la imagen.
 const PASOS = {
-  sala:[['Pulsa «Grabar reunión»', 'Deja el PC cerca de quienes hablan. Mientras grabo no escucho órdenes ni hablo.'],
+  sala:[['Pulsa «Iniciar grabación»', 'Deja el PC cerca de quienes hablan. Mientras grabo no escucho órdenes ni hablo.'],
         ['Al acabar, pulsa «Terminar y levantar el acta»', 'La paso a texto y escribo el acta. Puedes seguir con otra cosa: te aviso.'],
-        ['Lee el acta aquí', 'Y si tienes una grabación del móvil, con «Traer audio…» hago lo mismo.']],
-  llamada:[['Entra en la llamada y pulsa «Grabar reunión»', 'Sirve con Teams, Meet, Zoom o WhatsApp: grabo lo que suena en el PC.'],
+        ['Lee el acta aquí', 'Y si tienes una grabación del móvil, con «Importar audio…» hago lo mismo.']],
+  llamada:[['Entra en la llamada y pulsa «Iniciar grabación»', 'Sirve con Teams, Meet, Zoom o WhatsApp: grabo lo que suena en el PC.'],
            ['Edge te preguntará qué compartir', 'Elige «Pantalla completa», marca «Compartir también el audio del sistema» y acepta. Edge lo pide para dejarme oír a los demás; la imagen no la miro ni la guardo.'],
            ['Al acabar, pulsa «Terminar y levantar el acta»', 'La paso a texto y escribo el acta. Te aviso cuando esté.']]};
 function pinta_guia(){
@@ -126,7 +131,7 @@ function pinta_guia(){
 }
 function tipo(llamada){ v.llamada = llamada; pinta_guia(); }
 // Los pasos, en el sitio del acta: se ven al elegir como es la reunion, y se van al abrir una.
-function ensena(llamada){ v.guia = true; tipo(llamada); pinta_ficha(); }
+function ensena(llamada){ v.guia = true; v.entera = false; tipo(llamada); pinta_ficha(); }
 async function empieza(){
   dice('');
   const o = {titulo:String($('jTitulo').value || '').trim(), proyecto:Number($('jProyecto').value) || 0, pc:!!v.llamada};
@@ -176,7 +181,7 @@ function pinta_graba(){
   }
   const s = v.sube;
   $('jTrae').disabled = $('jEmpieza').disabled = !!s;
-  $('jTrae').textContent = s ? 'Trayendo «' + s.nombre + '» · ' + Math.round(100*s.va) + ' %' : 'Traer audio…';
+  $('jTrae').textContent = s ? 'Trayendo «' + s.nombre + '» · ' + Math.round(100*s.va) + ' %' : 'Importar audio…';
 }
 // Los proyectos para elegir, y con que se pasa a texto. Se vuelven a pintar solo si cambian: si no, se
 // cerraria la lista que se esta mirando.
@@ -207,13 +212,82 @@ function pinta_elecciones(){
     : 'Para pasarla a texto hace falta el oído de este PC: se instala con ACTIVAR_AUDIO.cmd. Grabar, puedes ya.';
 }
 
-/* ---------- la lista ---------- */
+/* ---------- oir la grabacion ---------- */
+// Se trae al darle a oir, y no antes. Las que graba el navegador no dicen cuanto duran: lo dice la reunion.
+const largo = () => { const s = v.suena, f = la(); return (s && isFinite(s.audio.duration) && s.audio.duration) || (f && f.segundos) || 0; };
+function calla(){
+  const s = v.suena;
+  v.suena = null;
+  if(s){ s.audio.pause(); manos.suelta(s.url); }
+}
+async function oye(desde){
+  const f = la();
+  if(!f || !f.audio.aqui) return;
+  if(!v.suena || v.suena.n !== f.id){
+    if(v.trae === f.id) return;
+    v.trae = f.id;
+    pinta_oye();
+    let url;
+    try{ url = await manos.oyeReunion(f.id); }
+    catch(e){ v.dice = en_llano(e, 'No he podido traer el audio.'); pinta_ficha(); return; }
+    finally{ v.trae = 0; }
+    if(!la() || la().id !== f.id){ manos.suelta(url); return; }
+    calla();
+    const audio = new Audio(url);
+    audio.ontimeupdate = audio.onpause = audio.onplay = audio.onended = pinta_oye;
+    v.suena = {n:f.id, url, audio};
+    audio.playbackRate = v.ritmo;
+    if(desde) await new Promise(r => { audio.onloadedmetadata = r; audio.onerror = r; });
+  }
+  const a = v.suena.audio;
+  if(typeof desde === 'number') a.currentTime = desde;
+  else if(!a.paused){ a.pause(); return; }
+  try{ await a.play(); }catch(e){ v.dice = 'Ese audio no se deja oír aquí. Con «Abrir el audio» suena en el programa de tu PC.'; pinta_ficha(); }
+}
+function pinta_oye(){
+  const f = la(), s = v.suena && f && v.suena.n === f.id ? v.suena.audio : null, va = s ? s.currentTime : 0, total = Math.round(largo());
+  $('jOye').hidden = !f || !f.audio.aqui || v.forma;
+  $('jToca').className = s && !s.paused ? 'ju-para' : '';
+  $('jToca').disabled = !!v.trae;
+  $('jToca').title = v.trae ? 'Trayéndolo…' : s && !s.paused ? 'Parar' : 'Oír la grabación';
+  $('jPunto').textContent = reloj(Math.floor(va));
+  $('jTotal').textContent = total ? reloj(total) : '';
+  $('jBarra').max = String(total || 1);
+  $('jBarra').value = String(Math.floor(va));
+  $('jRitmo').textContent = String(v.ritmo).replace('.', ',') + '×';
+}
+// El minuto en que se dijo algo: un clic, y se oye desde ahi.
+function minuto(s){
+  if(typeof s !== 'number' || s < 0) return null;
+  const b = boton('ju-minuto', reloj(s)), f = la();
+  b.disabled = !f.audio.aqui;
+  b.title = b.disabled ? 'El audio ya no está' : 'Oírlo desde aquí';
+  b.onclick = () => oye(s);
+  return b;
+}
+
+/* ---------- las proximas, y la lista ---------- */
+function pinta_proximas(){
+  const hay = (v.vista && v.vista.proximas) || [];
+  $('jProximas').replaceChildren(...(hay.length ? hay.map(c => {
+    const li = crea('li', 'ju-cita'), datos = crea('div', 'de');
+    li.tabIndex = 0;
+    li.title = 'Prepararla para grabar';
+    datos.append(crea('b', '', c.titulo), crea('span', 'que', [c.nombre, c.lugar || (c.llamada ? 'Videollamada' : ''), c.dura].filter(Boolean).join(' · ')));
+    li.append(crea('em', '', c.cuando), crea('em', 'ju-hora', c.hora), datos);
+    // Un clic la deja lista a la derecha: su titulo, su proyecto y como es. No empieza a grabar.
+    li.onclick = () => { $('jTitulo').value = c.titulo; $('jProyecto').value = String(c.proyecto || 0); tipo(!!c.llamada); $('jEmpieza').focus(); };
+    li.onkeydown = e => { if(e.key === 'Enter') li.onclick(); };
+    return li;
+  }) : [crea('li', 'vacio', 'No tienes ninguna en la agenda para estos días.')]));
+}
 const como_va = r => r.estado === 'transcribiendo' && r.avance && r.avance.parte !== null && r.avance.parte !== undefined
   ? r.dicho + ' · ' + Math.round(100*r.avance.parte) + ' %' : r.dicho;
 function pinta_lista(){
   const d = v.vista, todas = (d && d.reuniones) || [], palabras = sin_tildes(v.busca).split(' ').filter(Boolean);
   const son = todas.filter(r => palabras.every(p => sin_tildes([r.titulo, r.proyecto, r.cuando].join(' ')).includes(p)));
   $('jCuenta').textContent = palabras.length ? son.length + ' de ' + todas.length : todas.length ? String(todas.length) : '';
+  pinta_proximas();
   $('jBusca').hidden = todas.length < 6 && !palabras.length;
   $('jLista').replaceChildren(...(son.length ? son.map(r => {
     const li = crea('li', 'carta' + (r.id === v.elegida ? ' elegida' : '') + (r.fallo ? ' urge' : ''));
@@ -221,35 +295,88 @@ function pinta_lista(){
     li.tabIndex = 0;
     li.title = [r.titulo, r.proyecto, r.cuando].filter(Boolean).join(' · ');
     datos.append(crea('b', '', r.titulo), crea('span', 'que', [r.cuando, r.dura, r.proyecto].filter(Boolean).join(' · ')));
-    // Con acta es lo normal y no se dice; lo demas, si.
-    if(r.estado !== 'lista') datos.append(crea('span', 'que junta-va', como_va(r)));
-    li.append(datos);
+    li.append(datos, crea('span', 'ju-como' + (r.estado !== 'lista' ? ' junta-va' : r.aprobada ? ' ju-si' : ''), r.estado !== 'lista' ? como_va(r) : r.aprobada ? 'Aprobada' : 'Revisar acta'));
     li.onclick = () => elige(r.id);
     li.onkeydown = e => { if(e.key === 'Enter') elige(r.id); };
     return li;
   }) : [crea('li', 'vacio', !d ? 'Mirando las reuniones…' : palabras.length ? 'Ninguna encaja con «' + v.busca.trim() + '».'
-             : 'Aún no hay ninguna: graba la primera aquí arriba.')]));
+             : 'Aún no hay ninguna: graba la primera aquí al lado.')]));
 }
 
 /* ---------- la ficha ---------- */
 const parte = (titulo, cuenta) => { const h = crea('h5', '', titulo + ' '); h.append(crea('i', '', cuenta || '')); return h; };
 const lista_de = (cosas, clase) => { const ul = crea('ul', clase || ''); ul.append(...cosas); return ul; };
+// Lo que ha escrito Claude se puede corregir: un clic lo abre para cambiarlo; Intro lo guarda y Esc lo deja.
+function corregible(clase, texto, donde, tag = 'span'){
+  const llave = donde.parte + (donde.i === undefined ? '' : donde.i);
+  if(v.arregla !== llave){
+    const e = crea(tag, clase + ' ju-arregla', texto);
+    e.tabIndex = 0;
+    e.title = 'Clic: corregirlo';
+    e.onclick = () => { v.arregla = llave; pinta_ficha(); };
+    e.onkeydown = t => { if(t.key === 'Enter') e.onclick(); };
+    return e;
+  }
+  const campo = crea('textarea', 'ju-campo');
+  let hecho = false;
+  const guarda = () => {
+    if(hecho) return;
+    hecho = true; v.arregla = '';
+    const dicho = String(campo.value || '').trim();
+    if(dicho === texto) pinta_ficha(); else manda({corrige:la().id, ...donde, texto:dicho});
+  };
+  campo.value = texto;
+  campo.setAttribute('aria-label', 'Corregir. Vacío, se quita del acta.');
+  campo.onblur = guarda;
+  campo.onkeydown = t => {
+    if(t.key === 'Escape'){ t.stopPropagation(); hecho = true; v.arregla = ''; pinta_ficha(); }
+    else if(t.key === 'Enter' && !t.shiftKey){ t.preventDefault(); guarda(); }
+  };
+  setTimeout(() => campo.focus(), 0);
+  return campo;
+}
 function pinta_acta(a){
-  const uno = [], otro = [];
-  if(a.resumen) uno.push(parte('Resumen'), crea('p', 'junta-resumen', a.resumen));
-  if(a.asistentes.length) uno.push(parte('Asistentes'), crea('p', 'junta-resumen', a.asistentes.join(', ')));
+  if(v.arregla && $('jActaUno').children.length && v.arreglando === v.arregla) return;      // lo que se esta escribiendo no se pisa
+  v.arreglando = v.arregla;
+  const uno = [], otro = [], gente = la().gente || a.asistentes.map(nombre => ({nombre, n:0})), minutos = a.minutos || [];
+  if(a.resumen) uno.push(parte('Resumen'), corregible('junta-resumen', a.resumen, {parte:'resumen'}, 'p'));
+  if(a.asistentes.length){
+    const p = crea('p', 'junta-resumen');
+    gente.forEach((g, i) => {
+      if(i) p.append(crea('span', '', ', '));
+      if(!g.n){ p.append(crea('span', '', g.nombre)); return; }
+      const b = boton('ca-liso', g.nombre);
+      b.title = 'Ver su ficha';
+      b.onclick = () => manos.persona(g.n);
+      p.append(b);
+    });
+    uno.push(parte('Asistentes'), p);
+  }
   if(a.temas.length) uno.push(parte('Temas', String(a.temas.length)), lista_de(a.temas.map(t => {
     const li = crea('li', 'junta-punto');
     li.append(crea('b', '', t.tema), crea('span', '', t.dicho));
     return li;
   })));
   otro.push(parte('Acuerdos', a.acuerdos.length ? String(a.acuerdos.length) : ''),
-    lista_de(a.acuerdos.length ? a.acuerdos.map(x => crea('li', 'junta-punto', x)) : [crea('li', 'vacio', 'No quedó nada acordado.')]));
+    lista_de(a.acuerdos.length ? a.acuerdos.map((x, i) => {
+      const li = crea('li', 'junta-punto ju-con'), m = minuto(minutos[i]);
+      li.append(corregible('', x, {parte:'acuerdos', i}));
+      if(m) li.append(m);
+      return li;
+    }) : [crea('li', 'vacio', 'No quedó nada acordado.')]));
   otro.push(parte('Pendientes', a.pendientes.length ? String(a.pendientes.length) : ''),
     lista_de(a.pendientes.length ? a.pendientes.map((p, i) => {
       const li = crea('li', 'junta-pende' + (p.tarea ? ' hecha' : '')), datos = crea('div', 'de');
-      datos.append(crea('span', '', p.que));
-      if(p.quien || p.dia) datos.append(crea('em', '', [p.quien, p.dia].filter(Boolean).join(' · ')));
+      datos.append(corregible('', p.que, {parte:'pendientes', i}));
+      const debajo = crea('em', 'ju-debajo'), cuando = crea('input', 'ju-cuando' + (p.cuando ? '' : ' ju-falta')), m = minuto(p.minuto);
+      cuando.type = 'date'; cuando.value = p.cuando || '';
+      cuando.setAttribute('aria-label', 'Para cuándo: ' + p.que);
+      cuando.title = p.cuando ? 'Para cuándo' : 'Definir fecha';
+      cuando.onchange = () => manda({corrige:la().id, parte:'pendientes', i, cuando:cuando.value});
+      if(p.quien) debajo.append(crea('span', '', p.quien));
+      debajo.append(p.tarea ? crea('span', '', p.dia || '') : cuando);
+      if(m) debajo.append(m);
+      datos.append(debajo);
       const b = boton('mas', p.tarea ? 'en tus tareas' : 'a tareas');
       b.disabled = p.tarea;
       if(!p.tarea) b.setAttribute('aria-label', 'Apuntar como tarea: ' + p.que);
@@ -276,7 +403,8 @@ async function pinta_dicho(f){
   const lineas = v.dicho.split('\n').filter(Boolean), son = lineas.filter(l => palabras.every(p => sin_tildes(l).includes(p)));
   const filas = son.slice(0, FRASES).map(l => {
     const m = /^\[(\d\d):(\d\d):(\d\d)\]\s*(.*)$/.exec(l), li = crea('li', '');
-    li.append(crea('em', '', m ? reloj(+m[1]*3600 + +m[2]*60 + +m[3]) : ''), crea('span', '', m ? m[4] : l));
+    const suyo = m && minuto(+m[1]*3600 + +m[2]*60 + +m[3]);
+    li.append(suyo || crea('em', '', ''), crea('span', '', m ? m[4] : l));
     return li;
   });
   if(son.length > FRASES) filas.push(crea('li', 'vacio', 'y ' + (son.length - FRASES) + ' frases más: busca unas palabras para encontrar las que quieras.'));
@@ -287,15 +415,21 @@ function pinta_ficha(){
   const f = la(), d = v.vista;
   $('jNada').hidden = !!f && !v.guia;
   $('jVista').hidden = !f || v.guia;
-  $('jComo').hidden = !f || v.guia;
+  $('juntas').hidden = v.entera && !!f;
+  $('juntaEntera').hidden = !v.entera || !f;
+  $('jListas').hidden = v.guia;
+  $('jComo').textContent = v.guia ? 'Volver a tus reuniones' : 'Cómo funciona';
+  $('jComo').hidden = v.entera && !!f;
+  pinta_oye();
   if(!f || v.guia) return;
   const trabaja = TRABAJA.includes(f.estado), graba_ = f.estado === 'grabando';
   $('jForma').hidden = !v.forma;
   $('jCabeza').hidden = v.forma;
   $('jNombre').textContent = f.titulo;
   $('jDe').textContent = [f.largo, f.dura, f.proyecto].filter(Boolean).join(' · ');
-  $('jEstado').textContent = f.dicho.charAt(0).toUpperCase() + f.dicho.slice(1);
-  $('jEstado').dataset.estado = f.estado === 'lista' ? 'activo' : f.fallo ? 'pausa' : 'cerrado';
+  $('jEstado').textContent = f.estado !== 'lista' ? f.dicho.charAt(0).toUpperCase() + f.dicho.slice(1) : f.aprobada ? 'Acta aprobada' : 'Acta en revisión';
+  $('jCarpeta').hidden = !f.carpeta;
+  $('jEstado').dataset.estado = f.estado === 'lista' ? f.aprobada ? 'activo' : 'pausa' : f.fallo ? 'pausa' : 'cerrado';
   // Lo que ha pasado con ella, si algo no ha ido bien; y lo que acaba de fallar aqui.
   const mal = v.dice || f.aviso || (f.cortada && f.estado !== 'lista' ? 'La grabación se cortó antes de terminarla. Hasta ahí, está guardada.' : '');
   $('jDice').textContent = mal;
@@ -335,9 +469,10 @@ function pinta_ficha(){
     if(!f.texto && f.audio.hay && d.motores.elegido) pon('Pasar a texto y levantar el acta', () => manda({transcribe:f.id}), true);
     if(f.texto && !f.acta && d.claude) pon('Levantar el acta', () => manda({redacta:f.id}), true);
     if(f.acta){
-      if(quedan) pon(quedan === 1 ? 'El pendiente, a tareas' : 'Los ' + quedan + ' pendientes, a tareas', () => manda({tareas:f.id}), true,
+      if(!f.aprobada) pon('Aprobar acta', () => manda({aprueba:f.id}), true, 'La das por buena. Si luego la corriges, vuelve a estar en revisión');
+      if(quedan) pon(quedan === 1 ? 'El pendiente, a tareas' : 'Los ' + quedan + ' pendientes, a tareas', () => manda({tareas:f.id}), f.aprobada,
                      'Se apuntan en tus tareas' + (f.proyecto ? ', en ' + f.proyecto : ''));
-      pon('Guardar en Word', () => manda({word:f.id}), !quedan, 'En Documentos, LIV');
+      pon('Guardar en Word', () => manda({word:f.id}), f.aprobada && !quedan, 'En Documentos, LIV');
       if(d.correo) pon('Preparar correo', () => manos.actaCorreo(f.id, f.titulo).catch(e => { v.dice = en_llano(e, 'No se ha podido.'); pinta_ficha(); }), false, 'Deja el Word puesto para adjuntar; tú dices a quién');
       if(f.n_proyecto && !f.bitacora) pon('A la bitácora', () => manda({bitacora:f.id}), false, 'Los acuerdos, en la bitácora de ' + f.proyecto);
       pon('Que me lo cuente LIV', () => manos.di('¿Qué quedamos en la reunión n.º ' + f.id + '?'));
@@ -348,7 +483,7 @@ function pinta_ficha(){
   const mas = (texto, hace) => { const x = boton('mas', texto); x.onclick = hace; m.push(x); };
   if(!graba_){
     mas('Cambiar título o proyecto', () => { v.forma = true; $('jFTitulo').value = f.titulo; $('jFProyecto').value = String(f.n_proyecto || 0); pinta_ficha(); $('jFTitulo').focus(); });
-    if(f.audio.hay) mas('Oír el audio', () => manda({oye:f.id}));
+    if(f.audio.hay) mas('Abrir el audio', () => manda({oye:f.id}));
     if(!trabaja && f.acta && d.claude) mas(v.borra === 'acta' ? '¿Rehacer el acta? Se pierde esta' : 'Rehacer el acta', () => dos_clics('acta', () => manda({redacta:f.id})));
     if(!trabaja && f.texto && f.audio.hay && d.motores.elegido) mas(v.borra === 'texto' ? '¿Volver a pasarla a texto?' : 'Volver a pasar a texto', () => dos_clics('texto', () => manda({transcribe:f.id})));
     if(!trabaja && f.texto && f.audio.hay && !f.audio.fuera) mas(v.borra === 'audio' ? '¿Borrar el audio?' : 'Borrar el audio' + (f.audio.pesa ? ' · ' + f.audio.pesa : ''), () => dos_clics('audio', () => manda({quita_audio:f.id})));
@@ -374,7 +509,12 @@ function arranca(m){
   $('jEmpieza').onclick = empieza;
   $('jSala').onclick = () => ensena(false);
   $('jLlamada').onclick = () => ensena(true);
-  $('jComo').onclick = () => ensena(v.llamada);
+  $('jComo').onclick = () => { if(v.guia){ v.guia = false; pinta_ficha(); } else ensena(v.llamada); };
+  $('jVuelve').onclick = () => { v.entera = false; v.forma = false; v.arregla = ''; if(v.suena) v.suena.audio.pause(); pinta_ficha(); };
+  $('jCarpeta').onclick = () => { const f = la(); if(f) manos.proyectoAbre(f.n_proyecto).catch(e => { v.dice = en_llano(e, 'No he podido abrirla.'); pinta_ficha(); }); };
+  $('jToca').onclick = () => oye();
+  $('jBarra').oninput = () => oye(Number($('jBarra').value) || 0);
+  $('jRitmo').onclick = () => { v.ritmo = RITMOS[(RITMOS.indexOf(v.ritmo) + 1) % RITMOS.length]; if(v.suena) v.suena.audio.playbackRate = v.ritmo; pinta_oye(); };
   pinta_guia();
   $('jTrae').onclick = () => $('jArchivo').click();
   $('jArchivo').onchange = () => { const a = ($('jArchivo').files || [])[0]; sube(a); $('jArchivo').value = ''; };

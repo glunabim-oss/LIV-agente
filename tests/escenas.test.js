@@ -50,6 +50,7 @@ class El{
 function abre(contesta=()=>null,guarda=()=>null,piezas={}){
   const ids=Object.fromEntries([...html.matchAll(/\bid="([^"]+)"/g)].map(([,id])=>[id,new El()]));
   for(const [,id] of html.matchAll(/<[^>]*\bid="([^"]+)"[^>]*\bhidden\b[^>]*>/g))ids[id].hidden=true;
+  for(const [,f] of html.matchAll(/data-filtro="([^"]*)"/g)){const b=new El('button');b.dataset.filtro=f;ids.correoFiltros.append(b)}
   for(const [,sitio] of html.matchAll(/data-sitio="([^"]+)"/g)){const b=new El('button');b.dataset.sitio=sitio;ids.correoSitios.append(b)}
   for(const x of ['desarrollo','congelado','terminado']){const b=new El('button');b.dataset.donde=x;b.append(new El('i'));ids.caDonde.append(b)}
   for(const x of ['resumen','tareas','archivos','reuniones','finanzas','actividad']){const b=new El('button');b.dataset.hoja=x;ids.caHojas.append(b)}
@@ -77,7 +78,10 @@ function abre(contesta=()=>null,guarda=()=>null,piezas={}){
     remota:async dato=>{hecho.push(['remota',plano(dato)]);const r=piezas.remota?await piezas.remota(plano(dato)):'blob:web-'+dato.k;if(r instanceof Error)throw r;return r},
     enlace:async dato=>{hecho.push(['enlace',plano(dato)]);const r=piezas.enlace?await piezas.enlace(plano(dato)):{abierto:'x'};if(r instanceof Error)throw r;return r},
     envia:async dato=>{hecho.push(['envia',plano(dato)]);const r=piezas.envia?await piezas.envia(plano(dato)):{dice:'Enviado a luis@acme.test.'};if(r instanceof Error)throw r;return r},
-    editaTarea:t=>hecho.push(['edita',t.n]),nuevaTarea:()=>hecho.push(['nueva']),abre:(...x)=>hecho.push(['abre',...x]),
+    antes:async dato=>{hecho.push(['antes',plano(dato)]);const r=piezas.antes?await piezas.antes(plano(dato)):null;if(r instanceof Error)throw r;return r},
+    adjuntosDe:async(n,c)=>{hecho.push(['adjuntosDe',n,c]);return piezas.fuera?{fuera:piezas.fuera}:{fuera:[]}},
+    quitaAdjunto:async n=>{hecho.push(['quitaAdjunto',n])},lleva:async()=>{hecho.push(['lleva'])},
+    editaTarea:t=>hecho.push(['edita',t.n]),nuevaTarea:o=>hecho.push(o?['nueva',plano(o)]:['nueva']),abre:(...x)=>hecho.push(['abre',...x]),
     adjunto:async dato=>{
       hecho.push(['adjunto',plano(dato)]);
       const r=piezas.adjunto?await piezas.adjunto(plano(dato)):{nombre:'planos.pdf',ruta:DONDE+'\\planos.pdf',carpeta:DONDE,peso:'1,2 MB',estaba:false,abierto:!!dato.abre};
@@ -97,7 +101,7 @@ function abre(contesta=()=>null,guarda=()=>null,piezas={}){
     setTimeout:(fn,ms)=>relojes.push({fn,ms}),clearTimeout:n=>{if(relojes[n-1])relojes[n-1].fn=null},
   };
   vm.createContext(caja);
-  vm.runInContext(ui('cartera.js')+'\n'+ui('gente.js')+'\n'+ui('reuniones.js')+'\n'+ui('cuaderno.js')+'\n'+ui('conexiones.js')+'\n'+ui('tablon.js')+'\n'+ui('sistema.js')+'\n'+ui('monday.js')+'\n'+ui('carta.js')+'\n'+ui('semana.js')+'\n'+ui('marco.js')+'\n'+ui('escenas.js')+'\nthis.E=LivEscenas;this.R=LivReuniones;',caja);
+  vm.runInContext(ui('cartera.js')+'\n'+ui('gente.js')+ui('antes.js')+'\n'+ui('reuniones.js')+'\n'+ui('cuaderno.js')+'\n'+ui('conexiones.js')+'\n'+ui('tablon.js')+'\n'+ui('sistema.js')+'\n'+ui('monday.js')+'\n'+ui('carta.js')+'\n'+ui('semana.js')+'\n'+ui('marco.js')+'\n'+ui('escenas.js')+'\nthis.E=LivEscenas;this.R=LivReuniones;',caja);
   const E=caja.E;
   E.arranca(manos);
   const espera=()=>new Promise(r=>setImmediate(r));
@@ -331,10 +335,10 @@ test('Un clic en un correo lo pide por su número y su carpeta, y se lee ahí co
   assert.equal(guardado.className,'guardado');
   assert.equal(guardado.hidden,true,'aún no se ha guardado nada');
   assert.equal(texto.textContent,'Hola Ana:\n\n¿El jueves a las 10?');
-  assert.deepEqual(hacer.children.map(b=>b.textContent),['Responder','Que lo escriba LIV','Léemelo','Resúmelo']);
-  hacer.children[2].onclick();
+  assert.deepEqual(hacer.children.map(b=>b.textContent),['Responder','Responder con LIV','Reenviar','Crear tarea','Léemelo','Resúmelo']);
+  hacer.children[4].onclick();
   assert.deepEqual(v.hecho.at(-1),['di','Léeme el correo n.º 2 de «Bandeja de entrada»']);
-  hacer.children[3].onclick();
+  hacer.children[5].onclick();
   assert.deepEqual(v.hecho.at(-1),['di','Resúmeme el correo n.º 2 de «Bandeja de entrada»']);
   // Pedírselo a LIV no manda nada: deja la frase empezada para que digas qué contestar.
   hacer.children[1].onclick();
@@ -897,7 +901,7 @@ test('Los botones de la ficha dicen la frase o la dejan empezada, con el nombre 
   assert.ok(v.hecho.every(([,frase])=>!frase.includes('@')),'la dirección no hace falta decirla: la pone LIV en este PC');
   // Escribirle abre la hoja del correo con su dirección puesta: no pasa por Claude.
   v.ids.personaEscribe.onclick();
-  assert.deepEqual([v.E.cual(),v.ids.rPara.value,v.hecho.length],['correo','luis@hidrotec.test',2]);
+  assert.deepEqual([v.E.cual(),v.ids.rPara.value,v.hecho.filter(h=>h[0]!=='antes').length],['correo','luis@hidrotec.test',2]);
 });
 
 const LLENO=(p,mas={})=>({...p,favorito:false,proyectos:[],citas:[],reuniones:[],quedo:[],apuntes:[],correos:[],...mas});
@@ -1010,6 +1014,86 @@ test('Una lista de contactos que no llega, o que llega rara, deja el panel como 
   }
 });
 
+// ───── Conversaciones, por responder, reenviar y «Antes de enviar» ─────
+const HILO=(n,quien,mas={})=>CORREO(n,quien,'Planos <b>',{momento:1000*n,id:'i'+n,a:'',hilo:'h1',espera:true,contestado:false,...mas});
+const ENTRA=(correos,mas={})=>LISTA(correos,{sitio:'entrada',...mas});
+const LLANA=/<b>/;
+
+test('Una conversación es una sola fila, con cuántos son y quiénes; sus mensajes se abren desde el correo',async()=>{
+  const v=abre(d=>({cuenta:CUENTA,lista:ENTRA([HILO(5,'Luis Ortega',{leido:false}),HILO(4,'María López'),CORREO(3,'Otro','Suelto'),HILO(2,'Luis Ortega')]),
+                    abierto:d.abre?ABIERTO({n:5,asunto:'Planos <b>'}):null}));
+  v.E.pon('correo');await v.espera();
+  assert.deepEqual(v.ids.correos.children.map(l=>l.children[1].children[0].textContent),['Luis Ortega, María López · 3','Otro']);
+  v.ids.correos.children[0].onclick();await v.espera();
+  assert.equal(v.pedido.at(-1).abre,5,'se abre el último');
+  const caja=()=>v.ids.abierto.children.find(k=>k.className==='co-hilo');
+  assert.equal(caja().textContent,'Ver los otros 2 mensajes de la conversación');
+  caja().children[0].onclick();
+  assert.deepEqual(caja().children.slice(1).map(b=>b.children[0].textContent),['María López','Luis Ortega']);
+  caja().children[2].onclick();await v.espera();
+  assert.deepEqual(v.pedido.at(-1),{cual:'correo',abre:2,carpeta:'Bandeja de entrada'});
+  assert.ok(!v.ids.correos.etiquetas.includes('b ')&&LLANA.test(v.ids.correos.textContent));
+});
+
+test('«Por responder» quita lo ya contestado, lo diga su marca o tus enviados; «Sin leer», lo leído',async()=>{
+  const enviados=LISTA([CORREO(9,'Luis','Re: Uno',{a:'i1',hilo:'z',momento:99})],{sitio:'enviados',suyos:true,carpeta:'Enviados'});
+  const correos=[HILO(1,'Uno',{hilo:'a'}),HILO(2,'Dos',{hilo:'b',contestado:true}),HILO(3,'Tres',{hilo:'c',leido:false}),HILO(4,'Cuatro',{hilo:'d',espera:false})];
+  const v=abre(d=>({cuenta:CUENTA,lista:d.sitio==='enviados'?enviados:ENTRA(correos),abierto:null}));
+  v.E.pon('correo');await v.espera();
+  const quienes=()=>v.ids.correos.children.map(l=>(l.children[1]||l).children[0]?.textContent||l.textContent), pon=i=>v.ids.correoFiltros.children[i].onclick();
+  pon(2);assert.deepEqual(quienes(),['Uno','Tres']);
+  v.ids.correoSitios.children[1].onclick();await v.espera();
+  assert.equal(v.ids.correoFiltros.hidden,true,'en Enviados no hay nada que filtrar');
+  v.ids.correoSitios.children[0].onclick();await v.espera();
+  assert.deepEqual(quienes(),['Tres'],'a Uno se le contestó');
+  pon(1);assert.deepEqual(quienes(),['Tres']);
+  pon(0);assert.equal(quienes().length,4);
+});
+
+test('Reenviar abre la hoja con el correo debajo y sus adjuntos puestos; descartarlo los quita',async()=>{
+  const v=abre(()=>({cuenta:CUENTA,lista:ENTRA([CORREO(2,'Juan','Re: Obra')]),abierto:ABIERTO({asunto:'Re: Obra',adjuntos:[{i:1,nombre:'p.pdf',peso:'1 MB',guarda:true}]})}),
+               undefined,{fuera:['x.exe']});
+  v.E.pon('correo');await v.espera();
+  const da=t=>v.ids.abierto.children.at(-1).children.find(b=>b.textContent===t).onclick();
+  await da('Reenviar');
+  assert.deepEqual([v.ids.rTitulo.textContent,v.ids.rAsunto.value,v.ids.antes.hidden,v.ids.correoCuerpo.dataset.hoja],['Reenviar','Fwd: Obra',false,'si']);
+  assert.match(v.ids.rDice.textContent,/Sin adjuntar: x\.exe/);
+  v.ids.rPara.value='maria@acme.test';
+  await v.ids.redacta.onsubmit({preventDefault(){}});
+  const van=v.hecho.find(h=>h[0]==='envia')[1];
+  assert.deepEqual([van.reenvia,van.carpeta,van.asunto,'responde_a' in van],[2,'Bandeja de entrada','Fwd: Obra',false]);
+  assert.equal(v.ids.antes.hidden,true);
+  await da('Reenviar');
+  v.ids.rDescarta.onclick();v.ids.rDescarta.onclick();await v.espera();
+  assert.deepEqual(v.hecho.filter(h=>h[0]==='quitaAdjunto'),[['quitaAdjunto','p.pdf']]);
+});
+
+test('Del correo a la tarea, ya escrita, y al proyecto, con sus adjuntos',async()=>{
+  const v=abre(()=>({cuenta:CUENTA,lista:ENTRA([CORREO(2,'Juan Pérez','Re: Obra')]),proyecto:{id:7,nombre:'Nave Hidrotec',carpeta:true},proyectos:[{id:7,nombre:'Nave Hidrotec'}],
+                    abierto:ABIERTO({asunto:'Re: RE: Obra',adjuntos:[{i:1,nombre:'p.pdf',peso:'1 MB',guarda:true},{i:2,nombre:'q.exe',peso:'1 MB',guarda:false}]})}));
+  v.E.pon('correo');await v.espera();
+  v.ids.abierto.children.at(-1).children.find(b=>b.textContent==='Crear tarea').onclick();
+  assert.deepEqual(v.hecho.at(-1),['nueva',{texto:'Obra (Juan Pérez)',proyecto:'Nave Hidrotec'}]);
+  await v.ids.abierto.children.find(k=>k.className==='adjuntos').children.find(b=>b.textContent==='Guardar en «Nave Hidrotec»').onclick();
+  assert.deepEqual(v.hecho.filter(h=>h[0]==='adjunto'),[['adjunto',{n:2,carpeta:'Bandeja de entrada',adjunto:1,proyecto:7}]],'el que puede ejecutar cosas, no');
+});
+
+test('«Antes de enviar» avisa y cambia un archivo por su revisión nueva; los nombres entran como texto',async()=>{
+  const malo='<img src=x>';
+  let puesto=false;
+  const v=abre(()=>({cuenta:CUENTA,lista:ENTRA([]),abierto:null}),undefined,{antes:d=>{
+    if(d.pon){puesto=true;return {}}
+    if(d.halla!==undefined)return {archivos:[{nombre:malo,donde:'Planos',rel:'Planos/a',fecha:'01/12/2026',peso:'1 KB'}],mas:0};
+    return {proyecto:3,carpeta:'Hospital',proyectos:[{id:3,nombre:malo}],adjuntos:1,con_revision:1,
+            avisos:puesto?[]:[{que:'Hay una más nueva',dice:malo,rel:'Planos/C_R03.pdf',nombre:'C_R03.pdf',en_vez_de:'C_R02.pdf'}]}}});
+  v.E.pon('correo');await v.espera();
+  v.ids.correoEscribe.onclick();await v.espera();await v.espera();await v.espera();
+  assert.ok(!v.ids.aAvisos.etiquetas.includes('img')&&!v.ids.aHallados.etiquetas.includes('img')&&v.ids.aHallados.textContent.includes(malo));
+  await v.ids.aAvisos.children[0].children[2].onclick();await v.espera();await v.espera();
+  assert.deepEqual(v.hecho.filter(h=>['quitaAdjunto','lleva'].includes(h[0])||h[1]?.pon),[['antes',{proyecto:3,pon:'Planos/C_R03.pdf'}],['quitaAdjunto','C_R02.pdf'],['lleva']]);
+  assert.match(v.ids.aAvisos.textContent,/cuadran/);
+});
+
 test('En el correo abierto, a quien escribe se le guarda con un clic; y si ya es un contacto, se va a su ficha',async()=>{
   let remitente={nombre:'Juan Pérez',correo:'juan@acme.test',n:null};
   const JUAN=PERSONA(5,'Juan Pérez',{correo:'juan@acme.test'});
@@ -1017,14 +1101,14 @@ test('En el correo abierto, a quien escribe se le guarda con un clic; y si ya es
                ()=>{remitente={...remitente,n:5};return GENTE([ANA,JUAN,LUIS],{ultimo:5})});
   v.E.pon('correo');await v.espera();
   let hacer=v.ids.abierto.children.at(-1);
-  assert.deepEqual(hacer.children.map(b=>b.textContent),['Responder','Que lo escriba LIV','Léemelo','Resúmelo','Guardar contacto']);
-  assert.equal(hacer.children[4].title,'Guardar a Juan Pérez (juan@acme.test) en tus contactos');
-  hacer.children[4].onclick();await v.espera();await v.espera();
+  assert.deepEqual(hacer.children.map(b=>b.textContent),['Responder','Responder con LIV','Reenviar','Crear tarea','Léemelo','Resúmelo','Guardar contacto']);
+  assert.equal(hacer.children[6].title,'Guardar a Juan Pérez (juan@acme.test) en tus contactos');
+  hacer.children[6].onclick();await v.espera();await v.espera();
   assert.deepEqual(v.hecho,[['contacto',{pon:{nombre:'Juan Pérez',correo:'juan@acme.test'}}]]);
   assert.deepEqual(v.pedido.at(-1),{cual:'correo'},'el buzón se vuelve a pintar: ya es un contacto');
   hacer=v.ids.abierto.children.at(-1);
-  assert.deepEqual(hacer.children.map(b=>b.textContent),['Responder','Que lo escriba LIV','Léemelo','Resúmelo','Ver su ficha']);
-  hacer.children[4].onclick();await v.espera();
+  assert.deepEqual(hacer.children.map(b=>b.textContent),['Responder','Responder con LIV','Reenviar','Crear tarea','Léemelo','Resúmelo','Ver su ficha']);
+  hacer.children[6].onclick();await v.espera();
   assert.equal(v.E.cual(),'contactos');
   assert.equal(v.ids.personaNombre.textContent,'Juan Pérez');
 });
@@ -1033,7 +1117,7 @@ test('Si guardar a quien escribe falla, se dice en el panel del correo',async()=
   const v=abre(()=>({cuenta:CUENTA,lista:LISTA([CORREO(2,'Juan Pérez','Reunión de obra')]),abierto:ABIERTO(),
                      remitente:{nombre:'Juan Pérez',correo:'juan@acme.test',n:null}}),()=>new Error('Ya hay un contacto que se llama así. [CONTACTO_YA]'));
   v.E.pon('correo');await v.espera();
-  v.ids.abierto.children.at(-1).children[4].onclick();await v.espera();
+  v.ids.abierto.children.at(-1).children.find(b=>b.textContent==='Guardar contacto').onclick();await v.espera();
   assert.deepEqual([v.ids.correoDice.textContent,v.ids.correoDice.hidden],['Ya hay un contacto que se llama así.',false]);
 });
 

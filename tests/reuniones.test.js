@@ -51,9 +51,13 @@ async function abre(panel=PANEL(),{contesta,...otras}={}){
     graba:async o=>{hecho.push(['graba',plano(o)]);return ahora},
     grabaTermina:()=>hecho.push(['termina']),grabaDescarta:async()=>{hecho.push(['descarta'])},
     traeAudio:async(a,p,avance)=>{hecho.push(['trae',a.name,p]);avance(.5);hecho.push(['va',ids.jTrae.textContent]);return ahora},
-    actaCorreo:async(n,t)=>{hecho.push(['correo',n,t])},...otras,
+    actaCorreo:async(n,t)=>{hecho.push(['correo',n,t])},persona:n=>hecho.push(['persona',n]),proyectoAbre:async n=>{hecho.push(['carpeta',n])},
+    oyeReunion:async n=>{hecho.push(['trae',n]);return 'blob:'+n},suelta:u=>hecho.push(['suelta',u]),...otras,
   };
-  const caja={document:{getElementById:id=>{assert.ok(ids[id],'falta '+id);return ids[id]},createElement:t=>new El(t)},
+  const audios=[];
+  class Audio{constructor(url){this.url=url;this.paused=true;this.currentTime=0;this.duration=Infinity;audios.push(this);setImmediate(()=>this.onloadedmetadata&&this.onloadedmetadata())}
+    async play(){this.paused=false;this.onplay()} pause(){this.paused=true;if(this.onpause)this.onpause()}}
+  const caja={Audio,document:{getElementById:id=>{assert.ok(ids[id],'falta '+id);return ids[id]},createElement:t=>new El(t)},
     setTimeout:(fn,ms)=>relojes.push({fn,ms}),clearTimeout:n=>{if(relojes[n-1])relojes[n-1].fn=null}};
   vm.createContext(caja);
   vm.runInContext(ui('reuniones.js')+'\n;this.R=LivReuniones;',caja);
@@ -65,19 +69,19 @@ async function abre(panel=PANEL(),{contesta,...otras}={}){
   const botones=()=>ids.jHacer.children.map(b=>b.textContent);
   const lista=()=>ids.jLista.children.map(li=>li.textContent);
   const pasa=()=>{for(const r of relojes)if(r.fn){const f=r.fn;r.fn=null;f()}};
-  return {R,ids,hecho,pedido,relojes,espera,boton,botones,lista,pasa,pon:p=>{ahora=p},mandado:()=>hecho.filter(h=>h[0]==='reunion').map(h=>h[1])};
+  return {audios,R,ids,hecho,pedido,relojes,espera,boton,botones,lista,pasa,pon:p=>{ahora=p},mandado:()=>hecho.filter(h=>h[0]==='reunion').map(h=>h[1])};
 }
 
 test('Se ve la lista y, de la elegida, su acta: de qué se habló, qué se acordó y quién hace qué',async()=>{
   const v=await abre();
-  assert.deepEqual(v.lista(),['Obra 1ayer, 10:00 · 42 min','Visitaayer, 10:00 · 42 min · Hospital de Talca']);
+  assert.deepEqual(v.lista(),['Obra 1ayer, 10:00 · 42 minRevisar acta','Visitaayer, 10:00 · 42 min · Hospital de TalcaRevisar acta']);
   assert.equal(v.ids.jCuenta.textContent,'2');
   assert.equal(v.ids.jNombre.textContent,'Obra 1');
   assert.equal(v.ids.jDe.textContent,'viernes 25 de diciembre, 10:00 · 42 min');
   assert.match(v.ids.jActaUno.textContent,/Se revisa la planta 2\..*Ana Ruiz, Luis Ortega.*UTA-01Pasa a la sala 2\.03\./);
-  assert.match(v.ids.jActaOtro.textContent,/Rehacer el trazado.*Mandar los planosAna Ruiz · el miércoles.*La fecha de la prueba/);
+  assert.match(v.ids.jActaOtro.textContent,/Rehacer el trazado.*Mandar los planosAna Ruiz.*La fecha de la prueba/);
   assert.equal(v.ids.jPie.textContent,'Pasada a texto con el oído de este PC · el acta ha costado 0,03 $');
-  assert.deepEqual(v.botones(),['Los 2 pendientes, a tareas','Guardar en Word','Preparar correo','Que me lo cuente LIV']);
+  assert.deepEqual(v.botones(),['Aprobar acta','Los 2 pendientes, a tareas','Guardar en Word','Preparar correo','Que me lo cuente LIV']);
 });
 
 test('Lo que se dijo en la reunión es de otra gente: entra como texto, nunca como página',async()=>{
@@ -105,7 +109,7 @@ test('Un clic en otra la pide por su número, y la elegida se marca',async()=>{
 test('Los pendientes pasan a tareas todos o de uno en uno, y el que ya está no se repite',async()=>{
   const acta=ACTA();acta.pendientes[1].tarea=true;
   const v=await abre(PANEL({ficha:FICHA({acta})}));
-  assert.equal(v.botones()[0],'El pendiente, a tareas');
+  assert.equal(v.botones()[1],'El pendiente, a tareas');
   const filas=v.ids.jActaOtro.children.find(k=>k.tag==='ul'&&/planos/.test(k.textContent)).children;
   assert.deepEqual([filas[0].children[1].disabled,filas[1].children[1].disabled,filas[1].children[1].textContent],[false,true,'en tus tareas']);
   await filas[0].children[1].onclick();
@@ -117,7 +121,7 @@ test('Cada botón pide lo suyo, y el correo y LIV van por su camino',async()=>{
   const v=await abre(PANEL({ficha:FICHA({n_proyecto:4,proyecto:'Hospital de Talca'})}));
   await v.boton('Guardar en Word').onclick();
   await v.boton('A la bitácora').onclick();
-  await v.boton('Oír el audio').onclick();
+  await v.boton('Abrir el audio').onclick();
   v.boton('Preparar correo').onclick();
   v.boton('Que me lo cuente').onclick();
   assert.deepEqual(v.mandado(),[{word:1},{bitacora:1},{oye:1}]);
@@ -127,15 +131,15 @@ test('Cada botón pide lo suyo, y el correo y LIV van por su camino',async()=>{
 test('Solo se ofrece lo que se puede: sin correo, sin proyecto, o ya apuntada',async()=>{
   const v=await abre(PANEL({correo:false}));
   assert.ok(!v.boton('Preparar correo')&&!v.boton('A la bitácora'));
-  v.pon(PANEL({ficha:FICHA({n_proyecto:4,bitacora:true,acta:ACTA({pendientes:[]}),audio:{hay:false,pesa:'',fuera:false}})}));
+  v.pon(PANEL({ficha:FICHA({n_proyecto:4,bitacora:true,aprobada:true,acta:ACTA({pendientes:[]}),audio:{hay:false,pesa:'',fuera:false}})}));
   await v.R.trae();
-  assert.ok(!v.boton('A la bitácora')&&!v.boton('Oír')&&!v.boton('Borrar el audio')&&!v.boton('Volver a pasar'));
+  assert.ok(!v.boton('A la bitácora')&&!v.boton('Abrir el audio')&&!v.boton('Borrar el audio')&&!v.boton('Volver a pasar'));
   assert.equal(v.ids.jHacer.children[0].className,'lleno','sin pendientes, lo primero es el Word');
   assert.match(v.ids.jActaOtro.textContent,/Nadie quedó en hacer nada/);
   // El audio que LIV no guarda (uno del PC del usuario) no se borra desde aquí.
   v.pon(PANEL({ficha:FICHA({audio:{hay:true,pesa:'3 MB',fuera:true}})}));
   await v.R.trae();
-  assert.ok(v.boton('Oír')&&!v.boton('Borrar el audio'));
+  assert.ok(v.boton('Abrir el audio')&&!v.boton('Borrar el audio'));
 });
 
 test('Lo que no se puede deshacer pide dos clics, y se olvida si no llega el segundo',async()=>{
@@ -250,6 +254,78 @@ test('Título y proyecto se cambian en la ficha; el proyecto solo se manda si ca
   assert.deepEqual([v.ids.jFProyecto.children.length,v.ids.jProyecto.children.length],[4,3]);
 });
 
+// ───── Preparar, oír, corregir y aprobar ─────
+const CON_AUDIO=(mas={})=>FICHA({audio:{hay:true,pesa:'9,8 MB',fuera:false,aqui:true},segundos:2520,aprobada:false,carpeta:true,n_proyecto:4,
+  gente:[{nombre:'Ana Ruiz',n:0},{nombre:'Luis Ortega',n:2}],acta:{...ACTA(),minutos:[754]},...mas});
+
+test('Se entra por la lista; una se abre entera con un clic, y «Reuniones» vuelve; la que LIV toca se abre sola',async()=>{
+  const v=await abre(), ve=()=>[v.ids.juntas.hidden,v.ids.juntaEntera.hidden];
+  assert.deepEqual(ve(),[false,true]);
+  v.ids.jLista.children[0].onclick();
+  assert.deepEqual(ve(),[true,false]);
+  v.ids.jVuelve.onclick();
+  assert.deepEqual(ve(),[false,true]);
+  await v.R.trae();
+  assert.deepEqual(ve(),[false,true],'refrescar no la abre');
+  v.pon(PANEL({vez:4}));await v.R.trae();
+  assert.deepEqual(ve(),[true,false]);
+});
+
+test('Una cita de la agenda se deja preparada con un clic: su título, su proyecto y cómo es, sin empezar a grabar',async()=>{
+  const v=await abre(PANEL({proximas:[{n:9,titulo:'Llamada <b>obra</b>',cuando:'hoy',hora:'16:00',dura:'1 h',lugar:'',proyecto:5,nombre:'Nave Hidrotec',llamada:true}]}));
+  assert.equal(v.ids.jProximas.children[0].textContent,'hoy16:00Llamada <b>obra</b>Nave Hidrotec · Videollamada · 1 h');
+  v.ids.jProximas.children[0].onclick();
+  assert.deepEqual([v.ids.jTitulo.value,v.ids.jProyecto.value,v.ids.jLlamada.attrs['aria-checked'],v.hecho],['Llamada <b>obra</b>','5','true',[]]);
+});
+
+test('La grabación se trae al darle a oír y no antes; el minuto de un acuerdo la lleva a su sitio',async()=>{
+  const v=await abre(PANEL({ficha:CON_AUDIO()}));
+  assert.deepEqual([v.ids.jOye.hidden,v.ids.jTotal.textContent,v.hecho],[false,'42:00',[]]);
+  const m=v.ids.jActaOtro.children[1].children[0].children[1];
+  assert.equal(m.textContent,'12:34');
+  await m.onclick();
+  assert.deepEqual([v.hecho,v.audios[0].currentTime,v.audios[0].paused,v.ids.jPunto.textContent],[[['trae',1]],754,false,'12:34']);
+  v.ids.jRitmo.onclick();
+  assert.deepEqual([v.audios[0].playbackRate,v.ids.jRitmo.textContent],[1.25,'1,25×']);
+  await v.ids.jToca.onclick();
+  assert.equal(v.audios[0].paused,true);
+  await v.ids.jToca.onclick();
+  assert.deepEqual([v.audios.length,v.audios[0].paused,v.audios[0].currentTime],[1,false,754],'sigue donde iba, sin traerla otra vez');
+  // Al ver otra se calla y se suelta.
+  v.pon(PANEL({ficha:FICHA({id:2})}));await v.R.trae();
+  assert.deepEqual([v.audios[0].paused,v.hecho.at(-1),v.ids.jOye.hidden],[true,['suelta','blob:1'],true]);
+});
+
+test('El acta se corrige con un clic y se aprueba; Esc no guarda, y lo que se está escribiendo no se pisa',async()=>{
+  const v=await abre(PANEL({ficha:CON_AUDIO()}));
+  assert.equal(v.ids.jEstado.textContent,'Acta en revisión');
+  const acuerdo=()=>v.ids.jActaOtro.children[1].children[0].children[0];
+  acuerdo().onclick();
+  let campo=acuerdo();
+  assert.deepEqual([campo.tag,campo.value],['textarea','Rehacer el trazado de la planta 2.']);
+  campo.value='A medias';
+  await v.R.trae();
+  assert.equal(acuerdo(),campo,'un refresco no lo cierra');
+  campo.onkeydown({key:'Escape',stopPropagation(){}});
+  assert.deepEqual([acuerdo().tag,v.mandado()],['span',[]]);
+  acuerdo().onclick();campo=acuerdo();campo.value=' Rehacer el trazado entero. ';
+  campo.onkeydown({key:'Enter',preventDefault(){}});campo.onblur();
+  await v.espera();
+  assert.deepEqual(v.mandado(),[{corrige:1,parte:'acuerdos',i:0,texto:'Rehacer el trazado entero.'}],'una vez, no dos');
+  const pende=v.ids.jActaOtro.children.find(k=>k.tag==='ul'&&/oferta/.test(k.textContent)).children[1], fecha=pende.children[0].children[1].children[0];
+  assert.deepEqual([fecha.type,fecha.title,fecha.className],['date','Definir fecha','ju-cuando ju-falta']);
+  fecha.value='2027-01-08';await fecha.onchange();
+  assert.deepEqual(v.mandado().at(-1),{corrige:1,parte:'pendientes',i:1,cuando:'2027-01-08'});
+  await v.boton('Aprobar acta').onclick();
+  assert.deepEqual(v.mandado().at(-1),{aprueba:1});
+  v.pon(PANEL({reuniones:[FILA(1,{aprobada:true})],ficha:CON_AUDIO({aprobada:true})}));await v.R.trae();
+  assert.deepEqual([v.ids.jEstado.textContent,v.boton('Aprobar'),v.lista()[0]],['Acta aprobada',undefined,'Obra 1ayer, 10:00 · 42 minAprobada']);
+  // Quien está en los contactos lleva a su ficha; la carpeta es la del proyecto.
+  v.ids.jActaUno.children[3].children.find(k=>k.tag==='button').onclick();
+  v.ids.jCarpeta.onclick();
+  assert.deepEqual(v.hecho.slice(-2),[['persona',2],['carpeta',4]]);
+});
+
 test('Un título que no vale deja la casilla abierta, con lo escrito y el porqué',async()=>{
   const v=await abre(PANEL(),{contesta:async()=>Error('Ponle un título. [REUNION_TITULO]')});
   v.boton('Cambiar título').onclick();
@@ -322,7 +398,7 @@ test('Traer un audio enseña por dónde va; si no vale, dice por qué',async()=>
   v.ids.jArchivo.onchange();
   await v.espera();
   assert.deepEqual(v.hecho,[['trae','Obra.m4a',5],['va','Trayendo «Obra.m4a» · 50 %']]);
-  assert.deepEqual([v.ids.jTrae.textContent,v.ids.jTrae.disabled],['Traer audio…',false]);
+  assert.deepEqual([v.ids.jTrae.textContent,v.ids.jTrae.disabled],['Importar audio…',false]);
   const w=await abre(PANEL(),{traeAudio:async()=>{throw Error('Ese archivo no es un audio. [REUNION_FORMATO]')}});
   w.ids.jArchivo.files=[{name:'x.zip',size:9}];
   w.ids.jArchivo.onchange();

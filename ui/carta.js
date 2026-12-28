@@ -67,14 +67,14 @@ const LivCarta = (() => {
   }
 
   /* ---------- escribir uno ---------- */
-  let manos = null, hilo = null, contactos = [], va = false;
+  let manos = null, hilo = null, reenvia = null, contactos = [], va = false;
   const campo = id => String($(id).value || '');
   // El texto se escribe en una hoja con formato (contenteditable): lo que se lee de ella es su texto, y su
   // pagina solo cuando de verdad lleva formato. El servidor la vuelve a leer pieza a pieza antes de enviarla.
   const texto = () => String($('rTexto').innerText || '').replace(/\u00a0/g, ' ').trim();
   const CON_FORMATO = /<(b|strong|i|em|u|s|strike|ul|ol|font)\b|style="[^"]*(color|font-size|font-weight|font-style|text-decoration)/i;
   const rico = () => { const h = String($('rTexto').innerHTML || ''); return CON_FORMATO.test(h) ? h : ''; };
-  const a_medias = () => !!texto();
+  const a_medias = () => !!texto() || !!reenvia;
   const abierta = () => !$('redacta').hidden;
   const sin_tildes = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   function dice(texto, cae){
@@ -89,7 +89,7 @@ const LivCarta = (() => {
   function vacia(){
     for(const id of ['rPara', 'rCc', 'rAsunto']) $(id).value = '';
     $('rTexto').replaceChildren();
-    hilo = null;
+    hilo = null; reenvia = null;
     $('rCc').parentNode.hidden = true;
     $('rVerCc').hidden = false;
     seguro(false);
@@ -137,7 +137,7 @@ const LivCarta = (() => {
       b.setAttribute('aria-pressed', String(puesto));
     }
   }
-  let reloj = 0, pregunta = false;
+  let reloj = 0, pregunta = false, original = null, tira = null;
   function seguro(si){
     clearTimeout(reloj);
     pregunta = si;
@@ -160,18 +160,23 @@ const LivCarta = (() => {
       $('rAsunto').value = o.asunto || '';
       $('rTexto').replaceChildren(...(o.trozos ? para_editar(o.trozos) : o.texto ? [document.createTextNode(o.texto)] : []));
       hilo = o.responde_a ? {responde_a:o.responde_a, carpeta:o.carpeta || ''} : null;
+      reenvia = o.reenvia ? {reenvia:o.reenvia, carpeta:o.carpeta || ''} : null;
+      original = o.original || null;
+      tira = o.tira || null;
       if(o.cc) ver_cc();
       dice(o.dice || '');
     }
-    $('rTitulo').textContent = hilo ? 'Responder' : 'Correo nuevo';
+    $('rTitulo').textContent = hilo ? 'Responder' : reenvia ? 'Reenviar' : 'Correo nuevo';
     $('rCitaFila').hidden = !hilo;
     $('rCita').checked = true;
     $('redacta').hidden = false;
     manos.pon();
+    LivAntes.abre(original);
+    $('redacta').scrollTop = 0;
     (campo('rPara') ? $('rTexto') : $('rPara')).focus();
   }
   function ver_cc(){ $('rCc').parentNode.hidden = false; $('rVerCc').hidden = true; }
-  function cierra(){ $('redacta').hidden = true; manos.cierra(); }
+  function cierra(){ $('redacta').hidden = true; LivAntes.cierra(); manos.cierra(); }
 
   // Al escribir a quien va, los contactos que encajan con lo ultimo escrito. Un clic pone su direccion.
   let cual = 'rPara';
@@ -201,14 +206,16 @@ const LivCarta = (() => {
     dice(borrador ? 'Guardando el borrador…' : 'Enviando…');
     ocupa(true);
     const dato = {para:campo('rPara').replace(/[,;\s]+$/, ''), cc:campo('rCc').replace(/[,;\s]+$/, ''), asunto:campo('rAsunto'),
-                  texto:texto(), ...(rico() ? {rico:rico()} : {}), ...(borrador ? {borrador:true} : {}), ...(hilo ? {...hilo, cita:!!$('rCita').checked} : {})};
+                  texto:texto(), ...(rico() ? {rico:rico()} : {}), ...(borrador ? {borrador:true} : {}), ...(hilo ? {...hilo, cita:!!$('rCita').checked} : {}), ...(reenvia || {})};
     let hecho;
     try{ hecho = await manos.envia(dato); }
     catch(e){ ocupa(false); dice(String((e && e.message) || 'No ha salido.').replace(/\s*\[[A-Z][A-Z0-9_]+\]$/, ''), true); return; }
     ocupa(false);
     vacia();
     dice('');
+    tira = null;
     $('redacta').hidden = true;
+    LivAntes.cierra();
     manos.hecho(hecho.dice, borrador);
   }
 
@@ -220,13 +227,15 @@ const LivCarta = (() => {
     $('rCierra').onclick = cierra;
     $('rDescarta').onclick = () => {
       if(a_medias() && !pregunta){ seguro(true); return; }
+      if(tira) Promise.resolve(tira()).catch(() => {});       // los adjuntos del que se iba a reenviar no se quedan puestos
+      tira = null;
       vacia(); dice(''); cierra();
     };
     for(const id of ['rPara', 'rCc']){
       $(id).onfocus = () => { cual = id; ofrece(); };
-      $(id).oninput = () => { cual = id; ofrece(); };
+      $(id).oninput = () => { cual = id; ofrece(); LivAntes.mira(); };
     }
-    for(const id of ['rAsunto', 'rTexto']) $(id).onfocus = () => { $('rGente').hidden = true; };
+    for(const id of ['rAsunto', 'rTexto']){ $(id).onfocus = () => { $('rGente').hidden = true; }; $(id).oninput = () => LivAntes.mira(); }
     for(const b of $('rFormato').children){
       const que = b.dataset && b.dataset.formato;
       if(!que) continue;
@@ -244,5 +253,6 @@ const LivCarta = (() => {
       document.execCommand('insertText', false, datos.getData('text/plain'));
     };
   }
-  return {pinta, arranca, abre, abierta, a_medias, cierra, gente:lista => { contactos = Array.isArray(lista) ? lista : []; }};
+  const escrito = () => ({para:campo('rPara') + ', ' + campo('rCc'), asunto:campo('rAsunto'), texto:texto()});
+  return {pinta, arranca, abre, abierta, a_medias, cierra, escrito, dice, gente:lista => { contactos = Array.isArray(lista) ? lista : []; }};
 })();

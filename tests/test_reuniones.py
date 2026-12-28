@@ -593,6 +593,69 @@ class UseTests(Base):
         self.assertEqual((r["acta"]["acuerdos"], r["hechas"]["bitacora"]), (["Otro acuerdo."], False))
 
 
+class ReviewTests(Base):
+    """El acta se oye, se corrige y se aprueba; y las citas de la agenda se dejan listas para grabar."""
+
+    def setUp(self):
+        super().setUp()
+        self.p = self.hospital()
+        self.claude(*acta(acuerdos=[{"acuerdo": "La enfriadora se recibe el 15 de enero.", "minuto": "00:00:09"},
+                                    {"acuerdo": "Se repite la prueba.", "minuto": "09:00:00"}, "Sin marca."],
+                          pendientes=[{"que": "Pedir la grúa", "minuto": "00:00:16"}, {"que": "Mandar planos", "quien": "Luis"}]))
+        self.n = self.graba()
+        self.espera(self.n)
+
+    def pide(self, **dato):
+        return reuniones.desde_ventana(dato)["ficha"]
+
+    def test_each_agreement_keeps_the_minute_it_was_said_and_not_an_impossible_one(self):
+        a = self.una(self.n)["acta"]
+        self.assertEqual((a["acuerdos"], a["minutos"]),
+                         (["La enfriadora se recibe el 15 de enero.", "Se repite la prueba.", "Sin marca."], [9, -1, -1]))
+        self.assertEqual([p["minuto"] for p in a["pendientes"]], [16, -1])
+
+    def test_minutes_written_before_this_existed_still_open(self):
+        vieja = reuniones._acta_sana(dict(ACTA))
+        self.assertEqual((vieja["acuerdos"], vieja["minutos"]), (ACTA["acuerdos"], [-1]))
+
+    def test_the_person_corrects_the_minutes_and_that_puts_them_back_under_review(self):
+        self.assertTrue(self.pide(aprueba=self.n)["aprobada"])
+        f = self.pide(corrige=self.n, parte="acuerdos", i=1, texto="")
+        self.assertEqual((f["aprobada"], f["acta"]["acuerdos"], self.una(self.n)["acta"]["minutos"]),
+                         (False, ["La enfriadora se recibe el 15 de enero.", "Sin marca."], [9, -1]))
+        self.pide(corrige=self.n, parte="resumen", texto="Llega la enfriadora.")
+        f = self.pide(corrige=self.n, parte="pendientes", i=0, cuando="2027-01-08")
+        self.assertEqual((f["acta"]["resumen"], f["acta"]["pendientes"][0]["cuando"]), ("Llega la enfriadora.", "2027-01-08"))
+        self.assertEqual(len(self.pide(corrige=self.n, parte="pendientes", i=1, texto="")["acta"]["pendientes"]), 1)
+        self.falla("REUNION_ARREGLO", self.pide, corrige=self.n, parte="pendientes", i=0, cuando="mañana")
+        self.falla("REUNION_ARREGLO", self.pide, corrige=self.n, parte="acuerdos", i=7, texto="x")
+        self.falla("REUNION_ARREGLO", self.pide, corrige=self.n, parte="resumen", texto=" ")
+        self.falla("REUNION_ARREGLO", self.pide, corrige=self.n, parte="titulo", texto="x")
+
+    def test_redone_minutes_have_to_be_approved_again(self):
+        self.pide(aprueba=self.n)
+        self.claude(*acta())
+        self.pide(redacta=self.n)
+        self.assertFalse(self.espera(self.n)["aprobada"])
+
+    def test_the_audio_is_heard_in_the_window_only_if_it_can_be(self):
+        self.assertEqual(reuniones.oye(self.n), (b"unodos", "audio/webm"))
+        self.assertTrue(self.pide(elige=self.n)["audio"]["aqui"])
+        with mock.patch.object(reuniones, "OIR", 3):
+            self.falla("REUNION_AUDIO", reuniones.oye, self.n)
+        self.pide(quita_audio=self.n)
+        self.falla("REUNION_SIN_AUDIO", reuniones.oye, self.n)
+
+    def test_the_next_appointments_come_with_their_project_and_nothing_all_day(self):
+        agenda.pon("Obra Hospital de Talca", "2026-12-23", "10:00", ahora=AHORA)
+        agenda.pon("Llamada por Teams", "2026-12-24", "16:00", ahora=AHORA)
+        agenda.pon("Feriado", "2026-12-25", None, ahora=AHORA)
+        agenda.pon("Muy lejos", "2027-02-25", "10:00", ahora=AHORA)
+        salen = reuniones.proximas(AHORA)
+        self.assertEqual([(c["titulo"], c["hora"], c["proyecto"], c["llamada"]) for c in salen],
+                         [("Obra Hospital de Talca", "10:00", self.p, False), ("Llamada por Teams", "16:00", 0, True)])
+
+
 class ToolTests(Base):
     def setUp(self):
         super().setUp()

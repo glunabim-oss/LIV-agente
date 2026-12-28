@@ -20,7 +20,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from nucleo import agente, archivos, comprobar, correo, escenas, herramientas, lugar, pc, red
+from nucleo import agente, archivos, comprobar, contactos, correo, despacho, escenas, herramientas, lugar, pc, proyectos, red
 from nucleo.errores import Fallo
 from tests import buzon as B
 from tests.apoyo import Red, casa_de_prueba, png, respuesta
@@ -391,7 +391,7 @@ class MirarTests(Caso):
         correo.mira("enviados")
         correo.lee(1)
         self.assertEqual(len(self.buzon.pidio("LOGIN")), 1, "una sola entrada para tres clics")
-        self.assertEqual(len(self.buzon.pidio("LIST")), 1)
+        self.assertEqual(len(self.buzon.pidio("LIST ")), 1)
         correo._ABIERTO["buzon"].sock.shutdown(2)               # el servidor la ha colgado
         self.assertIn("3 correos", correo.mira())
         self.assertEqual(len(self.buzon.pidio("LOGIN")), 2)
@@ -1060,6 +1060,110 @@ class VentanaTests(Caso):
             for k in (1, -1, "x", None, "https://malo.test"):
                 self.falla("ENLACE_NADA", correo.enlace, n, "", k)
             self.assertEqual(lanza.call_count, 1)
+
+
+class DespachoTests(Caso):
+    """Las conversaciones, lo que espera respuesta, reenviar, y el correo con la carpeta de su proyecto."""
+    LUIS = ("Luis Ortega", "luis@acme.test")
+
+    def setUp(self):
+        super().setUp()
+        self.cuenta()
+        self.obra = self.casa / "Obras" / "Hospital"
+        (self.obra / "Planos").mkdir(parents=True)
+        for nombre in ("Planos/C-101_R01.pdf", "Planos/C-101_R03.pdf", "Planos/C-101_R02.pdf", "Memoria Rev02.docx", "corre.exe"):
+            (self.obra / nombre).write_bytes(b"dato " + nombre.encode())
+        contactos.pon("Luis Ortega", "luis@acme.test")
+        proyectos.pon("Hospital de Talca", "Acme", "P-14", None, "", str(self.obra), "Luis Ortega")
+        proyectos.pon("Nave Hidrotec")
+        despacho._VISTO.clear()
+
+    def panel(self, **dato):
+        return escenas.datos({"cual": "correo", **dato})
+
+    def llega(self, asunto, de=LUIS, texto="Hola", para=("Ana", "ana@prueba.test"), carpeta="INBOX", hace=1.0, adjuntos=(), **senas):
+        return self.buzon.pon(B.correo(de, asunto, texto, para=para, adjuntos=adjuntos,
+                                       cabeceras={k.replace("_", "-"): v for k, v in senas.items()}), carpeta, hace_horas=hace)
+
+    def test_messages_of_one_conversation_share_a_thread_even_across_folders(self):
+        self.llega("Planos", hace=5, Message_ID="<1@acme.test>")
+        self.llega("Re: Planos", hace=3, Message_ID="<3@acme.test>", In_Reply_To="<2@prueba.test>", References="<1@acme.test> <2@prueba.test>")
+        self.llega("Otra cosa", hace=2, Message_ID="<9@acme.test>")
+        self.llega("Re: Planos", ("Ana", "ana@prueba.test"), para=self.LUIS, carpeta="Enviados", hace=4,
+                   Message_ID="<2@prueba.test>", In_Reply_To="<1@acme.test>")
+        otra, segunda, primera = self.panel()["lista"]["correos"]
+        enviado = self.panel(sitio="enviados")["lista"]["correos"][0]
+        self.assertEqual(primera["hilo"], segunda["hilo"])
+        self.assertEqual(enviado["hilo"], primera["hilo"])
+        self.assertEqual(enviado["a"], primera["id"])
+        self.assertNotEqual(otra["hilo"], primera["hilo"])
+        self.assertNotIn("acme", str((primera["hilo"], primera["id"])), "a la ventana no van las señas tal cual")
+
+    def test_only_a_recent_personal_message_to_the_person_waits_for_an_answer(self):
+        self.llega("Espera")
+        self.llega("Lista", List_Unsubscribe="<mailto:x@y.test>")
+        self.llega("Robot", ("Avisos", "no-reply@banco.test"))
+        self.llega("Fuera", Auto_Submitted="auto-replied")
+        self.llega("En copia", para=("Otro", "otro@acme.test"))
+        self.llega("Viejo", hace=24 * 40)
+        self.llega("Mio", ("Ana", "ana@prueba.test"))
+        self.assertEqual([c["asunto"] for c in self.panel()["lista"]["correos"] if c["espera"]], ["Espera"])
+
+    def test_forwarding_sends_the_whole_message_with_its_files_and_no_programs(self):
+        n = self.llega("Planos", texto="Van los planos.\nSaludos", adjuntos=[("plano.pdf", b"%PDF-1.4 x"), ("corre.exe", b"MZ")])
+        r = correo.adjunta_los_de(n)
+        self.assertEqual(([a["nombre"] for a in r["archivos"]], r["fuera"]), (["plano.pdf"], ["corre.exe"]))
+        correo.escribe({"para": "maria@acme.test", "asunto": "Fwd: Planos", "texto": "", "reenvia": n})
+        m = self.enviado()
+        cuerpo = m.get_body(("plain",)).get_content()
+        self.assertIn("Correo reenviado", cuerpo)
+        self.assertIn("De: Luis Ortega <luis@acme.test>", cuerpo)
+        self.assertIn("Van los planos.\nSaludos", cuerpo.replace("\r\n", "\n"))
+        self.assertIsNone(m["In-Reply-To"], "no contesta a nadie")
+        self.assertEqual([a.get_filename() for a in m.iter_attachments()], ["plano.pdf"])
+        self.falla("CORREO_TEXTO", correo.escribe, {"para": "maria@acme.test", "asunto": "x", "texto": ""})
+
+    def test_the_project_is_the_one_named_or_the_only_one_of_who_writes(self):
+        d = self.panel(abre=self.llega("Dudas de la enfriadora"))
+        self.assertEqual((d["proyecto"]["nombre"], d["proyectos"]), ("Hospital de Talca", [{"id": 1, "nombre": "Hospital de Talca"}]))
+        self.assertEqual(self.panel(abre=self.llega("Nave Hidrotec: plazos"))["proyecto"], {"id": 2, "nombre": "Nave Hidrotec", "carpeta": False})
+        self.assertIsNone(self.panel(abre=self.llega("Hola", ("Otro", "otro@fuera.test")))["proyecto"])
+
+    def test_an_attachment_is_kept_in_the_project_folder_without_overwriting(self):
+        n = self.llega("Planos", adjuntos=[("plano.pdf", b"%PDF-1.4 x"), ("corre.exe", b"MZ")])
+        hecho = despacho.guarda(n, "", 1, 1)
+        self.assertEqual(Path(hecho["ruta"]), self.obra / "Recibidos por correo" / "plano.pdf")
+        self.assertTrue(despacho.guarda(n, "", 1, 1)["estaba"])
+        self.falla("ADJUNTO_PELIGRO", despacho.guarda, n, "", 2, 1)
+        self.falla("PROYECTO_CARPETA", despacho.guarda, n, "", 1, 2)
+
+    def test_files_of_the_project_folder_are_found_and_attached_and_nothing_outside(self):
+        self.assertEqual({a["nombre"] for a in despacho.halla(1, "c-101 r02")["archivos"]}, {"C-101_R02.pdf"})
+        self.assertNotIn("corre.exe", [a["nombre"] for a in despacho.halla(1)["archivos"]])
+        self.assertEqual([a["nombre"] for a in despacho.pon(1, "Planos/C-101_R02.pdf")["archivos"]], ["C-101_R02.pdf"])
+        (self.casa / "secreto.txt").write_text("x", encoding="utf-8")
+        for fuera in ("../../secreto.txt", "Planos", "no.pdf"):
+            self.falla("ADJUNTO_NADA", despacho.pon, 1, fuera)
+        self.falla("ADJUNTO_PELIGRO", despacho.pon, 1, "corre.exe")
+
+    def test_before_sending_it_warns_about_revisions_and_a_missing_file(self):
+        que = lambda **d: [a["que"] for a in despacho.antes({"proyecto": 1, **d})["avisos"]]      # noqa: E731
+        self.assertEqual(que(texto="Te adjunto el plano."), ["Falta el adjunto"])
+        self.assertEqual(que(texto="Hola"), [])
+        despacho.pon(1, "Planos/C-101_R02.pdf")
+        d = despacho.antes({"asunto": "Hospital de Talca", "texto": "Va la rev. 2"})
+        self.assertEqual((d["proyecto"], [(a["que"], a.get("nombre")) for a in d["avisos"]]), (1, [("Hay una más nueva", "C-101_R03.pdf")]))
+        despacho.pon(1, "Planos/C-101_R03.pdf")
+        self.assertEqual(que(texto="Va la rev. 5"), ["Revisiones distintas", "La revisión no coincide", "Hay una más nueva"])
+        self.assertEqual(despacho.antes({"proyecto": 0, "texto": ""})["carpeta"], "", "sin proyecto no se mira ninguna carpeta")
+
+    def test_a_revision_is_read_only_where_it_really_is_one(self):
+        for nombre, quiere in (("C-101_R01.pdf", ("c 101", "1")), ("Memoria Rev02.docx", ("memoria", "2")), ("Plano-RevB.dwg", ("plano", "B")),
+                               ("Sector.pdf", ("sector", "")), ("Planta sector R.pdf", ("planta sector r", "")), ("Informe (rev 3).pdf", ("informe", "3")),
+                               ("C-101_R00.pdf", ("c 101", "0"))):
+            self.assertEqual(despacho.revision(nombre)[1], quiere[1], nombre)
+            if quiere[1]:
+                self.assertEqual(despacho.revision(nombre)[0], quiere[0], nombre)
 
 
 class DeInternetTests(Caso):

@@ -101,7 +101,11 @@ const DICE = {
     return ['Ningún proyecto en marcha tiene fecha de entrega.', 'Nuevo proyecto', 'obra'];
   },
   cuaderno:() => ['Lo que sabemos de cada proyecto, en un sitio.', 'Volver a Proyectos', 'proyectos'],
-  reuniones:() => ['Grabo el audio, lo transcribo y te preparo el acta para que la revises.', '', ''],
+  reuniones(d){
+    const c = (Array.isArray(d.agenda) ? d.agenda : []).find(x => x.hora && x.dia);
+    return c ? ['Tu próxima cita es ' + el_dia(c.dia) + ' a las ' + c.hora + ': «' + c.titulo + '».', 'Ver en Agenda', 'agenda']
+      : ['Grabo el audio, lo transcribo y te preparo el acta para que la revises.', '', ''];
+  },
   correo(d){
     const n = d.correo && d.correo.sin_leer;
     return n > 0 ? ['Tienes ' + cuantas(n, 'correo', 'correos') + ' sin leer.', 'Resumirlos', 'di', 'Resume mis correos sin leer: quién escribe, qué pide y para cuándo'] : ['No tienes correos sin leer.', 'Redactar', 'redactar'];

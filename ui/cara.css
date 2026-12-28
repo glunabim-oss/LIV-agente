@@ -727,8 +727,6 @@ body[data-escena="cuaderno"] #tCuaderno{display:flex}
 .c-agenda{grid-template-columns:minmax(0,2.1fr) minmax(290px,1.05fr) minmax(250px,1fr)}
 .c-correo{grid-template-columns:minmax(290px,.8fr) minmax(0,1.5fr)}
 .c-cuaderno{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
-.c-reuniones{grid-template-columns:minmax(300px,.62fr) minmax(0,1.6fr);grid-template-rows:auto minmax(0,1fr)}
-.c-reuniones .junta{grid-column:2;grid-row:1/3}
 .c-conexiones{grid-template-columns:minmax(280px,.7fr) minmax(0,1.5fr) minmax(270px,.75fr)}
 .c-archivos{grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr)}
 .c-pc{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:max-content;align-content:start;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
@@ -1860,8 +1858,6 @@ button.mo-cifra:hover{background:var(--alza)}
   .junta-nueva{gap:9px}
   .junta-datos{gap:7px}
   .junta-datos input[type="text"],.junta-datos select{padding:7px 12px;font-size:14px}
-  .junta-nueva .hacer{flex-wrap:nowrap;gap:8px;padding-top:9px}
-  .junta-nueva .hacer button{min-height:38px;padding:0 8px;font-size:13.5px}
   .junta-motor{padding-top:9px;gap:4px}
   .junta{padding:14px 20px}
   /* La ficha se desplaza entera, y lo que se hace con el acta se queda abajo, a la vista. */
@@ -2055,7 +2051,6 @@ button.mo-cifra:hover{background:var(--alza)}
 }
 /* Las reuniones con menos anchura: la lista, algo mas estrecha. */
 @media (min-width:1100px) and (max-width:1479px){
-  .c-reuniones{grid-template-columns:minmax(270px,.6fr) minmax(0,1.4fr)}
 }
 /* Con menos anchura la agenda va a dos columnas: el calendario y, a su lado, las tareas encima de lo demas. */
 @media (min-width:1100px) and (max-width:1599px){
@@ -2142,8 +2137,6 @@ button.mo-cifra:hover{background:var(--alza)}
   .cu-cosas .cu-cosa{position:relative}
   .cu-cols{grid-template-columns:minmax(0,1fr)}
   .cu-titular{flex-wrap:wrap}
-  .c-reuniones{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-auto-rows:max-content;align-content:start;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
-  .c-reuniones .junta{grid-column:auto;grid-row:auto}
   .c-conexiones{grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;align-content:start;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
   .cx-lista{max-height:300px}
   .di-entero{overflow-y:auto}
@@ -2153,7 +2146,6 @@ button.mo-cifra:hover{background:var(--alza)}
   .mo-atencion ul,.mo-dentro{max-height:440px}
   .cx-ficha,.cx-actos{overflow:visible}
   .junta-dicho ol{max-height:420px}
-  .juntas{min-height:150px}
   .obra{min-height:auto;overflow:visible}
   .obra-vista,.obra-forma{flex:none}
   .junta-acta{display:block;overflow:visible}

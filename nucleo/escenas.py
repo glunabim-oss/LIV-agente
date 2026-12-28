@@ -8,7 +8,7 @@ por el modelo ni se guarda.
 """
 from __future__ import annotations
 
-from . import agenda, busca, cartera, contactos, cobros, correo, cuaderno, gente, monday, monday_areas, pedidos, programas, proyectos, reuniones, tareas
+from . import agenda, busca, cartera, contactos, cobros, correo, cuaderno, despacho, gente, monday, monday_areas, pedidos, programas, proyectos, reuniones, tareas
 from .errores import Fallo
 
 DE_UNA = 25                      # correos que trae la ventana de una vez
@@ -55,7 +55,7 @@ def datos(dato: dict) -> dict:
         return {"cuenta": cuenta, **visto, "remitente": contactos.remitente(visto.get("abierto")),
                 "pago": cobros.del_abierto(visto.get("abierto")), "pagos": cobros.pendientes(),
                 "pedido": pedidos.del_abierto(visto.get("abierto")), "pedidos": pedidos.pendientes(),
-                "gente": contactos.para_escribir()}
+                "gente": contactos.para_escribir(), "proyecto": despacho.del_abierto(visto.get("abierto")), "proyectos": despacho.lista()}
     if cual == "contactos":
         return gente.panel()
     if cual == "proyectos":

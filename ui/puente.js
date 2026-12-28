@@ -2052,7 +2052,7 @@ const MANOS={
   apunta:async cuerpo=>{const d=await dame('tarea',cuerpo);LivTablero.pinta(d);LivEscenas.pinta(d)},
   // Un clic en una tarea, esté donde esté, la abre en su ficha, que vive en la agenda.
   editaTarea:t=>{LivEscenas.pon('agenda');LivTareas.edita(t)},
-  nuevaTarea:()=>{LivEscenas.pon('agenda');LivTareas.nueva()},
+  nuevaTarea:o=>{LivEscenas.pon('agenda');LivTareas.nueva(o)},
   agenda:()=>LivEscenas.pon('agenda'),
   // El día marcado en el calendario es el de la tarea que se está escribiendo: no se vuelve a pedir.
   diaElegido:(dia,clic)=>LivTareas.dia(dia,clic),
@@ -2078,6 +2078,7 @@ const MANOS={
   guia:async a=>(await pide('monday_guia',a,'application/octet-stream',{'X-Nombre':encodeURIComponent(a.name)})).json(),
   // Las reuniones: grabar, traer un audio, y lo que se hace con su acta. El audio va de la ventana a este PC.
   reunion:cuerpo=>dame('reunion',cuerpo),
+  oyeReunion:async n=>URL.createObjectURL(await(await pide('reunion_oye',{n})).blob()),
   graba:o=>grabaReunion(o),
   grabaTermina:()=>LivGraba.termina(),
   grabaDescarta:()=>LivGraba.descarta(),
@@ -2104,6 +2105,11 @@ const MANOS={
     miraLleva();
     return r;
   },
+  // Antes de enviar: los avisos y los archivos de la carpeta del proyecto. Los adjuntos de un correo que reenvías.
+  antes:cuerpo=>dame('correo_antes',cuerpo),
+  adjuntosDe:async(n,carpeta)=>{const r=await dame('correo_bandeja',{de:n,carpeta});await miraLleva();return r},
+  lleva:()=>miraLleva(),
+  quitaAdjunto:async nombre=>{const a=lleva.archivos.find(x=>x.nombre===nombre);if(a)await quitaLleva(a.n)},
   suelta:url=>{try{URL.revokeObjectURL(url)}catch(e){}},
   adjunto:cuerpo=>dame('correo_adjunto',cuerpo),
   carpeta:()=>dame('correo_carpeta'),
@@ -2145,7 +2151,7 @@ async function arranca(){
   catch(e){fallo(e);return}
   pintaEstado();
   tiraLleva($('correoLleva'));
-  tiraLleva($('rLleva'),{en:'hoja'});
+  tiraLleva($('rLleva'),{en:'hoja',alPintar:()=>LivAntes.mira()});
   if(correoPuesto())miraLleva();
   pon('reposo');
   miraMicro();

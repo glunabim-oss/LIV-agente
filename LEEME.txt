@@ -526,12 +526,27 @@ hablar con LIV, y sin gastar créditos:
 - TUS CARPETAS: "Recibidos", "Enviados" y "Borradores". La primera vez que
   abres el panel LIV trae las tres, para que cambiar sea inmediato. Al final
   de la lista, "Ver más correos" trae los anteriores (hasta 200).
-- ESCRIBIR. Con "Escribir correo", o "Responder" y "Responder a todos" en uno
+- "SIN LEER" Y "POR RESPONDER", encima de la lista. "Por responder" son los
+  que te escribe una persona a tu nombre, en los últimos 30 días, sin que
+  conste que contestaste. Es una ayuda, no una garantía: mira solo los que
+  están traídos en la lista.
+- UNA CONVERSACIÓN ES UNA SOLA FILA, con cuántos mensajes tiene. En el correo
+  abierto, "Ver los otros mensajes" enseña el resto, también los tuyos.
+- ESCRIBIR. Con "Redactar", o "Responder" y "Responder a todos" en uno
   abierto. En «Para» pon una dirección o empieza un nombre y elige entre tus
   contactos. "Enviar" lo manda en el momento: el clic es tuyo y no pasa por
   Claude. "Guardar borrador" lo deja en tu carpeta de borradores. Lo que
   escribes se queda ahí si miras otro correo, pero se pierde al cerrar LIV.
-  Si prefieres dictarlo, "Que lo escriba LIV".
+  Si prefieres dictarlo, "Responder con LIV".
+- REENVIAR manda el correo entero debajo de lo que escribas, como texto, con
+  sus adjuntos. Los que pueden ejecutar algo no se reenvían, y te lo dice.
+- ANTES DE ENVIAR, al lado de lo que escribes: de qué proyecto es, los
+  archivos de su carpeta para adjuntarlos con un clic, y avisos. Avisa si
+  hablas de un adjunto y no hay ninguno, si las revisiones no cuadran o si en
+  la carpeta hay una más nueva. Lo saca del NOMBRE de los archivos (Rev02,
+  R03): no los abre, y no te impide enviar. No gasta.
+- "GUARDAR EN" tu proyecto deja los adjuntos en su carpeta, dentro de
+  «Recibidos por correo». "CREAR TAREA" la abre en tu agenda ya escrita.
 - EL FORMATO: negrita, cursiva, subrayado, tachado, listas, tamaño y color. Lo
   que pegas de otro sitio entra como texto, sin su formato.
 - EL CORREO SE VE CON SU FORMATO: negritas, tablas, enlaces y la firma de
@@ -1074,7 +1089,8 @@ TUS REUNIONES
 LIV graba una reunión, la pasa a texto y levanta el acta: de qué se habló,
 qué se acordó, qué quedó pendiente, de quién y para cuándo.
 
-Para grabar, abre la pestaña «Reuniones» y pulsa «Grabar reunión», o díselo:
+Para grabar, abre la pestaña «Reuniones» y pulsa «Iniciar grabación». Un clic
+en una de tus próximas citas deja puestos su título y su proyecto. O díselo:
   «graba la reunión con Hidrotec»
 El título y el proyecto son opcionales. Si a esa hora tienes una cita en tu
 agenda, toma su título; y si el título nombra un proyecto tuyo, la pone en él.
@@ -1088,8 +1104,15 @@ alguien sin que lo sepa es ilegal; LIV no puede avisar por ti.
 
 Al terminar se pone sola a trabajar y te avisa cuando el acta está. Puedes
 seguir con otra cosa. Entonces tienes:
-- El acta, y al lado «Lo que se dijo»: la reunión entera por escrito, con
+- El acta, y al lado «Transcripción»: la reunión entera por escrito, con
   el minuto de cada frase y un buscador.
+- LA GRABACIÓN, para oírla ahí mismo y a la velocidad que quieras. Un clic en
+  el minuto de un acuerdo, un pendiente o una frase la lleva a ese punto. (Las
+  actas de antes no traen los minutos: «Rehacer el acta» los pone.)
+- CORREGIRLA: un clic en el resumen, en un acuerdo o en un pendiente lo abre
+  para cambiarlo; vacío, se quita. A cada pendiente le pones su fecha.
+- «Aprobar acta», cuando la das por buena. Si luego la cambias, vuelve a
+  estar en revisión, y el Word se hace de nuevo.
 - «A tareas»: los pendientes pasan a tu lista, uno a uno o todos, con su
   fecha y su proyecto.
 - «Guardar en Word»: el acta en Documentos\LIV.
@@ -1099,7 +1122,8 @@ seguir con otra cosa. Entonces tienes:
 También hablando: «¿qué quedamos en la reunión del martes?», «pasa los
 pendientes de la reunión a mis tareas», «guárdame el acta en Word».
 
-SI YA TIENES EL AUDIO (del móvil, de una llamada), «Traer audio…» lo trae.
+SI YA TIENES EL AUDIO (del móvil, de una llamada), «Importar audio…» lo
+trae.
 Valen los formatos corrientes de sonido y de vídeo. O dile «haz el acta del
 audio tal, que está en Descargas».
 

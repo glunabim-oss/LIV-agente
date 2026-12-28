@@ -250,7 +250,7 @@ function pinta_dia(){
 
 /* ---------- el correo ---------- */
 // `listas` guarda la ultima lista de cada carpeta: al cambiar de una a otra se ve al momento, y se pone al dia por detras.
-const buzon = {vista:null, listas:{}, quiere:'', dice:'', cae:false, pedido:0, guardado:null, aviso:null, sale:'', llano:false};
+const buzon = {vista:null, listas:{}, quiere:'', dice:'', cae:false, pedido:0, guardado:null, aviso:null, sale:'', llano:false, filtro:'', hilo:''};
 // Las imagenes del correo que se ve: la direccion (blob:) de cada una, y las que no se dejan pintar.
 const fotos = {llave:'', urls:{}, rotas:{}, cola:Promise.resolve(), colas:[]};
 const visor = {i:-1};                             // cual se ve grande; -1, ninguna
@@ -267,6 +267,29 @@ function llego(c){
   if(dias <= 0) return dos(d.getHours()) + ':' + dos(d.getMinutes());
   if(dias === 1) return 'ayer';
   return d.getDate() + ' ' + MESES[d.getMonth()] + (d.getFullYear() === hoy.getFullYear() ? '' : ' ' + d.getFullYear());
+}
+// Los correos de una lista, juntados por conversacion; en cada una, el ultimo primero.
+function en_hilos(correos){
+  const por = new Map();
+  for(const c of correos){
+    const llave = c.hilo || 'n' + c.n;
+    if(por.has(llave)) por.get(llave).push(c); else por.set(llave, [c]);
+  }
+  return [...por.values()];
+}
+// Si un correo espera respuesta: lo dice el servidor (de persona, a su nombre, reciente) y no consta que se contestara,
+// ni en su marca ni entre los enviados.
+function por_responder(c){
+  if(!c || !c.espera || c.contestado) return false;
+  const enviados = (buzon.listas.enviados && buzon.listas.enviados.correos) || [];
+  return !enviados.some(e => (e.a && e.a === c.id) || (c.hilo && e.hilo === c.hilo && e.momento > c.momento));
+}
+// Lo demas de la conversacion de un correo, recibido o enviado, lo ultimo primero.
+function su_hilo(abierto){
+  const todos = ['entrada', 'enviados'].flatMap(s => { const l = buzon.listas[s]; return l ? l.correos.map(c => ({...c, carpeta:l.carpeta, suyo:l.suyos})) : []; });
+  const este = todos.find(c => c.n === abierto.n && c.carpeta === abierto.carpeta);
+  if(!este || !este.hilo) return {este, otros:[]};
+  return {este, otros:todos.filter(c => c.hilo === este.hilo && c !== este).sort((a, b) => (b.momento || 0) - (a.momento || 0))};
 }
 async function trae_correo(pide){
   const pedido = ++buzon.pedido;
@@ -331,7 +354,8 @@ function pinta_correo(){
   $('correoRefresca').hidden = sin_cuenta;
   $('correoAjustes').hidden = !cuenta || sin_cuenta;
   $('correoEscribe').hidden = $('correoSitios').hidden = !cuenta || sin_cuenta;
-  $('correoEscribe').textContent = !LivCarta.abierta() && LivCarta.a_medias() ? 'Seguir escribiendo' : 'Escribir correo';
+  $('correoEscribe').textContent = !LivCarta.abierta() && LivCarta.a_medias() ? 'Seguir escribiendo' : 'Redactar';
+  $('correoCuerpo').dataset.hoja = LivCarta.abierta() ? 'si' : '';
   for(const b of $('correoSitios').children) b.setAttribute('aria-pressed', String(!!lista && !lista.busca && lista.sitio === b.dataset.sitio));
   // Con la hoja de escribir abierta, lo que adjuntas se ve en ella.
   $('correoLleva').classList.toggle('en-hoja', LivCarta.abierta());
@@ -359,12 +383,21 @@ function pinta_correo(){
     b.onclick = () => manos.pide({que:'ver', id:p.id});
     return b;
   }), ...(piden.length > 5 ? [crea('p', 'callado', 'y ' + (piden.length - 5) + ' más')] : []));
-  $('correos').replaceChildren(...((lista && lista.correos) || []).map(c => {
-    const elegida = abierto && abierto.n === c.n && abierto.carpeta === lista.carpeta;
-    const li = crea('li', 'carta' + (c.leido ? '' : ' nueva') + (elegida ? ' elegida' : '')), datos = crea('div', 'de');
+  const entrada = !!lista && lista.sitio === 'entrada' && !lista.busca;
+  $('correoFiltros').hidden = !entrada;
+  for(const b of $('correoFiltros').children) b.setAttribute('aria-pressed', String(b.dataset.filtro === buzon.filtro));
+  // Una conversacion es una sola fila: la del ultimo que ha llegado, con cuantos son y quien mas escribe.
+  const hilos = en_hilos((lista && lista.correos) || []).filter(h => !entrada || !buzon.filtro
+    || (buzon.filtro === 'nuevos' ? h.some(c => !c.leido) : por_responder(h[0])));
+  $('correos').replaceChildren(...hilos.map(h => {
+    const c = h[0], nuevo = h.some(x => !x.leido);
+    const elegida = abierto && abierto.carpeta === lista.carpeta && h.some(x => x.n === abierto.n);
+    const li = crea('li', 'carta' + (nuevo ? ' nueva' : '') + (elegida ? ' elegida' : '')), datos = crea('div', 'de');
+    const otros = [...new Set(h.map(x => x.quien))].filter(q => q !== c.quien);
     li.tabIndex = 0;
     li.title = 'Clic: leerlo aquí. No se marca como leído.';
-    datos.append(crea('b', '', (lista.suyos ? 'Para ' : '') + c.quien), crea('span', 'que', c.asunto + (c.adjuntos ? ' · con adjuntos' : '')));
+    datos.append(crea('b', '', (lista.suyos ? 'Para ' : '') + c.quien + (otros.length ? ', ' + otros.slice(0, 2).join(', ') : '') + (h.length > 1 ? ' · ' + h.length : '')),
+                 crea('span', 'que', c.asunto + (h.some(x => x.adjuntos) ? ' · con adjuntos' : '')));
     const cuando = crea('em', '', llego(c));
     cuando.title = c.cuando || '';
     li.append(crea('span', 'sigla', siglas(c.quien)), datos, cuando);
@@ -372,6 +405,8 @@ function pinta_correo(){
     li.onkeydown = e => { if(e.key === 'Enter') li.onclick(); };
     return li;
   }));
+  if(entrada && buzon.filtro && !hilos.length && lista.correos.length)
+    $('correos').append(vacio(buzon.filtro === 'nuevos' ? 'No te queda ninguno sin leer.' : 'No veo ninguno por responder entre los ' + lista.correos.length + ' últimos.'));
   if(lista && lista.hay_mas && !lista.busca){
     const fila = crea('li', 'vacio'), mas = boton('mas', 'Ver más correos');
     mas.onclick = () => trae_correo({sitio:la_carpeta(), cuantos:lista.correos.length + 25});
@@ -383,15 +418,38 @@ function pinta_correo(){
   const sale = buzon.sale ? crea('p', 'callado salio', buzon.sale) : null;     // lo que se acaba de enviar
   if(!abierto){
     hoja.replaceChildren(...(sale ? [sale] : []), crea('p', 'callado', sin_cuenta ? 'Cuando pongas tu correo, aquí leerás cada mensaje.'
-      : 'Elige un correo de la lista para leerlo aquí. Para escribir uno, pulsa «Escribir correo» o pídemelo: «escríbele a Luis que…».'));
+      : 'Elige un correo de la lista para leerlo aquí. Para escribir uno, pulsa «Redactar» o pídemelo: «escríbele a Luis que…».'));
     return;
   }
   const cabeza = crea('div', 'sobre'), quien = crea('p', 'quien'), hacer = crea('div', 'hacer');
   quien.append(crea('b', '', 'De '), abierto.de);
-  cabeza.append(crea('h4', '', abierto.asunto), quien);
+  const {este, otros} = su_hilo(abierto), titulo = crea('h4', '', abierto.asunto);
+  if(por_responder(este)) titulo.append(crea('span', 'co-pide', 'Por responder'));
+  cabeza.append(titulo, quien);
   if(abierto.para){ const para = crea('p', 'quien'); para.append(crea('b', '', 'Para '), abierto.para); cabeza.append(para); }
   cabeza.append(crea('p', 'quien', mayuscula(abierto.fecha) + ' · n.º ' + abierto.n + ' de «' + abierto.carpeta + '»'));
+  if(v.proyecto){
+    const p = crea('p', 'quien'), va = boton('ca-liso', v.proyecto.nombre);
+    va.title = 'Ver el proyecto';
+    va.onclick = () => abre_entrega({n:v.proyecto.id});
+    p.append(crea('b', '', 'Proyecto '), va);
+    cabeza.append(p);
+  }
   const partes = sale ? [sale, cabeza] : [cabeza];
+  if(otros.length){
+    // El resto de la conversacion, plegado: cada uno se abre con un clic.
+    const caja = crea('div', 'co-hilo'), ve = boton('ca-liso', (buzon.hilo === llave ? 'Ocultar ' : 'Ver ') + (otros.length === 1 ? 'el otro mensaje' : 'los otros ' + otros.length + ' mensajes') + ' de la conversación');
+    ve.setAttribute('aria-expanded', String(buzon.hilo === llave));
+    ve.onclick = () => { buzon.hilo = buzon.hilo === llave ? '' : llave; pinta_correo(); };
+    caja.append(ve);
+    if(buzon.hilo === llave) caja.append(...otros.slice(0, 20).map(c => {
+      const b = boton('co-mensaje', '');
+      b.append(crea('b', '', c.suyo ? 'Tú, a ' + c.quien : c.quien), crea('span', '', c.asunto), crea('em', '', llego(c)));
+      b.onclick = () => trae_correo({abre:c.n, carpeta:c.carpeta});
+      return b;
+    }));
+    partes.push(caja);
+  }
   // Con su formato, si lo trae: las imagenes que van dentro se ven en su sitio y no se repiten arriba.
   const rico = !buzon.llano && abierto.rico ? abierto.rico : null;
   const todas = abierto.imagenes || [], imagenes = rico ? todas.filter(f => !f.dentro) : todas;
@@ -420,8 +478,22 @@ function pinta_correo(){
     if(adjuntos.filter(a => a.guarda).length > 1){
       const todos = boton('', 'Guardar todos');
       todos.title = 'Guardar todos los adjuntos en Documentos\\LIV\\Adjuntos';
-      todos.onclick = guarda_todos;
+      todos.onclick = () => guarda_todos();
       fila.append(todos);
+    }
+    // A la carpeta del proyecto: el suyo, con un clic; si no se sabe cual es, se elige.
+    const obras_con = v.proyectos || [], suya = v.proyecto && v.proyecto.carpeta ? v.proyecto : null;
+    if(adjuntos.some(a => a.guarda) && suya){
+      const va = boton('', 'Guardar en «' + suya.nombre + '»');
+      va.title = 'En su carpeta, dentro de «Recibidos por correo»';
+      va.onclick = () => guarda_todos(suya.id);
+      fila.append(va);
+    }else if(adjuntos.some(a => a.guarda) && obras_con.length){
+      const cual_ = crea('select', 'co-obra');
+      cual_.setAttribute('aria-label', 'Guardar los adjuntos en la carpeta de un proyecto');
+      cual_.append(...[{id:0, nombre:'Guardar en un proyecto…'}, ...obras_con].map(p => { const o = crea('option', '', p.nombre); o.value = String(p.id); return o; }));
+      cual_.onchange = () => { const n = Number(cual_.value); if(n) guarda_todos(n); };
+      fila.append(cual_);
     }
     partes.push(fila);
   }
@@ -496,37 +568,42 @@ function pinta_correo(){
     pide.onclick = () => manos.pide(v.pedido.id && v.pedido.como !== 'asoma' ? {que:'ver', id:v.pedido.id} : {que:'prepara', n:abierto.n, carpeta:abierto.carpeta, clase:v.pedido.clase});
     hacer.append(pide);
   }
-  const lee = boton('', 'Léemelo'), responde = boton('lleno', borrador ? 'Seguir escribiéndolo' : 'Responder'), resume = boton('', 'Resúmelo');
+  const extra = [], lee = boton('mas', 'Léemelo'), responde = boton('lleno', borrador ? 'Seguir escribiéndolo' : 'Responder'), resume = boton('mas', 'Resúmelo');
   const cual_es = 'el correo n.º ' + abierto.n + ' de «' + abierto.carpeta + '»';
   lee.onclick = () => manos.di('Léeme ' + cual_es);
   resume.onclick = () => manos.di('Resúmeme ' + cual_es);
   responde.onclick = () => escribe_correo(borrador
     ? {para:contesta.a || '', cc:contesta.todos || '', asunto:abierto.asunto, texto:abierto.texto, ...(abierto.rico ? {trozos:abierto.rico} : {}),
        dice:'El borrador de antes sigue en tu carpeta de Borradores.' + (adjuntos.length ? ' Sus adjuntos hay que volver a ponerlos.' : '')}
-    : {para:contesta.a || '', asunto:contesta.asunto || '', responde_a:abierto.n, carpeta:abierto.carpeta});
+    : {para:contesta.a || '', asunto:contesta.asunto || '', responde_a:abierto.n, carpeta:abierto.carpeta, original:{de:abierto.de, texto:abierto.texto}});
   hacer.append(responde);
   if(!borrador){
     if(contesta.todos){
-      const todos = boton('', 'Responder a todos');
+      const todos = boton('mas', 'Responder a todos');
       todos.title = 'Con copia a ' + contesta.todos;
-      todos.onclick = () => escribe_correo({para:contesta.a || '', cc:contesta.todos, asunto:contesta.asunto || '', responde_a:abierto.n, carpeta:abierto.carpeta});
-      hacer.append(todos);
+      todos.onclick = () => escribe_correo({para:contesta.a || '', cc:contesta.todos, asunto:contesta.asunto || '', responde_a:abierto.n, carpeta:abierto.carpeta, original:{de:abierto.de, texto:abierto.texto}});
+      extra.push(todos);
     }
-    const dicta = boton('', 'Que lo escriba LIV');
+    const dicta = boton('', 'Responder con LIV');
     dicta.title = 'Dile qué contestar: te lo enseña antes de enviarlo';
     dicta.onclick = () => manos.escribe('Responde al ' + cual_es.slice(3) + ' diciendo que ');
-    hacer.append(dicta);
+    const reenvia = boton('', 'Reenviar'), tarea = boton('', 'Crear tarea');
+    reenvia.title = 'El correo entero, con sus adjuntos, a otra persona';
+    reenvia.onclick = () => reenvia_correo(abierto);
+    tarea.title = 'Se abre en tu agenda ya escrita, para ponerle el día';
+    tarea.onclick = () => manos.nuevaTarea({texto:sin_re(abierto.asunto) + ' (' + (este ? este.quien : escribe ? escribe.nombre : abierto.de) + ')', proyecto:v.proyecto ? v.proyecto.nombre : ''});
+    hacer.append(dicta, reenvia, tarea);
   }
-  hacer.append(lee, resume);
+  hacer.append(...extra, lee, resume);
   if(escribe && escribe.n){
     // Ya es un contacto: a su ficha.
-    const ficha = boton('', 'Ver su ficha');
+    const ficha = boton('mas', 'Ver su ficha');
     ficha.title = escribe.nombre + ' está en tus contactos';
     ficha.onclick = () => { gente.elegido = escribe.n; pon('contactos'); };
     hacer.append(ficha);
   }else if(escribe){
     // No lo es: se guarda con un clic. El nombre lo puso quien escribe; se ve con su direccion antes de pulsar.
-    const guarda = boton('', 'Guardar contacto');
+    const guarda = boton('mas', 'Guardar contacto');
     guarda.title = 'Guardar a ' + escribe.nombre + ' (' + escribe.correo + ') en tus contactos';
     guarda.onclick = async () => {
       try{ toma_contactos(await manos.contacto({pon:{nombre:escribe.nombre, correo:escribe.correo}})); trae_correo({}); }
@@ -540,6 +617,17 @@ function pinta_correo(){
 
 // La hoja para escribir un correo, en el sitio del que se lee.
 function escribe_correo(o){ buzon.sale = ''; LivCarta.abre(o); }
+const sin_re = t => String(t || '').replace(/^\s*((re|rv|fw|fwd)\s*:\s*)+/i, '');
+async function reenvia_correo(a){
+  if(LivCarta.a_medias()){ escribe_correo({reenvia:a.n}); return; }        // hay uno a medias: la hoja lo dice
+  escribe_correo({asunto:'Fwd: ' + sin_re(a.asunto), reenvia:a.n, carpeta:a.carpeta, dice:'Debajo de lo que escribas va el correo entero.',
+    tira:async () => { for(const x of a.adjuntos || []) await manos.quitaAdjunto(x.nombre); }});
+  if(!(a.adjuntos || []).length) return;
+  try{
+    const r = await manos.adjuntosDe(a.n, a.carpeta);
+    if(r && r.fuera && r.fuera.length) LivCarta.dice('Debajo va el correo entero. Sin adjuntar: ' + r.fuera.join(', ') + '.', true);
+  }catch(e){ LivCarta.dice(en_llano(e, 'No he podido poner sus adjuntos.'), true); }
+}
 // Contestar a un correo desde fuera de su panel (una tarjeta), con el texto ya escrito.
 async function responde(x){
   pon('correo');
@@ -552,8 +640,11 @@ async function responde(x){
 function carta_enviada(texto, borrador){
   buzon.sale = texto;
   // Si se esta viendo la carpeta donde ha quedado, que salga ya en la lista.
-  if(la_carpeta() === (borrador ? 'borradores' : 'enviados')) trae_correo({sitio:la_carpeta()});
-  else pinta_correo();
+  if(la_carpeta() === (borrador ? 'borradores' : 'enviados')) return trae_correo({sitio:la_carpeta()});
+  // Y si no, la copia de esa carpeta ya es vieja: con la nueva, el que se acaba de contestar deja de estar «por responder».
+  delete buzon.listas[borrador ? 'borradores' : 'enviados'];
+  pinta_correo();
+  if(buzon.vista) return de_antemano(buzon.vista).then(() => { if(cual() === 'correo') pinta_correo(); });
 }
 
 // Lo que se ha guardado o abierto, y donde. Se escribe en su sitio sin repintar el correo entero.
@@ -568,15 +659,15 @@ function pinta_guardado(){
     const abre = boton('', 'Abrir carpeta');
     abre.title = g.carpeta;
     abre.onclick = async () => {
-      try{ await manos.carpeta(); }
+      try{ await (g.proyecto ? manos.proyectoAbre(g.proyecto, 'Recibidos por correo') : manos.carpeta()); }
       catch(e){ di_guardado(en_llano(e, 'No he podido abrir la carpeta.'), true); }
     };
     partes.push(abre);
   }
   en.replaceChildren(...partes);
 }
-function di_guardado(texto, cae, carpeta){
-  buzon.guardado = {texto, cae:!!cae, carpeta:carpeta || ''};
+function di_guardado(texto, cae, carpeta, proyecto){
+  buzon.guardado = {texto, cae:!!cae, carpeta:carpeta || '', proyecto:proyecto || 0};
   pinta_guardado();
   if(visor.i >= 0) pinta_visor();
 }
@@ -592,19 +683,19 @@ async function toma_pieza(pide, nombre){
   di_guardado((hecho.abierto ? 'Abierto' : hecho.estaba ? 'Ya estaba guardado' : 'Guardado') + ': «' + hecho.nombre + '», en ' + hecho.carpeta + '.',
               false, hecho.carpeta);
 }
-async function guarda_todos(){
+async function guarda_todos(proyecto){
   const abierto = buzon.vista && buzon.vista.abierto, llave = fotos.llave;
   if(!abierto) return;
   const los = (abierto.adjuntos || []).filter(a => a.guarda), mal = [];
   let bien = 0, donde = '';
   di_guardado('Guardando ' + los.length + ' archivos…');
   for(const a of los){
-    try{ const hecho = await manos.adjunto({n:abierto.n, carpeta:abierto.carpeta, adjunto:a.i}); bien++; donde = hecho.carpeta; }
+    try{ const hecho = await manos.adjunto({n:abierto.n, carpeta:abierto.carpeta, adjunto:a.i, ...(proyecto ? {proyecto} : {})}); bien++; donde = hecho.carpeta; }
     catch(e){ mal.push(a.nombre); }
     if(fotos.llave !== llave) return;
   }
-  di_guardado((bien ? 'Guardados ' + bien + (bien === 1 ? ' archivo' : ' archivos') + ' en ' + donde + '.' : '')
-              + (mal.length ? (bien ? ' ' : '') + 'No he podido con: ' + mal.join(', ') + '.' : ''), !bien, donde);
+  di_guardado((bien ? (bien === 1 ? 'Guardado 1 archivo' : 'Guardados ' + bien + ' archivos') + ' en ' + donde + '.' : '')
+              + (mal.length ? (bien ? ' ' : '') + 'No he podido con: ' + mal.join(', ') + '.' : ''), !bien, donde, proyecto);
 }
 
 // Las imagenes. Se piden de una en una y se guardan mientras se vea ese correo; al cambiar, se sueltan.
@@ -1286,6 +1377,8 @@ function arranca(m){
   $('correoEscribe').onclick = () => { if(!LivCarta.abierta()) escribe_correo(); };
   for(const b of $('correoSitios').children)
     b.onclick = () => { buzon.sale = ''; if(LivCarta.abierta()) LivCarta.cierra(); trae_correo({sitio:b.dataset.sitio}); };
+  for(const b of $('correoFiltros').children) b.onclick = () => { buzon.filtro = b.dataset.filtro; pinta_correo(); };
+  LivAntes.arranca({antes:cuerpo => manos.antes(cuerpo), puesto:() => manos.lleva(), quita:nombre => manos.quitaAdjunto(nombre), escrito:() => LivCarta.escrito()});
   LivCarta.arranca({envia:cuerpo => manos.envia(cuerpo), pon:() => { if(cual() !== 'correo') pon('correo'); else pinta_correo(); },
                     cierra:pinta_correo, hecho:carta_enviada, adjunta:archivos => manos.adjunta(archivos)});
   $('correoPon').onclick = $('correoAjustes').onclick = () => manos.ponCorreo();
@@ -1368,7 +1461,7 @@ function arranca(m){
   for(const b of ajustes.querySelectorAll('button')) b.addEventListener('click', () => { ajustes.open = false; });
   document.addEventListener('click', e => { if(ajustes.open && !ajustes.contains(e.target)) ajustes.open = false; });
   document.addEventListener('keydown', tecla);
-  LivReuniones.arranca({...m, cual});
+  LivReuniones.arranca({...m, cual, persona:n => { gente.fija = n; pon('contactos'); }});
   LivCuaderno.arranca({...m, cual});
   LivConexiones.arranca({...m, cual});
   LivMonday.arranca({...m, cual, conexion:que => { LivConexiones.mira(que); pon('conexiones'); }});

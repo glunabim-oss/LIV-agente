@@ -201,6 +201,11 @@ function obras(nombres){
   conocidas = nuevas;
   if(manos) pinta_obras();
 }
-function nueva(){ if(numero) deja(); despliega(true); $('tareaTexto').focus(); }
+function nueva(o){
+  if(numero) deja();
+  despliega(true);
+  if(o && o.texto){ $('tareaTexto').value = String(o.texto).slice(0, 200); if(o.proyecto){ pinta_obras(o.proyecto); abre_mas(true); } }
+  $('tareaTexto').focus();
+}
 return Object.freeze({arranca, nueva, obras, edita, dia, lleva:() => numero, _:{momentos, antes, llena}});
 })();

@@ -20,7 +20,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import (VERSION, actualiza, agenda, avisos, cartera, conectores, copia, cobros, correo, cuaderno, diario, encargos, escenas, fluida, gente, habilidades, iniciativa, instala, lugar, maquina, monday, monday_agentes, monday_guia, monday_proyectos, monday_tablero, nube, oye, pc, pedidos, programas, proyectos, registro, reuniones, rutinas, tareas,
+from . import (VERSION, actualiza, agenda, avisos, cartera, conectores, copia, cobros, correo, cuaderno, despacho, diario, encargos, escenas, fluida, gente, habilidades, iniciativa, instala, lugar, maquina, monday, monday_agentes, monday_guia, monday_proyectos, monday_tablero, nube, oye, pc, pedidos, programas, proyectos, registro, reuniones, rutinas, tareas,
                tablero, taller,
                tecla, tiempo, vozpro)
 from .agente import Agente
@@ -68,6 +68,7 @@ ARCHIVOS = {
     "/video.js": ("video.js", "text/javascript"),
     "/marco.js": ("marco.js", "text/javascript"),          # el buscador, la frase de su columna y las pestanas
     "/cartera.js": ("cartera.js", "text/javascript"),      # los proyectos, en lista y uno entero
+    "/antes.js": ("antes.js", "text/javascript"),          # lo que conviene mirar antes de enviar un correo
     "/gente.js": ("gente.js", "text/javascript"),          # los contactos, en lista y uno entero
     "/semana.js": ("semana.js", "text/javascript"),        # la agenda por horas
     "/modulos.css": ("modulos.css", "text/css; charset=utf-8"),
@@ -660,8 +661,21 @@ class Puerta(BaseHTTPRequestHandler):
             self._responde(_json(hecho))
         elif ruta == "correo_adjunto":
             # Un clic de la persona sobre un adjunto: guardarlo y, si lo pide, abrirlo con el programa del PC.
+            # Con `proyecto`, va a la carpeta de ese proyecto.
+            if dato.get("proyecto"):
+                self._responde(_json(despacho.guarda(dato.get("n"), str(dato.get("carpeta") or ""), dato.get("adjunto"),
+                                                     dato["proyecto"], tablero.anota_archivo)))
+                return
             self._responde(_json(correo.guarda_pieza(dato.get("n"), str(dato.get("carpeta") or ""), dato.get("adjunto"),
                                                      dato.get("foto"), bool(dato.get("abre")), tablero.anota_archivo)))
+        elif ruta == "correo_antes":
+            # Lo que conviene mirar antes de enviar lo que se escribe, o los archivos de la carpeta de su proyecto.
+            if dato.get("halla") is not None:
+                self._responde(_json(despacho.halla(dato.get("proyecto"), dato["halla"])))
+            elif dato.get("pon"):
+                self._responde(_json(despacho.pon(dato.get("proyecto"), dato["pon"])))
+            else:
+                self._responde(_json(despacho.antes(dato)))
         elif ruta == "correo_carpeta":
             self._responde(_json(correo.abre_carpeta()))
         elif ruta == "correo_bandeja":
@@ -669,6 +683,10 @@ class Puerta(BaseHTTPRequestHandler):
             # viene en una cabecera); con `quita`, se quita ese; con `todos`, todos; sin nada, se dice que hay.
             if en_bytes:
                 correo.adjunta(urllib.parse.unquote(self.headers.get("X-Nombre") or ""), cuerpo)
+            elif dato.get("de"):
+                # Los de un correo que se va a reenviar.
+                self._responde(_json(correo.adjunta_los_de(dato["de"], str(dato.get("carpeta") or ""))))
+                return
             elif dato.get("todos"):
                 correo.desadjunta()
             elif dato.get("quita") is not None:
@@ -751,6 +769,10 @@ class Puerta(BaseHTTPRequestHandler):
         elif ruta == "reunion":
             # Un clic en el panel de reuniones: grabar, traer un audio, pasarlo a texto, o usar su acta.
             self._responde(_json(reuniones.desde_ventana(dato, tablero.anota_archivo)))
+        elif ruta == "reunion_oye":
+            # El audio de una reunion, para oirlo en la ventana. No sale de este PC.
+            audio, tipo = reuniones.oye(reuniones._solo_numero(dato.get("n")))
+            self._responde(audio, tipo)
         elif ruta == "reunion_audio":
             # Un trozo de la grabacion (o del audio que se trae), en orden: de que reunion es y cual hace.
             if not en_bytes:

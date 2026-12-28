@@ -276,6 +276,100 @@ summary.icono::-webkit-details-marker{display:none}
 .ge-vista .suyos{margin-top:0;padding-top:0;border-top:0}
 .ge-vista .suyos h5{font-size:13px;font-weight:600;letter-spacing:0;text-transform:none}
 
+/* ----- las reuniones ----- */
+.c-juntas{grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr);grid-template-rows:minmax(0,1fr)}
+.c-juntas[hidden]{display:none}
+.ju-listas,.junta-nueva{overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
+.ju-listas h5{margin:2px 0 6px;font-size:14px;font-weight:600;color:var(--rotulo)}
+.ju-listas h5 i{margin-left:6px;font-style:normal;font-weight:400;color:var(--apagado)}
+.ju-listas ul{overflow:visible}
+.ju-historial{display:flex;align-items:center;gap:16px;margin-top:22px}
+.ju-historial .busca{flex:1;margin:0}
+.panel li.ju-cita{display:grid;grid-template-columns:72px 48px minmax(0,1fr);gap:12px;align-items:baseline;padding:10px 6px;border-radius:0;cursor:pointer}
+.panel li.ju-cita:hover{background:var(--hueco)}
+.panel li.ju-cita .de{display:flex;flex-direction:column;gap:2px;min-width:0}
+.panel li.ju-cita .de>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#juntaEntera .junta-acta{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:4px 34px}
+.panel li.ju-cita em{margin:0;font-style:normal;font-size:13px;color:var(--apagado)}
+.panel li.ju-cita .ju-hora{font-weight:600;font-variant-numeric:tabular-nums;color:var(--texto)}
+.panel li .ju-como{flex:none;margin-left:auto;padding-left:12px;font-size:13px;color:var(--apagado);white-space:nowrap}
+.panel li .ju-como.junta-va{font-weight:600;color:var(--enlace)}
+.panel li .ju-como.ju-si{color:#0f7a55}
+.ju-titulo{margin:0 0 14px;font-size:18px;color:var(--texto)}
+.junta-datos{margin-bottom:12px}
+.ju-oye{flex:none;display:flex;align-items:center;gap:12px;padding:8px 14px;border-radius:12px;background:var(--hueco);font-size:13.5px;font-variant-numeric:tabular-nums;color:var(--suave)}
+.ju-oye[hidden]{display:none}
+.ju-oye input{flex:1;min-width:60px;accent-color:var(--acento)}
+#jToca{flex:none;width:38px;height:38px;border:0;border-radius:50%;background:var(--acento);cursor:pointer;display:grid;place-items:center}
+#jToca::before{content:"";border-style:solid;border-width:7px 0 7px 12px;border-color:transparent transparent transparent #fff;margin-left:3px}
+#jToca.ju-para::before{width:4px;height:14px;margin:0;border-width:0 4px;border-color:#fff}
+#jToca:disabled{opacity:.5}
+.ju-ritmo,.ju-minuto{padding:3px 9px;border:1px solid var(--borde-vivo);border-radius:8px;background:var(--tarjeta);font:inherit;font-size:12.5px;font-variant-numeric:tabular-nums;color:var(--enlace);cursor:pointer}
+.ju-minuto:hover:not(:disabled){border-color:var(--acento)}
+.ju-minuto:disabled{color:var(--tenue);cursor:default}
+.ju-arregla{cursor:text;border-radius:6px}
+.ju-arregla:hover{background:var(--alza)}
+.ju-campo{display:block;width:100%;min-height:64px;field-sizing:content;padding:9px 11px;border:1px solid var(--acento);border-radius:10px;background:var(--tarjeta);font:inherit;color:var(--texto);resize:vertical}
+.panel li.ju-con{display:flex;align-items:flex-start;gap:12px}
+.panel li.ju-con>span,.panel li.ju-con>textarea{flex:1;min-width:0;color:var(--texto)}
+.panel li.junta-pende .de .ju-debajo{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
+.ju-cuando{padding:2px 6px;border:1px solid transparent;border-radius:7px;background:none;font:inherit;font-size:12.5px;color:var(--apagado)}
+.ju-cuando:hover,.ju-cuando:focus{border-color:var(--borde-vivo)}
+.ju-cuando.ju-falta{border-color:#e0b36a;background:#fdf3df;color:var(--aviso-hondo)}
+.junta-dicho li .ju-minuto{justify-self:end;align-self:start}
+.junta-resumen .ca-liso{padding:0;font-size:inherit;font-weight:400}
+
+/* ----- el correo ----- */
+.c-correo[data-hoja="si"]{grid-template-columns:minmax(0,1.7fr) minmax(280px,.9fr)}
+.c-correo[data-hoja="si"] .bandeja{display:none}
+.co-filtros{flex:none;display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.co-filtros[hidden]{display:none}
+.co-filtros button{padding:5px 13px;border:1px solid var(--borde-vivo);border-radius:999px;background:var(--tarjeta);font:inherit;font-size:13px;color:var(--suave);cursor:pointer}
+.co-filtros button:hover{border-color:var(--acento-claro)}
+.co-filtros button[aria-pressed="true"]{border-color:transparent;background:#e3f0fd;font-weight:600;color:var(--enlace)}
+.co-pide{display:inline-block;margin-left:12px;padding:2px 10px;border:1px solid #e0b36a;border-radius:999px;background:#fdf3df;font-size:12.5px;font-weight:600;letter-spacing:0;vertical-align:middle;color:var(--aviso-hondo)}
+.sobre .ca-liso{padding:0;font-size:inherit}
+.c-correo .sobre{flex-flow:row wrap;gap:3px 20px;padding-bottom:10px}
+.c-correo .sobre h4{flex:1 1 100%}
+.c-correo .hoja-texto{flex-basis:110px}
+.c-correo .lectura{gap:10px}
+.c-correo .redacta .hacer{position:sticky;bottom:-20px;margin-bottom:-20px;padding:10px 0 20px;background:var(--tarjeta)}
+.co-hilo{flex:none;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.co-hilo .ca-liso{padding:0}
+.co-mensaje{display:flex;align-items:baseline;gap:12px;width:100%;padding:8px 10px;border:0;border-radius:9px;background:var(--hueco);font:inherit;font-size:13.5px;text-align:left;color:var(--texto);cursor:pointer}
+.co-mensaje:hover{background:var(--alza)}
+.co-mensaje b{flex:none;font-weight:600}
+.co-mensaje span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--suave)}
+.co-mensaje em{flex:none;font-style:normal;color:var(--apagado)}
+.co-obra{max-width:230px;padding:6px 10px;border:1px solid var(--borde-vivo);border-radius:9px;background:var(--tarjeta);font:inherit;font-size:13px;color:var(--enlace)}
+.lectura>.hacer button.mas{min-height:0;padding:3px 8px;border:0;background:none;box-shadow:none;font-weight:500;color:var(--enlace)}
+.an-hoja{display:flex;flex-direction:column;gap:12px;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
+.an-hoja[hidden]{display:none}
+.an-hoja .ju-titulo{margin:0}
+.an-hoja>*{flex:none}
+.an-fila{display:flex;align-items:center;gap:12px;font-size:13.5px;color:var(--apagado)}
+.an-fila[hidden]{display:none}
+.an-fila select{flex:1;min-width:0;padding:8px 10px;border:1px solid var(--borde-vivo);border-radius:10px;background:var(--tarjeta);font:inherit;color:var(--texto)}
+#aAvisos{display:flex;flex-direction:column;gap:8px}
+#aAvisos:empty{display:none}
+.an-aviso{padding:10px 14px;border:1px solid #e0b36a;border-radius:12px;background:#fdf3df;font-size:13.5px;line-height:1.5;color:var(--texto);overflow-wrap:anywhere}
+.an-aviso b{color:var(--aviso-hondo)}
+.an-aviso .ca-liso{padding:4px 0 0}
+.an-bien{font-size:13.5px;color:#0f7a55}
+.an-parte{padding-top:12px;border-top:1px solid var(--borde)}
+.an-parte h5{margin:0 0 8px;font-size:14px;font-weight:600;color:var(--rotulo)}
+.an-parte input{width:100%;padding:9px 12px;border:1px solid var(--borde-vivo);border-radius:10px;background:var(--tarjeta);font:inherit;font-size:14px;color:var(--texto)}
+.an-parte ul{max-height:230px;margin-top:6px;overflow-y:auto}
+.panel li.an-archivo{display:flex;align-items:center;gap:12px;padding:8px 2px}
+.panel li.an-archivo .de{flex:1;min-width:0;display:flex;flex-direction:column}
+.panel li.an-archivo .de>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.panel li.an-archivo b{font-size:13.5px;font-weight:600}
+.panel li.an-archivo .que{font-size:12.5px;color:var(--apagado)}
+.an-original{margin-top:6px;font-size:13.5px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--suave)}
+/* El acta, a lo ancho, siempre en dos columnas mientras quepan. */
+@media (min-width:1280px){#juntaEntera .junta-acta{display:grid;overflow-y:auto}#juntaEntera .junta-acta .obra-parte+.obra-parte{margin-top:0}}
+@media (min-width:1280px) and (max-height:899px){#juntaEntera .junta-acta .obra-parte{overflow:visible}}
+
 /* ----- ventanas mas estrechas ----- */
 @media (max-width:1599px){.temas button{padding:0 11px;gap:7px}}
 @media (max-width:1279px){.temas .dib{display:none}.buscador kbd{display:none}}
@@ -288,6 +382,11 @@ summary.icono::-webkit-details-marker{display:none}
   .c-cartera{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-auto-rows:max-content;align-content:start;overflow-y:auto}
   .c-cartera .obras{min-height:300px;max-height:420px}
   .c-obra{overflow-y:auto;grid-template-rows:none}
+  .c-juntas{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-auto-rows:max-content;align-content:start;overflow-y:auto}
+  .ju-listas,.junta-nueva{overflow:visible}
+  .c-correo[data-hoja="si"]{grid-template-columns:minmax(0,1fr)}
+  .an-hoja{overflow:visible}
+  #juntaEntera .junta-acta{grid-template-columns:minmax(0,1fr)}
   .c-gente,.c-gente[data-entera="si"]{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-auto-rows:max-content;align-content:start;overflow-y:auto}
   .c-gente .ge-vista,.c-gente .ca-hoja{overflow:visible}
   .c-obra .ca-hoja{overflow:visible}

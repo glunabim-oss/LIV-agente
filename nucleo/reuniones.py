@@ -67,6 +67,10 @@ _VA: dict = {}                # n -> {"va": segundos, "de": segundos}: por donde
 _NUEVAS: list = []            # lo que hay que contarle a la persona; se da una vez
 _ULTIMA = {"n": None, "vez": 0}   # la ultima que LIV miro o toco: la ventana la ensena elegida
 _PEDIDO: list = [None]        # lo que LIV le pide a la ventana: empezar a grabar, o terminar
+NAVEGADOR = (".webm", ".ogg", ".opus", ".m4a", ".mp4", ".mp3", ".wav", ".aac", ".flac")      # lo que la ventana sabe oir
+OIR = 300 * 1024 * 1024       # y hasta donde se le da entero
+PROXIMAS = 14                 # dias de agenda que se ensenan
+LLAMADA = re.compile(r"videollamada|videoconferencia|\b(teams|meet|zoom|webex)\b|https?://", re.I)
 PEDIDO_VALE = 20              # segundos en que ese pedido sigue teniendo sentido
 
 
@@ -94,7 +98,7 @@ def _sana(r) -> dict | None:
             "estado": estado, "motor": r.get("motor") if r.get("motor") in MOTORES else "",
             "oido": _limpio(r.get("oido"), 60), "texto": bool(r.get("texto")), "hablantes": bool(r.get("hablantes")),
             "cortada": bool(r.get("cortada")), "a_medias": bool(r.get("a_medias")), "a_mano": bool(r.get("a_mano")),
-            "acta": _acta_sana(acta) if isinstance(acta, dict) else None, "fallo": _limpio(r.get("fallo"), 400),
+            "acta": _acta_sana(acta) if isinstance(acta, dict) else None, "aprobada": bool(r.get("aprobada")) and isinstance(acta, dict), "fallo": _limpio(r.get("fallo"), 400),
             "gasto": {"usd": round(usd, 5), "creditos": creditos},
             "hechas": {"bitacora": bool(hechas.get("bitacora")), "word": str(hechas.get("word") or "")[:600]},
             "creado": float(r.get("creado") or cuando or 0)}
@@ -717,12 +721,17 @@ ESQUEMA = {
               "items": {"type": "object", "properties": {
                   "tema": {"type": "string"}, "dicho": {"type": "string", "description": "Lo esencial que se dijo, en una a tres frases."}},
                   "required": ["tema", "dicho"]}},
-    "acuerdos": {"type": "array", "items": {"type": "string"}, "description": "Lo que quedó decidido, una frase cada uno."},
+    "acuerdos": {"type": "array", "description": "Lo que quedó decidido, una frase cada uno.",
+                 "items": {"type": "object", "properties": {
+                     "acuerdo": {"type": "string"},
+                     "minuto": {"type": "string", "description": "La marca de la línea donde se decide, tal cual sale: hh:mm:ss. Vacío si no la hay."}},
+                     "required": ["acuerdo"]}},
     "pendientes": {"type": "array", "description": "Lo que alguien quedó en hacer.",
                    "items": {"type": "object", "properties": {
                        "que": {"type": "string", "description": "Qué hay que hacer, empezando por el verbo."},
                        "quien": {"type": "string", "description": "Quién lo hace, como se le nombra. Vacío si no se sabe."},
-                       "cuando": {"type": "string", "description": "Para cuándo, como AAAA-MM-DD. Vacío si no se dijo."}},
+                       "cuando": {"type": "string", "description": "Para cuándo, como AAAA-MM-DD. Vacío si no se dijo."},
+                       "minuto": {"type": "string", "description": "La marca de la línea donde se dice: hh:mm:ss. Vacío si no la hay."}},
                        "required": ["que"]}},
     "dudas": {"type": "array", "items": {"type": "string"},
               "description": "Lo que no se entiende bien en la transcripción y convendría confirmar."},
@@ -741,6 +750,14 @@ ENCARGO = (
     "- Escribe en español, con frases completas y sin adornos.]\n")
 
 
+def _segundo(marca) -> int:
+    """El segundo de una marca hh:mm:ss (o ya en segundos); -1 si no la hay."""
+    if isinstance(marca, int) and not isinstance(marca, bool):
+        return marca if marca >= 0 else -1
+    m = re.fullmatch(r"\[?(\d{1,2}):(\d\d):(\d\d)\]?", str(marca or "").strip())
+    return int(m[1]) * 3600 + int(m[2]) * 60 + int(m[3]) if m else -1
+
+
 def _acta_sana(dato: dict) -> dict:
     lista = lambda clave: dato.get(clave) if isinstance(dato.get(clave), list) else []   # noqa: E731
     pendientes = []
@@ -755,12 +772,18 @@ def _acta_sana(dato: dict) -> dict:
         except ValueError:
             cuando = ""
         pendientes.append({"que": _limpio(p.get("que"), tareas.TEXTO - 70), "quien": _limpio(p.get("quien"), 60),
-                           "cuando": cuando, "tarea": bool(p.get("tarea"))})
+                           "cuando": cuando, "tarea": bool(p.get("tarea")), "minuto": _segundo(p.get("minuto"))})
+    acuerdos, minutos, sabidos = [], [], dato.get("minutos") if isinstance(dato.get("minutos"), list) else []
+    for i, a in enumerate(lista("acuerdos")[:40]):
+        dicho = _limpio(a.get("acuerdo") if isinstance(a, dict) else a, 400)
+        if dicho:
+            acuerdos.append(dicho)
+            minutos.append(_segundo(a.get("minuto") if isinstance(a, dict) else sabidos[i] if i < len(sabidos) else -1))
     temas = [{"tema": _limpio(t.get("tema"), 120), "dicho": _limpio(t.get("dicho"), 900)}
              for t in lista("temas")[:25] if isinstance(t, dict) and _limpio(t.get("tema"), 120)]
     return {"resumen": _limpio(dato.get("resumen"), 1800),
             "asistentes": [a for a in (_limpio(x, 80) for x in lista("asistentes")[:40]) if a],
-            "temas": temas, "acuerdos": [a for a in (_limpio(x, 400) for x in lista("acuerdos")[:40]) if a],
+            "temas": temas, "acuerdos": acuerdos, "minutos": minutos,
             "pendientes": pendientes, "dudas": [d for d in (_limpio(x, 300) for x in lista("dudas")[:15]) if d]}
 
 
@@ -796,6 +819,11 @@ def _escribe_acta(r: dict, dicho: str) -> tuple[dict, str, float]:
 
     def entrega(args):
         recibido.update(acta=_acta_sana(args), titulo=_limpio(args.get("titulo"), TITULO))
+        # Una marca que no cabe en la reunion no es de ella.
+        tope = r["dura"] or 10 ** 9
+        recibido["acta"]["minutos"] = [m if m <= tope else -1 for m in recibido["acta"]["minutos"]]
+        for p in recibido["acta"]["pendientes"]:
+            p["minuto"] = p["minuto"] if p["minuto"] <= tope else -1
         return "Acta recibida."
 
     mano = caja.Herramienta("acta", "Entrega el acta de la reunión, entera, de una vez.", ESQUEMA, entrega,
@@ -827,10 +855,10 @@ def procesa(n: int, de_nuevo: str = "") -> None:
             con = motores()
             if not con["elegido"]:
                 raise Fallo(_falta_motor(con), "REUNION_SIN_MOTOR", 409)
-            r.update(texto=False, hablantes=False, a_medias=False, acta=None, hechas={"bitacora": False, "word": ""})
+            r.update(texto=False, hablantes=False, a_medias=False, acta=None, aprobada=False, hechas={"bitacora": False, "word": ""})
         elif de_nuevo == "acta" or not r["acta"]:
             _quien_redacta()
-            r.update(acta=None, hechas={"bitacora": False, "word": ""})
+            r.update(acta=None, aprobada=False, hechas={"bitacora": False, "word": ""})
         else:
             return
         r.update(estado="cola", fallo="")
@@ -1144,6 +1172,97 @@ def a_tareas(n: int, cuales=None, ahora: dt.datetime | None = None) -> dict:
     return {"apuntadas": apuntadas}
 
 
+def aprueba(n: int, si: bool = True) -> None:
+    """La persona da el acta por buena (o deja de darla)."""
+    with CERROJO:
+        todo = _todo()
+        r = _una(todo, n)
+        if not r["acta"]:
+            raise Fallo("Esa reunión todavía no tiene acta.", "REUNION_SIN_ACTA", 409)
+        r["aprobada"] = si
+        _guarda(todo)
+
+
+def corrige(n: int, dato: dict) -> None:
+    """Un arreglo de la persona en el acta: el resumen, un acuerdo, o que, quien y para cuando de un pendiente. Dejar
+    vacio un acuerdo o un pendiente lo quita. Corregida, vuelve a estar por aprobar, y el Word de antes ya no vale."""
+    parte, i = str(dato.get("parte") or ""), dato.get("i")
+    with CERROJO:
+        todo = _todo()
+        r = _una(todo, n)
+        if not r["acta"]:
+            raise Fallo("Esa reunión todavía no tiene acta.", "REUNION_SIN_ACTA", 409)
+        acta = r["acta"]
+        if parte == "resumen":
+            acta["resumen"] = _limpio(dato.get("texto"), 1800)
+            if not acta["resumen"]:
+                raise Fallo("El resumen no puede quedarse vacío.", "REUNION_ARREGLO", 422)
+        elif parte in ("acuerdos", "pendientes"):
+            if isinstance(i, bool) or not isinstance(i, int) or not 0 <= i < len(acta[parte]):
+                raise Fallo("Eso ya no está en el acta.", "REUNION_ARREGLO", 404)
+            if parte == "acuerdos":
+                dicho = _limpio(dato.get("texto"), 400)
+                if dicho:
+                    acta["acuerdos"][i] = dicho
+                else:
+                    del acta["acuerdos"][i], acta["minutos"][i]
+            else:
+                p = acta["pendientes"][i]
+                if "cuando" in dato:
+                    try:
+                        p["cuando"] = dt.date.fromisoformat(str(dato["cuando"])).isoformat() if dato["cuando"] else ""
+                    except ValueError:
+                        raise Fallo("Esa fecha no vale.", "REUNION_ARREGLO", 422) from None
+                if "quien" in dato:
+                    p["quien"] = _limpio(dato["quien"], 60)
+                if "texto" in dato:
+                    p["que"] = _limpio(dato["texto"], tareas.TEXTO - 70)
+                    if not p["que"]:
+                        del acta["pendientes"][i]
+        else:
+            raise Fallo("No sé qué parte del acta cambiar.", "REUNION_ARREGLO", 400)
+        r["aprobada"], r["hechas"]["word"] = False, ""
+        _guarda(todo)
+
+
+def oye(n: int) -> tuple[bytes, str]:
+    """El audio de una reunion, para oirlo en la ventana."""
+    ruta = _audio(_una(_todo(), n))
+    if ruta is None:
+        raise Fallo("El audio de esa reunión ya no está.", "REUNION_SIN_AUDIO", 404)
+    if not _se_oye(ruta):
+        raise Fallo("Ese audio no se puede oír aquí: ábrelo con el programa de sonido de tu PC.", "REUNION_AUDIO", 415)
+    try:
+        return ruta.read_bytes(), SUENAN[ruta.suffix.lower()]
+    except OSError as exc:
+        raise Fallo(f"No he podido leer el audio ({type(exc).__name__}).", "REUNION_DISCO", 502) from exc
+
+
+def _se_oye(ruta: Path | None) -> bool:
+    """Si el navegador sabe con ese audio, y no pesa tanto que llene la memoria."""
+    try:
+        return ruta is not None and ruta.suffix.lower() in NAVEGADOR and ruta.stat().st_size <= OIR
+    except OSError:
+        return False
+
+
+def proximas(ahora: dt.datetime) -> list[dict]:
+    """Las citas con hora de los proximos dias, para grabarlas con su titulo y su proyecto ya puestos."""
+    abiertos, salen, vistas = [p for p in proyectos._todo()["proyectos"] if p["estado"] != "cerrado"], [], set()
+    for inicio, fin, c in agenda._entre(agenda._todo()["citas"], ahora, ahora + dt.timedelta(days=PROXIMAS)):
+        if not c["hora"] or c["id"] in vistas:
+            continue
+        vistas.add(c["id"])
+        dicho = " ".join((c["titulo"], c["lugar"], c["notas"]))
+        suyo = next((p for p in abiertos if any(x[2]["id"] == c["id"] for x in proyectos._citas(p, ahora, 50))), None)
+        salen.append({"n": c["id"], "titulo": c["titulo"][:TITULO], "cuando": tareas._corto(inicio.date().isoformat(), ahora.date()), "hora": f"{inicio:%H:%M}",
+                      "dura": _dura(int((fin - inicio).total_seconds())), "lugar": "" if suyo and c["lugar"] == suyo["nombre"] else c["lugar"], "proyecto": suyo["id"] if suyo else 0,
+                      "nombre": suyo["nombre"] if suyo else "", "llamada": bool(LLAMADA.search(dicho))})
+        if len(salen) >= 8:
+            break
+    return salen
+
+
 def a_bitacora(n: int, ahora: dt.datetime | None = None) -> dict:
     """Dejar en la bitacora del proyecto lo que se acordo en la reunion."""
     with CERROJO:
@@ -1266,7 +1385,19 @@ def _avance(r: dict):
 def _fila(r: dict, hoy: dt.date) -> dict:
     return {"id": r["id"], "titulo": r["titulo"], "cuando": _dia_corto(r, hoy), "dura": _dura(r["dura"]),
             "proyecto": _nombre_proyecto(r), "estado": r["estado"], "dicho": ESTADOS[r["estado"]],
-            "fallo": bool(r["fallo"]) and r["estado"] != "lista", "avance": _avance(r)}
+            "fallo": bool(r["fallo"]) and r["estado"] != "lista", "avance": _avance(r), "aprobada": r["aprobada"]}
+
+
+def _de_contactos(asistentes: list[str]) -> list[dict]:
+    """Los asistentes, y cual de los contactos es cada uno, si su nombre entero esta."""
+    from . import contactos
+    gente = [(contactos._palabras(c["nombre"]), c["id"]) for c in contactos._todo()["contactos"]]
+    salen = []
+    for a in asistentes:
+        dichas = contactos._palabras(a)
+        suyo = next((n for p, n in gente if len(p) > 1 and any(dichas[i:i + len(p)] == p for i in range(len(dichas)))), 0)
+        salen.append({"nombre": a, "n": suyo})
+    return salen
 
 
 def _ficha(r: dict, hoy: dt.date) -> dict:
@@ -1283,7 +1414,9 @@ def _ficha(r: dict, hoy: dt.date) -> dict:
             "a_medias": r["a_medias"], "cortada": r["cortada"], "aviso": r["fallo"],
             "motor": (MOTORES.get(r["motor"], "") + (f" ({r['oido']})" if r["oido"] and r["motor"] == "pc" else "")),
             "audio": {"hay": ruta is not None, "pesa": _peso(r["bytes"]) if r["bytes"] else "",
-                      "fuera": bool(r["ruta"])},
+                      "fuera": bool(r["ruta"]), "aqui": _se_oye(ruta)},
+            "segundos": r["dura"], "carpeta": bool((_proyecto(r) or {}).get("carpeta")),
+            "gente": _de_contactos(acta["asistentes"] if acta else []),
             "gasto": {"usd": r["gasto"]["usd"], "creditos": r["gasto"]["creditos"]},
             "bitacora": r["hechas"]["bitacora"], "word": Path(word).name if word and Path(word).is_file() else "",
             "en_ello": r["id"] in _EN_ELLO}
@@ -1313,7 +1446,7 @@ def panel(elegida=None, visto=None, ahora: dt.datetime | None = None) -> dict:
         con_correo = False
     principal = encargos._PRINCIPAL[0]() if encargos._PRINCIPAL[0] else None
     return {"vez": _ULTIMA["vez"], "reuniones": [_fila(x, hoy) for x in lista], "ficha": _ficha(r, hoy) if r else None,
-            "motores": motores(), "grabando": grabando,
+            "motores": motores(), "grabando": grabando, "proximas": proximas(ahora or dt.datetime.now()),
             "proyectos": [{"id": p["id"], "nombre": p["nombre"]} for p in proyectos._todo()["proyectos"] if p["estado"] != "cerrado"],
             "correo": con_correo, "claude": bool(principal is not None and (principal._cliente or nube.hay_clave())),
             "pesan": _peso(sum(x["bytes"] for x in lista if x["audio"])) if any(x["audio"] and x["bytes"] for x in lista) else ""}
@@ -1377,6 +1510,9 @@ def desde_ventana(dato: dict, al_tocar=None) -> dict:
         elegida = n("correo")
         bandeja = al_correo(elegida)
         return {**ve(elegida), "id": elegida, "bandeja": bandeja}
+    elif "corrige" in dato:
+        elegida = n("corrige")
+        corrige(elegida, dato)
     elif "texto" in dato:
         elegida = n("texto")
         _una(_todo(), elegida)
@@ -1384,6 +1520,9 @@ def desde_ventana(dato: dict, al_tocar=None) -> dict:
     elif "oye" in dato:
         elegida = n("oye")
         abre_audio(elegida)
+    elif "aprueba" in dato:
+        elegida = n("aprueba")
+        aprueba(elegida, dato.get("si") is not False)
     elif "elige" in dato:
         elegida = n("elige")
     return {**ve(elegida), "id": elegida}

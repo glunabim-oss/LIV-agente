@@ -31,6 +31,7 @@
 <script defer src="/semana.js"></script>
 <script defer src="/cartera.js"></script>
 <script defer src="/gente.js"></script>
+<script defer src="/antes.js"></script>
 <script defer src="/marco.js"></script>
 <script defer src="/escenas.js"></script>
 <script defer src="/puente.js"></script>
@@ -592,13 +593,33 @@
     <section class="tema" id="tReuniones" aria-label="Reuniones">
       <div class="cabeza">
         <h2>Reuniones</h2>
-        <span class="nota">Grabo el sonido de tu reunión y te escribo el acta. La pantalla no se graba nunca.</span>
-        <div class="frases"><button type="button" id="jComo" hidden>Cómo funciona</button></div>
+        <button type="button" class="ca-liso" id="jComo">Cómo funciona</button>
       </div>
-      <div class="cuerpo c-reuniones">
+      <div class="cuerpo c-juntas" id="juntas">
+        <section class="panel ju-listas" aria-label="Tus reuniones">
+          <div class="junta-guia" id="jNada" hidden>
+            <h4 id="jGuiaTitulo">Cómo funciona</h4>
+            <ol id="jGuiaPasos"></ol>
+            <div class="junta-guia-pie">
+              <p><b>Qué obtienes</b>Un resumen, los acuerdos, y quién quedó en hacer qué y para cuándo. De ahí pasas los pendientes a tus tareas, guardas el Word o lo mandas por correo.</p>
+              <p><b>Qué se guarda</b>Solo el sonido, en este PC. Avisa a los demás de que grabas: yo no puedo hacerlo por ti.</p>
+            </div>
+          </div>
+          <div id="jListas">
+            <h5>Próximas <i>de tu agenda</i></h5>
+            <ul id="jProximas"></ul>
+            <div class="ju-historial">
+              <h5>Historial <i id="jCuenta"></i></h5>
+              <div class="busca" id="jBusca" hidden>
+                <input type="search" id="jBuscaTexto" maxlength="80" autocomplete="off" placeholder="Buscar por tema o proyecto" aria-label="Buscar una reunión por título, proyecto o fecha">
+              </div>
+            </div>
+            <ul id="jLista"></ul>
+          </div>
+        </section>
         <section class="panel junta-nueva" aria-label="Grabar una reunión">
           <div id="jGraba">
-            <h3>Grabar una reunión</h3>
+            <h4 class="ju-titulo">Preparar grabación</h4>
             <div class="junta-tipo" role="radiogroup" aria-label="Cómo es la reunión">
               <button type="button" role="radio" id="jSala" aria-checked="true"><b>En persona</b><span>Escucho por tu micrófono</span></button>
               <button type="button" role="radio" id="jLlamada" aria-checked="false"><b>Videollamada</b><span>Tu micrófono y lo que suena en el PC</span></button>
@@ -607,9 +628,10 @@
               <input type="text" id="jTitulo" maxlength="80" autocomplete="off" placeholder="De qué es (si no, uso tu agenda)" aria-label="De qué es la reunión">
               <select id="jProyecto" aria-label="De qué proyecto es"></select>
             </div>
+            <p class="callado">Solo se graba el sonido, y se queda en este PC. Avisa a los demás antes de grabar.</p>
             <div class="hacer">
-              <button type="button" class="lleno" id="jEmpieza">Grabar reunión</button>
-              <button type="button" id="jTrae" title="Una grabación que ya tienes: del móvil, o de una llamada guardada">Traer audio…</button>
+              <button type="button" class="lleno" id="jEmpieza">Iniciar grabación</button>
+              <button type="button" id="jTrae" title="Una grabación que ya tienes: del móvil, o de una llamada guardada">Importar audio…</button>
             </div>
             <input type="file" id="jArchivo" accept="audio/*,video/*,.m4a,.opus,.amr,.wma,.mkv" hidden>
           </div>
@@ -629,30 +651,18 @@
             <p class="callado" id="jMotorDice"></p>
           </div>
         </section>
-        <section class="panel obras juntas">
-          <h3>Tus reuniones <i id="jCuenta"></i></h3>
-          <div class="busca" id="jBusca" hidden>
-            <input type="search" id="jBuscaTexto" maxlength="80" autocomplete="off" placeholder="Buscar reunión…" aria-label="Buscar una reunión por título, proyecto o fecha">
-          </div>
-          <ul id="jLista"></ul>
-        </section>
+      </div>
+      <div class="cuerpo c-obra" id="juntaEntera" hidden>
         <article class="panel obra junta" aria-label="Ficha de la reunión">
-          <!-- Como funciona, en el sitio del acta mientras no hay ninguna abierta. -->
-          <div class="junta-guia" id="jNada">
-            <h4 id="jGuiaTitulo">Cómo funciona</h4>
-            <ol id="jGuiaPasos"></ol>
-            <div class="junta-guia-pie">
-              <p><b>Qué obtienes</b>Un resumen, los acuerdos, y quién quedó en hacer qué y para cuándo. De ahí pasas los pendientes a tus tareas, guardas el Word o lo mandas por correo.</p>
-              <p><b>Qué se guarda</b>Solo el sonido, en este PC. Avisa a los demás de que grabas: yo no puedo hacerlo por ti.</p>
-            </div>
-          </div>
           <div class="obra-vista" id="jVista" hidden>
             <div class="obra-cabeza" id="jCabeza">
+              <button type="button" class="cu-atras" id="jVuelve">Reuniones</button>
               <div class="obra-quien">
                 <h4 id="jNombre"></h4>
                 <p id="jDe"></p>
               </div>
               <span class="obra-estado" id="jEstado"></span>
+              <button type="button" class="ca-liso" id="jCarpeta" hidden>Abrir carpeta</button>
             </div>
             <form class="junta-forma" id="jForma" aria-label="Título y proyecto de la reunión" hidden>
               <input type="text" id="jFTitulo" maxlength="80" autocomplete="off" aria-label="Título">
@@ -668,9 +678,16 @@
               <div class="medidor" id="jVaBarra" aria-hidden="true"></div>
               <button type="button" class="mas" id="jPara">Parar</button>
             </div>
+            <div class="ju-oye" id="jOye" hidden>
+              <button type="button" id="jToca" aria-label="Oír la grabación"></button>
+              <span id="jPunto">0:00</span>
+              <input type="range" id="jBarra" min="0" max="100" step="1" value="0" aria-label="Por dónde va la grabación">
+              <span id="jTotal"></span>
+              <button type="button" class="ju-ritmo" id="jRitmo" title="A qué velocidad suena">1×</button>
+            </div>
             <div class="junta-modos" id="jModos" hidden>
               <button type="button" id="jVerActa" aria-pressed="true">Acta</button>
-              <button type="button" id="jVerDicho" aria-pressed="false">Lo que se dijo</button>
+              <button type="button" id="jVerDicho" aria-pressed="false">Transcripción</button>
             </div>
             <p class="junta-sin" id="jSin" hidden></p>
             <div class="junta-acta" id="jActa" hidden>
@@ -701,13 +718,18 @@
           <button type="button" id="correoAjustes" title="Tu cuenta y la imagen de tu firma">Cuenta y firma</button>
         </div>
       </div>
-      <div class="cuerpo c-correo">
+      <div class="cuerpo c-correo" id="correoCuerpo">
         <section class="panel bandeja">
-          <button type="button" class="escribe-uno" id="correoEscribe" hidden>Escribir correo</button>
+          <button type="button" class="escribe-uno" id="correoEscribe" hidden>Redactar</button>
           <div class="buzones" id="correoSitios" role="group" aria-label="Carpeta" hidden>
             <button type="button" data-sitio="entrada" aria-pressed="true">Recibidos</button>
             <button type="button" data-sitio="enviados" aria-pressed="false">Enviados</button>
             <button type="button" data-sitio="borradores" aria-pressed="false">Borradores</button>
+          </div>
+          <div class="co-filtros" id="correoFiltros" role="group" aria-label="Qué correos" hidden>
+            <button type="button" data-filtro="" aria-pressed="true">Todos</button>
+            <button type="button" data-filtro="nuevos" aria-pressed="false">Sin leer</button>
+            <button type="button" data-filtro="esperan" aria-pressed="false" title="Te los escribe una persona, a tu nombre, en los últimos 30 días, y no consta que hayas contestado">Por responder</button>
           </div>
           <h3><span id="correoCarpeta">Bandeja de entrada</span> <i id="correoCuenta"></i></h3>
           <p class="callado" id="correoDice" hidden></p>
@@ -750,6 +772,23 @@
             <button type="button" id="rDescarta">Descartar</button>
           </div>
         </form>
+        <aside class="panel an-hoja" id="antes" aria-label="Antes de enviar" hidden>
+          <h4 class="ju-titulo">Antes de enviar</h4>
+          <label class="an-fila" id="aFila" hidden>Proyecto <select id="aProyecto"></select></label>
+          <p class="callado" id="aCarpeta" hidden></p>
+          <div id="aAvisos" role="status"></div>
+          <p class="callado cae" id="aDice" role="alert" hidden></p>
+          <div class="an-parte" id="aArchivos" hidden>
+            <h5>De la carpeta del proyecto</h5>
+            <input type="search" id="aBusca" maxlength="80" autocomplete="off" placeholder="Buscar en la carpeta del proyecto" aria-label="Buscar un archivo en la carpeta del proyecto">
+            <ul id="aHallados"></ul>
+          </div>
+          <div class="an-parte" id="aOriginal" hidden>
+            <h5>Lo que te escribieron</h5>
+            <p class="callado" id="aOriginalDe"></p>
+            <p class="an-original" id="aOriginalTexto"></p>
+          </div>
+        </aside>
       </div>
     </section>
 
