@@ -1,8 +1,9 @@
 """El guion fijo de LIV para AutoCAD: comprobar que el dibujo es el aprobado y cambiarlo, todo bajo el mismo bloqueo.
 
 No es codigo libre. El texto es siempre este: viaja con LIV, se comprueba su huella antes de usarlo y Claude ni lo
-escribe ni lo cambia. Solo recibe datos: los pasos (que capas borrar o juntar, cuanto escalar, cuanto mover) y la huella
-que debe tener el dibujo. Si la huella no es esa, no toca nada. Si algo falla a la mitad, no queda nada hecho.
+escribe ni lo cambia. Solo recibe datos: los pasos (que capas borrar o juntar, cuanto escalar, cuanto mover), la huella
+que debe tener el dibujo y las capas bloqueadas que la persona ha dejado abrir. Si la huella no es esa, no toca nada. Si
+algo falla a la mitad, no queda nada hecho: tampoco una capa sin su candado.
 
 Lo usa `plano`, con el clic de la persona en cada cambio, y el ensayo sobre una copia.
 """
@@ -64,6 +65,16 @@ using (var t = db.TransactionManager.StartTransaction())
         return new Dictionary<string, object> { ["resultado"] = "SIN_DATOS", ["huella"] = antes, ["objetos"] = lista.Count };
     if (espera != antes)
         return new Dictionary<string, object> { ["resultado"] = "OTRO_DIBUJO", ["huella"] = antes, ["objetos"] = lista.Count };
+    var abre = new HashSet<string>((data["abre"] as JArray ?? new JArray()).Select(x => (string)x), StringComparer.OrdinalIgnoreCase);
+    var candados = new List<LayerTableRecord>();
+    foreach (ObjectId id in (LayerTable)t.GetObject(db.LayerTableId, OpenMode.ForRead))
+    {
+        var suya = (LayerTableRecord)t.GetObject(id, OpenMode.ForRead);
+        if (!suya.IsLocked || !abre.Contains(suya.Name)) continue;
+        suya.UpgradeOpen();
+        suya.IsLocked = false;
+        candados.Add(suya);
+    }
     var tocados = new HashSet<string>();
     foreach (var paso in pasos)
     {
@@ -88,6 +99,7 @@ using (var t = db.TransactionManager.StartTransaction())
             if ((que == "borra" || que == "capa") && !de.Contains(e.Layer)) continue;
             if (((LayerTableRecord)t.GetObject(e.LayerId, OpenMode.ForRead)).IsLocked)
                 return new Dictionary<string, object> { ["resultado"] = "CAPA_BLOQUEADA", ["huella"] = antes, ["objetos"] = lista.Count };
+            if (!e.IsWriteEnabled && candados.Count > 0) t.GetObject(e.ObjectId, OpenMode.ForWrite, false, true);
             if (!e.IsWriteEnabled) e.UpgradeOpen();
             if (que == "borra") e.Erase();
             else if (que == "capa") e.Layer = a;
@@ -95,6 +107,7 @@ using (var t = db.TransactionManager.StartTransaction())
             tocados.Add(e.Handle.ToString());
         }
     }
+    foreach (var suya in candados) suya.IsLocked = true;
     var quedan = todos(t, OpenMode.ForRead);
     string despues = huella(quedan);
     t.Commit();
@@ -104,8 +117,8 @@ using (var t = db.TransactionManager.StartTransaction())
 '''.strip() + "\n"
 
 # Si alguien toca una letra del guion sin querer, no se manda.
-HUELLA = "4b8045ee97a2246e04fbc472a59eb10fd6f6fe6dc77ba0577b01f77023c9facb"
-CAMPOS = {"modo", "espera", "pasos", "solo", "tarda_ms"}
+HUELLA = "bad08e88049c78522720de22aa9b9b53229d35a5f16199bbff27beaa18382c0e"
+CAMPOS = {"modo", "espera", "pasos", "solo", "abre", "tarda_ms"}
 
 
 def orden(para: str = "test", **datos) -> dict:

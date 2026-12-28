@@ -173,8 +173,8 @@ def _trozos(ids: list[str], cuantos: int) -> list[list[str]]:
     return [ids[i:i + talla] for i in range(0, len(ids), talla)]
 
 
-def _prepara(args: dict, dibujo: dict, foto: ev.Foto, unidad: str = "") -> dict:
-    """Los cambios exactos, objeto a objeto, y como se cuentan. No toca nada."""
+def _prepara(args: dict, dibujo: dict, foto: ev.Foto, unidad: str = "", abre: bool = False) -> dict:
+    """Los cambios exactos, objeto a objeto, y como se cuentan. No toca nada. `abre`: si se sabe abrir y cerrar una capa bloqueada."""
     pasos = [p for p in args.get("pasos") or [] if isinstance(p, dict)]
     if not pasos or any(p.get("que") not in QUE for p in pasos) or len({p["que"] for p in pasos}) != len(pasos):
         raise Fallo("Cada paso lleva `que`, sin repetir: " + ", ".join(QUE) + ".", "PLANO_PASOS", 400)
@@ -184,7 +184,7 @@ def _prepara(args: dict, dibujo: dict, foto: ev.Foto, unidad: str = "") -> dict:
     if not quedan:
         raise Fallo("En el espacio modelo no hay nada.", "PLANO_NADA", 409)
     cerradas = {c for c, x in capas.items() if x.get("is_locked")}
-    tandas, puntos, ojo, titulos = [], [], [], []
+    tandas, puntos, ojo, titulos, llegan, borra = [], [], [], [], set(), collections.Counter()
     if "limpiar" in por:
         hay, p = {o["capa"] for o in quedan}, por["limpiar"]
         quita, deja = _lista(p.get("quitar")), _lista(p.get("dejar"))
@@ -196,6 +196,7 @@ def _prepara(args: dict, dibujo: dict, foto: ev.Foto, unidad: str = "") -> dict:
         van = [o for o in quedan if o["capa"] in fuera]
         quedan = [o for o in quedan if o["capa"] not in fuera]
         titulos.append("limpiar")
+        borra.update(o["capa"] for o in van)
         puntos.append(f"Borra {len(van)} objetos de {len(fuera)} capas: {_nombres(sorted(fuera), 14)}")
         puntos.append(f"Se quedan {len(quedan)} objetos de: {_nombres(sorted(hay - fuera), 14)}")
         tandas.append(("erase_entities", [o["id"] for o in van], {}, {o["capa"] for o in van}))
@@ -213,6 +214,7 @@ def _prepara(args: dict, dibujo: dict, foto: ev.Foto, unidad: str = "") -> dict:
             tandas.append(("change_layer", [o["id"] for o in van], {"layer": a, "create_layer": True, **({"color_index": color} if color else {})}, set(de)))
             guion.append({"que": "capa", "de": sorted(de), "a": a, **({"color": color} if color else {})})
             puntos.append(f"Pasa {len(van)} objetos de {_nombres(sorted(de), 6)} a «{a}»" + ("" if a in capas else ", que es nueva"))
+            llegan.add(a)
             for o in van:
                 o["capa"] = a
         if len(tandas) == ("limpiar" in por):
@@ -239,8 +241,13 @@ def _prepara(args: dict, dibujo: dict, foto: ev.Foto, unidad: str = "") -> dict:
             ojo.append(("Hay un objeto suelto" if sueltos == 1 else f"Hay {sueltos} objetos sueltos") + " muy lejos del plano: también se mueve con él, pero no cuenta para centrarlo.")
     tandas = [t for t in tandas if t[1]]
     tapadas = sorted(cerradas & set().union(*(t[3] for t in tandas), set()))
+    if tapadas and not abre:
+        raise Fallo("Estas capas están bloqueadas y AutoCAD no deja tocarlas: " + _nombres(tapadas) + ". No he tocado nada. Desbloquéalas y vuelve a pedirlo"
+                    + ("." if programas._con_scripts(programas.POR_ID["autocad"]) else ", o enciende los scripts de AutoCAD en «Conexiones»: con ellos las abro y las vuelvo a bloquear yo."),
+                    "PLANO_BLOQUEADA", 409)
+    tapadas = sorted({*tapadas, *(llegan & cerradas)}) if abre else []
     if tapadas:
-        raise Fallo("Estas capas están bloqueadas y AutoCAD no deja tocarlas: " + _nombres(tapadas) + ". Desbloquéalas y lo hago. No he tocado nada.", "PLANO_BLOQUEADA", 409)
+        ojo.insert(0, _candado(tapadas, sum(borra[c] for c in tapadas)))
     if not tandas:
         raise Fallo("No hay nada que cambiar.", "PLANO_NADA", 409)
     if len(tandas) > ORDENES:
@@ -253,7 +260,31 @@ def _prepara(args: dict, dibujo: dict, foto: ev.Foto, unidad: str = "") -> dict:
             ordenes.append({"cmd": cual, "params": {"handles": trozo, **datos}})
     que = titulos[0] if len(titulos) == 1 else ", ".join(titulos[:-1]) + " y " + titulos[-1]
     # Los numeros mas grandes salen en la unidad mas pequena: con esa se mide el redondeo.
-    return {"dibujo": dibujo, "ordenes": ordenes, "guion": guion, "factor": factor, "mm": min(mms, default=None), "puntos": puntos, "ojo": ojo, "que": que[0].upper() + que[1:] + " el plano" if titulos != ["ordenar capas"] else "Ordenar las capas del plano"}
+    return {"dibujo": dibujo, "ordenes": ordenes, "guion": guion, "factor": factor, "mm": min(mms, default=None), "abre": tapadas, "puntos": puntos, "ojo": ojo, "que": que[0].upper() + que[1:] + " el plano" if titulos != ["ordenar capas"] else "Ordenar las capas del plano"}
+
+
+def _candado(capas: list[str], borra: int) -> str:
+    """La persona las bloqueo por algo: lo primero que ve es que se van a abrir, y si de ahi se borra."""
+    una = len(capas) == 1
+    return (f"La capa «{capas[0]}» está bloqueada. La desbloqueo solo para este cambio y la dejo bloqueada otra vez." if una else
+            f"Hay {len(capas)} capas bloqueadas: {_nombres(capas)}. Las desbloqueo solo para este cambio y las dejo bloqueadas otra vez.") \
+        + (f" De {'ella' if una else 'ellas'} {'se borra un objeto' if borra == 1 else f'se borran {borra} objetos'}." if borra else "")
+
+
+def _candados(capas: list[str]) -> tuple[bool, str]:
+    """Si las que se abrieron han quedado bloqueadas otra vez, mirandolo."""
+    try:
+        hay = _capas()
+    except Fallo:
+        return False, _sin_mirar(capas)
+    sueltas = [c for c in capas if c in hay and not hay[c].get("is_locked")]
+    if sueltas:
+        return False, f"Estas capas han quedado desbloqueadas: {_nombres(sueltas)}. Bloquéalas en AutoCAD."
+    return True, ("Sigue bloqueada, comprobado: " if len(capas) == 1 else "Siguen bloqueadas, comprobado: ") + _nombres(capas) + "."
+
+
+def _sin_mirar(capas: list[str]) -> str:
+    return f"No he podido mirar si estas capas siguen bloqueadas: {_nombres(capas)}. Compruébalo en AutoCAD."
 
 
 def _foto() -> ev.Foto:
@@ -344,7 +375,7 @@ def propone(args: dict) -> Propuesta:
         ruta, sin_guardar = copia_plano.archivo(dibujo, documentos, archivo)
         if foto.dibujo != dibujo["id"]:
             raise Fallo("Has cambiado de dibujo mientras lo miraba. No he tocado nada: vuelve a pedirlo.", "AUTOCAD_OTRO", 409)
-        plan = _prepara(args, dibujo, foto, SUYAS.get(str(info.get("insunits") or "").lower(), ""))
+        plan = _prepara(args, dibujo, foto, SUYAS.get(str(info.get("insunits") or "").lower(), ""), bool(huella))
     avisa = [aclarado or historial.dudoso(dibujo)]
     if str(info.get("current_space") or "").lower() == "paper":
         avisa.append(f"Estás viendo la presentación «{info.get('current_layout') or 'Layout'}» y el cambio se hace en Modelo. Pasa a la pestaña Modelo para verlo bien.")
@@ -401,27 +432,29 @@ def hace(args: dict, propuesta: Propuesta | None = None) -> str:
             raise fallo
         que, como, sigue = _como_queda(dibujo, antes, visto["ordenes"], sabido, visto["mm"], visto["factor"])
         apunte.observa(que, sigue, _cuenta(como))
+        candados = (True, "") if not visto["abre"] else (False, _sin_mirar(visto["abre"])) if sigue else _candados(visto["abre"])
         try:
             _pide("dwg_zoom_extents")
         except Fallo:
             pass                                  # encuadrar es un detalle: el trabajo ya esta hecho
-    return _dice(visto, apunte, copia, como, antes)
+    return _dice(visto, apunte, copia, como, antes, candados)
 
 
-def _dice(visto: dict, apunte: historial.Apunte, copia: str, como, antes: ev.Foto) -> str:
+def _dice(visto: dict, apunte: historial.Apunte, copia: str, como, antes: ev.Foto, candados: tuple[bool, str]) -> str:
     """Lo que se cuenta: lo que consta, y nada mas."""
     o = apunte.op
     cola = "\nEl archivo no se ha guardado. " + f"El plano como estaba en el disco queda en {copia_plano.DONDE}: «{copia}»." \
-        + ("" if apunte.anotado else "\nOJO: esto no lo he podido anotar en el historial. Mira si queda sitio en el disco.")
+        + ("" if apunte.anotado else "\nOJO: esto no lo he podido anotar en el historial. Mira si queda sitio en el disco.") \
+        + ("" if candados[0] else "\nOJO, díselo a la persona: " + candados[1])
     puntos = "\n- " + "\n- ".join(visto["puntos"])
     if o.estado == "completada":
-        return historial.como_quedo(o) + puntos + cola
+        return historial.como_quedo(o) + puntos + (f"\n{candados[1]}" if candados[0] and candados[1] else "") + cola
     if o.estado == "parcial":
         mal = collections.Counter(antes.objetos[h].capa if h in antes.objetos else "?" for h in (*como.distintos, *como.faltan, *como.vuelven))
         n = sum(mal.values())
         fallo = Fallo(f"AutoCAD dice que lo ha hecho, pero {n} objetos no han quedado como se esperaba, en las capas: {_nombres(f'{c} ({k})' for c, k in mal.most_common(6))}. "
                       "O el cambio no les ha llegado bien, o la persona ha tocado algo mientras. No lo repitas: díselo y que lo mire." + puntos + cola, "PLANO_PARCIAL", 409)
-        fallo.claro = f"Hecho, pero {n} objetos no han quedado como se esperaba. Mira el plano. Para volver atrás, ciérralo sin guardar."
+        fallo.claro = f"Hecho, pero {n} objetos no han quedado como se esperaba. Mira el plano. Para volver atrás, ciérralo sin guardar." + ("" if candados[0] else " " + candados[1])
         return _lanza(fallo)
     if o.estado == "fallida":
         dice = historial.como_quedo(o)
@@ -430,7 +463,7 @@ def _dice(visto: dict, apunte: historial.Apunte, copia: str, como, antes: ev.Fot
         return _lanza(fallo)
     fallo = Fallo("NO SÉ si el cambio se ha hecho. " + (o.veredicto.dice if o.veredicto else "") + " No lo repitas. Díselo a la persona con esas palabras y que mire el plano; "
                   "con lo que diga, usa `cambios_en_planos` con `resuelve`. Mientras, en ese dibujo no se cambia nada más." + cola, "PLANO_SIN_SABER", 504)
-    fallo.claro = "No sé si se hizo. Mira el plano y dime si está hecho o no."
+    fallo.claro = "No sé si se hizo. Mira el plano y dime si está hecho o no." + ("" if candados[0] else " " + candados[1])
     return _lanza(fallo)
 
 
@@ -444,13 +477,13 @@ def _manda(visto: dict) -> None:
         _pide("dwg_batch_execute", {"commands": json.dumps(visto["ordenes"]), "atomic": True}, ESPERA)
         return
     try:
-        dicho = _guion(ESPERA, modo="cambia", espera=visto["huella"], pasos=visto["guion"])["resultado"]
+        dicho = _guion(ESPERA, modo="cambia", espera=visto["huella"], pasos=visto["guion"], **({"abre": visto["abre"]} if visto["abre"] else {}))["resultado"]
     except Fallo as fallo:
         if fallo.code in ("GUION_FALLO", "GUION_NO_EMPEZO"):
             _SIN_GUION.append(1)                  # si aqui no le va bien, la proxima vez se hace con el conector
         raise
     if dicho == "CAPA_BLOQUEADA":
-        raise Fallo("Hay una capa bloqueada y AutoCAD no deja tocarla. No he cambiado nada: desbloquéala y vuelve a pedirlo.", "PLANO_BLOQUEADA", 409)
+        raise Fallo("Se ha bloqueado una capa después de que lo aprobaras, y no estaba en la tarjeta. No he cambiado nada: vuelve a pedirlo y te la enseño.", "PLANO_BLOQUEADA", 409)
     if dicho == "OTRO_DIBUJO":
         raise _ha_cambiado()
     if dicho != "CAMBIADO":

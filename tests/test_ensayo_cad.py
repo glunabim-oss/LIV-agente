@@ -656,6 +656,12 @@ class GuionTests(unittest.TestCase):
         for mal in ("System.IO", "Process", "SendStringToExecute", "SaveAs", "Purge", "Reflection", "DllImport", "Http", "Registry", "File."):
             self.assertNotIn(mal, guion_cad.GUION)
         self.assertEqual(guion_cad.GUION.count("t.Commit()"), 1)
+        # Los candados: se abren despues de comprobar el dibujo, se cierran antes de dar nada por hecho, y solo los que lo estaban.
+        g = guion_cad.GUION
+        self.assertLess(g.index("if (espera != antes)"), g.index("IsLocked = false"))
+        self.assertLess(g.index("IsLocked = true"), g.index("t.Commit()"))
+        self.assertEqual((g.count("IsLocked = false"), g.count("IsLocked = true")), (1, 1))
+        self.assertIn("if (!suya.IsLocked || !abre.Contains(suya.Name)) continue;", g)
         antes_de_cambiar = guion_cad.GUION.index("if (espera != antes)")
         self.assertLess(antes_de_cambiar, guion_cad.GUION.index("UpgradeOpen"))
 

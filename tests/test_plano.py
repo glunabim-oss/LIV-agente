@@ -24,7 +24,7 @@ class Acad:
         self.n, self.sin_guardar, self.redondeo, self.archivos, self.colores = {}, False, 0.0, {}, {}
         self.abre("d1", "Planta.dwg", objetos)
         self.cerradas, self.pagina, self.pedido, self.mandado, self.a_medias = set(cerradas), pagina, [], [], False
-        self.vista = {"current_space": "model", "current_layout": "Model"}
+        self.vista, self.abiertas = {"current_space": "model", "current_layout": "Model"}, set()
 
     def abre(self, cual, titulo="", objetos=()):
         """Poner un dibujo delante, como hace la persona con la pestana."""
@@ -127,10 +127,11 @@ class Acad:
         if x["espera"] != self.huella():
             return dice("OTRO_DIBUJO")
         self.mandado.append(x["pasos"])
+        self.abiertas = self.cerradas & set(x.get("abre") or [])        # al acabar, cada una con su candado
         queda, ordenes = {h: e["capa"] for h, e in self.o.items()}, []
         for p in x["pasos"]:
             suyos = [h for h, c in queda.items() if p["que"] in ("escala", "mueve") or c in p["de"]]
-            if self.cerradas & {queda[h] for h in suyos}:
+            if (self.cerradas - self.abiertas) & {queda[h] for h in suyos}:
                 return dice("CAPA_BLOQUEADA")
             if p["que"] == "borra":
                 ordenes.append({"cmd": "erase_entities", "params": {"handles": suyos}})
@@ -246,10 +247,7 @@ class PlanoTests(ConPlano):
         for paso in ({"que": "escalar"}, {"que": "escalar", "factor": 1}, {"que": "escalar", "factor": float("inf")}, {"que": "escalar", "de": "m", "a": "m"}):
             with self.assertRaises(Fallo):
                 plano.propone({"pasos": [paso]})
-        self.acad.cerradas = {"MURO"}
-        with self.assertRaisesRegex(Fallo, "bloqueadas.*MURO"):
-            plano.propone({"pasos": [{"que": "centrar"}]})
-        self.acad.cerradas, self.acad.a_medias = set(), True
+        self.acad.a_medias = True
         with self.assertRaisesRegex(Fallo, "leer el dibujo entero"):
             plano.propone({"pasos": [{"que": "centrar"}]})
         self.assertEqual(self.acad.mandado, [])
@@ -275,6 +273,12 @@ class ConElConectorTests(PlanoTests):
     def test_the_card_says_what_it_does_not_cover(self):
         self.assertIn("No edites el dibujo hasta que termine", plano.claro(plano.propone(self.TODO))["ojo"][0])
         self.assertNotIn("dwg_send_code", self.acad.pedido)
+
+    def test_locked_layers_are_said_and_nothing_is_touched(self):
+        self.acad.cerradas = {"MURO"}
+        with self.assertRaisesRegex(Fallo, "bloqueadas.*MURO.*enciende los scripts"):
+            plano.propone({"pasos": [{"que": "centrar"}]})
+        self.assertEqual(self.acad.mandado, [])
 
     def test_an_object_moved_before_the_yes_is_seen(self):
         suya = plano.propone(self.TODO)
@@ -302,10 +306,68 @@ class ConElGuionTests(ConPlano):
             plano.hace(self.TODO, suya)
         self.assertEqual((len(veces), self.acad.mandado, len(self.acad.o)), (1, [], 7))
 
-    def test_a_layer_locked_after_the_yes(self):
+    def test_locked_layers_are_opened_only_for_this_and_said_in_the_card(self):
+        self.acad.cerradas = {"MURO", "GAS", "VACIA"}
         suya = plano.propone(self.TODO)
+        ojo = plano.claro(suya)["ojo"][0]
+        self.assertEqual(ojo, "Hay 2 capas bloqueadas: GAS, MURO. Las desbloqueo solo para este cambio y las dejo bloqueadas otra vez. De ellas se borra un objeto.")
+        self.assertIn("OJO: " + ojo, suya.detalle)
+        self.assertEqual((self.acad.mandado, self.acad.abiertas), ([], set()), "sin su clic no se abre ninguna")
+        dice = plano.hace(self.TODO, suya)
+        self.assertEqual(self.acad.abiertas, {"GAS", "MURO"}, "VACIA no hacia falta y no se toca")
+        self.assertIn("Hecho y comprobado", dice)
+        self.assertIn("Siguen bloqueadas, comprobado: GAS, MURO.", dice)
+        self.assertEqual({o["capa"] for o in self.acad.o.values()}, {"MURO", "PUERTA"})
+
+    def test_one_locked_layer_from_which_nothing_is_erased(self):
         self.acad.cerradas = {"MURO"}
-        with self.assertRaisesRegex(Fallo, "capa bloqueada"):
+        suya = plano.propone({"pasos": [{"que": "centrar"}]})
+        self.assertEqual(suya.datos["ojo"][0], "La capa «MURO» está bloqueada. La desbloqueo solo para este cambio y la dejo bloqueada otra vez.")
+        self.assertIn("Sigue bloqueada, comprobado: MURO.", plano.hace({"pasos": [{"que": "centrar"}]}, suya))
+
+    def test_a_locked_layer_that_receives_objects_is_opened_too(self):
+        self.acad.cerradas = {"MURO"}
+        pasos = {"pasos": [{"que": "capas", "cambios": [{"de": ["PUERTA"], "a": "muro"}]}]}
+        suya = plano.propone(pasos)
+        self.assertEqual(suya.datos["abre"], ["MURO"])
+        self.assertIn("comprobado", plano.hace(pasos, suya))
+
+    def test_locked_layers_the_change_does_not_touch_are_not_mentioned(self):
+        self.acad.cerradas = {"MURO"}
+        suya = plano.propone({"pasos": [{"que": "limpiar", "quitar": ["GAS"]}]})
+        self.assertEqual((suya.datos["abre"], "bloque" in suya.detalle), ([], False))
+
+    def test_a_layer_left_open_is_told_and_never_taken_for_granted(self):
+        self.acad.cerradas = {"MURO"}
+        suya, real = plano.propone(self.TODO), self.acad.dwg_send_code
+
+        def deja_abierta(d):
+            sale = real(d)
+            if d["data"]["modo"] == "cambia":
+                self.acad.cerradas = set()
+            return sale
+        with mock.patch.object(self.acad, "dwg_send_code", create=True, side_effect=deja_abierta):
+            dice = plano.hace(self.TODO, suya)
+        self.assertIn("OJO, díselo a la persona: Estas capas han quedado desbloqueadas: MURO. Bloquéalas en AutoCAD.", dice)
+        self.assertNotIn("Sigue bloqueada", dice)
+
+    def test_if_it_cannot_look_at_the_locks_it_says_so(self):
+        self.acad.cerradas = {"MURO"}
+        suya = plano.propone(self.TODO)
+        with mock.patch.object(plano, "_capas", side_effect=Fallo("no contesta", "MCP_FALLO", 502)):
+            self.assertIn("No he podido mirar si estas capas siguen bloqueadas: MURO.", plano.hace(self.TODO, suya))
+
+    def test_without_the_script_a_locked_layer_stops_it(self):
+        self.acad.cerradas, self.acad.codigo = {"MURO"}, False
+        with self.assertRaisesRegex(Fallo, "bloqueadas.*MURO.*Desbloquéalas y vuelve a pedirlo\\.$"):
+            plano.propone(self.TODO)
+
+    def test_a_layer_locked_after_the_yes(self):
+        """La que no estaba en la tarjeta no se abre, aunque haya permiso para otra."""
+        self.acad.cerradas = {"PUERTA"}
+        suya = plano.propone(self.TODO)
+        self.acad.cerradas = {"PUERTA", "MURO"}
+        with self.assertRaisesRegex(Fallo, "no estaba en la tarjeta"):
             plano.hace(self.TODO, suya)
         self.assertEqual(len(self.acad.o), 7)
 

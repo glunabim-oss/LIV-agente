@@ -1465,8 +1465,12 @@ Cómo trabaja en ellos:
   metros y céntralo», «junta las capas de clima en una». LIV mira las capas,
   te enseña cuántos objetos borra y cuáles se quedan, y con un solo clic lo
   hace todo de una vez: o entero, o nada. No guarda el archivo si no se lo
-  pides. Si hay capas bloqueadas, te lo dice y no toca nada. La primera vez
-  dile a qué unidad y con qué capas trabajas: lo recuerda.
+  pides. La primera vez dile a qué unidad y con qué capas trabajas: lo recuerda.
+- CAPAS BLOQUEADAS: no tienes que desbloquearlas tú. La tarjeta te dice cuáles
+  hay y si de ellas se borra algo; con el mismo clic, LIV las abre solo para ese
+  cambio, las vuelve a bloquear y comprueba que han quedado así. Si algo falla,
+  no se cambia nada y los candados quedan como estaban. Necesita los scripts de
+  AutoCAD encendidos en «Conexiones»; sin ellos te pide que las desbloquees.
 - LA COPIA DE ANTES: justo antes de cambiar el plano, LIV copia el archivo en
   Documentos, LIV, Copias de planos. Sin copia no hay cambio, así que el plano
   tiene que estar guardado con un nombre. Lleva lo último que guardaste: si
