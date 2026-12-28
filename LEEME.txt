@@ -215,7 +215,7 @@ sola:
   se queda como lo dejes). Un clic en un día enseña lo que tiene; un clic en
   una cita la abre en tu programa de calendario. Al lado, tus tareas: cada
   una se marca hecha con su casilla, se borra con su × y se añade con
-  «+ Nueva tarea». Y lo que llevas tú en Monday: un clic abre la tarea allí.
+  «+ Nueva tarea». Y lo que llevas tú en Monday: un clic abre la tarea.
   Y lo próximo, los avisos pendientes, las rutinas y las carpetas
   vigiladas (cada una se quita con su ×) y el tiempo de la ciudad que tú
   escribas (sin ciudad no pide nada; con «quitar» la olvida; datos de
@@ -762,6 +762,10 @@ En «Áreas»:
 En «Tableros»:
 - Están sus grupos, columnas y colores. Elige el tablero arriba y busca una
   tarea por su nombre.
+- Pulsa el nombre de una tarea y se abre entera al lado: sus datos, sus
+  subtareas y lo que se ha escrito en ella. Los datos se cambian ahí mismo, y
+  puedes escribir una actualización: sale a Monday al pulsar «Publicar», con
+  tu nombre, y la ve quien pueda ver la tarea. No pasa por Claude.
 - Las columnas se ajustan a la pantalla. Si no caben todas, se ven las que más
   dicen, y «Ver … columnas más» enseña el resto.
 - Pulsa un estado, una fecha, un responsable, un número o un texto para

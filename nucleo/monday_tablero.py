@@ -25,6 +25,7 @@ from .monday_agentes import COMENTARIO, _cambia, _corto, _lista, _tuya
 
 FILAS = 200                      # tareas de una vez
 COLUMNAS = 40
+ESCRITAS = 25                    # actualizaciones de una tarea
 PESA = 50 * 1024 * 1024          # Monday admite 500 MB; esto es de sobra para un comprobante o un plano
 CELDA = 2_000                    # letras de una celda de texto
 OCULTAS = ("name", "subtasks", "button", "item_assignees")
@@ -103,6 +104,39 @@ def ver(cual, busca="", sigue="") -> dict:
             "grupos": [{"id": str(g.get("id")), "n": _corto(g.get("title"), 80), "color": _color(g.get("color"))} for g in _lista(b.get("groups")) if not g.get("archived")]}
 
 
+def _escrito(u: dict) -> dict:
+    """Una actualizacion, o una respuesta, como se ensena."""
+    return {"quien": _corto((u.get("creator") or {}).get("name"), 80), "cuando": str(u.get("created_at") or "")[:25], "dice": str(u.get("text_body") or "").strip()[:4000],
+            "archivos": [_corto(a.get("name"), 120) for a in _lista(u.get("assets")) if a.get("name")][:10], "respuestas": [_escrito(r) for r in _lista(u.get("replies"))[:20]]}
+
+
+def _sub(x: dict) -> dict:
+    """Una subtarea: su nombre y lo primero que diga como va, quien la lleva y para cuando."""
+    una = {"nombre": _corto(x.get("name"), 200), "url": str(x.get("url") or ""), "estado": {"t": ""}, "quien": "", "dia": ""}
+    for c in _lista(x.get("column_values")):
+        celda = _celda(c)
+        if c.get("type") == "status" and not una["estado"]["t"]:
+            una["estado"] = celda
+        elif c.get("type") == "people":
+            una["quien"] = una["quien"] or celda["t"][:120]
+        elif c.get("type") == "date":
+            una["dia"] = una["dia"] or celda["t"][:10]
+    return una
+
+
+def ficha(tablero, tarea) -> dict:
+    """Una tarea entera: sus celdas, sus subtareas y lo ultimo que se ha escrito en ella. Solo si es de ese tablero."""
+    t, tarea = monday._busca(tablero), str(tarea or "")
+    if not tarea.isdigit():
+        raise Fallo("Esa tarea no la conozco.", "MONDAY_TAREA", 404)
+    x = next(iter(_lista(monday_api.pide("ficha", _tuya(), i=[tarea], n=ESCRITAS).get("items"))), None)
+    if x is None or str((x.get("board") or {}).get("id") or "") != t["id"]:
+        raise Fallo("Esa tarea ya no está en ese tablero.", "MONDAY_TAREA", 404)
+    with _CERROJO:
+        _VISTAS.setdefault(t["id"], set()).add(tarea)
+    return {"fila": _fila(x), "subtareas": [_sub(s) for s in _lista(x.get("subitems"))[:100]], "escrito": [_escrito(u) for u in _lista(x.get("updates"))]}
+
+
 # ───── Cambiarlo ──────────────────────────────────────────────────────────
 
 def _valor(c: dict, dicho) -> object:
@@ -168,6 +202,27 @@ def cambia_celda(dato: dict) -> dict:
     valor = _valor(c, dato.get("valor"))
     _pon(t, {"id": tarea, "nombre": _corto(dato.get("nombre"), 160)}, {c["id"]: valor}, {c["n"]: _corto(dato.get("valor"), 200)})
     return {"fila": next(iter(_las_filas([tarea])), None)}
+
+
+def escribe_en_ella(dato: dict) -> dict:
+    """La persona escribe una actualizacion con su mano. La ve quien pueda ver la tarea."""
+    t = monday._busca(dato.get("tablero"))
+    tarea, texto = _se_ve(t, dato.get("tarea")), str(dato.get("escribe") or "").strip()
+    if not texto:
+        raise Fallo("Está vacía.", "MONDAY_VACIO", 400)
+    if len(texto) > COMENTARIO:
+        raise Fallo(f"Es demasiado larga: caben {COMENTARIO} letras.", "MONDAY_LARGO", 400)
+    _comenta({"tarea": {"id": tarea, "nombre": _corto(dato.get("nombre"), 160)}}, texto)
+    return ficha(t["id"], tarea)
+
+
+def desde_ventana(dato: dict) -> dict:
+    """Lo que pide el tablero: verlo, una tarea entera, escribir en ella o cambiar una celda."""
+    if dato.get("ficha"):
+        return ficha(dato.get("tablero"), dato["ficha"])
+    if "escribe" in dato:
+        return escribe_en_ella(dato)
+    return cambia_celda(dato) if dato.get("tarea") else ver(dato.get("tablero"), dato.get("busca"), dato.get("sigue") or "")
 
 
 def _columnas(t: dict) -> list[dict]:

@@ -57,7 +57,7 @@ function vista(cual){
   pinta();
   if(cual === 'tablero') LivTablon.trae();
 }
-function mira(id, tarea){ v.vista = 'tablero'; pinta(); LivTablon.abre(id, tarea); }
+function mira(id, tarea, entera){ v.vista = 'tablero'; pinta(); LivTablon.abre(id, tarea, entera); }
 async function manda(cuerpo, al_ir_bien){
   const n = ++v.pide;
   v.dice = '';
@@ -558,7 +558,7 @@ function pinta_areas(){
   $('arLista').replaceChildren(...cajas);
   const m = a.mio, van = m.tareas.filter(t => vale(t.nombre, t.tablero)).slice(0, 8);
   $('arMioCuantas').textContent = m.total || '';
-  $('arMio').replaceChildren(...(van.length ? van.map(t => { const li = crea('li'); li.append(renglon(t.nombre, [t.tablero, t.tarde ? cuantas(t.tarde, 'día', 'días') + ' tarde' : t.dia ? cuando(t.dia) : ''].filter(Boolean).join(' · '), t.tarde, () => mira(t.t, t.id))); return li; })
+  $('arMio').replaceChildren(...(van.length ? van.map(t => { const li = crea('li'); li.append(renglon(t.nombre, [t.tablero, t.tarde ? cuantas(t.tarde, 'día', 'días') + ' tarde' : t.dia ? cuando(t.dia) : ''].filter(Boolean).join(' · '), t.tarde, () => mira(t.t, t.id, true))); return li; })
     : [crea('li', 'vacio', busca.length && m.total ? 'Nada tuyo se llama así.' : m.yo ? 'No llevas ninguna tarea abierta en los tableros que sigo.' : 'Pulsa «Volver a mirar Monday» y sabré cuáles son tuyas.')]));
 }
 function pinta(fuerza, viene){

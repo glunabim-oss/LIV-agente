@@ -4,7 +4,7 @@
 
      LivTablon.arranca(manos)      una vez
      LivTablon.tableros(lista,gente)  los que hay para elegir, y quien puede llevar una tarea
-     LivTablon.abre(id,tarea)      ensenar ese (y senalar una tarea); siempre lo vuelve a pedir
+     LivTablon.abre(id,tarea,entera)  ensenar ese (y senalar una tarea, o abrirla entera al lado); siempre lo vuelve a pedir
      LivTablon.trae()              pedir el que haya, si no esta o lleva un rato
 
    Pulsar una celda la cambia en Monday en el momento: es la mano de la persona, igual que alli. Lo que escriben otros
@@ -15,7 +15,7 @@ const crea = (tag, clase, texto) => { const e = document.createElement(tag); if(
 const boton = (clase, texto, al) => { const b = crea('button', clase, texto); b.type = 'button'; b.onclick = al; return b; };
 const en_llano = e => String((e && e.message) || 'No se ha podido.').replace(/\s*\[[A-Z][A-Z0-9_]+\]$/, '');
 const RATO = 60000, CAMBIAN = ['status', 'date', 'people', 'numbers', 'text', 'long_text', 'checkbox'];
-const v = {id:'', d:null, lista:[], gente:[], busca:'', celda:'', plegados:new Set(), todas:new Set(), ancho:0, pide:0, visto:0, dice:'', senala:'', yendo:false, colores:{}};
+const v = {id:'', d:null, lista:[], gente:[], busca:'', celda:'', plegados:new Set(), todas:new Set(), ancho:0, pide:0, visto:0, dice:'', senala:'', yendo:false, colores:{}, f:null};    // `f`: la tarea abierta al lado
 let manos = null;
 
 /* ---------- pedirlo ---------- */
@@ -47,11 +47,93 @@ async function mas(b){
   }catch(e){ v.dice = en_llano(e); }
   pinta();
 }
-function abre(id, tarea){
-  if(String(id) !== v.id){ v.d = null; v.busca = ''; $('mtBusca').value = ''; v.plegados.clear(); }
+function abre(id, tarea, entera){
+  if(String(id) !== v.id){ v.f = null; v.d = null; v.busca = ''; $('mtBusca').value = ''; v.plegados.clear(); }
   v.id = String(id); v.senala = String(tarea || ''); v.celda = '';
   if(v.senala && v.busca){ v.busca = ''; $('mtBusca').value = ''; }
-  return trae(true);
+  const va = trae(true);
+  if(entera && v.senala) ve_ficha(v.senala);
+  return va;
+}
+
+/* ---------- una tarea entera, al lado ---------- */
+async function ve_ficha(id, nombre){
+  const f = v.f = {id:String(id), tablero:v.id, nombre:nombre || '', d:null, mal:'', campo:v.f && v.f.id === String(id) ? v.f.campo : null, manda:false};
+  pinta();
+  try{ const d = await manos.tabla({tablero:f.tablero, ficha:f.id}); f.d = d; colorea([d.fila]); f.nombre = d.fila.nombre; }
+  catch(e){ f.mal = en_llano(e); }
+  if(v.f === f) pinta();
+}
+function cierra_ficha(){ v.f = null; v.celda = ''; pinta(); }
+async function publica(f){
+  const escribe = f.campo.value.trim();
+  if(!escribe || f.manda) return;
+  f.manda = true; f.mal = ''; pinta_ficha();
+  try{ f.d = await manos.tabla({tablero:f.tablero, tarea:f.id, nombre:f.nombre, escribe}); f.campo.value = ''; }
+  catch(e){ f.mal = en_llano(e); }
+  f.manda = false;
+  if(v.f === f) pinta_ficha();
+}
+const cuando = t => { const c = new Date(t); return isNaN(c) ? '' : c.toLocaleDateString('es', {day:'numeric', month:'short', ...(c.getFullYear() === new Date().getFullYear() ? {} : {year:'numeric'})}) + ', ' + c.toLocaleTimeString('es', {hour:'2-digit', minute:'2-digit'}); };
+function escrito(u, dentro){
+  const e = crea(dentro ? 'div' : 'li', 'mt-fdice');
+  e.append(crea('b', '', u.quien || 'Alguien'), crea('small', '', ' · ' + cuando(u.cuando)));
+  if(u.dice) e.append(crea('p', '', u.dice));
+  if(u.archivos.length) e.append(crea('small', '', 'Archivos: ' + u.archivos.join(', ')));
+  e.append(...u.respuestas.map(r => escrito(r, true)));
+  return e;
+}
+function subtarea(s){
+  const li = crea('li', 'mt-fsub'), que = crea('div', '', s.nombre), b = crea('b', s.estado.color ? 'mt-color' : '', s.estado.t || 'Sin estado');
+  const mas = [s.quien, /^\d{4}-\d\d-\d\d$/.test(s.dia) ? s.dia.slice(8) + '/' + s.dia.slice(5, 7) + '/' + s.dia.slice(0, 4) : ''].filter(Boolean).join(' · ');
+  if(mas) que.append(crea('small', '', mas));
+  if(s.estado.color) b.style.backgroundColor = s.estado.color;
+  li.append(que, b);
+  return li;
+}
+function pinta_ficha(){
+  const caja = $('mtFicha'), f = v.f;
+  caja.hidden = !f;
+  if(!f) return caja.replaceChildren();
+  const arriba = crea('div', 'mt-farriba'), x = boton('mt-fcierra', '×', cierra_ficha), abajo = [], y = caja.scrollTop, estaba = f.campo && document.activeElement === f.campo;
+  x.setAttribute('aria-label', 'Cerrar la tarea');
+  arriba.append(crea('h3', '', f.nombre || 'Trayendo la tarea…'), x);
+  if(f.mal){ const p = crea('p', 'callado', f.mal); p.setAttribute('role', 'alert'); abajo.push(p); }
+  if(f.d){
+    const fila = f.d.fila, mano = crea('div', 'mt-fmano'), d = v.d && v.d.id === f.tablero ? v.d : null;
+    const g = d && d.grupos.find(z => z.id === fila.grupo);
+    if(g && g.n) mano.append(crea('span', 'callado', g.n));
+    mano.append(boton('', 'Pedir a LIV', () => manos.escribe('En Monday, con la tarea «' + fila.nombre + '» del tablero «' + (d ? d.nombre : '') + '»: ')));
+    if(fila.url) mano.append(boton('', 'Abrir en Monday', () => al_lado(fila.url)));
+    abajo.push(mano);
+    for(const c of d ? d.columnas : []){
+      const z = fila.celdas[c.id], tiene = z && (z.t || z.si || (z.archivos || []).length);
+      if(!tiene && c.tipo !== 'file' && !CAMBIAN.includes(c.tipo)) continue;
+      const dato = crea('div', 'mt-fdato');
+      dato.append(crea('span', '', c.n), celda(fila, c, 'f'));
+      abajo.push(dato);
+    }
+    if(f.d.subtareas.length){
+      const t = crea('h4', '', 'Subtareas'), l = crea('ul');
+      t.append(crea('i', '', String(f.d.subtareas.length)));
+      l.append(...f.d.subtareas.map(subtarea));
+      abajo.push(t, l);
+    }
+    abajo.push(crea('h4', '', 'Actualizaciones'));
+    if(!f.campo){ f.campo = crea('textarea'); f.campo.maxLength = 5000; f.campo.placeholder = 'Escribir una actualización…'; f.campo.setAttribute('aria-label', 'Escribir una actualización'); }
+    const forma = crea('form', 'mt-fescribe'), pie = crea('div'), b = crea('button', '', f.manda ? 'Publicando…' : 'Publicar');
+    b.type = 'submit'; b.disabled = f.manda || !f.campo.value.trim(); f.campo.disabled = f.manda;
+    f.campo.oninput = () => { b.disabled = !f.campo.value.trim(); };
+    forma.onsubmit = e => { e.preventDefault(); return publica(f); };
+    pie.append(crea('span', '', 'La verá quien pueda ver la tarea.'), b);
+    forma.append(f.campo, pie);
+    const l = crea('ul');
+    l.append(...(f.d.escrito.length ? f.d.escrito.map(u => escrito(u)) : [crea('li', 'mt-fdice callado', 'Nadie ha escrito nada todavía.')]));
+    abajo.push(forma, l);
+  }
+  caja.replaceChildren(arriba, ...abajo);
+  caja.scrollTop = y;
+  if(estaba && !f.campo.disabled) f.campo.focus();
 }
 const colorea = filas => { for(const f of filas) for(const [c, x] of Object.entries(f.celdas)) if(x.color) (v.colores[c] = v.colores[c] || {})[x.t] = x.color; };
 
@@ -67,9 +149,10 @@ async function guarda(f, c, que, td){
 function cambia_fila(f, d){
   const i = v.d ? v.d.filas.findIndex(x => x.id === f.id) : -1;
   if(i >= 0 && d && d.fila){ v.d.filas[i] = d.fila; colorea([d.fila]); }
+  if(v.f && v.f.d && v.f.id === f.id && d && d.fila) v.f.d.fila = d.fila;
 }
 const pon = (f, c, valor, td) => guarda(f, c, () => manos.tabla({tablero:v.id, tarea:f.id, nombre:f.nombre, columna:c.id, valor}), td);
-function editor(f, c, x, td){
+function editor(f, c, x, td, clave){
   const cierra = () => { if(v.celda){ v.celda = ''; pinta(); } };
   let campo;
   if(c.tipo === 'status' || c.tipo === 'people'){
@@ -93,7 +176,7 @@ function editor(f, c, x, td){
   }
   campo.setAttribute('aria-label', c.n + ' de ' + f.nombre);
   // Al salir de una fecha elegida se guarda; de lo demas, se deja como estaba.
-  campo.onblur = () => { if(v.celda !== f.id + '|' + c.id) return; if(campo.dataset.listo && campo.value !== x.t.slice(0, 10)) pon(f, c, campo.value, td); else cierra(); };
+  campo.onblur = () => { if(v.celda !== clave) return; if(campo.dataset.listo && campo.value !== x.t.slice(0, 10)) pon(f, c, campo.value, td); else cierra(); };
   const al_tecla = campo.onkeydown;
   campo.onkeydown = e => { if(e.key === 'Escape'){ e.stopPropagation(); cierra(); } else if(al_tecla) al_tecla(e); };
   return campo;
@@ -110,11 +193,11 @@ function archivos(f, c, x, td){
 }
 // 4500000 se lee 4.500.000. Lo que no sea un numero pelado (con su moneda, un porcentaje) se deja como viene.
 const con_puntos = t => /^-?\d+(\.\d+)?$/.test(t) ? t.replace('.', ',').replace(/\d+/, n => n.replace(/\B(?=(\d{3})+$)/g, '.')) : t;
-function celda(f, c){
-  const x = f.celdas[c.id] || {t:''}, td = crea('td', 'mt-' + c.tipo), clave = f.id + '|' + c.id;
+function celda(f, c, donde){
+  const x = f.celdas[c.id] || {t:''}, td = crea('td', 'mt-' + c.tipo), clave = (donde || '') + f.id + '|' + c.id;
   if(c.tipo === 'file'){ td.append(archivos(f, c, x, td)); return td; }
   if(v.celda === clave){
-    const campo = editor(f, c, x, td);
+    const campo = editor(f, c, x, td, clave);
     td.append(campo);
     td.className += ' mt-abierta';
     setTimeout(() => { campo.focus(); try{ if(campo.showPicker && campo.type !== 'text') campo.showPicker(); }catch(e){} }, 0);
@@ -199,9 +282,8 @@ function grupo(g, filas, columnas){
     const fila = crea('tr', f.id === v.senala ? 'mt-esta' : ''), nombre = crea('th', 'mt-nombre'), que = crea('div');
     nombre.scope = 'row';
     if(g.color) nombre.style.borderLeftColor = g.color;
-    const n = crea('span', '', f.nombre); n.title = f.nombre;
-    que.append(n, boton('mt-pide', 'Pedir a LIV', () => manos.escribe('En Monday, con la tarea «' + f.nombre + '» del tablero «' + v.d.nombre + '»: ')));
-    if(f.url) que.append(boton('mt-pide', 'Abrir', () => al_lado(f.url)));
+    const n = boton('mt-abre', undefined, () => ve_ficha(f.id, f.nombre)); n.append(crea('span', '', f.nombre)); n.title = f.nombre;
+    que.append(n);
     nombre.append(que);
     fila.append(nombre, ...columnas.map(c => celda(f, c)));
     cuerpo.append(fila);
@@ -209,6 +291,7 @@ function grupo(g, filas, columnas){
   return cuerpo;
 }
 function pinta(){
+  pinta_ficha();
   const d = v.d && v.d.id === v.id ? v.d : null, elige = $('mtElige'), caja = $('mtTabla'), mas_columnas = $('mtColumnas');
   $('mtDice').textContent = v.dice; $('mtDice').hidden = !v.dice;
   elige.replaceChildren(...v.lista.map(t => { const o = crea('option', '', t.nombre + (t.espacio ? ' · ' + t.espacio : '')); o.value = t.id; o.selected = t.id === v.id; return o; }));
@@ -247,7 +330,7 @@ function tableros(lista, gente){
 function arranca(m){
   manos = m;
   $('mtElige').onchange = () => abre($('mtElige').value);
-  $('mtAlDia').onclick = () => trae(true);
+  $('mtAlDia').onclick = () => { trae(true); if(v.f && !v.f.manda) ve_ficha(v.f.id, v.f.nombre); };
   $('mtColumnas').onclick = () => { if(!v.todas.delete(v.id)) v.todas.add(v.id); $('mtTabla').scrollLeft = 0; pinta(); };
   // Al cambiar de tamano la ventana se vuelve a repartir; con una celda abierta no, que se perderia lo escrito.
   if(typeof ResizeObserver === 'function') new ResizeObserver(() => { if(v.d && !v.celda && Math.abs($('mtTabla').clientWidth - v.ancho) > 1) pinta(); }).observe($('mtTabla'));
@@ -255,5 +338,5 @@ function arranca(m){
   $('mtForma').onsubmit = e => { e.preventDefault(); v.busca = $('mtBusca').value.trim(); v.senala = ''; trae(true); };
   $('mtBusca').oninput = () => { if(!$('mtBusca').value && v.busca){ v.busca = ''; trae(true); } };
 }
-return Object.freeze({arranca, tableros, abre, trae, _:{v, pinta, reparte}});
+return Object.freeze({arranca, tableros, abre, trae, _:{v, pinta, reparte, ve_ficha}});
 })();

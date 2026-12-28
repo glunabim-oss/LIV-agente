@@ -35,7 +35,7 @@ function abre(vista='resumen'){
   const doc={body:new El('body'),createElementNS:(ns,t)=>new El(t),getElementById:id=>ids[id]||Object.values(ids).flatMap(e=>e.todos(k=>k.id===id))[0]||null,createElement:t=>new El(t)};
   const manos={cual:()=>'monday',di:f=>hecho.push(['di',f]),agenda:()=>hecho.push(['agenda']),escribe:t=>hecho.push(['escribe',t]),conexion:q=>hecho.push(['conexion',q]),
     escena:async x=>{hecho.push(['escena',plano(x)]);return c.d},monday:async x=>{hecho.push(['monday',plano(x)]);if(c.falla)throw new Error(c.falla);return c.d},
-    tabla:async x=>{hecho.push(['tabla',plano(x)]);if(c.falla)throw new Error(c.falla);return x.tarea?{fila:c.fila}:x.sigue?c.mas:c.tabla},archivo:async(x,a)=>{hecho.push(['archivo',plano(x),a.name]);return {fila:c.fila}}};
+    tabla:async x=>{hecho.push(['tabla',plano(x)]);if(c.falla)throw new Error(c.falla);return x.ficha||'escribe' in x?c.ficha:x.tarea?{fila:c.fila}:x.sigue?c.mas:c.tabla},archivo:async(x,a)=>{hecho.push(['archivo',plano(x),a.name]);return {fila:c.fila}}};
   const [M,T]=vm.runInNewContext(ui('tablon.js')+'\n'+ui('sistema.js')+'\n'+ui('monday.js')+'\n;[LivMonday,LivTablon._]',{document:doc,console,setTimeout:(f,ms)=>relojes.push([f,ms]),clearTimeout(){},window:{screen:{availWidth:2000,availHeight:1000,availLeft:0,availTop:0},open:(...x)=>hecho.push(['abre',...x])}});
   M.arranca(manos);
   M._.v.vista=vista;
@@ -160,8 +160,46 @@ test('Subir un archivo a su celda, traer más tareas y abrir Monday al lado',asy
   v.ids.mtFuera.onclick();
   assert.deepEqual(v.hecho.at(-1).slice(0,2),['abre','https://estudio.monday.com/boards/1']);
   assert.match(v.hecho.at(-1)[3],/noopener.*left=800/);
-  const antes=v.hecho.length;v.b('Abrir')[1].onclick();
-  assert.equal(v.hecho.length,antes,'una dirección que no es de Monday no se abre');
+  // La de una tarea se abre desde su ficha, y solo si es de Monday.
+  for(const [url,sale] of [['https://estudio.monday.com/boards/1/pulses/71',true],['javascript:alert(1)',false]]){
+    v.c.ficha={fila:{...TABLA().filas[0],url},subtareas:[],escrito:[]};v.b('Hospital <b>')[0].onclick();await quieto();
+    const antes=v.hecho.length;v.ids.mtFicha.todos(k=>k.tag==='button'&&k.textContent==='Abrir en Monday')[0].onclick();
+    assert.equal(v.hecho.length>antes,sale,url);
+  }
+});
+const FICHA=()=>({fila:TABLA().filas[0],subtareas:[{nombre:'Planta <i>',url:'',estado:{t:'Listo',color:'#00c875'},quien:'Luis Ortega',dia:'2027-01-10'}],
+  escrito:[{quien:'Luis Ortega',cuando:'2026-12-27T10:00:00Z',dice:'<img src=x> Revisado',archivos:['plano.pdf'],respuestas:[{quien:'',cuando:'x',dice:'Gracias',archivos:[],respuestas:[]}]}]});
+test('Pulsar una tarea la abre entera al lado: sus celdas se cambian, y lo de otros es solo texto',async()=>{
+  const v=await enTablero(v=>{v.c.ficha=FICHA();v.c.fila={...TABLA().filas[0],celdas:{pago:{t:'Pagado',color:'#00c875'}}}}),f=v.ids.mtFicha;
+  assert.equal(f.hidden,true);
+  v.b('Hospital <b>')[0].onclick();
+  assert.equal(f.hidden,false,'se abre ya, antes de que llegue');
+  await quieto();
+  assert.deepEqual(v.hecho.at(-1),['tabla',{tablero:'1',ficha:'71'}]);
+  for(const t of ['Este mes','Planta <i>','Luis Ortega · 10/01/2027','<img src=x> Revisado','plano.pdf','Gracias','Alguien'])assert.ok(f.textContent.includes(t),t);
+  const b=t=>f.todos(k=>k.tag==='button'&&k.textContent===t)[0];
+  b('Pendiente').onclick();
+  assert.deepEqual([f,v.ids.mtTabla].map(c=>c.todos(k=>k.tag==='select').length),[1,0],'se edita donde se ha pulsado, no en los dos sitios');
+  const s=f.todos(k=>k.tag==='select')[0];s.value='Pagado';s.onchange();await quieto();
+  assert.deepEqual(v.hecho.at(-1),['tabla',{tablero:'1',tarea:'71',nombre:'Hospital <b>',columna:'pago',valor:'Pagado'}]);
+  assert.ok(b('Pagado'));assert.equal(v.b('Pagado').length,2,'y en el tablero también');
+  b('×').onclick();
+  assert.deepEqual([f.hidden,f.children.length],[true,0]);
+});
+test('Escribir una actualización: solo al publicar, y si falla no se pierde lo escrito',async()=>{
+  const v=await enTablero(v=>{v.c.ficha=FICHA()}),f=v.ids.mtFicha;
+  v.M.mira('1','71',true);await quieto();
+  const campo=()=>f.todos(k=>k.tag==='textarea')[0],forma=()=>f.todos(k=>k.tag==='form')[0],antes=v.hecho.length;
+  await forma().onsubmit({preventDefault(){}});
+  assert.equal(v.hecho.length,antes,'vacía no sale');
+  campo().value='Enviado al cliente';campo().oninput();v.T.pinta();
+  assert.equal(campo().value,'Enviado al cliente','repintar no se lo lleva');
+  v.c.falla='No hay internet. [MONDAY_RED]';
+  await forma().onsubmit({preventDefault(){}});
+  assert.equal(campo().value,'Enviado al cliente');assert.ok(f.textContent.includes('No hay internet.'));
+  v.c.falla=null;await forma().onsubmit({preventDefault(){}});
+  assert.deepEqual(v.hecho.at(-1),['tabla',{tablero:'1',tarea:'71',nombre:'Hospital <b>',escribe:'Enviado al cliente'}]);
+  assert.equal(campo().value,'');
 });
 test('Lo que LIV acaba de cambiar se vuelve a pedir y se señala',async()=>{
   const v=abre();v.c.tabla=TABLA();await v.M.trae();

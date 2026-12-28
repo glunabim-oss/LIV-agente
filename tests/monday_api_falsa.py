@@ -222,6 +222,15 @@ class Api:
         t, desde = v["c"].split("|")
         return {"next_items_page": {"cursor": None, "items": [self._item(t, x) for x in self.enteros[t]["items"][int(desde):]]}}
 
+    def Ficha(self, q, v, quien):
+        """Una tarea con lo suyo. `cuelga[tarea]`: (subtareas, actualizaciones)."""
+        out = []
+        for i in self.Filas(q, v, quien)["items"]:
+            subs, dichos = getattr(self, "cuelga", {}).get(i["id"], ([], []))
+            ya = [{"id": "9", "text_body": p[2]["b"].replace("<br>", "\n"), "created_at": hace(0), "creator": {"name": "Ana Ruiz"}} for p in self.puesto if p[0] == "comenta" and p[2]["i"] == i["id"]]
+            out.append({**i, "subitems": subs or None, "updates": (ya + dichos)[:v["n"]]})
+        return {"items": out}
+
     def Filas(self, q, v, quien):
         return {"items": [self._item(t, x) for t, b in self.enteros.items() for x in b["items"] if x["id"] in v["i"]]}
 

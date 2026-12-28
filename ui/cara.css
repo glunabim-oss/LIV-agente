@@ -1769,8 +1769,6 @@ button.mo-cifra:hover{background:var(--alza)}
 .mt thead .mt-nombre{z-index:3;padding-left:12px;background:var(--hueco)}
 .mt-nombre div{display:flex;align-items:center;gap:8px}
 .mt-nombre div span{flex:1;font-size:14px;line-height:17px}
-.mt-pide{flex:none;padding:4px 6px;border:0;border-radius:7px;background:var(--alza);color:var(--enlace);font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer;display:none}
-.mt tr:is(:hover,:focus-within) .mt-pide{display:block}
 .mt .mt-grupo th{position:sticky;left:0;z-index:1;padding:12px 0 4px 12px;border-right:0;background:var(--tarjeta);text-align:left;white-space:nowrap}
 .mt .mt-grupo td{border-right:0}
 .mt-grupo button{padding:0;border:0;background:none;font-size:15px;font-weight:700;color:var(--texto);cursor:pointer}

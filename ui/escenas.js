@@ -1265,7 +1265,7 @@ function abre_hallado(x){
   if(x.que === 'proyecto') abre_entrega({n:x.n});
   else if(x.que === 'contacto'){ pon('contactos'); elige(x.n); }
   else if(x.que === 'tablero'){ pon('monday'); LivMonday.mira(x.n); }
-  else if(x.que === 'monday'){ pon('monday'); LivMonday.mira(x.tablero, x.n); }
+  else if(x.que === 'monday'){ pon('monday'); LivMonday.mira(x.tablero, x.n, true); }
   else if(x.que === 'tarea'){ const t = lo_visto && (lo_visto.tareas.pendientes || []).find(t => t.n === x.n); if(t) manos.editaTarea(t); else pon('agenda'); }
   else if(x.que === 'cita'){ al_dia(x.dia); if(escena === 'agenda') trae_mes(); else pon('agenda'); }
   else if(x.que === 'reunion'){ pon('reuniones'); LivReuniones.elige(x.n); }
@@ -1295,7 +1295,7 @@ function arranca(m){
   $('mesHoy').onclick = () => por_semana() ? LivSemana.mueve(0) : mueve(0);
   for(const b of $('agendaVistas').children) b.onclick = () => vista_agenda(b.dataset.vista);
   $('tareaAbre').onclick = () => manos.nuevaTarea();
-  LivSemana.arranca({escena:manos.escena, cita:manos.cita, tarea:t => manos.editaTarea(t), obra:abre_entrega, mia:a => { pon('monday'); LivMonday.mira(a.t, a.id); },
+  LivSemana.arranca({escena:manos.escena, cita:manos.cita, tarea:t => manos.editaTarea(t), obra:abre_entrega, mia:a => { pon('monday'); LivMonday.mira(a.t, a.id, true); },
     elige:dia => { const otro = dia.slice(0, 7) !== mes.anio + '-' + dos(mes.mes); al_dia(dia); if(otro) trae_mes(); else pinta_mes(); if(manos.diaElegido) manos.diaElegido(dia, true); }});
   LivMarco.arranca({busca:async texto => (await manos.escena({cual:'busca', texto})).hay, pregunta:manos.di, elige:abre_hallado, haz:haz_apunte});
   $('correoRefresca').onclick = () => { buzon.sale = ''; trae_correo({refresca:true, sitio:la_carpeta()}); };

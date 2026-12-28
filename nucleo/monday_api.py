@@ -34,6 +34,11 @@ CONSULTAS: dict[str, tuple[str, ...]] = {
     "tablero": (_TABLERO % _FILA, _TABLERO % _FILA_LISA),
     "sigue_tablero": tuple("query SigueTablero($c: String!, $n: Int!) { next_items_page(cursor: $c, limit: $n) { cursor items { %s } } }" % f for f in (_FILA, _FILA_LISA)),
     "filas": tuple("query Filas($i: [ID!]) { items(ids: $i) { board { id } %s } }" % f for f in (_FILA, _FILA_LISA)),
+    # Una tarea con lo que cuelga de ella: sus subtareas y lo que se ha escrito en ella.
+    "ficha": tuple("query Ficha($i: [ID!], $n: Int!) { items(ids: $i) { board { id } %s subitems { id name url column_values { id type text %s } } "
+                   "updates(limit: $n) { id text_body created_at creator { name } %s } } }" % f
+                   for f in ((_FILA, "... on StatusValue { label_style { color } }", "replies { id text_body created_at creator { name } } assets { name }"),
+                             (_FILA_LISA, "", ""))),
     # Como esta montado: que enlaza con que, de donde sale cada espejo, las formulas y donde estan los subelementos.
     "esqueleto": tuple("query Esqueleto($t: [ID!], $n: Int!) { boards(ids: $t, limit: $n) { id name state %s items_count "
                        "columns { id title type archived settings } groups { id title archived } } }" % x for x in ("access_level", "")),

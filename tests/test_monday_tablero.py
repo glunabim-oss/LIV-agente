@@ -68,6 +68,37 @@ class VerTests(ConTablero):
         self.api.enteros["101"]["groups"][0]["color"] = "red;background:url(x)"
         self.assertEqual(mt.ver("101")["grupos"][0]["color"], "")
 
+    def test_a_task_comes_whole_with_what_hangs_from_it(self):
+        estado = {"id": "s", "type": "status", "text": "Listo", "label_style": {"color": "#00c875"}}
+        self.api.cuelga = {"10001": ([{"id": "5", "name": "Planta", "url": "", "column_values": [{"id": "p", "type": "people", "text": "Luis Ortega"}, estado, {"id": "d", "type": "date", "text": "2027-01-10"}]},
+                                      {"id": "6", "name": "Cortes", "column_values": []}],
+                                     [{"id": "1", "text_body": " <b>Revisado</b> ", "created_at": "2026-12-27T10:00:00Z", "creator": None, "assets": [{"name": "plano.pdf"}],
+                                       "replies": [{"id": "2", "text_body": "Gracias", "created_at": "2026-12-27T11:00:00Z", "creator": {"name": "Luis Ortega"}}]}])}
+        d = mt.desde_ventana({"tablero": "101", "ficha": "10001"})
+        self.assertEqual((d["fila"]["nombre"], d["fila"]["celdas"]["pago"]["t"]), ("Hospital de Talca", "Facturado"))
+        self.assertEqual([(s["nombre"], s["estado"], s["quien"], s["dia"]) for s in d["subtareas"]],
+                         [("Planta", {"t": "Listo", "color": "#00c875"}, "Luis Ortega", "2027-01-10"), ("Cortes", {"t": ""}, "", "")])
+        u, = d["escrito"]
+        self.assertEqual((u["quien"], u["dice"], u["archivos"], [r["dice"] for r in u["respuestas"]]), ("", "<b>Revisado</b>", ["plano.pdf"], ["Gracias"]), "tal cual: la ventana lo pone como texto")
+        self.api.vieja = True
+        self.assertEqual(mt.ficha("101", "10001")["fila"]["nombre"], "Hospital de Talca")
+
+    def test_a_task_of_another_board_is_not_shown_as_if_it_were_of_this_one(self):
+        self.cae("MONDAY_TAREA", mt.ficha, "102", "10001")
+        self.cae("MONDAY_TAREA", mt.ficha, "101", "99999")
+        self.cae("MONDAY_TAREA", mt.ficha, "101", "1) { x }")
+
+    def test_the_person_writes_an_update_with_her_hand_and_only_in_a_task_she_has_seen(self):
+        dato = {"tablero": "101", "tarea": "10001", "nombre": "Hospital de Talca", "escribe": "Enviado <hoy>\ny firmado"}
+        self.cae("MONDAY_TAREA", mt.desde_ventana, dato)
+        mt.ficha("101", "10001")
+        self.cae("MONDAY_VACIO", mt.desde_ventana, {**dato, "escribe": "  "})
+        self.cae("MONDAY_LARGO", mt.desde_ventana, {**dato, "escribe": "x" * (mt.COMENTARIO + 1)})
+        self.assertEqual(self.api.puesto, [])
+        d = mt.desde_ventana(dato)
+        self.assertEqual([(q, v) for q, _, v in self.api.puesto], [("comenta", {"i": "10001", "b": "Enviado &lt;hoy&gt;<br>y firmado"})])
+        self.assertEqual(len(d["escrito"]), 1, "y se ve lo que ha quedado")
+
     def test_a_board_that_is_no_longer_there_is_said(self):
         del self.api.enteros["102"]
         self.cae("MONDAY_TABLERO", mt.ver, "Compras")

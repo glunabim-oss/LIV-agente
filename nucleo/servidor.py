@@ -729,9 +729,8 @@ class Puerta(BaseHTTPRequestHandler):
             # Un clic en el panel de Monday: recorrerlo, elegir tableros, escribir una nota, o cambiar una tarea o un agente a mano.
             self._responde(_json(monday.desde_ventana(dato)))
         elif ruta == "monday_tabla":
-            # Un tablero de Monday entero, mas tareas de el, o una celda que la persona cambia con su mano.
-            self._responde(_json(monday_tablero.cambia_celda(dato) if dato.get("tarea") else
-                                 monday_tablero.ver(dato.get("tablero"), dato.get("busca"), dato.get("sigue") or "")))
+            # Un tablero de Monday, una tarea suya entera, o lo que la persona cambia o escribe en ella con su mano.
+            self._responde(_json(monday_tablero.desde_ventana(dato)))
         elif ruta == "monday_archivo":
             # Un archivo que la persona pone en una celda del tablero. De donde es va en las cabeceras.
             donde = [urllib.parse.unquote(self.headers.get(c) or "") for c in ("X-Tablero", "X-Tarea", "X-Columna", "X-Nombre")]
