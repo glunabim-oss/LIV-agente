@@ -26,7 +26,10 @@ RECUERDA, TROZO = 8, 600           # lo que se le cuenta a Claude al retomarlo: 
 LARGO = 20_000                     # letras que se guardan de una respuesta
 ES = re.compile(r"t_[0-9a-f]{12}")
 CORTADO = "LIV se cerró a mitad de esto. Mira cómo quedó antes de volver a pedirlo."
-ESPERA_SITIO = "En cola: empieza solo cuando acabe otro trabajo. Si LIV se cierra antes, no se hace y hay que pedirlo otra vez."
+ESPERA_SITIO = "En cola: empieza solo cuando acabe otro trabajo. Si LIV se cierra antes, lo guardo y al abrirla te pregunto."
+SIN_GUARDAR = "En cola: empieza solo cuando acabe otro trabajo. No he podido guardarlo en el disco: si LIV se cierra antes, pídelo otra vez."
+SE_QUEDO = "Estaba en cola y no llegó a empezar. Pulsa «Empezar», o escríbeme aquí si quieres cambiar algo."
+NO_EMPEZO = "No llegó a empezar. Pídelo otra vez."
 _CERROJO = threading.RLock()
 
 
@@ -167,8 +170,24 @@ def empieza(chat: str, turno: str, dicho: str) -> None:
 
 
 def en_cola(chat: str, dicho: str) -> None:
-    """Lo pedido, que empezara cuando quepa. Si LIV se cierra antes, al abrir el chat se ve que no se hizo."""
-    _suma(chat, {"turno": "tu_cola", "dicho": str(dicho or "")[:LARGO], "ev": [{"t": "nota", "d": ESPERA_SITIO}]})
+    """Lo pedido, que empezara cuando quepa. Mientras no haya nada detras, es que no ha empezado; como esta, lo sabe la cola."""
+    _suma(chat, {"turno": "tu_cola", "dicho": str(dicho or "")[:LARGO], "ev": [{"t": "nota", "d": NO_EMPEZO}]})
+
+
+def sin_empezar(chat: str) -> bool:
+    """Si lo ultimo que consta de un chat es que se puso en la cola. Lo pedido se apunta antes de ponerse, asi que es seguro."""
+    try:
+        lineas = lugar.insiste(lambda: _hoja(chat).read_text(encoding="utf-8")).splitlines()
+    except FileNotFoundError:
+        return True
+    except (OSError, UnicodeDecodeError):
+        return True                                # no se sabe: se ensena, y lo decide la persona
+    for linea in reversed(lineas):
+        try:
+            return json.loads(linea)["turno"] == "tu_cola"
+        except (ValueError, KeyError, TypeError):
+            continue
+    return True
 
 
 def _resume(eventos: list) -> list:
@@ -218,8 +237,9 @@ def llega(chat: str, eventos: list) -> None:
     toca(chat)
 
 
-def turnos(chat: str, marcha: str = "") -> list[dict]:
-    """Todos, del primero al ultimo. `marcha`: el que esta en curso, que lo cuenta la sesion y aqui no sale."""
+def turnos(chat: str, marcha: str = "", cola: str = "") -> list[dict]:
+    """Todos, del primero al ultimo. `marcha`: el que esta en curso, que lo cuenta la sesion y aqui no sale. `cola`: que se
+    dice de lo que se puso en la cola y no ha empezado."""
     fila(chat)
     try:
         crudo = lugar.insiste(lambda: _hoja(chat).read_text(encoding="utf-8"))
@@ -236,14 +256,19 @@ def turnos(chat: str, marcha: str = "") -> list[dict]:
         if not isinstance(dato, dict) or not isinstance(dato.get("turno"), str):
             continue
         uno = sale.setdefault(dato["turno"], {"t": dato.get("t"), "turno": dato["turno"], "dicho": "", "eventos": None})
-        if dato["turno"] != "tu_cola":
-            sale.pop("tu_cola", None)              # ya le ha llegado el turno: lo que cuenta es eso
+        espero = sale.get("tu_cola") if dato["turno"] != "tu_cola" else None
+        if espero:
+            espero["eventos"] = []                 # ya no espera: o le ha llegado el turno, o se le dijo algo mas
+            if dato.get("dicho") == espero["dicho"]:
+                sale.pop("tu_cola")
         if dato.get("dicho"):
             uno["dicho"] = str(dato["dicho"])
         if isinstance(dato.get("ev"), list):
             uno["eventos"] = [e for e in dato["ev"] if isinstance(e, dict) and e.get("t")]
-    if marcha:
-        sale.pop("tu_cola", None)
+    if marcha and marcha not in sale:
+        sale.pop("tu_cola", None)                  # acaba de empezar y aun no esta apuntado
+    elif cola and "tu_cola" in sale and sale["tu_cola"]["eventos"]:
+        sale["tu_cola"]["eventos"] = [{"t": "nota", "d": cola}]
     sale.pop(marcha, None)
     return [u if u["eventos"] is not None else {**u, "eventos": [{"t": "nota", "d": CORTADO}]} for u in sale.values()]
 
@@ -295,16 +320,17 @@ def _nombre_programa(cual) -> str:
     return p.nombre if p else ""
 
 
-def vista(chat: dict, marcha=(), esperan=(), cola=()) -> dict:
+def vista(chat: dict, marcha=(), esperan=(), cola=(), quedan=()) -> dict:
     return {"id": chat["id"], "titulo": str(chat.get("titulo") or "Trabajo"), "carpeta": str(chat.get("carpeta") or ""),
             "programa": _nombre_programa(chat.get("programa")), "cuando": _cuando(chat.get("tocado")), "usd": round(float(chat.get("usd") or 0.0), 3),
-            "como": "marcha" if chat["id"] in marcha else "espera" if chat["id"] in esperan else "cola" if chat["id"] in cola else ""}
+            "como": "marcha" if chat["id"] in marcha else "espera" if chat["id"] in esperan else "cola" if chat["id"] in cola
+            else "parada" if chat["id"] in quedan else ""}
 
 
-def panel(marcha=(), esperan=(), cola=()) -> dict:
+def panel(marcha=(), esperan=(), cola=(), quedan=()) -> dict:
     todo = _todo()
     ids = {c["id"] for c in todo["carpetas"]}
-    chats = [vista(c, marcha, esperan, cola) for c in sorted(todo["chats"], key=lambda c: -float(c.get("tocado") or 0))]
+    chats = [vista(c, marcha, esperan, cola, quedan) for c in sorted(todo["chats"], key=lambda c: -float(c.get("tocado") or 0))]
     for c in chats:
         if c["carpeta"] not in ids:
             c["carpeta"] = ""
@@ -314,8 +340,8 @@ def panel(marcha=(), esperan=(), cola=()) -> dict:
             "proyectos": sorted({p["nombre"] for p in proyectos._todo()["proyectos"]}, key=agenda._plano)}
 
 
-def abre(chat: str, marcha: str = "", entero: bool = False) -> dict:
-    todos = turnos(chat, marcha)
+def abre(chat: str, marcha: str = "", entero: bool = False, cola: str = "") -> dict:
+    todos = turnos(chat, marcha, cola)
     van = todos if entero else todos[-ENSENA:]
     return {"id": chat, "turnos": [{"dicho": t["dicho"], "eventos": t["eventos"]} for t in van], "antes": len(todos) - len(van)}
 

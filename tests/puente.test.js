@@ -3404,3 +3404,27 @@ test('Lo aprobado que no llegó a salir se puede volver a ver, y no se hace solo
   assert.deepEqual(pedidos.map(p=>({...p})),[{id:'op_1'}]);
   assert.deepEqual([deClase(v,'permiso aclara').length,deClase(v,'permiso').length],[0,1]);
 });
+
+// ───── Lo que quedo en cola al cerrarse LIV ─────
+const EN_COLA=n=>Array.from({length:n},(_,i)=>({...CHAT,id:'t_00000000000'+i,titulo:'Trabajo '+i,como:'parada'}));
+test('Al abrir LIV se pregunta por lo que quedó sin empezar, y nada empieza hasta el clic',async()=>{
+  const chats=EN_COLA(5), pedidos=[];
+  const v=await abre({trabajos:()=>({carpetas:[],chats,proyectos:[]}),trabajo:c=>{pedidos.push(c);for(const x of chats)x.como='marcha';return {carpetas:[],chats,proyectos:[],id:''}},
+    sesion:()=>({turno:null,permisos:[],abiertas:[],quedan:chats.map(c=>({hilo:c.id,titulo:c.titulo}))})});
+  assert.match(v.ids.aviso.textContent,/quedaron 5 trabajos sin empezar: «Trabajo 0», «Trabajo 1», «Trabajo 2» y 2 más\./);
+  assert.deepEqual(pedidos,[]);
+  v.ids.aviso.children.find(k=>k.textContent==='Empezarlos').onclick();await new Promise(r=>setTimeout(r,20));
+  assert.deepEqual(JSON.parse(JSON.stringify(pedidos)),[{hace:'empieza',id:''}]);
+  assert.equal(v.ids.aviso.hidden,true);
+});
+test('Escribir en un chat que esperaba quita la línea que decía que no había empezado',async()=>{
+  const [uno]=EN_COLA(1);
+  const v=await abre({trabajos:()=>({carpetas:[],chats:[uno],proyectos:[]}),
+    trabajo_abre:c=>({id:c.id,antes:0,dibujos:[],turnos:[{dicho:'trabajo 0',eventos:[{t:'nota',d:'Estaba en cola y no llegó a empezar.'}]}]}),
+    turno:()=>[{t:'texto',d:'Hecho.'},FIN]});
+  v.caja.escena='charla';
+  await vm.runInNewContext('LivTrabajos.abre("'+uno.id+'")',v.caja);
+  assert.ok(v.lineas().some(l=>/no llegó a empezar/.test(l[1])));
+  await v.escribe('hazlo');
+  assert.deepEqual(v.lineas().map(l=>l[1]),['trabajo 0','hazlo','Hecho.']);
+});

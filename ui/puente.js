@@ -1669,6 +1669,17 @@ function sigueSolas(solas){
     if(delanteDe)LivTrabajos.abre(x.hilo);                            // con lo que ya tuviera de antes
   }
 }
+// Lo que estaba en cola al cerrar LIV no empieza solo: gasta, y puede pedir clics. Se pregunta, y si no, espera en «Trabajar».
+function quedaron(quedan){
+  if(!quedan.length)return;
+  const son=quedan.slice(0,3).map(q=>'«'+q.titulo+'»'), mas=quedan.length-son.length, uno=quedan.length===1;
+  if(mas)son.push(mas+' más');
+  const cuales=son.length>1?son.slice(0,-1).join(', ')+' y '+son.at(-1):son[0];
+  aviso(uno?'Al cerrar LIV quedó sin empezar '+cuales+'.':'Al cerrar LIV quedaron '+quedan.length+' trabajos sin empezar: '+cuales+'.',true,
+    [{texto:uno?'Empezarlo':'Empezarlos',hace:()=>{aviso();LivTrabajos.empieza()}},
+     {texto:'Ver',hace:()=>{aviso();if(uno)verHilo(quedan[0].hilo);else LivEscenas.pon('charla')}}],true);
+  avisoDe='quedan';
+}
 async function retoma(){
   let d;
   try{d=await dame('sesion',{})}catch(e){retomado=true;return}
@@ -1691,6 +1702,7 @@ async function retoma(){
   }
   for(const ev of d.permisos||[])LivPermisos.pon(ev);
   for(const o of d.abiertas||[])LivPermisos.aclara(o);
+  quedaron(d.quedan||[]);
   if(t&&suyo!=='liv'&&(t.marcha||(d.permisos||[]).length))LivEscenas.pon('charla');
   miraHilos();
   for(const v of siguen)turno('',null,false,{sigue:v});
@@ -1766,6 +1778,8 @@ async function turno(ruta,cuerpo,audio=false,como={}){
   if(turnos.has(t.quien)||cerrada)return;
   turnos.set(t.quien,t);
   if(cuerpo&&typeof cuerpo.texto==='string')t.dicho=cuerpo.texto;
+  // Escribir en un chat que esperaba en la cola lo empieza: fuera la línea que decía que no había empezado.
+  if(ruta==='turno'&&esChat(t.hilo)&&LivTrabajos.sale(t.hilo))for(const k of piezas(t.hilo))if(k.classList.contains('falla'))k.remove();
   const cerca=()=>t.quien===deQuien(hiloDeAqui());
   if(cerca()){
     // Grabando una reunión se le puede escribir, pero contesta por escrito: su voz saldría en la grabación.
@@ -2449,6 +2463,7 @@ async function arranca(){
   if(correoPuesto())miraLleva();
   pon('reposo');
   await LivTrabajos.arranca({dame,fallo:e=>aviso(sinCodigo(e),true),cambia:cambiaChat,viva:id=>turnos.has(id)&&turnos.get(id).entero,
+    empiezan:()=>{if(avisoDe==='quedan')aviso();return late()},
     taller:()=>LivTaller.trae(),programa:cual=>LivTaller.trae({programa:cual}),
     escribe:frase=>{$('trLista').classList.remove('a-la-vista');LivEscenas.escribir(true);if(frase)$('dicho').value=frase;$('dicho').focus()}});
   await retoma();                                  // después de «reposo»: si LIV seguía trabajando, es lo que se tiene que ver

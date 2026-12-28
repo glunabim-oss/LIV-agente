@@ -557,13 +557,20 @@ Mientras, sigue libre para ti.
 - Cada agente pide permiso igual que siempre: el aviso te dice cuál espera.
 - Lo que va seguido (el informe con lo que salga del PDF) va en un solo chat. Lo
   de un momento, como abrir algo o apuntar una cita, lo hace ella.
-- Si cierras LIV con trabajos en cola, no se hacen: lo verás al abrir su chat.
+- Si cierras LIV, o se va la luz, con trabajos en cola, no se pierden. Al
+  abrirla te dice cuáles quedaron sin empezar y los empiezas con «Empezarlos»,
+  o uno a uno con «Empezar», dentro de su chat. No arrancan solos porque gastan
+  y pueden necesitar tus clics. Si quieres cambiar algo, escríbelo en su chat:
+  empieza con lo que pediste y con lo que añadas.
+- El que ya estaba trabajando al cerrarse no se repite: en su chat pone que se
+  cortó, para que mires cómo quedó antes de volver a pedirlo.
 
 Si le pides trabajo desde su pantalla («LIV»), se abre un chat con lo que
 llevabais hablado. Lo que pides desde otra pestaña (Correo, Agenda...) sale en
 «Desde otras pestañas» y no se guarda como chat.
 Los chats se guardan en este PC, se quedan al cerrar LIV y entran en la copia
 de seguridad de cada día. Las fotos que mandas no se guardan: queda su nombre.
+Solo las de un trabajo en cola están en el disco, y se borran cuando empieza.
 Al retomar uno tras cerrar LIV, Claude recibe un resumen de lo último, no el
 chat entero: si importa un dato antiguo, díselo otra vez.
 

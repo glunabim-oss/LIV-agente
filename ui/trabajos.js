@@ -8,12 +8,14 @@
      LivTrabajos.abierto()       cual se tiene delante
      LivTrabajos.carpeta()       donde ira el proximo
      LivTrabajos.titulo(cual)    como se llama
+     LivTrabajos.empieza(cual)   lo que quedo sin empezar al cerrarse LIV: un chat, o todos sin decir cual
+     LivTrabajos.sale(cual)      se le ha escrito a uno que esperaba en la cola: empieza con eso. Dice si esperaba
      LivTrabajos.otras(hay)      si hay algo pedido desde otras pestanas que ver */
 const LivTrabajos=(()=>{
 const $=id=>document.getElementById(id);
 const crea=(tag,clase,texto)=>{const e=document.createElement(tag);if(clase)e.className=clase;if(texto!==undefined)e.textContent=texto;return e};
 const boton=(clase,texto,hace,que)=>{const b=crea('button',clase,texto);b.type='button';b.onclick=hace;if(que){b.title=que;b.setAttribute('aria-label',que)}return b};
-const COMO={marcha:'trabajando…',espera:'espera tu clic',cola:'en cola'};
+const COMO={marcha:'trabajando…',espera:'espera tu clic',cola:'en cola',parada:'sin empezar'};
 let manos=null, d={carpetas:[],chats:[],proyectos:[]}, abierto='', carpeta='', pedido=0, lista=0, hayOtras=false;
 let edita='', borra='', reloj=null, visto='';                 // la carpeta que se esta cambiando, y lo que se borra con otro clic
 const plegadas=new Set((()=>{try{return JSON.parse(localStorage.getItem('liv-plegadas')||'[]')}catch(e){return []}})());
@@ -73,6 +75,27 @@ function nace(chat){
   pinta();
 }
 
+/* ---------- lo que quedo sin empezar ---------- */
+async function empieza(cual=''){
+  const era=abierto, esperaba=(suyo(abierto)||{}).como==='parada';
+  if(!await manda({hace:'empieza',id:cual}))return false;
+  await manos.empiezan();
+  if(esperaba&&era===abierto)abre(abierto);      // decía que no había empezado
+  return true;
+}
+function sale(cual){
+  const c=suyo(cual);
+  if(!c||!['cola','parada'].includes(c.como))return false;
+  c.como='marcha';pinta();
+  return true;
+}
+function pon_quedan(quedan){
+  const caja=crea('div','tr-quedan'), uno=quedan.length===1;
+  caja.append(crea('p','',uno?'Al cerrar LIV quedó un trabajo sin empezar.':'Al cerrar LIV quedaron '+quedan.length+' trabajos sin empezar.'),
+    boton('tr-si',uno?'Empezarlo':'Empezarlos',e=>{if(e&&e.currentTarget)e.currentTarget.disabled=true;empieza()}));
+  return caja;
+}
+
 /* ---------- la lista ---------- */
 function fila(c){
   const b=boton('tr-chat'+(c.como?' '+c.como:''),undefined,()=>abre(c.id));
@@ -124,6 +147,8 @@ function pinta_lista(){
     if(x){edita='';plegadas.delete(x.carpeta);nuevo(x.carpeta)}
   }));
   if(d.danado)partes.push(crea('p','tr-nada','La lista de tus chats está dañada en el disco. Elige cómo seguir en Ajustes, «Versión y copia de seguridad».'));
+  const quedan=d.chats.filter(c=>c.como==='parada');
+  if(quedan.length)partes.push(pon_quedan(quedan));
   for(const c of d.carpetas)partes.push(pon_carpeta(c,d.chats.filter(x=>x.carpeta===c.id)));
   const sueltos=d.chats.filter(x=>!x.carpeta);
   if(sueltos.length)partes.push(d.carpetas.length?pon_carpeta({id:'',nombre:'Sin carpeta'},sueltos):grupo(sueltos));
@@ -151,6 +176,7 @@ function pinta_cabeza(){
   $('trPonNombre').hidden=!nombra;
   $('trAcciones').hidden=!c||nombra;
   $('trVuelve').hidden=!abierto;
+  $('trEmpieza').hidden=!c||c.como!=='parada'||nombra;
   if(!c)return;
   const lugar=$('trMueve'), op=(v,t)=>{const o=crea('option','',t);o.value=v;return o};
   lugar.replaceChildren(op('','Sin carpeta'),...d.carpetas.map(x=>op(x.id,x.nombre)));
@@ -190,6 +216,7 @@ function arranca(m){
     nombra=false;pinta();
   };
   $('trPonNombre').onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();nombra=false;pinta()}};
+  $('trEmpieza').onclick=async()=>{$('trEmpieza').disabled=true;await empieza(abierto);$('trEmpieza').disabled=false};
   $('trBorra').onclick=()=>dosClics(abierto,async()=>{const era=abierto;if(await manda({hace:'borra',id:era}))abre('')});
   $('trVer').onclick=()=>{$('trLista').classList.toggle('a-la-vista')};
   for(const b of $('trAtajos').children)b.onclick=()=>{
@@ -199,6 +226,6 @@ function arranca(m){
   pinta();
   return trae();
 }
-return Object.freeze({arranca,trae,abre,nace,nuevo,titulo,abierto:()=>abierto,carpeta:()=>carpeta,
+return Object.freeze({arranca,trae,abre,nace,nuevo,titulo,empieza,sale,abierto:()=>abierto,carpeta:()=>carpeta,
   otras(hay){if(hay===hayOtras)return;hayOtras=hay;if(!hay&&abierto==='otras')abierto='';pinta()}});
 })();

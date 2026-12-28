@@ -890,6 +890,6 @@ class Agente:
                 self.notas.append(f"[Mientras usabas el PC, la persona dijo: «{otra}».]")
             self.cerrojo.release()
 
-    def anota(self, nota: str) -> None:
+    def anota(self, nota: str, tope: int = 500) -> None:
         """Algo que paso fuera de un turno y que el modelo debe saber en el siguiente."""
-        self.notas.append(str(nota)[:500])
+        self.notas.append(str(nota)[:tope])

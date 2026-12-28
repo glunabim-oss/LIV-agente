@@ -67,6 +67,7 @@ A_MEDIAS = AGENTE / "a-medias.json"       # lo que se le ha pedido hablando con 
 TRABAJOS = AGENTE / "trabajos.json"       # las carpetas y los chats de «Trabajar»: sus nombres, no lo hablado
 INFORMES = AGENTE / "informes"            # el borrador del informe que lleva cada chat, y sus versiones
 CHATS = AGENTE / "chats"                  # y lo hablado y hecho en cada uno, un archivo por chat
+COLA = AGENTE / "en-cola"                 # los trabajos repartidos que aun no han empezado, un archivo por cada uno
 PROGRAMAS = AGENTE / "programas"          # los conectores que instala LIV, cada uno en su carpeta
 CAPTURAS = AGENTE / "capturas"
 VENTANA = AGENTE / "ventana"

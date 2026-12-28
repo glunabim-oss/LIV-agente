@@ -30,7 +30,7 @@ async function abre(d=PANEL(),{dame,viva=()=>false}={}){
   const T=vm.runInNewContext(ui('trabajos.js')+'\n;LivTrabajos',caja);
   await T.arranca({dame:async(ruta,c)=>{pedidos.push([ruta,JSON.parse(JSON.stringify(c))]);if(dame){const x=await dame(ruta,c,d);if(x!==undefined)return x}
       return ruta==='trabajo_abre'?{id:c.id,antes:0,turnos:[],dibujos:[]}:{...d,id:c.id}},
-    fallo:e=>hecho.push(['fallo',e.message]),cambia:(id,x)=>hecho.push(['cambia',id,!!x]),viva,taller:()=>hecho.push(['taller']),
+    fallo:e=>hecho.push(['fallo',e.message]),cambia:(id,x)=>hecho.push(['cambia',id,!!x]),viva,taller:()=>hecho.push(['taller']),empiezan:async()=>hecho.push(['empiezan']),
     programa:p=>hecho.push(['programa',p]),escribe:f=>hecho.push(['escribe',f])});
   const todos=(en=ids.trTodo)=>en.children.flatMap(k=>[k,...todos(k)]);
   return {T,ids,pedidos,hecho,relojes,guarda,body,todos,fila:t=>todos().find(k=>/^tr-chat/.test(k.className)&&k.textContent.includes(t)),
@@ -151,4 +151,34 @@ test('Una carpeta plegada sigue plegada al volver a pintar',async()=>{
   const caja=v.ids.trTodo.children[0];caja.open=false;caja.ontoggle();
   await v.T.trae();
   assert.deepEqual([v.ids.trTodo.children[0].open,JSON.parse(v.guarda['liv-plegadas'])],[false,[C1]]);
+});
+
+// ───── Lo que quedo sin empezar al cerrarse LIV ─────
+const QUEDAN=()=>({...PANEL(),chats:[chat(A,'Limpia el plano',C1,'parada'),chat(B,'Modela la caldera','','parada')]});
+test('Lo que quedó sin empezar se dice arriba de la lista, y con un clic empiezan todos',async()=>{
+  const v=await abre(QUEDAN(),{dame:(ruta,c,d)=>{if(ruta==='trabajo')for(const x of d.chats)x.como='marcha'}});
+  assert.match(v.ids.trTodo.children[0].textContent,/quedaron 2 trabajos sin empezar/);
+  assert.match(v.fila('Limpia el plano').textContent,/sin empezar/);
+  v.boton('Empezarlos').onclick();await espera();
+  assert.deepEqual([v.pedidos.at(-1),v.de('empiezan').length],[['trabajo',{hace:'empieza',id:''}],1]);
+  assert.equal(v.boton('Empezarlos'),undefined);
+});
+test('Uno solo se empieza desde su chat, y el botón no sale en los demás',async()=>{
+  const v=await abre({...PANEL(),chats:[chat(A,'Limpia el plano',C1,'parada'),chat(B,'Modela la caldera')]},
+    {dame:(ruta,c,d)=>{if(ruta==='trabajo')d.chats[0].como='cola'}});
+  await v.T.abre(B);assert.equal(v.ids.trEmpieza.hidden,true);
+  await v.T.abre(A);assert.equal(v.ids.trEmpieza.hidden,false);
+  await v.ids.trEmpieza.onclick();
+  assert.deepEqual(v.pedidos.slice(-2),[['trabajo',{hace:'empieza',id:A}],['trabajo_abre',{id:A}]],'si se queda en la cola, su chat lo dice');
+  assert.equal(v.ids.trEmpieza.hidden,true);
+});
+test('Si ya no se puede empezar, se dice y el botón vuelve a servir',async()=>{
+  const v=await abre(QUEDAN(),{dame:ruta=>{if(ruta==='trabajo')throw Error('Ese trabajo ya no está esperando.')}});
+  await v.T.abre(A);await v.ids.trEmpieza.onclick();
+  assert.deepEqual([v.de('fallo').at(-1)[1],v.ids.trEmpieza.disabled,v.de('empiezan').length],['Ese trabajo ya no está esperando.',false,0]);
+});
+test('Al escribirle a uno que esperaba, deja de esperar; a otro cualquiera no le pasa nada',async()=>{
+  const v=await abre({...PANEL(),chats:[chat(A,'Limpia el plano',C1,'parada'),chat(B,'Modela la caldera')]});
+  assert.deepEqual([v.T.sale(B),v.T.sale(A),v.T.sale(A)],[false,true,false]);
+  assert.match(v.fila('Limpia el plano').textContent,/trabajando/);
 });
