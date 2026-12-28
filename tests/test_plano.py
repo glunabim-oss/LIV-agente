@@ -1,6 +1,9 @@
 """Lo de siempre en un plano de AutoCAD: entero o nada, solo lo aprobado, con copia antes, comprobado despues y sin gastar cabeza."""
+import base64
+import gzip
 import hashlib
 import json
+import struct
 import threading
 import unittest
 from unittest import mock
@@ -20,7 +23,7 @@ class Acad:
 
     def __init__(self, objetos, cerradas=(), pagina=3, codigo=True):
         self.dibujos, self.fijado, self.escrito, self.entre, self.codigo = {}, None, [], lambda h: None, codigo
-        self.temporal = ""
+        self.temporal, self.sin_lineas = "", False
         self.n, self.sin_guardar, self.redondeo, self.archivos, self.colores = {}, False, 0.0, {}, {}
         self.abre("d1", "Planta.dwg", objetos)
         self.cerradas, self.pagina, self.pedido, self.mandado, self.a_medias = set(cerradas), pagina, [], [], False
@@ -46,7 +49,7 @@ class Acad:
     def __call__(self, _p, h, datos, plazo=0):
         self.pedido.append(h)
         self.entre(h)
-        if h not in self.LEEN and not (h == "dwg_send_code" and datos["data"]["modo"] == "mira"):
+        if h not in self.LEEN and not (h == "dwg_send_code" and (datos["code"] == guion_cad.TRAZOS or datos["data"]["modo"] == "mira")):
             if self.fijado is None:
                 raise Fallo("TARGET_UNCONFIRMED: the instance and active drawing must be verified before writes.", "MCP_FALLO", 502)
             if self.fijado != self.delante:
@@ -111,11 +114,25 @@ class Acad:
         self.hace(ordenes)
         return {}
 
+    def trazos(self, marco, desde, tope, plazo_ms):
+        """Lo que contesta el guion de las lineas: cada objeto, un cuadrado. De dos en dos, para que haya que seguir."""
+        if self.sin_lineas:
+            raise Fallo("SCRIPT_ERROR: no", "MCP_FALLO", 502)
+        pasa, todos, crudo = 32767 / max(marco[2] - marco[0], marco[3] - marco[1]), sorted(self.o, key=lambda h: int(h, 16)), b""
+        for h in todos[desde:desde + 2]:
+            e = self.o[h]
+            x0, y0, x1, y1 = (round(v) for v in ((e["x"] - marco[0]) * pasa, (e["y"] - marco[1]) * pasa, (e["x"] + e["w"] - marco[0]) * pasa, (e["y"] + e["w"] - marco[1]) * pasa))
+            if min(x0, y0) >= 0 and max(x1, y1) <= 32767:
+                crudo += struct.pack("<qHBH10H", int(h, 16), 1, 1, 5, x0, y0, x1, y0, x1, y1, x0, y1, x0, y0)
+        return {"resultado": "TRAZADO", "datos": base64.b64encode(gzip.compress(crudo)).decode(), "sigue": desde + 2 if desde + 2 < len(todos) else -1, "puntos": 10, "fuera": 0, "corto": False}
+
     def huella(self):
         return hashlib.sha256(json.dumps(sorted(self.o.items())).encode()).hexdigest()
 
     def dwg_send_code(self, d):
         """El guion fijo de LIV, hecho en Python con sus mismas reglas."""
+        if d["code"] == guion_cad.TRAZOS and self.codigo:
+            return {"ok": True, "result": self.trazos(**d["data"])}
         assert hashlib.sha256(d["code"].encode()).hexdigest() == guion_cad.HUELLA
         if not self.codigo:
             return {"ok": False, "compiled": False, "executed": False, "result": None}

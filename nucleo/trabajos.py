@@ -221,7 +221,8 @@ def _resume(eventos: list) -> list:
             sale.append({k: ev[k] for k in ("t", "paso", "d") if k in ev})
         elif que == "accion":
             sale.append({"t": "accion", "ve": str(ev.get("ve") or "")[:400], "ok": bool(ev.get("ok")),
-                         **({"dice": str(ev["dice"])[:600]} if ev.get("dice") else {}), **({"sale": True} if ev.get("sale") else {})})
+                         **({"dice": str(ev["dice"])[:600]} if ev.get("dice") else {}), **({"sale": True} if ev.get("sale") else {}),
+                         **({"plano": str(ev["plano"])} if ev.get("plano") else {})})
         elif que in ("nota", "fallo", "mientras", "con"):
             sale.append({k: v for k, v in ev.items() if k in ("t", "d", "codigo")})
         elif que == "parado":

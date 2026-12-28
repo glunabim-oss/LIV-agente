@@ -872,7 +872,8 @@ class Agente:
         except Exception as exc:                  # noqa: BLE001
             salida, bien = f"Ha fallado por dentro ({type(exc).__name__}).", False
         # Lo que ha esperado un clic es siempre una orden: se confirma en corto, sea lo que sea.
-        emite({**caja.con_tema({"t": "accion", "ve": ve, "ok": bien, "dice": "" if bien else claro or salida}, mano), "breve": True})
+        dibujo = permiso.vista(mano.nombre, propuesta)
+        emite({**caja.con_tema({"t": "accion", "ve": ve, "ok": bien, "dice": "" if bien else claro or salida}, mano), "breve": True, **({"plano": dibujo} if dibujo else {})})
         self.tarea += aparte                      # lo que ha costado en la pantalla es de la misma tarea
         if self._para.is_set():                   # lo paro mientras se hacia: lo hecho, hecho esta, y no sigue
             self.notas.append(f"[La persona APROBÓ: {ve}. Se ha ejecutado. {'Resultado' if bien else 'FALLÓ'}: {fuera}{salida[:1500]}\n"

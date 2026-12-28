@@ -72,6 +72,7 @@ PROGRAMAS = AGENTE / "programas"          # los conectores que instala LIV, cada
 CAPTURAS = AGENTE / "capturas"
 VENTANA = AGENTE / "ventana"
 DANADOS = AGENTE / "danados"              # los originales de los archivos que han aparecido rotos
+PLANOS_VISTOS = AGENTE / "planos-vistos"  # el antes y el despues de los ultimos cambios en planos, para verlos en la ventana
 ENSAYO = AGENTE / "ensayo"                # las copias de un plano con que se ensaya AutoCAD, y su informe
 TABLERO = AGENTE / "tablero.json"        # lo que mas se abre y los ultimos archivos, para los paneles
 # El paquete de la nube va en una carpeta propia, una por version de Python:

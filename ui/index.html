@@ -27,6 +27,7 @@
 <script defer src="/conexiones.js"></script>
 <script defer src="/formato.js"></script>
 <script defer src="/taller.js"></script>
+<script defer src="/compara.js"></script>
 <script defer src="/ahora.js"></script>
 <script defer src="/planos.js"></script>
 <script defer src="/informe.js"></script>
@@ -1271,6 +1272,10 @@
   <!-- Una imagen del correo, grande. Se cierra con Esc, con su boton o tocando fuera. -->
   <!-- Los ajustes que son un formulario: se abren aqui encima, en su apartado, y no en la conversacion. -->
   <dialog class="amplia" id="tGrande" aria-label="Lo que ha enseñado el programa, en grande"><button type="button" id="tEncoge" title="Clic o Esc para cerrar"><img id="tFotoGrande" alt=""></button></dialog>
+  <dialog class="cv-hoja" id="cvHoja" aria-labelledby="cvTitulo">
+    <div class="cv-arriba"><h2 id="cvTitulo"></h2><span>Rueda para acercar, arrastra para moverte, doble clic para verlo entero</span><button type="button" class="tr-liso" id="cvCierra">Cerrar</button></div>
+    <div class="cv" id="cvDentro"></div>
+  </dialog>
   <dialog class="ajuste pl-hoja" id="plHoja" aria-labelledby="plTitulo">
     <div class="ajuste-cabeza"><h2 id="plTitulo">Planos que he cambiado</h2><button type="button" class="vuelve" id="plCierra">Cerrar</button></div>
     <nav class="ajuste-lados" id="plPlanos" aria-label="Planos"></nav>

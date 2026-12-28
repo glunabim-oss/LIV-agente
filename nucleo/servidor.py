@@ -21,7 +21,7 @@ from pathlib import Path
 
 from . import (VERSION, actualiza, agenda, avisos, cartera, conectores, control_cad, copia, copia_plano, cobros, correo, cuaderno, despacho, diario, ejecuta_cad, encargos, entrega, escenas, estante, fluida, gente, habilidades, historial, informes, iniciativa, instala, lugar, maquina, monday, monday_agentes, monday_guia, monday_proyectos, monday_tablero, nube, oye, pc, pedidos, procesos, programas, proyectos, reuniones, rutinas, tareas,
                tablero, taller,
-               tecla, tiempo, vozpro)
+               tecla, tiempo, vozpro, vista_plano)
 from .coordinador import Coordinador
 from .errores import Fallo
 from . import habla, hilo, trabajos, turno
@@ -50,7 +50,7 @@ ARCHIVOS = {
     "/cuaderno.js": ("cuaderno.js", "text/javascript"), "/monday.js": ("monday.js", "text/javascript"), "/sistema.js": ("sistema.js", "text/javascript"), "/tablon.js": ("tablon.js", "text/javascript"),
     # Las peticiones, las tarjetas que esperan un clic, y seguir donde se estaba si se recarga o se corta.
     "/red.js": ("red.js", "text/javascript"), "/permisos.js": ("permisos.js", "text/javascript"), "/sesion.js": ("sesion.js", "text/javascript"),
-    "/formato.js": ("formato.js", "text/javascript"), "/taller.js": ("taller.js", "text/javascript"), "/ahora.js": ("ahora.js", "text/javascript"), "/planos.js": ("planos.js", "text/javascript"), "/informe.js": ("informe.js", "text/javascript"), "/trabajos.js": ("trabajos.js", "text/javascript"),
+    "/formato.js": ("formato.js", "text/javascript"), "/taller.js": ("taller.js", "text/javascript"), "/ahora.js": ("ahora.js", "text/javascript"), "/planos.js": ("planos.js", "text/javascript"), "/compara.js": ("compara.js", "text/javascript"), "/informe.js": ("informe.js", "text/javascript"), "/trabajos.js": ("trabajos.js", "text/javascript"),
     # El oido en directo de la conversacion fluida, y su microfono.
     "/escucha.js": ("escucha.js", "text/javascript"), "/escucha-entra.js": ("escucha-entra.js", "text/javascript"),
     "/rostro.jpg": ("rostro.jpg", "image/jpeg"), "/cerrados.jpg": ("cerrados.jpg", "image/jpeg"),
@@ -864,6 +864,9 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
                 raise Fallo("Falta el archivo.", "SUBE_VACIO", 400)
             monday_guia.pon(urllib.parse.unquote(self.headers.get("X-Nombre") or ""), cuerpo)
             self._responde(_json(monday.panel()))
+        elif ruta == "plano_visto":
+            # El antes y el despues de un cambio en un plano, por su nombre.
+            self._responde(vista_plano.abre(dato.get("cual")), "application/json")
         elif ruta == "conexion_imagen":
             crudo, tipo = programas.imagen(dato.get("n"))
             self._responde(crudo, tipo)

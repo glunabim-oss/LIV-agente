@@ -38,6 +38,11 @@ function cambio(c){
   li.append(sube);
   if(c.puntos.length){const ul=crea('ul');ul.append(...c.puntos.map(p=>crea('li',undefined,p)));li.append(ul)}
   li.append(crea('p','pl-quedo '+c.color,c.dice));
+  if(c.vista){
+    const b=crea('button','tr-liso','Ver el antes y el después');
+    b.type='button';b.onclick=()=>b.replaceWith(LivCompara.pieza(c.vista));
+    li.append(b);
+  }
   if(c.copia==='si'){
     const b=crea('button','tr-liso','Abrir el plano de antes');
     b.type='button';b.onclick=()=>haz(b,{abre:c.id});

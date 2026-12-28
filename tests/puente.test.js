@@ -100,6 +100,7 @@ async function abre(rutas={},{llave='#llave',estado={},prepara=()=>{}}={}){
     // El sitio de trabajo, fingido: `caja.fotos` son las imágenes puestas para mandarle.
     LivInforme:{arranca(){},pinta(...a){(caja.informes=caja.informes||[]).push(a)},fuera(){},ve(){},turno(){}},
     LivPlanos:{arranca:m=>{caja.planos=m},pinta(){}},
+    LivCompara:{arranca:m=>{caja.compara=m},pieza:cual=>{(caja.planosVistos=caja.planosVistos||[]).push(cual);const e=new El('div');e.className='cv';return e}},
     LivAhora:{arranca:m=>{caja.ahora=m},trae(){},pinta(){caja.repintes=(caja.repintes||0)+1}},
     LivTaller:{arranca(){},trae:()=>taller.push('trae'),listas:async()=>{taller.push('listas')},puestas:()=>(caja.fotos||[]).length,
       van:()=>{const van=caja.fotos||[];caja.fotos=[];return van},recibe:a=>{const van=a.filter(x=>/^image/.test(x.type));taller.push(['recibe',van.length]);return van.length}},
@@ -3464,4 +3465,18 @@ test('«Sesión actual» sabe los pasos del chat, lo que lleva el turno y lo que
   assert.equal(v.caja.ahora.turno(CHAT.id),null);
   assert.deepEqual(JSON.parse(JSON.stringify(v.caja.ahora.piezas(CHAT.id).filter(k=>k.paso).map(k=>k.paso))),[{ve:'AutoCAD · leer las capas',ok:true}]);
   assert.deepEqual({...v.caja.ahora.ultimo(CHAT.id)},{usd:.06,con:'Opus'});
+});
+
+test('Al acabar un cambio en un plano, su antes y su después van debajo, en su chat; y en la tarjeta, antes de aprobar',async()=>{
+  const v=await abre({trabajos:()=>({carpetas:[],chats:[CHAT],proyectos:[]}),plano_visto:c=>({visto:c.cual}),
+    trabajo_abre:c=>({id:c.id,antes:0,dibujos:[],turnos:[{dicho:'limpia',eventos:[{t:'accion',ve:'AutoCAD · limpiar',ok:true,plano:'pv_viejod'},{t:'fin'}]}]}),
+    turno:()=>[{t:'permiso',n:1,ve:'AutoCAD · limpiar',claro:{que:'limpiar el plano',puntos:['Borra 3'],dibujo:'pv_nuevo'}},{t:'accion',ve:'AutoCAD · otra',ok:false,dice:'falló',plano:'pv_nuevod'},{t:'fin'}]});
+  v.caja.escena='charla';
+  await vm.runInContext('LivTrabajos.abre("'+CHAT.id+'")',v.caja);
+  assert.deepEqual([...v.caja.planosVistos],['pv_viejod'],'también al volver a abrir el chat');
+  await v.escribe('limpia el plano');
+  assert.deepEqual([...v.caja.planosVistos],['pv_viejod','pv_nuevo','pv_nuevod']);
+  const figuras=v.ids.hablado.children.filter(k=>k.className==='cv');
+  assert.deepEqual(figuras.map(k=>k.hilo),[CHAT.id,CHAT.id]);
+  assert.deepEqual({...await v.caja.compara.pide('pv_nuevod')},{visto:'pv_nuevod'});
 });

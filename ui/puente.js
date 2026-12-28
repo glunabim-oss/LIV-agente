@@ -292,6 +292,12 @@ function di(texto,clase='dice'){
   if(clase==='dice')acompana(texto);
   return p;
 }
+// El antes y el después de un cambio en un plano, debajo de su línea.
+function cuelgaPlano(cual){
+  const hilo=sitioDe(T.hilo);
+  hilo.append(deHilo(LivCompara.pieza(cual),T.hilo));
+  if(!repaso&&!lejos())hilo.scrollTop=hilo.scrollHeight;
+}
 const TOPE=400;                                        // piezas a la vista; lo de antes de un chat sigue guardado
 let avisoDe='';              // si el aviso solo decía que hay algo en otra pantalla: al llegar a ella, sobra
 function aviso(msg='',fijo=false,botones=[],llano=false){
@@ -1595,6 +1601,7 @@ function pasa(ev){
       linea.paso={ve:ev.ve,ok:!!ev.ok};T.paso=ev.ve;
       if(!ev.ok)linea.classList.add('falla');
       if(ev.sale)linea.classList.add('sale');
+      if(ev.plano)cuelgaPlano(ev.plano);
       T.parrafo=null;
       if(repaso){if(ev.trabaja)esTrabajo();break}       // ya pasó: se ve lo que hizo, sin volver a mover la ventana
       if(ev.bandeja)miraLleva();                       // un correo se ha llevado lo que adjuntaste
@@ -2462,6 +2469,7 @@ async function arranca(){
     conecta:cual=>{LivEscenas.pon('conexiones');LivConexiones.elige(cual)},
     reconecta:programa=>dame('conexion',{programa,hace:'conecta'}),ahora:LivAhora.trae,
   });
+  LivCompara.arranca({pide:cual=>dame('plano_visto',{cual})});
   LivAhora.arranca({
     chat:()=>esChat(LivTrabajos.abierto())?LivTrabajos.abierto():'',piezas,turno:chat=>turnos.get(chat)||null,ultimo:chat=>gastados.get(chat)||null,
     como:chat=>LivTrabajos.como(chat),chatDelante:()=>LivInforme.ve('chat'),

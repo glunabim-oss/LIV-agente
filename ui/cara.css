@@ -893,6 +893,41 @@ body[data-escena="charla"] .taller{
 @keyframes ah-mira{0%,45%{outline:2px solid var(--acento);outline-offset:6px;border-radius:6px}100%{outline-color:transparent}}
 @media (prefers-reduced-motion:reduce){.ah-estado.va::before{animation:none}}
 body[data-informe] #ahActividad,.taller.con-pasos .prueba{display:none}
+/* El antes y el despues de un cambio en un plano. */
+.cv{
+  --cv-queda:#7d93ad;--cv-capa:#0a6cff;--cv-borra:#cf222e;
+  display:flex;flex-direction:column;gap:8px;width:100%;max-width:720px;min-width:0;margin:4px 0;padding:12px;box-sizing:border-box;
+  border:1px solid var(--borde);border-radius:14px;background:var(--tarjeta);
+}
+#hablado>.cv{flex:none}
+.cv-cabeza{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.cv-lados{display:inline-flex;padding:3px;border-radius:11px;background:var(--hueco)}
+.cv .cv-lados button{
+  min-height:32px;margin:0;padding:0 14px;border:0;border-radius:9px;background:none;box-shadow:none;font:inherit;font-size:13.5px;font-weight:600;color:var(--suave);cursor:pointer;
+}
+.cv .cv-lados button[aria-pressed="true"]{background:var(--tarjeta);color:var(--enlace);box-shadow:0 1px 4px rgba(12,40,84,.16)}
+.cv .cv-lados button:focus-visible{outline:2px solid var(--acento);outline-offset:1px}
+.permiso .cv .cv-ver{min-height:0;margin:0;padding:4px 6px;border:0;background:none;box-shadow:none;font-size:13.5px;color:var(--enlace)}
+.cv .cv-lienzo{position:static;inset:auto;transform:none;display:block;width:100%;height:clamp(180px,34vh,360px);border-radius:10px;background:#fff}
+.permiso .cv .cv-lienzo{height:clamp(150px,25vh,300px)}
+.cv-leyenda{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0;padding:0;list-style:none;font-size:13px;color:var(--suave)}
+.cv-leyenda li{display:flex;align-items:center;gap:7px}
+.cv-leyenda i{flex:none;width:16px;height:0;border-top:3px solid var(--cv-queda);border-radius:2px}
+.cv-leyenda .capa i{border-color:var(--cv-capa)}
+.cv-leyenda .borra i{border-color:var(--cv-borra)}
+.cv-leyenda .mal i{width:12px;height:12px;border:2px solid var(--cv-borra);border-radius:50%}
+.cv-leyenda :is(.borra,.mal){font-weight:600;color:var(--texto)}
+.cv .cv-mide,.cv .cv-nota{margin:0;font-size:13px;line-height:1.45;color:var(--apagado)}
+.cv-hoja{width:min(1500px,95vw);height:92vh;max-width:none;max-height:none;margin:auto;padding:18px 20px;box-sizing:border-box;border:0;border-radius:20px;background:var(--fondo-solido,var(--tarjeta));color:var(--texto)}
+.cv-hoja[open]{display:flex;flex-direction:column;gap:12px}
+.cv-hoja::backdrop{background:rgba(6,24,52,.55)}
+.cv-arriba{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px}
+.cv-arriba h2{font-size:19px;font-weight:700;overflow-wrap:anywhere}
+.cv-arriba span{font-size:13px;color:var(--apagado)}
+.cv-arriba button{margin-left:auto}
+.cv-hoja .cv{flex:1;max-width:none;min-height:0;margin:0}
+.cv-hoja .cv-lienzo{flex:1;height:auto;min-height:0;cursor:grab;touch-action:none}
+.cv-hoja .cv-lienzo.cogido{cursor:grabbing}
 /* El informe de un chat: la hoja en el centro, y a la derecha sus botones, los antecedentes y lo que falta. */
 .in-hoja{display:none}
 body[data-escena="charla"][data-informe="hoja"] :is(#hablado,.empieza){display:none}

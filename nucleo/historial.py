@@ -11,7 +11,7 @@ import json
 import re
 from datetime import datetime
 
-from . import almacen, autocad, copia_plano, operaciones as op, programas
+from . import almacen, autocad, copia_plano, operaciones as op, programas, vista_plano
 from .errores import Fallo
 
 CUANTAS = 8
@@ -199,7 +199,8 @@ def por_plano() -> list[dict]:
             cambios.append({"id": f.op.id, "que": f.tarjeta.get("que") or "Un cambio", "cuando": _dia(f.op.creada), "puntos": [str(p) for p in f.tarjeta.get("puntos") or []],
                             "dice": como_quedo(f.op), "color": _color(f.op), "copia": ("si" if copia in quedan else "ya_no") if copia else "",
                             "misma": bool(copia) and any(g.tarjeta.get("copia") == copia for g in suyas[i + 1:]),
-                            "sin_carpeta": bool(archivo) and not f.tarjeta.get("archivo")})
+                            "sin_carpeta": bool(archivo) and not f.tarjeta.get("archivo"),
+                            "vista": next((v for v in (str(f.tarjeta.get("vista") or "") + "d",) if vista_plano.hay(v)), "")})
         out.append({"clave": hashlib.sha256(clave.encode("utf-8")).hexdigest()[:12], "nombre": titulo(suyas[0]), "carpeta": re.sub(r"[\\/][^\\/]*$", "", archivo),
                     "hechos": sum(c["color"] == "bien" or f.op.estado == "parcial" for c, f in zip(cambios, suyas)),
                     "duda": any(f.op.estado == "incierta" for f in suyas), "ultimo": cambios[0]["cuando"], "cambios": cambios})

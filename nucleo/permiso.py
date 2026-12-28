@@ -46,6 +46,11 @@ def _programa(args: dict, propuesta: Propuesta | None) -> dict:
     return {"que": _hace(p.id, herramienta) or f"Cambiar algo en {p.nombre}", "donde": donde, "puntos": puntos, "ojo": ojo, "vuelta": "", "si": "Sí, hazlo"}
 
 
+def vista(herramienta: str, propuesta: Propuesta | None) -> str:
+    """El dibujo de como quedo lo que se aprobo, si lo tiene."""
+    return plano.vista_de(propuesta) if herramienta == "plano_autocad" else ""
+
+
 def claro(herramienta: str, args: dict, propuesta: Propuesta | None = None) -> dict:
     """Lo que ensena la tarjeta de permiso, o {} si se ensena como siempre. `propuesta` es la de esa tarjeta."""
     try:

@@ -1556,6 +1556,17 @@ Cómo trabaja en ellos:
   copia se abre en solo lectura: para volver a ella, guárdala con otro nombre.
   Es el archivo como estaba guardado; si hice dos cambios sin que guardaras
   entre medias, los dos comparten copia, y te lo digo ahí.
+- EL ANTES Y EL DESPUÉS: la tarjeta enseña el plano dibujado antes de que digas
+  que sí. En rojo, lo que se va a borrar; en azul, lo que cambia de capa; en
+  gris, lo que se queda. El botón «Cómo quedará» quita lo rojo.
+  Al acabar, LIV vuelve a leer el plano y sale debajo, en el chat, con lo que
+  hay de verdad. Lo que no cuadra va rodeado con un aro rojo.
+  «Ver en grande» lo abre entero: la rueda acerca, arrastrando te mueves y con
+  doble clic vuelves a verlo todo.
+  Es una ayuda para mirar: los textos salen como un recuadro, y si el plano es
+  muy grande pueden faltar objetos y te lo dice. Con los scripts de AutoCAD
+  apagados, cada objeto es un recuadro. Guarda los dibujos de los últimos
+  cambios, solo en tu PC, y también se abren desde «Planos que he cambiado».
 - SI UN OBJETO NO QUEDA BIEN: LIV mira los objetos uno por uno después de cada
   cambio. Si alguno no cuadra te dice cuál es (qué es, su capa y su código), qué
   medida tiene y cuál debía tener, y te lo deja centrado en AutoCAD. Si no

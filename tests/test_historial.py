@@ -77,7 +77,8 @@ class PlanoTests(ConHistorial):
         suya = plano.propone(LIMPIA)
         self.acad.entre = lambda h: h == "dwg_send_code" and visto.append((self.una().op.estado, bool(self.una().tarjeta["copia"]), almacen.evidencia(self.una().op.id) is not None))
         plano.hace(LIMPIA, suya)
-        self.assertEqual(visto, [("enviando", True, True)])
+        self.assertEqual(visto[0], ("enviando", True, True))
+        self.assertEqual({v[0] for v in visto[1:]}, {"completada"}, "leer las lineas para el dibujo, solo con el cambio ya anotado")
         self.assertIsNone(almacen.evidencia(self.una().op.id), "ya se sabe: no hace falta guardar el plano de antes")
 
     def test_if_it_cannot_be_written_down_the_drawing_is_not_touched(self):
