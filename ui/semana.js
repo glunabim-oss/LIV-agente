@@ -5,7 +5,8 @@
      LivSemana.trae(dia)        la semana de ese dia; sin dia, la que se estuviera viendo
      LivSemana.mueve(n)         semanas adelante o atras; con 0, la de hoy
 
-   Cada cosa, un bloque de su color: citas en azul, tareas en morado y entregas en ambar. Los textos los escribe la
+   Cada cosa, un bloque de su color: citas en azul, tareas en morado, entregas en ambar y lo
+   personal, sea cita o tarea, en verde. Los textos los escribe la
    persona, u otros en Monday: van siempre como texto. */
 const LivSemana = (() => {
 const $ = id => document.getElementById(id);
@@ -38,6 +39,7 @@ function rotulo(lunes, ultimo){
   const a = lunes.getDate(), b = ultimo.getDate(), m = MESES[lunes.getMonth()], n = MESES[ultimo.getMonth()];
   return a + (m === n ? '' : ' ' + m) + ' – ' + b + ' ' + n + ' ' + ultimo.getFullYear();
 }
+const de_quien = (clase, x) => clase + (x.personal ? ' suya' : '');
 function bloque(clase, hora, texto, titulo, al){
   const b = crea('button', 'ev ' + clase);
   b.type = 'button'; b.title = titulo; b.onclick = e => { if(e && e.stopPropagation) e.stopPropagation(); al(); };
@@ -57,12 +59,12 @@ function pinta(){
     const ev = [];
     con_hora[k] = []; sueltas[k] = [];
     for(const c of d.dias[k] || []){
-      if(!c.hora){ sueltas[k].push(bloque('cita', '', c.titulo, c.dicho || c.titulo, () => manos.cita(c.n))); continue; }
+      if(!c.hora){ sueltas[k].push(bloque(de_quien('cita', c), '', c.titulo, c.dicho || c.titulo, () => manos.cita(c.n))); continue; }
       const ini = minutos(c.hora), fin = c.fin ? Math.max(minutos(c.fin), ini + CORTA) : Math.min(ini + UNA_HORA, 1440);
-      ev.push({de:ini, a:fin, nodo:bloque('cita', c.hora + (c.fin ? ' – ' + c.fin : ''), c.titulo + (c.lugar ? ' · ' + c.lugar : ''), c.dicho || c.titulo, () => manos.cita(c.n))});
+      ev.push({de:ini, a:fin, nodo:bloque(de_quien('cita', c), c.hora + (c.fin ? ' – ' + c.fin : ''), c.titulo + (c.lugar ? ' · ' + c.lugar : ''), c.dicho || c.titulo, () => manos.cita(c.n))});
     }
     for(const t of tareas[k] || []){
-      const n = bloque('hacer-ya' + (t.prioridad === 'alta' ? ' prisa' : ''), t.hora || '', t.texto, t.dicho || t.texto, () => manos.tarea(t));
+      const n = bloque(de_quien('hacer-ya', t) + (t.prioridad === 'alta' ? ' prisa' : ''), t.hora || '', t.texto, t.dicho || t.texto, () => manos.tarea(t));
       if(t.hora) ev.push({de:minutos(t.hora), a:Math.min(minutos(t.hora) + CORTA, 1440), nodo:n}); else sueltas[k].push(n);
     }
     for(const e of entregas.filter(e => e.dia === k)) sueltas[k].push(bloque('entrega', '', e.nombre, 'Entrega de «' + e.nombre + '»', () => manos.obra(e)));

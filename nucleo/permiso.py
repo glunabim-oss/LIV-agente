@@ -10,7 +10,7 @@ from __future__ import annotations
 import collections
 import json
 
-from . import programas
+from . import plano, programas
 from .errores import Fallo
 
 # Lo que hace cada herramienta: (accion, el boton). «{n}» es a cuantos objetos afecta.
@@ -155,6 +155,8 @@ def claro(herramienta: str, args: dict) -> dict:
     try:
         if herramienta == "usar_programa":
             sale = _programa(args)
+        elif herramienta == "plano_autocad":
+            sale = plano.claro(args)
         elif herramienta == "ejecutar":
             sale = {"que": _corto(args.get("para_que")) or "Ejecutar una orden", "donde": "Tu PC, con una orden de Windows", "puntos": [], "vuelta": "", "si": "Sí, ejecutar",
                     "ojo": ["Es una orden libre: puede cambiar cosas de tu PC. La tienes entera en los detalles."], "abre": True}
@@ -162,6 +164,6 @@ def claro(herramienta: str, args: dict) -> dict:
             return {}
     except Exception:                             # noqa: BLE001 - sin tarjeta clara se ensena la orden entera, nunca nada
         return {}
-    if herramienta == "usar_programa" and str(args.get("para_que") or "").strip():
+    if sale and herramienta in ("usar_programa", "plano_autocad") and str(args.get("para_que") or "").strip():
         sale["para"] = _corto(args["para_que"], 240)
     return {k: v for k, v in sale.items() if v}

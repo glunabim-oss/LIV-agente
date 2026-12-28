@@ -19,7 +19,7 @@ const TEMPRANO = '09:00';
 const ANTES = [['0', 'A su hora'], ['10', '10 minutos antes'], ['30', '30 minutos antes'], ['60', '1 hora antes'], ['1440', 'El día antes']];
 const SEMANA = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-let manos = null, numero = 0, nivel = '', tocado = false, conocidas = [], titulos = {}, obra = '', mandando = false;
+let manos = null, numero = 0, nivel = '', personal = false, tocado = false, conocidas = [], titulos = {}, obra = '', mandando = false;
 let suyo = '', marcado = '';                     // el dia de la tarea, y el que esta elegido en el calendario
 
 function antes(dia, hora, minutos){              // «2026-12-28», «10:00» y 30 son «2026-12-28T09:30»
@@ -76,6 +76,13 @@ function pon_nivel(cual){
   nivel = cual;
   for(const b of $('tareaNivel').children) if(b.dataset && b.dataset.nivel !== undefined) b.setAttribute('aria-pressed', String(b.dataset.nivel === cual));
 }
+/* De su vida o del trabajo. Lo personal no lleva proyecto. */
+function pon_de(si){
+  personal = !!si;
+  for(const b of $('tareaDe').children) if(b.dataset && b.dataset.de !== undefined) b.setAttribute('aria-pressed', String((b.dataset.de === 'personal') === personal));
+  $('tareaDeObra').hidden = personal;
+  if(personal && $('tareaObra').value){ $('tareaObra').value = ''; pon_titulo(); }
+}
 function pinta_obras(elegida){
   const suya = elegida === undefined ? $('tareaObra').value : elegida;
   const todas = suya && !conocidas.includes(suya) ? [suya, ...conocidas] : conocidas;
@@ -115,6 +122,7 @@ function llena(t){
   $('tareaNota').value = t ? t.nota || '' : '';
   pon_nivel(t ? t.prioridad || '' : '');
   pinta_obras(t ? t.proyecto || '' : '');
+  pon_de(t ? t.personal : false);
   pinta_dia();
   const aviso = t && t.aviso || '', cual = aviso && momentos().find(([, , cuando]) => cuando === aviso);
   $('tareaAvisoDia').value = aviso.slice(0, 10);
@@ -148,7 +156,7 @@ async function manda(e){
       throw Error('Elige en «Recordármela» cuándo te lo digo.');
     }
     if(numero) cuerpo = {n:numero, texto, para:suyo, hora, aviso, mensaje, prioridad:nivel, repite:$('tareaRepite').value,
-                         proyecto:$('tareaObra').value, nota:$('tareaNota').value};
+                         proyecto:$('tareaObra').value, nota:$('tareaNota').value, personal};
     else{
       cuerpo = {pon:texto};
       if(suyo) cuerpo.para = suyo;
@@ -156,6 +164,7 @@ async function manda(e){
       if(aviso) cuerpo.aviso = aviso; else if(hora) cuerpo.aviso = 'no';      // con hora avisaria sola: aqui se ha dicho que no
       if(mensaje) cuerpo.mensaje = mensaje;
       if(nivel) cuerpo.prioridad = nivel;
+      if(personal) cuerpo.personal = true;
       if($('tareaRepite').value) cuerpo.repite = $('tareaRepite').value;
       if($('tareaObra').value) cuerpo.proyecto = $('tareaObra').value;
       if($('tareaNota').value.trim()) cuerpo.nota = $('tareaNota').value;
@@ -202,6 +211,7 @@ function arranca(m){
     }
   };
   for(const b of $('tareaNivel').children) if(b.dataset && b.dataset.nivel !== undefined) b.onclick = () => pon_nivel(b.dataset.nivel);
+  for(const b of $('tareaDe').children) if(b.dataset && b.dataset.de !== undefined) b.onclick = () => pon_de(b.dataset.de === 'personal');
   $('tareaObra').onchange = pon_titulo;
   $('tareaVerMas').onclick = () => { const abre = $('tareaMas').hidden; if(!abre) $('tareaRepite').value = ''; abre_mas(abre); };
   $('tareaCancela').onclick = deja;
@@ -222,7 +232,7 @@ function obras(nombres, suyos){
 function nueva(o){
   if(numero) deja();
   despliega(true);
-  if(o && o.texto){ $('tareaTexto').value = String(o.texto).slice(0, 200); if(o.proyecto){ pinta_obras(o.proyecto); obra = ''; pon_titulo(); } }
+  if(o && o.texto){ $('tareaTexto').value = String(o.texto).slice(0, 200); if(o.proyecto){ pon_de(false); pinta_obras(o.proyecto); obra = ''; pon_titulo(); } }
   $('tareaTexto').focus();
 }
 return Object.freeze({arranca, nueva, obras, edita, dia, lleva:() => numero, _:{momentos, antes, llena}});

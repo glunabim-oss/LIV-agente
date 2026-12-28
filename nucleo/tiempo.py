@@ -17,6 +17,7 @@ para uso no comercial: por eso la ventana lo dice junto al pronostico.
 from __future__ import annotations
 
 import json
+import re
 import threading
 import time
 import urllib.error
@@ -35,7 +36,8 @@ CADA = 20 * 60            # un pronostico vale veinte minutos
 REINTENTA = 3 * 60        # tras un fallo, se espera antes de volver a pedir
 TOPE = 60 * 60            # y si el servicio dice que se le ha pedido demasiado, una hora
 CADUCA = 3 * 3600         # un pronostico de hace mas de tres horas ya no se ensena
-DIAS = 4
+DIAS = 7
+HORAS = 24
 LUGARES = 6
 
 # Los codigos del tiempo de la OMM, como los documenta Open-Meteo: lo que se dice y que dibujo lleva.
@@ -168,6 +170,15 @@ def de_pronostico(dato) -> dict | None:
         numero = _entero(ahora.get(campo))
         if numero is not None:
             visto[clave] = numero
+    for clave, campo, tope in (("rachas", "wind_gusts_10m", 999), ("rumbo", "wind_direction_10m", 360), ("humedad", "relative_humidity_2m", 100), ("nubes", "cloud_cover", 100)):
+        numero = _entero(ahora.get(campo))
+        if numero is not None and 0 <= numero <= tope:
+            visto[clave] = numero
+    presion = _entero(ahora["pressure_msl"] / 10) if isinstance(ahora.get("pressure_msl"), (int, float)) else None
+    if presion is not None and 80 <= presion <= 110:
+        visto["presion"] = round(ahora["pressure_msl"])
+    if isinstance(dato.get("utc_offset_seconds"), int) and abs(dato["utc_offset_seconds"]) <= 14 * 3600:
+        visto["desfase"] = dato["utc_offset_seconds"]          # para saber que hora es alli
     diario = dato.get("daily") if isinstance(dato.get("daily"), dict) else {}
 
     def de(campo, i):
@@ -187,17 +198,71 @@ def de_pronostico(dato) -> dict | None:
         lluvia = de("precipitation_probability_max", i)
         if lluvia is not None:
             dia["lluvia"] = max(0, min(100, lluvia))
+        for clave, campo in (("uv", "uv_index_max"), ("rachas", "wind_gusts_10m_max")):
+            if (de(campo, i) or -1) >= 0 or de(campo, i) == 0:
+                dia[clave] = de(campo, i)
+        cae = diario.get("precipitation_sum")
+        if isinstance(cae, list) and i < len(cae) and isinstance(cae[i], (int, float)) and 0 <= cae[i] < 2000:
+            dia["mm"] = round(cae[i], 1)
+        for clave, campo in (("sale", "sunrise"), ("pone", "sunset")):
+            hora = diario.get(campo)
+            if isinstance(hora, list) and i < len(hora) and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d", str(hora[i])):
+                dia[clave] = str(hora[i])[11:]
         visto["dias"].append(dia)
+    horas = _horas(dato.get("hourly"))
+    if horas:
+        visto["horas"], visto["aviso"] = horas, _aviso(horas)
     return visto
+
+
+def _horas(dato) -> list[dict]:
+    """Las proximas veinticuatro, hora a hora. Si falta la temperatura de una, se deja de contar ahi."""
+    if not isinstance(dato, dict) or not isinstance(dato.get("time"), list):
+        return []
+
+    def de(campo, i):
+        lista = dato.get(campo)
+        return _entero(lista[i]) if isinstance(lista, list) and i < len(lista) else None
+
+    out = []
+    for i, cuando in enumerate(dato["time"][:HORAS]):
+        grados = de("temperature_2m", i)
+        if grados is None or not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d", str(cuando)):
+            break
+        dice, dibujo = CODIGOS.get(de("weather_code", i), ("", ""))
+        if de("is_day", i) == 0 and dibujo in ("sol", "claros"):
+            dibujo = "luna"
+        una = {"hora": cuando[11:], "grados": grados, "dice": dice, "dibujo": dibujo}
+        if de("precipitation_probability", i) is not None:
+            una["lluvia"] = max(0, min(100, de("precipitation_probability", i)))
+        if de("wind_speed_10m", i) is not None:
+            una["viento"] = de("wind_speed_10m", i)
+        out.append(una)
+    return out
+
+
+def _aviso(horas: list[dict]) -> str:
+    """Lo que mas importa de las proximas horas: si va a llover, y desde cuando."""
+    moja = [h for h in horas if h.get("lluvia", 0) >= 40]
+    if not any("lluvia" in h for h in horas):
+        return ""
+    if not moja:
+        return "No se espera lluvia en las próximas horas."
+    tope = max(h["lluvia"] for h in moja)
+    if moja[0] is horas[0]:
+        seca = next((h for h in horas if h.get("lluvia", 0) < 40), None)
+        return f"Lluvia probable ahora ({tope} %)" + (f", hasta las {seca['hora']}." if seca else ", y sigue todo el día.")
+    return f"Lluvia probable desde las {moja[0]['hora']} ({tope} %)."
 
 
 def pronostico(lat: float, lon: float) -> dict:
     """Preguntar por el tiempo de ahora y de los proximos dias en esas coordenadas."""
     return _pide(PRONOSTICO, {
         "latitude": lat, "longitude": lon,
-        "current": "temperature_2m,apparent_temperature,is_day,weather_code,wind_speed_10m",
-        "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
-        "timezone": "auto", "forecast_days": DIAS})
+        "current": "temperature_2m,apparent_temperature,is_day,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,relative_humidity_2m,cloud_cover,pressure_msl",
+        "hourly": "temperature_2m,precipitation_probability,weather_code,wind_speed_10m,is_day",
+        "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset,uv_index_max,wind_gusts_10m_max",
+        "timezone": "auto", "forecast_days": DIAS, "forecast_hours": HORAS})
 
 
 class _Estado:
@@ -331,5 +396,7 @@ def dicho() -> str:
         if "lluvia" in dia:
             trozos.append(f"probabilidad de lluvia {dia['lluvia']} %")
         lineas.append(f"{_dia(dia['fecha'], leido.date())}: {', '.join(trozos)}.")
+    if lectura.get("horas"):
+        lineas.append("Por horas: " + "; ".join(f"{h['hora']}, {h['grados']}°" + (f" y lluvia {h['lluvia']} %" if h.get("lluvia") else "") for h in lectura["horas"][::3]) + ".")
     lineas.append("Son datos de Open-Meteo. Contesta solo lo que te han preguntado, en una o dos frases.")
     return "\n".join(lineas)

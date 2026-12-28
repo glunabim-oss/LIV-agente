@@ -4,7 +4,7 @@
    su voz y las frases a un clic. Que panel se ve lo decide escenas.js.
 
    No habla con el servidor: el puente le trae los datos y le presta las manos.
-     LivTablero.arranca({abre, tecla, ventanas, di, tiempoBusca, tiempoPon, tiempoQuita,
+     LivTablero.arranca({abre, tecla, ventanas, di,
                            encargoPara, encargoVer, rutinaQuita, cita})                   una vez, al abrir
      LivTablero.pinta(datos)        lo que mide el servidor, cada dos segundos
      LivTablero.sentidos(filas)     con que piensa, oye y habla
@@ -17,6 +17,7 @@
 const LivTablero = (() => {
 const $ = id => document.getElementById(id);
 const NS = 'http://www.w3.org/2000/svg';
+const DE_LA_SEMANA = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
 const crea = (tag, clase, texto) => {
   const e = document.createElement(tag);
   if(clase) e.className = clase;
@@ -138,7 +139,7 @@ function pendientes(lista, ahora){
 function cuando_cita(c, ahora){         // «hoy 10:00», «mañana 10:00», «jue 31 10:00», «14/01 10:00»
   const [a, m, d] = String(c.dia).split('-').map(Number);
   const dias = dias_entre(new Date(ahora*1000), new Date(a, m - 1, d));
-  const dia_ = dias <= 0 ? 'hoy' : dias === 1 ? 'mañana' : dias < 7 ? que_dia(c.dia) + ' ' + d : dos(d) + '/' + dos(m);
+  const dia_ = dias <= 0 ? 'hoy' : dias === 1 ? 'mañana' : dias < 7 ? DE_LA_SEMANA[new Date(a, m - 1, d).getDay()] + ' ' + d : dos(d) + '/' + dos(m);
   return c.hora ? dia_ + ' ' + c.hora : dia_;
 }
 function agenda(lista, ahora){
@@ -213,7 +214,7 @@ function pinta(d){
   agenda(d.agenda || [], ahora);
   pendientes(d.pendientes || [], ahora);
   accesos(d.accesos || []);
-  tiempo(d.tiempo || null);
+  LivCielo.pinta(d.tiempo || null);
   encargos(d.encargos || []);
   rutinas(d.rutinas || []);
   tareas(d.tareas || null);
@@ -251,22 +252,33 @@ function tarea(t){
   if(t.plazo && !t.hecha) datos.append(crea('em', '', t.plazo));
   if(t.salta) datos.append(crea('span', 'salta', 'aviso ' + t.salta));
   if(t.cada) datos.append(crea('span', 'salta', t.cada));
+  if(t.personal) datos.append(crea('b', 'nivel suya', 'Personal'));
   if(t.proyecto && !t.titulo) datos.append(crea('i', 'proy', t.proyecto));
   if(datos.children.length) li.append(datos);
   return li;
 }
+let ver_tareas = '';                          // todas, las del trabajo o las suyas
+const toca = t => !ver_tareas || (ver_tareas === 'personal') === !!t.personal;
 function tareas(v){
   v = v || {pendientes:[], hechas:[], total:0, vencidas:0, hoy:0, hechas_hoy:0};
   LivTareas.obras(v.obras, v.titulos);
-  if(!cambia('tareas', v)) return;
+  if(!cambia('tareas', [v, ver_tareas])) return;
   $('nTareas').textContent = [v.total ? v.total + (v.total === 1 ? ' pendiente' : ' pendientes') : '',
                               v.vencidas ? v.vencidas + (v.vencidas === 1 ? ' vencida' : ' vencidas') : '',
                               !v.total && v.hechas_hoy ? 'todo hecho' : ''].filter(Boolean).join(' · ');
   // Caben las mas urgentes: el resto se le pregunta.
   const sobran = v.total - v.pendientes.length;
-  const filas = [...v.pendientes.map(tarea),
+  // Con tareas de las dos clases se puede ver solo una.
+  const todas = [...v.pendientes, ...v.hechas], mezcla = todas.some(t => t.personal) && todas.some(t => !t.personal);
+  if(!mezcla) ver_tareas = '';
+  $('tareaFiltro').hidden = !mezcla;
+  for(const b of $('tareaFiltro').children) if(b.dataset && b.dataset.ver !== undefined){
+    b.setAttribute('aria-pressed', String(b.dataset.ver === ver_tareas));
+    b.onclick = () => { ver_tareas = b.dataset.ver; tareas(v); };
+  }
+  const filas = [...v.pendientes.filter(toca).map(tarea),
                  ...(sobran > 0 ? [vacio('y ' + sobran + ' más · pregúntame «¿qué tengo pendiente?»')] : []),
-                 ...v.hechas.map(tarea)];
+                 ...v.hechas.filter(toca).map(tarea)];
   $('tareas').replaceChildren(...(filas.length ? filas
     : [vacio('Nada pendiente. Escríbela arriba, o dime «apúntame llamar al proveedor para el viernes».')]));
 }
@@ -325,112 +337,6 @@ function encargos(lista){
     li.append(va);
     return li;
   }));
-}
-
-/* ---------- el tiempo ----------
-   Lo unico de los paneles que sale del PC: el nombre de la ciudad, y solo si la persona
-   la escribe. Hasta entonces no se pide nada: aqui solo esta la casilla para escribirla.
-   A Claude le llega solo cuando se le pregunta por el tiempo, y la casilla lo dice. */
-const NUBE = 'M7 15.5h10a4 4 0 0 0 .7-7.94A6 6 0 0 0 6.2 8.6 3.5 3.5 0 0 0 7 15.5z';
-const DIBUJOS = {
-  sol:['M12 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8z', 'M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8'],
-  luna:['M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z'],
-  nubes:['M7 18.5h10a4 4 0 0 0 .7-7.94A6 6 0 0 0 6.2 11.6 3.5 3.5 0 0 0 7 18.5z'],
-  claros:['M9.2 7.6A3.6 3.6 0 0 1 15.9 9.1', 'M12.5 2.2v1.7M6.6 4.6l1.2 1.2M18.4 4.6l-1.2 1.2',
-          'M8 19.5h9a3.6 3.6 0 0 0 .6-7.15A5.4 5.4 0 0 0 7.3 13.3 3.1 3.1 0 0 0 8 19.5z'],
-  niebla:['M4 8h16M7 12h13M4 16h14M8 20h8'],
-  lluvia:[NUBE, 'M8.5 18l-1 3M12.5 18l-1 3M16.5 18l-1 3'],
-  nieve:[NUBE, 'M8 18.6v.01M12 20.6v.01M16 18.6v.01M10 22v.01M14 22v.01'],
-  tormenta:[NUBE, 'M13 16.5l-2.5 3h3L11.5 23'],
-};
-function dibujo(tipo){
-  const s = document.createElementNS(NS, 'svg');
-  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'dib'); s.setAttribute('aria-hidden', 'true');
-  for(const d of DIBUJOS[tipo] || DIBUJOS.nubes){ const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); s.append(p); }
-  return s;
-}
-const SIN_CIUDAD = () => ({abierto:false, lugares:null, dice:'', busca:false, texto:''});
-let clima = SIN_CIUDAD();                     // la casilla de la ciudad: abierta o no, y lo que ha encontrado
-const repinta_tiempo = () => tiempo((datos && datos.tiempo) || null);
-function que_dia(fecha){                      // '2026-12-25' -> «hoy», o el dia de la semana
-  const [a, m, d] = String(fecha).split('-').map(Number), hoy = new Date();
-  if(a === hoy.getFullYear() && m === hoy.getMonth() + 1 && d === hoy.getDate()) return 'hoy';
-  return new Date(a, m - 1, d).toLocaleDateString('es-ES', {weekday:'short'}).replace('.', '');
-}
-async function busca_ciudad(texto){
-  const ciudad = String(texto || '').replace(/\s+/g, ' ').trim();
-  if(ciudad.length < 2 || clima.busca) return;
-  Object.assign(clima, {busca:true, dice:'', lugares:null, texto:ciudad});
-  repinta_tiempo();
-  try{
-    const r = await manos.tiempoBusca(ciudad);
-    clima.lugares = (r && r.lugares) || [];
-    if(!clima.lugares.length) clima.dice = 'No encuentro ninguna ciudad que se llame así.';
-  }catch(e){ clima.dice = (e && e.message) || 'No he podido buscarla.'; }
-  clima.busca = false;
-  repinta_tiempo();
-}
-function casilla(t){                          // escribir la ciudad, y elegir entre las que se llaman asi
-  const f = crea('form', 'busca'), campo = crea('input'), ir = boton('', 'Buscar esa ciudad');
-  campo.type = 'text'; campo.maxLength = 60; campo.placeholder = 'tu ciudad'; campo.autocomplete = 'off';
-  campo.spellcheck = false; campo.value = clima.texto; campo.setAttribute('aria-label', 'Tu ciudad');
-  ir.type = 'submit'; ir.textContent = clima.busca ? 'buscando…' : 'buscar'; ir.disabled = clima.busca;
-  f.append(campo, ir);
-  f.onsubmit = e => { e.preventDefault(); busca_ciudad(campo.value); };
-  const partes = [crea('p', 'callado', 'Dime tu ciudad y te enseño el tiempo que hace. Su nombre viaja a Open-Meteo, un servicio de internet; a Claude, solo si me preguntas por el tiempo.'), f];
-  if(clima.dice) partes.push(crea('p', 'callado cae', clima.dice));
-  for(const l of clima.lugares || []){
-    const b = boton('sitio', 'Usar ' + l.nombre);
-    b.append(crea('b', '', l.nombre), crea('span', '', l.zona || ''));
-    b.onclick = () => { clima = SIN_CIUDAD(); manos.tiempoPon({nombre:l.nombre, lat:l.lat, lon:l.lon}); };
-    partes.push(b);
-  }
-  if(t){
-    const no = boton('mas', 'Dejar la ciudad como está');
-    no.textContent = 'cancelar';
-    no.onclick = () => { clima = SIN_CIUDAD(); repinta_tiempo(); };
-    partes.push(no);
-  }
-  return partes;
-}
-function tiempo(t){
-  const arriba = $('clima'), hay = !!t && typeof t.grados === 'number';
-  arriba.hidden = !hay;
-  if(hay && cambia('clima', [t.lugar, t.grados, t.dice, t.dibujo])){
-    arriba.replaceChildren(dibujo(t.dibujo), crea('b', '', t.grados + '°'), crea('span', '', t.dice || ''));
-    arriba.title = 'El tiempo en ' + t.lugar + ' · datos de Open-Meteo.com';
-  }
-  if(!cambia('tiempo', [t, clima])) return;
-  $('tiempoDonde').textContent = t ? t.lugar : 'sin ciudad';
-  if(!t || clima.abierto){ $('tiempo').replaceChildren(...casilla(t)); return; }
-  const partes = [];
-  if(!hay) partes.push(crea('p', 'callado' + (t.fallo ? ' cae' : ''), t.fallo || 'Preguntando qué tiempo hace en ' + t.lugar + '…'));
-  else {
-    const hoy = crea('div', 'hoy'), dicho = crea('div'), dias = crea('ul', 'dias');
-    const mas = [typeof t.siente === 'number' ? 'sensación ' + t.siente + '°' : '', typeof t.viento === 'number' ? 'viento ' + t.viento + ' km/h' : ''];
-    dicho.append(crea('span', '', t.dice || 'ahora'), crea('em', '', mas.filter(Boolean).join(' · ')));
-    hoy.append(dibujo(t.dibujo), crea('b', '', t.grados + '°'), dicho);
-    if(t.cuando){ const d = new Date(t.cuando*1000); hoy.title = 'Leído a las ' + dos(d.getHours()) + ':' + dos(d.getMinutes()); }
-    for(const d of t.dias || []){
-      // Maxima y minima a la vista; el resto (que tiempo hara y cuanta lluvia), al pasar el raton.
-      const li = crea('li', typeof d.lluvia === 'number' && d.lluvia >= 40 ? 'llueve' : ''), grados = crea('p');
-      li.title = [d.dice, 'máxima ' + d.max + '°', 'mínima ' + d.min + '°', typeof d.lluvia === 'number' ? 'lluvia ' + d.lluvia + ' %' : ''].filter(Boolean).join(' · ');
-      grados.append(crea('b', '', d.max + '°'), crea('em', '', d.min + '°'));
-      li.append(crea('span', '', que_dia(d.fecha)), dibujo(d.dibujo), grados);
-      dias.append(li);
-    }
-    partes.push(hoy, dias);
-  }
-  const pie = crea('p', 'pie-tiempo'), otra = boton('mas', 'Poner otra ciudad'), fuera = boton('mas', 'Quitar la ciudad: no se vuelve a pedir nada');
-  const fuente = crea('a', 'mas', 'Open-Meteo.com');
-  otra.textContent = 'cambiar'; otra.onclick = () => { clima = {...SIN_CIUDAD(), abierto:true}; repinta_tiempo(); };
-  fuera.textContent = 'quitar'; fuera.onclick = () => { clima = SIN_CIUDAD(); manos.tiempoQuita(); };
-  // La licencia de los datos pide decir de quien son, con enlace, junto a donde se ensenan.
-  fuente.href = 'https://open-meteo.com/'; fuente.target = '_blank'; fuente.rel = 'noopener noreferrer';
-  fuente.title = 'Datos del tiempo de Open-Meteo.com (CC BY 4.0)';
-  pie.append(otra, fuera, fuente);
-  partes.push(pie);
-  $('tiempo').replaceChildren(...partes);
 }
 
 /* ---------- con que piensa, oye y habla ---------- */
@@ -574,5 +480,5 @@ function arranca(m){
 const visible = () => !document.hidden && $('sistema').offsetParent !== null;
 
 return Object.freeze({arranca, pinta, sentidos, orden, paso, fin, tiempos, mes, micro, visible,
-                      _:{tasa, cita, inicial, parte, gigas, miles, que_dia, saludo, tarea}});
+                      _:{tasa, cita, inicial, parte, gigas, miles, saludo, tarea}});
 })();

@@ -19,6 +19,7 @@
 <script defer src="/gasto.js"></script>
 <script defer src="/carta.js"></script>
 <script defer src="/equipo.js"></script>
+<script defer src="/cielo.js"></script>
 <script defer src="/tablero.js"></script>
 <script defer src="/graba.js"></script>
 <script defer src="/reuniones.js"></script>
@@ -57,7 +58,7 @@
         <button type="button" id="grabandoVer" title="Ver la grabación">Grabando <b id="grabandoReloj"></b></button>
         <button type="button" id="grabandoFin">Terminar</button>
       </div>
-      <div class="reloj"><span class="clima" id="clima" hidden></span><b id="hora" aria-hidden="true"></b><span id="fecha" aria-hidden="true"></span></div>
+      <div class="reloj"><button type="button" class="clima" id="clima" hidden></button><b id="hora" aria-hidden="true"></b><span id="fecha" aria-hidden="true"></span></div>
       <button type="button" class="pr-hay" id="hayVersion" title="Hay una versión nueva de LIV" hidden>Actualizar</button>
       <button type="button" class="icono" data-escena="charla" title="La conversación" aria-label="La conversación"><svg class="dib" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.500 4.500h15A1.500 1.500 0 0 1 21 6v9.500a1.500 1.500 0 0 1-1.500 1.500H12l-4.500 3.500V17h-3A1.500 1.500 0 0 1 3 15.500V6a1.500 1.500 0 0 1 1.500-1.500zM7.500 9h9M7.500 12.500h6"/></svg></button>
       <details class="ajustes" id="ajustes">
@@ -201,14 +202,18 @@
           <div class="semana" id="mesSemana" aria-hidden="true"><span>lun</span><span>mar</span><span>mié</span><span>jue</span><span>vie</span><span>sáb</span><span>dom</span></div>
           <div class="cal" id="calendario"></div>
           <div class="sem" id="semanaRejilla" hidden></div>
-          <p class="sem-clave" id="semanaClave" hidden><span class="cita">Cita</span><span class="hacer-ya">Tarea</span><span class="entrega">Entrega</span></p>
+          <p class="sem-clave" id="semanaClave" hidden><span class="cita">Cita</span><span class="hacer-ya">Tarea</span><span class="entrega">Entrega</span><span class="suya">Personal</span></p>
         </section>
         <section class="panel tareas" id="pTareas" aria-label="Tareas">
           <h3>Tareas <i id="nTareas"></i></h3>
           <form class="tarea-forma" id="tareaNueva" aria-label="Apuntar o cambiar una tarea">
             <input type="text" id="tareaTexto" maxlength="200" autocomplete="off" placeholder="Añadir una tarea…" aria-label="Título de la tarea">
             <div class="tarea-datos">
-              <label class="entera">Proyecto <select id="tareaObra"></select></label>
+              <div class="tarea-nivel entera" id="tareaDe" role="group" aria-label="De qué es">
+                <button type="button" data-de="">Trabajo</button>
+                <button type="button" data-de="personal">Personal</button>
+              </div>
+              <label class="entera" id="tareaDeObra">Proyecto <select id="tareaObra"></select></label>
               <label class="entera">Nota <textarea id="tareaNota" rows="2" maxlength="1000" placeholder="El desglose: qué hay que hacer"></textarea></label>
               <div class="tarea-dia" title="Es el día que tienes elegido en el calendario. Para cambiarlo, pulsa otro día."><span>Día</span>
                 <p><b id="tareaDia" aria-live="polite"></b> <button type="button" id="tareaSinDia"></button></p></div>
@@ -244,6 +249,11 @@
               <button type="button" class="borra" id="tareaBorra" hidden>Borrar</button>
             </div>
           </form>
+          <div class="tarea-nivel tarea-filtro" id="tareaFiltro" role="group" aria-label="Qué tareas ver" hidden>
+            <button type="button" data-ver="">Todas</button>
+            <button type="button" data-ver="trabajo">Trabajo</button>
+            <button type="button" data-ver="personal">Personal</button>
+          </div>
           <ul id="tareas"></ul>
         </section>
         <div class="lateral">
@@ -266,10 +276,6 @@
           <section class="panel" id="pRutinas" hidden>
             <h3>Rutinas <i id="nRutinas"></i></h3>
             <ul id="rutinas"></ul>
-          </section>
-          <section class="panel">
-            <h3>El tiempo <i id="tiempoDonde"></i></h3>
-            <div class="tiempo" id="tiempo"></div>
           </section>
         </div>
       </div>
@@ -528,6 +534,15 @@
           <aside class="mt-ficha" id="mtFicha" aria-label="La tarea" hidden></aside>
         </div>
       </div>
+    </section>
+
+    <section class="tema" id="tTiempo" aria-label="El tiempo">
+      <div class="cabeza">
+        <h2>El tiempo</h2>
+        <span class="nota" id="tiempoDonde"></span>
+        <div class="ci-pie" id="tiempoPie"></div>
+      </div>
+      <div class="cuerpo c-tiempo" id="tiempo"></div>
     </section>
 
     <section class="tema" id="tConexiones" aria-label="Conexiones">

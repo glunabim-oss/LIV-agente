@@ -36,7 +36,7 @@ ARCHIVOS = {
     "/escenas.js": ("escenas.js", "text/javascript"), "/tareas.js": ("tareas.js", "text/javascript"),
     "/carta.js": ("carta.js", "text/javascript"), "/programa.js": ("programa.js", "text/javascript"),
     "/parte.js": ("parte.js", "text/javascript"), "/atenta.js": ("atenta.js", "text/javascript"),
-    "/gasto.js": ("gasto.js", "text/javascript"), "/cobro.js": ("cobro.js", "text/javascript"), "/pedido.js": ("pedido.js", "text/javascript"),
+    "/gasto.js": ("gasto.js", "text/javascript"), "/cielo.js": ("cielo.js", "text/javascript"), "/cobro.js": ("cobro.js", "text/javascript"), "/pedido.js": ("pedido.js", "text/javascript"),
     # Las reuniones: grabarlas con el microfono de la ventana, y su panel.
     "/graba.js": ("graba.js", "text/javascript"), "/reuniones.js": ("reuniones.js", "text/javascript"),
     # Las conexiones con los programas de la persona, y su panel.

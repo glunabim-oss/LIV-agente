@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from nucleo import agente, archivos, consumo, encargos, herramientas, lugar, proyectos
+from nucleo import agente, archivos, consumo, encargos, herramientas, lugar, nube, proyectos
 from nucleo.errores import Fallo
 from nucleo.habla import CONFIRMA, Hablador
 from tests.apoyo import Red, casa_de_prueba, respuesta
@@ -138,6 +138,14 @@ class ConsumoTests(unittest.TestCase):
             self.assertIn("no se ha podido mirar. La clave no tiene permiso.", consumo.dice())
         lugar.CLAVE_VOZ.unlink(missing_ok=True)
         self.assertIn("no hay clave puesta", consumo.dice())
+
+    def test_it_knows_what_each_program_cost_each_day(self):
+        nube.apunta(0.03, "autocad")
+        nube.apunta(0.02, "autocad")
+        nube.apunta(0.4, "sketchup")
+        nube.apunta(0.1)
+        self.assertIn("hoy: 0.55 (trabajando en SketchUp 0.40, AutoCAD 0.05)", consumo.dice())
+        self.assertAlmostEqual(nube.gasto()["usd"], 0.55)
 
 
 class EncargoTests(unittest.TestCase):

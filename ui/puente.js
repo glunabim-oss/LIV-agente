@@ -2106,10 +2106,6 @@ const MANOS={
   ventanas:async ver=>{try{LivTablero.pinta(await dame('tablero_ventanas',{ver}))}catch(e){fallo(e)}},
   // Una frase a un clic entra como si la hubieras escrito.
   di:frase=>{$('dicho').value=frase;$('barra').onsubmit({preventDefault(){}})},
-  // El tiempo: lo unico de los paneles que sale del PC, y solo cuando escribes tu ciudad.
-  tiempoBusca:ciudad=>dame('tiempo_busca',{ciudad}),
-  tiempoPon:async sitio=>{try{LivTablero.pinta(await dame('tiempo_pon',sitio))}catch(e){fallo(e)}},
-  tiempoQuita:async()=>{try{LivTablero.pinta(await dame('tiempo_quita'))}catch(e){fallo(e)}},
   // Los encargos aparte: parar uno en marcha, o leer lo que sacó uno terminado.
   encargoPara:async n=>{try{LivTablero.pinta(await dame('encargo_para',{n}))}catch(e){fallo(e)}},
   encargoVer:e=>{di('encargo · '+e.titulo,'hace');di(e.dice,'dice')},
@@ -2197,6 +2193,13 @@ const MANOS={
   refresca:()=>vigila(),
 };
 async function arranca(){
+  // El tiempo: lo unico de los paneles que sale del PC, y solo cuando escribes tu ciudad.
+  LivCielo.arranca({
+    abre:()=>LivEscenas.alterna('tiempo'),
+    busca:ciudad=>dame('tiempo_busca',{ciudad}),
+    pon:async sitio=>{try{LivTablero.pinta(await dame('tiempo_pon',sitio))}catch(e){fallo(e)}},
+    quita:async()=>{try{LivTablero.pinta(await dame('tiempo_quita'))}catch(e){fallo(e)}},
+  });
   LivTablero.arranca(MANOS);
   LivEscenas.arranca(MANOS);
   LivSonido.arranca({nivel:v=>LivTablero.micro(v),ocupado:()=>!!(viva||abriendo||LivGraba.activa())}).catch(()=>{});

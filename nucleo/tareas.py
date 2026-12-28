@@ -76,7 +76,7 @@ def _sana(t) -> dict | None:
             "prioridad": t["prioridad"] if t.get("prioridad") in ("alta", "baja") else "",
             "repite": t["repite"] if para and t.get("repite") in REPITE else "", "dia": dia, "sigue": sigue,
             "nota": agenda._texto(t.get("nota"), NOTA, lineas=True),
-            "proyecto": agenda._texto(t.get("proyecto"), PROYECTO),
+            "proyecto": agenda._texto(t.get("proyecto"), PROYECTO), "personal": t.get("personal") is True,
             "hecha": bool(t.get("hecha")), "creada": numero_o(t.get("creada")) or 0.0,
             "acabada": numero_o(t.get("acabada")) if t.get("hecha") else None}
 
@@ -182,7 +182,7 @@ def _momento(cuando: dt.datetime, hoy: dt.date) -> str:
 
 
 def _aplica(t: dict, ahora: dt.datetime, para=None, hora=None, aviso=None, prioridad=None, repite=None, nota=None,
-            mensaje=None) -> None:
+            mensaje=None, personal=None) -> None:
     """Pone en una tarea lo que se ha dicho (None es «no tocar») y deja lo demas coherente con ello."""
     antes = (t["para"], t["hora"])
     if para is not None:
@@ -194,6 +194,8 @@ def _aplica(t: dict, ahora: dt.datetime, para=None, hora=None, aviso=None, prior
             t["para"] = (ahora.date() + dt.timedelta(days=int(pasada))).isoformat()
     if prioridad is not None:
         t["prioridad"] = _prioridad(prioridad)
+    if personal is not None:
+        t["personal"] = personal is True               # deporte, medico, casa: aparte de lo del trabajo
     if repite is not None:
         t["repite"] = _repite(repite)
         if t["repite"] and not t["para"]:
@@ -375,6 +377,8 @@ def describe(t: dict, hoy: dt.date | None = None, nota: bool = True) -> str:
                       + (f", diciendo «{t['mensaje']}»" if t["mensaje"] else ""))
     if t["repite"]:
         partes.append(REPITE[t["repite"]])
+    if t["personal"]:
+        partes.append("personal")
     if t["proyecto"] and not solo_proyecto:
         partes.append(f"proyecto «{t['proyecto']}»")
     return " · ".join(partes)
@@ -428,7 +432,7 @@ def pon(texto, para=None, proyecto=None, ahora: dt.datetime | None = None, mano:
     if not dicho:
         raise Fallo("La tarea no dice nada.", "TAREA_VACIA", 400)
     nueva = {"id": 0, "texto": dicho, "para": "", "hora": "", "aviso": "", "avisada": False, "mensaje": "",
-             "prioridad": "", "repite": "", "dia": 0, "sigue": 0, "nota": "", "proyecto": agenda._texto(proyecto, PROYECTO), "hecha": False,
+             "prioridad": "", "repite": "", "dia": 0, "sigue": 0, "nota": "", "proyecto": agenda._texto(proyecto, PROYECTO), "personal": False, "hecha": False,
              "creada": time.time(), "acabada": None}
     _aplica(nueva, ahora, para=para if para not in (None, "") else None, **suyo)
     _ordena(nueva, mano)
@@ -564,7 +568,7 @@ def _vista(t: dict, hoy: dt.date) -> dict:
     if aviso:                                          # si es el mismo dia de la tarea, basta con la hora
         salta = (aviso[11:] if aviso[:10] == t["para"] else _corto(aviso[:10], hoy) + " " + aviso[11:])
     return {"n": t["id"], "texto": t["texto"], "para": t["para"], "hora": t["hora"], "dias": dias,
-            "plazo": (_corto(t["para"], hoy) + " " + t["hora"]).strip(), "prioridad": t["prioridad"], "aviso": aviso,
+            "plazo": (_corto(t["para"], hoy) + " " + t["hora"]).strip(), "prioridad": t["prioridad"], "personal": t["personal"], "aviso": aviso,
             "salta": salta, "mensaje": t["mensaje"] if aviso else "", "repite": t["repite"], "cada": REPITE.get(t["repite"], ""), "nota": t["nota"],
             "proyecto": t["proyecto"], "hecha": t["hecha"], "que": que(t), "titulo": es_titulo(t),
             "dicho": describe(t, hoy, nota=False) + ("\n" + t["nota"] if t["nota"] else "")}
@@ -641,7 +645,7 @@ def recuerda(ahora: dt.datetime | None = None) -> list[dict]:
     return out
 
 
-_OPCIONES = ("hora", "aviso", "mensaje", "prioridad", "repite", "nota")
+_OPCIONES = ("hora", "aviso", "mensaje", "prioridad", "repite", "nota", "personal")
 
 
 def _ya_sono(dato: dict) -> bool:

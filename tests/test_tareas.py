@@ -355,7 +355,7 @@ class VentanaTests(Base):
         self.pon("Vencida", "2026-12-22")
         self.pon("Sin fecha")
         visto = tareas.vistas(AHORA)
-        nada = {"hora": "", "prioridad": "", "aviso": "", "mensaje": "", "salta": "", "repite": "", "cada": "", "nota": "", "titulo": False}
+        nada = {"hora": "", "prioridad": "", "aviso": "", "mensaje": "", "salta": "", "repite": "", "cada": "", "nota": "", "titulo": False, "personal": False}
         self.assertEqual([t.pop("que") for t in visto["pendientes"]], ["Vencida", "Para hoy", "Sin fecha"])
         self.assertEqual(visto["pendientes"], [
             {"n": 2, "texto": "Vencida", "para": "2026-12-22", "dias": -2, "plazo": "hace 2 días", "proyecto": "",
@@ -366,6 +366,15 @@ class VentanaTests(Base):
              "dicho": "n.º 3: Sin fecha", **nada}])
         self.assertEqual((visto["total"], visto["vencidas"], visto["hoy"], visto["hechas_hoy"]), (3, 1, 1, 0))
         json.dumps(visto)                         # todo lo que va a la ventana se puede mandar
+
+    def test_something_of_ones_own_is_kept_apart_from_work(self):
+        tareas.desde_ventana({"pon": "Dentista", "para": "2031-01-10", "hora": "09:30", "personal": True})
+        self.assertTrue(tareas.vistas()["pendientes"][0]["personal"])
+        self.assertIn("personal", tareas.mira())
+        tareas.cambia(1, texto="Dentista de Ana")
+        self.assertTrue(tareas.vistas()["pendientes"][0]["personal"], "cambiar otra cosa no lo quita")
+        tareas.desde_ventana({"n": 1, "texto": "Dentista", "personal": False})
+        self.assertFalse(tareas.vistas()["pendientes"][0]["personal"])
 
     def test_the_deadline_is_said_in_two_words_for_the_window(self):
         dichos = {"2026-12-20": "hace 4 días", "2026-12-23": "ayer", "2026-12-24": "hoy", "2026-12-25": "mañana",

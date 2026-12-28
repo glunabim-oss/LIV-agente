@@ -221,8 +221,9 @@ def coste(uso, modelo: str) -> dict:
 _SUMA = threading.Lock()
 
 
-def apunta(usd: float) -> dict:
-    """Sumar al gasto del mes. Es una cuenta de LIV: la factura la da Anthropic."""
+def apunta(usd: float, en: str = "") -> dict:
+    """Sumar al gasto del mes, y al del dia con el programa en que se trabajaba (`en`). Es una cuenta de LIV: la
+    factura la da Anthropic."""
     mes = time.strftime("%Y-%m")
     with _SUMA:                   # leer, sumar y guardar de una vez: los encargos tambien apuntan
         got = lugar.lee(lugar.GASTO, {})
@@ -230,6 +231,9 @@ def apunta(usd: float) -> dict:
             got = {"mes": mes, "usd": 0.0, "llamadas": 0}
         got["usd"] = round(float(got.get("usd", 0.0)) + float(usd), 6)
         got["llamadas"] = int(got.get("llamadas", 0)) + 1
+        dias = got["dias"] = got["dias"] if isinstance(got.get("dias"), dict) else {}
+        hoy = dias.setdefault(time.strftime("%Y-%m-%d"), {})
+        hoy[en or ""] = round(float(hoy.get(en or "", 0.0)) + float(usd), 6)
         try:
             lugar.guarda(lugar.GASTO, got)
         except OSError:

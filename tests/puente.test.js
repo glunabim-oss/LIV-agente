@@ -95,6 +95,7 @@ async function abre(rutas={},{llave='#llave',estado={},prepara=()=>{}}={}){
       termina:async p=>{pedidas.push(['termina',p]);caja.graba=null;caja.grabacion.cambia(null);caja.grabacion.fin({id:1,guardada:true,porque:'',faltan:0})},
       descarta:async()=>{pedidas.push(['descarta'])},trae:async(a,p)=>{pedidas.push(['trae',a.name,p])}},
     LivAntes:{arranca(){},abre(){},mira(){},cierra(){}},
+    LivCielo:{arranca:m=>{caja.cielo=m}},
     LivReuniones:new Proxy({},{get:(_,cual)=>(...datos)=>{reuniones.push([cual,...datos])}}),
     // El sitio de trabajo, fingido: `caja.fotos` son las imágenes puestas para mandarle.
     LivTaller:{arranca(){},trae:()=>taller.push('trae'),listas:async()=>{taller.push('listas')},puestas:()=>(caja.fotos||[]).length,
@@ -2396,19 +2397,21 @@ test('El tiempo: buscar la ciudad, guardarla y quitarla pasan por el servidor, y
                                        return {lugares:[{nombre:'Madrid',zona:'España',lat:40.42,lon:-3.7}]}},
                       tiempo_pon:c=>{pedidos.push(['pon',c]);if(c.nombre==='roto')throw Object.assign(new Error('Ese sitio no vale.'),{codigo:'TIEMPO_SITIO'});return con},
                       tiempo_quita:c=>{pedidos.push(['quita',c]);return PANELES}});
-  const hallado=await v.manos().tiempoBusca('madrid');
+  const hallado=await v.caja.cielo.busca('madrid');
   assert.deepEqual(JSON.parse(JSON.stringify(hallado)),{lugares:[{nombre:'Madrid',zona:'España',lat:40.42,lon:-3.7}]});
   // Si la búsqueda falla, el fallo llega al panel, que es quien lo enseña junto a la casilla.
-  await assert.rejects(v.manos().tiempoBusca('sin red'),/No hay conexión/);
+  await assert.rejects(v.caja.cielo.busca('sin red'),/No hay conexión/);
   assert.equal(v.ids.aviso.hidden,true);
-  await v.manos().tiempoPon({nombre:'Madrid',lat:40.42,lon:-3.7});
+  await v.caja.cielo.pon({nombre:'Madrid',lat:40.42,lon:-3.7});
   assert.deepEqual(v.panel('pinta').at(-1).tiempo,{lugar:'Madrid',espera:true});
-  await v.manos().tiempoQuita();
+  await v.caja.cielo.quita();
   assert.equal(v.panel('pinta').at(-1).tiempo,undefined);
   assert.deepEqual(pedidos,[['busca',{ciudad:'madrid'}],['busca',{ciudad:'sin red'}],['pon',{nombre:'Madrid',lat:40.42,lon:-3.7}],['quita',{}]]);
-  await v.manos().tiempoPon({nombre:'roto',lat:1,lon:1});
+  await v.caja.cielo.pon({nombre:'roto',lat:1,lon:1});
   assert.equal(v.ids.aviso.hidden,false);
   assert.match(v.ids.aviso.textContent,/Ese sitio no vale/);
+  v.caja.cielo.abre();
+  assert.deepEqual([...v.escenas.at(-1)],['alterna','tiempo'],'el tiempo de arriba abre su panel, y lo cierra');
 });
 
 test('Una frase a un clic entra como si la hubieras escrito',async()=>{

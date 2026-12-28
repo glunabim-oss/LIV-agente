@@ -211,17 +211,21 @@ te he contestado» lo abre en «Trabajar». La columna se ensancha cuando hay
 algo que aprobar, para que lo leas bien. Abajo hay una pestaña para cada
 panel, por si quieres abrirlo tú. «LIV», la primera (o el logo de arriba, o
 Esc), vuelve con ella sola:
-- Agenda: la semana por horas, con las citas en azul, las tareas en morado y
-  las entregas de tus proyectos en ámbar; o el mes entero (se elige arriba y
-  se queda como lo dejes). Un clic en un día enseña lo que tiene; un clic en
-  una cita la abre en tu programa de calendario. Al lado, tus tareas: cada
-  una se marca hecha con su casilla, se borra con su × y se añade con
-  «+ Nueva tarea». Y lo que llevas tú en Monday: un clic abre la tarea.
-  Y lo próximo, los avisos pendientes, las rutinas y las carpetas
-  vigiladas (cada una se quita con su ×) y el tiempo de la ciudad que tú
-  escribas (sin ciudad no pide nada; con «quitar» la olvida; datos de
-  Open-Meteo.com). Si le preguntas a LIV qué tiempo hace, lo lee de aquí
-  en vez de buscarlo en internet, que cuesta.
+- Agenda: la semana por horas, con las citas en azul, las tareas en morado,
+  las entregas de tus proyectos en ámbar y lo personal en verde; o el mes
+  entero (se elige arriba y se queda como lo dejes). Un clic en un día enseña
+  lo que tiene; un clic en una cita la abre en tu programa de calendario. Al
+  lado, tus tareas: cada una se marca hecha con su casilla, se borra con su ×
+  y se añade con «+ Nueva tarea». Y lo que llevas tú en Monday: un clic abre
+  la tarea. Y lo próximo, los avisos pendientes, las rutinas y las carpetas
+  vigiladas (cada una se quita con su ×).
+- El tiempo: se abre pulsando el de arriba, junto al reloj, y se cierra con
+  otro clic. El cielo es el de tu ciudad a esa hora, con las próximas 24 horas
+  (pasa el ratón por una para leerla), la semana, el viento, la lluvia, el
+  índice UV, la humedad y la luz que queda. La ciudad la escribes tú: sin
+  ciudad no pide nada, y con «Quitar» la olvida. Datos de Open-Meteo.com. Si
+  le preguntas a LIV qué tiempo hace, lo lee de aquí en vez de buscarlo en
+  internet, que cuesta.
 - Proyectos: tus obras, las de este PC y las de tu Monday en una sola
   lista, con su fase, su avance y su entrega. Al lado, la que elijas en
   corto; con «Ver proyecto», su ficha entera por hojas: resumen, tareas,
@@ -768,6 +772,9 @@ encuentra, y si encajan varias te pregunta cuál.
 EN LA PESTAÑA «AGENDA» tienen su tarjeta, y ahí se manejan sin hablar y sin
 gastar créditos. Escribe la tarea, elige lo que quieras y pulsa «Añadir
 tarea»:
+- TRABAJO O PERSONAL: deporte, médico, familia... Lo personal sale en verde,
+  no lleva proyecto, y cuando tienes de las dos clases puedes ver solo una.
+  Hablando, basta con «apúntame el dentista el jueves a las 5».
 - EL DÍA es el que tengas marcado en el calendario: no hay que ponerlo otra
   vez. Para otro día, púlsalo en el calendario. «quitar» la deja sin día.
 - LA HORA. Con hora, te avisa a esa hora si no eliges otra cosa.
@@ -1350,6 +1357,12 @@ Cómo trabaja en ellos:
 - Avisa de lo delicado: a quién escribirá Google, si se sincroniza con el
   modelo central de Revit, si algo borra.
 - Gmail: deja el borrador; enviarlo lo haces tú.
+- PLANOS DE AUTOCAD: «limpia el plano y deja solo la arquitectura», «pásalo a
+  metros y céntralo», «junta las capas de clima en una». LIV mira las capas,
+  te enseña cuántos objetos borra y cuáles se quedan, y con un solo clic lo
+  hace todo de una vez: o entero, o nada. Se deshace con Ctrl+Z y no guarda el
+  archivo si no se lo pides. Si hay capas bloqueadas, te lo dice y no toca
+  nada. La primera vez dile a qué unidad y con qué capas trabajas: lo recuerda.
 - SCRIPTS (Revit, AutoCAD y Blender): apagados. Un script puede hacer
   cualquier cosa, así que los enciendes tú en el panel, y aun así cada uno
   se enseña entero y espera tu clic. En Blender hacen falta para modelar.
@@ -1519,7 +1532,12 @@ Sonnet cuesta la mitad y Haiku muy poco. Con «Auto» conversa con Haiku,
 que contesta al momento, y consulta a Opus solo lo que pide pensar despacio
 (un cálculo, normativa, un análisis); en «Ahora» sale el paso «pensar a
 fondo» cuando lo hace. Los encargos aparte, en «Auto», los hace Opus. Y
-también dibujar en SketchUp, Revit, AutoCAD o Blender.
+también modelar en SketchUp o Blender y cambiar un modelo de Revit. Lo
+mecánico de AutoCAD (limpiar un plano, escalar, centrar, ordenar capas) y
+mirar cosas en Revit va con Haiku; si algo se le resiste dos veces, sigue con
+Opus y te lo dice.
+Pregúntale «¿cuánto has gastado hoy en AutoCAD?»: lleva la cuenta por días y
+por programa.
 La voz profesional y la conversación fluida van aparte: las cobra ElevenLabs,
 en tu cuenta de ElevenLabs. Si has puesto tu clave de ElevenLabs, al
 pulsar lo gastado se ve lo que llevas allí: los créditos usados y los que

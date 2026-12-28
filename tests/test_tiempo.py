@@ -71,11 +71,30 @@ class LeerTests(Caso):
     def test_a_real_answer_is_read(self):
         visto = tiempo.de_pronostico(REAL)
         self.assertEqual({k: v for k, v in visto.items() if k != "dias"},
-                         {"grados": 8, "dice": "despejado", "dibujo": "sol", "siente": 6, "viento": 4})
+                         {"grados": 8, "dice": "despejado", "dibujo": "sol", "siente": 6, "viento": 4, "desfase": 3600})
         self.assertEqual(visto["dias"][0], {"fecha": "2026-12-24", "max": 13, "min": 1, "dice": "niebla",
                                             "dibujo": "niebla", "lluvia": 0})
         self.assertEqual([d["fecha"] for d in visto["dias"]], ["2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27"])
         self.assertEqual(visto["dias"][3]["lluvia"], 5)
+
+    def test_the_whole_report_is_read(self):
+        horas = [f"2026-12-24T{h:02d}:00" for h in range(12, 24)] + [f"2026-12-25T{h:02d}:00" for h in range(12)]
+        moja = [0] * 5 + [70, 85, 60] + [5] * 16
+        visto = tiempo.de_pronostico({**REAL, "current": {**REAL["current"], "wind_gusts_10m": 41.6, "wind_direction_10m": 315, "relative_humidity_2m": 62,
+                                                          "cloud_cover": 5, "pressure_msl": 1011.2},
+                                      "daily": {**REAL["daily"], "sunrise": ["2026-12-24T08:35"] * 4, "sunset": ["2026-12-24T17:55", "raro", None, 7],
+                                                "uv_index_max": [1.45, 0, None, -3], "precipitation_sum": [6.44, 0, "x", None], "wind_gusts_10m_max": [50.2] * 4},
+                                      "hourly": {"time": horas, "temperature_2m": [8.2] * 24, "weather_code": [0] * 24, "is_day": [1] * 6 + [0] * 18,
+                                                 "precipitation_probability": moja, "wind_speed_10m": [9.4] * 24}})
+        self.assertEqual({k: visto[k] for k in ("rachas", "rumbo", "humedad", "nubes", "presion")}, {"rachas": 42, "rumbo": 315, "humedad": 62, "nubes": 5, "presion": 1011})
+        self.assertEqual({k: visto["dias"][0][k] for k in ("sale", "pone", "uv", "mm", "rachas")}, {"sale": "08:35", "pone": "17:55", "uv": 1, "mm": 6.4, "rachas": 50})
+        self.assertEqual([set(d) & {"pone", "uv", "mm"} for d in visto["dias"][1:]], [{"uv", "mm"}, set(), set()])
+        self.assertEqual(visto["horas"][0], {"hora": "12:00", "grados": 8, "dice": "despejado", "dibujo": "sol", "lluvia": 0, "viento": 9})
+        self.assertEqual((len(visto["horas"]), visto["horas"][8]["dibujo"]), (24, "luna"))
+        self.assertEqual(visto["aviso"], "Lluvia probable desde las 17:00 (85 %).")
+        self.assertEqual(tiempo._aviso(visto["horas"][5:]), "Lluvia probable ahora (85 %), hasta las 20:00.")
+        self.assertEqual(tiempo._aviso(visto["horas"][:5]), "No se espera lluvia en las próximas horas.")
+        self.assertEqual(tiempo._aviso([{"hora": "10:00", "grados": 3}]), "")
 
     def test_at_night_the_sun_is_a_moon(self):
         noche = {"current": {**REAL["current"], "is_day": 0}}
@@ -137,7 +156,7 @@ class RedTests(Caso):
         partes = urllib.parse.urlsplit(url)
         self.assertEqual((partes.scheme, partes.netloc, partes.path), ("https", "api.open-meteo.com", "/v1/forecast"))
         campos = dict(urllib.parse.parse_qsl(partes.query))
-        self.assertEqual(set(campos), {"latitude", "longitude", "current", "daily", "timezone", "forecast_days"})
+        self.assertEqual(set(campos), {"latitude", "longitude", "current", "hourly", "daily", "timezone", "forecast_days", "forecast_hours"})
         self.assertEqual((campos["latitude"], campos["longitude"]), ("40.42", "-3.7"), "redondeadas: la ciudad, no una casa")
         self.assertNotIn("Madrid", url)
         self.assertEqual(cabeceras.get("User-agent"), "LIV")

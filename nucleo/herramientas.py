@@ -17,7 +17,7 @@ from typing import Callable
 
 from .errores import Fallo
 from . import (agenda, archivos, avisos, consumo, contactos, cobros, correo, cuaderno, diario, edita, encargos, habilidades, iniciativa, manejo, memoria, paginas, pantallas, pc, pedidos, personalidad,
-               monday, monday_agentes, monday_tablero, programas, proyectos, reuniones, rutinas,
+               monday, monday_agentes, monday_tablero, plano, programas, proyectos, reuniones, rutinas,
                tablero, taller, tareas, tiempo, vista, whatsapp)
 
 
@@ -77,6 +77,7 @@ class Herramienta:
 PANELES = {"ella": "la pantalla principal", "agenda": "el calendario, las tareas y los avisos", "proyectos": "sus proyectos",
            "cuaderno": "el cuaderno: cada cliente con sus proyectos y sus equipos", "reuniones": "las reuniones y sus actas", "correo": "su correo", "contactos": "sus contactos",
            "monday": "su Monday: cómo va cada tablero", "conexiones": "los programas conectados", "archivos": "los archivos y los encargos", "pc": "el equipo",
+           "tiempo": "el informe del tiempo en su ciudad",
            "charla": "el sitio de trabajo, con la conversación entera y el programa con el que se está"}
 
 
@@ -210,13 +211,14 @@ _DE_TAREA = {
                "description": "Opcional. Cada cuánto se repite, si lo dice: al hacerla queda apuntada la siguiente."},
     "nota": {**TEXTO, "description": "El desglose: lo que hay que hacer con sus detalles, como lo dijo la persona. Ponla "
                                      "siempre que haya algo más que el título; vacío la quita."},
+    "personal": {"type": "boolean", "description": "true si es de su vida y no del trabajo: deporte, médico, familia, casa, trámites suyos. Ante la duda, no lo digas."},
 }
 
 
 def _suyo(a) -> dict:
     """Las opciones de una tarea, con los nombres de `tareas`. Las que no se dicen no van."""
     return {b: a[k] for k, b in (("hora", "hora"), ("recordar", "aviso"), ("mensaje", "mensaje"), ("prioridad", "prioridad"),
-                                 ("repite", "repite"), ("nota", "nota")) if a.get(k) is not None}
+                                 ("repite", "repite"), ("nota", "nota"), ("personal", "personal")) if a.get(k) is not None}
 
 
 CORREO_ESCRIBE = {
@@ -250,14 +252,15 @@ CITA = {
     "repite": {**TEXTO, "description": "Si se repite: dia, laborables, semana, mes o año."},
     "hasta": {**TEXTO, "description": "Si se repite, el último día, como 2027-06-30."},
     "avisa": {"type": "integer", "description": "Cuántos minutos antes la avisa LIV en voz alta. Si no lo dice, "
-                                                "10; con 0 no avisa."}}
+                                                "10; con 0 no avisa."},
+    "personal": _DE_TAREA["personal"]}
 
 
 def _cita(hace, *antes):
     """Una orden de la agenda: lo que el modelo no dice llega como None, que es «no lo se» o «no lo toques»."""
     return lambda a: hace(*(a.get(c) for c in antes), a.get("titulo"), a.get("dia"), a.get("hora"), a.get("dura"),
                           a.get("dias"), a.get("lugar"), a.get("notas"), a.get("repite"), a.get("hasta"),
-                          a.get("avisa"))
+                          a.get("avisa"), a.get("personal"))
 
 
 def _a_quien(a) -> str:
@@ -1167,7 +1170,7 @@ CATALOGO = (
         permiso=True, sale=True, ajeno=True, detalle=monday_tablero.detalle),
     Herramienta(
         "consumo",
-        "Lo que gasta LIV: los créditos de ElevenLabs usados y los que quedan, los dólares de Claude de este mes, y por dónde "
+        "Lo que gasta LIV: los créditos de ElevenLabs usados y los que quedan, los dólares de Claude de este mes, por días y por programa, y por dónde "
         "pasan ahora su oído y su voz (este PC, el navegador o ElevenLabs). Llámala siempre que pregunte por gasto, créditos, "
         "saldo o si está usando su PC o ElevenLabs: no contestes de memoria.",
         {}, lambda a: consumo.dice(), lambda a: "mirar el consumo"),
@@ -1290,6 +1293,25 @@ CATALOGO = (
          "carpeta": {**TEXTO, "description": "La carpeta donde está, si no es la bandeja de entrada."},
          "clase": {"type": "string", "enum": ["observaciones", "presupuesto"], "description": "Lo que trae, si se sabe."}},
         pedidos.dice, lambda a: "lo que piden · correo n.º " + _corta(a.get("numero"), 8), ("numero",), sale=True),
+    Herramienta(
+        "plano_autocad",
+        "Lo de siempre con el plano abierto en AutoCAD: dejar solo la arquitectura, ordenar sus capas, escalarlo y centrarlo. Sin `pasos` lo mira: "
+        "capas con cuántos objetos lleva cada una, unidad y tamaño. Con `pasos` lo hace todo en una sola operación, con un solo permiso. Úsala "
+        "siempre para eso, en vez de ir objeto a objeto con usar_programa o de escribir código; la habilidad `plano-autocad` dice cómo decidir.",
+        {"pasos": {"type": "array", "description": "Los que pida, todos juntos. Se hacen en este orden: limpiar, capas, escalar, centrar.", "items": {
+            "type": "object", "additionalProperties": False, "required": ["que"], "properties": {
+                "que": {**TEXTO, "enum": list(plano.QUE)},
+                "quitar": {"type": "array", "items": TEXTO, "description": "Para limpiar: las capas que se borran, con su nombre exacto."},
+                "dejar": {"type": "array", "items": TEXTO, "description": "Para limpiar: las únicas capas que se quedan. O `quitar` o `dejar`."},
+                "cambios": {"type": "array", "description": "Para capas: qué capas pasan a cuál.", "items": {
+                    "type": "object", "additionalProperties": False, "required": ["de", "a"], "properties": {
+                        "de": {"type": "array", "items": TEXTO}, "a": TEXTO,
+                        "color": {"type": "integer", "description": "Color de AutoCAD (1 a 255) si la capa es nueva."}}}},
+                "de": {**TEXTO, "enum": list(plano.UNIDAD), "description": "Para escalar: en qué unidad está."},
+                "a": {**TEXTO, "enum": list(plano.UNIDAD), "description": "Para escalar: a cuál pasa."},
+                "factor": {"type": "number", "description": "Para escalar por un número en vez de por unidades."}}}},
+         "para_que": {**TEXTO, "description": "Con `pasos`, siempre: en una frase corta y sin palabras técnicas, para qué. Sale en el permiso."}},
+        plano.hace, plano.ve, (), sale=True, detalle=plano.detalle, pregunta=lambda a: bool(a.get("pasos"))),
 )
 
 # La busqueda en internet la hace Anthropic en sus servidores: aqui solo se pide.
@@ -1304,7 +1326,7 @@ INTERNET = {"type": "web_search_20260318", "name": "web_search", "max_uses": 3,
 TEMAS = {
     "agenda": ("agenda", "apuntar_cita", "cambiar_cita", "borrar_cita", "cita_a_calendario", "enviar_cita",
                "avisar", "avisos_puestos", "quitar_aviso", "rutina", "rutinas", "vigilar_carpeta",
-               "tiempo_que_hace", "tareas", "apuntar_tarea", "cambiar_tarea", "borrar_tarea"),
+               "tareas", "apuntar_tarea", "cambiar_tarea", "borrar_tarea"),
     "correo": ("correo", "leer_correo", "guardar_adjunto", "enviar_correo", "guardar_borrador", "registrar_pago", "pedido_de_correo"),
     "contactos": ("contactos", "apuntar_contacto", "cambiar_contacto", "borrar_contacto"),
     "proyectos": ("proyectos", "proyectos_de_carpetas", "apuntar_proyecto", "cambiar_proyecto", "anotar_proyecto", "borrar_proyecto"),
@@ -1314,6 +1336,7 @@ TEMAS = {
     "archivos": ("buscar_archivos", "leer_archivo", "escribir_archivo", "mirar_archivo", "encargar", "encargos",
                  "editar_word", "editar_excel", "pdf_de_revision", "archivar_entregable", "leer_chat"),
     "pc": ("equipo",),
+    "tiempo": ("tiempo_que_hace",),
 }
 # `mostrar` no tiene un tema fijo: el que se le pida (nucleo/vista.py).
 SIN_TEMA = ("recordar", "olvidar", "habilidad", "guardar_habilidad", "borrar_habilidad", "cambiar_caracter",
@@ -1321,9 +1344,9 @@ SIN_TEMA = ("recordar", "olvidar", "habilidad", "guardar_habilidad", "borrar_hab
             "moverse", "mostrar", "consumo", "cuaderno", "apuntar_cuaderno", "resumen_y_avisos",
             "modelar_aparte", "colocar_ventana",
             # Abrir AutoCAD o mirar la pantalla no es querer ver «Tu PC»: la ventana se queda donde esta.
-            "abrir", "ver_pantalla", "ejecutar", "usar_el_pc")
+            "abrir", "ver_pantalla", "ejecutar", "usar_el_pc", "plano_autocad")
 # Con estas se esta trabajando: la ventana pasa a «Trabajar», que es donde se ve lo que se va haciendo.
-TRABAJA = ("usar_programa", "usar_el_pc", "modelar_aparte")
+TRABAJA = ("usar_programa", "usar_el_pc", "modelar_aparte", "plano_autocad")
 _TEMA = {nombre: tema_ for tema_, nombres in TEMAS.items() for nombre in nombres}
 
 

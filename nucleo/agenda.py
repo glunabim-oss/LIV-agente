@@ -154,7 +154,7 @@ def _sana(c) -> dict | None:
                 "dura": min(max(int(c.get("dura") or DURA), 1), DURA_MAX),
                 "dias": min(max(int(c.get("dias") or 1), 1), DIAS_MAX),
                 "lugar": str(c.get("lugar") or "")[:LUGAR], "notas": str(c.get("notas") or "")[:NOTAS],
-                "repite": repite if repite in REPITE else "", "hasta": hasta, "salta": salta,
+                "repite": repite if repite in REPITE else "", "hasta": hasta, "salta": salta, "personal": c.get("personal") is True,
                 "avisa": min(max(int(c.get("avisa") if c.get("avisa") is not None else AVISA), 0), AVISA_MAX),
                 "avisada": str(c.get("avisada") or ""), "uid": str(c.get("uid") or "") or _uid(),
                 "sec": max(int(c.get("sec") or 0), 0),
@@ -269,6 +269,8 @@ def describe(c: dict, fecha: dt.date | None = None) -> str:
     partes = [cuando, "«" + c["titulo"] + "»"]
     if c["lugar"]:
         partes.append("en " + c["lugar"])
+    if c["personal"]:
+        partes.append("personal")
     if c["repite"]:
         partes.append(REPITE[c["repite"]] + (f" hasta el {fecha_larga(dt.date.fromisoformat(c['hasta']))}" if c["hasta"] else ""))
     return " · ".join(partes)
@@ -276,10 +278,10 @@ def describe(c: dict, fecha: dt.date | None = None) -> str:
 
 # ───── Lo que se le pide a la agenda ──────────────────────────────────────
 
-def _campos(titulo, dia, hora, dura, dias, donde, notas, repite, hasta, avisa, hoy: dt.date, base: dict | None) -> dict:
+def _campos(titulo, dia, hora, dura, dias, donde, notas, repite, hasta, avisa, hoy: dt.date, base: dict | None, personal=None) -> dict:
     """Los datos de una cita, comprobados. Con `base`, solo cambia lo que viene dicho (None es «no tocar»)."""
     c = dict(base) if base else {"dura": DURA, "dias": 1, "lugar": "", "notas": "", "repite": "", "hasta": "",
-                                 "avisa": AVISA, "hora": "", "salta": []}
+                                 "avisa": AVISA, "hora": "", "salta": [], "personal": False}
     if titulo is not None or not base:
         c["titulo"] = _texto(titulo, TITULO)
         if not c["titulo"]:
@@ -306,6 +308,8 @@ def _campos(titulo, dia, hora, dura, dias, donde, notas, repite, hasta, avisa, h
         c["hasta"] = _dia(hasta, hoy, "día hasta el que se repite").isoformat() if str(hasta).strip() else ""
     if avisa is not None:
         c["avisa"] = _entero(avisa, AVISA, 0, AVISA_MAX, "Los minutos de antelación del aviso")
+    if personal is not None:
+        c["personal"] = personal is True
     if not c["repite"]:
         c["hasta"] = ""
     primera = dt.date.fromisoformat(c["dia"])
@@ -329,10 +333,10 @@ def _choques(todo: dict, c: dict) -> str:
 
 
 def pon(titulo, dia, hora=None, dura=None, dias=None, donde=None, notas=None, repite=None, hasta=None,
-        avisa=None, ahora: dt.datetime | None = None) -> str:
+        avisa=None, personal=None, ahora: dt.datetime | None = None) -> str:
     """Apuntar una cita. Dice como ha quedado, con el dia de la semana, para que un dia mal calculado se vea."""
     ahora = ahora or dt.datetime.now()
-    c = _campos(titulo, dia, hora, dura, dias, donde, notas, repite, hasta, avisa, ahora.date(), None)
+    c = _campos(titulo, dia, hora, dura, dias, donde, notas, repite, hasta, avisa, ahora.date(), None, personal)
     primera = c.pop("_primera")
     nota = ""
     if c["repite"] and not _cae(c | {"salta": []}, primera):
@@ -361,15 +365,15 @@ def pon(titulo, dia, hora=None, dura=None, dias=None, donde=None, notas=None, re
 
 
 def cambia(numero, titulo=None, dia=None, hora=None, dura=None, dias=None, donde=None, notas=None, repite=None,
-           hasta=None, avisa=None, ahora: dt.datetime | None = None) -> str:
+           hasta=None, avisa=None, personal=None, ahora: dt.datetime | None = None) -> str:
     """Cambiar una cita: solo lo que se dice. Si es de las que se repiten, cambia todas."""
     ahora = ahora or dt.datetime.now()
-    if all(v is None for v in (titulo, dia, hora, dura, dias, donde, notas, repite, hasta, avisa)):
+    if all(v is None for v in (titulo, dia, hora, dura, dias, donde, notas, repite, hasta, avisa, personal)):
         raise Fallo("No dices qué cambiar de la cita.", "AGENDA_NADA_QUE_CAMBIAR", 400)
     with CERROJO:
         todo = _todo()
         vieja = _busca(todo, numero)
-        nueva = _campos(titulo, dia, hora, dura, dias, donde, notas, repite, hasta, avisa, ahora.date(), vieja)
+        nueva = _campos(titulo, dia, hora, dura, dias, donde, notas, repite, hasta, avisa, ahora.date(), vieja, personal)
         nueva.pop("_primera")
         cuando = lambda c: (c["dia"], c["hora"], c["dura"], c["dias"], c["repite"], c["hasta"])
         if cuando(nueva) != cuando(vieja):
@@ -535,7 +539,7 @@ def proximas(tope: int = 4, ahora: dt.datetime | None = None) -> list[dict]:
             veces.append(vez)
     return [{"n": c["id"], "titulo": c["titulo"], "dia": max(inicio, ahora.replace(hour=0, minute=0, second=0, microsecond=0)).date().isoformat(),
              "hora": f"{inicio:%H:%M}" if c["hora"] else "", "fin": f"{fin:%H:%M}" if c["hora"] else "",
-             "cuando": inicio.timestamp(), "acaba": fin.timestamp(), "lugar": c["lugar"], "repite": bool(c["repite"]),
+             "cuando": inicio.timestamp(), "acaba": fin.timestamp(), "lugar": c["lugar"], "repite": bool(c["repite"]), "personal": c["personal"],
              "dicho": describe(c, inicio.date())} for inicio, fin, c in veces[:tope]]
 
 
@@ -563,7 +567,7 @@ def del_mes(anio=None, mes=None, ahora: dt.datetime | None = None) -> dict:
                 empieza = bool(c["hora"]) and dia == inicio.date()
                 suyas.append({"n": c["id"], "titulo": c["titulo"], "hora": f"{inicio:%H:%M}" if empieza else "",
                               "fin": f"{fin:%H:%M}" if empieza and fin.date() == dia else "",
-                              "lugar": c["lugar"], "repite": bool(c["repite"])})
+                              "lugar": c["lugar"], "repite": bool(c["repite"]), "personal": c["personal"]})
             dia += dt.timedelta(days=1)
     return {"mes": f"{primero:%Y-%m}", "hoy": ahora.date().isoformat(), "dias": dias}
 
@@ -584,7 +588,7 @@ def de_la_semana(dia=None, ahora: dt.datetime | None = None) -> dict:
             empieza = bool(c["hora"]) and d == inicio.date()
             if len(dias[d.isoformat()]) < POR_DIA:
                 dias[d.isoformat()].append({"n": c["id"], "titulo": c["titulo"], "hora": f"{inicio:%H:%M}" if empieza else "", "fin": f"{fin:%H:%M}" if empieza and fin.date() == d else "",
-                                            "lugar": c["lugar"], "repite": bool(c["repite"]), "dicho": describe(c, inicio.date())})
+                                            "lugar": c["lugar"], "repite": bool(c["repite"]), "personal": c["personal"], "dicho": describe(c, inicio.date())})
             d += dt.timedelta(days=1)
     return {"lunes": lunes.isoformat(), "hoy": ahora.date().isoformat(), "dias": dias}
 

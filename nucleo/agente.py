@@ -32,7 +32,11 @@ PASOS_PROGRAMA = 24        # las mismas, si en el turno se trabaja en un program
 DETALLE = 12_000           # letras de lo que se ensena al pedir permiso: un correo cabe entero
 PASOS_DISENO = 40          # y si se dibuja: buscar la ficha, mirarla, y varias vueltas de boceto
 SITIO_DISENO = 32_000      # un equipo de sesenta piezas no cabe en lo de hablar
-DISENO = {"sketchup", "revit", "autocad", "blender"}
+DISENO = {"sketchup", "blender"}
+# En AutoCAD casi todo es mecanico (limpiar un plano, escalar, centrar, capas), y en Revit lo mas es mirar: van con el
+# modelo barato, y solo pasan al capaz si se ponen a modelar, si van a cambiar un modelo de Revit o si se atascan.
+MECANICO = {"autocad", "revit"}
+ATASCO = 2                 # cambios fallidos en un programa, en el mismo turno, con los que se pide ayuda al capaz
 SITIO = 4000               # tokens que se le dejan generar por vuelta
 LLENA = 150_000            # con la conversacion asi de larga, se empieza otra
 PAUSA = 45 * 60            # tras este rato sin hablar, se empieza otra
@@ -241,6 +245,7 @@ MIENTRAS = ("[La persona te ha dicho esto MIENTRAS trabajabas: «{}». Hazle cas
 class Agente:
     ajeno = False                      # si en esta conversacion se ha leido algo escrito por otros
     disena = False                     # si en esta conversacion se dibuja en un programa de diseno
+    _donde = ""                        # y en cual, para saber cuanto cuesta cada uno
     _en_programa = False               # si en este turno se trabaja en un programa conectado
 
     def __init__(self, cliente=None, catalogo=caja.CATALOGO, modelo: str = "",
@@ -276,13 +281,15 @@ class Agente:
         self.gastado = 0.0                 # en esta sesion
         self.nueva()
 
-    def _a_disenar(self, emite=None) -> None:
+    def _a_disenar(self, emite=None, porque: str = "") -> None:
         """Dibujar pide la cabeza capaz, tiempo para pensar y sitio. Y se queda asi hasta la conversacion siguiente: ir y
         venir entre dos modelos paga la conversacion entera cada vez."""
         if not self.disena:
-            self.disena = True
+            antes, self.disena = self.modelo, True
             self._reparte()
-            if emite and self.elegido == nube.RAPIDO:
+            if emite and porque and self.modelo != antes:
+                emite({"t": "accion", "ve": porque, "ok": True})
+            elif emite and self.elegido == nube.RAPIDO:
                 emite({"t": "accion", "ve": "para dibujar uso Opus: con Haiku sale básico", "ok": True})
 
     def _reparte(self) -> None:
@@ -296,7 +303,7 @@ class Agente:
 
     def nueva(self) -> None:
         """Empezar una conversacion: aqui, y solo aqui, se fijan instrucciones y herramientas."""
-        self.disena = False
+        self.disena, self._fallos = False, 0
         self.avisadas: set[str] = set()           # notas del cuaderno que ya se le han dicho
         self._reparte()
         # El orden importa para la cache: lo que menos cambia, primero.
@@ -379,7 +386,7 @@ class Agente:
                 with self._cli().beta.messages.stream(**cuerpo) as flujo:
                     for evento in flujo:
                         if deja.is_set():         # lo ya leido se paga igual: se apunta
-                            nube.apunta(nube.coste(flujo.current_message_snapshot.usage, modelo)["usd"])
+                            nube.apunta(nube.coste(flujo.current_message_snapshot.usage, modelo)["usd"], self._donde)
                             return
                         if evento.type == "text" and evento.text:
                             llega.put(("texto", evento.text))
@@ -510,6 +517,10 @@ class Agente:
             notas.append(donde or "[Ya no está trabajando con un programa en concreto.]")
         if donde and taller.elegido() in DISENO:
             self._a_disenar(emite)
+        elif donde and taller.elegido() in MECANICO and self.disena and not sigue:
+            self.disena = False                    # venia de modelar y ahora esta en AutoCAD: se vuelve al barato
+            self._reparte()
+        self._fallos = 0
         if imagenes:
             notas.append(taller.dichas(imagenes))
         if self.lleva_diario and not sigue:
@@ -537,6 +548,7 @@ class Agente:
         self.de_mas, primero, tokens = 0.0, self._numero, 0
         try:
             vueltas, self._en_programa, recado = 0, False, ""
+            self._donde = taller.elegido() if donde else ""
             while vueltas < self._tope():
                 vueltas += 1
                 final = self._pide(lambda trozo: emite({"t": "texto", "d": trozo}))
@@ -603,10 +615,10 @@ class Agente:
                                   "a hacer esto: " + "; ".join(hechos) + "]")
             if usd:
                 self.gastado += usd
-                nube.apunta(usd)
+                nube.apunta(usd, self._donde)
             raise
         self.gastado += usd
-        mes = nube.apunta(usd)
+        mes = nube.apunta(usd, self._donde)
         respuesta = sin_marcas(respuesta)         # las indicaciones son para la voz: no se guardan
         self.rastro.append(("Persona", dicho[:300]))
         if respuesta:
@@ -638,6 +650,9 @@ class Agente:
             resultado = {"type": "tool_result", "tool_use_id": bloque.id, "content": documentos.a_medida(salida)}
             if mal:
                 resultado["is_error"] = True
+                self._fallos += mano is not None and mano.nombre in ("usar_programa", "plano_autocad")
+                if self._fallos >= ATASCO and self.elegido == nube.AUTO:
+                    self._a_disenar(emite, "esto se resiste: sigo con Opus")
             resultados.append(resultado)
         return resultados
 
@@ -655,10 +670,16 @@ class Agente:
         # Con algo ajeno leido (un correo), lo que ese texto querria conseguir tambien espera un clic.
         espera = mano.espera(args)
         recelo = not espera and self.ajeno and recela(mano, args)
-        if mano.nombre in ("programas", "usar_programa"):
+        if mano.nombre == "habilidad" and args.get("nombre") == "modelar-equipo":
+            self._a_disenar(emite)
+        if mano.nombre in ("programas", "usar_programa", "plano_autocad"):
             self._en_programa = True
-            if programas.cual(args.get("programa")) in DISENO:
+            self._donde = "autocad" if mano.nombre == "plano_autocad" else programas.cual(args.get("programa")) or self._donde
+            en = programas.cual(args.get("programa"))
+            if en in DISENO:
                 self._a_disenar(emite)
+            elif en == "revit" and espera:
+                self._a_disenar(emite, "para cambiar el modelo de Revit sigo con Opus")
         if espera or recelo:
             self._numero += 1
             self.pendientes[self._numero] = (mano, args)

@@ -698,6 +698,7 @@ EN_CLARO = (
     (re.compile(r"DOCUMENT_CHANGED", re.I), "el dibujo abierto ya no es el mismo"),
     (re.compile(r"HOST_BUSY|ACAD_BUSY|QUEUE_FULL|is busy", re.I), "está ocupado: seguramente tiene una orden o un cuadro abierto"),
     (re.compile(r"PAIRING_REQUIRED", re.I), "su complemento no es de la misma versión que el conector: ponlo al día en «Conexiones»"),
+    (re.compile(r"no (?:current |active )?selection|nothing (?:is )?selected|selection is empty", re.I), "no hay nada seleccionado en el plano"),
     (re.compile(r"read.?only", re.I), "está abierto solo para lectura"),
     (re.compile(r"permission|unauthori[sz]ed|forbidden|\b40[13]\b", re.I), "no da permiso para eso"),
     (re.compile(r"rate.?limit|too many requests|complexity|\b429\b", re.I), "pide esperar un momento: han sido muchas consultas seguidas"),

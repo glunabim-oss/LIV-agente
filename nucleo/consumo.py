@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import time
 
-from . import lugar, nube, vozpro
+from . import lugar, nube, programas, vozpro
 from .errores import Fallo
 
 OYE = {"local": "en este PC, sin coste", "linea": "el servicio de voz del navegador, sin coste",
@@ -41,6 +41,19 @@ def _creditos() -> str:
             "Es toda la cuenta, no solo LIV.")
 
 
+def _por_dias(mes: dict) -> str:
+    """Lo de los ultimos dias con gasto, y en que programa: para «¿cuanto gastaste hoy con AutoCAD?»."""
+    dias = mes.get("dias") if isinstance(mes.get("dias"), dict) else {}
+    out = []
+    for dia, suyo in sorted(dias.items(), reverse=True)[:7]:
+        if not isinstance(suyo, dict):
+            continue
+        van = sorted(((n, float(v)) for n, v in suyo.items() if isinstance(v, (int, float))), key=lambda x: -x[1])
+        en = [f"{programas.POR_ID[n].nombre if n in programas.POR_ID else n} {v:.2f}" for n, v in van if n]
+        out.append(f"{'hoy' if dia == time.strftime('%Y-%m-%d') else dia}: {sum(v for _n, v in van):.2f}" + (f" (trabajando en {', '.join(en)})" if en else ""))
+    return "Claude por días, en dólares: " + "; ".join(out) + "." if out else ""
+
+
 def dice() -> str:
     mes = nube.gasto()
     return "\n".join([
@@ -48,4 +61,5 @@ def dice() -> str:
         "Voz: " + _habla() + ".",
         _creditos(),
         f"Claude, que es quien piensa: {float(mes.get('usd', 0)):.2f} dólares este mes, según la cuenta de LIV.",
+        *filter(None, [_por_dias(mes)]),
         "Contesta solo a lo que ha preguntado, en una frase."])

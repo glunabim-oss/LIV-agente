@@ -36,12 +36,11 @@ function abre(){
   // Los botones que la página trae ya escritos: las teclas de sonido.
   for(const [,accion] of html.matchAll(/data-accion="([^"]+)"/g)){const b=new El('button');b.dataset.accion=accion;ids.sonido.append(b)}
   for(const [,nivel] of html.matchAll(/data-nivel="([^"]*)"/g)){const b=new El('button');b.dataset.nivel=nivel;ids.tareaNivel.append(b)}
+  for(const [,de] of html.matchAll(/data-de="([^"]*)"/g)){const b=new El('button');b.dataset.de=de;ids.tareaDe.append(b)}
+  for(const [,ver] of html.matchAll(/data-ver="([^"]*)"/g)){const b=new El('button');b.dataset.ver=ver;ids.tareaFiltro.append(b)}
   const hecho=[];
   const manos={abre:(...a)=>hecho.push(['abre',...a]),tecla:a=>hecho.push(['tecla',a]),
                ventanas:v=>hecho.push(['ventanas',v]),ventana:a=>hecho.push(['ventana',a]),di:f=>hecho.push(['di',f]),
-               // El tiempo: lo que la búsqueda contesta lo pone cada prueba en `ciudades`.
-               tiempoBusca:async c=>{hecho.push(['busca',c]);if(caja.ciudades instanceof Error)throw caja.ciudades;return {lugares:caja.ciudades||[]}},
-               tiempoPon:s=>hecho.push(['pon',JSON.parse(JSON.stringify(s))]),tiempoQuita:()=>hecho.push(['quita']),
                encargoPara:n=>hecho.push(['para',n]),encargoVer:e=>hecho.push(['ver',e]),
                rutinaQuita:n=>hecho.push(['quita-rutina',n]),cita:n=>hecho.push(['cita',n]),
                tarea:d=>hecho.push(['tarea',JSON.parse(JSON.stringify(d))]),editaTarea:t=>hecho.push(['edita',t.n]),
@@ -54,7 +53,7 @@ function abre(){
     LivCara:{nivel:()=>0},
   };
   vm.createContext(caja);
-  vm.runInContext(ui('equipo.js')+'\nthis.E=LivEquipo;'+ui('tareas.js')+'\n'+ui('tablero.js')+'\nthis.T=LivTablero;this.F=LivTareas;',caja);
+  vm.runInContext(ui('equipo.js')+'\nthis.E=LivEquipo;'+ui('tareas.js')+'\n'+ui('cielo.js')+ui('tablero.js')+'\nthis.T=LivTablero;this.F=LivTareas;',caja);
   const T=caja.T;
   T.arranca(manos);
   const textos=id=>ids[id].children.map(k=>k.textContent);
@@ -377,141 +376,6 @@ test('Datos rotos del servidor no tumban la ventana',()=>{
     assert.doesNotThrow(()=>v.T.pinta(malo));
 });
 
-// ---------- el tiempo ----------
-const TIEMPO=()=>({lugar:'Madrid',grados:8,dice:'despejado',dibujo:'sol',siente:6,viento:4,cuando:AHORA()-120,
-  dias:[{fecha:'2026-12-24',max:13,min:1,dice:'niebla',dibujo:'niebla',lluvia:0},
-        {fecha:'2026-12-25',max:14,min:1,dice:'lluvia',dibujo:'lluvia',lluvia:80}]});
-const tic=()=>new Promise(r=>setTimeout(r,5));
-const casilla=v=>({form:v.ids.tiempo.children.find(k=>k.tag==='form'),
-                   sitios:v.ids.tiempo.children.filter(k=>k.className==='sitio'),
-                   dicho:v.ids.tiempo.children.filter(k=>k.tag==='p').map(k=>k.textContent)});
-const pie=v=>v.ids.tiempo.children.at(-1).children;
-
-test('Sin ciudad, el panel del tiempo solo ofrece escribirla, y dice adónde va',()=>{
-  const v=abre();
-  v.T.pinta(VIVO());
-  assert.equal(v.ids.tiempoDonde.textContent,'sin ciudad');
-  assert.equal(v.ids.clima.hidden,true,'arriba no sale nada');
-  const c=casilla(v);
-  assert.match(c.dicho[0],/viaja a Open-Meteo, un servicio de internet; a Claude, solo si me preguntas por el tiempo/);
-  assert.equal(c.form.children[0].placeholder,'tu ciudad');
-  assert.deepEqual(v.hecho,[],'no se pide nada hasta que escribes');
-});
-
-test('Escribes la ciudad, eliges entre las que se llaman así, y se guarda esa',async()=>{
-  const v=abre();
-  v.T.pinta(VIVO());
-  v.caja.ciudades=[{nombre:'Santiago de Chile',zona:'Región Metropolitana · Chile',lat:-33.46,lon:-70.65},
-                   {nombre:'Santiago',zona:'Filipinas',lat:16.69,lon:121.55}];
-  let c=casilla(v);
-  c.form.children[0].value='  santiago ';
-  let parado=false;
-  c.form.onsubmit({preventDefault(){parado=true}});
-  assert.ok(parado,'el formulario no debe recargar la página');
-  assert.equal(casilla(v).form.children[1].textContent,'buscando…');
-  await tic();
-  c=casilla(v);
-  assert.equal(c.form.children[0].value,'santiago','lo escrito sigue en la casilla');
-  assert.deepEqual(c.sitios.map(b=>b.textContent),['Santiago de ChileRegión Metropolitana · Chile','SantiagoFilipinas']);
-  c.sitios[1].onclick();
-  assert.deepEqual(v.hecho,[['busca','santiago'],['pon',{nombre:'Santiago',lat:16.69,lon:121.55}]]);
-});
-
-test('Una ciudad que no existe o una búsqueda que falla se dicen, y se puede probar otra',async()=>{
-  const v=abre();
-  v.T.pinta(VIVO());
-  const busca=async texto=>{const c=casilla(v);c.form.children[0].value=texto;c.form.onsubmit({preventDefault(){}});await tic()};
-  await busca('a');
-  assert.deepEqual(v.hecho,[],'una letra no es una ciudad: no se manda');
-  await busca('Xqzzy');
-  assert.match(casilla(v).dicho.at(-1),/No encuentro ninguna ciudad/);
-  v.caja.ciudades=new Error('No hay conexión con el servicio del tiempo. Comprueba internet.');
-  await busca('Madrid');
-  assert.match(casilla(v).dicho.at(-1),/No hay conexión/);
-  v.caja.ciudades=[{nombre:'Madrid',zona:'España',lat:40.42,lon:-3.7}];
-  await busca('Madrid');
-  assert.equal(casilla(v).sitios.length,1);
-  assert.equal(casilla(v).dicho.length,1,'el fallo de antes ya no se enseña');
-});
-
-test('Con ciudad: el tiempo de ahora, los días que vienen, y de quién son los datos',()=>{
-  const v=abre();
-  v.T.pinta({...VIVO(),tiempo:TIEMPO()});
-  assert.equal(v.ids.tiempoDonde.textContent,'Madrid');
-  const [hoy,dias]=v.ids.tiempo.children;
-  assert.equal(hoy.textContent,'8°despejadosensación 6° · viento 4 km/h');
-  assert.match(hoy.title,/^Leído a las \d\d:\d\d$/);
-  assert.equal(dias.children.length,2);
-  assert.match(dias.children[0].textContent,/^[a-záé]+13°1°$/);
-  assert.equal(dias.children[1].title,'lluvia · máxima 14° · mínima 1° · lluvia 80 %');
-  assert.deepEqual(dias.children.map(d=>d.className),['','llueve']);
-  // Arriba, junto al reloj, lo mismo en corto.
-  assert.equal(v.ids.clima.hidden,false);
-  assert.equal(v.ids.clima.textContent,'8°despejado');
-  // La licencia de los datos pide decir de quién son, con enlace, donde se enseñan.
-  const fuente=pie(v).find(k=>k.tag==='a');
-  assert.equal(fuente.href,'https://open-meteo.com/');
-  assert.equal(fuente.textContent,'Open-Meteo.com');
-  assert.equal(fuente.rel,'noopener noreferrer');
-});
-
-test('Mientras llega el primer pronóstico lo dice, y un fallo se lee',()=>{
-  const v=abre();
-  v.T.pinta({...VIVO(),tiempo:{lugar:'Madrid',espera:true}});
-  assert.equal(v.ids.tiempo.children[0].textContent,'Preguntando qué tiempo hace en Madrid…');
-  assert.equal(v.ids.clima.hidden,true);
-  v.T.pinta({...VIVO(),tiempo:{lugar:'Madrid',fallo:'No hay conexión con el servicio del tiempo. Comprueba internet.'}});
-  assert.match(v.ids.tiempo.children[0].textContent,/No hay conexión/);
-  assert.equal(v.ids.tiempo.children[0].className,'callado cae');
-  assert.deepEqual(pie(v).filter(k=>k.tag==='button').map(b=>b.textContent),['cambiar','quitar'],'aun fallando se puede cambiar o quitar');
-});
-
-test('La ciudad se puede cambiar, dejar como está, o quitar del todo',()=>{
-  const v=abre();
-  const datos={...VIVO(),tiempo:TIEMPO()};
-  v.T.pinta(datos);
-  pie(v)[0].onclick();                                   // cambiar
-  assert.ok(casilla(v).form,'sale la casilla');
-  const cancelar=v.ids.tiempo.children.at(-1);
-  assert.equal(cancelar.textContent,'cancelar');
-  cancelar.onclick();
-  assert.equal(v.ids.tiempo.children[0].className,'hoy','vuelve el tiempo de la ciudad que había');
-  pie(v)[1].onclick();                                   // quitar
-  assert.deepEqual(v.hecho,[['quita']]);
-  v.T.pinta({...datos,tiempo:null});
-  assert.equal(v.ids.tiempoDonde.textContent,'sin ciudad');
-  assert.equal(v.ids.clima.hidden,true);
-});
-
-test('El panel del tiempo no se repinta si nada cambia: lo que escribes no se pierde',()=>{
-  const v=abre();
-  v.T.pinta(VIVO());
-  const campo=casilla(v).form.children[0];
-  campo.value='Sant';
-  for(let i=0;i<5;i++)v.T.pinta(VIVO());                 // la ventana refresca cada dos segundos
-  assert.equal(casilla(v).form.children[0],campo);
-  assert.equal(campo.value,'Sant');
-  const datos={...VIVO(),tiempo:TIEMPO()};
-  v.T.pinta(datos);
-  const hoy=v.ids.tiempo.children[0];
-  v.T.pinta(JSON.parse(JSON.stringify(datos)));
-  assert.equal(v.ids.tiempo.children[0],hoy);
-  v.T.pinta({...datos,tiempo:{...TIEMPO(),grados:9}});
-  assert.notEqual(v.ids.tiempo.children[0],hoy);
-  assert.equal(v.ids.clima.textContent,'9°despejado');
-});
-
-test('Cada día del pronóstico lleva su nombre, y el de hoy dice «hoy»',()=>{
-  const {que_dia}=abre().T._;
-  const d=new Date(), iso=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
-  assert.equal(que_dia(iso(d)),'hoy');
-  // Otros días, contados desde hoy: con fechas fijas, la prueba fallaba el día en que una de ellas era hoy.
-  for(const dentro of [1,2,3,6]){
-    const otro=new Date(d.getFullYear(),d.getMonth(),d.getDate()+dentro);
-    assert.equal(que_dia(iso(otro)),['dom','lun','mar','mié','jue','vie','sáb'][otro.getDay()]);
-  }
-});
-
 // ---------- encargos aparte ----------
 const ENCARGOS=()=>[
   {n:2,titulo:'Buscar normativa',como:'marcha',paso:'archivo enviado a Claude · RITE.pdf',pasos:4,usd:0.031,segundos:75,dice:''},
@@ -681,4 +545,23 @@ test('La tarjeta de tareas no se repinta si nada cambia, y lo que dice una tarea
   // Datos rotos no tumban la ventana.
   v.T.pinta({...VIVO(),tareas:null});
   assert.deepEqual(v.ids.tareas.children.map(k=>k.className),['vacio']);
+});
+
+test('Con tareas del trabajo y personales se puede ver solo una clase, y las suyas llevan su etiqueta',()=>{
+  const v=abre();
+  const t=(n,texto,personal)=>({n,texto,personal,plazo:'',prioridad:'',dicho:texto});
+  const con=l=>({...VIVO(),tareas:{pendientes:l,hechas:[],total:l.length,vencidas:0,hoy:0,hechas_hoy:0}});
+  v.T.pinta(con([t(1,'Revisar planos',false)]));
+  assert.equal(v.ids.tareaFiltro.hidden,true,'con una sola clase no hay nada que filtrar');
+  v.T.pinta(con([t(1,'Revisar planos',false),t(2,'Dentista',true)]));
+  assert.equal(v.ids.tareaFiltro.hidden,false);
+  const boton=c=>v.ids.tareaFiltro.children.find(b=>b.dataset.ver===c), ve=()=>v.ids.tareas.children.map(k=>k.children[1].textContent);
+  assert.match(v.ids.tareas.children[1].textContent,/Personal/);
+  boton('personal').onclick();
+  assert.deepEqual(ve(),['Dentista']);
+  assert.equal(boton('personal').attrs['aria-pressed'],'true');
+  boton('trabajo').onclick();
+  assert.deepEqual(ve(),['Revisar planos']);
+  v.T.pinta(con([t(2,'Dentista',true)]));
+  assert.deepEqual(ve(),['Dentista'],'al quedar una sola clase se ve todo');
 });

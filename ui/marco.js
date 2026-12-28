@@ -112,6 +112,7 @@ const DICE = {
   },
   contactos:() => ['Busca a alguien por su nombre, su empresa o su correo.', 'Añadir contacto', 'contacto'],
   conexiones:() => ['Los programas que puedo usar por ti. Lo que cambie algo te lo enseño antes.', 'Volver a Tu PC', 'pc'],
+  tiempo:d => [d.tiempo ? 'Lo pongo al día cada veinte minutos, sin gastar.' : 'Dime tu ciudad y lo verás por horas y para toda la semana.', '', ''],
   archivos(d){
     const van = (Array.isArray(d.encargos) ? d.encargos : []).filter(e => e.como === 'marcha').length;
     const f = d.fichero || {};

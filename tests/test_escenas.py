@@ -28,11 +28,25 @@ class TrabajarTests(unittest.TestCase):
 
         def pasa(nombre, ve="x"):
             return herramientas.con_tema({"t": "accion", "ve": ve, "ok": True}, por[nombre], {}).get("trabaja")
-        for nombre in ("usar_programa", "usar_el_pc", "modelar_aparte"):
+        for nombre in ("usar_programa", "usar_el_pc", "modelar_aparte", "plano_autocad"):
             self.assertTrue(pasa(nombre), nombre)
         self.assertIsNone(pasa("usar_programa", "Monday · mirar un tablero"), "Monday tiene su panel")
         self.assertIsNone(pasa("colocar_ventana"), "mover una ventana no cambia de panel")
         self.assertIsNone(pasa("correo"))
+
+
+class PersonalTests(unittest.TestCase):
+    def setUp(self):
+        casa_de_prueba(self)
+
+    def test_an_appointment_of_ones_own_reaches_the_week_and_the_month(self):
+        mano = herramientas.por_nombre()
+        mano["apuntar_cita"].hace({"titulo": "Médico", "dia": "2031-01-08", "hora": "10:00", "personal": True})
+        mano["apuntar_cita"].hace({"titulo": "Obra", "dia": "2031-01-08", "hora": "12:00"})
+        for dias in (agenda.de_la_semana("2031-01-08")["dias"], agenda.del_mes(2031, 1)["dias"]):
+            self.assertEqual([c["personal"] for c in dias["2031-01-08"]], [True, False])
+        mano["cambiar_cita"].hace({"numero": 1, "hora": "11:00"})
+        self.assertTrue(agenda.de_la_semana("2031-01-08")["dias"]["2031-01-08"][0]["personal"])
 
 
 class TemasTests(unittest.TestCase):
@@ -43,7 +57,7 @@ class TemasTests(unittest.TestCase):
         self.assertEqual(set(decididas), {h.nombre for h in herramientas.CATALOGO},
                          "una herramienta nueva tiene que decir de qué tema es, o que no tiene")
         self.assertEqual(set(herramientas.TEMAS), {"agenda", "correo", "contactos", "proyectos", "reuniones", "conexiones", "archivos",
-                                                    "pc", "monday"})
+                                                    "pc", "monday", "tiempo"})
 
     def test_the_theme_is_added_only_when_there_is_one(self):
         por_nombre = herramientas.por_nombre()
@@ -92,7 +106,7 @@ class MesTests(unittest.TestCase):
         self.assertEqual(list(mes["dias"]), ["2026-12-28"])
         con_hora = [c for c in mes["dias"]["2026-12-28"] if c["hora"]]
         self.assertEqual(con_hora, [{"n": 1, "titulo": "Reunión de obra", "hora": "10:00", "fin": "11:00",
-                                     "lugar": "Sala 2", "repite": False}])
+                                     "lugar": "Sala 2", "repite": False, "personal": False}])
         self.assertEqual([c["titulo"] for c in mes["dias"]["2026-12-28"] if not c["hora"]], ["Entrega de planos"])
         self.assertEqual(list(agenda.del_mes(2027, 1, ahora=AHORA)["dias"]), ["2027-01-04"])
 

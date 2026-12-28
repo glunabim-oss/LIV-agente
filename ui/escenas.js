@@ -9,7 +9,7 @@
      LivEscenas.arranca({escena, di, escribe, calla, cita, ponCorreo, refresca, tarea, contacto, cobro,
                          imagen, suelta, adjunto, carpeta,
                          proyecto, carpetas, proyectoAbre})   una vez, al abrir
-     LivEscenas.pon(nombre)     cambiar de escena: ella, monday, agenda, proyectos, cuaderno, reuniones, correo, contactos, conexiones, archivos, pc, charla
+     LivEscenas.pon(nombre)     cambiar de escena: ella, monday, agenda, proyectos, cuaderno, reuniones, correo, contactos, conexiones, archivos, pc, tiempo, charla
      LivEscenas.paso(ev)        un paso de LIV: si tiene tema, se ensena su panel
      LivEscenas.pinta(datos)    lo que trae el tablero: la ficha de tu dia y las cuentas de las pestanas
      LivEscenas.vuelve()        volver con ella; dice si habia de donde volver
@@ -34,16 +34,16 @@ const iso = d => d.getFullYear() + '-' + dos(d.getMonth() + 1) + '-' + dos(d.get
 const de_iso = texto => { const [a, m, d] = String(texto).split('-').map(Number); return new Date(a, m - 1, d); };
 const mayuscula = t => t.charAt(0).toUpperCase() + t.slice(1);
 
-const ESCENAS = ['ella', 'monday', 'agenda', 'proyectos', 'cuaderno', 'reuniones', 'correo', 'contactos', 'conexiones', 'archivos', 'pc', 'charla'];
-const TEMAS = ['monday', 'agenda', 'proyectos', 'cuaderno', 'reuniones', 'correo', 'contactos', 'conexiones', 'archivos', 'pc'];      // los que LIV puede abrir sola
+const ESCENAS = ['ella', 'monday', 'agenda', 'proyectos', 'cuaderno', 'reuniones', 'correo', 'contactos', 'conexiones', 'archivos', 'pc', 'tiempo', 'charla'];
+const TEMAS = ['monday', 'agenda', 'proyectos', 'cuaderno', 'reuniones', 'correo', 'contactos', 'conexiones', 'archivos', 'pc', 'tiempo'];      // los que LIV puede abrir sola
 const MODULO = {cuaderno:'proyectos', conexiones:'pc'};      // los que no tienen pestana: en cual estan
-let manos = null, escena = 'ella';
+let manos = null, escena = 'ella', previa = 'ella';      // `previa`: de donde se vino, para que el tiempo se cierre con el mismo clic
 
 /* ---------- cambiar de escena ---------- */
 function pon(nombre, callada){                   // `callada`: el correo se va a pedir aparte, con lo que hay que abrir
   if(!ESCENAS.includes(nombre)) return false;
   const cambia = nombre !== escena;
-  if(cambia) cierra_visor();
+  if(cambia){ cierra_visor(); previa = escena; }
   escena = nombre;
   document.body.dataset.escena = nombre;
   if(nombre !== 'monday') delete document.body.dataset.ancho;      // el ancho entero es solo de los tableros
@@ -62,6 +62,7 @@ function pon(nombre, callada){                   // `callada`: el correo se va a
   else if(nombre === 'monday'){ if(cambia) LivMonday.trae(); }
   else if(nombre === 'archivos'){ if(cambia){ LivArchivos.trae(); manos.refresca(); } }
   else if(nombre === 'pc'){ if(cambia) LivEquipo.entra(); }
+  else if(nombre === 'tiempo'){ LivCielo.entra(); if(cambia) manos.refresca(); }
   // La conversacion se abre por lo ultimo que se dijo.
   else if(nombre === 'charla'){ if(cambia){ $('hablado').scrollTop = $('hablado').scrollHeight; manos.refresca(); LivTaller.trae(); } }
   else if(cambia && nombre !== 'ella') manos.refresca();
@@ -70,6 +71,7 @@ function pon(nombre, callada){                   // `callada`: el correo se va a
 // Con una imagen abierta en grande, volver es cerrarla.
 const vuelve = () => cierra_visor() || (escena !== 'ella' && pon('ella'));
 const cual = () => escena;
+const alterna = nombre => pon(escena === nombre ? previa : nombre);      // el mismo clic lo abre y lo cierra
 
 // Un paso de LIV. Si es de un tema con panel, se ensena, y se vuelve a pedir lo que ese
 // panel pinta: acaba de cambiar (una cita nueva, un correo abierto).
@@ -194,6 +196,7 @@ function fila_tarea(t, en_su_obra){             // en la ficha de su proyecto, r
 function fila_del_dia(t){                        // en la lista de un dia: a que hora y si corre prisa
   const li = fila_tarea(t), datos = crea('span', 'datos');
   if(t.prioridad === 'alta') datos.append(crea('b', 'nivel alta', 'Alta'));
+  if(t.personal) datos.append(crea('b', 'nivel suya', 'Personal'));
   if(t.hora) datos.append(crea('em', '', t.hora));
   if(t.salta) datos.append(crea('span', 'salta', 'aviso ' + t.salta));
   if(datos.children.length) li.append(datos);
@@ -215,8 +218,8 @@ function pinta_mes(){
       + (tareas.length ? ' · ' + cuantas(tareas.length, 'tarea', 'tareas') : '');
     b.append(crea('b', '', String(d.getDate())));
     // Primero las citas y luego lo que vence ese dia; si no cabe todo, se dice cuanto falta.
-    const todo = [...citas.map(c => crea('span', 'c' + (c.hora ? '' : ' todo'), (c.hora ? c.hora + ' ' : '') + c.titulo)),
-                  ...tareas.map(t => crea('span', 'c vence' + (t.prioridad === 'alta' ? ' alta' : ''), (t.hora ? t.hora + ' ' : '') + t.texto))];
+    const todo = [...citas.map(c => crea('span', 'c' + (c.hora ? '' : ' todo') + (c.personal ? ' suya' : ''), (c.hora ? c.hora + ' ' : '') + c.titulo)),
+                  ...tareas.map(t => crea('span', 'c vence' + (t.prioridad === 'alta' ? ' alta' : '') + (t.personal ? ' suya' : ''), (t.hora ? t.hora + ' ' : '') + t.texto))];
     b.append(...todo.slice(0, todo.length > MAS ? MAS - 1 : MAS));
     if(todo.length > MAS) b.append(crea('em', '', '+' + (todo.length - MAS + 1)));      // junto al numero del dia
     b.onclick = () => {
@@ -1491,6 +1494,6 @@ function arranca(m){
   pinta_proyectos();
 }
 
-return Object.freeze({arranca, pon, paso, pinta, vuelve, cual, escribir, responde,
+return Object.freeze({alterna, arranca, pon, paso, pinta, vuelve, cual, escribir, responde,
                       _:{siglas, llego, mes, buzon, fila_tarea, gente, fotos, visor, obras}});
 })();

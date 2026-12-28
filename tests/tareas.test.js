@@ -24,6 +24,7 @@ class Reloj extends Date{constructor(...a){a.length?super(...a):super(2026,11,26
 function abre(falla){
   const ids=Object.fromEntries([...html.matchAll(/\bid="([^"]+)"/g)].map(([,id])=>[id,new El()])), hecho=[];
   for(const [,nivel] of html.matchAll(/data-nivel="([^"]*)"/g)){const b=new El('button');b.dataset.nivel=nivel;ids.tareaNivel.append(b)}
+  for(const [,de] of html.matchAll(/data-de="([^"]*)"/g)){const b=new El('button');b.dataset.de=de;ids.tareaDe.append(b)}
   const caja={document:{getElementById:id=>ids[id],createElement:t=>new El(t)},Date:Reloj,Number,String,Object,JSON,Array,Error};
   vm.createContext(caja);
   vm.runInContext(ui('tareas.js')+'\nthis.F=LivTareas;',caja);
@@ -130,7 +131,7 @@ test('Una tarea de la lista se abre con lo suyo, se guarda entera y se puede bor
   assert.deepEqual([v.F.lleva(),v.ids.tareaTexto.value,v.ids.tareaAviso.value,v.ids.tareaObra.value,v.ids.tareaPon.textContent,v.ids.tareaBorra.hidden,v.ids.tareaMas.hidden],
                    [7,'Revisar','60','Torre Norte','Guardar',false,true]);
   v.pon('tareaHora','12:00');await v.envia();
-  assert.deepEqual(v.hecho,[{n:7,texto:'Revisar',para:'2026-12-28',hora:'12:00',aviso:'2026-12-28T11:00',mensaje:'',prioridad:'alta',repite:'',proyecto:'Torre Norte',nota:'con Luis'}]);
+  assert.deepEqual(v.hecho,[{n:7,texto:'Revisar',para:'2026-12-28',hora:'12:00',aviso:'2026-12-28T11:00',mensaje:'',prioridad:'alta',repite:'',proyecto:'Torre Norte',nota:'con Luis',personal:false}]);
   assert.equal(v.F.lleva(),0,'la ficha queda en blanco para la siguiente');
   v.F.edita(t);v.dia('2026-12-26',false);
   assert.equal(v.ids.tareaDia.textContent,'lun 28 dic','la que se cambia guarda su día…');
@@ -138,6 +139,18 @@ test('Una tarea de la lista se abre con lo suyo, se guarda entera y se puede bor
   assert.equal(v.ids.tareaDia.textContent,'mié 30 dic','…hasta que se pulsa otro');
   await v.ids.tareaBorra.onclick();
   assert.deepEqual(v.hecho.at(-1),{n:7,quita:true});
+});
+
+test('Una tarea personal se dice con un clic, no lleva proyecto, y la siguiente vuelve a ser del trabajo',async()=>{
+  const v=abre(),i=v.ids,de=c=>i.tareaDe.children.find(b=>b.dataset.de===c);
+  v.F.obras(['Torre Norte'],{'Torre Norte':'ID-7 Torre Norte'});
+  i.tareaTexto.value='Dentista';v.pon('tareaObra','Torre Norte');
+  de('personal').onclick();
+  assert.deepEqual([i.tareaDeObra.hidden,i.tareaObra.value,i.tareaTexto.value,de('personal').attrs['aria-pressed']],[true,'','Dentista','true']);
+  await v.envia();
+  const {pon,personal,proyecto}=v.hecho.at(-1);
+  assert.deepEqual([pon,personal,proyecto],['Dentista',true,undefined]);
+  assert.deepEqual([i.tareaDeObra.hidden,de('').attrs['aria-pressed']],[false,'true']);
 });
 
 test('Un proyecto con ID pone el título, y lo escrito baja a la nota; sin él, vuelve',()=>{
