@@ -98,6 +98,7 @@ async function abre(rutas={},{llave='#llave',estado={},prepara=()=>{}}={}){
     LivCielo:{arranca:m=>{caja.cielo=m}},
     LivReuniones:new Proxy({},{get:(_,cual)=>(...datos)=>{reuniones.push([cual,...datos])}}),
     // El sitio de trabajo, fingido: `caja.fotos` son las imágenes puestas para mandarle.
+    LivInforme:{arranca(){},pinta(...a){(caja.informes=caja.informes||[]).push(a)},fuera(){},ve(){},turno(){}},
     LivPlanos:{arranca:m=>{caja.planos=m},pinta(){}},
     LivTaller:{arranca(){},trae:()=>taller.push('trae'),listas:async()=>{taller.push('listas')},puestas:()=>(caja.fotos||[]).length,
       van:()=>{const van=caja.fotos||[];caja.fotos=[];return van},recibe:a=>{const van=a.filter(x=>/^image/.test(x.type));taller.push(['recibe',van.length]);return van.length}},

@@ -843,6 +843,68 @@ body[data-escena="charla"] .taller{
 .taller li .que{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .taller li em{flex:none;font-style:normal;color:var(--tenue)}
 .taller li.mal em{color:var(--aviso)}
+/* El informe de un chat: la hoja en el centro, y a la derecha sus botones, los antecedentes y lo que falta. */
+.in-hoja{display:none}
+body[data-escena="charla"][data-informe="hoja"] :is(#hablado,.empieza){display:none}
+body[data-escena="charla"][data-informe="hoja"] .in-hoja{
+  grid-area:tema;min-width:0;min-height:0;display:flex;flex-direction:column;overflow-y:auto;padding:16px max(24px,calc((100% - 860px)/2)) 14px;
+  scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent;
+}
+.in-papel{flex:none;padding:26px clamp(22px,5%,52px) 40px;border:1px solid var(--borde);border-radius:4px;background:#fff;color:#1c2b3d;box-shadow:0 6px 24px rgba(12,40,84,.08)}
+.in-cabeza{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;min-height:42px;padding-bottom:12px;border-bottom:1px solid #c9d6e6;font-size:13px;color:#50627a}
+.in-cabeza img{display:block;width:122px;height:auto}
+.in-cabeza span{margin-left:auto;text-align:right}
+.in-papel h2{margin-top:24px;font-size:27px;font-weight:700;line-height:1.25;letter-spacing:-.01em;color:#002047;text-wrap:balance}
+.in-resumen{margin-top:8px;font-size:16px;line-height:1.5;color:#50627a}
+.in-texto{margin-top:22px;font-size:15.5px;line-height:1.6;overflow-wrap:anywhere}
+.in-texto>*+*{margin-top:.75em}
+.in-texto>p{white-space:pre-line}
+.in-texto h4{font-size:1.02em;font-weight:700;line-height:1.35;color:#1f3864}
+.in-texto h4:is([data-nivel="1"],[data-nivel="2"]){font-size:1.2em}
+.in-texto>*+h4{margin-top:1.5em}
+.in-texto strong{font-weight:650}
+.in-texto :is(ul,ol){padding-left:1.6em}
+.in-texto ul{list-style:disc}.in-texto ol{list-style:decimal}
+.in-texto li+li,.in-texto li>:is(ul,ol){margin-top:.25em}
+.in-texto .tabla{border-radius:0;border-color:#c9d6e6;background:none}
+.in-texto .tabla th{white-space:normal;background:#e7eef7;color:#1c2b3d}
+.in-texto .tabla :is(th,td){border:1px solid #c9d6e6}
+.in-falta{display:inline;padding:1px 8px;border:0;border-radius:6px;background:#ffefc2;color:#7a4b00;font-size:.94em;font-weight:600;line-height:1.5;text-align:left;cursor:pointer}
+.in-falta:hover{background:#ffe39a}
+.in-falta:focus-visible{outline:2px solid var(--acento);outline-offset:1px}
+.in-dice{position:sticky;bottom:0;flex:none;display:flex;align-items:center;gap:10px;margin-top:14px;padding:8px 8px 8px 16px;border:1px solid var(--borde);border-radius:14px;background:var(--fondo-solido,var(--tarjeta));box-shadow:0 8px 24px rgba(12,40,84,.12);font-size:14.5px;line-height:1.45;color:var(--texto)}
+.in-dice span{flex:1;min-width:0;max-height:4.4em;overflow-y:auto}
+body[data-informe] .tr-acciones select{min-width:116px}
+.in-cual{display:flex;flex:none;gap:2px;padding:3px;border-radius:12px;background:var(--hueco)}
+.in-cual button{min-height:34px;padding:0 14px;border:0;border-radius:9px;background:none;font-size:13.5px;font-weight:600;color:var(--suave);cursor:pointer}
+.in-cual button[aria-pressed="true"]{background:var(--tarjeta);color:var(--enlace);box-shadow:0 1px 4px rgba(12,40,84,.12)}
+.in-cual button:focus-visible{outline:2px solid var(--acento);outline-offset:1px}
+.in-todo{display:flex;flex-direction:column;gap:10px}
+.in-lado .in-nota{font-size:13px;line-height:1.45;color:var(--texto)}
+.in-lado .in-nota:empty{display:none}
+.in-lado .in-nota:not(:empty){margin-bottom:12px}
+.in-lado .in-nota.mal{color:var(--aviso)}
+.in-chip{align-self:flex-start;padding:4px 11px;border-radius:8px;background:var(--hueco);font-size:13px;font-weight:600;color:var(--enlace)}
+.in-chip.bien{color:var(--bien)}
+.in-word,.in-pdf{min-height:42px;padding:0 16px;border-radius:12px;font-size:14.5px;font-weight:600;cursor:pointer}
+.in-word{border:0;background:var(--degradado);color:var(--sobre-acento)}
+.in-pdf{border:1px solid var(--borde-vivo);background:var(--tarjeta);color:var(--enlace)}
+:is(.in-word,.in-pdf):disabled{opacity:.55;cursor:default}
+:is(.in-word,.in-pdf):focus-visible{outline:2px solid var(--acento);outline-offset:2px}
+.in-suyo{font-size:13px;line-height:1.45;color:var(--suave)}
+.in-suyo .tr-liso,.in-pie .tr-liso{margin-left:-11px}
+.in-parte{margin-top:6px;padding-top:16px;border-top:1px solid var(--borde)}
+.in-lista{display:flex;flex-direction:column}
+.in-lista button{padding:7px 0;border:0;background:none;text-align:left;font-size:14px;line-height:1.4;color:var(--enlace);overflow-wrap:anywhere;cursor:pointer}
+.in-lista button:hover{color:var(--texto)}
+.in-faltan{display:flex;flex-wrap:wrap;gap:8px}
+.in-faltan .in-falta{padding:6px 11px;font-size:13.5px}
+.in-forma{display:flex;flex-wrap:wrap;gap:8px;width:100%;font-size:13.5px}
+.in-forma b{flex:1 0 100%;font-weight:600}
+.in-forma input{flex:1 0 100%;min-width:0;min-height:40px;padding:0 12px;border:1px solid var(--borde-vivo);border-radius:11px;background:var(--tarjeta);color:var(--texto);font:inherit;font-size:15px}
+.in-pie{display:flex;flex-direction:column;align-items:flex-start;gap:4px;font-size:13px;color:var(--suave)}
+.taller .in-pie label{display:flex;align-items:center;gap:8px;margin:0;font-size:13.5px;font-weight:400;letter-spacing:0;text-transform:none;color:var(--suave);cursor:pointer}
+body[data-informe] .taller :is(.prueba,.programa .como){display:none}
 /* Los planos que ha cambiado: los ultimos, y la hoja con cada cambio y su copia. */
 #plFilas{display:flex;flex-direction:column}
 #plFilas button{
@@ -2188,6 +2250,12 @@ button.mo-cifra:hover{background:var(--alza)}
   body[data-escena="charla"] .taller{padding:0;overflow:visible}
   .taller :is(figure,.hecho,.prueba),.pl-lado h3,#plFilas{display:none}
   .pl-solo{display:block}
+  /* Estrecha: del informe, sus botones y lo que falta, en un renglon. */
+  body[data-informe] .taller :is(.programa,.pl-lado),#inAntes,.in-pie,.in-parte h3{display:none}
+  body[data-informe] #cabezaCharla h2{display:none}      /* el titulo ya esta en la hoja, y aqui no cabe */
+  .in-todo{flex-flow:row wrap;align-items:center}
+  .in-parte{margin:0;padding:0;border:0}
+  body[data-escena="charla"][data-informe="hoja"] .in-hoja{padding:8px 4px}
   .taller .programa{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
   .taller label{margin:0}.taller select{width:auto}.taller .como,#tConecta{margin:0}
   /* Con algo dicho, al lado de ella va lo dicho; sin nada, como esta. */

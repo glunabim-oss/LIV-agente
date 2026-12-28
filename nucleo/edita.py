@@ -249,6 +249,10 @@ def _a_pdf(real: Path, carpeta: Path) -> Path:
 
 
 def pdf(archivo, al_tocar=None) -> str:
+    return f"PDF hecho: {hace_pdf(archivo, al_tocar)}."
+
+
+def hace_pdf(archivo, al_tocar=None) -> Path:
     real = _coge(archivo, WORD + EXCEL, "Word o Excel")
     with tempfile.TemporaryDirectory(prefix="liv-pdf-", ignore_cleanup_errors=True) as carpeta:
         datos = _a_pdf(real, Path(carpeta)).read_bytes()
@@ -263,7 +267,7 @@ def pdf(archivo, al_tocar=None) -> str:
         _recuerda(destino, datos, real)
     if al_tocar:
         al_tocar(destino, "escrito")
-    return f"PDF hecho: {destino}."
+    return destino
 
 
 # ───── Archivar un entregable ───────────────────────────────────

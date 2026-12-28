@@ -194,6 +194,7 @@ const esPermiso=k=>/^permiso/.test(k.className);
 // Se abre un chat (`x`: lo guardado de él), las otras pestañas o la página de empezar: sale lo del anterior y entra lo suyo.
 function cambiaChat(id,x){
   const hilo=$('hablado'), fondo=$('fondo');
+  LivInforme.fuera();                                  // el suyo, si lo tiene, llega al pedir su lado
   for(const k of [...hilo.children])if(esChat(k.hilo)&&(k.hilo!==id||x)){
     k.remove();
     if(turnos.has(k.hilo)||esPermiso(k))fondo.append(k);
@@ -1594,6 +1595,7 @@ function pasa(ev){
       if(ev.bandeja)miraLleva();                       // un correo se ha llevado lo que adjuntaste
       if(lejos()){if(ev.trabaja)esTrabajo();break}
       LivTablero.paso(ev);
+      if(/^informe ·/.test(ev.ve))LivTaller.trae();    // el borrador, segun se escribe
       if(ev.reparte)late();                            // los chats que acaba de abrir, sin esperar al pulso
       LivEscenas.paso(ev);                             // si el paso es de un tema, se enseña su panel
       break;
@@ -1601,7 +1603,7 @@ function pasa(ev){
     case 'trabajo': if(!repaso)naceChat(ev.trabajo); break;
     case 'mientras': if(repaso)di(ev.d,'pides'); T.parrafo=null; break;       // en vivo ya se escribió al decirlo
     case 'con': if(repaso)conImagenes(ev.d); break;
-    case 'permiso': if(!repaso){if(!lejos()){LivTablero.paso({ve:ev.ve,espera:true});LivEscenas.paso(ev)}LivPermisos.pon({...ev,hilo:esChat(T.hilo)?T.hilo:''})} T.parrafo=null; break;
+    case 'permiso': if(!repaso){if(!lejos()){LivTablero.paso({ve:ev.ve,espera:true});LivEscenas.paso(ev);LivInforme.ve('chat')}LivPermisos.pon({...ev,hilo:esChat(T.hilo)?T.hilo:''})} T.parrafo=null; break;
     case 'operacion': if(!repaso)LivPermisos.aclara(ev.operacion); T.parrafo=null; break;
     // Has dicho que pare: lo que esperaba tu permiso de eso ya no vale.
     case 'parado':
@@ -1771,6 +1773,7 @@ async function turno(ruta,cuerpo,audio=false,como={}){
     if(!como.sigue)aviso();                            // lo que empieza solo no borra lo que se te estaba diciendo
     pon(audio?'entendiendo':'pensando');
     $('leeDicho').hidden=true;
+    LivInforme.turno(true);
     delante=t.quien;
   }
   despierta();
@@ -1792,7 +1795,7 @@ async function turno(ruta,cuerpo,audio=false,como={}){
   finally{
     if(turnos.get(t.quien)===t)turnos.delete(t.quien);
     if(t.ses.cual())ultimos.set(t.quien,t.ses.cual());
-    if(cerca())acabaEnPanel(t);
+    if(cerca()){acabaEnPanel(t);LivInforme.turno(false,dichoEn(t))}
     acabaAparte(t);
     if(cerca()&&(mandadas.length||LivEscenas.cual()==='charla'))LivTaller.trae();
     miraTurno();cuantosVan();
@@ -2410,6 +2413,7 @@ async function arranca(){
     llama:async()=>{sinEscucha=false;LivAtenta.tono();try{await conversa()}finally{if(!viva)LivAtenta.suelta()}},
     cambia:(que,e)=>{if(etapa==='reposo')$('estado').textContent=rotulo('reposo');if(e)aviso('«Oye LIV» se ha apagado. '+sinCodigo(e),true)},
   });
+  LivInforme.arranca({pide:cuerpo=>dame('informe',cuerpo),fallo:e=>sinCodigo(e),espera:()=>[...$('hablado').children].some(k=>esPermiso(k)&&esChat(k.hilo))});
   LivPlanos.arranca({pide:cuerpo=>dame('planos',cuerpo),fallo:e=>sinCodigo(e)});
   LivTaller.arranca({
     pide:cuerpo=>dame('taller',esChat(LivTrabajos.abierto())?{...cuerpo,chat:LivTrabajos.abierto()}:cuerpo),
@@ -2423,6 +2427,8 @@ async function arranca(){
     },
     foto:MANOS.programaImagen,di:MANOS.di,fallo:e=>aviso(sinCodigo(e),true),
     barra:()=>LivEscenas.escribir(true),abre:()=>LivEscenas.pon('charla'),planos:LivPlanos.pinta,
+    chat:()=>esChat(LivTrabajos.abierto())?LivTrabajos.abierto():'',
+    informe:(d,suyo)=>{if(suyo===(esChat(LivTrabajos.abierto())?LivTrabajos.abierto():''))LivInforme.pinta(suyo,d)},
     conecta:cual=>{LivEscenas.pon('conexiones');LivConexiones.elige(cual)},
   });
   pon('reposo');

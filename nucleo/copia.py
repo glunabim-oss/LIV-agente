@@ -30,7 +30,7 @@ NO_ENTRAN = {"ENSAYO": "copias de un plano para ensayar", "CLAVE": "es una clave
              "TURNOS": "solo sirve para buscar averias", "PROGRAMAS": "se vuelven a instalar", "PAQUETES": "se vuelven a bajar",
              "CAPTURAS": "son de usar y tirar", "VENTANA": "es del navegador",
              "DANADOS": "son los archivos rotos"}
-CARPETAS = {"HABILIDADES": ("*",), "SALA": ("*.txt",), "CHATS": ("*.jsonl",)}       # de las reuniones, lo escrito y no el audio
+CARPETAS = {"HABILIDADES": ("*",), "SALA": ("*.txt",), "CHATS": ("*.jsonl",), "INFORMES": ("*.json",)}       # de las reuniones, lo escrito y no el audio
 FIRMA_FOTO = re.compile(r"firma\.(png|jpe?g|gif|webp)")
 SECRETOS = {"CORREO": ("secreto",)}                          # campos que se quitan antes de guardar
 GUARDA = 14                                                  # copias que se conservan de cada PC

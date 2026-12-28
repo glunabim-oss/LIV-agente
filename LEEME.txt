@@ -559,6 +559,31 @@ de seguridad de cada día. Las fotos que mandas no se guardan: queda su nombre.
 Al retomar uno tras cerrar LIV, Claude recibe un resumen de lo último, no el
 chat entero: si importa un dato antiguo, díselo otra vez.
 
+INFORMES
+--------
+Pide «redacta un informe de ventilación con estos planos y el cuadro de
+caudales». LIV le abre su chat en «Trabajar» y ves el borrador en el centro
+según lo escribe, como saldrá en Word. Arriba cambias entre Informe y Chat.
+- Por confirmar: lo que LIV no sabe no se lo inventa. Lo marca en amarillo
+  dentro del texto y sale en una lista a la derecha. Pulsa uno, escribe el dato
+  y pulsa «Poner»: se cambia en todo el informe, sin gastar Claude. Si ese dato
+  mueve una cuenta, pídele que la rehaga.
+- Antecedentes: los archivos que ha leído de verdad en ese chat. Con un clic se
+  abren.
+- Editar en Word: lo guarda en Documentos, LIV, Informes y lo abre. Lleva el
+  logo, el proyecto, la revisión y las páginas numeradas. Si lo corriges en
+  Word, guárdalo y pulsa «Traer mis cambios de Word»: hasta entonces LIV no toca
+  el borrador, para no perder lo tuyo. Imágenes y notas al pie se quedan en el
+  Word: el borrador no las lleva, y te lo dice.
+- Exportar a PDF: sale de ese mismo Word, con el Word o el LibreOffice de tu PC.
+  Si falta algo por confirmar, te avisa y te pide otro clic.
+- Si el borrador ha cambiado desde el último Word, el siguiente sale con otra
+  revisión (R02, R03...). Nunca escribe encima de uno anterior.
+- «Deshacer el último cambio» vuelve a la versión de antes.
+Para cambiar algo, escríbelo debajo: «acorta las conclusiones». Con el modelo en
+Auto, los informes los redacta el Claude más capaz, que cuesta más. Al borrar el
+chat se borra su borrador; los Word y los PDF se quedan donde están.
+
 TU PC POR DENTRO
 ----------------
 En la pestaña «Tu PC», sin hablar con LIV y sin gastar:

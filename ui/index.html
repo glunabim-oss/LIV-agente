@@ -28,6 +28,7 @@
 <script defer src="/formato.js"></script>
 <script defer src="/taller.js"></script>
 <script defer src="/planos.js"></script>
+<script defer src="/informe.js"></script>
 <script defer src="/trabajos.js"></script>
 <script defer src="/elige.js"></script>
 <script defer src="/tablon.js"></script>
@@ -1153,6 +1154,19 @@
 
     <!-- El sitio de trabajo: lo dicho (#hablado), entero y a lo grande, y a su derecha el programa con el que se esta. -->
     <aside class="taller" id="taller" aria-label="El programa con el que trabajas">
+      <div class="in-lado" id="inLado" hidden>
+        <p class="in-nota" id="inNota" aria-live="polite"></p>
+        <div class="in-todo" id="inTodo">
+          <span class="in-chip" id="inEstado"></span>
+          <button type="button" class="in-word" id="inWord">Editar en Word</button>
+          <button type="button" class="in-pdf" id="inPdf">Exportar a PDF</button>
+          <div class="in-suyo" id="inSuyo" hidden><p>Has cambiado el Word. Tráelo al borrador para que LIV siga desde ahí.</p><button type="button" class="tr-liso" id="inTrae">Traer mis cambios de Word</button></div>
+          <p class="in-suyo" id="inFaltaWord" hidden>El Word de antes ya no está donde lo dejé. «Editar en Word» hace otro.</p>
+          <div class="in-parte" id="inAntes" hidden><h3>Antecedentes</h3><div class="in-lista" id="inArchivos"></div></div>
+          <div class="in-parte" id="inPorConfirmar" hidden><h3>Por confirmar</h3><div class="in-faltan" id="inFaltan"></div></div>
+          <div class="in-parte in-pie"><label><input type="checkbox" id="inConLogo"> Con el logo de GELA</label><button type="button" class="tr-liso" id="inDeshaz">Deshacer el último cambio</button></div>
+        </div>
+      </div>
       <div class="programa">
         <label for="tPrograma">Trabajo con</label>
         <select id="tPrograma"></select>
@@ -1164,6 +1178,14 @@
       <div class="hecho" id="tHecho" hidden><h3>Lo que he hecho aquí</h3><ul id="tActos"></ul></div>
       <div class="pl-lado" id="plLado" hidden><h3>Planos que he cambiado</h3><div id="plFilas"></div><button type="button" class="tr-liso" id="plTodos"></button></div>
     </aside>
+    <section class="in-hoja" aria-label="El informe">
+      <article class="in-papel">
+        <div class="in-cabeza"><img src="/gela.svg" alt="GELA Engineering Lab" id="inLogo"><span id="inDerecha"></span></div>
+        <h2 id="inTitulo"></h2><div class="in-resumen" id="inResumen"></div>
+        <div class="in-texto" id="inTexto"></div>
+      </article>
+      <div class="in-dice" id="inDice" hidden aria-live="polite"><span id="inDijo"></span><button type="button" class="tr-liso" id="inVerChat">Ver en el chat</button></div>
+    </section>
     <section class="empieza" id="empieza" aria-label="Empezar un trabajo">
       <h3>¿En qué trabajamos?</h3>
       <p id="trDonde"></p>
@@ -1182,6 +1204,7 @@
         <input type="text" id="trNuevoNombre" maxlength="70" autocomplete="off" aria-label="Nombre del chat">
         <button type="submit" class="tr-si">Guardar</button>
       </form>
+      <div class="in-cual" id="inCual" role="group" aria-label="Qué ver" hidden><button type="button" data-ve="hoja">Informe</button><button type="button" data-ve="chat">Chat</button></div>
       <div class="tr-acciones" id="trAcciones" hidden>
         <select id="trMueve" title="En qué carpeta está" aria-label="Carpeta de este chat"></select>
         <button type="button" class="tr-liso" id="trRenombra">Cambiar nombre</button>

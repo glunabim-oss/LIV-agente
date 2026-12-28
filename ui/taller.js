@@ -112,7 +112,7 @@ function van(){
 
 /* ---------- el programa ---------- */
 async function trae(cuerpo={}){
-  const este=++pedido;
+  const este=++pedido, suyo=manos.chat?manos.chat():'';
   let d;
   try{d=await manos.pide(cuerpo)}catch(e){if(cuerpo.programa!==undefined)manos.fallo(e);return}
   if(este!==pedido||!d||!d.programas)return;
@@ -122,6 +122,7 @@ async function trae(cuerpo={}){
   pintaPuestas();
   pinta();
   if(manos.planos)manos.planos(d.planos);
+  if(manos.informe)manos.informe(d.informe,suyo);
 }
 function pinta(){
   const lista=$('tPrograma'), p=vista.programas.find(x=>x.id===vista.elegido);

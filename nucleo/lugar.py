@@ -63,6 +63,7 @@ MONDAY_ESTADO = AGENTE / "monday-estado.json"    # como iban sus tableros la ult
 ACTOS = AGENTE / "conexiones.jsonl"       # lo que LIV ha hecho en ellos: que, cuando y como acabo
 OPERACIONES = AGENTE / "operaciones.db"   # los cambios que ha hecho en tus planos, con su permiso y como quedaron
 TRABAJOS = AGENTE / "trabajos.json"       # las carpetas y los chats de «Trabajar»: sus nombres, no lo hablado
+INFORMES = AGENTE / "informes"            # el borrador del informe que lleva cada chat, y sus versiones
 CHATS = AGENTE / "chats"                  # y lo hablado y hecho en cada uno, un archivo por chat
 PROGRAMAS = AGENTE / "programas"          # los conectores que instala LIV, cada uno en su carpeta
 CAPTURAS = AGENTE / "capturas"

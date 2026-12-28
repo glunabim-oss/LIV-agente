@@ -43,7 +43,11 @@ const LivFormato=(()=>{
         continue;
       }
       const t=TITULO.exec(l);
-      if(t){salen.push(dentro(crea('h4'),t[1].replace(/\*\*/g,'')));i++;continue}
+      if(t){
+        const h=dentro(crea('h4'),t[1].replace(/\*\*/g,''));
+        if(h.dataset)h.dataset.nivel=/#+/.exec(l)[0].length;            // para quien los distinga (un informe)
+        salen.push(h);i++;continue;
+      }
       if(/^\s*\|/.test(l)){
         const van=[];
         for(;i<lineas.length&&/^\s*\|/.test(lineas[i]);i++)van.push(lineas[i]);

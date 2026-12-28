@@ -17,7 +17,7 @@ from typing import Callable
 
 from .errores import Fallo
 from .propuesta import Propuesta
-from . import (agenda, archivos, avisos, consumo, contactos, cobros, correo, cuaderno, diario, edita, encargos, habilidades, historial, iniciativa, manejo, memoria, paginas, pantallas, pc, pedidos, personalidad,
+from . import (agenda, archivos, avisos, consumo, contactos, cobros, correo, cuaderno, diario, edita, encargos, habilidades, historial, informes, iniciativa, manejo, memoria, paginas, pantallas, pc, pedidos, personalidad,
                monday, monday_agentes, monday_tablero, plano, programas, proyectos, repartir, reuniones, rutinas,
                tablero, taller, tareas, tiempo, vista, whatsapp)
 
@@ -75,6 +75,12 @@ class Herramienta:
                 "input_schema": {"type": "object", "properties": self.pide,
                                  "required": list(self.obligado),
                                  "additionalProperties": False}}
+
+
+def _leido(ruta, que: str) -> None:
+    """LIV ha leido un archivo: se apunta en los ultimos y, si es en un chat de «Trabajar», como antecedente de su informe."""
+    tablero.anota_archivo(ruta, que)
+    informes.leido(ruta)
 
 
 # Los paneles de la ventana, con el nombre que les da ui/escenas.js.
@@ -335,7 +341,7 @@ CATALOGO = (
          "filas": {**TEXTO, "description": "Solo Excel: qué filas, por ejemplo «200-400»."},
          "formulas": {"type": "boolean", "description": "Solo Excel: true para ver también la "
                                                         "fórmula de las celdas calculadas."}},
-        lambda a: archivos.leer(a.get("ruta", ""), tablero.anota_archivo, a.get("paginas", ""),
+        lambda a: archivos.leer(a.get("ruta", ""), _leido, a.get("paginas", ""),
                                 a.get("hoja", ""), a.get("filas", ""), a.get("formulas") is True),
         lambda a: "archivo enviado a Claude · " + _corta(a.get("ruta"), 60), ("ruta",),
         sale=True, mancha=whatsapp.es_chat),
@@ -343,8 +349,8 @@ CATALOGO = (
         "escribir_archivo",
         "Deja un archivo nuevo en Documentos\\LIV con el contenido que le des. Nunca pisa uno "
         "que ya exista. Para cuando el usuario pida que le apuntes o le redactes algo en un "
-        "archivo. La extensión del nombre decide el tipo: .docx es un Word de verdad (para un "
-        "informe, un acta, una carta), .xlsx un Excel de verdad (para una tabla con cuentas), y "
+        "archivo; un informe, no: ese va con `informe`. La extensión del nombre decide el tipo: .docx es un Word de verdad (para "
+        "un acta, una carta), .xlsx un Excel de verdad (para una tabla con cuentas), y "
         ".txt, .md o .csv texto tal cual.",
         {"nombre": {**TEXTO, "description": "Nombre del archivo con su extensión, sin ruta: "
                                             "«acta obra.docx», «cargas.xlsx», «notas.txt»."},
@@ -552,7 +558,7 @@ CATALOGO = (
         "por llamada, y cuesta bastante más que leer el texto: pide solo las que hagan falta.",
         {"ruta": {**TEXTO, "description": "Ruta completa, tal como la da buscar_archivos."},
          "paginas": {**TEXTO, "description": "Solo PDF: qué páginas, por ejemplo «12» o «3-6»."}},
-        lambda a: archivos.mirar(a.get("ruta", ""), a.get("paginas", ""), tablero.anota_archivo),
+        lambda a: archivos.mirar(a.get("ruta", ""), a.get("paginas", ""), _leido),
         lambda a: "archivo enseñado a Claude · " + _corta(a.get("ruta"), 60)
                   + (" · pág. " + _corta(a.get("paginas"), 12) if a.get("paginas") else ""),
         ("ruta",), sale=True),
@@ -1339,6 +1345,29 @@ CATALOGO = (
             "proyecto": {**TEXTO, "description": "Opcional. El proyecto de la persona al que pertenece, para guardarlo en su carpeta."},
             "fotos": {"type": "boolean", "description": "Opcional. Verdadero si necesita las imágenes que acaba de mandar la persona."}}}}},
         lambda a: repartir.reparte(a.get("trabajos")), repartir.ve, ("trabajos",), detalle=repartir.detalle, recela=lambda a: True),
+    Herramienta(
+        "informe",
+        "Redacta y corrige el informe de este chat de «Trabajar». La persona lo ve en la ventana según lo guardas, con sus botones de Word y PDF; no se lo leas "
+        "ni lo repitas en el chat. Antes de escribir, lee tú los archivos que toque con leer_archivo o mirar_archivo: esos salen solos como antecedentes. No te "
+        "inventes nada: cada cifra sale de un antecedente, de lo que te ha dicho la persona o de una cuenta que se vea en el texto, y se dice de cuál. El dato "
+        "que falte se marca donde iría, entre dobles corchetes y con un nombre corto: «Ocupación: [[Ocupación de los salones]]»; la persona lo rellena en la "
+        "ventana, así que usa el mismo nombre si sale varias veces y no lo preguntes también en el chat. Escribe para un cliente o un revisor: objeto, "
+        "antecedentes, desarrollo con tablas, conclusiones; frases cortas y sin relleno.",
+        {"que": {**TEXTO, "enum": ["escribe", "cambia", "lee", "trae_word", "word", "pdf"],
+                 "description": "escribe: el informe entero, nuevo o rehecho. cambia: solo unos trozos. lee: el borrador tal como está ahora. trae_word: pasa al borrador lo "
+                                "que la persona ha corregido en Word. word / pdf: sacar el archivo, si te lo pide."},
+         "titulo": {**TEXTO, "description": "Título, sin la palabra «borrador» ni la revisión: van solas."},
+         "resumen": {**TEXTO, "description": "Una frase debajo del título: de qué trata y qué alcance tiene."},
+         "proyecto": {**TEXTO, "description": "Opcional. El proyecto o la obra, para la cabecera."},
+         "texto": {**TEXTO, "description": "Para escribe. Markdown sencillo, sin repetir el título: ## apartados, párrafos, listas con «- » o «1. », **negrita** y tablas con "
+                                           "| celda | celda | y su raya. Sin cursivas, imágenes ni bloques de código."},
+         "cambios": {"type": "array", "description": "Para cambia. Se hacen todos o ninguno.", "items": {
+             "type": "object", "properties": {"busca": {**TEXTO, "description": "El trozo exacto que hay ahora, tal como lo da lee, y que solo salga una vez."},
+                                              "pon": {**TEXTO, "description": "Lo que va en su lugar. Vacío, se quita."}},
+             "required": ["busca", "pon"], "additionalProperties": False}},
+         "aunque_falten": {"type": "boolean", "description": "Para pdf: true solo si la persona ya sabe qué falta por confirmar y lo quiere igual."}},
+        lambda a: informes.usa(a, tablero.anota_archivo),
+        informes.ve, ("que",)),
 )
 
 # La busqueda en internet la hace Anthropic en sus servidores: aqui solo se pide.
@@ -1372,9 +1401,9 @@ SIN_TEMA = ("recordar", "olvidar", "habilidad", "guardar_habilidad", "borrar_hab
             "modelar_aparte", "colocar_ventana",
             # Abrir AutoCAD o mirar la pantalla no es querer ver «Tu PC»: la ventana se queda donde esta.
             "abrir", "ver_pantalla", "ejecutar", "usar_el_pc", "plano_autocad",
-            "cambios_en_planos", "repartir")
+            "cambios_en_planos", "repartir", "informe")
 # Con estas se esta trabajando: la ventana pasa a «Trabajar», que es donde se ve lo que se va haciendo.
-TRABAJA = ("usar_programa", "usar_el_pc", "modelar_aparte", "plano_autocad")
+TRABAJA = ("usar_programa", "usar_el_pc", "modelar_aparte", "plano_autocad", "informe")
 _TEMA = {nombre: tema_ for tema_, nombres in TEMAS.items() for nombre in nombres}
 
 
@@ -1398,7 +1427,7 @@ apuntar_cita cambiar_cita borrar_cita cita_a_calendario enviar_cita apuntar_tare
 apuntar_contacto cambiar_contacto borrar_contacto apuntar_proyecto cambiar_proyecto anotar_proyecto borrar_proyecto
 proyectos_de_carpetas grabar_reunion reunion_de_archivo usar_acta editar_word editar_excel pdf_de_revision
 archivar_entregable preparar_whatsapp moverse mostrar borrar_lo_hablado monday_anotar monday_subir apuntar_cuaderno
-usar_el_pc modelar_aparte colocar_ventana repartir""".split())
+usar_el_pc modelar_aparte colocar_ventana repartir informe""".split())
 # Las que dejan una lista en su panel: leersela en alto es repetir lo que tiene delante.
 A_LA_VISTA = frozenset("agenda tareas proyectos contactos correo buscar_archivos programas avisos_puestos rutinas encargos monday".split())
 # Un paso dentro de un programa (SketchUp, Revit, Monday): se trabaja con varios seguidos, y contarlos no hace falta.

@@ -1,0 +1,103 @@
+'use strict';
+// node --test tests/informe.test.js
+// La hoja del informe y sus botones, contra una página fingida.
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+const ui=n=>fs.readFileSync(path.join(__dirname,'../ui',n),'utf8');
+class El{
+  constructor(tag){this.tag=tag;this.children=[];this.hidden=false;this._t='';this.className='';this.atributos={};this.dataset={}}
+  append(...k){this.children.push(...k)} replaceChildren(...k){this.children=k} setAttribute(n,v){this.atributos[n]=v} focus(){this.enfocado=true}
+  get textContent(){return this._t+this.children.map(k=>k.textContent).join('')} set textContent(t){this._t=t;this.children=[]}
+}
+const D=(mas={})=>({hay:true,version:1,titulo:'Informe',resumen:'Resumen',proyecto:'Torre Norte',rev:'R01',logo:true,texto:'Con [[Ocupación]].',pendientes:['Ocupación','Modelo'],
+  deshacer:false,antecedentes:[{n:0,nombre:'Planos.pdf'}],word:{como:'',al_dia:false},pdf:'',...mas});
+function abre(responde=()=>D(),espera=()=>false){
+  const ids=Object.fromEntries([...ui('index.html').matchAll(/\bid="([^"]+)"/g)].map(([,id])=>[id,new El(id)])), pedidas=[], body={dataset:{}}, relojes=[];
+  ids.inCual.children=['hoja','chat'].map(v=>{const b=new El('button');b.dataset.ve=v;return b});
+  const busca=(e,id)=>{for(const k of e.children){if(k.id===id)return k;const r=busca(k,id);if(r)return r}};
+  const document={body,getElementById:i=>ids[i]||busca(ids.inFaltan,i)||null,createElement:t=>new El(t)};
+  const LivFormato={pinta(caja,crudo,marca){caja._t=crudo;caja.children=[...crudo.matchAll(/\[\[([^\]]+)\]\]/g)].map(m=>marca(m[1],m[1]))}};
+  const L=vm.runInNewContext(ui('informe.js')+'\n;LivInforme',{document,LivFormato,setTimeout:f=>(relojes.push(f),relojes.length),clearTimeout(){}});
+  L.arranca({pide:async c=>{pedidas.push({...c});return responde(c)},fallo:e=>e.message,espera});
+  return {L,ids,pedidas,body,relojes};
+}
+const fin=()=>new Promise(r=>setImmediate(r));
+
+test('un borrador nuevo se enseña, y volver al chat se respeta hasta que cambie',()=>{
+  const v=abre();
+  v.L.pinta('t_1',D());
+  assert.deepEqual([v.body.dataset.informe,v.ids.inTitulo.textContent,v.ids.inDerecha.textContent,v.ids.inEstado.textContent],['hoja','Informe','Torre Norte / R01','Borrador']);
+  assert.equal(v.ids.inTexto.children[0].textContent,'Ocupación','lo que falta es un botón dentro del texto');
+  v.ids.inCual.children[1].onclick();
+  v.L.pinta('t_1',D());
+  assert.equal(v.body.dataset.informe,'chat');
+  v.L.pinta('t_1',D({version:2}));
+  assert.equal(v.body.dataset.informe,'hoja');
+  v.L.fuera();
+  assert.deepEqual([v.body.dataset.informe,v.ids.inLado.hidden,v.ids.inCual.hidden],[undefined,true,true]);
+});
+test('con una tarjeta por aprobar delante no se tapa el chat',()=>{
+  const v=abre(undefined,()=>true);
+  v.L.pinta('t_1',D());
+  assert.equal(v.body.dataset.informe,'chat');
+});
+test('poner un dato manda la marca y lo escrito, y un repintado no borra lo que se está escribiendo',async()=>{
+  const v=abre(()=>D({version:2,pendientes:['Modelo']}));
+  v.L.pinta('t_1',D());
+  v.ids.inFaltan.children[0].onclick();
+  let f=v.ids.inFaltan.children[0];
+  f.children[1].value='40 personas';
+  v.L.pinta('t_1',D());
+  f=v.ids.inFaltan.children[0];
+  assert.equal(f.children[1].value,'40 personas');
+  await f.onsubmit({preventDefault(){}});
+  assert.deepEqual(v.pedidas,[{chat:'t_1',hace:'confirma',marca:'Ocupación',valor:'40 personas'}]);
+  assert.deepEqual(v.ids.inFaltan.children.map(b=>b.textContent),['Modelo']);
+});
+test('el PDF con datos por confirmar pide otro clic, y solo ese lo saca igual',async()=>{
+  const v=abre(c=>c.aunque?D({pdf:'I.pdf',dice:'El PDF está en Documentos.'}):D({faltan:['Ocupación','Modelo']}));
+  v.L.pinta('t_1',D());
+  v.ids.inPdf.onclick();await fin();
+  assert.match(v.ids.inNota.textContent,/Faltan 2 datos/);
+  assert.equal(v.ids.inPdf.textContent,'Exportar aunque falten 2');
+  v.ids.inPdf.onclick();await fin();
+  assert.deepEqual(v.pedidas.map(p=>p.aunque),[false,true]);
+  assert.deepEqual([v.ids.inNota.textContent,v.ids.inPdf.textContent,v.ids.inEstado.textContent],['El PDF está en Documentos.','Exportar a PDF','En PDF']);
+  v.ids.inPdf.onclick();await fin();
+  v.relojes.at(-1)();
+  assert.equal(v.ids.inPdf.textContent,'Exportar a PDF','si no se pulsa, se olvida');
+});
+test('lo que se corrige en Word se avisa, y un fallo se dice sin perder el informe',async()=>{
+  const v=abre(()=>{throw Error('Word no contesta.')});
+  v.L.pinta('t_1',D({word:{como:'tuyo',al_dia:true}}));
+  assert.deepEqual([v.ids.inSuyo.hidden,v.ids.inFaltaWord.hidden],[false,true]);
+  v.ids.inTrae.onclick();await fin();
+  assert.deepEqual([v.ids.inNota.textContent,v.ids.inNota.className,v.ids.inWord.disabled,v.body.dataset.informe],['Word no contesta.','in-nota mal',false,'hoja']);
+});
+test('lo que llega de otro chat no pisa el que se mira',async()=>{
+  let suelta;const v=abre(()=>new Promise(r=>{suelta=r}));
+  v.L.pinta('t_1',D());
+  v.ids.inWord.onclick();
+  v.L.fuera();v.L.pinta('t_2',D({titulo:'Otro'}));
+  suelta(D({titulo:'El primero'}));await fin();
+  assert.equal(v.ids.inTitulo.textContent,'Otro');
+});
+test('lo último que dijo LIV sale sobre la hoja, con el paso al chat',()=>{
+  const v=abre();
+  v.L.turno(true);assert.equal(v.ids.inDijo.textContent,'','sin informe no pinta nada');
+  v.L.pinta('t_1',D());
+  v.L.turno(true);assert.deepEqual([v.ids.inDice.hidden,v.ids.inVerChat.hidden],[false,true]);
+  v.L.turno(false,'Hecho.');assert.deepEqual([v.ids.inDijo.textContent,v.ids.inVerChat.hidden],['Hecho.',false]);
+  v.ids.inVerChat.onclick();assert.deepEqual([v.body.dataset.informe,v.ids.inDice.hidden],['chat',true]);
+  v.L.turno(false,'');assert.equal(v.ids.inDice.hidden,true);
+});
+test('un informe dañado se dice, y no se ofrece nada con él',()=>{
+  const v=abre();
+  v.L.pinta('t_1',{hay:false,mal:'El informe está dañado.'});
+  assert.deepEqual([v.ids.inLado.hidden,v.ids.inTodo.hidden,v.ids.inNota.textContent,v.body.dataset.informe],[false,true,'El informe está dañado.',undefined]);
+  v.L.pinta('t_1',{hay:false});
+  assert.equal(v.ids.inLado.hidden,true);
+});

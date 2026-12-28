@@ -24,7 +24,7 @@ from collections import deque
 
 from . import herramientas as caja
 from . import diario as _diario
-from . import correo, cuaderno, documentos, habilidades, hilo, lugar, manejo, memoria, nube, paginas, personalidad, permiso, programas, reparto, taller, trabajos, vista, vozpro
+from . import correo, cuaderno, documentos, habilidades, hilo, informes, lugar, manejo, memoria, nube, paginas, personalidad, permiso, programas, reparto, taller, trabajos, vista, vozpro
 from .errores import Fallo
 from .propuesta import huella
 from .habla import MARCAS, consulta, sin_marcas
@@ -122,7 +122,8 @@ Un trabajo largo —leer muchos archivos, investigar algo a fondo, redactar un d
 no lo hagas aquí, que la dejas esperando: encárgalo con `encargar` y sigue atendiéndola. Lo que \
 sea apuntar, crear o cambiar cosas —proyectos, tareas, citas, contactos— hazlo tú, aunque sean \
 muchas: un encargo no puede. \
-Cuando acabe, LIV se lo dirá y a ti te llegará una nota.
+Cuando acabe, LIV se lo dirá y a ti te llegará una nota. Un informe no se encarga: se hace con \
+`informe`, que lo lleva a su propio chat y se lo enseña mientras se escribe.
 
 Si en lo que pide hay dos o más trabajos distintos que no dependen uno del otro —limpiar un plano, \
 redactar un informe y revisar un PDF—, repártelos con `repartir`, sin preguntar: cada uno lo hace un \
@@ -342,6 +343,7 @@ class Agente:
         self.ajeno = False                        # nada de fuera leido todavia en esta conversacion
         self.bandeja = correo.SIN_NADA            # de lo que hay para adjuntar, aun no se le ha contado nada
         self.donde = ""                           # ni con que programa se esta trabajando
+        self.del_informe = ""                     # ni que este chat lleve un informe
         propios = {h.nombre for h in self.base}
         try:
             de_fuera = tuple(h for h in (self.extra() if self.extra else ())
@@ -555,6 +557,12 @@ class Agente:
         elif donde and taller.elegido() in MECANICO and self.disena and not sigue:
             self.disena = False                    # venia de modelar y ahora esta en AutoCAD: se vuelve al barato
             self._reparte()
+        if self.chat and (aviso := informes.nota(self.chat)) != self.del_informe:
+            self.del_informe = aviso
+            notas.append(aviso or "[El informe de este chat ya no está.]")
+        # Redactar un informe pide cabeza y sitio; con el modelo elegido a mano, el que haya dicho la persona.
+        if self.elegido == nube.AUTO and not sigue and (self.chat or self.lleva_diario) and informes.pide(dicho):
+            self._a_disenar(emite, "para redactar el informe sigo con Opus")
         self._fallos = 0
         if imagenes:
             notas.append(taller.dichas(imagenes))
@@ -747,6 +755,11 @@ class Agente:
             return ("NO ESTÁ HECHO. La orden se ha enseñado en la pantalla y espera a que la "
                     "persona la apruebe. Dile solo que lo tiene para aprobar, en menos de ocho palabras y sin "
                     "explicarlo, y termina."), False
+        if mano.nombre == "informe" and not self.chat and self.lleva_diario:
+            # Hablando con ella: el informe se lleva a su propio chat antes de escribirlo, que es donde se ve.
+            emite({"t": "accion", "ve": "un informe: le abro su chat en «Trabajar»", "ok": True, "trabaja": True})
+            if self.chat:
+                informes.hereda()
         vista.limpia()
         try:
             salida = mano.hace(args)

@@ -12,6 +12,7 @@ import io
 import re
 import zipfile
 from datetime import date
+from pathlib import Path
 from xml.sax.saxutils import escape
 
 from .errores import Fallo
@@ -38,13 +39,14 @@ def _zip(piezas: dict) -> bytes:
             info = zipfile.ZipInfo(nombre, (1980, 1, 1, 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = 0o600 << 16
-            paquete.writestr(info, (CABEZA + texto).encode("utf-8"))
+            paquete.writestr(info, texto if isinstance(texto, bytes) else (CABEZA + texto).encode("utf-8"))
     return saco.getvalue()
 
 
-def _tipos(partes: dict) -> str:
+def _tipos(partes: dict, fotos: bool = False) -> str:
     return (f'<Types xmlns="{PAQUETE}/content-types"><Default Extension="rels" ContentType="{RELS}"/>'
             '<Default Extension="xml" ContentType="application/xml"/>'
+            + ('<Default Extension="png" ContentType="image/png"/>' if fotos else "")
             + "".join(f'<Override PartName="/{parte}" ContentType="{tipo}"/>' for parte, tipo in partes.items())
             + "</Types>")
 
@@ -68,6 +70,7 @@ def _medido(contenido) -> str:
 # ───── Word ──────────────────────────────────────────────────────────────
 
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+ABRE, CIERRA = "\ue000", "\ue001"      # entre estos dos, en amarillo: lo que falta por confirmar en un informe
 ANCHO_UTIL = 9072               # un A4 con 2,5 cm de margen, en veinteavos de punto
 TROZO = re.compile(r"(\*\*[^*\n]+?\*\*|(?<![\w*])\*(?![\s*])[^*\n]+?(?<![\s*])\*(?![\w*])|`[^`\n]+`)")
 FILA = re.compile(r"^\s*\|(.+)\|\s*$")
@@ -135,10 +138,13 @@ def _tramos(texto: str, negrita: bool = False) -> str:
                 trozo, cursiva = trozo[1:-1], True
         if not trozo:
             continue
-        como = (('<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:cs="Consolas"/>' if codigo else "")
-                + ("<w:b/><w:bCs/>" if gorda else "") + ("<w:i/><w:iCs/>" if cursiva else ""))
-        out.append("<w:r>" + (f"<w:rPr>{como}</w:rPr>" if como else "")
-                   + f'<w:t xml:space="preserve">{_x(trozo)}</w:t></w:r>')
+        for k, parte in enumerate(re.split(f"[{ABRE}{CIERRA}]", trozo)):
+            if not parte:
+                continue
+            como = (('<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:cs="Consolas"/>' if codigo else "")
+                    + ("<w:b/><w:bCs/>" if gorda else "") + ("<w:i/><w:iCs/>" if cursiva else "") + ('<w:highlight w:val="yellow"/>' if k % 2 else ""))
+            out.append("<w:r>" + (f"<w:rPr>{como}</w:rPr>" if como else "")
+                       + f'<w:t xml:space="preserve">{_x(parte)}</w:t></w:r>')
     return "".join(out)
 
 
@@ -170,8 +176,8 @@ def _tabla(filas: list[list[str]]) -> str:
     return "".join(out) + "</w:tbl>" + _parrafo("")
 
 
-def word(contenido) -> bytes:
-    """Un .docx a partir de Markdown sencillo: # titulos, listas, **negrita**, tablas con |."""
+def _cuerpo(contenido) -> tuple[str, int]:
+    """Los parrafos y las tablas de un texto en Markdown sencillo, y cuantas listas numeradas lleva."""
     lineas = _medido(contenido).split("\n")
     cuerpo, numeradas, lista, i = [], 0, 0, 0
     while i < len(lineas):
@@ -209,7 +215,13 @@ def word(contenido) -> bytes:
             lista = 0
     if not cuerpo:
         cuerpo.append(_parrafo(""))
-    documento = (f'<w:document xmlns:w="{W}"><w:body>' + "".join(cuerpo)
+    return "".join(cuerpo), numeradas
+
+
+def word(contenido) -> bytes:
+    """Un .docx a partir de Markdown sencillo: # titulos, listas, **negrita**, tablas con |."""
+    cuerpo, numeradas = _cuerpo(contenido)
+    documento = (f'<w:document xmlns:w="{W}"><w:body>' + cuerpo
                  + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1417" '
                    'w:bottom="1417" w:left="1417" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr>'
                    '</w:body></w:document>')
@@ -223,6 +235,52 @@ def word(contenido) -> bytes:
         "word/styles.xml": ESTILOS,
         "word/numbering.xml": _numeracion(numeradas),
         "word/_rels/document.xml.rels": _enlaces([("styles", "styles.xml"), ("numbering", "numbering.xml")]),
+    })
+
+
+# ───── Un informe: con su cabecera, su titulo y sus paginas numeradas ─────
+
+LOGO = Path(__file__).with_name("gela-informe.png")
+LOGO_MIDE = 1_224_000, 372_640                    # 3,4 cm de ancho, en las unidades de Word
+ESTILOS_INFORME = ESTILOS.replace("</w:styles>", "".join(
+    f'<w:style w:type="paragraph" w:styleId="{clave}"><w:name w:val="{nombre}"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:uiPriority w:val="{n}"/><w:qFormat/>'
+    f'<w:pPr><w:spacing w:before="0" w:after="{tras}"/></w:pPr><w:rPr>{gorda}<w:color w:val="{color}"/><w:sz w:val="{mide}"/><w:szCs w:val="{mide}"/></w:rPr></w:style>'
+    for clave, nombre, n, tras, gorda, color, mide in (("Title", "Title", 10, 80, "<w:b/><w:bCs/>", "002047", 44), ("Subtitle", "Subtitle", 11, 320, "", "50627A", 24)))
+    + "</w:styles>")
+
+
+def _dibujo(rel: str) -> str:
+    ancho, alto = LOGO_MIDE
+    a, foto = "http://schemas.openxmlformats.org/drawingml/2006/main", "http://schemas.openxmlformats.org/drawingml/2006/picture"
+    return (f'<w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0">'
+            f'<wp:extent cx="{ancho}" cy="{alto}"/><wp:docPr id="1" name="Logo" descr="GELA Engineering Lab"/><a:graphic xmlns:a="{a}"><a:graphicData uri="{foto}">'
+            f'<pic:pic xmlns:pic="{foto}"><pic:nvPicPr><pic:cNvPr id="1" name="Logo"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill>'
+            f'<a:blip xmlns:r="{OFICINA}" r:embed="{rel}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/>'
+            f'<a:ext cx="{ancho}" cy="{alto}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>')
+
+
+def informe(contenido, titulo: str, resumen: str = "", derecha: str = "", logo: bool = True) -> bytes:
+    """Un .docx con el logo y `derecha` («Proyecto / R01») arriba de cada pagina, el titulo, el resumen y el texto."""
+    cuerpo, numeradas = _cuerpo(contenido)
+    gris = '<w:rPr><w:color w:val="50627A"/><w:sz w:val="18"/><w:szCs w:val="18"/></w:rPr>'
+    campo = lambda que: f'<w:fldSimple w:instr=" {que} "><w:r>{gris}<w:t>1</w:t></w:r></w:fldSimple>'      # noqa: E731
+    cabecera = (f'<w:hdr xmlns:w="{W}"><w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="6" w:color="C9D6E6"/></w:pBdr>'
+                f'<w:tabs><w:tab w:val="right" w:pos="{ANCHO_UTIL}"/></w:tabs><w:spacing w:after="0"/></w:pPr>' + (_dibujo("rId1") if logo else "")
+                + f'<w:r>{gris}<w:tab/><w:t xml:space="preserve">{_x(derecha)}</w:t></w:r></w:p></w:hdr>')
+    pie = (f'<w:ftr xmlns:w="{W}"><w:p><w:pPr><w:spacing w:after="0"/><w:jc w:val="right"/></w:pPr>'
+           f'<w:r>{gris}<w:t xml:space="preserve">Página </w:t></w:r>' + campo("PAGE") + f'<w:r>{gris}<w:t xml:space="preserve"> de </w:t></w:r>' + campo("NUMPAGES") + '</w:p></w:ftr>')
+    documento = (f'<w:document xmlns:w="{W}" xmlns:r="{OFICINA}"><w:body>' + _parrafo(titulo, '<w:pStyle w:val="Title"/>')
+                 + (_parrafo(resumen, '<w:pStyle w:val="Subtitle"/>') if resumen else "") + cuerpo
+                 + '<w:sectPr><w:headerReference w:type="default" r:id="rId3"/><w:footerReference w:type="default" r:id="rId4"/><w:pgSz w:w="11906" w:h="16838"/>'
+                   '<w:pgMar w:top="1900" w:right="1417" w:bottom="1417" w:left="1417" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>')
+    tipo = "application/vnd.openxmlformats-officedocument.wordprocessingml."
+    return _zip({
+        "[Content_Types].xml": _tipos({"word/document.xml": tipo + "document.main+xml", "word/styles.xml": tipo + "styles+xml", "word/numbering.xml": tipo + "numbering+xml",
+                                       "word/header1.xml": tipo + "header+xml", "word/footer1.xml": tipo + "footer+xml"}, fotos=logo),
+        "_rels/.rels": _enlaces([("officeDocument", "word/document.xml")]),
+        "word/document.xml": documento, "word/styles.xml": ESTILOS_INFORME, "word/numbering.xml": _numeracion(numeradas), "word/header1.xml": cabecera, "word/footer1.xml": pie,
+        "word/_rels/document.xml.rels": _enlaces([("styles", "styles.xml"), ("numbering", "numbering.xml"), ("header", "header1.xml"), ("footer", "footer1.xml")]),
+        **({"word/_rels/header1.xml.rels": _enlaces([("image", "media/logo.png")]), "word/media/logo.png": LOGO.read_bytes()} if logo else {}),
     })
 
 
