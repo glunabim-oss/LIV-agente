@@ -573,8 +573,21 @@ según lo escribe, como saldrá en Word. Arriba cambias entre Informe y Chat.
 - Editar en Word: lo guarda en Documentos, LIV, Informes y lo abre. Lleva el
   logo, el proyecto, la revisión y las páginas numeradas. Si lo corriges en
   Word, guárdalo y pulsa «Traer mis cambios de Word»: hasta entonces LIV no toca
-  el borrador, para no perder lo tuyo. Imágenes y notas al pie se quedan en el
-  Word: el borrador no las lleva, y te lo dice.
+  el borrador, para no perder lo tuyo. Las notas al pie y los dibujos hechos con
+  Word se quedan en ese Word: el borrador no los lleva, y te lo dice.
+- Imágenes: «pon la foto de la fachada en el apartado 3» o «mete el detalle de
+  la sala de máquinas del plano, página 2». Valen fotos de tu PC, páginas de un
+  PDF o un trozo de ellas, y las que mandes en ese chat. Cada una lleva su pie
+  numerado. Pulsa una para verla en grande; al pasar el ratón sale «Quitar».
+  . Si hace falta una que LIV no tiene, deja el hueco en «Por confirmar»:
+    púlsalo y elígela tú.
+  . Es una copia, sin el lugar ni el aparato con que se hizo la foto. Mover o
+    borrar la original no la quita del informe.
+  . Las que pongas o cambies en Word también vuelven al borrador. El tamaño que
+    les des en Word no: en la revisión siguiente se recalcula.
+  . Por lo que ocupan, no van en la copia de seguridad diaria: están en tus
+    Word.
+  . De un DWG no saca imágenes: pásalo a PDF. De internet tampoco.
 - Exportar a PDF: sale de ese mismo Word, con el Word o el LibreOffice de tu PC.
   Si falta algo por confirmar, te avisa y te pide otro clic.
 - Si el borrador ha cambiado desde el último Word, el siguiente sale con otra

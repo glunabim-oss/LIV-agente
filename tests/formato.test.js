@@ -52,3 +52,10 @@ test('a medio llegar no enseña los signos ni pierde texto',()=>{
 test('un guion o un número que no abren lista no la abren',()=>{
   for(const t of ['-5 grados esta noche','2027 empieza en lunes','Son 3. Nada más'])assert.equal(pinta(t).dice(),t);
 });
+test('una figura solo se pinta para quien sabe traerla, en su renglón y sin cortar el párrafo de otro',()=>{
+  const texto='Uno.\n![Fachada](fig:3)\nDos ![x](fig:4).', vistas=[];
+  const r=new El('raiz');L.pinta(r,texto,null,(n,pie)=>{vistas.push([n,pie]);const f=new El('figure');f.textContent=pie;return f});
+  assert.equal(r.dice(),'<p>Uno.</p><figure>Fachada</figure><p>Dos ![x](fig:4).</p>');
+  assert.deepEqual(vistas,[[3,'Fachada']]);
+  assert.equal(pinta(texto).dice(),texto,'en un chat se queda como está');
+});

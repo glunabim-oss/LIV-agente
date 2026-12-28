@@ -24,7 +24,7 @@ from collections import deque
 
 from . import herramientas as caja
 from . import diario as _diario
-from . import correo, cuaderno, documentos, habilidades, hilo, informes, lugar, manejo, memoria, nube, paginas, personalidad, permiso, programas, reparto, taller, trabajos, vista, vozpro
+from . import correo, cuaderno, documentos, figuras, habilidades, hilo, informes, lugar, manejo, memoria, nube, paginas, personalidad, permiso, programas, reparto, taller, trabajos, vista, vozpro
 from .errores import Fallo
 from .propuesta import huella
 from .habla import MARCAS, consulta, sin_marcas
@@ -566,6 +566,7 @@ class Agente:
         self._fallos = 0
         if imagenes:
             notas.append(taller.dichas(imagenes))
+            figuras.mandadas(self.chat, imagenes)          # por si las quiere en un informe
         if self.lleva_diario and not sigue:
             try:
                 hay = cuaderno.avisa(dicho, self.avisadas)

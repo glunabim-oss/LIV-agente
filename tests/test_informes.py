@@ -37,7 +37,7 @@ class ConInforme(unittest.TestCase):
         casa_de_prueba(self)
         self.docs = lugar.AGENTE / "Documents"
         self.docs.mkdir()
-        for donde, que, valor in ((archivos, "casa", lambda: lugar.AGENTE), (pc, "carpeta", lambda _q: self.docs), (informes, "_SUELTOS", []), (archivos, "VETADO", set())):
+        for donde, que, valor in ((archivos, "casa", lambda: lugar.AGENTE.resolve()), (pc, "carpeta", lambda _q: self.docs), (informes, "_SUELTOS", []), (archivos, "VETADO", set())):
             parche = mock.patch.object(donde, que, valor)
             parche.start()
             self.addCleanup(parche.stop)
@@ -115,7 +115,7 @@ class BorradorTests(ConInforme):
 
     def test_what_the_window_or_word_could_not_show_is_cleaned(self):
         self.usa(**{**PIDE, "texto": "# Informe de ventilación\n\nUn *dato* y ![foto](c:/x.png)\n\n---\n```\n2 * 3\n```\n[[a|b # c]] y [[ ]]"})
-        self.assertEqual(informes.vista(self.chat)["texto"], "Un dato y foto\n\n2 * 3\n[[a b c]] y")
+        self.assertEqual(informes.vista(self.chat)["texto"], "Un dato y\n[[Imagen: foto]]\n\n2 * 3\n[[a b c]] y")
 
     def test_the_sources_are_the_files_read_in_that_chat(self):
         dato = self.docs / "Cuadro.txt"
@@ -195,11 +195,11 @@ class WordTests(ConInforme):
         with self.assertRaises(Fallo):
             self.haz("trae")
 
-    def test_an_image_put_in_word_is_not_dropped_in_silence(self):
+    def test_a_drawing_that_does_not_fit_is_not_dropped_in_silence(self):
         self.usa(**PIDE)
         self.haz("word")
         self.corrige("Primero.</w:t></w:r>", "Primero.</w:t></w:r><w:r><w:drawing/></w:r>")
-        self.assertIn("hay imágenes que el borrador no puede llevar", self.haz("trae")["dice"])
+        self.assertIn("hay dibujos o imágenes enlazadas que el borrador no puede llevar", self.haz("trae")["dice"])
 
     def test_the_pdf_warns_of_what_is_missing_and_comes_from_the_corrected_word(self):
         self.usa(**PIDE)

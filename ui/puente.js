@@ -2413,7 +2413,10 @@ async function arranca(){
     llama:async()=>{sinEscucha=false;LivAtenta.tono();try{await conversa()}finally{if(!viva)LivAtenta.suelta()}},
     cambia:(que,e)=>{if(etapa==='reposo')$('estado').textContent=rotulo('reposo');if(e)aviso('«Oye LIV» se ha apagado. '+sinCodigo(e),true)},
   });
-  LivInforme.arranca({pide:cuerpo=>dame('informe',cuerpo),fallo:e=>sinCodigo(e),espera:()=>[...$('hablado').children].some(k=>esPermiso(k)&&esChat(k.hilo))});
+  LivInforme.arranca({pide:cuerpo=>dame('informe',cuerpo),prepara:a=>LivTaller.prepara(a),grande:(u,t)=>LivTaller.grande(u,t),
+    sube:async(chat,marca,imagen,nombre)=>(await pide('informe',imagen,'application/octet-stream',{'X-Chat':chat,'X-Marca':encodeURIComponent(marca),'X-Nombre':encodeURIComponent(nombre)})).json(),
+    foto:async(chat,n)=>URL.createObjectURL(await(await pide('informe_foto',{chat,n})).blob()),
+    fallo:e=>sinCodigo(e),espera:()=>[...$('hablado').children].some(k=>esPermiso(k)&&esChat(k.hilo))});
   LivPlanos.arranca({pide:cuerpo=>dame('planos',cuerpo),fallo:e=>sinCodigo(e)});
   LivTaller.arranca({
     pide:cuerpo=>dame('taller',esChat(LivTrabajos.abierto())?{...cuerpo,chat:LivTrabajos.abierto()}:cuerpo),

@@ -101,6 +101,17 @@ def _pide(guion: str, ruta: Path, lado: int, pagina: int = 1) -> tuple[bytes, in
     return (datos if datos.startswith(PNG) else b""), int(dicho) if dicho.isdigit() else 0
 
 
+def pagina(ruta: Path, n: int, lado: int) -> bytes:
+    """Una pagina de un PDF, con ese ancho en puntos. Para ponerla en un informe."""
+    if not pc.WINDOWS:
+        raise Fallo("Las páginas de un PDF las dibuja Windows.", "VISTA_WINDOWS", 415)
+    with _UNA:
+        datos, _ = _pide(PAGINA, ruta, lado, n)
+    if not datos:
+        raise Fallo(f"Windows no ha podido dibujar esa página de «{ruta.name}».", "VISTA_NADA", 415)
+    return datos
+
+
 def saca(ruta: Path, pagina: int = 1) -> tuple[bytes, int]:
     """La imagen de un archivo, en PNG, y cuantas paginas tiene. Falla, diciendolo, si no hay forma de verlo."""
     if not pc.WINDOWS:

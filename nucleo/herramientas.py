@@ -1360,7 +1360,12 @@ CATALOGO = (
          "resumen": {**TEXTO, "description": "Una frase debajo del título: de qué trata y qué alcance tiene."},
          "proyecto": {**TEXTO, "description": "Opcional. El proyecto o la obra, para la cabecera."},
          "texto": {**TEXTO, "description": "Para escribe. Markdown sencillo, sin repetir el título: ## apartados, párrafos, listas con «- » o «1. », **negrita** y tablas con "
-                                           "| celda | celda | y su raya. Sin cursivas, imágenes ni bloques de código."},
+                                           "| celda | celda | y su raya. Sin cursivas ni bloques de código. Una imagen va sola en su renglón, donde se habla de ella: "
+                                           "![Pie: qué se ve y de dónde es](origen). El origen es la ruta de una foto suya; la de un PDF con su página y, si hace falta, el trozo "
+                                           "(C:\\...\\Planos.pdf#pagina=3&recorte=0 50 100 100, que es izquierda, arriba, derecha y abajo en % de la página); o enviada:nombre para "
+                                           "una que te ha mandado en este chat. Los pies se numeran solos. Pon solo las que hayas mirado y hagan falta. Las ya puestas salen "
+                                           "como fig:3: déjalas así al mover o cambiar el pie. Si hace falta una que no tienes, [[Imagen: lo que tendría que verse]] en su "
+                                           "renglón, y la persona la elige."},
          "cambios": {"type": "array", "description": "Para cambia. Se hacen todos o ninguno.", "items": {
              "type": "object", "properties": {"busca": {**TEXTO, "description": "El trozo exacto que hay ahora, tal como lo da lee, y que solo salga una vez."},
                                               "pon": {**TEXTO, "description": "Lo que va en su lugar. Vacío, se quita."}},

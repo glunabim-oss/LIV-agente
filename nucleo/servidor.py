@@ -931,9 +931,16 @@ class Puerta(Cuenta, BaseHTTPRequestHandler):
                 self._responde(_json(taller.panel()))
         elif ruta == "informe":
             # Los botones del informe de un chat: poner un dato, sacarlo en Word o en PDF, traer lo de Word, deshacer...
-            chat = str(dato.get("chat") or "")
+            # Con una imagen en el cuerpo, la que ha elegido para un hueco.
+            chat = str((self.headers.get("X-Chat") if en_bytes else dato.get("chat")) or "")
             trabajos.fila(chat)
+            if en_bytes:
+                marca, nombre = (urllib.parse.unquote(self.headers.get(c) or "") for c in ("X-Marca", "X-Nombre"))
+                self._responde(_json(informes.pon_imagen(chat, marca, cuerpo, nombre)))
+                return
             self._responde(_json(informes.haz(chat, dato, tablero.anota_archivo)))
+        elif ruta == "informe_foto":
+            self._responde(*informes.foto(str(dato.get("chat") or ""), dato.get("n")))
         elif ruta == "planos":
             # Lo que LIV ha cambiado en cada plano. Con `abre`, la copia de antes de ese cambio; con `carpeta`, donde estan todas.
             if dato.get("abre") or dato.get("carpeta"):

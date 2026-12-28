@@ -43,10 +43,10 @@ def _zip(piezas: dict) -> bytes:
     return saco.getvalue()
 
 
-def _tipos(partes: dict, fotos: bool = False) -> str:
+def _tipos(partes: dict, fotos=()) -> str:
     return (f'<Types xmlns="{PAQUETE}/content-types"><Default Extension="rels" ContentType="{RELS}"/>'
             '<Default Extension="xml" ContentType="application/xml"/>'
-            + ('<Default Extension="png" ContentType="image/png"/>' if fotos else "")
+            + "".join(f'<Default Extension="{clase}" ContentType="image/{clase}"/>' for clase in sorted(set(fotos)))
             + "".join(f'<Override PartName="/{parte}" ContentType="{tipo}"/>' for parte, tipo in partes.items())
             + "</Types>")
 
@@ -78,6 +78,7 @@ RAYA = re.compile(r"^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$")
 VINETA = re.compile(r"^(\s*)(?:[-*•·]\s+)(.+)$")
 NUMERO = re.compile(r"^(\s*)(\d{1,3})[.)]\s+(.+)$")
 ENLACE = re.compile(r"\[([^\]\n]+)\]\((https?://[^)\s]+)\)")
+FIGURA = re.compile(r"^\s*!\[([^\]\n]*)\]\(fig:(\d+)\)\s*$")
 TITULO = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
 
 ESTILOS = (
@@ -176,14 +177,19 @@ def _tabla(filas: list[list[str]]) -> str:
     return "".join(out) + "</w:tbl>" + _parrafo("")
 
 
-def _cuerpo(contenido) -> tuple[str, int]:
-    """Los parrafos y las tablas de un texto en Markdown sencillo, y cuantas listas numeradas lleva."""
+def _cuerpo(contenido, figura=None) -> tuple[str, int]:
+    """Los parrafos y las tablas de un texto en Markdown sencillo, y cuantas listas numeradas lleva.
+
+    `figura(n, pie)` da los parrafos de una imagen; sin ella, un renglon de imagen es un parrafo mas."""
     lineas = _medido(contenido).split("\n")
     cuerpo, numeradas, lista, i = [], 0, 0, 0
     while i < len(lineas):
         linea = lineas[i].rstrip()
         i += 1
         if not linea.strip() or re.fullmatch(r"\s*(?:-{3,}|\*{3,}|_{3,})\s*", linea):
+            continue
+        if figura and (foto := FIGURA.match(linea)):
+            cuerpo.append(figura(int(foto[2]), foto[1]))        # no corta la lista: puede ir entre dos puntos
             continue
         if FILA.match(linea):
             filas = [_celdas(linea)]
@@ -246,22 +252,48 @@ ESTILOS_INFORME = ESTILOS.replace("</w:styles>", "".join(
     f'<w:style w:type="paragraph" w:styleId="{clave}"><w:name w:val="{nombre}"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:uiPriority w:val="{n}"/><w:qFormat/>'
     f'<w:pPr><w:spacing w:before="0" w:after="{tras}"/></w:pPr><w:rPr>{gorda}<w:color w:val="{color}"/><w:sz w:val="{mide}"/><w:szCs w:val="{mide}"/></w:rPr></w:style>'
     for clave, nombre, n, tras, gorda, color, mide in (("Title", "Title", 10, 80, "<w:b/><w:bCs/>", "002047", 44), ("Subtitle", "Subtitle", 11, 320, "", "50627A", 24)))
+    + '<w:style w:type="paragraph" w:styleId="Caption"><w:name w:val="caption"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:uiPriority w:val="35"/><w:qFormat/>'
+      '<w:pPr><w:spacing w:before="0" w:after="240"/><w:jc w:val="center"/></w:pPr><w:rPr><w:color w:val="50627A"/><w:sz w:val="19"/><w:szCs w:val="19"/></w:rPr></w:style>'
     + "</w:styles>")
+CM = 360_000                                      # un centimetro, en las unidades de Word
 
 
-def _dibujo(rel: str) -> str:
-    ancho, alto = LOGO_MIDE
+def _cabe(ancho: int, alto: int) -> tuple[int, int]:
+    """Lo que ocupa una foto en la hoja: hasta el ancho del texto y 10 cm de alto, sin estirar una pequena."""
+    k = min(16 * CM / ancho, 10 * CM / alto, CM / 40)
+    return max(1, int(ancho * k)), max(1, int(alto * k))
+
+
+def _dibujo(rel: str, mide=LOGO_MIDE, n: int = 1, nombre: str = "Logo", dice: str = "GELA Engineering Lab") -> str:
+    ancho, alto = mide
+    dice = _x(dice).replace('"', "&quot;")
     a, foto = "http://schemas.openxmlformats.org/drawingml/2006/main", "http://schemas.openxmlformats.org/drawingml/2006/picture"
     return (f'<w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0">'
-            f'<wp:extent cx="{ancho}" cy="{alto}"/><wp:docPr id="1" name="Logo" descr="GELA Engineering Lab"/><a:graphic xmlns:a="{a}"><a:graphicData uri="{foto}">'
-            f'<pic:pic xmlns:pic="{foto}"><pic:nvPicPr><pic:cNvPr id="1" name="Logo"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill>'
+            f'<wp:extent cx="{ancho}" cy="{alto}"/><wp:docPr id="{n}" name="{nombre}" descr="{dice}"/><a:graphic xmlns:a="{a}"><a:graphicData uri="{foto}">'
+            f'<pic:pic xmlns:pic="{foto}"><pic:nvPicPr><pic:cNvPr id="{n}" name="{nombre}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill>'
             f'<a:blip xmlns:r="{OFICINA}" r:embed="{rel}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/>'
             f'<a:ext cx="{ancho}" cy="{alto}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>')
 
 
-def informe(contenido, titulo: str, resumen: str = "", derecha: str = "", logo: bool = True) -> bytes:
-    """Un .docx con el logo y `derecha` («Proyecto / R01») arriba de cada pagina, el titulo, el resumen y el texto."""
-    cuerpo, numeradas = _cuerpo(contenido)
+def informe(contenido, titulo: str, resumen: str = "", derecha: str = "", logo: bool = True, fotos=None) -> bytes:
+    """Un .docx con el logo y `derecha` («Proyecto / R01») arriba de cada pagina, el titulo, el resumen y el texto.
+
+    `fotos` son las figuras: numero -> (datos, clase, ancho, alto)."""
+    fotos, puestas, veces = fotos or {}, [], [0]
+
+    def figura(n: int, pie: str) -> str:
+        if n not in fotos:
+            return _parrafo(f"{ABRE}[Por confirmar: Imagen: {pie or 'sin pie'}]{CIERRA}")
+        if n not in puestas:
+            puestas.append(n)
+        veces[0] += 1
+        _, _, ancho, alto = fotos[n]
+        # El nombre dice que figura es: asi se la reconoce al volver de Word.
+        return ('<w:p><w:pPr><w:keepNext/><w:spacing w:before="120" w:after="80"/><w:jc w:val="center"/></w:pPr>'
+                + _dibujo(f"rId{5 + puestas.index(n)}", _cabe(ancho, alto), 100 + veces[0], f"fig:{n}", pie) + "</w:p>"
+                + _parrafo(f"Figura {veces[0]}. {pie}".rstrip(), '<w:pStyle w:val="Caption"/>'))
+    cuerpo, numeradas = _cuerpo(contenido, figura)
+    dentro = [(f"media/figura{n}.{fotos[n][1]}", fotos[n][0]) for n in puestas]
     gris = '<w:rPr><w:color w:val="50627A"/><w:sz w:val="18"/><w:szCs w:val="18"/></w:rPr>'
     campo = lambda que: f'<w:fldSimple w:instr=" {que} "><w:r>{gris}<w:t>1</w:t></w:r></w:fldSimple>'      # noqa: E731
     cabecera = (f'<w:hdr xmlns:w="{W}"><w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="6" w:color="C9D6E6"/></w:pBdr>'
@@ -276,10 +308,12 @@ def informe(contenido, titulo: str, resumen: str = "", derecha: str = "", logo: 
     tipo = "application/vnd.openxmlformats-officedocument.wordprocessingml."
     return _zip({
         "[Content_Types].xml": _tipos({"word/document.xml": tipo + "document.main+xml", "word/styles.xml": tipo + "styles+xml", "word/numbering.xml": tipo + "numbering+xml",
-                                       "word/header1.xml": tipo + "header+xml", "word/footer1.xml": tipo + "footer+xml"}, fotos=logo),
+                                       "word/header1.xml": tipo + "header+xml", "word/footer1.xml": tipo + "footer+xml"}, fotos=[*(["png"] if logo else []), *(fotos[n][1] for n in puestas)]),
         "_rels/.rels": _enlaces([("officeDocument", "word/document.xml")]),
         "word/document.xml": documento, "word/styles.xml": ESTILOS_INFORME, "word/numbering.xml": _numeracion(numeradas), "word/header1.xml": cabecera, "word/footer1.xml": pie,
-        "word/_rels/document.xml.rels": _enlaces([("styles", "styles.xml"), ("numbering", "numbering.xml"), ("header", "header1.xml"), ("footer", "footer1.xml")]),
+        "word/_rels/document.xml.rels": _enlaces([("styles", "styles.xml"), ("numbering", "numbering.xml"), ("header", "header1.xml"), ("footer", "footer1.xml"),
+                                                  *(("image", ruta) for ruta, _ in dentro)]),
+        **{"word/" + ruta: datos for ruta, datos in dentro},
         **({"word/_rels/header1.xml.rels": _enlaces([("image", "media/logo.png")]), "word/media/logo.png": LOGO.read_bytes()} if logo else {}),
     })
 

@@ -3,6 +3,7 @@
 
      LivFormato.pinta(caja, crudo)   deja en `caja` ese texto; sin formato que pintar, tal cual
      LivFormato.pinta(caja, crudo, enlaza)   y con los [[enlaces]] de una nota: enlaza(nombre, dicho) da el boton, o nada
+     LivFormato.pinta(caja, crudo, enlaza, foto)   y con las figuras de un informe, `![pie](fig:3)`: foto(3, pie) da lo que se pinta
 
    Todo entra como texto (textContent): de lo que escribe el modelo no se interpreta HTML, y los enlaces
    se leen pero no se pulsan. Se llama con cada trozo que llega, asi que aguanta un texto a medias. */
@@ -26,7 +27,8 @@ const LivFormato=(()=>{
     if(ultimo<limpio.length||!ultimo)caja.append(suelto(limpio.slice(ultimo)));
     return caja;
   }
-  let enlaces=null;                                // quien hace los [[enlaces]] de lo que se esta pintando
+  let enlaces=null, fotos=null;                    // quien hace los [[enlaces]] y las figuras de lo que se esta pintando
+  const FIGURA=/^\s*!\[([^\]\n]*)\]\(fig:(\d+)\)\s*$/;
   const suelto=t=>t.replace(/\*\*/g,'');           // una negrita sin cerrar: aun esta llegando
   const celdas=l=>l.trim().replace(/^\||\|$/g,'').split('|').map(c=>c.trim());
   function trozos(crudo){
@@ -48,6 +50,8 @@ const LivFormato=(()=>{
         if(h.dataset)h.dataset.nivel=/#+/.exec(l)[0].length;            // para quien los distinga (un informe)
         salen.push(h);i++;continue;
       }
+      const f=fotos&&FIGURA.exec(l);
+      if(f){salen.push(fotos(Number(f[2]),f[1]));i++;continue}
       if(/^\s*\|/.test(l)){
         const van=[];
         for(;i<lineas.length&&/^\s*\|/.test(lineas[i]);i++)van.push(lineas[i]);
@@ -68,7 +72,7 @@ const LivFormato=(()=>{
       }
       const van=[];
       for(;i<lineas.length&&lineas[i].trim()&&!TITULO.test(lineas[i])&&!PUNTO.test(lineas[i])&&!NUMERO.test(lineas[i])
-          &&!/^\s*(\||```)/.test(lineas[i]);i++)van.push(lineas[i].trim());
+          &&!/^\s*(\||```)/.test(lineas[i])&&!(fotos&&FIGURA.test(lineas[i]));i++)van.push(lineas[i].trim());
       salen.push(dentro(crea('p'),van.join('\n')));
     }
     return salen;
@@ -112,9 +116,9 @@ const LivFormato=(()=>{
     return caja;
   }
   const HAY=/(^|\n)\s*(#{1,6}\s+\S|[-*•]\s+\S|\d{1,3}[.)]\s+\S|\||```)|\*\*|`[^`\n]+`|\]\((https?:|mailto:)|\[\[[^\[\]\n]+\]\]/;
-  function pinta(caja,crudo,enlaza){
-    enlaces=enlaza||null;
-    const texto=String(crudo==null?'':crudo), con=HAY.test(texto);
+  function pinta(caja,crudo,enlaza,foto){
+    enlaces=enlaza||null;fotos=foto||null;
+    const texto=String(crudo==null?'':crudo), con=HAY.test(texto)||!!(fotos&&texto.split('\n').some(l=>FIGURA.test(l)));
     if(con)caja.replaceChildren(...trozos(texto));
     else caja.textContent=texto;
     caja.classList.toggle('leida',con||texto.length>LEIDA);

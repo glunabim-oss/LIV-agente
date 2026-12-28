@@ -346,6 +346,9 @@ ENCOGE = (
     "[Console]::OutputEncoding=[Text.Encoding]::UTF8;"
     "Add-Type -AssemblyName System.Drawing;"
     "$o=[System.Drawing.Image]::FromFile($env:LIV_FOTO);"
+    # Una foto hecha con el telefono girado lo lleva apuntado, y quien la pinta tiene que hacerle caso.
+    "if($o.PropertyIdList -contains 274){$g=@{2='RotateNoneFlipX';3='Rotate180FlipNone';4='Rotate180FlipX';5='Rotate90FlipX';"
+    "6='Rotate90FlipNone';7='Rotate270FlipX';8='Rotate270FlipNone'}[[int]$o.GetPropertyItem(274).Value[0]];if($g){$o.RotateFlip($g)}};"
     "$f=[Math]::Min(1.0,[double]$env:LIV_LADO/[Math]::Max($o.Width,$o.Height));"
     "$w=[Math]::Max(1,[int]($o.Width*$f));$h=[Math]::Max(1,[int]($o.Height*$f));"
     "$b=New-Object System.Drawing.Bitmap $w,$h;"

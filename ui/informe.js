@@ -1,7 +1,8 @@
 'use strict';
 /* El informe de un chat de «Trabajar»: el borrador en el centro, como saldra en Word, y a la derecha sus botones, los
    antecedentes y lo que falta por confirmar. Lo que hay lo sabe el servidor; aqui se pinta y se mandan los clics.
-     LivInforme.arranca({pide,fallo,espera})  una vez. `pide` manda un boton; `espera` dice si en el chat hay una tarjeta por aprobar
+     LivInforme.arranca({pide,sube,foto,prepara,grande,fallo,espera})  una vez. `pide` manda un boton y `sube` una imagen;
+                                 `foto` trae la direccion de una figura; `espera` dice si en el chat hay una tarjeta por aprobar
      LivInforme.pinta(chat,d)    el informe de ese chat, o que no hay
      LivInforme.fuera()          se va a otro chat: lo de este ya no vale
      LivInforme.ve('chat'|'hoja') que se tiene delante
@@ -11,6 +12,8 @@ const $=id=>document.getElementById(id);
 const crea=(tag,clase,texto)=>{const e=document.createElement(tag);if(clase)e.className=clase;if(texto!==undefined)e.textContent=texto;return e};
 const boton=(clase,texto,hace)=>{const b=crea('button',clase,texto);b.type='button';b.onclick=hace;return b};
 let manos=null, chat='', d=null, vista='chat', abierta='', seguro=false, ocupado=false, reloj=null;
+const DE_IMAGEN='Imagen: ';
+const fotos=new Map();                             // las figuras ya traidas de este chat: numero -> direccion
 const vistas=new Map();                            // de cada chat: que version se vio y con que vista se dejo
 
 function ve(cual){
@@ -27,6 +30,7 @@ function pinta(suyo,nuevo){
     chat=suyo||'';d=null;$('inLado').hidden=!mal;$('inTodo').hidden=!!mal;dice(mal||'',true);ve('chat');return;
   }
   const antes=vistas.get(suyo), cambio=!antes||antes.version!==nuevo.version;
+  if(chat!==suyo)suelta();
   chat=suyo;d=nuevo;seguro=false;
   if(abierta&&!d.pendientes.includes(abierta))abierta='';
   $('inLado').hidden=$('inTodo').hidden=false;
@@ -35,7 +39,8 @@ function pinta(suyo,nuevo){
   // Un borrador nuevo se ensena; con una tarjeta por aprobar delante, manda la tarjeta.
   ve(manos.espera()?'chat':cambio?'hoja':antes.vista);
 }
-function fuera(){chat='';d=null;abierta='';$('inLado').hidden=true;$('inDice').hidden=true;ve('chat')}
+function suelta(){for(const f of fotos.values())f.then(u=>URL.revokeObjectURL(u),()=>{});fotos.clear()}
+function fuera(){suelta();chat='';d=null;abierta='';$('inLado').hidden=true;$('inDice').hidden=true;ve('chat')}
 
 /* ---------- la hoja ---------- */
 function marca(nombre){
@@ -43,13 +48,29 @@ function marca(nombre){
   b.title='Falta este dato. Pulsa para ponerlo';
   return b;
 }
+let van=0;                                         // las figuras se numeran segun salen
+function figura(n,pie){
+  const caja=crea('figure','in-figura'), mide=(d.figuras||{})[n], k=++van, este=chat;
+  const img=crea('img'), abre=boton('in-ver','',()=>{if(img.src)manos.grande(img.src,pie)});
+  img.alt=pie;abre.title='Verla en grande';
+  if(mide){img.width=mide[0];img.height=mide[1]}
+  if(!fotos.has(n))fotos.set(n,manos.foto(este,n));
+  fotos.get(n).then(u=>{img.src=u},()=>{fotos.delete(n);abre.replaceChildren(crea('span','in-sin','Esta imagen ya no está en el PC. Pídele a LIV que la vuelva a poner.'))});
+  abre.append(img);
+  const quita=boton('in-quita','Quitar',()=>haz({hace:'quita',n,cual:k}));
+  quita.title='Quitar esta imagen del informe';
+  const dice=crea('figcaption','','Figura '+k+(pie?'. '+pie:''));
+  caja.append(abre,dice,quita);
+  return caja;
+}
 function hoja(){
+  van=0;
   $('inLogo').hidden=!d.logo;
   $('inDerecha').textContent=[d.proyecto,d.rev].filter(Boolean).join(' / ');
   $('inTitulo').textContent=d.titulo;
   LivFormato.pinta($('inResumen'),d.resumen,marca);
   $('inResumen').hidden=!d.resumen;
-  LivFormato.pinta($('inTexto'),d.texto,marca);
+  LivFormato.pinta($('inTexto'),d.texto,marca,figura);
 }
 
 /* ---------- el lado ---------- */
@@ -69,7 +90,23 @@ function lado(){
   $('inDeshaz').hidden=!d.deshacer;
   $('inConLogo').checked=d.logo;
 }
+// El hueco de una imagen: se elige aqui, o se quita. No pasa por Claude.
+function hueco(nombre){
+  const f=crea('div','in-forma'), elige=crea('input');
+  elige.type='file';elige.accept='image/*';elige.hidden=true;
+  const dice_si='Elegir imagen', si=boton('tr-si',dice_si,()=>elige.click());
+  elige.onchange=async()=>{
+    const a=elige.files&&elige.files[0];
+    if(!a)return;
+    si.disabled=true;si.textContent='Poniéndola…';
+    await haz({hace:'imagen',marca:nombre},async()=>manos.sube(chat,nombre,await manos.prepara(a),a.name||''));
+    si.disabled=false;si.textContent=dice_si;
+  };
+  f.append(crea('b','',nombre),elige,si,boton('tr-liso','Quitarla',()=>haz({hace:'quita',marca:nombre})),boton('tr-liso','Cancelar',()=>{abierta='';lado()}));
+  return f;
+}
 function forma(nombre){
+  if(nombre.startsWith(DE_IMAGEN))return hueco(nombre);
   const antes=$('inValor'), puesto=antes&&antes.para===nombre?antes.value:'', dentro=!!antes&&document.activeElement===antes;   // si se repinta mientras se escribe
   const f=crea('form','in-forma'), campo=crea('input'), si=crea('button','tr-si','Poner');
   campo.id='inValor';campo.para=nombre;campo.value=puesto;campo.maxLength=300;campo.autocomplete='off';campo.placeholder='Escribe el dato';campo.setAttribute('aria-label',nombre);
@@ -83,16 +120,16 @@ function forma(nombre){
 function abre(nombre){abierta=nombre;lado();const c=$('inValor');if(c&&c.focus)c.focus()}
 function dice(texto,mal){$('inNota').textContent=texto;$('inNota').className='in-nota'+(mal?' mal':'')}
 
-async function haz(cuerpo){
+async function haz(cuerpo,otra){
   if(ocupado)return;
   const este=chat;
   ocupado=true;dice(cuerpo.hace==='pdf'?'Haciendo el PDF con Word…':cuerpo.hace==='word'?'Abriendo Word…':'');lado();
   let x=null;
-  try{x=await manos.pide({chat:este,...cuerpo})}catch(e){if(este===chat)dice(manos.fallo(e),true)}
+  try{x=otra?await otra():await manos.pide({chat:este,...cuerpo})}catch(e){if(este===chat)dice(manos.fallo(e),true)}
   ocupado=false;
   if(este!==chat||!d)return;
   if(!x){lado();return}
-  if(cuerpo.hace==='confirma')abierta='';
+  if(cuerpo.marca===abierta)abierta='';
   const era=vista;
   pinta(este,x);
   ve(era);

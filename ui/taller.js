@@ -168,7 +168,7 @@ async function pintaVista(){
 function arranca(m){
   manos=m;
   $('tPrograma').onchange=()=>trae({programa:$('tPrograma').value});
-  $('tAmplia').onclick=()=>$('tGrande').showModal();
+  $('tAmplia').onclick=()=>grande($('tFoto').src,'Lo que ha enseñado el programa');
   $('tEncoge').onclick=()=>$('tGrande').close();
   $('tConecta').onclick=()=>{if(vista&&vista.elegido)manos.conecta(vista.elegido)};
   $('ponImagen').onclick=()=>$('eligeImagen').click();
@@ -182,7 +182,9 @@ function arranca(m){
     if(f.some(deFoto)){e.preventDefault();recibe(f);manos.barra()}
   });
 }
+// Una imagen a todo lo que da la ventana.
+function grande(url,dice){$('tFotoGrande').src=url;$('tFotoGrande').alt=dice;$('tGrande').showModal()}
 // Desde la ficha de un programa: se le pide ahi mismo, con ese programa elegido y la conversacion delante.
 async function di(cual,frase){await trae({programa:cual});manos.abre();manos.di(frase)}
-return Object.freeze({arranca,trae,di,frases:cual=>FRASES[cual]||[],recibe,listas,van,puestas:()=>puestas.length+subiendo});
+return Object.freeze({arranca,trae,di,prepara,grande,frases:cual=>FRASES[cual]||[],recibe,listas,van,puestas:()=>puestas.length+subiendo});
 })();

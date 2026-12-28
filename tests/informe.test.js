@@ -19,10 +19,13 @@ function abre(responde=()=>D(),espera=()=>false){
   ids.inCual.children=['hoja','chat'].map(v=>{const b=new El('button');b.dataset.ve=v;return b});
   const busca=(e,id)=>{for(const k of e.children){if(k.id===id)return k;const r=busca(k,id);if(r)return r}};
   const document={body,getElementById:i=>ids[i]||busca(ids.inFaltan,i)||null,createElement:t=>new El(t)};
-  const LivFormato={pinta(caja,crudo,marca){caja._t=crudo;caja.children=[...crudo.matchAll(/\[\[([^\]]+)\]\]/g)].map(m=>marca(m[1],m[1]))}};
-  const L=vm.runInNewContext(ui('informe.js')+'\n;LivInforme',{document,LivFormato,setTimeout:f=>(relojes.push(f),relojes.length),clearTimeout(){}});
-  L.arranca({pide:async c=>{pedidas.push({...c});return responde(c)},fallo:e=>e.message,espera});
-  return {L,ids,pedidas,body,relojes};
+  const LivFormato={pinta(caja,crudo,marca,foto){caja._t=crudo;caja.children=[...crudo.matchAll(/\[\[([^\]]+)\]\]|!\[([^\]]*)\]\(fig:(\d+)\)/g)].map(m=>m[1]?marca(m[1],m[1]):foto(Number(m[3]),m[2]))}};
+  const grandes=[], traidas=[], subidas=[], soltadas=[];
+  const L=vm.runInNewContext(ui('informe.js')+'\n;LivInforme',{document,LivFormato,URL:{revokeObjectURL:u=>soltadas.push(u)},setTimeout:f=>(relojes.push(f),relojes.length),clearTimeout(){}});
+  L.arranca({pide:async c=>{pedidas.push({...c});return responde(c)},fallo:e=>e.message,espera,
+    foto:async(chat,n)=>{traidas.push(chat+':'+n);if(n===9)throw Error('no');return 'blob:'+chat+n},prepara:async a=>'lista '+a.name,
+    sube:async(...a)=>{subidas.push(a);return responde({hace:'sube'})},grande:(...a)=>grandes.push(a)});
+  return {grandes,traidas,subidas,soltadas,L,ids,pedidas,body,relojes};
 }
 const fin=()=>new Promise(r=>setImmediate(r));
 
@@ -93,6 +96,34 @@ test('lo último que dijo LIV sale sobre la hoja, con el paso al chat',()=>{
   v.L.turno(false,'Hecho.');assert.deepEqual([v.ids.inDijo.textContent,v.ids.inVerChat.hidden],['Hecho.',false]);
   v.ids.inVerChat.onclick();assert.deepEqual([v.body.dataset.informe,v.ids.inDice.hidden],['chat',true]);
   v.L.turno(false,'');assert.equal(v.ids.inDice.hidden,true);
+});
+test('las figuras se numeran, se traen una vez, se ven en grande y se quitan',async()=>{
+  const v=abre(()=>D({version:2})), con={texto:'![Fachada](fig:3) ![](fig:9)',figuras:{3:[800,600]}};
+  v.L.pinta('t_1',D(con));await fin();
+  const [una,rota]=v.ids.inTexto.children;
+  assert.deepEqual([una.children[1].textContent,rota.children[1].textContent],['Figura 1. Fachada','Figura 2']);
+  assert.deepEqual([una.children[0].children[0].src,una.children[0].children[0].width],['blob:t_13',800]);
+  assert.match(rota.children[0].textContent,/ya no está/);
+  una.children[0].onclick();
+  assert.deepEqual(v.grandes,[['blob:t_13','Fachada']]);
+  v.L.pinta('t_1',D(con));await fin();
+  assert.equal(v.traidas.filter(t=>t==='t_1:3').length,1,'repintar no la vuelve a pedir');
+  await una.children[2].onclick();
+  assert.deepEqual(v.pedidas.at(-1),{chat:'t_1',hace:'quita',n:3,cual:1});
+  v.L.fuera();await fin();
+  assert.ok(v.soltadas.includes('blob:t_13'));
+});
+test('el hueco de una imagen se llena eligiéndola, o se quita',async()=>{
+  const v=abre(()=>D({version:2,pendientes:[]}));
+  v.L.pinta('t_1',D({pendientes:['Imagen: Sala']}));
+  v.ids.inFaltan.children[0].onclick();
+  const [,elige,,quita]=v.ids.inFaltan.children[0].children;
+  assert.equal(elige.type,'file');
+  elige.files=[{name:'sala.jpg'}];await elige.onchange();
+  assert.deepEqual(v.subidas,[['t_1','Imagen: Sala','lista sala.jpg','sala.jpg']]);
+  assert.equal(v.ids.inFaltan.children.length,0);
+  await quita.onclick();
+  assert.deepEqual(v.pedidas,[{chat:'t_1',hace:'quita',marca:'Imagen: Sala'}]);
 });
 test('un informe dañado se dice, y no se ofrece nada con él',()=>{
   const v=abre();

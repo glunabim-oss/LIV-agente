@@ -17,7 +17,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import archivos, edita, hilo, lugar, pc, redacta, trabajos, word_a_texto
+from . import archivos, edita, figuras, hilo, lugar, pc, redacta, trabajos, word_a_texto
 from .errores import Fallo
 
 LARGO = 200_000            # letras de un informe
@@ -67,6 +67,7 @@ def _guarda(chat: str, d: dict) -> None:
 def borra(chat: str) -> None:
     """Se borra su chat. El Word y el PDF que se hayan hecho se quedan donde estan."""
     lugar.insiste(lambda: _hoja(chat).unlink(missing_ok=True))
+    figuras.borra(chat)
 
 
 def leido(ruta) -> None:
@@ -90,6 +91,7 @@ def hereda() -> None:
     sueltos, _SUELTOS[:] = list(_SUELTOS), []
     for ruta in sueltos:
         leido(ruta)
+    figuras.hereda(hilo.en())
 
 
 # ───── El texto ─────
@@ -100,7 +102,7 @@ def _limpia(texto) -> str:
     if len(texto) > LARGO:
         raise Fallo("Es demasiado largo para un informe. Pártelo en dos.", "INFORME_LARGO", 413)
     texto = _MARCA.sub(lambda m: f"[[{_etiqueta(m[1])}]]" if _etiqueta(m[1]) else "", texto)
-    texto = re.sub(r"!\[([^\]\n]*)\]\([^)\n]*\)", r"\1", texto)
+    texto = "\n".join(linea if figuras.FIGURA.match(linea) else figuras.IMAGEN.sub(r"\1", linea) for linea in texto.split("\n"))
     texto = re.sub(r"(?m)^[ \t]*(?:```.*|-{3,}|\*{3,}|_{3,})[ \t]*$\n?", "", texto)
     return re.sub(r"(?<![\w*])\*(?![\s*])([^*\n]+?)(?<![\s*])\*(?![\w*])", r"\1", texto).strip()
 
@@ -110,7 +112,7 @@ def _etiqueta(dicho) -> str:
 
 
 def _renglon(dicho, tope: int) -> str:
-    return " ".join(_limpia(dicho).split())[:tope].strip()
+    return " ".join(_limpia(figuras.IMAGEN.sub(r"\1", str(dicho or ""))).split())[:tope].strip()
 
 
 def pendientes(d: dict) -> list[str]:
@@ -175,20 +177,32 @@ def _sin_perder(d: dict) -> None:
                     "INFORME_WORD_SUYO", 409)
 
 
-def _haz_word(d: dict) -> Path:
+def _fotos(chat: str, d: dict) -> dict:
+    """Las figuras que usa el texto, para el Word. La que ya no esta en el disco falta, y ahi se dice."""
+    sale = {}
+    for n in figuras.usadas(d["texto"]):
+        try:
+            f = d["figuras"][str(n)]
+            sale[n] = (figuras.saca(chat, d, n)[0], f["clase"], f["ancho"], f["alto"])
+        except (Fallo, KeyError):
+            continue
+    return sale
+
+
+def _haz_word(chat: str, d: dict) -> Path:
     """El Word de esta version. Si ya esta hecho, ese mismo, con lo que la persona le haya puesto."""
     if _al_dia(d):
         return Path(d["word"]["ruta"])
     cual = rev(d)
     marca = lambda t: MARCA.sub(lambda m: f"{redacta.ABRE}[Por confirmar: {m[1].strip()}]{redacta.CIERRA}", t)      # noqa: E731
     datos = redacta.informe(marca(d["texto"]), d["titulo"], marca(d.get("resumen", "")),
-                            " / ".join(x for x in (d.get("proyecto"), cual, "Borrador" if pendientes(d) else "") if x), d.get("logo", True))
+                            " / ".join(x for x in (d.get("proyecto"), cual, "Borrador" if pendientes(d) else "") if x), d.get("logo", True), _fotos(chat, d))
     ruta = Path(archivos.nuevo("Informes", f"{d['titulo'][:70]} - {cual}", ".docx", datos))
     _apunta_word(d, ruta, int(cual[1:]))
     return ruta
 
 
-def _trae(d: dict) -> str:
+def _trae(chat: str, d: dict) -> str:
     """Lo que la persona ha corregido en Word, al borrador."""
     if _word(d) != "tuyo":
         raise Fallo("El Word de este informe no tiene cambios que traer.", "INFORME_WORD_IGUAL", 409)
@@ -197,7 +211,19 @@ def _trae(d: dict) -> str:
     if not hay["texto"].strip():
         raise Fallo("Ese Word está vacío. No toco el borrador.", "INFORME_VACIO", 409)
     vuelve = lambda t: _limpia(EN_WORD.sub(r"[[\1]]", t))        # noqa: E731
-    _nueva(d, texto=vuelve(hay["texto"]), titulo=_renglon(hay["titulo"], 120) or d["titulo"], resumen=" ".join(vuelve(hay["resumen"]).split())[:400])
+
+    def de_word(origen):
+        """Una imagen del Word: la nuestra si no la ha tocado; si no, una nueva."""
+        datos, nombre = hay["fotos"][int(origen.removeprefix("word:"))]
+        n = nombre.removeprefix("fig:")
+        suya = d.get("figuras", {}).get(n)
+        if suya and _huella(datos) == suya["huella"]:
+            return datos, suya["nombre"]
+        return datos, "puesta en Word"
+    texto, malas = figuras.coloca(chat, d, EN_WORD.sub(r"[[\1]]", hay["texto"]), de_word)
+    if malas:
+        hay["fuera"].append("imágenes de un tipo que no sé llevar")
+    _nueva(d, texto=_limpia(texto), titulo=_renglon(hay["titulo"], 120) or d["titulo"], resumen=" ".join(vuelve(hay["resumen"]).split())[:400])
     _apunta_word(d, ruta, d["word"]["rev"])
     return ("He traído al borrador lo que cambiaste en Word." + (f" En el Word hay {' y '.join(hay['fuera'])} que el borrador no puede llevar: siguen en ese "
             "archivo, pero si cambio el borrador, el Word siguiente saldrá sin ello." if hay["fuera"] else ""))
@@ -218,7 +244,7 @@ def exporta(chat: str, que: str, aunque: bool = False, al_tocar=None) -> dict:
         d = _con_informe(chat)
         if que == "pdf" and not aunque and (faltan := _faltan(d)):
             return {"faltan": faltan, "ruta": ""}
-        ruta = _haz_word(d)
+        ruta = _haz_word(chat, d)
         _guarda(chat, d)
         version = d["version"]
     if al_tocar:
@@ -242,6 +268,8 @@ def confirma(chat: str, marca, valor) -> str:
     marca, valor = _etiqueta(marca), " ".join(str(valor or "").replace("[[", "[").replace("]]", "]").split())[:300]
     if not valor:
         raise Fallo("Escribe el dato.", "INFORME_SIN_DATO", 400)
+    if marca.startswith(figuras.FALTA):
+        raise Fallo("Ahí va una imagen: elígela.", "INFORME_IMAGEN", 400)
     with _CERROJO:
         d = _con_informe(chat)
         _para_ella(d)
@@ -255,6 +283,51 @@ def confirma(chat: str, marca, valor) -> str:
         d["suyo"] = [*d.get("suyo", []), f"«{marca}» = «{valor}»"][-20:]
         _guarda(chat, d)
     return ""
+
+
+def pon_imagen(chat: str, marca, datos: bytes, nombre: str = "") -> dict:
+    """La imagen que la persona ha elegido para un hueco. Con su pie, que es lo que decia el hueco."""
+    marca = _etiqueta(marca)
+    with _CERROJO:
+        d = _con_informe(chat)
+        _para_ella(d)
+        if not marca.startswith(figuras.FALTA) or marca not in pendientes(d):
+            raise Fallo("Ese hueco ya no está en el informe.", "INFORME_CONFIRMADO", 409)
+        try:
+            n = figuras.guarda(chat, d, datos, nombre or "elegida en la ventana")
+        except Fallo as fallo:
+            raise Fallo(f"No he podido poner esa imagen: {fallo}.", fallo.code, fallo.status) from fallo
+        dicho = marca.removeprefix(figuras.FALTA)
+        texto = MARCA.sub(lambda m: f"![{dicho}](fig:{n})" if m[1].strip() == marca else m[0], d["texto"])
+        _nueva(d, texto=_limpia(figuras.aparta(texto)))
+        d["suyo"] = [*d.get("suyo", []), f"ha puesto la imagen «{dicho}»"][-20:]
+        _guarda(chat, d)
+    return {**vista(chat), "dice": ""}
+
+
+def _quita_imagen(chat: str, d: dict, dato: dict) -> None:
+    """Fuera una figura, o el hueco de una que no se va a poner."""
+    marca, n, cual = _etiqueta(dato.get("marca")), dato.get("n"), dato.get("cual")
+    quedan, fuera, van = [], "", 0                # `cual`: la primera, la segunda... la misma foto puede salir dos veces
+    for linea in d["texto"].split("\n"):
+        foto = figuras.FIGURA.match(linea)
+        van += bool(foto)
+        if foto and marca == "" and type(n) is int and int(foto[2]) == n and cual == van:
+            fuera = foto[1] or "sin pie"
+        elif marca.startswith(figuras.FALTA) and any(m.strip() == marca for m in MARCA.findall(linea)):
+            fuera = marca.removeprefix(figuras.FALTA)
+            resto = MARCA.sub(lambda m: "" if m[1].strip() == marca else m[0], linea)
+            quedan += [resto] if re.search(r"\w", resto) else []
+        else:
+            quedan.append(linea)
+    if not fuera:
+        raise Fallo("Esa imagen ya no está en el informe.", "INFORME_CONFIRMADO", 409)
+    _nueva(d, texto=_limpia(re.sub(r"\n{3,}", "\n\n", "\n".join(quedan))))
+    d["suyo"] = [*d.get("suyo", []), f"ha quitado la imagen «{fuera}»"][-20:]
+
+
+def foto(chat: str, n) -> tuple[bytes, str]:
+    return figuras.saca(chat, _con_informe(chat), n)
 
 
 def _para_ella(d: dict) -> None:
@@ -274,12 +347,15 @@ def haz(chat: str, dato: dict, al_tocar=None) -> dict:
             dice = hay["dice"]
         else:
             mas["faltan"] = hay["faltan"]
-    elif que in ("trae", "deshaz", "logo"):
+    elif que in ("trae", "deshaz", "logo", "quita"):
         with _CERROJO:
             d = _con_informe(chat)
             if que == "trae":
-                dice = _trae(d)
+                dice = _trae(chat, d)
                 d["suyo"] = [*d.get("suyo", []), "ha corregido el texto en Word"][-20:]
+            elif que == "quita":
+                _para_ella(d)
+                _quita_imagen(chat, d, dato)
             elif que == "logo":
                 _para_ella(d)
                 if d.get("logo", True) != (dato.get("pon") is not False):
@@ -316,7 +392,7 @@ def vista(chat: str) -> dict:
         return {"hay": False}
     pdf = d.get("pdf") or {}
     return {"hay": True, "version": d["version"], "titulo": d["titulo"], "resumen": d.get("resumen", ""), "proyecto": d.get("proyecto", ""), "rev": rev(d),
-            "logo": d.get("logo", True), "texto": d["texto"], "pendientes": pendientes(d), "deshacer": bool(d.get("antes")),
+            "logo": d.get("logo", True), "texto": d["texto"], "figuras": {n: [f["ancho"], f["alto"]] for n, f in d.get("figuras", {}).items()}, "pendientes": pendientes(d), "deshacer": bool(d.get("antes")),
             "antecedentes": [{"n": i, "nombre": re.split(r"[\\/]", r)[-1]} for i, r in enumerate(d.get("leidos", []))],
             "word": {"como": _word(d), "al_dia": _al_dia(d)},
             "pdf": Path(pdf["ruta"]).name if pdf.get("version") == d["version"] and Path(pdf["ruta"]).is_file() else ""}
@@ -350,6 +426,13 @@ def _cambios(texto: str, cambios) -> str:
     return texto
 
 
+def _con_figuras(chat: str, d: dict) -> str:
+    """Las que lleva y las que se podrian poner."""
+    puestas = [f"fig:{n} ({d['figuras'][str(n)]['nombre']})" for n in figuras.usadas(d["texto"]) if str(n) in d.get("figuras", {})]
+    mandadas = figuras.nombres(chat)
+    return (" Imágenes puestas: " + "; ".join(puestas) + "." if puestas else "") + (" Mandadas en este chat: " + "; ".join("enviada:" + m for m in mandadas) + "." if mandadas else "")
+
+
 def _dice(d: dict) -> str:
     faltan, leidos = pendientes(d), [re.split(r"[\\/]", r)[-1] for r in d.get("leidos", [])]
     return (("Por confirmar: " + "; ".join(faltan) + "." if faltan else "No queda nada marcado por confirmar.")
@@ -371,20 +454,23 @@ def usa(args: dict, al_tocar=None) -> str:
         if que == "lee":
             if d.pop("suyo", None):
                 _guarda(chat, d)
-            return (f"Título: {d['titulo']}\nResumen: {d.get('resumen') or '(sin resumen)'}\nProyecto: {d.get('proyecto') or '(ninguno)'}\n" + _dice(d)
+            return (f"Título: {d['titulo']}\nResumen: {d.get('resumen') or '(sin resumen)'}\nProyecto: {d.get('proyecto') or '(ninguno)'}\n" + _dice(d) + _con_figuras(chat, d)
                     + ("\nOJO: la persona ha cambiado el Word y eso no está aquí. Tráelo con que=trae_word." if _word(d) == "tuyo" else "") + f"\n\n{d['texto']}")
         if que == "trae_word":
-            dice = _trae(d)
+            dice = _trae(chat, d)
             d.pop("suyo", None)
             _guarda(chat, d)
             return dice + " Léelo con que=lee antes de cambiarlo."
         if que not in ("escribe", "cambia"):
             raise Fallo("`que` es: escribe, cambia, lee, trae_word, word o pdf.", "INFORME_QUE", 400)
         _sin_perder(d)
+        malas: list[str] = []
         if que == "escribe":
-            texto = _limpia(args.get("texto"))
+            texto, malas = figuras.coloca(chat, d, args.get("texto"))
+            texto = _limpia(texto)
         elif args.get("cambios") or not any(args.get(k) for k in ("titulo", "resumen", "proyecto")):
-            texto = _limpia(_cambios(d["texto"], args.get("cambios")))
+            texto, malas = figuras.coloca(chat, d, _cambios(d["texto"], args.get("cambios")))
+            texto = _limpia(texto)
         else:
             texto = d["texto"]                    # solo el titulo o la cabecera
         titulo = _renglon(args.get("titulo"), 120) or d.get("titulo", "")
@@ -396,7 +482,8 @@ def usa(args: dict, al_tocar=None) -> str:
                proyecto=_renglon(args["proyecto"], 80) if args.get("proyecto") else d.get("proyecto") or _del_chat(chat))
         d.pop("suyo", None)
         _guarda(chat, d)
-    return "Guardado: la persona tiene el borrador delante, no se lo leas. " + _dice(d)
+    return ("Guardado: la persona tiene el borrador delante, no se lo leas. " + _dice(d)
+            + (" NO he podido poner estas imágenes, y su sitio queda por confirmar: " + "; ".join(malas) + "." if malas else ""))
 
 
 def _del_chat(chat: str) -> str:
