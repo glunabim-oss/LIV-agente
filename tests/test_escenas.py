@@ -20,6 +20,21 @@ from tests.test_servidor import Caso as CasoServidor
 AHORA = dt.datetime(2026, 12, 24, 18, 0)          # un jueves
 
 
+class TrabajarTests(unittest.TestCase):
+    """Al ponerse a trabajar en un programa, la ventana pasa a «Trabajar»."""
+
+    def test_working_in_a_program_says_so_and_monday_does_not(self):
+        por = herramientas.por_nombre()
+
+        def pasa(nombre, ve="x"):
+            return herramientas.con_tema({"t": "accion", "ve": ve, "ok": True}, por[nombre], {}).get("trabaja")
+        for nombre in ("usar_programa", "usar_el_pc", "modelar_aparte"):
+            self.assertTrue(pasa(nombre), nombre)
+        self.assertIsNone(pasa("usar_programa", "Monday · mirar un tablero"), "Monday tiene su panel")
+        self.assertIsNone(pasa("colocar_ventana"), "mover una ventana no cambia de panel")
+        self.assertIsNone(pasa("correo"))
+
+
 class TemasTests(unittest.TestCase):
     def test_every_tool_has_a_theme_or_is_marked_as_having_none(self):
         con_tema = [n for nombres in herramientas.TEMAS.values() for n in nombres]

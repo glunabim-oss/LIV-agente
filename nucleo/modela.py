@@ -200,10 +200,10 @@ class Pareja:
                                         "mira cómo queda y vuelve a contestar igual que antes.]\n- " + "\n- ".join(pegas),
                                         cuenta(dibuja)).get("dijo") or "").strip() or dijo
         except Fallo as exc:
-            # Con un dibujo hecho, quedarse sin presupuesto no lo tira: se entrega diciendo como esta.
-            if self.ultimo is None or exc.code not in ("ENCARGO_TOPE", nube.TOPE_CODIGO):
+            # Con un dibujo hecho, nada lo tira salvo que la persona lo pare: se entrega diciendo como esta.
+            if self.ultimo is None or exc.code == "ENCARGO_PARADO":
                 raise
-            corte = "He parado al llegar al tope de gasto. "
+            corte = "He parado al llegar al tope de gasto. " if exc.code in ("ENCARGO_TOPE", nube.TOPE_CODIGO) else f"Se ha cortado a medias: {exc} "
         self.boceto = {"boceto": self.ultimo["boceto"], "nombre": sketchup_mcp.resumen(self.ultimo["boceto"], _buzon())["nombre"], "medidas": self._medidas(),
                        "revisado": revisado and not corte, "vale": bool(self.dicho and self.dicho["vale"]) and not corte, "pegas": pegas,
                        "sustituye": self.sustituye, "imagen": self.dibuja()}

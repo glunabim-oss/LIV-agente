@@ -13,6 +13,7 @@
 <script defer src="/tareas.js"></script>
 <script defer src="/programa.js"></script>
 <script defer src="/parte.js"></script>
+<script defer src="/cobro.js"></script>
 <script defer src="/gasto.js"></script>
 <script defer src="/carta.js"></script>
 <script defer src="/tablero.js"></script>
@@ -590,6 +591,7 @@
           <h3><span id="correoCarpeta">Bandeja de entrada</span> <i id="correoCuenta"></i></h3>
           <p class="callado" id="correoDice" hidden></p>
           <button type="button" class="mas" id="correoPon" hidden>Poner mi correo</button>
+          <div class="co-esperan" id="correoPagos" hidden></div>
           <ul id="correos"></ul>
           <!-- Lo que adjuntas al proximo correo: lo pinta el puente. -->
           <div class="lleva" id="correoLleva" hidden></div>
@@ -906,6 +908,7 @@
       <button type="button" data-ajuste="clave">Clave de Claude</button>
       <button type="button" data-ajuste="gasto">Gasto</button>
       <button type="button" data-ajuste="iniciativa">Resumen y avisos</button>
+      <button type="button" data-ajuste="cobros">Pagos por correo</button>
       <button type="button" data-ajuste="programa">Versión y copia</button>
     </nav>
     <div class="ajuste-cuerpo" id="ajusteCuerpo"></div>

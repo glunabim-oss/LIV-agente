@@ -119,6 +119,7 @@ if WINDOWS:
         _fields_ = [("dc", w.HDC), ("borra", w.BOOL), ("r", w.RECT), ("c", w.BOOL), ("d", w.BOOL), ("e", ctypes.c_byte * 32)]
 
     _VENTANA = ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+    _PANTALLA = ctypes.WINFUNCTYPE(w.BOOL, w.HANDLE, w.HDC, ctypes.POINTER(w.RECT), w.LPARAM)
 
     def _firma(dll, nombre, vuelve, *pide):
         f = getattr(dll, nombre)
@@ -130,7 +131,9 @@ if WINDOWS:
     for dll, cosas in ((_u, {
         "GetDC": (w.HDC, w.HWND), "ReleaseDC": (ctypes.c_int, w.HWND, w.HDC), "SetCursorPos": (w.BOOL, ctypes.c_int, ctypes.c_int),
         "GetCursorPos": (w.BOOL, P(w.POINT)), "SendInput": (w.UINT, w.UINT, P(_Entra), ctypes.c_int),
-        "GetForegroundWindow": (w.HWND,), "WindowFromPoint": (w.HWND, w.POINT), "GetAncestor": (w.HWND, w.HWND, w.UINT),
+        "GetForegroundWindow": (w.HWND,), "EnumDisplayMonitors": (w.BOOL, w.HDC, P(w.RECT), _PANTALLA, w.LPARAM), "IsZoomed": (w.BOOL, w.HWND),
+        "GetWindowRect": (w.BOOL, w.HWND, P(w.RECT)), "SetWindowPos": (w.BOOL, w.HWND, w.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, w.UINT),
+        "WindowFromPoint": (w.HWND, w.POINT), "GetAncestor": (w.HWND, w.HWND, w.UINT),
         "GetWindowTextW": (ctypes.c_int, w.HWND, w.LPWSTR, ctypes.c_int), "GetClassNameW": (ctypes.c_int, w.HWND, w.LPWSTR, ctypes.c_int),
         "GetWindowThreadProcessId": (w.DWORD, w.HWND, P(w.DWORD)), "MonitorFromWindow": (w.HANDLE, w.HWND, w.DWORD),
         "GetMonitorInfoW": (w.BOOL, w.HANDLE, P(_Monitor)), "GetAsyncKeyState": (w.SHORT, ctypes.c_int),
@@ -315,6 +318,43 @@ class Mesa:
 
     def aparta(self, asa) -> None:
         _u.ShowWindow(asa, 6)
+
+    # ───── Colocar una ventana (pantallas.py) ─────────────────────────────
+
+    def pantallas(self) -> list[dict]:
+        """Las que hay, de izquierda a derecha."""
+        out = []
+
+        def una(asa, _dc, _r, _l):
+            info = _Monitor(mide=ctypes.sizeof(_Monitor))
+            if _u.GetMonitorInfoW(asa, ctypes.byref(info)):
+                u = info.util
+                out.append({"asa": asa, "util": (u.left, u.top, u.right, u.bottom), "principal": bool(info.que & 1)})
+            return True
+        _u.EnumDisplayMonitors(None, None, _PANTALLA(una), 0)
+        return sorted(out, key=lambda p: (p["util"][0], p["util"][1]))
+
+    def en_pantalla(self, asa):
+        return _u.MonitorFromWindow(asa, 2)
+
+    def coloca(self, asa, donde, entera=None) -> bool:
+        """Llevar una ventana a `donde(como esta ahora)`. `entera`: a pantalla completa, o como estuviera si es None."""
+        llena = bool(_u.IsZoomed(asa))
+        if llena or _u.IsIconic(asa):
+            _u.ShowWindow(asa, 9)                             # una ventana a pantalla completa no se mueve: primero se suelta
+            time.sleep(RATO)
+        r = w.RECT()
+        if not _u.GetWindowRect(asa, ctypes.byref(r)):
+            return False
+        x0, y0, x1, y1 = donde((r.left, r.top, r.right, r.bottom))
+        # Dos veces: al pasar a una pantalla con otro aumento, Windows le cambia el tamano por el camino.
+        for _ in range(2):
+            if not _u.SetWindowPos(asa, None, x0, y0, x1 - x0, y1 - y0, 0x0004 | 0x0010):
+                return False
+        if entera or (entera is None and llena):
+            _u.ShowWindow(asa, 3)
+        time.sleep(RATO)
+        return True
 
     # ───── Quien lleva los mandos ─────────────────────────────────────────
 

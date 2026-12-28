@@ -6,7 +6,7 @@
    conectados, en conexiones.js.
 
    No habla con el servidor: el puente le presta las manos.
-     LivEscenas.arranca({escena, di, escribe, calla, cita, ponCorreo, refresca, tarea, contacto,
+     LivEscenas.arranca({escena, di, escribe, calla, cita, ponCorreo, refresca, tarea, contacto, cobro,
                          imagen, suelta, adjunto, carpeta,
                          proyecto, carpetas, proyectoAbre})   una vez, al abrir
      LivEscenas.pon(nombre)     cambiar de escena: ella, monday, agenda, proyectos, cuaderno, reuniones, correo, contactos, conexiones, archivos, pc, charla
@@ -80,6 +80,8 @@ function paso(ev){
     if(tema === 'charla' && estaba === 'charla') LivTaller.trae();
     return;
   }
+  // Se ha puesto a trabajar en un programa o a modelar: se ve en «Trabajar», y no en la lista de conexiones.
+  if(ev && ev.trabaja){ if(escena !== 'charla') pon('charla'); LivTaller.trae(); return; }
   if(!TEMAS.includes(tema)) return;
   // Trabajando en un programa, lo que hace ahi se ve sin salir: solo se va a Conexiones si se pide.
   if(escena === 'charla' && (tema === 'conexiones' || tema === 'monday') && !ev.pedido){ LivTaller.trae(); return; }
@@ -315,6 +317,14 @@ function pinta_correo(){
   $('correoDice').classList.toggle('cae', buzon.cae);
   $('correoCarpeta').textContent = lista ? (lista.busca ? 'Búsqueda en ' : '') + (lista.titulo || lista.carpeta) : 'Recibidos';
   $('correoCuenta').textContent = lista && !lista.vacia ? (lista.sin_leer ? lista.sin_leer + ' sin leer · ' : '') + lista.total + (lista.total === 1 ? ' correo' : ' correos') : '';
+  const pagos = (v && v.pagos) || [];
+  $('correoPagos').hidden = !pagos.length;
+  $('correoPagos').replaceChildren(...pagos.slice(0, 4).map(c => {
+    const b = boton('', '');
+    b.append(crea('b', '', c.quien), crea('span', '', c.como === 'leyendo' ? 'leyendo el pago…' : c.como === 'listo' ? 'pago listo para registrar' : 'parece un pago'));
+    b.onclick = () => manos.cobro({que:'ver', id:c.id});
+    return b;
+  }));
   $('correos').replaceChildren(...((lista && lista.correos) || []).map(c => {
     const elegida = abierto && abierto.n === c.n && abierto.carpeta === lista.carpeta;
     const li = crea('li', 'carta' + (c.leido ? '' : ' nueva') + (elegida ? ' elegida' : '')), datos = crea('div', 'de');
@@ -438,6 +448,13 @@ function pinta_correo(){
     partes.push(como);
   }
   const contesta = abierto.responde || {}, borrador = !!lista && lista.sitio === 'borradores' && lista.carpeta === abierto.carpeta;
+  if(v.pago && !['hecho', 'medias', 'fuera'].includes(v.pago.como)){
+    // Un comprobante: se prepara aparte y se ve en su tarjeta, junto a ella.
+    const pago = boton('', v.pago.como === 'parece' || v.pago.como === 'asoma' ? 'Registrar este pago' : 'Ver el pago');
+    pago.title = 'Leo el comprobante y te preparo el cambio en Monday. No cambia nada hasta que lo apruebes';
+    pago.onclick = () => manos.cobro(v.pago.id && v.pago.como !== 'asoma' ? {que:'ver', id:v.pago.id} : {que:'prepara', n:abierto.n, carpeta:abierto.carpeta});
+    hacer.append(pago);
+  }
   const lee = boton('', 'Léemelo'), responde = boton('lleno', borrador ? 'Seguir escribiéndolo' : 'Responder'), resume = boton('', 'Resúmelo');
   const cual_es = 'el correo n.º ' + abierto.n + ' de «' + abierto.carpeta + '»';
   lee.onclick = () => manos.di('Léeme ' + cual_es);

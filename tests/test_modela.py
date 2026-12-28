@@ -150,6 +150,13 @@ class AcabarTests(Caso):
         self.assertIn("tope de gasto", hecho["dice"])
         self.assertEqual(len(self.red.pedidos), 1)
 
+    def test_if_claude_fails_halfway_the_drawing_is_not_lost(self):
+        mano = self.monta(respuesta([U(1, "boceto", {"nombre": "Caldera", "piezas": [CAJA]})], "tool_use"), 400)
+        mano.hace({"que": "Una caldera mural", "titulo": "Caldera"})
+        hecho = self.acaba()
+        self.assertEqual((hecho["como"], hecho["boceto"]["vale"], hecho["boceto"]["revisado"]), ("medias", False, False))
+        self.assertIn("Se ha cortado a medias", hecho["dice"])
+
     def test_without_a_drawing_it_says_it_could_not(self):
         mano = self.monta(respuesta([T("No encuentro ese modelo.")]))
         mano.hace({"que": "El equipo XYZ que no existe", "titulo": "XYZ"})

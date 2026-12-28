@@ -7,7 +7,7 @@ from unittest import mock
 
 from nucleo import comprobar, nube, pc
 from nucleo.errores import Fallo
-from tests.apoyo import Red, casa_de_prueba, respuesta
+from tests.apoyo import png, Red, casa_de_prueba, respuesta
 
 
 def T(texto):
@@ -169,7 +169,7 @@ class ContraClaudeTests(unittest.TestCase):
         red = self.con(respuesta([{"type": "tool_use", "id": "toolu_1", "name": "ver_pantalla",
                                    "input": {}}], "tool_use"),
                        respuesta([T("Un escritorio con una ventana.")]))
-        with mock.patch("nucleo.pc.captura", return_value=b"\x89PNG\r\n\x1a\n" + b"0" * 64):
+        with mock.patch("nucleo.pc.captura", return_value=png(64, 40)):
             bien, detalle = comprobar.mira()
         self.assertTrue(bien, detalle)
         resultado = red.pedidos[1]["messages"][-1]["content"][0]

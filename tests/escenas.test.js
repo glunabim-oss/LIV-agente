@@ -118,6 +118,15 @@ test('Al abrir se ve a ella sola, y un paso con tema enseña el panel de ese tem
   assert.equal(v.E.cual(),'pc');
 });
 
+test('Al ponerse a trabajar en un programa se va a «Trabajar», y no a la lista de conexiones',()=>{
+  const v=abre();
+  v.E.paso({tema:'conexiones',trabaja:true,ok:true,ve:'SketchUp · mirar el modelo'});
+  assert.equal(v.E.cual(),'charla');
+  v.E.pon('ella');
+  v.E.paso({trabaja:true,ok:true,ve:'modelar aparte · Caldera'});
+  assert.equal(v.E.cual(),'charla','también cuando lo hace aparte');
+});
+
 test('Un paso sin tema, o con uno que no es un panel, deja la ventana como está',()=>{
   const v=abre();
   v.E.pon('correo');

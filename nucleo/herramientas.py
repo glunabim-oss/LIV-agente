@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Callable
 
 from .errores import Fallo
-from . import (agenda, archivos, avisos, consumo, contactos, correo, cuaderno, diario, edita, encargos, habilidades, iniciativa, manejo, memoria, paginas, pc, personalidad,
+from . import (agenda, archivos, avisos, consumo, contactos, cobros, correo, cuaderno, diario, edita, encargos, habilidades, iniciativa, manejo, memoria, paginas, pantallas, pc, personalidad,
                monday, monday_agentes, monday_tablero, programas, proyectos, reuniones, rutinas,
                tablero, taller, tareas, tiempo, vista, whatsapp)
 
@@ -1253,6 +1253,24 @@ CATALOGO = (
          "sustituye": {"type": "integer", "description": "Opcional. Si va en lugar de uno que ya está en el modelo, su id (lo da mirar_modelo)."}},
         lambda a: encargos.modelar(a.get("que", ""), a.get("titulo") or "", a.get("boceto") or "", a.get("sustituye")),
         lambda a: "modelar aparte · " + _corta(a.get("titulo") or a.get("que"), 50), ("que", "titulo")),
+    Herramienta(
+        "colocar_ventana",
+        "Coloca la ventana de un programa abierto: la pasa a la otra pantalla, la pone a pantalla completa, a un lado o la minimiza. Es inmediato y no pide permiso. "
+        "Úsala siempre que pida mover o colocar un programa («pasa SketchUp a la otra pantalla», «pon Revit a la izquierda»); para eso no uses usar_el_pc ni ejecutar. "
+        "Con «LIV» mueve tu propia ventana.",
+        {"programa": {**TEXTO, "description": "El programa o una parte del título de su ventana: «SketchUp», «Excel», «plano planta 2»."},
+         "pantalla": {**TEXTO, "description": "A cuál: «otra», «principal», «izquierda», «derecha» o su número, contando desde la izquierda. Sin nada, en la que está."},
+         "como": {**TEXTO, "enum": list(pantallas.COMO), "description": "Cómo queda. Sin nada, `igual`: como estaba."}},
+        lambda a: pantallas.coloca(a.get("programa", ""), a.get("pantalla") or "", a.get("como") or ""),
+        lambda a: "colocar ventana · " + _corta(a.get("programa"), 40), ("programa",)),
+    Herramienta(
+        "pago_de_correo",
+        "Prepara el registro en Monday de un pago que ha llegado por correo: lee el comprobante, busca la cuota pendiente y enseña a la persona una tarjeta con "
+        "lo que cambiaría y un botón para registrarlo. Es lo que se usa cuando habla de un pago o un comprobante que está en un correo; no hace falta que "
+        "leas antes el correo entero ni que mires Monday. Si el comprobante lo ha mandado ella en la ventana o está en su PC, usa monday_subir.",
+        {"numero": {"type": "integer", "description": "El n.º del correo, tal como lo da `correo`."},
+         "carpeta": {**TEXTO, "description": "La carpeta donde está, si no es la bandeja de entrada."}},
+        cobros.dice, lambda a: "pago por correo · n.º " + _corta(a.get("numero"), 8), ("numero",), sale=True),
 )
 
 # La busqueda en internet la hace Anthropic en sus servidores: aqui solo se pide.
@@ -1268,7 +1286,7 @@ TEMAS = {
     "agenda": ("agenda", "apuntar_cita", "cambiar_cita", "borrar_cita", "cita_a_calendario", "enviar_cita",
                "avisar", "avisos_puestos", "quitar_aviso", "rutina", "rutinas", "vigilar_carpeta",
                "tiempo_que_hace", "tareas", "apuntar_tarea", "cambiar_tarea", "borrar_tarea"),
-    "correo": ("correo", "leer_correo", "guardar_adjunto", "enviar_correo", "guardar_borrador"),
+    "correo": ("correo", "leer_correo", "guardar_adjunto", "enviar_correo", "guardar_borrador", "pago_de_correo"),
     "contactos": ("contactos", "apuntar_contacto", "cambiar_contacto", "borrar_contacto"),
     "proyectos": ("proyectos", "proyectos_de_carpetas", "apuntar_proyecto", "cambiar_proyecto", "anotar_proyecto", "borrar_proyecto"),
     "reuniones": ("reuniones", "grabar_reunion", "reunion_de_archivo", "usar_acta"),
@@ -1282,7 +1300,9 @@ TEMAS = {
 SIN_TEMA = ("recordar", "olvidar", "habilidad", "guardar_habilidad", "borrar_habilidad", "cambiar_caracter",
             "pensar_a_fondo", "lo_hablado", "borrar_lo_hablado", "preparar_whatsapp", "leer_pagina", "mirar_web", "guardar_catalogo",
             "moverse", "mostrar", "consumo", "cuaderno", "apuntar_cuaderno", "resumen_y_avisos",
-            "modelar_aparte")                         # se pide desde donde se este trabajando, y ahi se queda
+            "modelar_aparte", "colocar_ventana")
+# Con estas se esta trabajando: la ventana pasa a «Trabajar», que es donde se ve lo que se va haciendo.
+TRABAJA = ("usar_programa", "usar_el_pc", "modelar_aparte")
 _TEMA = {nombre: tema_ for tema_, nombres in TEMAS.items() for nombre in nombres}
 
 
@@ -1341,6 +1361,8 @@ def con_tema(suceso: dict, mano, args=None) -> dict:
         de_que = "monday"                               # tiene panel propio: lo que se hace alli se ve alli
     if nombre in ORDENES and suceso.get("ok"):
         suceso = {**suceso, "breve": True}              # lo que se diga despues tiene un tope (nucleo/habla.py)
+    if nombre in TRABAJA and de_que != "monday":
+        suceso = {**suceso, "trabaja": True}
     if nombre == EN_PROGRAMA:
         suceso = {**suceso, "breve": "dato"}            # trabajando en un programa, se contesta con el dato
     if nombre == "mostrar":

@@ -218,11 +218,17 @@ def asoma() -> bool:
     return True
 
 
-def ronda(salir, cada=ASOMA) -> None:
-    """Asomarse al abrir LIV y luego cada diez minutos, hasta que se cierre."""
-    asoma()
-    while not salir.wait(cada):
-        asoma()
+def ronda(salir, cada=ASOMA, y_luego=None) -> None:
+    """Asomarse al abrir LIV y luego cada diez minutos, hasta que se cierre. `y_luego`, lo que se hace con
+    lo que haya entrado (cobros.py); si falla, se vuelve a intentar en la siguiente."""
+    while True:
+        if asoma() and y_luego is not None:
+            try:
+                y_luego()
+            except Exception:                     # noqa: BLE001 - sin red, sin Monday: a la siguiente
+                pass
+        if salir.wait(cada):
+            return
 
 
 def _apunta_visto(que: str, dato, callada: bool = False) -> None:

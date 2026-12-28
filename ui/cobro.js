@@ -1,0 +1,188 @@
+'use strict';
+/* Un pago que ha llegado por correo: la tarjeta con lo leido y lo que cambiaria en Monday, y sus ajustes.
+     LivCobro.tarjeta(c, manos)     desde que asoma hasta que queda registrado; se repinta sola
+     LivCobro.ajustes(manos)        la caja de Ajustes
+   manos = {pide(datos), ve(donde), quita(), pon(caja), ajusta()}. Nada cambia en Monday hasta «Registrarlo en Monday».
+   Los nombres y los textos los han escrito otros: siempre como texto. */
+const LivCobro = (() => {
+const crea = (tag, clase, texto) => { const e = document.createElement(tag); if(clase) e.className = clase; if(texto) e.textContent = texto; return e; };
+const boton = (clase, texto, hace) => { const b = crea('button', clase, texto); b.type = 'button'; b.onclick = hace; return b; };
+const llano = e => String((e && e.message) || 'No se ha podido hacer.').replace(/\s*\[[A-Z][A-Z0-9_]+\]$/, '');
+const opcion = (valor, texto) => { const o = crea('option', '', texto); o.value = valor; return o; };
+const nombre_de = e => e && typeof e === 'object' ? e.n : e;
+const cifra = v => /^\d+(\.\d+)?$/.test(v || '') ? v.replace(/\B(?=(\d{3})+(?!\d))(?<!\.\d*)/g, '.').replace(/\.(\d{1,2})$/, ',$1') : v;
+const fecha = v => /^\d{4}-\d\d-\d\d$/.test(v || '') ? v.split('-').reverse().join('/') : v;
+const CADA = window.LIV_COBRO_CADA || 1500, BANCO = 'Antes de registrarlo, mira en tu banco que el dinero ha entrado: un comprobante se puede falsificar.';
+
+function dato(titulo, valor){
+  if(!valor) return null;
+  const d = crea('div');
+  d.append(crea('dt', '', titulo), crea('dd', '', valor));
+  return d;
+}
+function campo(x){                                    // una columna de Monday: lo de antes y lo que quedaria, que se puede corregir
+  const fila = crea('label', 'co-fila');
+  let entra;
+  if(x.estados && x.estados.length){
+    entra = crea('select');
+    const hay = x.estados.map(nombre_de);
+    entra.append(opcion('', 'No cambiarla'), ...hay.map(n => opcion(n, n)));
+    if(x.valor && !hay.includes(x.valor)) entra.append(opcion(x.valor, x.valor));
+  }else{
+    entra = crea('input');
+    entra.type = x.tipo === 'date' ? 'date' : 'text';
+    entra.maxLength = 200;
+    entra.placeholder = 'No cambiarla';
+  }
+  entra.value = x.valor || '';
+  fila.append(crea('span', 'co-que', x.n), crea('span', 'co-antes', x.antes || 'vacío'), entra);
+  return {fila, id:x.id, entra};
+}
+
+function tarjeta(c, manos){
+  const t = crea('section', 'pa co');
+  t.ariaLabel = 'Un pago que ha llegado por correo';
+  t.cobro = c.id;
+  let ocupado = false, dicho = '', campos = [];
+  const dice = crea('p', 'callado');
+  dice.setAttribute('role', 'status');
+  const valores = () => Object.fromEntries(campos.map(x => [x.id, x.entra.value]));
+  const pon = nuevo => { c = nuevo; dibuja(); };
+  async function manda(datos, vuelve){
+    if(ocupado) return;
+    ocupado = true; dicho = ''; dice.textContent = 'Un momento…';
+    for(const b of t.querySelectorAll('button')) b.disabled = true;
+    try{
+      const sale = await manos.pide(datos);
+      ocupado = false;
+      if(vuelve) vuelve(sale); else pon(sale);
+    }catch(e){
+      ocupado = false; dicho = llano(e);
+      // Lo que se ha rechazado puede traer la fila al dia, o faltas de la guia: se ensena como esta ahora.
+      try{ c = await manos.pide({que:'ver', id:c.id}); }catch(x){}
+      dibuja();
+    }
+  }
+  function mira(){                                    // mientras lo lee: el resultado, en cuanto este
+    setTimeout(async () => {
+      if(!t.isConnected || c.como !== 'leyendo') return;
+      try{ const n = await manos.pide({que:'ver', id:c.id}); if(n.como !== 'leyendo'){ pon(n); return; } }catch(e){}
+      mira();
+    }, CADA);
+  }
+  const quita = calla => manda({que:'fuera', id:c.id, calla:!!calla}, manos.quita);
+  const correo = () => boton('', 'Ver el correo', () => manos.ve({tema:'correo', correo:{abre:c.n, carpeta:c.carpeta}}));
+  const monday = () => boton('', 'Verlo en Monday', () => manos.ve({tema:'monday', ...(c.tablero ? {tablero:c.tablero.id} : {})}));
+
+  function leido(){                                   // lo que dice el comprobante
+    const d = c.dice || {}, dl = crea('dl', 'co-leido');
+    dl.append(...[dato('Importe', [cifra(d.importe), d.moneda].filter(Boolean).join(' ')), dato('Fecha', fecha(d.fecha)), dato('Paga', d.quien_paga), dato('Medio', d.medio),
+      dato('Referencia', d.referencia), dato('Comprobante', c.archivo && c.archivo.nombre + ' · ' + c.archivo.pesa)].filter(Boolean));
+    return dl;
+  }
+  function cuota(){                                   // de cual es: la elegida, y las demas por si no es esa
+    const l = crea('label', 'co-cuota'), s = crea('select'), hay = c.cuota ? [c.cuota] : [], otras = (c.otras || []).filter(x => !c.cuota || x.id !== c.cuota.id);
+    if(!c.cuota) s.append(opcion('', 'Elige de cuál es…'));
+    s.append(...[...hay, ...otras].map(x => opcion(x.id, x.nombre + (x.senas ? ' · ' + x.senas : ''))));
+    s.value = c.cuota ? c.cuota.id : '';
+    s.onchange = () => s.value && manda({que:'elige', id:c.id, cuota:s.value, valores:valores()});
+    l.append(crea('span', '', 'En «' + (c.tablero ? c.tablero.nombre : 'Monday') + '»'), s);
+    return l;
+  }
+  function lista(clase, titulo, textos){
+    if(!textos || !textos.length) return null;
+    const s = crea('div', clase), ul = crea('ul', 'pa-pegas');
+    ul.append(...textos.map(x => crea('li', '', x)));
+    s.append(crea('h4', '', titulo), ul);
+    return s;
+  }
+  const PINTA = {
+    asoma:() => [[crea('p', '', 'Parece un comprobante de pago. Si quieres, lo leo y te dejo preparado el cambio en Monday; no toco nada hasta que lo apruebes.')],
+      [boton('lleno', 'Prepararlo', () => manda({que:'prepara', id:c.id})), correo(), boton('', 'Prepararlos siempre', () => manda({que:'prepara', id:c.id, siempre:true})),
+        boton('', 'No es un pago', () => quita(false))]],
+    leyendo:() => [[crea('p', 'co-leyendo', 'Leo el comprobante y busco la cuota en Monday…')], [correo(), boton('', 'Dejarlo', () => quita(false))]],
+    falta:() => [[leido(), crea('p', '', 'No tengo claro de qué cuota es. Elígela y te enseño cómo quedaría.'), cuota(), lista('co-dudas', 'Ojo con', c.dudas)],
+      [correo(), boton('', 'Descartar', () => quita(false))]],
+    listo:() => {
+      campos = (c.cambios || []).map(campo);
+      const tabla = crea('div', 'co-tabla'), alto = crea('div', 'co-fila co-alto');
+      alto.append(crea('span', 'co-que', 'Columna'), crea('span', 'co-antes', 'Ahora'), crea('span', '', 'Quedaría'));
+      tabla.append(alto, ...campos.map(x => x.fila));
+      return [[leido(), cuota(), tabla, c.archivo ? crea('p', 'callado', 'Además, sube «' + c.archivo.nombre + '» a esa fila.') : null,
+        lista('co-faltas', 'Tu guía pide otra cosa', c.faltas), lista('co-dudas', 'Ojo con', c.dudas), crea('p', 'co-banco', BANCO)],
+        [boton('lleno', 'Registrarlo en Monday', () => manda({que:'hazlo', id:c.id, valores:valores()})), correo(), boton('', 'Descartar', () => quita(false))]];
+    },
+    haciendo:() => [[crea('p', 'co-leyendo', 'Lo estoy registrando en Monday…')], []],
+    hecho:() => [[crea('p', 'co-bien', 'Registrado en Monday.'), c.texto ? crea('p', 'callado', c.texto) : null, c.despues ? crea('p', '', 'Después: ' + c.despues) : null],
+      [boton('lleno', 'Listo', manos.quita), monday()]],
+    medias:() => [[crea('p', 'co-mal', c.texto || 'Se ha quedado a medias. Míralo en Monday.')], [boton('lleno', 'Verlo en Monday', monday().onclick), correo(), boton('', 'Cerrar', manos.quita)]],
+    no:() => [[crea('p', '', 'No es un pago recibido. ' + (c.texto || ''))], [boton('lleno', 'Vale', () => quita(false)), correo(), boton('', 'No avisar de este remitente', () => quita(true))]],
+    mal:() => [[crea('p', 'co-mal', c.texto || 'No he podido leerlo.')], [boton('lleno', 'Volver a probar', () => manda({que:'prepara', id:c.id})), correo(), boton('', 'Descartar', () => quita(false))]],
+  };
+  function dibuja(){
+    campos = [];
+    const alto = crea('div', 'co-cabeza'), abajo = crea('div', 'pa-abajo');
+    const [cuerpo, botones] = (PINTA[c.como] || PINTA.mal)();
+    alto.append(crea('p', 'pa-dia', 'Pago por correo'), crea('h3', '', c.quien || 'Sin nombre'), crea('p', 'pa-dia', c.asunto || ''));
+    abajo.append(...botones);
+    if(c.usd > 0) abajo.append(crea('span', 'co-costo', 'Claude ' + c.usd.toFixed(3).replace('.', ',') + ' $'));
+    dice.textContent = dicho;
+    t.replaceChildren(alto, ...cuerpo.filter(Boolean), abajo, dice);
+    if(c.como === 'leyendo') mira();
+  }
+  t.pon = pon;
+  dibuja();
+  return t;
+}
+
+/* ---------- los ajustes ---------- */
+async function ajustes(manos){
+  const caja = crea('div', 'pr-caja');
+  let d = null, dice = '';
+  async function cambia(datos){
+    try{ d = await manos.pide({que:'cambia', ...datos}); dice = 'Guardado.'; }catch(e){ dice = llano(e); }
+    dibuja();
+  }
+  const casilla = (texto, puesta, hace, nota) => {
+    const l = crea('label', 'pa-casilla'), i = crea('input'), s = crea('span', '', texto);
+    i.type = 'checkbox'; i.checked = puesta; i.onchange = () => hace(i.checked);
+    s.append(crea('small', '', nota));
+    l.append(i, s);
+    return l;
+  };
+  function dibuja(){
+    if(!d){ caja.replaceChildren(crea('p', 'callado', dice || 'Mirando…')); return; }
+    const uno = crea('section'), dos = crea('section'), tres = crea('section'), pie = crea('p', 'pr-dice', dice);
+    uno.append(crea('h3', '', 'Pagos que llegan por correo'),
+      casilla('Avisarme cuando llegue un comprobante', d.avisa, v => cambia({avisa:v}), 'Lo reconozco en este PC por sus palabras, sin gastar en Claude.'),
+      casilla('Leerlo y prepararlo sin preguntar', d.sola, v => cambia({sola:v}), 'Claude lee el correo y el comprobante: unos céntimos cada uno. En Monday no cambia nada hasta tu clic.'));
+    if(!d.correo) uno.append(crea('p', 'pr-mal', 'Falta poner tu correo.'));
+    if(!d.monday) uno.append(crea('p', 'pr-mal', 'Falta conectar Monday, en «Conexiones».'));
+    dos.append(crea('h3', '', 'Dónde se registran'));
+    if(d.tableros.length){
+      const l = crea('label', 'pa-hora-de', 'Tablero de cobros '), s = crea('select');
+      if(!d.tablero) s.append(opcion('', 'Elige uno…'));
+      s.append(...d.tableros.map(x => opcion(x.id, x.nombre + (x.espacio ? ' · ' + x.espacio : ''))));
+      s.value = d.tablero ? d.tablero.id : '';
+      s.onchange = () => s.value && cambia({tablero:s.value});
+      l.append(s);
+      dos.append(l, crea('p', 'callado', d.guia ? 'Sigo las reglas de tu guía de Monday.' : 'Sin tu guía de Monday no sé qué columnas exiges: súbela en el panel de Monday.'));
+    }else dos.append(crea('p', 'callado', 'No veo ningún tablero con un estado «Pagado». Actualiza el mapa en el panel de Monday.'));
+    if(d.callados.length){
+      tres.append(crea('h3', '', 'Remitentes de los que no aviso'));
+      for(const x of d.callados){
+        const p = crea('p', 'co-callado', x + ' ');
+        p.append(boton('', 'Volver a avisar', () => cambia({vuelve:x})));
+        tres.append(p);
+      }
+    }
+    pie.setAttribute('role', 'status');
+    caja.replaceChildren(uno, dos, ...(d.callados.length ? [tres] : []), pie);
+  }
+  dibuja();
+  manos.pon(caja);
+  try{ d = await manos.pide({}); }catch(e){ dice = llano(e); }
+  dibuja();
+}
+return Object.freeze({tarjeta, ajustes});
+})();

@@ -131,7 +131,8 @@ agenda». Viene apagado.
 - El micrófono queda abierto mientras está encendido, y Windows lo enseña.
   Grabando una reunión o con la conversación abierta, no escucha su nombre.
 - En esa hoja puedes probarlo: di «Oye LIV» y te dice si te ha oído, sin abrir
-  nada. Si no te oye, elige «Muy atenta»; si se despierta sola, «Prudente».
+  nada. Si no te oye, elige «Muy atenta»; si se despierta sola,
+  «Solo si lo digo claro».
 - Con música o gente hablando cerca acierta menos, y alguna vez puede
   despertarse sin que la llames (en las pruebas, cerca de una vez cada dos
   horas de conversación seguida). Si no le dices nada, cuelga sola.
@@ -576,6 +577,23 @@ correo de prueba, no contra Hostinger, Gmail, Yahoo ni iCloud. Si al poner
 la cuenta algo falla, COMPROBAR.cmd dice si entra o no.
 La imagen de firma va dentro del correo, como la ponen los programas de
 correo; cómo se ve en Outlook, en Gmail o en el móvil está sin comprobar.
+
+PAGOS POR CORREO. Cuando llega un comprobante de pago, LIV lo reconoce por sus
+palabras, en tu PC y sin gastar, y te enseña una tarjeta. Con «Prepararlo»,
+Claude lee el correo y el comprobante, busca la cuota en tu tablero de cobros
+de Monday y te enseña cómo quedaría: el importe, la fecha, el medio y el
+estado, con lo que hay ahora al lado.
+- En Monday no cambia nada hasta que pulsas «Registrarlo en Monday». Antes
+  puedes corregir cualquier dato o elegir otra cuota.
+- Mira en tu banco que el dinero ha entrado: un comprobante se puede
+  falsificar, y LIV no ve tu cuenta.
+- Si has subido tu guía de Monday, comprueba sus reglas antes de proponerlo.
+- «Prepararlos siempre» los deja listos sin preguntarte. Cada lectura cuesta
+  unos céntimos de Claude.
+- Solo mira los correos que llegan desde que lo tienes. Para uno anterior,
+  ábrelo y pulsa «Registrar este pago».
+- El tablero, los avisos y a quién no hacer caso: Ajustes, «Pagos por correo».
+- Sin probar con un Monday ni un correo de verdad.
 
 LA AGENDA
 ---------
@@ -1187,6 +1205,8 @@ caudal de 1.200 y una presión de 150 y dime qué ventilador sale».
   una cuenta, entra tú antes y pídeselo después.
 - Lo que envía, publica o borra algo lo deja preparado para que lo pulses tú,
   salvo que se lo hayas pedido con todas las letras.
+- Mover una ventana no necesita nada de esto ni pide permiso: «pasa SketchUp a
+  la otra pantalla», «pon Excel a la izquierda», «maximiza Revit».
 - Es lento y gasta más que un conector, porque mira la pantalla a cada paso:
   como mucho 1,50 dólares por tarea. Lo hace Opus, y lo que hay en la pantalla
   va a Claude: cierra antes lo que no quieras que vea.
@@ -1337,6 +1357,10 @@ clic en lo gastado, abajo a la izquierda, abre lo mismo.
 PARA GASTAR MENOS EN VOZ. ElevenLabs cobra dos cosas: las letras que LIV dice
 y, solo en la conversación fluida, el rato que el micrófono está abierto
 (unos 22 céntimos de dólar por hora; en los otros modos escucharte no cuesta).
+Si pasas unos 12 segundos sin hablar, LIV se desconecta de ElevenLabs y pone
+«atenta · sin gastar»: tu PC espera a oír una voz y vuelve a conectar sola. Así
+no pagas micrófono mientras ella modela o trabaja. Y si lo apagas tú, el
+trabajo sigue: para pararlo hay que decir «para» o pulsar «Parar».
 Lo que piensa Claude va aparte, con su clave, como siempre. Por eso:
 - De fábrica, LIV ESCUCHA, HACE Y ESCRIBE: no contesta en voz alta. Si quieres
   oír la respuesta, empieza por «consulta»: «consulta, ¿qué tengo mañana?».

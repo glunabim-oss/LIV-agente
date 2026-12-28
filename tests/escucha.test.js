@@ -21,7 +21,7 @@ function monta(responde){
     send(t){this.mandado.push(JSON.parse(t))}
     close(){if(this.readyState===3)return;this.readyState=3;setTimeout(()=>this.onclose&&this.onclose({}),0)}
   }
-  const caja={console,setTimeout,clearTimeout,URLSearchParams,WebSocket:WS,btoa,LIV_ESPERAS:[1,1],LIV_CONECTA:60,
+  const caja={console,performance:{now:()=>m.reloj?m.reloj():performance.now()},setTimeout,clearTimeout,URLSearchParams,WebSocket:WS,btoa,LIV_ESPERAS:[1,1],LIV_CONECTA:60,
     navigator:{mediaDevices:{getUserMedia:async o=>{m.pide=o;return {getTracks:()=>[{stop(){m.pistas++}}]}}}},
     AudioContext:class{constructor(o){m.ritmo=o.sampleRate;this.audioWorklet={addModule:async u=>{m.modulos.push(u)}}}
       createMediaStreamSource(){return {connect(){}}} close(){m.cerrados++;return Promise.resolve()}},
@@ -139,4 +139,29 @@ test('lo que se dijo detrás de «Oye LIV», antes de estar conectada, va delant
   const dichos=m.sockets[0].mandado.map(x=>Buffer.from(x.audio_base_64,'base64').readInt16LE(0));
   assert.deepEqual(dichos,[7,8,9,10]);
   assert.equal(veces,1);
+});
+
+test('si nadie habla se desconecta de ElevenLabs, y vuelve sola con el principio de la frase',async()=>{
+  const m=monta(ws=>ws.empieza());
+  let ahora=1000;m.reloj=()=>ahora;
+  const o=await m.abre(), trozo=(n,fuerza)=>m.nodo.port.onmessage({data:{pcm:Int16Array.from([n]).buffer,fuerza}});
+  for(let i=0;i<30;i++){ahora+=100;trozo(i,.001)}
+  assert.equal(m.sockets[0].readyState,1,'tres segundos callado no es irse');
+  for(let i=0;i<100;i++){ahora+=100;trozo(i,.001)}
+  await espera();
+  assert.deepEqual([m.sockets[0].readyState,m.sockets.length,o.caidas],[3,1,0],'colgar por silencio no es una caída');
+  const pagado=o.segundos();
+  assert.ok(pagado>=12&&pagado<12.5,String(pagado));
+  for(let i=0;i<600;i++){ahora+=100;trozo(i,.001)}
+  trozo(7,.2);                                             // un golpe suelto no es una voz
+  ahora+=100;trozo(7,.001);
+  await espera();
+  assert.deepEqual([m.sockets.length,o.segundos()],[1,pagado],'un minuto más en silencio no se paga');
+  for(let i=0;i<3;i++){ahora+=100;trozo(100+i,.2)}
+  await espera(30);
+  assert.equal(m.sockets.length,2,'con la voz vuelve');
+  const dicho=m.sockets[1].mandado.map(x=>Buffer.from(x.audio_base_64,'base64').readInt16LE(0));
+  assert.deepEqual(dicho.slice(-3),[100,101,102],'sin perder el principio de la frase');
+  assert.ok(dicho.length<=15,'ni mandar el silencio de antes');
+  o.cierra();
 });

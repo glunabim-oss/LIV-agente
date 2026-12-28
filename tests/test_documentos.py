@@ -372,6 +372,18 @@ class ImagenTests(unittest.TestCase):
             roto.write_bytes(b"BM esto no es una imagen")
             falla(self, "MIRA_FOTO", documentos.mira, roto)
 
+    def test_no_picture_reaches_claude_bigger_than_what_fits_with_many(self):
+        def foto(datos, tipo="image/png"):
+            return {"type": "image", "source": {"type": "base64", "media_type": tipo, "data": base64.b64encode(datos).decode()}}
+        chica, texto = foto(png(3000, 10)), {"type": "text", "text": "x"}
+        with mock.patch.object(pc, "encoge", return_value=b"\xff\xd8\xffjpeg") as encoge:
+            sale = documentos.a_medida([texto, chica, foto(png(3840, 2160))])
+        self.assertEqual((sale[0], sale[1], encoge.call_count), (texto, chica, 1))
+        self.assertEqual((sale[2]["source"]["media_type"], base64.b64decode(sale[2]["source"]["data"])), ("image/jpeg", b"\xff\xd8\xffjpeg"))
+        with mock.patch.object(pc, "encoge", side_effect=Fallo("no", "MIRA_FOTO", 415)):
+            self.assertIn("3840 por 2160", documentos.a_medida([foto(png(3840, 2160))])[0]["text"])
+        self.assertEqual(documentos.a_medida("hola"), "hola")
+
     def test_what_is_neither_an_image_nor_a_pdf_is_sent_to_the_right_tool(self):
         self.assertIn("leer_archivo", falla(self, "MIRA_TIPO", documentos.mira, DATOS / "acta.docx"))
         self.assertIn("leer_archivo", falla(self, "MIRA_TIPO", documentos.mira, DATOS / "cargas.xlsx"))

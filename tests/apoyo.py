@@ -13,7 +13,7 @@ import zlib
 from pathlib import Path
 from unittest import mock
 
-from nucleo import (actualiza, bimcollab, bimcollab_mcp, contactos, copia, correo, dalux_mcp, cuaderno, encargos, enlaces, google, iniciativa, lugar, monday_api, monday_proyectos, paginas,
+from nucleo import (actualiza, bimcollab, bimcollab_mcp, cobros, contactos, copia, correo, dalux_mcp, cuaderno, encargos, enlaces, google, iniciativa, lugar, monday_api, monday_proyectos, paginas,
                     programas, proyectos, reuniones, rutinas, tiempo)
 
 
@@ -52,6 +52,7 @@ def casa_de_prueba(caso):
                           ("MEMORIA", raiz / "memoria.json"), ("AVISOS", raiz / "avisos.json"),
                           ("AJUSTES", raiz / "ajustes.json"), ("GASTO", raiz / "gasto.json"), ("TURNOS", raiz / "turnos.jsonl"),
                           ("DIARIO", raiz / "diario.jsonl"), ("RUTINAS", raiz / "rutinas.json"), ("INICIATIVA", raiz / "iniciativa.json"),
+                          ("COBROS", raiz / "cobros.json"), ("COBROS_HOJAS", raiz / "cobros"),
                           ("CORREO", raiz / "correo.json"), ("FIRMA", raiz / "firma.json"),
                           ("AGENDA", raiz / "agenda.json"),
                           ("TAREAS", raiz / "tareas.json"),
@@ -104,6 +105,10 @@ def casa_de_prueba(caso):
     parche = mock.patch.object(iniciativa, "_MIRADA", [time.monotonic()])      # el pulso de otra prueba no saca el resumen del dia
     parche.start()
     caso.addCleanup(parche.stop)
+    for nombre, valor in (("_NUEVAS", []), ("_VIVOS", set())):                 # ni los pagos que esperaban en otra
+        parche = mock.patch.object(cobros, nombre, valor)
+        parche.start()
+        caso.addCleanup(parche.stop)
     # Lo ultimo mirado del correo y el ultimo contacto tocado viven en memoria: los de otra prueba no valen aqui.
     for modulo, nombre, valor in ((correo, "_VISTO", {}), (correo, "_ABIERTO", {}), (contactos, "_ULTIMO", {"n": None}),
                                   (proyectos, "_ULTIMO", {"n": None, "vez": 0}),

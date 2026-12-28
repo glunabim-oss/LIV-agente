@@ -707,6 +707,17 @@ test('Un archivo que llega a una carpeta vigilada se ve y se dice en voz alta',a
   assert.equal(dichos.length,2,'no lo repite');
 });
 
+test('Un pago que llega por correo sale en su tarjeta, y al avanzar es la misma puesta al día',async()=>{
+  const visto=[], cobro={id:'a1',n:7,carpeta:'INBOX',como:'asoma',quien:'Luis'};
+  const llega=[[{clase:'cobro',texto:'Parece un pago de Luis.',cobro}],[{clase:'cobro',texto:'El pago está listo.',cobro:{...cobro,como:'listo'}}]];
+  const v=await abre({pulso:()=>({llamada:false,avisos:[],encargos:[],novedades:llega.shift()||[]}),di:()=>wav()},{prepara:c=>{
+    c.LivParte={fuera(){}};
+    c.LivCobro={tarjeta(x){const e=c.document.createElement('section');e.cobro=x.id;e.pon=n=>visto.push(['pon',n.como]);visto.push(['nueva',x.como]);return e}}}});
+  const late=v.relojes.find(([,ms])=>ms===1500)[0];
+  await late();await late();
+  assert.deepEqual(visto,[['nueva','asoma'],['pon','listo']]);
+});
+
 test('Una rutina que salta dice lo que tenía que decir, sin anunciarse; si falla, lo dice',async()=>{
   const dichos=[];
   const acaban=[{n:4,titulo:'Parte de la mañana',como:'hecho',dice:'Hoy hay 8 grados y tienes un aviso a las 12.',origen:'rutina'},
@@ -1944,6 +1955,17 @@ test('Fluida: al colgar dice cuánto ha durado y lo que ha costado el micrófono
   const {v}=await charlando({turno:CLAUDE('Hola.')});
   v.ids.mic.onclick();await espera();
   assert.ok(v.lineas().some(([,t])=>/^conversación de .* · micrófono de ElevenLabs 0,000 \$$/.test(t)),JSON.stringify(v.lineas()));
+});
+
+test('Fluida: cuando nadie habla lo pone, y al colgar solo cuenta lo que ElevenLabs ha cobrado',async()=>{
+  const {v,a}=await charlando({turno:CLAUDE('Hola.')});
+  a.manos.duerme(true);
+  assert.equal(v.ids.estado.textContent,'atenta · sin gastar');
+  a.manos.duerme(false);
+  assert.notEqual(v.ids.estado.textContent,'atenta · sin gastar');
+  a.segundos=()=>36;
+  v.ids.mic.onclick();await espera();
+  assert.ok(v.lineas().some(([,t])=>/micrófono de ElevenLabs 0,002 \$/.test(t)),JSON.stringify(v.lineas()));
 });
 
 test('Fluida: lo escrito entra en la conversación, y un aviso o un encargo los dice su voz',async()=>{

@@ -332,7 +332,8 @@ class CatalogoTests(unittest.TestCase):
                           "editar_word", "editar_excel", "pdf_de_revision", "archivar_entregable",
                           "preparar_whatsapp", "leer_chat", "leer_pagina", "moverse", "mostrar", "proyectos_de_carpetas", "monday",
                           "monday_anotar", "monday_agente", "monday_responder", "monday_subir", "consumo", "mirar_web", "guardar_catalogo",
-                          "cuaderno", "apuntar_cuaderno", "resumen_y_avisos", "usar_el_pc", "modelar_aparte"])
+                          "cuaderno", "apuntar_cuaderno", "resumen_y_avisos", "usar_el_pc", "modelar_aparte",
+                          "colocar_ventana", "pago_de_correo"])
         self.assertEqual(herramientas.para_claude(herramientas.CATALOGO),
                          herramientas.para_claude(herramientas.CATALOGO))
 
@@ -363,6 +364,7 @@ class CatalogoTests(unittest.TestCase):
                           "usar_programa",                                       # lo que hay en sus programas
                           "monday", "monday_agente", "monday_responder", "monday_subir",  # y cómo va su Monday
                           "editar_word", "editar_excel",                         # dicen lo que había y los totales
+                          "pago_de_correo",                                      # el correo y su comprobante
                           "leer_chat"})                                          # lo que escribieron en un chat
 
     def test_every_schema_is_valid_and_closed(self):

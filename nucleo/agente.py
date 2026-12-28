@@ -23,7 +23,7 @@ from collections import deque
 
 from . import herramientas as caja
 from . import diario as _diario
-from . import correo, cuaderno, habilidades, lugar, manejo, memoria, nube, paginas, personalidad, programas, taller, vista, vozpro
+from . import correo, cuaderno, documentos, habilidades, lugar, manejo, memoria, nube, paginas, personalidad, programas, taller, vista, vozpro
 from .errores import Fallo
 from .habla import MARCAS, consulta, sin_marcas
 
@@ -635,7 +635,7 @@ class Agente:
             args = getattr(bloque, "input", None)
             args = dict(args) if isinstance(args, dict) else {}
             salida, mal = self._una(mano, args, emite, hechos, getattr(bloque, "name", "?"))
-            resultado = {"type": "tool_result", "tool_use_id": bloque.id, "content": salida}
+            resultado = {"type": "tool_result", "tool_use_id": bloque.id, "content": documentos.a_medida(salida)}
             if mal:
                 resultado["is_error"] = True
             resultados.append(resultado)
