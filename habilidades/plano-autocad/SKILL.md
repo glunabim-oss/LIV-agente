@@ -34,4 +34,4 @@ Usa los nombres que la persona usa. Si no los sabes, pregúntaselos una vez y gu
 
 ## Al acabar
 
-Una frase corta. Si dice que el dibujo ha cambiado o que hay capas bloqueadas, no ha tocado nada: díselo tal cual.
+Una frase corta. No digas que se deshace con Ctrl+Z: puede no deshacerlo. Se vuelve atrás cerrando el dibujo sin guardar. Si dice que el dibujo ha cambiado o que hay capas bloqueadas, no ha tocado nada: díselo tal cual.

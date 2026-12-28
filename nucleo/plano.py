@@ -14,6 +14,9 @@ from . import enlaces, programas
 from .errores import Fallo
 from .propuesta import Propuesta, igual
 
+# En el ensayo con un AutoCAD de verdad (2026, conector 2.6.1) Ctrl+Z no deshizo el cambio, y no consta por que. Hasta saberlo, no se promete.
+VUELTA_CAD = "Guarda antes: Ctrl+Z puede no deshacerlo. Para volver atrás, cierra el dibujo sin guardar."
+
 TOPE = 40_000                                     # objetos de un dibujo; con mas, se dice y no se toca
 ORDENES = 20                                      # las que admite su conector en una sola operacion
 PAGINA = 65_536                                   # letras por pagina al leer
@@ -254,7 +257,7 @@ def claro(propuesta: Propuesta | None) -> dict:
     plan = propuesta.datos
     titulo = plan["dibujo"]["titulo"]
     return {"que": plan["que"], "donde": "AutoCAD" + (f" · {titulo}" if titulo else ""), "puntos": plan["puntos"], "ojo": plan["ojo"],
-            "vuelta": "Se hace entero o nada. Si no te gusta, se deshace en AutoCAD con Ctrl+Z. No guarda el archivo.", "si": "Sí, hazlo"}
+            "vuelta": "Se hace entero o nada, y no guarda el archivo. " + VUELTA_CAD, "si": "Sí, hazlo"}
 
 
 def hace(args: dict, propuesta: Propuesta | None = None) -> str:

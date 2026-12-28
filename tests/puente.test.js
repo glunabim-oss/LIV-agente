@@ -3094,7 +3094,7 @@ test('Lo que empieza charlando y resulta ser trabajo se va entero a «Trabajar»
 
 test('El permiso se lee en palabras: la pregunta, a qué afecta y botones que dicen qué hacen; la orden exacta, plegada',async()=>{
   const v=await abre({turno:()=>[{t:'permiso',n:7,ve:'AutoCAD · borrar objetos',detalle:'{"handles":["1049A"]}',claro:{que:'Borrar 148 objetos',donde:'AutoCAD · Planta.dwg',
-    para:'quito los ductos viejos',puntos:['Son: 120 líneas, 28 textos'],vuelta:'Si no te gusta, se deshace en AutoCAD con Ctrl+Z.',si:'Sí, borrar'}},FIN]});
+    para:'quito los ductos viejos',puntos:['Son: 120 líneas, 28 textos'],vuelta:'Guarda antes: Ctrl+Z puede no deshacerlo. Para volver atrás, cierra el dibujo sin guardar.',si:'Sí, borrar'}},FIN]});
   v.ids.dicho.value='borra los ductos viejos';await v.ids.barra.onsubmit({preventDefault(){}});
   const caja=v.ids.hablado.children.find(k=>k.className==='permiso'), todo=caja.children[0];
   const de=c=>todo.children.find(k=>k.className===c);

@@ -1393,9 +1393,11 @@ Cómo trabaja en ellos:
 - PLANOS DE AUTOCAD: «limpia el plano y deja solo la arquitectura», «pásalo a
   metros y céntralo», «junta las capas de clima en una». LIV mira las capas,
   te enseña cuántos objetos borra y cuáles se quedan, y con un solo clic lo
-  hace todo de una vez: o entero, o nada. Se deshace con Ctrl+Z y no guarda el
-  archivo si no se lo pides. Si hay capas bloqueadas, te lo dice y no toca
-  nada. La primera vez dile a qué unidad y con qué capas trabajas: lo recuerda.
+  hace todo de una vez: o entero, o nada. No guarda el archivo si no se lo
+  pides. GUARDA TÚ ANTES: Ctrl+Z puede no deshacer lo que hace LIV en AutoCAD.
+  Para volver atrás, cierra el dibujo sin guardar. Si hay capas bloqueadas, te
+  lo dice y no toca nada. La primera vez dile a qué unidad y con qué capas
+  trabajas: lo recuerda.
 - SCRIPTS (Revit, AutoCAD y Blender): apagados. Un script puede hacer
   cualquier cosa, así que los enciendes tú en el panel, y aun así cada uno
   se enseña entero y espera tu clic. En Blender hacen falta para modelar.

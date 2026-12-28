@@ -58,6 +58,8 @@ class Acad:
             suyo = next(c for c, d in self.docs.items() if d["ruta"].name in texto)
             del self.docs[suyo]
             self.delante = next(iter(self.docs))
+        elif "¿Lo has visto" in texto:
+            return "S"
         elif "Escribe SI" in texto:
             return "SI"
         elif "Número" in texto:
@@ -214,6 +216,7 @@ class EnteroTests(Montado):
         self.assertEqual(p["1_contador"]["editar"]["observado"], op.COMO_EL_RESULTADO)
         self.assertEqual((p["1_contador"]["deshacer"]["observado"], p["1_contador"]["deshacer"]["lo_mueve"]), (op.COMO_ANTES, True))
         self.assertEqual(p["1_contador"]["rehacer"]["observado"], op.COMO_EL_RESULTADO)
+        self.assertEqual((p["1_contador"]["se_vio"], p["1_contador"]["deshacer"]["con"]), (True, "ctrl_z"))
         self.assertEqual((p["2_lectura"]["objetos"], p["2_lectura"]["unidad"], p["2_lectura"]["se_recalculan"]), (7, "m", 1))
         self.assertEqual((p["3_largo"]["sabido"], p["3_largo"]["codigo"], p["3_largo"]["observado"]), (op.SIN_RESPUESTA, "READ_TIMEOUT", op.COMO_EL_RESULTADO))
         self.assertGreater(p["3_largo"]["lectura"]["antes_dijo"]["HOST_BUSY"], 0)
@@ -349,6 +352,41 @@ class LoQueFaltaTests(Montado):
         informe = self.ensaya(lambda t: "1" if "¿Qué pasó?" in t else "" if "Ctrl+Z" in t else self.acad.pulsa(t))
         self.assertEqual({k: informe["pasos"]["1_contador"]["deshacer"][k] for k in ("lo_mueve", "dice_la_persona")}, {"lo_mueve": False, "dice_la_persona": "no hizo nada"})
         self.assertNotIn("rehacer", informe["pasos"]["1_contador"])
+
+    def test_the_change_to_undo_is_one_you_can_see(self):
+        """La primera vez se movio un objeto un milimetro: la persona solo vio el encuadre, y con razon dijo que no habia cambio."""
+        e = ensayo_cad.Ensayo(di=lambda *_q: None, pregunta=None, duerme=None)
+        cajas = {f"{i:X}": ev.Objeto("Line", "T", (float(i), 0, 0, i + (5000.0 if i < 400 else 1.0), 1, 0), None) for i in range(1000)}
+        cajas["C"] = ev.Objeto("RotatedDimension", "T", (0, 0, 0, 9e9, 1, 0), None)
+        e.base = mock.Mock(objetos=cajas)
+        with mock.patch.object(plano, "_capas", return_value={}):
+            ids, dx = e._a_la_vista()
+        self.assertEqual((len(ids), dx), (300, 540.0))
+        self.assertNotIn("C", ids)
+        self.assertTrue(all(cajas[h].caja[3] - cajas[h].caja[0] == 5000 for h in ids))
+
+    def test_the_command_is_tried_when_the_keys_do_nothing(self):
+        def responde(t):
+            return "" if "Ctrl+Z" in t else self.acad.pulsa("Ctrl+Z") if "_U" in t else self.acad.pulsa(t)
+        self.assertEqual(self.ensaya(responde)["pasos"]["1_contador"]["deshacer"]["con"], "orden_u")
+
+    def test_when_only_the_undo_is_missing_there_is_no_talk_of_code(self):
+        """Como quedo su tercer informe."""
+        self.deja()
+        self.ensaya()
+        ruta = lugar.ENSAYO / ensayo_cad.INFORME
+        viejo = json.loads(ruta.read_text(encoding="utf-8"))
+        viejo["pasos"].update({"5_protegida": {"con_el_dibujo_cambiado": {"dice": "OTRO_DIBUJO", "no_toca_nada": True},
+                                               "con_el_dibujo_aprobado": {"dice": "CAMBIADO", "observado": op.COMO_EL_RESULTADO}},
+                               "7_reabierta": {"sesion_nueva": True}, "1_contador": {"deshacer": {"lo_mueve": False, "dice_la_persona": "no hizo nada"}}})
+        ruta.write_text(json.dumps(viejo), encoding="utf-8")
+        preguntas, self.acad.escrito = [], []
+        informe = self.ensaya(lambda t: preguntas.append(t) or self.acad.pulsa(t))
+        self.assertFalse([t for t in preguntas if "Escribe SI" in t])
+        self.assertNotIn("dwg_send_code", [h for _r, h in self.acad.escrito])
+        self.assertEqual(len(informe["de_antes"]), 7)
+        self.assertTrue(informe["pasos"]["1_contador"]["deshacer"]["lo_mueve"])
+        self.assertEqual(informe["capacidades"]["con_el_guion"], {"al_escribir": "estado"})
 
     def test_a_read_that_moves_is_read_again_and_counted(self):
         pide, veces = self.acad.dwg_query_entities, []

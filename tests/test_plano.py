@@ -146,6 +146,7 @@ class PlanoTests(ConPlano):
 
     def test_the_card_says_it_in_words(self):
         c = permiso.claro("plano_autocad", {**self.TODO, "para_que": "dejo solo la arquitectura"}, plano.propone(self.TODO))
+        self.assertIn("Ctrl+Z puede no deshacerlo", c["vuelta"])     # en su AutoCAD no lo deshizo
         self.assertEqual((c["que"], c["donde"], c["para"]), ("Limpiar, escalar y centrar el plano", "AutoCAD · Planta.dwg", "dejo solo la arquitectura"))
         self.assertEqual(c["puntos"], ["Borra 3 objetos de 2 capas: GAS, M-DUCTO", "Se quedan 4 objetos de: MURO, PUERTA",
                                        "Escala todo ×1 000 (de m a mm): pasa de 10 × 10 a 10 000 × 10 000 unidades", "Lleva el centro del plano al punto 0,0"])

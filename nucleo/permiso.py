@@ -26,7 +26,7 @@ AUTOCAD = {
     "dwg_open_drawing": ("Abrir un dibujo", "Sí, abrir"), "dwg_create_text": ("Escribir «{text}»", "Sí, escribir"),
     "dwg_create_mtext": ("Escribir «{text}»", "Sí, escribir"),
 }
-# Las que no cambian el dibujo sino un archivo: Ctrl+Z no las quita.
+# Las que no cambian el dibujo sino un archivo.
 A_DISCO = {"dwg_save_drawing", "dwg_export_dxf"}
 CLASES = {"line": ("línea", "líneas"), "polyline": ("polilínea", "polilíneas"), "circle": ("círculo", "círculos"), "arc": ("arco", "arcos"),
           "text": ("texto", "textos"), "mtext": ("texto", "textos"), "dbtext": ("texto", "textos"), "blockreference": ("bloque", "bloques"),
@@ -129,7 +129,7 @@ def _autocad(herramienta: str, datos: dict) -> dict:
         ojo.append(f"Borra {_cuantos(len(borra))}.")
     if raro:
         ojo.append("Lleva código libre: puede cambiar cualquier cosa del dibujo.")
-    vuelta = "" if guarda or raro or herramienta in ("dwg_open_drawing", "dwg_set_system_variable") else "Si no te gusta, se deshace en AutoCAD con Ctrl+Z."
+    vuelta = "" if guarda or raro or herramienta in ("dwg_open_drawing", "dwg_set_system_variable") else plano.VUELTA_CAD
     return {"que": que, "puntos": puntos, "ojo": ojo, "vuelta": vuelta, "si": si}
 
 

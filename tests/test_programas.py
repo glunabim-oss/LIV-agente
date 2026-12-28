@@ -435,7 +435,7 @@ class AutocadTests(unittest.TestCase):
             self.assertEqual(permiso.claro("usar_programa", borra, suya), {
                 "que": "Borrar 4 objetos", "donde": "AutoCAD · Planta.dwg", "para": "quito los ductos viejos", "si": "Sí, borrar",
                 "puntos": ["Son: 2 líneas, 1 texto", "De las capas: M-DUCTO, M-TEXTO", "Entre ellos, los textos: «Ducto 300x200»", "1 ya no están en el dibujo"],
-                "vuelta": "Si no te gusta, se deshace en AutoCAD con Ctrl+Z."})
+                "vuelta": "Guarda antes: Ctrl+Z puede no deshacerlo. Para volver atrás, cierra el dibujo sin guardar."})
             guarda = permiso.claro("usar_programa", self.ORDEN)
             self.assertEqual((guarda["ojo"], "vuelta" in guarda), (["Guarda encima del archivo que tienes abierto."], False), "un archivo no vuelve con Ctrl+Z")
             varios = [{"cmd": "create_line", "params": {}}] * 3 + [{"cmd": "erase_entities", "params": {"handles": ["1", "2"]}}]

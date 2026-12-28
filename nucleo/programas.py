@@ -261,7 +261,8 @@ PROGRAMAS: tuple[Programa, ...] = (
         prueba=("dwg_health", {}), avisa=_ojo_autocad,
         consejo="Lee antes de tocar: dwg_get_drawing_info, dwg_list_layers, dwg_query_entities. El dibujo en el que se escribe lo "
                 "confirma LIV sola antes de pedir permiso: no llames a dwg_switch_target salvo que haya más de un AutoCAD abierto. Al cambiar varios "
-                "objetos, junta el cambio en dwg_batch_execute para que la persona apruebe una vez y se deshaga de una."),
+                "objetos, junta el cambio en dwg_batch_execute para que la persona apruebe una vez y se haga entero o nada. "
+                "No digas que se deshace con Ctrl+Z: puede no deshacerlo. Se vuelve atrás cerrando el dibujo sin guardar."),
     Programa(
         "blender", 6, "Blender", _DISENO, 1, "mirar la escena abierta y modelar con permiso", "local",
         pagina="https://www.blender.org/download/", revisada="2.7.0 (mcp-for-blender, GPL-3.0)",

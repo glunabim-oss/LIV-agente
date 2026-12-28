@@ -28,10 +28,11 @@ LARGO = 40                                        # segundos: mas de lo que espe
 CORTE = 8                                         # lo que dura el trabajo que se corta a la mitad
 PACIENCIA = 600                                   # lo mas que se espera a que AutoCAD vuelva a contestar
 DESPACIO = 40                                     # si leer el plano cuesta mas, se pregunta antes de seguir
+VISIBLES = 300                                    # objetos que se mueven para que la persona vea el cambio
 LECTURAS = 17                                     # las veces que se lee entero en todo el ensayo
 INFORME = "informe-ensayo-autocad.json"
 # Cuando una pregunta esta contestada, para no repetirla. Leer el plano se hace siempre.
-CONTESTADA = {"1_contador": lambda p: (p.get("deshacer") or {}).get("lo_mueve") is True, "atomico": lambda p: "sabido" in p,
+CONTESTADA = {"1_contador": lambda p: (p.get("deshacer") or {}).get("lo_mueve") is True or p.get("se_vio") is True and "deshacer" in p, "atomico": lambda p: "sabido" in p,
               "5_protegida": lambda p: "con_el_dibujo_aprobado" in p, "4_otro_delante": lambda p: "sabido" in p,
               "6_desvio": lambda p: "por_1000" in p, "3_largo": lambda p: "sabido" in p, "7_cortada": lambda p: "sabido" in p,
               "7_reabierta": lambda p: "sesion_nueva" in p}
@@ -219,6 +220,15 @@ class Ensayo:
                 return h
         raise Fallo("El plano no tiene ningún objeto con el que ensayar.", "ENSAYO_VACIO", 409)
 
+    def _a_la_vista(self) -> tuple[list[str], float]:
+        """Un cambio que se vea en la pantalla: las piezas mas grandes, un 10 % de lo ancho del plano. Un milimetro no lo ve nadie."""
+        van = [(h, self.base.objetos[h].caja) for h in self._libres() if self.base.objetos[h].caja and not self.base.objetos[h].recalcula]
+        if not van:
+            raise Fallo("El plano no tiene ningún objeto con el que ensayar.", "ENSAYO_VACIO", 409)
+        ancho = max(c[3] for _h, c in van) - min(c[0] for _h, c in van)
+        van.sort(key=lambda x: (x[1][3] - x[1][0]) + (x[1][4] - x[1][1]), reverse=True)
+        return [h for h, _c in van[:VISIBLES]], max(1.0, float(round(ancho / 10)))
+
     @staticmethod
     def _corre(ids, dx) -> dict:
         return {"cmd": "move_entities", "params": {"handles": list(ids), "vector": {"x": dx, "y": 0, "z": 0}}}
@@ -240,7 +250,7 @@ class Ensayo:
 
     def contador(self) -> dict:
         """1. Si el contador se esta quieto cuando nadie toca nada, y se mueve al editar, deshacer y rehacer."""
-        antes, cual, out = self.base, self._uno_facil(), {}
+        antes, (cuales, dx), out = self.base, self._a_la_vista(), {}
         self.va = "contar"
         cero = self._contador()
         out["leer_no_lo_mueve"] = cero == antes.contador
@@ -248,18 +258,24 @@ class Ensayo:
         out["quieto_a_los_3_s"] = self._contador() == cero
         self._pide("dwg_zoom_extents")
         out["encuadrar_no_lo_mueve"] = self._contador() == cero
-        orden = [self._corre([cual], 1)]
+        if not self._pide_mano("Pon AutoCAD a la vista, al lado de esta ventana. Voy a mover de golpe una parte del plano hacia la derecha.\n"
+                               "      Cuando estés mirando el dibujo"):
+            return out
+        orden = [self._corre(cuales, dx)]
         hecho = self._manda(orden)
         uno = self._contador()
         out["editar"] = {**{k: hecho[k] for k in ("sabido", "codigo")}, "lo_mueve": uno != cero, **self._observa(antes, ev.espera(antes, orden))}
-        self.va = "deshacer"
-        self.di("\n   He movido un objeto de la copia. Ahora hay que ver si AutoCAD lo deshace.")
-        if not self._pide_mano(f"Ve a AutoCAD, haz clic en un hueco vacío del dibujo «{self.uno['titulo']}», pulsa Ctrl+Z UNA vez"):
+        out["movidos"] = len(cuales)
+        out["se_vio"] = str(self.pregunta(f"   >> He movido {len(cuales)} objetos. ¿Lo has visto en el dibujo? Pon S o N: ")).strip().lower() in ("s", "si", "sí")
+        self.va, con = "deshacer", "ctrl_z"
+        # Un clic en un hueco vacio abre una seleccion y se come el Ctrl+Z: el clic va en la pestana, y Esc por si acaso.
+        if not self._pide_mano(f"En AutoCAD, haz clic en la pestaña del dibujo «{self.uno['titulo']}», pulsa Esc y después Ctrl+Z UNA vez"):
             return out
         dos = self._contador()
-        if dos == uno and self._pide_mano("AutoCAD no ha deshecho nada. Inténtalo otra vez: clic en un hueco vacío de la copia y Ctrl+Z UNA vez"):
-            dos = self._contador()
-        out["deshacer"] = {"lo_mueve": dos != uno, "vuelve_al_de_antes": dos == cero, **self._observa(antes, ev.espera(antes, orden))}
+        if dos == uno and self._pide_mano("No ha deshecho nada. Ahora sin atajo: escribe _U en la línea de comandos de AutoCAD y pulsa Enter"):
+            dos, con = self._contador(), "orden_u"
+        out["deshacer"] = {"lo_mueve": dos != uno, "con": con if dos != uno else "", "vuelve_al_de_antes": dos == cero,
+                           **self._observa(antes, ev.espera(antes, orden))}
         if dos == uno:
             dicho = str(self.pregunta("   >> Sigue igual. ¿Qué pasó? 1: lo pulsé y no hizo nada · 2: deshizo otra cosa · 3: no llegué a pulsarlo: ")).strip()
             out["deshacer"]["dice_la_persona"] = {"1": "no hizo nada", "2": "deshizo otra cosa", "3": "no lo pulsó"}.get(dicho, "")
@@ -477,7 +493,7 @@ class Ensayo:
             return
         if not hechas or len(hechas) == len(CONTESTADA):
             return
-        self.di(f"\nDe la otra vez ya hay {len(hechas)} respuestas de {len(CONTESTADA)}. Solo faltan {len(CONTESTADA) - len(hechas)}: unos 3 minutos.")
+        self.di(f"\nDe la otra vez ya hay {len(hechas)} respuestas de {len(CONTESTADA)}. Lo que falta son unos 3 minutos.")
         if str(self.pregunta("Pulsa Enter para hacer solo lo que falta, o escribe T para repetirlo todo: ")).strip().lower() in ("t", "todo"):
             return
         self.informe["de_antes"] = hechas
@@ -561,6 +577,8 @@ class Ensayo:
 
     def _permiso(self) -> None:
         """El guion fijo es codigo, y su regla es que el codigo esta apagado: se pregunta cada vez."""
+        if {"5_protegida", "3_largo", "7_cortada"} <= set(self.informe.get("de_antes", ())):
+            return                                # nada de lo que falta lo usa: no se pregunta
         if not programas._con_scripts(programas.POR_ID["autocad"]):
             self.di("\nEl código está apagado en la conexión de AutoCAD: me salto las pruebas del guion fijo.")
             return
@@ -589,7 +607,7 @@ class Ensayo:
         sin_ver = "con_el_dibujo_aprobado" not in protegida
         atomico = entera.get("sabido") == op.REVERTIDO and entera.get("queda_como_estaba") is True
         return {"con_el_conector": {"al_escribir": "destino" if destino else "nada", "atomico": atomico},
-                "con_el_guion": {"al_escribir": "sin determinar" if sin_ver else "estado" if destino and estado else "destino" if destino else "nada"} if self.guion else None}
+                "con_el_guion": {"al_escribir": "sin determinar" if sin_ver else "estado" if destino and estado else "destino" if destino else "nada"} if self.guion or not sin_ver else None}
 
 
 def _imprime(*que) -> None:
