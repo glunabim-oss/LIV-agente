@@ -1831,7 +1831,7 @@ button.mo-cifra:hover{background:var(--alza)}
 .junta-modos button:hover{color:var(--texto)}
 .junta-modos button[aria-pressed="true"]{color:var(--texto);border-bottom-color:var(--acento-claro)}
 /* El acta: a un lado de que se hablo; al otro, lo que sale de ahi. Cada lado se desplaza entero. */
-.junta-acta{margin-top:0;padding-top:2px;border-top:0}
+.junta-acta{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:26px;padding-top:2px}
 .junta-acta .obra-parte{overflow-y:auto;padding-right:6px;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
 .junta-acta .obra-parte ul{flex:none;overflow:visible;padding:0}
 .junta-acta .obra-parte h5:not(:first-child){margin-top:20px}
@@ -2076,6 +2076,7 @@ button.mo-cifra:hover{background:var(--alza)}
   .lectura>.hacer button,.redacta .hacer button{min-height:38px;padding:0 12px;font-size:13.5px}
 }
 @media (min-width:1100px) and (max-width:1479px){
+  .junta-acta{display:block;overflow-y:auto;padding-right:4px;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
   .obra-parte+.obra-parte{margin-top:18px}
   .obra-parte ul{overflow:visible;padding-right:0}
 }
@@ -2155,6 +2156,7 @@ button.mo-cifra:hover{background:var(--alza)}
   .juntas{min-height:150px}
   .obra{min-height:auto;overflow:visible}
   .obra-vista,.obra-forma{flex:none}
+  .junta-acta{display:block;overflow:visible}
   .obra-parte+.obra-parte{margin-top:18px}
   .obra-parte ul{overflow:visible;padding-right:0}
   .obra-forma .campos{flex:none;overflow:visible;margin-right:0;padding-right:0}

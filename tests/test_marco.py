@@ -1,6 +1,8 @@
 """El marco de los paneles: buscar en lo que hay en este PC, Monday por áreas y la semana de la agenda. Nada de esto gasta."""
 import datetime as dt
+import re
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from nucleo import agenda, busca, contactos, escenas, lugar, monday, monday_areas, monday_proyectos, monday_reglas, monday_sistema, proyectos, tareas
@@ -111,3 +113,12 @@ class SemanaTests(Caso):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EstilosTests(unittest.TestCase):
+    def test_every_class_of_the_page_has_a_style_so_cleaning_one_panel_does_not_break_another(self):
+        ui = Path(__file__).parent.parent / "ui"
+        css = re.sub(r"/\*.*?\*/", "", "".join((ui / f).read_text(encoding="utf-8") for f in ("cara.css", "modulos.css")), flags=re.S)
+        hay = set(re.findall(r"\.([a-zA-Z][\w-]*)", css))
+        usa = {c for grupo in re.findall(r'\bclass="([^"]+)"', (ui / "index.html").read_text(encoding="utf-8")) for c in grupo.split()}
+        self.assertEqual(sorted(usa - hay - {"c-charla", "cx-sabe"}), [], "esas dos solo dan nombre a su sitio")
