@@ -248,7 +248,7 @@ PROGRAMAS: tuple[Programa, ...] = (
                 "entonces apply_changes de verdad. Medidas en mm. No sincronices con el central si no te lo piden."),
     Programa(
         "autocad", 5, "AutoCAD", _DISENO, 1, "leer el dibujo abierto y cambiarlo con permiso", "local",
-        pagina="https://github.com/bimwright/dwg-mcp/releases/latest", revisada="2.6.1 (bimwright, Apache-2.0)",
+        pagina="https://github.com/bimwright/dwg-mcp/releases/latest", revisada="2.6.2 (bimwright, Apache-2.0)",
         lee=_j("dwg_get_report_history dwg_get_variables dwg_zoom_extents dwg_zoom_window dwg_zoom_to_entity "
                "dwg_list_blocks dwg_get_block_attributes dwg_get_change_records dwg_survey_change_impact "
                "dwg_get_drawing_info dwg_get_drawing_profile dwg_get_entity_properties dwg_list_layers "

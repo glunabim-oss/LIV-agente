@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from nucleo import actualiza, agente, almacen, historial, lugar, pc, servidor, sesion
+from nucleo import actualiza, agente, almacen, coordinador, historial, lugar, pc, servidor, sesion
 from nucleo.errores import Fallo
 from tests.apoyo import Red, respuesta
 from tests.test_agente import usa
@@ -163,9 +163,9 @@ class PedidoTests(Caso):
 
     def test_only_the_last_ones_are_remembered(self):
         self.abre(dice("x"))
-        for n in range(servidor.PEDIDOS + 20):
+        for n in range(coordinador.PEDIDOS + 20):
             self.liv.llega(f"p-{n}")
-        self.assertEqual((len(self.liv._pedidos), self.liv.que_fue(f"p-{servidor.PEDIDOS + 19}")), (servidor.PEDIDOS, "llega"))
+        self.assertEqual((len(self.liv._pedidos), self.liv.que_fue(f"p-{coordinador.PEDIDOS + 19}")), (coordinador.PEDIDOS, "llega"))
 
 
 class CerradaTests(Caso):

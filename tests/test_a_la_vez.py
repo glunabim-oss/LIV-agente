@@ -5,7 +5,7 @@ import time
 import unittest
 from unittest import mock
 
-from nucleo import agente, cola, herramientas, hilo, lugar, programas, proyectos, repartir, reparto, servidor, taller, trabajos
+from nucleo import agente, cola, coordinador, herramientas, hilo, lugar, programas, proyectos, repartir, reparto, taller, trabajos
 from nucleo.errores import Fallo
 from tests.apoyo import casa_de_prueba, png, respuesta
 from tests.test_agente import usa
@@ -16,15 +16,16 @@ class Pausa:
     """Turnos que no acaban hasta que se les dice, cada uno por el chat que lo lleva."""
 
     def __init__(self):
-        self.dentro, self.sigue, self.fotos = {}, {}, {}
+        self.dentro, self.sigue, self.fotos, self.todos = {}, {}, {}, []
 
     def turno(self, este, texto, emite, **mas):
         self.fotos[texto] = [f["nombre"] for f in mas.get("imagenes") or ()]
         with este.cerrojo:
             este._para.clear()
-            self.sigue[este.chat] = threading.Event()
+            sigue = self.sigue[este.chat] = threading.Event()      # suyo: el de una LIV que se cerro de golpe se queda como estaba
+            self.todos.append(sigue)
             self.dentro.setdefault(texto, threading.Event()).set()
-            while not self.sigue[este.chat].wait(0.02):
+            while not sigue.wait(0.02):
                 if este._para.is_set():
                     emite({"t": "parado", "quita": []})
                     return {}
@@ -43,7 +44,7 @@ class ConPausa(Caso):
         parche = mock.patch.object(agente.Agente, "turno", autospec=True, side_effect=self.pausa.turno)
         parche.start()
         self.addCleanup(parche.stop)
-        self.addCleanup(lambda: [e.set() for e in self.pausa.sigue.values()])
+        self.addCleanup(lambda: [e.set() for e in self.pausa.todos])
         self.salidas = {}
 
     def lanza(self, texto, donde):
@@ -102,10 +103,10 @@ class ALaVezTests(ConPausa):
         self.assertEqual(self.salidas["resume el informe"][-1]["como"], "completo")
 
     def test_there_is_a_limit_and_she_is_not_in_it(self):
-        hilos = [self.lanza(f"trabajo {n}", "nuevo") for n in range(servidor.A_LA_VEZ)]
+        hilos = [self.lanza(f"trabajo {n}", "nuevo") for n in range(coordinador.A_LA_VEZ)]
         codigo, _, crudo = self.pide("/api/turno", {"texto": "otro más"}, mas={"X-Hilo": "nuevo"})
         self.assertEqual((codigo, json.loads(crudo)["codigo"]), (409, "TRABAJOS_LLENOS"))
-        self.assertEqual(len(trabajos.panel()["chats"]), servidor.A_LA_VEZ, "lo que no cabe no deja un chat vacio")
+        self.assertEqual(len(trabajos.panel()["chats"]), coordinador.A_LA_VEZ, "lo que no cabe no deja un chat vacio")
         ella = self.lanza("hola", "liv")
         for e in list(self.pausa.sigue.values()):
             e.set()
@@ -229,7 +230,7 @@ class ColaTests(ConReparto):
 
     def llena(self, n=6, **mas):
         self.reparte(*[{"que": f"trabajo {i}", "titulo": f"Trabajo {i}", **mas} for i in range(n)])
-        for i in range(min(n, servidor.A_LA_VEZ)):
+        for i in range(min(n, coordinador.A_LA_VEZ)):
             self.assertTrue(self.pausa.espera(f"trabajo {i}"))
         return self.ids()
 

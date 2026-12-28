@@ -249,7 +249,7 @@ class PaginaTests(unittest.TestCase):
 
     def test_every_event_the_server_sends_is_handled_by_the_window(self):
         emitidos = set()
-        for modulo in ("servidor.py", "agente.py", "habla.py"):
+        for modulo in ("servidor.py", "turno.py", "coordinador.py", "agente.py", "habla.py"):
             emitidos |= set(re.findall(r'\{"t": "(\w+)"', (RAIZ / "nucleo" / modulo).read_text(encoding="utf-8")))
         emitidos = {e for e in emitidos if not e.startswith("_")}
         atendidos = set(re.findall(r"case '(\w+)':", (UI / "puente.js").read_text(encoding="utf-8")))
