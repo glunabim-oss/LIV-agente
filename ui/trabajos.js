@@ -8,7 +8,7 @@
      LivTrabajos.abierto()       cual se tiene delante
      LivTrabajos.carpeta()       donde ira el proximo
      LivTrabajos.titulo(cual)    como se llama
-     LivTrabajos.como(cual)      en que esta: marcha, espera, cola, parada, cortada o nada
+     LivTrabajos.como(cual)      en que esta: marcha, espera, cola, parada, cortada, sinclic o nada
      LivTrabajos.empieza(cual)   lo que quedo sin empezar al cerrarse LIV: un chat, o todos sin decir cual
      LivTrabajos.sale(cual)      se le ha escrito a uno que esperaba en la cola: empieza con eso. Dice si esperaba
      LivTrabajos.otras(hay)      si hay algo pedido desde otras pestanas que ver */
@@ -16,7 +16,7 @@ const LivTrabajos=(()=>{
 const $=id=>document.getElementById(id);
 const crea=(tag,clase,texto)=>{const e=document.createElement(tag);if(clase)e.className=clase;if(texto!==undefined)e.textContent=texto;return e};
 const boton=(clase,texto,hace,que)=>{const b=crea('button',clase,texto);b.type='button';b.onclick=hace;if(que){b.title=que;b.setAttribute('aria-label',que)}return b};
-const COMO={marcha:'trabajando…',espera:'espera tu clic',cola:'en cola',parada:'sin empezar',cortada:'sin acabar'};
+const COMO={marcha:'trabajando…',espera:'espera tu clic',cola:'en cola',parada:'sin empezar',cortada:'sin acabar',sinclic:'esperaba tu clic'};
 let manos=null, d={carpetas:[],chats:[],proyectos:[]}, abierto='', carpeta='', pedido=0, lista=0, hayOtras=false;
 let edita='', borra='', reloj=null, visto='';                 // la carpeta que se esta cambiando, y lo que se borra con otro clic
 const plegadas=new Set((()=>{try{return JSON.parse(localStorage.getItem('liv-plegadas')||'[]')}catch(e){return []}})());
@@ -79,7 +79,7 @@ function nace(chat){
 
 /* ---------- lo que quedo sin empezar ---------- */
 async function empieza(cual=''){
-  const era=abierto, esperaba=['parada','cortada'].includes((suyo(abierto)||{}).como);
+  const era=abierto, esperaba=['parada','cortada','sinclic'].includes((suyo(abierto)||{}).como);
   if(!await manda({hace:'empieza',id:cual}))return false;
   await manos.empiezan();
   if(esperaba&&era===abierto)abre(abierto);      // decía que no había empezado
@@ -87,7 +87,7 @@ async function empieza(cual=''){
 }
 function sale(cual){
   const c=suyo(cual);
-  if(!c||!['cola','parada','cortada'].includes(c.como))return false;
+  if(!c||!['cola','parada','cortada','sinclic'].includes(c.como))return false;
   c.como='marcha';pinta();
   return true;
 }
@@ -178,10 +178,12 @@ function pinta_cabeza(){
   $('trPonNombre').hidden=!nombra;
   $('trAcciones').hidden=!c||nombra;
   $('trVuelve').hidden=!abierto;
-  const cortada=!!c&&c.como==='cortada';
-  $('trEmpieza').hidden=!c||!cortada&&c.como!=='parada'||nombra;
-  $('trEmpieza').textContent=cortada?'Volver a hacerlo':'Empezar';
-  $('trAcabado').hidden=!cortada||nombra;
+  const como=c&&c.como, OTRA={parada:'Empezar',cortada:'Volver a hacerlo',sinclic:'Volver a prepararlo'};
+  $('trEmpieza').hidden=!OTRA[como]||nombra;
+  $('trEmpieza').textContent=OTRA[como]||'Empezar';
+  $('trAcabado').hidden=!['cortada','sinclic'].includes(como)||nombra;
+  $('trAcabado').textContent=como==='sinclic'?'Ya no hace falta':'Darlo por acabado';
+  $('trAcabado').title=como==='sinclic'?'No se hizo, y ya no lo quieres':'Ya he mirado cómo quedó y no hace falta repetirlo';
   if(!c)return;
   const lugar=$('trMueve'), op=(v,t)=>{const o=crea('option','',t);o.value=v;return o};
   lugar.replaceChildren(op('','Sin carpeta'),...d.carpetas.map(x=>op(x.id,x.nombre)));

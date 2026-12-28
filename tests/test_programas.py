@@ -170,9 +170,9 @@ class CerradoTests(unittest.TestCase):
         for cual, dicho in (("revit", "No active Revit instances found with the Revit MCP plugin loaded."),
                             ("autocad", '{"ok": false, "host_connected": false}'),
                             ("blender", "Error getting scene: Could not connect to Blender at localhost:9876.")):
-            self.assertTrue(programas._cerrado(POR_ID[cual], dicho), cual)
-            self.assertFalse(programas._cerrado(POR_ID[cual], '{"ok": true, "host_connected": true}'), cual)
-        self.assertFalse(programas._cerrado(POR_ID["monday"], "Could not connect to Blender"))
+            self.assertTrue(programas.dice_cerrado(POR_ID[cual], dicho), cual)
+            self.assertFalse(programas.dice_cerrado(POR_ID[cual], '{"ok": true, "host_connected": true}'), cual)
+        self.assertFalse(programas.dice_cerrado(POR_ID["monday"], "Could not connect to Blender"))
 
     def test_with_the_program_closed_it_says_open_it_until_it_answers(self):
         cerrado = Fallo("No active Revit instances found with the Revit MCP plugin loaded.", "MCP_FALLO", 502)
@@ -451,14 +451,14 @@ class AutocadTests(unittest.TestCase):
 
     def test_a_script_is_explained_to_someone_who_does_not_read_code(self):
         orden = {"programa": "Revit", "herramienta": "execute_csharp", "datos": {"code": self.CODIGO}, "proyecto": "ID-014 Torre Norte", "explica": self.EXPLICA}
-        with mock.patch.object(programas, "_mira", return_value=(programas.POR_ID["revit"], "execute_csharp", orden["datos"], "script", self.enlace)):
+        with mock.patch.object(programas, "valida", return_value=(programas.POR_ID["revit"], "execute_csharp", orden["datos"], "script", self.enlace)):
             c = permiso.claro("usar_programa", orden, programas.propone(orden))
             self.assertEqual(c, {"que": self.EXPLICA["titulo"], "donde": "Revit · ID-014 Torre Norte", "puntos": self.EXPLICA["cambia"], "no_toca": self.EXPLICA["no_toca"],
-                                 "leido": ["Cambia qué se ve en las vistas y cómo.", "No tiene nada que borre, guarde ni saque archivos."], "si": "Sí, hazlo", "codigo": True})
+                                 "leido": ["Cambia qué se ve en las vistas y cómo.", "No he visto llamadas conocidas para borrar, guardar ni sacar archivos."], "si": "Sí, hazlo", "codigo": True})
             borra = {**orden, "datos": {"code": self.CODIGO + "\nd.Delete(viejas);"}}
-        with mock.patch.object(programas, "_mira", return_value=(programas.POR_ID["revit"], "execute_csharp", borra["datos"], "script", self.enlace)):
+        with mock.patch.object(programas, "valida", return_value=(programas.POR_ID["revit"], "execute_csharp", borra["datos"], "script", self.enlace)):
             c = permiso.claro("usar_programa", borra)
-            self.assertEqual((c["ojo"], c["leido"][-1]), (["Borra elementos del modelo."], "No tiene nada que guarde ni saque archivos."), "lo diga o no quien lo ha escrito")
+            self.assertEqual((c["ojo"], c["leido"][-1]), (["Borra elementos del modelo."], "No he visto llamadas conocidas para guardar ni sacar archivos."), "lo diga o no quien lo ha escrito")
 
     def test_without_a_good_explanation_the_person_is_not_asked(self):
         malas = ({}, {"explica": {"titulo": "Cambiar vistas", "cambia": []}}, {"explica": {**self.EXPLICA, "titulo": "x" * 111}},

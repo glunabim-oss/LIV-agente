@@ -15,7 +15,8 @@ let manos = null;
 const miles = n => String(n).replace(/\B(?=(\d{3})+$)/g, ' ');
 
 /* ---------- que se ve en cada lado ---------- */
-// Antes del cambio no hay un despues que ensenar: es lo de antes sin lo que se va a borrar, y se dice.
+// «Después» es solo lo que se ha vuelto a leer del plano. Si no lo hay, lo otro es lo previsto (lo de antes sin lo que se va a
+// borrar), y se llama asi: nunca se ensena como si estuviera hecho.
 function lado(d, cual){
   if(cual === 'antes') return d.antes;
   if(d.despues) return d.despues;
@@ -81,14 +82,17 @@ function sinEmpujar(caja, hace){
 }
 function arma(caja, d, grande){
   const lados = {}, botones = {}, lienzo = crea('canvas', 'cv-lienzo'), pie = crea('div', 'cv-pie'), mide = crea('p', 'cv-mide');
-  const cambia = d.antes.cuenta && (d.antes.cuenta.borra || d.antes.cuenta.capa), nombre = {antes:'Antes', despues:d.despues ? 'Después' : 'Cómo quedará'};
-  let cual = d.despues ? 'despues' : cambia ? 'antes' : 'despues', mira = entero(d.hoja);
+  const cambia = d.antes.cuenta && (d.antes.cuenta.borra || d.antes.cuenta.capa), nombre = {antes:'Antes', despues:d.despues ? 'Después' : 'Previsto'}, notas = crea('div', 'cv-notas');
+  let cual = d.despues || d.sin_lectura ? 'despues' : cambia ? 'antes' : 'despues', mira = entero(d.hoja);
   const suyo = () => lados[cual] || (lados[cual] = (l => ({l, ps:caminos(l), hoja:d.hoja}))(lado(d, cual)));
   const pinta = () => { if(typeof Path2D === 'function') dibuja(lienzo, suyo(), mira); };
   function pon(otro){
     cual = otro;
     for(const [c, b] of Object.entries(botones)) b.setAttribute('aria-pressed', String(c === cual));
     pie.replaceChildren(leyenda(d, cual));
+    const de = cual === 'antes' ? '' : d.despues ? 'Leído del plano después del cambio.' : d.sin_lectura ? '' : 'Es lo previsto: todavía no se ha hecho.';
+    const suyos = (cual === 'antes' || !d.despues ? d.antes : d.despues).avisos || [];
+    notas.replaceChildren(...[de, ...suyos].filter(Boolean).map(x => crea('p', 'cv-nota', x)));
     lienzo.setAttribute('aria-label', nombre[cual] + ': ' + pie.textContent);
     pinta();
   }
@@ -102,9 +106,10 @@ function arma(caja, d, grande){
     cabeza.append(b);
   }
   lienzo.setAttribute('role', 'img');
-  const a = d.antes.mide, z = d.despues ? d.despues.mide : d.mide_despues;
-  mide.textContent = a && z ? a === z ? 'Mide ' + a + ' unidades' : 'Medía ' + a + (d.despues ? ' y ahora ' : ' y pasará a ') + z + ' unidades' : '';
-  caja.replaceChildren(cabeza, lienzo, pie, mide, ...(d.avisos || []).map(x => crea('p', 'cv-nota', x)));
+  const a = d.antes.mide, prev = d.mide_despues, z = d.despues && d.despues.mide;
+  mide.textContent = !a ? '' : z ? 'Medía ' + a + ' y ahora mide ' + z + (prev && prev !== z ? '. Lo previsto era ' + prev : '')
+    : prev && prev !== a ? 'Medía ' + a + '. Previsto: ' + prev : 'Mide ' + a + (prev ? ', y no cambia' : '');
+  caja.replaceChildren(cabeza, ...(d.sin_lectura ? [crea('p', 'cv-ojo', 'Sin lectura posterior: no he podido volver a leer el plano. Lo que ves es lo previsto, no lo que hay.')] : []), lienzo, pie, mide, notas);
   if(typeof ResizeObserver === 'function') new ResizeObserver(pinta).observe(lienzo);
   pon(cual);
   if(grande) mueve(lienzo, d.hoja, () => mira, m => { mira = m; pinta(); });

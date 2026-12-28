@@ -4,6 +4,9 @@ De AutoCAD llegan las lineas de cada objeto, que lee un guion fijo; aqui se les 
 borra, lo que cambia de capa, lo que se queda y lo que no ha quedado como se esperaba. Se dibuja siempre en el mismo encuadre,
 para poder comparar. Es para mirarlo: lo que consta de un cambio lo dice `historial`, no este dibujo.
 
+Tres cosas que no se mezclan: `antes`, leido del plano al proponer; lo previsto, que son cuentas (`mide_despues`, y lo de antes
+sin lo que se borra); y `despues`, leido del plano al acabar. Sin esa lectura no hay `despues`: va `sin_lectura`.
+
 Se guarda en un archivo por dibujo, los ultimos `GUARDA`. Son cuentas y archivos: quien habla con AutoCAD es `plano`.
 """
 from __future__ import annotations

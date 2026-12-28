@@ -33,7 +33,9 @@ SIN_RESPUESTA = "sin_respuesta"                   # no se sabe: tardo, se corto 
 SABIDO = (NO_ENVIADO, RECHAZADO, REVERTIDO, RESPONDIDO, SIN_RESPUESTA)
 
 # ───── Que se observa ahora ─────
-SIN_CAMBIOS = "sin_cambios"                       # el programa no ha anotado ningun cambio desde antes del intento
+# No se ve ningun cambio desde antes del intento. No prueba que no se ejecutara: que no empezo solo lo dice el intento
+# (`NO_ENVIADO`, `RECHAZADO`), y asi se cuenta.
+SIN_CAMBIOS = "sin_cambios"
 COMO_EL_RESULTADO = "como_el_resultado"
 COMO_ANTES = "como_antes"                         # el contenido coincide, pero pudo hacerse y deshacerse
 OTRA_COSA = "otra_cosa"
@@ -51,9 +53,9 @@ PASOS = {
     "lista": {"reclamada": "gasta la aprobacion", "cancelada": "ya no esta vigente"},
     "reclamada": {"esperando": "se corto antes de enviar: hace falta otro clic", "enviando": "anotado antes de enviar",
                   "fallida": "no llego a enviarse"},
-    "enviando": {"fallida": "consta que no se hizo", "verificando": "respuesta clara", "incierta": "sin respuesta clara"},
+    "enviando": {"fallida": "consta que no empezo, se deshizo, o no se ve ningun cambio", "verificando": "respuesta clara", "incierta": "sin respuesta clara"},
     "verificando": {"completada": "comprobada, o segun el programa", "parcial": "hay diferencias", "incierta": "se contradicen"},
-    "incierta": {"completada": "el resultado esta", "fallida": "el programa no ha anotado ningun cambio",
+    "incierta": {"completada": "el resultado esta", "fallida": "no se ve ningun cambio",
                  "declarada": "lo dice la persona"},
     "declarada": {"resuelta_por_ti": "y consta que el programa ya no sigue con ello"},
     "completada": {}, "parcial": {}, "fallida": {}, "cancelada": {}, "resuelta_por_ti": {},
@@ -107,7 +109,7 @@ _TABLA = {
     (RESPONDIDO, OTRA_COSA): Veredicto("parcial", "", SI_LO_PIDES, "El programa dice que está hecho, pero no todo ha quedado como se esperaba."),
     (RESPONDIDO, SIN_CAMBIOS): Veredicto("incierta", "", SI_LO_RESUELVES, _SE_CONTRADICE),
     (RESPONDIDO, COMO_ANTES): Veredicto("incierta", "", SI_LO_RESUELVES, _SE_CONTRADICE),
-    (SIN_RESPUESTA, SIN_CAMBIOS): Veredicto("fallida", "", SI, "No contestó, y no ha anotado ningún cambio desde entonces: no se hizo."),
+    (SIN_RESPUESTA, SIN_CAMBIOS): Veredicto("fallida", "", SI, "No contestó, y no se ve ningún cambio desde entonces: está como antes. No me consta si llegó a empezar."),
     (SIN_RESPUESTA, COMO_EL_RESULTADO): Veredicto("completada", "observada", NO_HACE_FALTA, "Está hecho: lo he visto al leerlo. El programa no contestó."),
     (SIN_RESPUESTA, COMO_ANTES): Veredicto("incierta", "", SI_LO_RESUELVES, "No contestó. Está como antes, pero algo cambió entre medias: no sé si se hizo y se deshizo."),
     (SIN_RESPUESTA, OTRA_COSA): Veredicto("incierta", "", SI_LO_RESUELVES, "No contestó, y lo que veo no es ni lo de antes ni lo previsto."),

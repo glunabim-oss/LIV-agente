@@ -60,13 +60,14 @@ class Cuenta:
         finally:
             for x in a.por_aclarar():
                 self._linea({"t": "operacion", "operacion": x})
+            espera = a.queda_esperando(v)          # acabar el turno no es acabar lo que se pidio
             if v.chat:
                 try:
-                    trabajos.acaba(v.chat, v.sesion.id, v.sesion.turno("")["eventos"] + [{"t": "fin", **fin}])
+                    trabajos.acaba(v.chat, v.sesion.id, v.sesion.turno("")["eventos"] + [{"t": "fin", **fin}], espera)
                 except (OSError, Fallo):
                     self._linea({"t": "nota", "d": "No he podido guardar esto en el disco: al volver a abrir el chat no saldrá."})
             self._linea({"t": "fin", **fin})
-            sesion.acaba_a_medias(v.sesion.id)
+            sesion.acaba_a_medias(v.sesion.id, self._pedido, self._a_medias, () if v.chat else espera)
 
     def _cuenta(self, trabajo) -> dict:
         """El agente trabaja en su hilo y aqui se va contando lo que pasa. Da lo que lleva el `fin`."""

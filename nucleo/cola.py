@@ -1,11 +1,14 @@
 """Los trabajos que LIV reparte, un archivo por cada uno, desde que se piden hasta que acaban.
 
-El archivo lleva el encargo entero, con sus fotos, y no se quita al empezar: se quita cuando el trabajo ha acabado. En que
+El archivo lleva el encargo entero, con sus fotos, y no se quita al empezar: se quita cuando el trabajo ha acabado, que no es
+lo mismo que acabar el turno: si lo preparado espera un clic, sigue aqui. Lo que se pide escribiendo en un chat entra cuando
+se queda esperando ese clic. En que
 punto iba no se apunta aqui otra vez, para que no puedan decir cosas distintas: lo dice la hoja de su chat, donde lo pedido
 se escribe, hasta el disco, antes de hacer nada. Asi:
   espera    en su hoja solo consta que se puso en la cola: seguro que no empezo
   cortado   consta que empezo y no que acabara: pudo hacer cosas
   fallo     acabo con un fallo: pudo hacer cosas
+  permiso   lo que preparo esperaba un clic: eso no se hizo. La tarjeta no se guarda, se prepara otra vez con lo que haya
 Al abrir LIV ninguno arranca solo: gastan, piden clics y uno cortado puede estar hecho a medias. Los empieza la persona.
 """
 from __future__ import annotations
@@ -97,7 +100,7 @@ def quedaron() -> list[dict]:
             continue
         como = trabajos.como_acabo(x["chat"]) if trabajos.hay(x["chat"]) else ""
         if como:
-            sale.append({**x, "parado": como})
+            sale.append({**x, "parado": como, "espera": trabajos.esperaba(x["chat"])})
         elif not lugar.danado("TRABAJOS"):         # con la lista de chats rota, que no salga no quiere decir que se borrara
             try:
                 quita(x["chat"])

@@ -199,7 +199,7 @@ class Montado(unittest.TestCase):
         self.addCleanup(aparte.cleanup)
         llaves.guarda("autocad", puesta=True, scripts=True)
         self.acad, self.dicho = Acad(aparte.name), []
-        for parche in (mock.patch.object(programas, "_mira"), mock.patch.object(enlaces.ACTIVOS, "llama", side_effect=lambda *a, **k: self.acad(*a, **k)),
+        for parche in (mock.patch.object(programas, "valida"), mock.patch.object(enlaces.ACTIVOS, "llama", side_effect=lambda *a, **k: self.acad(*a, **k)),
                        mock.patch.object(enlaces.ACTIVOS, "cierra", side_effect=self.acad.corta),
                        mock.patch.object(programas._mcp(), "_resultado", side_effect=lambda dicho, cabe: dicho)):
             parche.start()

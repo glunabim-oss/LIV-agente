@@ -192,3 +192,14 @@ test('Uno que no acabó no entra en «Empezarlos»: se vuelve a hacer desde su c
   await v.ids.trAcabado.onclick();
   assert.deepEqual([v.pedidos.at(-1),v.ids.trEmpieza.hidden,v.ids.trAcabado.hidden],[['trabajo',{hace:'acabado',id:A}],true,true]);
 });
+
+test('Lo que esperaba tu clic al cerrar LIV se prepara otra vez desde su chat, o ya no hace falta',async()=>{
+  const v=await abre({...PANEL(),chats:[chat(A,'Limpia el plano',C1,'sinclic'),chat(B,'Modela la caldera')]},
+    {dame:(ruta,c,d)=>{if(ruta==='trabajo')d.chats[0].como=c.hace==='acabado'?'':'marcha'}});
+  assert.match(v.fila('Limpia el plano').textContent,/esperaba tu clic/);
+  assert.equal(v.boton('Empezarlo'),undefined,'no es uno sin empezar');
+  await v.T.abre(A);
+  assert.deepEqual([v.ids.trEmpieza.textContent,v.ids.trEmpieza.hidden,v.ids.trAcabado.textContent,v.ids.trAcabado.hidden],['Volver a prepararlo',false,'Ya no hace falta',false]);
+  await v.ids.trEmpieza.onclick();
+  assert.deepEqual(v.pedidos.find(x=>x[0]==='trabajo'),['trabajo',{hace:'empieza',id:A}]);
+});

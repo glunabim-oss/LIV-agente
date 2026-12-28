@@ -6,12 +6,12 @@ se prepara, que se manda y que se mira despues; el orden y lo que se anota, no. 
 from __future__ import annotations
 
 import dataclasses
+import hashlib
 import os
 import re
-import sys
 import time
 
-from . import almacen, autocad, control_cad, enlaces, evidencia_cad as ev, historial, operaciones, orden_cad, programas
+from . import almacen, autocad, control_cad, evidencia_cad as ev, historial, operaciones, orden_cad, programas
 from .errores import Fallo
 from .propuesta import Propuesta
 
@@ -66,9 +66,10 @@ def foto() -> ev.Foto:
 
 
 def como_queda(dibujo: dict, antes: ev.Foto, ordenes: list, sabido: str, mm: float | None, factor: float):
-    """Releer el plano y compararlo con lo previsto. Da que se ve, en que se basa y si AutoCAD puede seguir con ello."""
+    """Releer el plano y compararlo con lo previsto. Da que se ve, en que se basa, si AutoCAD puede seguir con ello, y el plano
+    tal como se ha leido (None si no se ha podido)."""
     if sabido == operaciones.SIN_RESPUESTA and not autocad.contesta():
-        return operaciones.ILEGIBLE, None, True
+        return operaciones.ILEGIBLE, None, True, None
     try:
         autocad.fija(dibujo)
         hay = foto()
@@ -76,11 +77,11 @@ def como_queda(dibujo: dict, antes: ev.Foto, ordenes: list, sabido: str, mm: flo
             time.sleep(autocad.PAUSA)             # antes de decir que no se hizo, se mira dos veces
             hay = foto()
     except Fallo:
-        return operaciones.ILEGIBLE, None, False
+        return operaciones.ILEGIBLE, None, False, None
     if hay.dibujo != antes.dibujo:
-        return operaciones.ILEGIBLE, None, False
+        return operaciones.ILEGIBLE, None, False, None
     que, como = ev.observa(antes, ev.espera(antes, ordenes), hay, mm, factor)
-    return que, como, False
+    return que, como, False, hay
 
 
 def cuenta(como) -> dict:
@@ -96,7 +97,7 @@ def aclara(dibujo: dict) -> str:
     if fila is None:
         return ""
     queda = _mira_como_quedo(fila, dibujo)
-    return f"Mi cambio anterior ({historial.nombre(fila)}) " + ("no se hizo: lo acabo de comprobar." if queda.estado == "fallida" else "SÍ se hizo: lo acabo de comprobar. No lo pidas dos veces.")
+    return f"Mi cambio anterior ({historial.nombre(fila)}) " + ("no dejó ningún cambio que se vea: lo acabo de mirar." if queda.estado == "fallida" else "SÍ se hizo: lo acabo de comprobar. No lo pidas dos veces.")
 
 
 def comprueba(cual: str) -> str:
@@ -112,7 +113,7 @@ def comprueba(cual: str) -> str:
             raise Fallo(f"Para comprobarlo tengo que ver «{dibujo['titulo'] or 'ese dibujo'}» tal como quedó, y no lo tengo delante. Ponlo delante en AutoCAD y vuelve a pulsar. "
                         "Si ya lo cerraste, míralo tú y dime cómo está.", "PLANO_NO_DELANTE", 409) from fallo
         queda = _mira_como_quedo(fila, dibujo)
-    return "Lo he mirado: ese cambio " + ("no se hizo." if queda.estado == "fallida" else "sí se hizo.")
+    return "Lo he mirado: ese cambio " + ("no dejó nada que se vea; está como antes." if queda.estado == "fallida" else "sí se hizo.")
 
 
 def _mira_como_quedo(fila: almacen.Fila, dibujo: dict) -> operaciones.Operacion:
@@ -126,7 +127,7 @@ def _mira_como_quedo(fila: almacen.Fila, dibujo: dict) -> operaciones.Operacion:
         como = None
     else:
         antes = ev.Foto.leida(prueba["foto"])
-        que, como, sigue = como_queda(dibujo, antes, prueba["ordenes"], fila.op.ultimo.sabido, prueba["mm"], prueba["factor"])
+        que, como, sigue, _hay = como_queda(dibujo, antes, prueba["ordenes"], fila.op.ultimo.sabido, prueba["mm"], prueba["factor"])
     queda = control_cad.guarda_vista(fila, que, sigue, cuenta(como))
     if queda.ocupa:
         raise control_cad.sin_aclarar(fila)
@@ -182,10 +183,11 @@ def _de_antes(dibujo: dict) -> tuple[list | None, str]:
 
 
 def _sello(ruta: str) -> list | None:
-    """Como esta un archivo ahora: vacio si no existe, None si no se puede saber."""
+    """Como esta un archivo ahora: su tamano, su fecha y su contenido. Vacio si no existe, None si no se puede saber."""
     try:
         s = os.stat(ruta)
-        return [s.st_size, s.st_mtime_ns]
+        with open(ruta, "rb") as f:
+            return [s.st_size, s.st_mtime_ns, hashlib.file_digest(f, "sha256").hexdigest()]
     except FileNotFoundError:
         return []
     except (OSError, ValueError):
@@ -221,11 +223,17 @@ def _aparte(herramienta: str, datos: dict, archivo: str) -> dict | None:
 
 
 def _aparte_igual(aparte: dict | None) -> bool | None:
-    """Si eso esta como antes de la orden. None si no se puede saber."""
+    """Si eso esta como antes de la orden. None si no se puede saber. Que este igual es que no se ve ningun efecto, no que
+    conste que no se ejecuto: poner una variable en lo que ya valia tampoco se ve."""
     if not aparte:
         return None
-    ahora = _sello(aparte["archivo"]) if "archivo" in aparte else _variable(aparte["variable"])
-    return None if ahora is None else ahora == (aparte["sello"] if "archivo" in aparte else aparte["vale"])
+    if "archivo" not in aparte:
+        ahora = _variable(aparte["variable"])
+        return None if ahora is None else ahora == aparte["vale"]
+    ahora, sello = _sello(aparte["archivo"]), aparte["sello"]
+    if ahora is None:
+        return None
+    return ahora[:len(sello)] == sello if sello else not ahora      # los de versiones de antes no llevan el contenido
 
 
 def _mira_suelta(dibujo: dict, prueba: dict, corto: bool) -> tuple[str, bool]:
@@ -251,7 +259,7 @@ def _mira_suelta(dibujo: dict, prueba: dict, corto: bool) -> tuple[str, bool]:
     return operaciones.SIN_CAMBIOS, False
 
 
-# ───── Lo que `programas` le deja a este modulo ─────
+# ───── Lo que `programas` le deja a este modulo (`programas.Ejecutor`; se lo pone `montaje`) ─────
 
 def para_pedir(herramienta: str) -> dict:
     """Antes de pedir permiso: en que dibujo se va a escribir. Si en el hay un cambio sin aclarar, no se escribe otro encima.
@@ -268,9 +276,9 @@ def manda(herramienta: str, datos: dict, como: str, propuesta: Propuesta | None)
     p = programas.POR_ID["autocad"]
 
     def llama():
-        dicho = programas._mcp()._resultado(enlaces.ACTIVOS.llama("autocad", herramienta, datos), programas.CABE)
-        if como != "lee" and programas._cerrado(p, dicho):
-            raise programas._esta_cerrado(p, True)
+        dicho = programas.pide_a("autocad", herramienta, datos)
+        if como != "lee" and programas.dice_cerrado(p, dicho):
+            raise programas.fallo_cerrado(p, True)
         return dicho
 
     def una_vez():
@@ -296,5 +304,3 @@ def manda(herramienta: str, datos: dict, como: str, propuesta: Propuesta | None)
         que, puntos = orden_cad.en_corto(herramienta, datos, como)
         return suelta(suyo, herramienta, datos, que, puntos, una_vez, autocad.deja_rastro(herramienta, datos))
 
-
-programas.EJECUTORES["autocad"] = sys.modules[__name__]

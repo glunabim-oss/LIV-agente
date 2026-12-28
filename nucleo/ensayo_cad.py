@@ -600,7 +600,7 @@ class Ensayo:
         """El guion fijo es codigo, y su regla es que el codigo esta apagado: se pregunta cada vez."""
         if {"5_protegida", "3_largo", "7_cortada"} <= set(self.informe.get("de_antes", ())):
             return                                # nada de lo que falta lo usa: no se pregunta
-        if not programas._con_scripts(programas.POR_ID["autocad"]):
+        if not programas.con_scripts(programas.POR_ID["autocad"]):
             self.di("\nEl código está apagado en la conexión de AutoCAD: me salto las pruebas del guion fijo.")
             return
         lugar.ENSAYO.mkdir(parents=True, exist_ok=True)

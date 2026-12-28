@@ -199,7 +199,7 @@ class ConPlano(unittest.TestCase):
         casa_de_prueba(self)
         llaves.guarda("autocad", puesta=True, scripts=self.scripts)
         self.acad = Acad(PLANTA)
-        for parche in (mock.patch.object(programas, "_mira"), mock.patch.object(enlaces.ACTIVOS, "llama", side_effect=lambda *a, **k: self.acad(*a, **k)),
+        for parche in (mock.patch.object(programas, "valida"), mock.patch.object(enlaces.ACTIVOS, "llama", side_effect=lambda *a, **k: self.acad(*a, **k)),
                        mock.patch.object(programas._mcp(), "_resultado", side_effect=lambda dicho, cabe: dicho)):
             parche.start()
             self.addCleanup(parche.stop)
@@ -560,7 +560,7 @@ class DosTarjetasTests(ConPlano):
 
     def borra(self, *ids):
         p = programas.POR_ID["autocad"]
-        programas._mira.side_effect = lambda a: (p, a["herramienta"], a["datos"], "cambia" if a["herramienta"] == "dwg_erase_entities" else "lee",
+        programas.valida.side_effect = lambda a: (p, a["herramienta"], a["datos"], "cambia" if a["herramienta"] == "dwg_erase_entities" else "lee",
                                                  {"version": "2.6.1", "herramientas": []})
         return self.ensena("usar_programa", {"programa": "autocad", "herramienta": "dwg_erase_entities", "datos": {"handles": list(ids)}})
 
@@ -591,7 +591,7 @@ class DosTarjetasTests(ConPlano):
     def test_two_cards_on_two_drawings_never_write_in_the_other(self):
         for pide in (lambda: self.borra("B1"), lambda: self.ensena("plano_autocad", self.LIMPIA)):
             with self.subTest(pide=pide):
-                programas._mira.side_effect = None
+                programas.valida.side_effect = None
                 self.acad = Acad(PLANTA)
                 una, tarjeta = pide()
                 self.assertEqual(tarjeta["claro"]["donde"], "AutoCAD · Planta.dwg")
@@ -694,7 +694,7 @@ class CabezaTests(ConPlano):
 
     def test_looking_at_revit_is_cheap_and_changing_it_is_not(self):
         a = self.agente(self.usa("usar_programa", {"programa": "revit", "herramienta": "query_sql", "datos": {}}), self.fin())
-        programas._mira.side_effect = lambda args: (programas.POR_ID["revit"], args["herramienta"], {}, programas.clase(programas.POR_ID["revit"], args["herramienta"], {}), {"herramientas": []})
+        programas.valida.side_effect = lambda args: (programas.POR_ID["revit"], args["herramienta"], {}, programas.clase(programas.POR_ID["revit"], args["herramienta"], {}), {"herramientas": []})
         a.turno("qué proyecto está abierto en Revit", lambda e: None)
         self.assertEqual({p["model"] for p in self.red.pedidos}, {nube.RAPIDO})
         a = self.agente(self.usa("usar_programa", {"programa": "revit", "herramienta": "create_wall", "datos": {}}), self.fin())

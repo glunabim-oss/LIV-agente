@@ -31,6 +31,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Protocol
 
 from . import bimcollab, dalux_mcp, enlaces, fichas, google, hilo, llaves, lugar, paquetes, pc, proyectos
 from .errores import Fallo
@@ -51,6 +52,12 @@ def _mcp():
     """El modulo de los conectores. Se pide aqui dentro porque el tambien necesita el catalogo."""
     from . import conectores
     return conectores
+
+
+def pide_a(cual: str, herramienta: str, datos: dict, *plazo, cabe: int = 0):
+    """Llamar a una herramienta de un programa conectado y dar lo que contesta, en texto o en trozos. No comprueba permisos: eso
+    es de quien llama (`usa`, o el que controla ese programa)."""
+    return _mcp()._resultado(enlaces.ACTIVOS.llama(cual, herramienta, datos, *plazo), cabe or CABE)
 
 
 _CERROJO = threading.RLock()
@@ -176,9 +183,9 @@ def _ojo_openbim(h, d) -> list[str]:
     for cambio in [c for c in d.get("cambios") or [] if isinstance(c, dict)][:12]:
         try:
             f = bcf._la_de(fichas, cambio.get("incidencia"))
-            sale.append(f"la {f['n']} es «{_corto(f['titulo'], 90)}», ahora en «{_corto(f['estado'], 40) or 'sin estado'}».")
+            sale.append(f"la {f['n']} es «{en_corto(f['titulo'], 90)}», ahora en «{en_corto(f['estado'], 40) or 'sin estado'}».")
         except Fallo:
-            sale.append(f"no veo la «{_corto(str(cambio.get('incidencia')), 40)}» en ese BCF.")
+            sale.append(f"no veo la «{en_corto(str(cambio.get('incidencia')), 40)}» en ese BCF.")
     return sale
 
 
@@ -587,7 +594,7 @@ def falta(p: Programa) -> str:
     return "luego"
 
 
-def _con_scripts(p: Programa) -> bool:
+def con_scripts(p: Programa) -> bool:
     return bool(p.codigo) and llaves.lee(p.id).get("scripts") is True
 
 
@@ -609,7 +616,7 @@ def _receta(p: Programa) -> dict:
         return {"command": str(_exe("revit")), "args": ["--profile", "full"]}
     if p.id == "autocad":
         grupos = "query,modify,meta,view,annotation,block,dimension,export,drawing"
-        scripts = _con_scripts(p)
+        scripts = con_scripts(p)
         return {"command": str(_exe("autocad")),
                 "args": ["--toolsets", grupos + (",code" if scripts else ""), "--disable-toolbaker",
                          "--disable-call-log"] + ([] if scripts else ["--disable-send-code"])}
@@ -720,14 +727,14 @@ def en_breve(p: Programa, fallo: Fallo) -> str:
     return f"{p.nombre} no lo ha hecho" + (f": {porque}." if porque else ".")
 
 
-def _cerrado(p: Programa, dicho) -> bool:
-    return p.id in CERRADO and bool(CERRADO[p.id].search(_corto(dicho, 4000)))
+def dice_cerrado(p: Programa, dicho) -> bool:
+    return p.id in CERRADO and bool(CERRADO[p.id].search(en_corto(dicho, 4000)))
 
 
 ADELANTA = " Mientras, la ficha y el boceto se pueden ir haciendo: no lo necesitan."
 
 
-def _esta_cerrado(p: Programa, mira: bool = False) -> Fallo:
+def fallo_cerrado(p: Programa, mira: bool = False) -> Fallo:
     """Lo que hay que hacer para que conteste. Con `mira`, se comprueba si el programa esta en marcha (tarda un poco)."""
     if p.id == "sketchup":
         # En la pantalla de bienvenida aun no ha cargado los complementos: parece cerrado y no lo esta.
@@ -756,13 +763,13 @@ def _prueba(p: Programa) -> None:
         raise Fallo("El conector ha abierto, pero no es el que LIV conoce (le falta «" + herramienta + "»).",
                     "PROGRAMA_RARO", 502)
     try:
-        dicho = _mcp()._resultado(enlaces.ACTIVOS.llama(p.id, herramienta, dict(datos), 40), CABE)
+        dicho = pide_a(p.id, herramienta, dict(datos), 40)
     except Fallo as fallo:
         if fallo.code != "MCP_FALLO":
             raise _claro(p, fallo) from None
         dicho, mal = str(fallo), True
         if p.clase != "local":
-            raise Fallo(_corto(_suyo(dicho), 300) if p.clase == "propio" else f"{p.nombre} ha contestado con un error: {_corto(dicho)}",
+            raise Fallo(en_corto(_suyo(dicho), 300) if p.clase == "propio" else f"{p.nombre} ha contestado con un error: {en_corto(dicho)}",
                         "PROGRAMA_FALLO", 502) from None
     if p.id == "gela":                            # la version que cuenta es la del motor, no la del servidor
         enlace["version"] = str(json.loads(dicho).get("engine_version") or enlace["version"])
@@ -770,13 +777,13 @@ def _prueba(p: Programa) -> None:
         enlace["version"] = BLENDER.split("==")[1]
     if p.id == "sketchup":
         enlace["version"] = p.revisada.split()[0]
-    cerrado = _cerrado(p, dicho)
+    cerrado = dice_cerrado(p, dicho)
     llaves.guarda(p.id, puesta=True, probada=time.time(), version=enlace["version"],
                   cuantas=len(enlace["herramientas"]),
-                  cerrado=cerrado, contesta=_corto(dicho) if mal and not cerrado else "")
+                  cerrado=cerrado, contesta=en_corto(dicho) if mal and not cerrado else "")
 
 
-def _corto(texto, largo: int = 180) -> str:
+def en_corto(texto, largo: int = 180) -> str:
     if isinstance(texto, list):
         texto = " ".join(str(b.get("text") or "") for b in texto if b.get("type") == "text")
     texto = " ".join(str(texto or "").split())
@@ -925,7 +932,7 @@ def _datos(args: dict) -> dict:
     return datos
 
 
-def _mira(args: dict) -> tuple[Programa, str, dict, str, dict]:
+def valida(args: dict) -> tuple[Programa, str, dict, str, dict]:
     """Todo lo que se comprueba antes de hacer nada: programa, herramienta, datos y que se puede."""
     p = de(args.get("programa"))
     if p.clase not in ("remoto", "local", "propio"):
@@ -938,7 +945,7 @@ def _mira(args: dict) -> tuple[Programa, str, dict, str, dict]:
     como = clase(p, herramienta, datos)
     if como == "nunca":
         raise Fallo(f"LIV no usa «{herramienta}» en {p.nombre}: está fuera de lo permitido.", "PROGRAMA_NUNCA", 403)
-    if como == "script" and not (_con_scripts(p) and herramienta in p.codigo):
+    if como == "script" and not (con_scripts(p) and herramienta in p.codigo):
         raise Fallo(f"Los scripts de {p.nombre} están apagados. Los enciende la persona en «Conexiones», si quiere.",
                     "PROGRAMA_SCRIPT", 403)
     enlace = _abre(p)
@@ -960,10 +967,10 @@ def _encaja(p: Programa, t, datos: dict) -> None:
     tiene = ", ".join([n for n in suyos if n not in p.quita][:30])
     sobran = [k for k in datos if k not in suyos]
     if sobran:
-        raise Fallo(f"«{_corto(sobran[0], 40)}» no es un campo de {t.name}. Tiene: {tiene}.", "PROGRAMA_DATOS", 400)
+        raise Fallo(f"«{en_corto(sobran[0], 40)}» no es un campo de {t.name}. Tiene: {tiene}.", "PROGRAMA_DATOS", 400)
     falta_ = [n for n in esquema.get("required") or [] if n not in datos and n not in p.quita]
     if falta_:
-        raise Fallo(f"A {t.name} le falta «{_corto(falta_[0], 40)}». Tiene: {tiene}.", "PROGRAMA_DATOS", 400)
+        raise Fallo(f"A {t.name} le falta «{en_corto(falta_[0], 40)}». Tiene: {tiene}.", "PROGRAMA_DATOS", 400)
 
 
 def _proyecto(args: dict) -> str:
@@ -988,8 +995,8 @@ def explicado(args: dict) -> dict:
     """Lo que el modelo le cuenta a la persona de un codigo que ha escrito: que hace, que cambia y que no. Sin eso no se pide el
     clic: nadie puede aprobar un codigo que no sabe leer. Los nombres de cosas suyas van entre comillas, y ahi no se mira."""
     e = args.get("explica") if isinstance(args.get("explica"), dict) else {}
-    frases = lambda x: [_corto(f, 400) for f in (x if isinstance(x, list) else []) if str(f or "").strip()]      # noqa: E731
-    titulo, cambia, no_toca = _corto(e.get("titulo"), 400).rstrip(" ."), frases(e.get("cambia")), frases(e.get("no_toca"))
+    frases = lambda x: [en_corto(f, 400) for f in (x if isinstance(x, list) else []) if str(f or "").strip()]      # noqa: E731
+    titulo, cambia, no_toca = en_corto(e.get("titulo"), 400).rstrip(" ."), frases(e.get("cambia")), frases(e.get("no_toca"))
     mal = ("falta `explica`, con `titulo` y `cambia`" if not titulo or not cambia
            else "es demasiado largo: el título, en menos de 110 letras, y cada frase, en menos de 160" if len(titulo) > 110 or any(len(f) > 160 for f in cambia + no_toca)
            else "son demasiadas frases: cinco como mucho en cada lista" if max(len(cambia), len(no_toca)) > 5
@@ -1006,9 +1013,9 @@ def explicado(args: dict) -> dict:
 
 def propone(args: dict) -> Propuesta:
     """Lo que se ensena al pedir permiso: entero, o no se pide. En AutoCAD lleva el dibujo donde se va a escribir."""
-    p, herramienta, datos, como, enlace = _mira(args)
+    p, herramienta, datos, como, enlace = valida(args)
     if p.id == "sketchup" and not _su_abierto():
-        raise _esta_cerrado(p, True)              # un permiso para algo que no se va a poder hacer no sirve
+        raise fallo_cerrado(p, True)              # un permiso para algo que no se va a poder hacer no sirve
     if como == "script":
         explicado(args)
     proyecto = _proyecto(args)
@@ -1029,7 +1036,7 @@ def propone(args: dict) -> Propuesta:
         ojos = monday_reglas.del_conector(datos) if como == "cambia" else []       # si no cumple su guia, de aqui no pasa
         lineas += monday.en_claro(herramienta, datos) + ["OJO, según tu guía: " + x for x in ojos]
     if herramienta not in p.codigo | p.lee and herramienta not in p.segun:
-        nota = next((_corto(t.description, 200) for t in enlace["herramientas"] if t.name == herramienta), "")
+        nota = next((en_corto(t.description, 200) for t in enlace["herramientas"] if t.name == herramienta), "")
         if nota and (p.clase == "propio" or p.id == "sketchup"):          # los de LIV lo dicen en su primera frase; lo demas es para el modelo
             lineas.append("Qué es: " + re.split(r"(?<=[.:])\s", nota.replace("`", ""))[0])
         elif nota:
@@ -1062,31 +1069,43 @@ def _de_otro_chat() -> None:
                     "primero los aplique o los descarte allí: si no, saldrían mezclados.", "REVIT_DE_OTRO", 409)
 
 
-# Los programas donde no se manda nada directamente: hay un modulo que lo anota, lo manda y mira como quedo. Es el quien se apunta
-# aqui al cargarse, que este no conoce a los que lo usan. Si no esta, no se hace: nunca se va por el otro camino.
+class Ejecutor(Protocol):
+    """Quien controla los cambios de un programa donde no se manda nada directamente: lo anota, lo manda y mira como quedo."""
+
+    def para_pedir(self, herramienta: str) -> dict: ...                                       # antes de pedir permiso: donde se escribe
+    def manda(self, herramienta: str, datos: dict, como: str, propuesta: Propuesta | None): ...
+
+
+# Este modulo no conoce a los que lo usan: se los pone `montaje` al arrancar. Si falta, no se hace; nunca se va por el otro camino.
 CON_EJECUTOR = frozenset({"autocad"})
-EJECUTORES: dict = {}
+_EJECUTORES: dict[str, Ejecutor] = {}
+
+
+def pon_ejecutor(cual: str, quien: Ejecutor) -> None:
+    if cual not in CON_EJECUTOR or not all(callable(getattr(quien, f, None)) for f in ("para_pedir", "manda")):
+        raise ValueError(f"eso no puede controlar «{cual}»")
+    _EJECUTORES[cual] = quien
 
 
 def _ejecutor(p: Programa):
-    if p.id not in EJECUTORES:
+    if p.id not in _EJECUTORES:
         raise Fallo(f"No puedo tocar {p.nombre}: no está cargado lo que controla sus cambios. No he hecho nada.", "PROGRAMA_SIN_CONTROL", 500)
-    return EJECUTORES[p.id]
+    return _EJECUTORES[p.id]
 
 
 def usa(args: dict, propuesta: Propuesta | None = None):
     """Hacerlo. Aqui ya se ha mirado si pedia permiso; se vuelve a mirar que se puede. `propuesta` es la que se aprobo."""
-    p, herramienta, datos, como, enlace = _mira(args)
+    p, herramienta, datos, como, enlace = valida(args)
     proyecto, empezo = _proyecto(args), time.monotonic()
     if p.id == "revit" and herramienta in ("stage_sql", "apply_changes"):
         _de_otro_chat()
     try:
         salida = (_ejecutor(p).manda(herramienta, datos, como, propuesta) if p.id in CON_EJECUTOR
-                  else _mcp()._resultado(enlaces.ACTIVOS.llama(p.id, herramienta, datos), CABE))
-        if _cerrado(p, salida):                   # el de Blender lo cuenta como si fuera una respuesta
-            raise _esta_cerrado(p, True)
+                  else pide_a(p.id, herramienta, datos))
+        if dice_cerrado(p, salida):                   # el de Blender lo cuenta como si fuera una respuesta
+            raise fallo_cerrado(p, True)
     except Fallo as fallo:
-        fallo = fallo if fallo.code == "PROGRAMA_CERRADO" else _esta_cerrado(p, True) if _cerrado(p, str(fallo)) else _claro(p, fallo)
+        fallo = fallo if fallo.code == "PROGRAMA_CERRADO" else fallo_cerrado(p, True) if dice_cerrado(p, str(fallo)) else _claro(p, fallo)
         if fallo.code == "PROGRAMA_CERRADO":
             llaves.guarda(p.id, cerrado=True)
         apunta(p, herramienta, como, False, proyecto, enlace["version"], datos, str(fallo), time.monotonic() - empezo)
@@ -1101,7 +1120,7 @@ def usa(args: dict, propuesta: Propuesta | None = None):
     if p.id == "revit":
         if herramienta == "stage_sql":
             _PREPARA[0] = hilo.en()
-            _PREPARADO.append(_corto(datos.get("sql") or json.dumps(datos, ensure_ascii=False), 1200))
+            _PREPARADO.append(en_corto(datos.get("sql") or json.dumps(datos, ensure_ascii=False), 1200))
             del _PREPARADO[:-8]
         elif herramienta == "apply_changes" and como == "cambia":
             _PREPARADO.clear()
@@ -1126,11 +1145,11 @@ def usa(args: dict, propuesta: Propuesta | None = None):
 
 def ve(args: dict) -> str:
     """La linea que se ensena en pantalla: lo que hace, con palabras. El nombre de la herramienta sale en el permiso."""
-    suya = _corto(args.get("herramienta"), 48)
+    suya = en_corto(args.get("herramienta"), 48)
     try:
         p = de(args.get("programa"))
     except Fallo:
-        return (_corto(args.get("programa"), 30) or "programa") + " · " + (suya or "?")
+        return (en_corto(args.get("programa"), 30) or "programa") + " · " + (suya or "?")
     hace = fichas.HACE.get(p.id, {}).get(suya, "").split(":")[0]
     return p.nombre + " · " + (hace[:1].lower() + hace[1:] if hace[1:2].islower() or hace[1:2] == " " else hace or suya or "?")
 
@@ -1200,7 +1219,7 @@ def _como_se_dice(p: Programa, t) -> str:
 
 def _se_ofrece(p: Programa, nombre: str) -> bool:
     como = clase(p, nombre, {})
-    return como in ("lee", "cambia") or (como == "script" and nombre in p.codigo and _con_scripts(p))
+    return como in ("lee", "cambia") or (como == "script" and nombre in p.codigo and con_scripts(p))
 
 
 def dice(cual=None, herramienta=None) -> str:
@@ -1235,8 +1254,8 @@ def dice(cual=None, herramienta=None) -> str:
                 f"Campos: {esquema[:9000]}")
     lineas = [f"{p.nombre}, conectado. {p.consejo}",
               "Herramientas (con * lo obligado; el detalle de una, con `herramienta`):"]
-    lineas += [f"- {_firma(t, p)} [{_como_se_dice(p, t)}] {_corto(t.description, 130)}" for t in ofrece]
-    if p.codigo and not _con_scripts(p):
+    lineas += [f"- {_firma(t, p)} [{_como_se_dice(p, t)}] {en_corto(t.description, 130)}" for t in ofrece]
+    if p.codigo and not con_scripts(p):
         lineas.append("Los scripts libres están apagados: los enciende la persona en «Conexiones».")
     return "\n".join(lineas)[:24_000]
 
@@ -1253,7 +1272,7 @@ def apunta(p: Programa, herramienta: str, como: str, bien: bool, proyecto: str =
     if como in ("cambia", "script") and datos:
         linea["datos"] = crudo[:1500]
     if dice_:
-        linea["dice"] = _corto(dice_, 300)
+        linea["dice"] = en_corto(dice_, 300)
     if hilo.en():
         linea["chat"] = hilo.en()                 # en que trabajo se hizo
     try:
@@ -1332,7 +1351,7 @@ def _fila(p: Programa) -> dict:
         cuando = _hace_cuanto(dato.get("probada"))
         estado, dicho = "puesta", "Conectado." + (f" Probado {cuando}." if cuando else "")
         if dato.get("cerrado") is True:
-            fila["cerrado"], dicho = True, str(_esta_cerrado(p))
+            fila["cerrado"], dicho = True, str(fallo_cerrado(p))
     else:
         estado, dicho = "lista", "Listo para conectar."
     if p.id in ("revit", "autocad", "blender", "sketchup"):
@@ -1354,7 +1373,7 @@ def _fila(p: Programa) -> dict:
     return {**fila, "estado": estado, "dice": dicho, "falta": que, "pagina": p.pagina, "revisada": p.revisada,
             "version": str(dato.get("version") or ""), "contesta": str(dato.get("contesta") or ""),
             "guardada": any(llaves.hay(p.id, campo) for campo in ("token", "secreto", "permiso")),
-            "scripts": _con_scripts(p) if p.codigo else None}
+            "scripts": con_scripts(p) if p.codigo else None}
 
 
 def panel() -> dict:

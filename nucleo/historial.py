@@ -49,7 +49,7 @@ def como_quedo(o: op.Operacion) -> str:
         if sabido == op.REVERTIDO:
             return "Falló a la mitad y AutoCAD lo deshizo entero."
         if sabido == op.SIN_RESPUESTA:
-            return "AutoCAD dio un error y no ha cambiado nada." if contesto_mal(intento) else dice
+            return "AutoCAD dio un error, y no se ve ningún cambio." if contesto_mal(intento) else dice
         return "No se hizo" + (f": {porque}." if porque else ". No llegó a empezar.")
     if o.estado == "incierta":
         return ("NO SÉ SI SE HIZO: " + ("LIV se cerró mientras AutoCAD trabajaba." if intento.codigo == "LIV_CERRADA"

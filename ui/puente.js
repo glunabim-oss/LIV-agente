@@ -1685,18 +1685,21 @@ function sigueSolas(solas){
 }
 // Lo que estaba en cola al cerrar LIV no empieza solo: gasta, y puede pedir clics. Se pregunta, y si no, espera en «Trabajar».
 // Los que se cortaron a medias pudieron hacer cosas: esos se miran, y se vuelven a hacer de uno en uno desde su chat.
-function quedaron(quedan,cortados){
-  if(!quedan.length&&!cortados.length)return;
+// Y lo que esperaba tu clic no se hizo: su tarjeta no se guarda, se prepara otra vez con lo que haya ahora.
+function quedaron(quedan,cortados,esperaban){
+  const todos=[...quedan,...cortados,...esperaban];
+  if(!todos.length)return;
   const nombra=l=>{
     const son=l.slice(0,3).map(q=>'«'+q.titulo+'»');
     if(l.length>3)son.push((l.length-3)+' más');
     return son.length>1?son.slice(0,-1).join(', ')+' y '+son.at(-1):son[0];
   };
-  const uno=quedan.length===1, solo=quedan.length+cortados.length===1;
+  const uno=quedan.length===1, solo=todos.length===1;
   const dice=[quedan.length&&(uno?'Al cerrar LIV quedó sin empezar '+nombra(quedan)+'.':'Al cerrar LIV quedaron '+quedan.length+' trabajos sin empezar: '+nombra(quedan)+'.'),
-    cortados.length&&(cortados.length===1?'No llegó a acabar '+nombra(cortados)+': mira cómo quedó.':'No llegaron a acabar '+nombra(cortados)+': mira cómo quedaron.')].filter(Boolean).join(' ');
+    cortados.length&&(cortados.length===1?'No llegó a acabar '+nombra(cortados)+': mira cómo quedó.':'No llegaron a acabar '+nombra(cortados)+': mira cómo quedaron.'),
+    esperaban.length&&(esperaban.length===1?'Esperaba tu clic '+nombra(esperaban)+': no se hizo.':'Esperaban tu clic '+nombra(esperaban)+': no se hicieron.')].filter(Boolean).join(' ');
   aviso(dice,true,[...(quedan.length?[{texto:uno?'Empezarlo':'Empezarlos',hace:()=>{aviso();LivTrabajos.empieza()}}]:[]),
-     {texto:'Ver',hace:()=>{aviso();if(solo)verHilo([...quedan,...cortados][0].hilo);else LivEscenas.pon('charla')}}],true);
+     {texto:'Ver',hace:()=>{aviso();if(solo)verHilo(todos[0].hilo);else LivEscenas.pon('charla')}}],true);
   avisoDe='quedan';
 }
 async function retoma(){
@@ -1721,7 +1724,7 @@ async function retoma(){
   }
   for(const ev of d.permisos||[])LivPermisos.pon(ev);
   for(const o of d.abiertas||[])LivPermisos.aclara(o);
-  quedaron(d.quedan||[],d.cortados||[]);
+  quedaron(d.quedan||[],d.cortados||[],d.esperaban||[]);
   if(t&&suyo!=='liv'&&(t.marcha||(d.permisos||[]).length))LivEscenas.pon('charla');
   miraHilos();
   for(const v of siguen)turno('',null,false,{sigue:v});

@@ -118,7 +118,7 @@ class PermisoTests(ConTablero):
         args = {"programa": "monday", "herramienta": "change_item_column_values", "datos": {}}
         p = programas.POR_ID["monday"]
         for como, para in (("cambia", True), ("lee", False)):
-            with mock.patch.object(programas, "_mira", return_value=(p, args["herramienta"], {"boardId": 102}, como, {"herramientas": [], "version": ""})):
+            with mock.patch.object(programas, "valida", return_value=(p, args["herramienta"], {"boardId": 102}, como, {"herramientas": [], "version": ""})):
                 if para:
                     with self.assertRaises(Fallo) as fallo:
                         programas.detalle(args)

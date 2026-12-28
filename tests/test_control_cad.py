@@ -22,7 +22,7 @@ class ConOrdenes(ConHistorial):
             parche.start()
             self.addCleanup(parche.stop)
         p = programas.POR_ID["autocad"]
-        programas._mira.side_effect = lambda a: (p, a["herramienta"], a["datos"], "lee" if a["herramienta"] in p.lee else "script" if a["herramienta"] in p.codigo else "cambia",
+        programas.valida.side_effect = lambda a: (p, a["herramienta"], a["datos"], "lee" if a["herramienta"] in p.lee else "script" if a["herramienta"] in p.codigo else "cambia",
                                                  {"version": "2.6.1", "herramientas": []})
 
     def orden(self, herramienta="dwg_erase_entities", **datos):
@@ -85,7 +85,7 @@ class SueltaTests(ConOrdenes):
     def test_if_it_answers_afterwards_the_counter_says_whether_it_was_done(self):
         self.falla(TARDA)
         f = self.bloquea("PLANO_NO_SE_HIZO", lambda: self.manda(self.orden()))
-        self.assertIn("no ha anotado ningún cambio", f.claro)
+        self.assertIn("no se ve ningún cambio", f.claro)
         self.falla(TARDA, hace=lambda: self.acad.o.pop("B1"))
         self.bloquea("PLANO_SIN_SABER", lambda: self.manda(self.orden()))
         self.assertEqual(self.una().op.veredicto.repetir, op.SI_LO_RESUELVES)
@@ -94,7 +94,7 @@ class SueltaTests(ConOrdenes):
         self.falla("Layer 'X' not found")
         f = self.bloquea("MCP_FALLO", lambda: self.manda(self.orden()))
         self.assertIn("not found", str(f))
-        self.assertIn("AutoCAD dio un error y no ha cambiado nada", historial.cuenta({}))
+        self.assertIn("AutoCAD dio un error, y no se ve ningún cambio", historial.cuenta({}))
         self.acad.entre = lambda h: None
         self.manda(self.orden())                  # y se puede seguir
 
@@ -170,7 +170,7 @@ class SueltaTests(ConOrdenes):
         self.falla(TARDA, calla=True)
         self.bloquea("PLANO_SIN_SABER", lambda: self.manda(self.orden()))
         self.acad.entre = lambda h: None
-        self.assertIn("no se hizo", ejecuta_cad.comprueba(self.una().op.id))
+        self.assertIn("no dejó nada que se vea", ejecuta_cad.comprueba(self.una().op.id))
         self.assertEqual(self.una().op.estado, "fallida")
 
     def test_the_connector_restarting_is_still_one_attempt(self):
@@ -331,6 +331,31 @@ class TurnoTests(ConOrdenes):
 
 
 del ConHistorial
+
+
+class ComoAntesTests(unittest.TestCase):
+    """Que algo este igual no prueba que no se ejecutara, y asi se dice."""
+    def test_a_file_is_also_its_contents(self):
+        with tempfile.TemporaryDirectory() as d:
+            ruta = os.path.join(d, "a.dxf")
+            self.assertEqual(ejecuta_cad._sello(ruta), [])
+            with open(ruta, "wb") as f:
+                f.write(b"uno")
+            antes, s = ejecuta_cad._sello(ruta), os.stat(ruta)
+            self.assertIs(ejecuta_cad._aparte_igual({"archivo": ruta, "sello": antes}), True)
+            with open(ruta, "wb") as f:
+                f.write(b"dos")
+            os.utime(ruta, ns=(s.st_atime_ns, s.st_mtime_ns))
+            self.assertIs(ejecuta_cad._aparte_igual({"archivo": ruta, "sello": antes}), False, "mismo tamano y misma fecha")
+            self.assertIs(ejecuta_cad._aparte_igual({"archivo": ruta, "sello": antes[:2]}), True, "lo apuntado por una version de antes se entiende")
+            self.assertIs(ejecuta_cad._aparte_igual({"archivo": ruta, "sello": []}), False, "antes no existia")
+
+    def test_not_seen_is_not_told_as_not_started(self):
+        visto, no_empezo = op.dictamina(op.SIN_RESPUESTA, op.SIN_CAMBIOS).dice, op.dictamina(op.RECHAZADO, op.ILEGIBLE).dice
+        self.assertIn("No me consta si llegó a empezar", visto)
+        self.assertNotIn("no se hizo", visto)
+        self.assertEqual(no_empezo, "No se ha hecho.")
+
 
 if __name__ == "__main__":
     unittest.main()

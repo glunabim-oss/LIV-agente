@@ -24,7 +24,7 @@ from . import (VERSION, actualiza, agenda, avisos, cartera, conectores, control_
                tecla, tiempo, vozpro, vista_plano)
 from .coordinador import Coordinador
 from .errores import Fallo
-from . import habla, hilo, trabajos, turno
+from . import habla, hilo, sesion, trabajos, turno
 from .habla import nombra, sin_marcas
 
 WEB = Path(__file__).resolve().parent.parent / "ui"
@@ -419,6 +419,10 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
                 a.agente(de).comprueba(dato.get("n"), str(dato.get("huella") or ""))
 
             def decide(emite):
+                dicho = a.contesta(self._v, dato.get("n"), bool(dato.get("si")))
+                if dicho and not self._v.chat:     # hablando con ella no hay hoja: se apunta en lo que esta a medias
+                    self._pedido = dicho
+                    sesion.apunta_a_medias(self._v.sesion.id, dicho, [])
                 self._segun_lo_dicho("")
                 return a.agente(self._v.chat).decide(dato.get("n"), bool(dato.get("si")), emite)
             self._fluye(decide, de=de)
@@ -1001,6 +1005,9 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
             # Las imagenes que haya puesto en la ventana van con lo que diga. Si falla, siguen puestas.
             van = taller.toma()
             fotos = [*(espero["fotos"] if espero else ()), *van]
+            if self._v.encargo:                    # si esto se queda esperando un clic, las fotos se guardan con lo pedido
+                self._v.encargo["fotos"] = [*self._v.encargo["fotos"], *van]
+            self._v.fotos = fotos
             if not fotos:
                 return a.agente(self._v.chat).turno(dicho, emite)
             emite({"t": "con", "d": [f["nombre"] for f in fotos]})

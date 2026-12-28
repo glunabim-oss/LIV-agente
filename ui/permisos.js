@@ -25,7 +25,7 @@ function enClaro(c, detalle){
   if(c.puntos) todo.append(puntos(c.puntos));
   if(c.dibujo) todo.append(LivCompara.pieza(c.dibujo));
   if(c.no_toca){ pon_('pm-rotulo', 'Qué se queda igual', 'h5'); todo.append(puntos(c.no_toca)); }
-  if(c.leido) pon_('pm-leido', 'He mirado el código: ' + c.leido.map(x => x[0].toLowerCase() + x.slice(1).replace(/\.$/, '')).join('; ') + '.');
+  if(c.leido) pon_('pm-leido', 'He mirado el código: ' + c.leido.map(x => x[0].toLowerCase() + x.slice(1).replace(/\.$/, '')).join('; ') + '. Lo busco por nombres conocidos: es una pista, no una garantía.');
   if(!c.codigo) for(const x of c.ojo || []) pon_('pm-ojo', x);
   pon_('pm-vuelta', c.vuelta);
   if(detalle && c.abre) todo.append(laOrden(detalle, true));

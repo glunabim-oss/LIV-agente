@@ -215,7 +215,7 @@ def _prepara(args: dict, dibujo: dict, foto: ev.Foto, unidad: str = "", abre: bo
     tapadas = sorted(cerradas & set().union(*(t[3] for t in tandas), set()))
     if tapadas and not abre:
         raise Fallo("Estas capas están bloqueadas y AutoCAD no deja tocarlas: " + _nombres(tapadas) + ". No he tocado nada. Desbloquéalas y vuelve a pedirlo"
-                    + ("." if programas._con_scripts(programas.POR_ID["autocad"]) else ", o enciende los scripts de AutoCAD en «Conexiones»: con ellos las abro y las vuelvo a bloquear yo."),
+                    + ("." if programas.con_scripts(programas.POR_ID["autocad"]) else ", o enciende los scripts de AutoCAD en «Conexiones»: con ellos las abro y las vuelvo a bloquear yo."),
                     "PLANO_BLOQUEADA", 409)
     tapadas = sorted({*tapadas, *(llegan & cerradas)}) if abre else []
     if tapadas:
@@ -265,7 +265,7 @@ def _guion(plazo: float = 60, **datos) -> dict:
 
 def _con_huella() -> tuple[ev.Foto, str, str]:
     """El plano, su huella y su archivo, del mismo momento. Sin huella: el guion de LIV no se puede usar aqui."""
-    if _SIN_GUION or not programas._con_scripts(programas.POR_ID["autocad"]):
+    if _SIN_GUION or not programas.con_scripts(programas.POR_ID["autocad"]):
         return ejecuta_cad.foto(), "", ""
     for _vuelta in range(3):
         try:
@@ -286,6 +286,10 @@ def _con_huella() -> tuple[ev.Foto, str, str]:
 PUNTOS, SEGUNDOS = 400_000, 12                    # lo que se lee como mucho para un dibujo
 
 
+def _ocultos(n: int) -> str:
+    return "Un objeto está en una capa apagada o congelada y no se dibuja." if n == 1 else f"{n} objetos están en capas apagadas o congeladas y no se dibujan."
+
+
 def _de(objetos: dict) -> list[dict]:
     return [{"caja": (o.caja[0], o.caja[1], o.caja[3], o.caja[4]) if o.caja else None} for o in objetos.values()]
 
@@ -297,7 +301,7 @@ def _mide(objetos: dict) -> str:
 
 def _lineas(marco: list[float], objetos: dict) -> tuple[dict, list[str]]:
     """Las lineas del plano, leidas por partes, y lo que hay que avisar de ellas. Si no se pueden leer, los recuadros."""
-    if not programas._con_scripts(programas.POR_ID["autocad"]):
+    if not programas.con_scripts(programas.POR_ID["autocad"]):
         return vista_plano.de_cajas(objetos, marco), ["Con los scripts de AutoCAD apagados no puedo leer las líneas: cada objeto es su recuadro."]
     trazos, desde, puntos, corto, hasta = {}, 0, 0, False, time.monotonic() + SEGUNDOS
     try:
@@ -337,35 +341,57 @@ def _dibuja(plan: dict, foto: ev.Foto) -> str:
         cuenta = collections.Counter(grupo(h, False) for h in foto.objetos)
         n = sum(o.capa in ocultas for o in foto.objetos.values())
         if n:
-            avisos.append(("Un objeto está en una capa apagada o congelada y no se dibuja." if n == 1 else f"{n} objetos están en capas apagadas o congeladas y no se dibujan."))
-        vista_plano.guarda(cual, {"v": 1, "titulo": plan["dibujo"].get("titulo") or "", "que": plan["que"], "hoja": vista_plano.hoja(marco), "marco": marco, "avisos": avisos,
-                                  "antes": {**vista_plano.reparte(trazos, grupo), "cuenta": cuenta, "mide": _mide(foto.objetos)},
+            avisos.append(_ocultos(n))
+        vista_plano.guarda(cual, {"v": 1, "titulo": plan["dibujo"].get("titulo") or "", "que": plan["que"], "hoja": vista_plano.hoja(marco), "marco": marco,
+                                  "antes": {**vista_plano.reparte(trazos, grupo), "cuenta": cuenta, "mide": _mide(foto.objetos), "avisos": avisos},
                                   "despues": None, "mide_despues": _mide(ev.espera(foto, plan["ordenes"]))})
         return cual
     except Exception:                             # noqa: BLE001 - un dibujo no puede parar un permiso
         return ""
 
 
-def _dibuja_hecho(visto: dict, antes: ev.Foto, como) -> None:
-    """El mismo plano, leido otra vez despues del cambio: lo que hay de verdad, y lo que no cuadra senalado."""
+def _dibuja_hecho(visto: dict, hay: ev.Foto | None, como) -> None:
+    """El plano despues del cambio, solo con lo que se ha leido de el: `hay` es la misma lectura con la que se comprueba, y de
+    ella salen los objetos, los numeros y lo que mide. Lo previsto no se mezcla: si no hay lectura, se dice."""
     try:
         dibujo = json.loads(vista_plano.abre(visto["vista"]))
-        debe, ocultas = ev.espera(antes, visto["ordenes"]), _ocultas()
-        pasan = {h for o in visto["ordenes"] if o["cmd"] == "change_layer" for h in o["params"]["handles"]}
-        malos = {*como.distintos, *como.vuelven}
-
-        def grupo(h):
-            o = debe.get(h) or antes.objetos.get(h)
-            return "mal" if h in malos else "" if o is None or o.capa in ocultas else "capa" if h in pasan else "queda"
-        trazos, avisos = _lineas(vista_plano.sigue(dibujo["marco"], visto["guion"]), {h: o for h, o in debe.items() if h not in malos})
-        cuenta = collections.Counter("mal" if h in malos else "capa" if h in pasan else "queda" for h in {*debe, *como.vuelven} - {*como.faltan})
-        sin = sum(h not in trazos for h in malos)
-        if sin:
-            avisos.append("El que no cuadra cae fuera de este dibujo." if len(malos) == 1 else f"{sin} de los que no cuadran caen fuera de este dibujo.")
-        vista_plano.guarda(visto["vista"] + "d", {**dibujo, "avisos": [*dict.fromkeys([*dibujo["avisos"], *avisos])],
-                                                  "despues": {**vista_plano.reparte(trazos, grupo), "cuenta": cuenta, "mide": dibujo["mide_despues"]}})
+    except (Fallo, ValueError):
+        return
+    despues = None
+    try:
+        if hay is not None:
+            despues = _leido(visto, dibujo, hay, como)
     except Exception:                             # noqa: BLE001 - el cambio ya esta hecho y contado: el dibujo es una ayuda
         pass
+    try:
+        vista_plano.guarda(visto["vista"] + "d", {**dibujo, "despues": despues, **({} if despues else {"sin_lectura": True})})
+    except (Fallo, OSError):
+        pass
+
+
+def _leido(visto: dict, dibujo: dict, hay: ev.Foto, como) -> dict:
+    ocultas, eran = _ocultas(), {h: o.capa for h, o in ev.Foto.leida(visto["foto"]).objetos.items()}
+    pasan = {h for o in visto["ordenes"] if o["cmd"] == "change_layer" for h in o["params"]["handles"]}
+    malos = {*como.distintos, *como.vuelven} if como else set()
+
+    def grupo(h, ver=True):
+        o = hay.objetos.get(h)
+        return "" if o is None else "mal" if h in malos else "" if ver and o.capa in ocultas else "capa" if h in pasan and eran.get(h) != o.capa else "queda"
+    trazos, avisos = _lineas(vista_plano.sigue(dibujo["marco"], visto["guion"]), hay.objetos)
+    if ev.contador(autocad.pide) != (hay.dibujo, hay.contador):
+        avisos.append("El plano ha cambiado mientras lo dibujaba: puede no coincidir con lo comprobado.")
+    faltan = len(como.faltan) if como else 0
+    if faltan:
+        avisos.append("Falta un objeto que debía quedarse: ya no está, y no se puede dibujar." if faltan == 1 else f"Faltan {faltan} objetos que debían quedarse: ya no están, y no se pueden dibujar.")
+    sin = sum(h not in trazos for h in malos if h in hay.objetos)
+    if sin:
+        avisos.append("El que no cuadra cae fuera de este dibujo." if len(malos) == 1 else f"{sin} de los que no cuadran caen fuera de este dibujo.")
+    if como is None:
+        avisos.append("No he podido compararlo con lo previsto objeto por objeto: esto es lo que hay ahora.")
+    n = sum(o.capa in ocultas for o in hay.objetos.values())
+    if n:
+        avisos.append(_ocultos(n))
+    return {**vista_plano.reparte(trazos, grupo), "cuenta": collections.Counter(grupo(h, False) for h in hay.objetos), "mide": _mide(hay.objetos), "avisos": avisos}
 
 
 def vista_de(propuesta: Propuesta | None) -> str:
@@ -438,11 +464,11 @@ def hace(args: dict, propuesta: Propuesta | None = None) -> str:
     with autocad.CAD:                             # entre fijar el dibujo y escribir no se mete nadie de LIV
         autocad.abre()
         hecho = ejecuta_cad.lleva(dibujo, anota, prepara, lambda: _manda(visto))
-        que, como, sigue = ejecuta_cad.como_queda(dibujo, antes, visto["ordenes"], hecho.sabido, visto["mm"], visto["factor"])
+        que, como, sigue, hay = ejecuta_cad.como_queda(dibujo, antes, visto["ordenes"], hecho.sabido, visto["mm"], visto["factor"])
         hecho.apunte.observa(que, sigue, ejecuta_cad.cuenta(como))
         candados = (True, "") if not visto["abre"] else (False, _sin_mirar(visto["abre"])) if sigue else _candados(visto["abre"])
-        if visto["vista"] and como is not None and hecho.apunte.op.estado in ("completada", "parcial"):
-            _dibuja_hecho(visto, antes, como)
+        if visto["vista"] and hecho.apunte.op.estado != "fallida":
+            _dibuja_hecho(visto, hay, como)
         enfocado = _encuadra(como)
     return _dice(visto, hecho.apunte, copia, como, antes, candados, enfocado)
 
@@ -481,8 +507,9 @@ def _dice(visto: dict, apunte: control_cad.Apunte, copia: str, como, antes: ev.F
         return _lanza(fallo)
     if o.estado == "fallida":
         dice = historial.como_quedo(o)
-        fallo = Fallo(dice + " El plano está como antes. Si la persona quiere, se puede volver a pedir.", "PLANO_NO_SE_HIZO", 502)
-        fallo.claro = dice + " El plano está como antes."
+        dice += "" if "como antes" in dice else " El plano está como antes."
+        fallo = Fallo(dice + " Si la persona quiere, se puede volver a pedir.", "PLANO_NO_SE_HIZO", 502)
+        fallo.claro = dice
         return _lanza(fallo)
     fallo = control_cad.sin_saber(o, cola)
     fallo.claro = "No sé si se hizo. Mira el plano y dime si está hecho o no." + ("" if candados[0] else " " + candados[1])

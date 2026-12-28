@@ -31,6 +31,8 @@ ESPERA_SITIO = "En cola: empieza solo cuando acabe otro trabajo. Si LIV se cierr
 SIN_GUARDAR = "En cola: empieza solo cuando acabe otro trabajo. No he podido guardarlo en el disco: si LIV se cierra antes, pídelo otra vez."
 SE_QUEDO = "Estaba en cola y no llegó a empezar. Pulsa «Empezar», o escríbeme aquí si quieres cambiar algo."
 NO_EMPEZO = "No llegó a empezar. Pídelo otra vez."
+SIN_CLIC = "Esperaba tu permiso para «{}» y LIV se cerró antes de que contestaras: no se hizo. Pulsa «Volver a prepararlo» y te lo enseño otra vez, con todo como esté ahora."
+APROBADO = "Dijiste que sí a «{}» y LIV se cerró antes de acabar: puede estar hecho, o a medias. Mira cómo quedó antes de volver a pedirlo."
 _CERROJO = threading.RLock()
 
 
@@ -174,6 +176,16 @@ def empieza(chat: str, turno: str, dicho: str) -> None:
         raise Fallo("No he podido guardar este chat en el disco, y no empiezo sin guardarlo.", "TRABAJOS_DISCO", 500) from None
 
 
+def contesta(chat: str, turno: str, ve: str, si: bool) -> None:
+    """Lo que la persona ha pulsado en una tarjeta, antes de hacerlo: si LIV se cierra mientras se hace, no puede parecer que
+    seguia esperando, ni que acabo."""
+    try:
+        _suma(chat, {"turno": turno, "contesta": str(ve)[:400], "si": bool(si)}, firme=True)
+    except OSError:
+        if si:                                     # un «no» vale aunque no se pueda apuntar
+            raise Fallo("No he podido guardar en el disco que lo has aprobado, y no lo hago sin guardarlo.", "TRABAJOS_DISCO", 500) from None
+
+
 def en_cola(chat: str, dicho: str) -> None:
     """Lo pedido, que empezara cuando quepa. Mientras no haya nada detras, es que no ha empezado; como esta, lo sabe la cola."""
     _suma(chat, {"turno": "tu_cola", "dicho": str(dicho or "")[:LARGO], "ev": [{"t": "nota", "d": NO_EMPEZO}]})
@@ -181,14 +193,24 @@ def en_cola(chat: str, dicho: str) -> None:
 
 def como_acabo(chat: str) -> str:
     """En que punto quedo lo ultimo que se le pidio a un chat: «espera» (en la cola, sin empezar), «cortado» (empezo y no
-    consta que acabara), «fallo», o vacio si acabo. Lo pedido se apunta antes de ponerse, asi que «espera» es seguro."""
+    consta que acabara), «fallo», «permiso» (termino el turno, pero lo que preparo esperaba un clic) o vacio si acabo. Lo
+    pedido, y cada clic, se apuntan antes de hacer nada: por eso «espera» y «permiso» son seguros."""
+    return _ultimo(chat)[0]
+
+
+def esperaba(chat: str) -> list[str]:
+    """Lo que esperaba el clic de la persona al acabar su ultimo turno."""
+    return _ultimo(chat)[1]
+
+
+def _ultimo(chat: str) -> tuple[str, list[str]]:
     try:
         crudo = lugar.insiste(lambda: _hoja(chat).read_text(encoding="utf-8"))
     except FileNotFoundError:
-        return "espera"
+        return "espera", []
     except (OSError, UnicodeDecodeError):
-        return "cortado"                           # no se sabe: que lo mire la persona
-    turno, como = "", "espera"
+        return "cortado", []                       # no se sabe: que lo mire la persona
+    turno, como, espera = "", "espera", []
     for linea in crudo.splitlines():
         try:
             dato = json.loads(linea)
@@ -197,10 +219,13 @@ def como_acabo(chat: str) -> str:
         if not isinstance(dato, dict) or not isinstance(dato.get("turno"), str):
             continue
         if dato.get("dicho"):
-            turno, como = dato["turno"], "espera" if dato["turno"] == "tu_cola" else "cortado"
-        elif dato["turno"] == turno and isinstance(dato.get("ev"), list):
-            como = "fallo" if any(isinstance(e, dict) and e.get("t") == "fin" and e.get("como") == "fallo" for e in dato["ev"]) else ""
-    return como
+            turno, como, espera = dato["turno"], "espera" if dato["turno"] == "tu_cola" else "cortado", []
+        elif dato.get("contesta"):
+            turno, como, espera = dato["turno"], "cortado" if dato.get("si") else "", []
+        elif isinstance(dato.get("ev"), list) and (dato["turno"] == turno or dato.get("espera")):
+            espera = [str(x) for x in dato.get("espera") or []]
+            como = "fallo" if any(isinstance(e, dict) and e.get("t") == "fin" and e.get("como") == "fallo" for e in dato["ev"]) else "permiso" if espera else ""
+    return como, espera
 
 
 def _resume(eventos: list) -> list:
@@ -233,9 +258,10 @@ def _resume(eventos: list) -> list:
     return [e for i, e in enumerate(sale) if e["t"] != "sigue" or (i + 1 < len(sale) and sale[i + 1]["t"] == "texto" and i and sale[i - 1]["t"] == "texto")]
 
 
-def acaba(chat: str, turno: str, eventos: list) -> None:
+def acaba(chat: str, turno: str, eventos: list, espera=()) -> None:
+    """`espera`: lo que se queda esperando un clic. Acabar el turno no es acabar lo que se pidio."""
     fin = next((e for e in reversed(eventos) if e.get("t") == "fin"), {})
-    _suma(chat, {"turno": turno, "ev": _resume(eventos)})
+    _suma(chat, {"turno": turno, "ev": _resume(eventos), **({"espera": [str(x)[:400] for x in espera]} if espera else {})})
     toca(chat, float(fin.get("usd") or 0.0))
 
 
@@ -253,7 +279,7 @@ def llega(chat: str, eventos: list, usd: float = 0.0) -> None:
 
 def turnos(chat: str, marcha: str = "", cola: str = "") -> list[dict]:
     """Todos, del primero al ultimo. `marcha`: el que esta en curso, que lo cuenta la sesion y aqui no sale. `cola`: que se
-    dice de lo que se puso en la cola y no ha empezado."""
+    dice de lo que se puso en la cola y no ha empezado, o de lo que esperaba un clic cuando LIV se cerro."""
     fila(chat)
     try:
         crudo = lugar.insiste(lambda: _hoja(chat).read_text(encoding="utf-8"))
@@ -277,14 +303,22 @@ def turnos(chat: str, marcha: str = "", cola: str = "") -> list[dict]:
                 sale.pop("tu_cola")
         if dato.get("dicho"):
             uno["dicho"] = str(dato["dicho"])
+        if dato.get("contesta") and dato.get("si"):
+            uno["corto"] = APROBADO.format(dato["contesta"])
         if isinstance(dato.get("ev"), list):
             uno["eventos"] = [e for e in dato["ev"] if isinstance(e, dict) and e.get("t")]
+            if dato.get("espera"):
+                uno["espera"] = True
     if marcha and marcha not in sale:
         sale.pop("tu_cola", None)                  # acaba de empezar y aun no esta apuntado
     elif cola and "tu_cola" in sale and sale["tu_cola"]["eventos"]:
         sale["tu_cola"]["eventos"] = [{"t": "nota", "d": cola}]
     sale.pop(marcha, None)
-    return [u if u["eventos"] is not None else {**u, "eventos": [{"t": "nota", "d": CORTADO}]} for u in sale.values()]
+    todos = list(sale.values())
+    if cola and todos and todos[-1].get("espera"):
+        todos[-1]["eventos"] = [*todos[-1]["eventos"], {"t": "nota", "d": cola}]
+    return [{"t": u["t"], "turno": u["turno"], "dicho": u["dicho"],
+             "eventos": u["eventos"] if u["eventos"] is not None else [{"t": "nota", "d": u.get("corto") or CORTADO}]} for u in todos]
 
 
 def rastro(chat: str) -> str:
@@ -334,11 +368,11 @@ def _nombre_programa(cual) -> str:
     return p.nombre if p else ""
 
 
-def vista(chat: dict, marcha=(), esperan=(), cola=(), quedan=(), cortados=()) -> dict:
+def vista(chat: dict, marcha=(), esperan=(), cola=(), quedan=(), cortados=(), esperaban=()) -> dict:
     return {"id": chat["id"], "titulo": str(chat.get("titulo") or "Trabajo"), "carpeta": str(chat.get("carpeta") or ""),
             "programa": _nombre_programa(chat.get("programa")), "cuando": _cuando(chat.get("tocado")), "usd": round(float(chat.get("usd") or 0.0), 3),
             "como": "marcha" if chat["id"] in marcha else "espera" if chat["id"] in esperan else "cola" if chat["id"] in cola
-            else "parada" if chat["id"] in quedan else "cortada" if chat["id"] in cortados else ""}
+            else "parada" if chat["id"] in quedan else "cortada" if chat["id"] in cortados else "sinclic" if chat["id"] in esperaban else ""}
 
 
 def resumen(chat: str) -> dict:
@@ -357,10 +391,10 @@ def resumen(chat: str) -> dict:
     return {"usd": round(float(suyo.get("usd") or 0.0), 4), "empezo": _cuando(suyo.get("creado")), "veces": len(pedidos)}
 
 
-def panel(marcha=(), esperan=(), cola=(), quedan=(), cortados=()) -> dict:
+def panel(marcha=(), esperan=(), cola=(), quedan=(), cortados=(), esperaban=()) -> dict:
     todo = _todo()
     ids = {c["id"] for c in todo["carpetas"]}
-    chats = [vista(c, marcha, esperan, cola, quedan, cortados) for c in sorted(todo["chats"], key=lambda c: -float(c.get("tocado") or 0))]
+    chats = [vista(c, marcha, esperan, cola, quedan, cortados, esperaban) for c in sorted(todo["chats"], key=lambda c: -float(c.get("tocado") or 0))]
     for c in chats:
         if c["carpeta"] not in ids:
             c["carpeta"] = ""

@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from nucleo import ejecuta_cad, programas
+from nucleo import ejecuta_cad, montaje, programas
 from nucleo.errores import Fallo
 
 RAIZ = Path(programas.__file__).parent
@@ -55,9 +55,10 @@ class CapasTests(unittest.TestCase):
                 self.assertNotRegex(m.read_text(encoding="utf-8"), r"\bapunte\.(?:envia|responde|no_sale)\(", m.name)
 
     def test_without_who_controls_it_autocad_is_not_touched(self):
-        self.assertIs(programas.EJECUTORES["autocad"], ejecuta_cad)
-        self.assertEqual(set(programas.EJECUTORES), programas.CON_EJECUTOR)
-        with mock.patch.dict(programas.EJECUTORES, clear=True), mock.patch.object(programas, "_mira", return_value=(
+        montaje.monta()
+        self.assertIs(programas._EJECUTORES["autocad"], ejecuta_cad)
+        self.assertEqual(set(programas._EJECUTORES), programas.CON_EJECUTOR)
+        with mock.patch.dict(programas._EJECUTORES, clear=True), mock.patch.object(programas, "valida", return_value=(
                 programas.POR_ID["autocad"], "dwg_erase_entities", {"handles": ["A"]}, "cambia", {"version": "", "herramientas": []})), \
                 mock.patch.object(programas.enlaces.ACTIVOS, "llama") as llama:
             for haz in (programas.usa, programas.propone):
@@ -65,6 +66,21 @@ class CapasTests(unittest.TestCase):
                     haz({"programa": "autocad", "herramienta": "dwg_erase_entities", "datos": {}})
                 self.assertEqual(f.exception.code, "PROGRAMA_SIN_CONTROL")
         llama.assert_not_called()
+
+    def test_who_controls_each_program_is_said_when_starting_and_nowhere_else(self):
+        """Ni por cargar un archivo, ni por el orden en que se cargan."""
+        for m in RAIZ.glob("*.py"):
+            if m.stem != "montaje":
+                self.assertNotRegex(m.read_text(encoding="utf-8"), r"programas\.pon_ejecutor|programas\._EJECUTORES", m.name)
+        arranque = (RAIZ.parent / "liv.py").read_text(encoding="utf-8")
+        self.assertLess(arranque.index("montaje.monta()"), arranque.index("liv = Liv()"))
+        for cual, quien in (("revit", ejecuta_cad), ("autocad", object())):
+            with self.assertRaises(ValueError):
+                programas.pon_ejecutor(cual, quien)
+
+    def test_autocad_only_uses_the_open_part_of_programs(self):
+        for m in CAD:
+            self.assertEqual(re.findall(r"\bprogramas\._\w+", (RAIZ / f"{m}.py").read_text(encoding="utf-8")), [], m)
 
 
 if __name__ == "__main__":

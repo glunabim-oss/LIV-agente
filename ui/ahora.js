@@ -11,7 +11,8 @@ const crea = (tag, clase, texto) => { const e = document.createElement(tag); if(
 const FILAS = 5;
 // Que hace un chat que no tiene un turno en marcha.
 const QUIETO = {cola:['cola', 'En cola', 'Empieza solo cuando acabe otro trabajo.'], parada:['ojo', 'Sin empezar', 'LIV se cerró antes de llegar a este.'],
-  cortada:['ojo', 'Sin acabar', 'LIV se cerró a mitad. Mira cómo quedó antes de repetirlo.']};
+  cortada:['ojo', 'Sin acabar', 'LIV se cerró a mitad. Mira cómo quedó antes de repetirlo.'],
+  sinclic:['ojo', 'Esperaba tu clic', 'LIV se cerró antes de que contestaras. No se hizo.']};
 let manos = null, dato = {}, de = '', reloj = null;
 
 const dinero = usd => (usd < .995 ? usd.toFixed(3) : usd.toFixed(2)).replace('.', ',') + ' $';

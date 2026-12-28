@@ -22,7 +22,7 @@ class LeeTests(unittest.TestCase):
         self.assertNotIn("borre", hace[-1], "pero tampoco asegura que no borra")
 
     def test_it_only_says_that_it_does_not_when_it_can_know(self):
-        self.assertIn("No tiene nada que borre, guarde ni saque archivos.", lee_codigo.lee("revit", "v.Scale = 50;")[0])
+        self.assertIn("No he visto llamadas conocidas para borrar, guardar ni sacar archivos.", lee_codigo.lee("revit", "v.Scale = 50;")[0])
         for codigo in ('Process.Start("x");', 't.GetMethod("De" + "lete").Invoke(doc, a);', "ed.Command(x);"):
             hace, ojo = lee_codigo.lee("revit" if "ed." not in codigo else "autocad", codigo)
             self.assertEqual((hace, len(ojo)), ([], 1), codigo)

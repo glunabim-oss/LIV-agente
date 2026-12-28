@@ -8,7 +8,7 @@ import json
 import threading
 import time
 
-from . import enlaces, evidencia_cad as ev, procesos, programas
+from . import evidencia_cad as ev, procesos, programas
 from .errores import Fallo
 
 CABE = 4_000_000
@@ -35,7 +35,7 @@ def deja_rastro(herramienta: str, datos: dict) -> bool:
 
 def pregunta(herramienta: str, datos: dict | None = None, plazo: float | None = None) -> dict:
     """Una pregunta a su conector sobre el propio enlace. No toca el dibujo."""
-    dicho = programas._mcp()._resultado(enlaces.ACTIVOS.llama("autocad", herramienta, datos or {}, *([plazo] if plazo else [])), CABE)
+    dicho = programas.pide_a("autocad", herramienta, datos or {}, *([plazo] if plazo else []), cabe=CABE)
     try:
         hay = json.loads(dicho)
     except (TypeError, ValueError):
@@ -47,9 +47,9 @@ def pregunta(herramienta: str, datos: dict | None = None, plazo: float | None = 
 def pide(herramienta: str, datos: dict | None = None, plazo: float = 60) -> dict:
     p = programas.POR_ID["autocad"]
     try:
-        dicho = programas._mcp()._resultado(enlaces.ACTIVOS.llama("autocad", herramienta, datos or {}, plazo), CABE)
-        if programas._cerrado(p, dicho):
-            raise programas._esta_cerrado(p, True)
+        dicho = programas.pide_a("autocad", herramienta, datos or {}, plazo, cabe=CABE)
+        if programas.dice_cerrado(p, dicho):
+            raise programas.fallo_cerrado(p, True)
         hay = json.loads(dicho)
     except Fallo as fallo:
         if "UNSUPPORTED" in str(fallo):
@@ -63,7 +63,7 @@ def pide(herramienta: str, datos: dict | None = None, plazo: float = 60) -> dict
 
 def abre() -> None:
     """Que el conector este puesto y abierto, con las mismas comprobaciones que `usar_programa`."""
-    programas._mira({"programa": "autocad", "herramienta": "dwg_query_entities", "datos": {}})
+    programas.valida({"programa": "autocad", "herramienta": "dwg_query_entities", "datos": {}})
 
 
 def confirma(sin_dibujo: bool = False) -> dict:
@@ -75,7 +75,7 @@ def confirma(sin_dibujo: bool = False) -> dict:
     else:
         abiertos = [t for t in pregunta("dwg_list_available_targets").get("targets") or [] if isinstance(t, dict) and t.get("pid")]
         if not abiertos:
-            raise programas._esta_cerrado(programas.POR_ID["autocad"], True)
+            raise programas.fallo_cerrado(programas.POR_ID["autocad"], True)
         if len(abiertos) > 1:
             raise Fallo("Hay más de un AutoCAD abierto. Pregunta a la persona en cuál, y elígelo con dwg_switch_target.", "AUTOCAD_CUAL", 409)
         cual, cambia = abiertos[0]["pid"], estado.get("state") == "lost"
@@ -87,11 +87,11 @@ def confirma(sin_dibujo: bool = False) -> dict:
             raise
         # Lo que se miro era de otro dibujo: se pasa al de ahora, pero no se escribe en el sin mirarlo.
         estado = pregunta("dwg_switch_target", {**orden, "rebind": True})
-        raise Fallo(f"El dibujo abierto ahora es otro: «{programas._corto(estado.get('document_title'), 90) or 'sin nombre'}». No he tocado nada. "
+        raise Fallo(f"El dibujo abierto ahora es otro: «{programas.en_corto(estado.get('document_title'), 90) or 'sin nombre'}». No he tocado nada. "
                     "Míralo antes de cambiarlo y, si no es el que quería la persona, pregúntale.", "AUTOCAD_OTRO", 409) from None
     if not estado.get("document_id") and not sin_dibujo:
         raise Fallo("AutoCAD está abierto, pero sin ningún dibujo. Abre uno y vuelve a pedirlo.", "AUTOCAD_VACIO", 409)
-    return {"id": str(estado.get("document_id") or ""), "titulo": programas._corto(estado.get("document_title"), 90), "pid": cual}
+    return {"id": str(estado.get("document_id") or ""), "titulo": programas.en_corto(estado.get("document_title"), 90), "pid": cual}
 
 
 def fija(dibujo: dict) -> None:
@@ -121,7 +121,7 @@ def ha_acabado(pid: str = "") -> bool:
     if not CAD.acquire(timeout=3):                # LIV esta escribiendo ahora mismo desde otro chat
         return False
     try:
-        programas._mira({"programa": "autocad", "herramienta": "dwg_query_entities", "datos": {}})      # que el conector este abierto
+        programas.valida({"programa": "autocad", "herramienta": "dwg_query_entities", "datos": {}})      # que el conector este abierto
         cuales = [pid] if pid else [str(t["pid"]) for t in pregunta("dwg_list_available_targets", None, 10).get("targets") or [] if isinstance(t, dict) and t.get("pid")]
         for cual in cuales:
             pregunta("dwg_switch_target", {"target": f"pid:{cual}", "verify": True, "rebind": True}, 10)
@@ -139,7 +139,7 @@ def delante() -> str:
         abiertos = pregunta("dwg_list_open_documents").get("documents") or []
     except Fallo:
         return ""
-    return next((programas._corto(d.get("name"), 90) for d in abiertos if isinstance(d, dict) and d.get("active")), "")
+    return next((programas.en_corto(d.get("name"), 90) for d in abiertos if isinstance(d, dict) and d.get("active")), "")
 
 
 def contesta() -> bool:

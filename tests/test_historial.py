@@ -148,7 +148,7 @@ class PlanoTests(ConHistorial):
         self.assertEqual((self.una().op.estado, self.una().op.ultimo.sabido, len(self.acad.o)), ("completada", op.SIN_RESPUESTA, 6))
 
     def test_no_answer_and_nothing_changed(self):
-        with self.assertRaisesRegex(Fallo, "no se hizo. El plano está como antes") as f:
+        with self.assertRaisesRegex(Fallo, "no se ve ningún cambio desde entonces: está como antes. No me consta si llegó a empezar") as f:
             self.corta(hecho=False, vuelve=True)
         self.assertEqual((f.exception.code, self.una().op.estado), ("PLANO_NO_SE_HIZO", "fallida"))
 
@@ -170,7 +170,7 @@ class PlanoTests(ConHistorial):
 
     def test_the_next_time_it_looks_before_proposing(self):
         """Escalar dos veces no es escalar una: antes de proponer otro cambio se mira si el anterior se hizo."""
-        for hecho, dice, estado in ((True, "SÍ se hizo", "completada"), (False, "no se hizo", "fallida")):
+        for hecho, dice, estado in ((True, "SÍ se hizo", "completada"), (False, "no dejó ningún cambio que se vea", "fallida")):
             with self.subTest(hecho=hecho):
                 self.setUp()
                 self.sin_saber(hecho)
@@ -188,7 +188,7 @@ class PlanoTests(ConHistorial):
         self.assertEqual((f.exception.code, self.una().op.estado), ("PLANO_SIN_ACLARAR", "incierta"))
         # tampoco con una orden suelta, ni se le llega a pedir permiso
         p = programas.POR_ID["autocad"]
-        programas._mira.side_effect = lambda a: (p, a["herramienta"], a["datos"], "cambia", {"version": "2.6.1", "herramientas": []})
+        programas.valida.side_effect = lambda a: (p, a["herramienta"], a["datos"], "cambia", {"version": "2.6.1", "herramientas": []})
         suelta = {"programa": "autocad", "herramienta": "dwg_erase_entities", "datos": {"handles": ["A1"]}}
         with self.assertRaisesRegex(Fallo, "no se sabe si se hizo"):
             programas.propone(suelta)

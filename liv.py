@@ -5,7 +5,7 @@ import sys
 import threading
 import time
 
-from nucleo import VERSION, actualiza, conectores, copia, correo, instala, limpia, lugar, nube, pc, pedidos, personalidad, programas, tareas, tecla, unica, ventana, vozpro
+from nucleo import VERSION, actualiza, conectores, copia, correo, instala, limpia, lugar, montaje, nube, pc, pedidos, personalidad, programas, tareas, tecla, unica, ventana, vozpro
 from nucleo.errores import Fallo
 from nucleo.servidor import Liv, Servidor
 
@@ -54,6 +54,7 @@ def main() -> int:
     except Fallo:
         pass                                    # el disco no deja: se quedan como estaban
     threading.Thread(target=conectores.ACTIVOS.arranca, daemon=True, name="liv-mcp").start()
+    montaje.monta()                               # quien controla cada programa: antes de que nadie pueda pedir nada
     liv = Liv()
     if recuperada:
         liv.decir.append(recuperada)

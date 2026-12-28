@@ -26,7 +26,7 @@ from collections import Counter
 
 from urllib.parse import urlsplit
 
-from . import enlaces, llaves, lugar, monday_guia, pc, programas
+from . import llaves, lugar, monday_guia, pc, programas
 from .errores import Fallo
 
 ESPACIOS = 40                   # espacios de trabajo que se recorren
@@ -212,7 +212,7 @@ def _pide(herramienta: str, **datos):
         raise Fallo(f"El conector de Monday ya no trae «{herramienta}».", "MONDAY_NO_ESTA", 502)
     campos = (getattr(la, "input_schema", None) or {}).get("properties") or {}
     try:
-        dicho = programas._mcp()._resultado(enlaces.ACTIVOS.llama("monday", herramienta, {k: v for k, v in datos.items() if k in campos}), 6_000_000)
+        dicho = programas.pide_a("monday", herramienta, {k: v for k, v in datos.items() if k in campos}, cabe=6_000_000)
     except Fallo as fallo:
         raise programas._claro(p, fallo) from None
     if isinstance(dicho, list):

@@ -1,8 +1,10 @@
 """Que hace un programa que LIV ha escrito para Revit, AutoCAD o Blender, leido en el propio codigo.
 
 Sirve para la tarjeta de permiso: lo que el modelo dice que hace va con su nombre, y al lado va esto, que no depende de el. Se
-buscan las ordenes que cambian cosas, por su nombre. Encontrar una es seguro; no encontrarla solo se dice si en ningun sitio
-del texto (ni en un comentario) hay nada parecido y el codigo no usa nada de fuera, que podria hacerlo sin nombrarlo.
+buscan por su nombre las ordenes conocidas que cambian cosas. Es una ayuda para leer, no un certificado: una orden puede estar
+y no llegar a usarse, y otra que no este en la lista, o que se llame de forma indirecta, no se ve. Por eso no encontrar algo se
+dice como lo que es («no he visto llamadas conocidas para…»), y nunca como que no lo hace. Lo que LIV si puede asegurar es de
+sus propios guiones, que son fijos y se comprueban antes de mandarlos.
 """
 from __future__ import annotations
 
@@ -51,7 +53,7 @@ FUERA = {"cs": r"\b(Process|HttpClient|WebClient|WebRequest|Socket|Registry|Acti
          "py": r"\b(subprocess|socket|requests|urllib|ctypes|importlib|eval|exec|__import__|getattr)\b|\bos\.",
          "lisp": r"."}
 DE = {"revit": ("cs", REVIT), "autocad": ("cs", AUTOCAD), "blender": ("py", BLENDER)}
-NO = {"Borra": "borre", "Guarda": "guarde", "Saca": "saque archivos"}      # lo que se dice que no hace, si no aparece
+NO = {"Borra": "borrar", "Guarda": "guardar", "Saca": "sacar archivos"}      # lo que se dice que no se ha visto
 
 
 def lee(programa: str, codigo: str, lisp: bool = False) -> tuple[list[str], list[str]]:
@@ -67,5 +69,5 @@ def lee(programa: str, codigo: str, lisp: bool = False) -> tuple[list[str], list
     else:
         faltan = [NO[dice.split()[0]] for dice, malo, busca in cuales if malo and dice.split()[0] in NO and not re.search(busca, codigo, re.I)]
         if faltan:
-            hace.append("No tiene nada que " + (", ".join(faltan[:-1]) + " ni " if len(faltan) > 1 else "") + faltan[-1] + ".")
+            hace.append("No he visto llamadas conocidas para " + (", ".join(faltan[:-1]) + " ni " if len(faltan) > 1 else "") + faltan[-1] + ".")
     return hace, ojo

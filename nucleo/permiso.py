@@ -25,7 +25,7 @@ def _frases(x, tope: int) -> str:
 
 
 def _programa(args: dict, propuesta: Propuesta | None) -> dict:
-    p, herramienta, datos, como, _enlace = programas._mira(args)
+    p, herramienta, datos, como, _enlace = programas.valida(args)
     donde = p.nombre
     if como == "script":
         e = programas.explicado(args)

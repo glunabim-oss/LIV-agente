@@ -365,6 +365,8 @@ SI SE CIERRA O SE RECARGA A MITAD
 - Si se cierra a mitad de algo que le pediste hablando, al abrirla ves qué le
   pediste y qué llegó a hacer. Lo que no sabe, te dice que no lo sabe: solo te
   ofrece pedirlo otra vez cuando consta que no llegó a empezar.
+- Si hablando con ella quedó algo esperando tu permiso, al abrirla te dice qué
+  era y que no se hizo, para que se lo pidas otra vez.
 - Solo hay una LIV abierta. Si abres INICIAR_LIV.cmd otra vez, te pone
   delante la que ya tienes.
 
@@ -578,13 +580,22 @@ Mientras, sigue libre para ti.
   quedó y, en su chat, pulsa «Volver a hacerlo» o «Darlo por acabado».
 - Lo mismo si uno falla, por ejemplo sin internet: no hace falta escribirlo de
   nuevo.
+- Que LIV termine de contestar no es que el trabajo haya acabado. Si dejó una
+  tarjeta esperando tu clic y cierras LIV, lo que pediste sigue guardado con
+  sus fotos, en cualquier chat. Al abrirla sale «esperaba tu clic»: eso no se
+  hizo. Pulsa «Volver a prepararlo» y te lo enseña otra vez, leyendo cómo está
+  todo ahora, o «Ya no hace falta». La tarjeta de antes ya no vale.
+- Tu «sí» queda escrito en el disco antes de hacer nada. Si LIV se cierra
+  mientras lo hace, al abrirla te dice que lo aprobaste y que puede estar
+  hecho: míralo antes de repetirlo.
 
 Si le pides trabajo desde su pantalla («LIV»), se abre un chat con lo que
 llevabais hablado. Lo que pides desde otra pestaña (Correo, Agenda...) sale en
 «Desde otras pestañas» y no se guarda como chat.
 Los chats se guardan en este PC, se quedan al cerrar LIV y entran en la copia
 de seguridad de cada día. Las fotos que mandas no se guardan: queda su nombre.
-Solo las de un trabajo repartido están en el disco, y se borran cuando acaba.
+Solo están en el disco las de un trabajo repartido o que espera tu clic, y se
+borran cuando acaba.
 Al retomar uno tras cerrar LIV, Claude recibe un resumen de lo último, no el
 chat entero: si importa un dato antiguo, díselo otra vez.
 
@@ -1535,8 +1546,9 @@ Cómo trabaja en ellos:
   y no escribe en otro: si cambias de dibujo, te lo dice y no toca nada.
 - Si para hacerlo LIV tiene que escribir un código (en Revit, AutoCAD o
   Blender), la tarjeta te lo cuenta en palabras: qué va a cambiar y qué se
-  queda igual. Aparte te dice lo que ha comprobado leyendo ese código, y avisa
-  junto a los botones si borra, guarda o saca archivos. El código está plegado
+  queda igual. Aparte te dice lo que ha visto en ese código, y avisa junto a
+  los botones si borra, guarda o saca archivos. Lo busca por nombres conocidos:
+  es una pista, no una garantía de que no haga otra cosa. El código está plegado
   en «Ver el código», por si quieres mirarlo.
 - Si una tarjeta reemplaza a otra, la vieja se quita sola.
 - Avisa de lo delicado: a quién escribirá Google, si se sincroniza con el
@@ -1558,9 +1570,11 @@ Cómo trabaja en ellos:
   entre medias, los dos comparten copia, y te lo digo ahí.
 - EL ANTES Y EL DESPUÉS: la tarjeta enseña el plano dibujado antes de que digas
   que sí. En rojo, lo que se va a borrar; en azul, lo que cambia de capa; en
-  gris, lo que se queda. El botón «Cómo quedará» quita lo rojo.
-  Al acabar, LIV vuelve a leer el plano y sale debajo, en el chat, con lo que
-  hay de verdad. Lo que no cuadra va rodeado con un aro rojo.
+  gris, lo que se queda. El botón «Previsto» quita lo rojo.
+  Al acabar, LIV vuelve a leer el plano y sale «Después» debajo, en el chat,
+  solo con lo que ha leído: objetos y medidas. Lo que no cuadra va rodeado con
+  un aro rojo. Si no puede volver a leerlo, dice «sin lectura posterior» y
+  enseña lo previsto con ese nombre.
   «Ver en grande» lo abre entero: la rueda acerca, arrastrando te mueves y con
   doble clic vuelves a verlo todo.
   Es una ayuda para mirar: los textos salen como un recuadro, y si el plano es
