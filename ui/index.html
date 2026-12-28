@@ -18,6 +18,7 @@
 <script defer src="/pedido.js"></script>
 <script defer src="/gasto.js"></script>
 <script defer src="/carta.js"></script>
+<script defer src="/equipo.js"></script>
 <script defer src="/tablero.js"></script>
 <script defer src="/graba.js"></script>
 <script defer src="/reuniones.js"></script>
@@ -1014,31 +1015,60 @@
       </div>
     </section>
 
-    <section class="tema" id="tPc" aria-label="Tu PC">
+    <section class="tema" id="tPc" aria-label="Tu PC" data-ver="resumen">
       <div class="cabeza">
         <h2>Tu PC</h2>
-        <div class="frases">
-          <button type="button" data-di="Mira mi pantalla">Mira mi pantalla</button>
-          <button type="button" data-di="¿Cómo va mi PC?">¿Cómo va mi PC?</button>
+        <div class="mo-vistas" id="pcVer" role="group" aria-label="Qué ver">
+          <button type="button" data-ver="resumen" aria-pressed="true">Resumen</button>
+          <button type="button" data-ver="procesos" aria-pressed="false">Procesos</button>
+          <button type="button" data-ver="voz" aria-pressed="false">Voz y servicios</button>
         </div>
+        <button type="button" class="nueva-tarea" id="pcPantalla" title="Le hago una foto a tu pantalla ahora y te digo lo que hay. Pasa por Claude">Que LIV mire mi pantalla</button>
       </div>
       <div class="cuerpo c-pc">
-        <section class="panel vivo">
-          <h3>Tu PC <i>en vivo</i></h3>
+        <section class="panel pc-ancho vivo" data-pc="resumen">
+          <h3>Rendimiento <i class="pc-vivo">en vivo</i></h3>
           <div id="sistema"></div>
+          <button type="button" class="ca-liso" id="pcDetalle">Ver detalles del equipo</button>
           <p class="equipo" id="equipo" hidden></p>
         </section>
-        <section class="panel">
-          <h3>Accesos rápidos <i>los que más abres</i></h3>
-          <div class="teselas" id="accesos"></div>
+        <div class="lateral" data-pc="resumen">
+          <section class="panel">
+            <h3>Accesos rápidos <i>lo que más abres</i></h3>
+            <div class="teselas" id="accesos"></div>
+          </section>
+          <section class="panel" id="pVentanas" hidden>
+            <h3>Ventanas abiertas <i id="nVentanas"></i></h3>
+            <ul id="ventanas"></ul>
+            <button type="button" class="ca-liso" id="todasVentanas" hidden></button>
+            <button type="button" class="mas" id="verVentanas" title="Los títulos de tus ventanas se leen en este PC y no salen de él"></button>
+          </section>
+          <p class="callado">Solo miro tu pantalla cuando me lo pides.</p>
+        </div>
+
+        <section class="panel pc-ancho pc-lista" id="pcLista" data-pc="procesos" aria-label="Lo que está abierto">
+          <input type="search" id="pcBusca" placeholder="Buscar aplicación" aria-label="Buscar aplicación" autocomplete="off" spellcheck="false">
+          <div class="pc-titulos" id="pcOrden"><span>Aplicación</span>
+            <button type="button" data-orden="cpu" title="Ordenar por procesador">CPU</button>
+            <button type="button" data-orden="mem" title="Ordenar por memoria">Memoria</button>
+            <button type="button" data-orden="gpu" title="Ordenar por gráfica">GPU</button></div>
+          <div class="pc-rueda"><ul id="pcApps"></ul>
+            <button type="button" class="ca-liso" id="pcFondoAbre" aria-expanded="false" hidden></button>
+            <ul id="pcFondo" hidden></ul>
+            <p class="callado" id="pcDice" role="status" hidden></p></div>
         </section>
-        <section class="panel" id="pVentanas" hidden>
-          <h3>En tu PC ahora <i id="nVentanas"></i></h3>
-          <div id="ventanas"></div>
-          <button type="button" class="mas" id="verVentanas" title="Los títulos de tus ventanas se leen en este PC y no salen de él"></button>
-        </section>
-        <section class="panel">
-          <h3>Sonido <i>de este PC</i></h3>
+        <aside class="panel pc-uno" id="pcUno" data-pc="procesos" aria-label="El programa elegido"></aside>
+
+        <section class="panel pc-ancho pc-sonido" data-pc="voz" aria-label="Sonido">
+          <div class="aparato">
+            <label for="sMic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg>Micrófono</label>
+            <select id="sMic"></select><button type="button" id="sMicPrueba">Probar</button>
+            <div class="medida"><div>Nivel de entrada<em id="microDice">cerrado</em></div><i id="micro"></i></div>
+          </div>
+          <div class="aparato">
+            <label for="sSalida"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.500h3.500L12 6v12l-4.500-3.500H4zM15.500 9.500a3.500 3.500 0 0 1 0 5M18 7a7 7 0 0 1 0 10"/></svg>Por dónde sueno</label>
+            <select id="sSalida"></select><button type="button" id="sSalidaPrueba">Probar</button>
+            <div class="pc-teclas"><span>Volumen y música del equipo</span>
           <div class="teclas" id="sonido">
             <button type="button" data-accion="anterior" title="Pista anterior" aria-label="Pista anterior">
               <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
@@ -1054,36 +1084,36 @@
             <button type="button" data-accion="subir_volumen" title="Subir el volumen" aria-label="Subir el volumen">
               <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4zM18 8h2v3h3v2h-3v3h-2v-3h-3v-2h3z"/></svg></button>
           </div>
-          <div class="aparato">
-            <label for="sMic">Micrófono</label>
-            <select id="sMic"></select><button type="button" id="sMicPrueba">Probar</button>
-            <div class="medida"><div>Lo que oigo<em id="microDice">cerrado</em></div><i id="micro"></i></div>
+            </div>
           </div>
           <div class="aparato">
-            <label for="sSalida">Por dónde sueno</label>
-            <select id="sSalida"></select><button type="button" id="sSalidaPrueba">Probar</button>
-            <label class="volumen" for="sVolumen">Volumen de mi voz<em id="sVolumenDice">100 %</em></label>
+            <span class="pc-rotulo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H11l-4 3.500V16H4z"/></svg>Voz de LIV</span>
+            <p class="pc-voz"><b id="pcVoz">—</b><button type="button" class="ca-liso" id="pcCambiaVoz">Cambiar</button></p><button type="button" id="pcEscucha" title="Una frase corta, con la voz que tengo puesta" hidden>Escuchar</button>
+            <label class="volumen" for="sVolumen">Volumen de LIV<em id="sVolumenDice">100 %</em></label>
             <input type="range" id="sVolumen" min="10" max="100" step="5" value="100">
           </div>
+          <p class="callado" id="sDice" role="status" hidden></p>
           <details class="aparato-mas">
-            <summary>Configurar el micrófono</summary>
+            <summary>Ajustes avanzados</summary>
             <label><input type="checkbox" id="sRuido" checked> Quitar el ruido de fondo</label>
             <label><input type="checkbox" id="sEco" checked> Quitar el eco de los altavoces</label>
             <label><input type="checkbox" id="sSube" checked> Subir el volumen si hablas bajo</label>
+            <button type="button" class="ca-liso" id="sRestablece" title="Vuelve al micrófono y a la salida de Windows, con los ajustes de fábrica">Restablecer el sonido</button>
+            <p class="callado">La voz gratis del navegador sale siempre por la salida de Windows; las demás, por la que elijas.</p>
           </details>
-          <p class="callado" id="sDice" role="status" hidden></p>
-          <button type="button" class="mas" id="sRestablece" title="Vuelve al micrófono y a la salida de Windows, con los ajustes de fábrica">Restablecer el sonido</button>
-          <p class="callado">La voz gratis del navegador sale siempre por la salida de Windows; las demás, por la que elijas.</p>
         </section>
-        <section class="panel sent">
-          <h3>Sentidos <i>con qué funciono</i></h3>
-          <ul id="sentidos"></ul>
-        </section>
-        <section class="panel">
-          <h3>Este mes <i id="mes"></i></h3>
-          <div class="medida"><div>Claude<em id="mesClaude">—</em></div></div>
-          <div class="medida" id="mesVoz" hidden><div>ElevenLabs<em id="mesVozDice"></em></div><i id="mesVozBarra"></i></div>
-        </section>
+        <div class="lateral" data-pc="voz">
+          <section class="panel sent">
+            <h3>Servicios de LIV</h3>
+            <ul id="sentidos"></ul>
+          </section>
+          <section class="panel">
+            <h3>Consumo <i id="mes"></i></h3>
+            <div class="medida"><div>Claude<em id="mesClaude">—</em></div></div>
+            <div class="medida" id="mesVoz" hidden><div>ElevenLabs<em id="mesVozDice"></em></div><i id="mesVozBarra"></i></div>
+            <button type="button" class="ca-liso" id="pcGasto">Ver el detalle</button>
+          </section>
+        </div>
       </div>
     </section>
 

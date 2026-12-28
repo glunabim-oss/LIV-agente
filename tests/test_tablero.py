@@ -120,10 +120,14 @@ class EnWindowsTests(Caso):
             self.assertTrue(red[0] >= 0 and red[1] >= 0, red)
         titulos = tablero._titulos()
         self.assertIsInstance(titulos, list)
-        self.assertTrue(all(isinstance(t, str) and t for t in titulos), titulos)
+        self.assertTrue(all(t["titulo"] and t["asa"] for t in titulos), titulos)
         visto = tablero.ventanas()
         self.assertTrue(visto["ver"])
         self.assertEqual(visto["cuantas"] > 0, bool(visto["delante"]))
+
+
+def T(*titulos):
+    return [{"titulo": t, "asa": n + 1, "pid": 0} for n, t in enumerate(titulos)]
 
 
 class VentanasTests(Caso):
@@ -134,15 +138,14 @@ class VentanasTests(Caso):
     def test_the_window_in_front_comes_first_and_liv_is_not_counted(self):
         titulos = ["LIV", "Planta2.rvt  -  Revit", "Program Manager", "", "Excel", "LIV - Microsoft Edge"] + [
             f"Ventana {n}" for n in range(20)]
-        with mock.patch.object(tablero, "WINDOWS", True), mock.patch.object(tablero, "_titulos", return_value=titulos):
+        with mock.patch.object(tablero, "WINDOWS", True), mock.patch.object(tablero, "_titulos", return_value=T(*titulos)):
             visto = tablero.ventanas()
         self.assertEqual(visto["delante"], "Planta2.rvt - Revit")
-        self.assertEqual(visto["otras"][0], "Excel")
-        self.assertEqual(len(visto["otras"]), tablero.TOPE_VENTANAS)
+        self.assertEqual([p["nombre"] for p in visto["programas"]][:2], ["Planta2.rvt - Revit", "Excel"])
         self.assertEqual(visto["cuantas"], 22)
 
     def test_a_very_long_title_is_cut(self):
-        with mock.patch.object(tablero, "WINDOWS", True), mock.patch.object(tablero, "_titulos", return_value=["x" * 400]):
+        with mock.patch.object(tablero, "WINDOWS", True), mock.patch.object(tablero, "_titulos", return_value=T("x" * 400)):
             self.assertEqual(len(tablero.ventanas()["delante"]), tablero.TOPE_TITULO)
 
     def test_hidden_means_the_titles_are_not_even_read(self):
@@ -151,7 +154,7 @@ class VentanasTests(Caso):
             self.assertFalse(tablero.ver_ventanas(False))
             self.assertEqual(tablero.ventanas(), {"ver": False})
             self.assertFalse(lugar.ajustes()["ver_ventanas"], "y se recuerda al volver a abrir")
-        with mock.patch.object(tablero, "WINDOWS", True), mock.patch.object(tablero, "_titulos", return_value=["Bloc de notas"]):
+        with mock.patch.object(tablero, "WINDOWS", True), mock.patch.object(tablero, "_titulos", return_value=T("Bloc de notas")):
             self.assertTrue(tablero.ver_ventanas(True))
             self.assertEqual(tablero.ventanas()["delante"], "Bloc de notas")
 
@@ -233,7 +236,7 @@ class AccesosTests(Caso):
         self.assertEqual(tablero.recientes(), [])
         lugar.TABLERO.write_text('{"accesos": [1, 2], "archivos": {"a": 1}}', encoding="utf-8")
         self.assertEqual(tablero.recientes(), [])
-        self.assertEqual(set(tablero.vivo()), {"sistema", "pendientes", "accesos", "ventanas", "archivos", "tiempo",
+        self.assertEqual(set(tablero.vivo()), {"sistema", "pendientes", "accesos", "ventanas", "tiempo",
                                                "encargos", "rutinas", "agenda", "correo", "tareas", "proyectos", "reuniones"})
 
     def test_the_tools_tell_the_panels_what_they_touched(self):

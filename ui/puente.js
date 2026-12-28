@@ -193,7 +193,7 @@ function lecturas(){
       :estado.modo!=='local'?(vozDicha()||'en línea'):estado.voz.instalada?'natural'+donde(estado.voz.donde):'de Windows'},
     {t:'internet',v:estado.internet?'sí':'no'},
     ...extras(),
-    ...(estado.equipo?[{t:'equipo',v:estado.equipo.texto}]:[]),
+    ...(estado.equipo?[{t:'equipo',v:estado.equipo.texto,cpu:estado.equipo.cpu,grafica:estado.equipo.grafica}]:[]),
   ]);
 }
 // Lo que se le ha añadido: habilidades y conectores (MCP). Solo si hay.
@@ -1100,6 +1100,17 @@ function vozMia(caja){
 // qué voz, oírla y quitarla. La clave no vuelve del servidor ni se queda escrita.
 const proActiva=()=>!!(estado&&estado.voz_pro&&estado.voz_pro.activa);
 let vocesPro=null;
+// Una frase corta con una voz de ElevenLabs, para oírla antes de elegirla o para comprobar por dónde suena.
+async function pruebaVoz(voz){
+  if(ocupada||viva){aviso('Espera a que termine lo que estoy haciendo.');return}
+  try{
+    despierta();
+    const audio=await (await pide('voz_prueba',{voz})).blob();
+    callada=false;
+    await suena(audio);
+  }catch(e){fallo(e)}
+  finally{if(!viva&&!ocupada)pon('reposo')}
+}
 function vozPro(caja){
   const pro=estado.voz_pro||{};
   const texto=document.createElement('p');
@@ -1152,17 +1163,7 @@ function vozPro(caja){
   };
   const prueba=document.createElement('button');
   prueba.type='button';prueba.textContent='probar';
-  prueba.onclick=async()=>{
-    if(ocupada||viva){aviso('Espera a que termine lo que estoy haciendo.');return}
-    prueba.disabled=true;
-    try{
-      despierta();
-      const audio=await (await pide('voz_prueba',{voz:lista.value})).blob();
-      callada=false;
-      await suena(audio);
-    }catch(e){fallo(e)}
-    finally{prueba.disabled=false;if(!viva&&!ocupada)pon('reposo')}
-  };
+  prueba.onclick=async()=>{prueba.disabled=true;await pruebaVoz(lista.value);prueba.disabled=false};
   // Cómo habla: natural (como una persona), tal cual, tranquila o suave. Se oye al momento con «probar».
   const tonos=document.createElement('div');
   tonos.className='tonos';
@@ -2034,6 +2035,8 @@ const MANOS={
   // Un clic en un acceso o en un archivo: lo abre este PC, de su propia lista.
   abre:async(que,n,nombre)=>{try{await dame('tablero_abre',{que,n,nombre})}catch(e){fallo(e)}vigila()},
   tecla:async accion=>{try{await dame('sonido',{accion})}catch(e){fallo(e)}},
+  // Traer una ventana delante: solo si este PC la tiene abierta ahora.
+  ventana:async asa=>{try{await dame('procesos',{ve:asa})}catch(e){fallo(e)}},
   ventanas:async ver=>{try{LivTablero.pinta(await dame('tablero_ventanas',{ver}))}catch(e){fallo(e)}},
   // Una frase a un clic entra como si la hubieras escrito.
   di:frase=>{$('dicho').value=frase;$('barra').onsubmit({preventDefault(){}})},
@@ -2095,6 +2098,9 @@ const MANOS={
   // Dejar una frase empezada en la barra, para que la acabes tú.
   escribe:texto=>{LivEscenas.escribir(true);$('dicho').value=texto;$('dicho').focus()},
   calla:()=>callaYa(),
+  ajuste:cual=>abreAjuste(cual),
+  procesos:cuerpo=>dame('procesos',cuerpo),
+  hayVoz:()=>proActiva(),pruebaVoz:()=>pruebaVoz(estado.voz_pro.voz),
   ponCorreo:()=>abreAjuste('correo'),
   adjunta:archivos=>adjunta(archivos),
   // Las imágenes y los adjuntos del correo que se ve. Van del PC a la ventana; no pasan por el modelo.

@@ -53,6 +53,8 @@ function abre(contesta=()=>null,guarda=()=>null,piezas={}){
   for(const [,f] of html.matchAll(/data-filtro="([^"]*)"/g)){const b=new El('button');b.dataset.filtro=f;ids.correoFiltros.append(b)}
   for(const [,sitio] of html.matchAll(/data-sitio="([^"]+)"/g)){const b=new El('button');b.dataset.sitio=sitio;ids.correoSitios.append(b)}
   for(const x of ['desarrollo','congelado','terminado']){const b=new El('button');b.dataset.donde=x;b.append(new El('i'));ids.caDonde.append(b)}
+  for(const x of ['resumen','procesos','voz']){const b=new El('button');b.dataset.ver=x;ids.pcVer.append(b)}
+  for(const x of ['cpu','mem','gpu']){const b=new El('button');b.dataset.orden=x;ids.pcOrden.append(b)}
   for(const x of ['recientes','proyecto','favoritos']){const b=new El('button');b.dataset.ver=x;ids.fiVer.append(b)}
   for(const x of ['resumen','tareas','archivos','reuniones','finanzas','actividad']){const b=new El('button');b.dataset.hoja=x;ids.caHojas.append(b)}
   for(const x of ['personas','empresas','sugeridos']){const b=new El('button');b.dataset.ver=x;ids.geVer.append(b)}
@@ -91,12 +93,14 @@ function abre(contesta=()=>null,guarda=()=>null,piezas={}){
     archivos:async cuerpo=>{hecho.push(['archivos',plano(cuerpo)]);const r=piezas.archivos?await piezas.archivos(plano(cuerpo)):null;if(r instanceof Error)throw r;return r||ESTANTE()},
     vistaArchivo:async(id,pagina)=>{hecho.push(['vista',id,pagina]);const r=piezas.vista?await piezas.vista(id,pagina):{url:'blob:1',paginas:1};if(r instanceof Error)throw r;return r},
     miraAdjuntos(){hecho.push(['mira-adjuntos'])},
+    procesos:async cuerpo=>{hecho.push(['procesos',plano(cuerpo)]);const r=piezas.procesos?await piezas.procesos(plano(cuerpo)):null;if(r instanceof Error)throw r;return r||PROCESOS()},
+    hayVoz:()=>!!piezas.hayVoz,pruebaVoz:()=>hecho.push(['prueba-voz']),ajuste:c=>hecho.push(['ajuste',c]),
     // Los proyectos: lo que el panel guarda con un clic, las carpetas que enseña para elegir y lo que abre.
     proyecto:async dato=>{hecho.push(['proyecto',plano(dato)]);const r=piezas.proyecto?await piezas.proyecto(plano(dato)):null;if(r instanceof Error)throw r;return r},
     carpetas:async ruta=>{hecho.push(['carpetas',ruta]);const r=piezas.carpetas?await piezas.carpetas(ruta):null;if(r instanceof Error)throw r;return r},
     proyectoAbre:async(n,rel)=>{hecho.push(rel===undefined?['abre',n]:['abre',n,rel]);const r=piezas.abre?await piezas.abre(n,rel):{dice:'Abierto.'};if(r instanceof Error)throw r;return r}};
-  const caja={LivTaller:{trae(){},frases:()=>[],di(){}},URL:{revokeObjectURL:u=>hecho.push(['suelta',u])},
-    document:{getElementById:id=>ids[id],createElement:tag=>new El(tag),createTextNode:t=>Object.assign(new El('#text'),{_texto:t}),body,
+  const caja={LivTaller:{trae(){},frases:()=>[],di(){}},setInterval:()=>0,URL:{revokeObjectURL:u=>hecho.push(['suelta',u])},
+    document:{getElementById:id=>ids[id],createElement:tag=>new El(tag),createElementNS:(_,tag)=>new El(tag),createTextNode:t=>Object.assign(new El('#text'),{_texto:t}),body,
       // Como en la página de verdad, <body> también lleva data-escena: solo los botones cambian de escena.
       querySelectorAll:que=>que==='#temas [data-escena]'?enTemas:que==='button[data-escena]'?deEscena:que==='[data-escena]'?[body,...deEscena]
                             :que==='[data-di]'?deFrase:[],
@@ -105,7 +109,8 @@ function abre(contesta=()=>null,guarda=()=>null,piezas={}){
     setTimeout:(fn,ms)=>relojes.push({fn,ms}),clearTimeout:n=>{if(relojes[n-1])relojes[n-1].fn=null},
   };
   vm.createContext(caja);
-  vm.runInContext(ui('cartera.js')+'\n'+ui('gente.js')+ui('antes.js')+ui('archivos.js')+'\n'+ui('reuniones.js')+'\n'+ui('cuaderno.js')+'\n'+ui('conexiones.js')+'\n'+ui('tablon.js')+'\n'+ui('sistema.js')+'\n'+ui('monday.js')+'\n'+ui('carta.js')+'\n'+ui('semana.js')+'\n'+ui('marco.js')+'\n'+ui('escenas.js')+'\nthis.E=LivEscenas;this.R=LivReuniones;',caja);
+  vm.runInContext(ui('cartera.js')+'\n'+ui('gente.js')+ui('antes.js')+ui('equipo.js')+ui('archivos.js')+'\n'+ui('reuniones.js')+'\n'+ui('cuaderno.js')+'\n'+ui('conexiones.js')+'\n'+ui('tablon.js')+'\n'+ui('sistema.js')+'\n'+ui('monday.js')+'\n'+ui('carta.js')+'\n'+ui('semana.js')+'\n'+ui('marco.js')+'\n'+ui('escenas.js')+'\nthis.E=LivEscenas;this.R=LivReuniones;',caja);
+  vm.runInContext('this.LivEquipo=LivEquipo',caja);
   const E=caja.E;
   E.arranca(manos);
   const espera=()=>new Promise(r=>setImmediate(r));
@@ -113,7 +118,7 @@ function abre(contesta=()=>null,guarda=()=>null,piezas={}){
   const tecla=(key,en)=>{for(const fn of oye.keydown||[])fn({key,target:{tagName:en||'BODY'}})};
   const clic=en=>{for(const fn of oye.click||[])fn({target:en})};
   const pasaTiempo=()=>{for(const r of relojes.splice(0))if(r.fn)r.fn()};
-  return {antes,E,ids,hecho,pedido,body,espera,pestana,deEscena,deFrase,tecla,clic,relojes,pasaTiempo};
+  return {caja,antes,E,ids,hecho,pedido,body,espera,pestana,deEscena,deFrase,tecla,clic,relojes,pasaTiempo};
 }
 const DONDE='C:\\Users\\ana\\Documents\\LIV\\Adjuntos';
 const dos=n=>String(n).padStart(2,'0');
@@ -170,7 +175,7 @@ test('Las pestañas y los botones «volver» cambian de escena, y las frases de 
   assert.deepEqual(v.hecho.at(-1),['refresca'],'al abrir tu PC se piden sus medidas ya, sin esperar a la ronda');
   v.deEscena.find(b=>b.dataset.escena==='ella').onclick();
   assert.equal(v.E.cual(),'ella');
-  assert.ok(v.deFrase.length>=4);
+  assert.ok(v.deFrase.length>=2);
   v.deFrase[0].onclick();
   assert.deepEqual(v.hecho.at(-1),['di',v.deFrase[0].dataset.di]);
 });
@@ -2044,4 +2049,67 @@ test('Elegir un proyecto antes de abrir su pestaña manda sobre el último que t
   assert.equal(v.ids.fiSinCaja.hidden,false);
   botones(v.ids.fiSin)[0].onclick();await v.espera();
   assert.deepEqual(v.pedido.filter(p=>p.cual==='proyectos').at(-1),{cual:'proyectos',n:2,visto:'clic'});
+});
+
+// ───── Tu PC ─────
+const PROC=(exe,nombre,mem,mas={})=>({exe,nombre,cuantos:1,cpu:2,mem,gpu:0,ventanas:[],...mas});
+function PROCESOS(mas={}){return {apps:[PROC('revit.exe','Autodesk Revit',5300,{ventanas:[{asa:'11',titulo:'Hospital.rvt - Revit'}],archivo:{id:'a9',nombre:'Hospital.rvt',donde:'Hospital'},gpu:3}),
+  PROC('opera.exe','Opera',2150,{cuantos:9,cpu:7,ventanas:[{asa:'21',titulo:'Correo'},{asa:'22',titulo:'Planos'}]})],
+  fondo:[PROC('msmpeng.exe','Antivirus de Windows',290)],mas:4,ver:true,con_gpu:true,midiendo:false,...mas}}
+const filasDe=e=>e.children.map(li=>[li.children[0].children[0].textContent,li.children[1].textContent,li.children[2].textContent,li.children[4].textContent]);
+
+test('Tu PC tiene tres vistas, y LIV dice en su columna lo que conviene de cada una',async()=>{
+  const v=conArchivos({hayVoz:true});
+  v.E.pon('pc');
+  v.caja.LivEquipo.sistema({mem:{usada:13.4,total:15.6}});
+  assert.equal(v.ids.tPc.dataset.ver,'resumen');
+  assert.deepEqual([v.ids.apunteDice.textContent,v.ids.apunteHaz.textContent],['Estás usando el 86 % de la memoria.','Revisar procesos']);
+  v.ids.apunteHaz.onclick();
+  for(let i=0;i<4;i++)await v.espera();
+  assert.equal(v.ids.tPc.dataset.ver,'procesos');
+  assert.deepEqual([v.ids.apunteDice.textContent,v.ids.apunteHaz.textContent],['«Autodesk Revit» es lo que más memoria usa ahora.','Ver su ventana']);
+  v.ids.apunteHaz.onclick();
+  for(let i=0;i<4;i++)await v.espera();
+  assert.deepEqual(v.hecho.filter(h=>h[0]==='procesos').at(-1),['procesos',{ve:'11'}]);
+  v.ids.pcVer.children[2].onclick();
+  assert.equal(v.ids.apunteHaz.textContent,'Probar voz');
+  v.ids.apunteHaz.onclick();
+  assert.deepEqual(v.hecho.at(-1),['prueba-voz']);
+});
+
+test('Los procesos: ordenados, con su uso, y al lado el elegido con sus ventanas y su archivo; no se cierra nada',async()=>{
+  const v=conArchivos({});
+  v.E.pon('pc');v.ids.pcVer.children[1].onclick();
+  for(let i=0;i<4;i++)await v.espera();
+  assert.deepEqual(filasDe(v.ids.pcApps),[['Autodesk Revit','2 %','5,2 GB','3 %'],['Opera','7 %','2,1 GB','0 %']]);
+  assert.equal(v.ids.pcFondo.hidden,true);
+  assert.equal(v.ids.pcFondoAbre.textContent,'Ver los procesos en segundo plano (5)');
+  v.ids.pcOrden.children[0].onclick();
+  assert.deepEqual(filasDe(v.ids.pcApps).map(f=>f[0]),['Opera','Autodesk Revit']);
+  const uno=v.ids.pcUno;
+  assert.match(todoTexto(uno),/Autodesk Revit.*En ejecución.*Hospital\.rvt - Revit.*Uso de memoria5,2 GB/);
+  assert.deepEqual(botones(uno).map(b=>b.textContent),['Hospital.rvt - Revit','Ir a la ventana','Ver su archivo'],'ningún botón cierra programas');
+  elBoton(uno,'Ver su archivo').onclick();
+  assert.equal(v.E.cual(),'archivos');
+  v.E.pon('pc');
+  v.ids.pcBusca.value='opér';v.ids.pcBusca.oninput();
+  assert.deepEqual(filasDe(v.ids.pcApps).map(f=>f[0]),['Opera']);
+});
+
+test('Sin permiso para mirar las ventanas salen todos juntos y se dice; sin datos de la gráfica, no se inventan',async()=>{
+  const v=conArchivos({procesos:()=>PROCESOS({apps:[],fondo:[PROC('revit.exe','Autodesk Revit',5300,{gpu:null})],ver:false,con_gpu:false,mas:0})});
+  v.E.pon('pc');v.ids.pcVer.children[1].onclick();
+  for(let i=0;i<4;i++)await v.espera();
+  assert.deepEqual([v.ids.pcFondo.hidden,filasDe(v.ids.pcFondo)],[false,[['Autodesk Revit','2 %','5,2 GB','']]]);
+  assert.match(v.ids.pcDice.textContent,/No miro tus ventanas/);
+  assert.equal(v.ids.pcLista.dataset.gpu,'no');
+});
+
+test('Los servicios dicen con qué funciona, y un clic lleva a su ajuste',()=>{
+  const v=conArchivos({hayVoz:true});
+  v.caja.LivEquipo.servicios([{t:'cerebro',v:'Auto'},{t:'oído',v:'ElevenLabs'},{t:'voz',v:'Kate · ElevenLabs'},{t:'internet',v:'sí'},{t:'equipo',v:'Intel · RTX',cpu:'Intel Core i5',grafica:'RTX 3060'}]);
+  assert.deepEqual(v.ids.sentidos.children.map(li=>li.children.map(x=>x.textContent)),[['Asistente','Claude · Auto'],['Reconocimiento de voz','ElevenLabs'],['Internet','Conectado']]);
+  assert.deepEqual([v.ids.pcVoz.textContent,v.ids.pcEscucha.hidden],['Kate · ElevenLabs',false]);
+  v.ids.sentidos.children[0].onclick();v.ids.pcGasto.onclick();v.ids.pcCambiaVoz.onclick();
+  assert.deepEqual(v.hecho,[['ajuste','clave'],['ajuste','gasto'],['ajuste','voz']]);
 });

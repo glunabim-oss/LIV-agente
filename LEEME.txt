@@ -240,15 +240,8 @@ sola:
 - Archivos: lo último de tus carpetas y de las de tus proyectos, para
   buscarlo, verlo por dentro y llevarlo a donde haga falta. Y los encargos
   que hace aparte, con un botón para pararlos. Mira TUS ARCHIVOS.
-- Tu PC: procesador, memoria, gráfica (si es NVIDIA), disco y red; lo que
-  más le pides abrir; los
-  títulos de las ventanas abiertas (se leen y se enseñan aquí: no van a
-  Claude, ni a internet, ni se guardan; con «ocultar» deja de mirarlas);
-  las teclas de música y volumen; con qué micrófono te oye y por dónde
-  suena, para elegirlos, probarlos y ajustarlos («Restablecer el sonido» lo
-  deja como venía; la voz gratis del navegador sale siempre por la salida de
-  Windows); con qué
-  piensa, oye y habla; y lo gastado este mes en Claude y en ElevenLabs.
+- Tu PC: cómo va el equipo, qué está abierto y con qué te oye y te habla.
+  Mira TU PC POR DENTRO.
 - Trabajar: todo lo hablado, entero, con sus títulos, listas y tablas, y la
   barra de escribir siempre debajo. Es donde trabajar con ella en un programa:
   eliges a la derecha cuál (Revit, AutoCAD, SketchUp, Monday...) y ya no hace
@@ -456,6 +449,25 @@ No lee los formatos antiguos de Office (.doc, .xls, .ppt): guárdalos como
 .docx, .xlsx o .pptx. Tampoco PDF con contraseña, ni planos de AutoCAD o
 Revit. El lector de PDF se instala solo al abrir LIV con internet; ocupa
 menos de 1 MB.
+
+TU PC POR DENTRO
+----------------
+En la pestaña «Tu PC», sin hablar con LIV y sin gastar:
+- RESUMEN: procesador, memoria, gráfica (con NVIDIA, su uso y su temperatura),
+  disco y red. La memoria se pone en ámbar cuando pasa del 80 %. Al lado, lo
+  que más le pides abrir y tus ventanas, por programa: un clic trae delante la
+  que elijas. Los títulos se leen y se enseñan aquí: no van a Claude, ni a
+  internet, ni se guardan. Con «No mirarlas» deja de leerlos.
+- PROCESOS: qué programas gastan más memoria, procesador y gráfica. Un clic en
+  «CPU», «Memoria» o «GPU» los ordena. Del que elijas, sus ventanas, su
+  memoria del último minuto y, si está en tus carpetas, el archivo que tiene
+  abierto. LIV no cierra programas desde aquí: puede haber algo sin guardar.
+- VOZ Y SERVICIOS: con qué micrófono te oye, por dónde suena y con qué voz,
+  para elegirlos y probarlos. «Escuchar» dice una frase corta con la voz de
+  ElevenLabs que tengas puesta (gasta unos pocos créditos). «Restablecer el
+  sonido», en «Ajustes avanzados», lo deja como venía. Y lo gastado este mes.
+Solo mira tu pantalla cuando se lo pides: «Que LIV mire mi pantalla» le hace
+una foto en ese momento, y esa sí pasa por Claude.
 
 TUS ARCHIVOS
 ------------

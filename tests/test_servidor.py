@@ -480,7 +480,7 @@ class PanelesTests(Caso):
         avisos.pon("Llamar al proveedor", en_minutos=30)
         codigo, visto = self.dice("tablero")
         self.assertEqual(codigo, 200)
-        self.assertEqual(set(visto), {"sistema", "pendientes", "accesos", "ventanas", "archivos", "tiempo", "encargos",
+        self.assertEqual(set(visto), {"sistema", "pendientes", "accesos", "ventanas", "tiempo", "encargos",
                                       "rutinas", "agenda", "correo", "tareas", "proyectos", "reuniones"})
         self.assertEqual(visto["tareas"]["total"], 0)
         self.assertEqual(visto["reuniones"], {"grabando": 0, "en_ello": 0, "total": 0})
@@ -520,13 +520,13 @@ class PanelesTests(Caso):
 
     def test_hiding_the_windows_is_remembered(self):
         self.abre()
-        with mock.patch.object(tablero, "WINDOWS", True), mock.patch.object(tablero, "_titulos", return_value=["Excel", "Bloc"]):
+        with mock.patch.object(tablero, "WINDOWS", True), mock.patch.object(tablero, "_titulos", return_value=[{"titulo": t, "asa": n + 1, "pid": 0} for n, t in enumerate(("Excel", "Bloc"))]):
             codigo, visto = self.dice("tablero_ventanas", {"ver": False})
             self.assertEqual((codigo, visto["ventanas"]), (200, {"ver": False}))
             self.assertFalse(lugar.ajustes()["ver_ventanas"])
             self.assertEqual(self.dice("tablero")[1]["ventanas"], {"ver": False})
             visto = self.dice("tablero_ventanas", {"ver": True})[1]["ventanas"]
-            self.assertEqual((visto["delante"], visto["otras"], visto["cuantas"]), ("Excel", ["Bloc"], 2))
+            self.assertEqual((visto["delante"], [p["nombre"] for p in visto["programas"]], visto["cuantas"]), ("Excel", ["Excel", "Bloc"], 2))
 
     def test_an_errand_runs_apart_is_seen_in_the_panels_and_announced_once(self):
         encarga = {"type": "tool_use", "id": "toolu_e", "name": "encargar",
@@ -727,7 +727,7 @@ class PanelesTests(Caso):
         # Se ensenan en la ventana y nada mas: ni van a Claude ni se guardan en el registro de turnos.
         self.abre(respuesta([{"type": "text", "text": "Hola."}]))
         with mock.patch.object(tablero, "WINDOWS", True), \
-                mock.patch.object(tablero, "_titulos", return_value=["Nóminas diciembre.xlsx - Excel"]):
+                mock.patch.object(tablero, "_titulos", return_value=[{"titulo": "Nóminas diciembre.xlsx - Excel", "asa": 1, "pid": 0}]):
             self.assertEqual(self.dice("tablero")[1]["ventanas"]["delante"], "Nóminas diciembre.xlsx - Excel")
             self.turno(dato={"texto": "hola"})
         self.assertNotIn("Nóminas", json.dumps(self.red.pedidos, ensure_ascii=False))
@@ -888,7 +888,7 @@ class PiezasDelCorreoTests(Caso):
         codigo, hecho = self.dice("correo_adjunto", {"n": 1, "carpeta": self.ENTRADA, "foto": 0})
         self.assertEqual((codigo, hecho["nombre"]), (200, "image001.png"))
         # Lo guardado sale en el panel de archivos, como lo que guarda LIV.
-        self.assertIn("plano.pdf", json.dumps(tablero.vivo(True), ensure_ascii=False))
+        self.assertIn("plano.pdf", [a["nombre"] for a in tablero.recientes()])
         codigo, dicho = self.dice("correo_adjunto", {"n": 1, "carpeta": self.ENTRADA, "adjunto": 9})
         self.assertEqual((codigo, dicho["codigo"]), (404, "ADJUNTO_NADA"))
         codigo, dicho = self.dice("correo_carpeta")

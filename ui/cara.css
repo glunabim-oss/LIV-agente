@@ -729,12 +729,7 @@ body[data-escena="cuaderno"] #tCuaderno{display:flex}
 .c-cuaderno{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 .c-conexiones{grid-template-columns:minmax(280px,.7fr) minmax(0,1.5fr) minmax(270px,.75fr)}
 .c-archivos{grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr)}
-.c-pc{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:max-content;align-content:start;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
-.c-pc .vivo{grid-row:span 2}
-.c-pc .fila{padding:11px 0}
-.c-pc .fila svg{height:44px}
-.c-pc .fila span{font-size:15px}
-.c-pc .fila em{font-size:14px}
+.c-pc{grid-template-columns:minmax(0,1.75fr) minmax(280px,1fr);grid-template-rows:minmax(0,1fr)}
 
 /* la conversacion entera: lo dicho, a lo grande, con su cabeza encima y la barra de escribir debajo, en una hoja */
 @media (min-width:1100px){
@@ -1889,12 +1884,6 @@ button.mo-cifra:hover{background:var(--alza)}
 .fila em{width:112px;flex:none;text-align:right;font-size:13px;font-style:normal;color:var(--texto);white-space:nowrap}
 .equipo{margin-top:10px;font-size:12.5px;line-height:1.5;color:var(--tenue)}
 
-/* las ventanas */
-/* (La ventana de delante no se llama «activa»: asi se llama el estado de toda la pantalla, en <body>.) */
-.delante{display:flex;align-items:center;gap:10px;margin-bottom:10px;min-width:0}
-.delante i{width:7px;height:7px;border-radius:50%;background:var(--bien);flex:none}
-.delante b{font-size:14px;font-weight:600;color:var(--texto);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fichas{display:flex;flex-wrap:wrap;gap:6px}
 .ficha{
   font-size:12.5px;color:var(--suave);padding:4px 11px;border-radius:999px;background:var(--hueco);max-width:100%;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
@@ -1918,8 +1907,6 @@ button.mo-cifra:hover{background:var(--alza)}
 .panel li.tarea:hover .quita,.panel li.tarea .quita:focus-visible{opacity:1;color:var(--aviso)}
 
 /* sentidos */
-.sent li b{width:92px;flex:none;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--apagado)}
-.sent li span.que{color:var(--texto);font-size:13.5px;white-space:normal;line-height:1.4}
 
 /* archivos */
 .arch{display:flex;flex-direction:column}
@@ -2105,7 +2092,6 @@ button.mo-cifra:hover{background:var(--alza)}
   }
   .c-agenda,.c-correo,.c-archivos,.c-pc{grid-template-columns:minmax(0,1fr);overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
   .c-agenda,.c-pc,.c-archivos{grid-template-rows:none;grid-auto-rows:max-content;align-content:start}
-  .c-pc .vivo{grid-row:auto}
   .tema{padding:14px 16px 16px;gap:12px}
   .mes{min-height:450px}
   /* La lista tiene su alto fijo: con todo lo que lleva encima y debajo, si no, se queda en nada. */

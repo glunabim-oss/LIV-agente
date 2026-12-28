@@ -120,7 +120,14 @@ const DICE = {
     if(van) return ['Estoy con ' + cuantas(van, 'encargo', 'encargos') + '.', '', ''];
     return f.ultimo ? ['Lo último es «' + f.ultimo.nombre + '», en ' + f.ultimo.donde + '.', 'Ver archivo', 'archivo', f.ultimo.id] : f.uno ? ['Ábrelo con su programa, o llévalo a un proyecto, a un correo o a Monday.', '', ''] : ['Busca por el nombre, la extensión o el proyecto.', 'Buscar un archivo', 'archivo'];
   },
-  pc:() => ['Así va tu PC ahora mismo.', 'Programas conectados', 'conexiones'],
+  pc(d){
+    const e = d.equipo || {};
+    if(e.voz !== undefined) return e.voz ? ['Puedes probar mi voz sin tocar el volumen del PC.', 'Probar voz', 'equipo', 'voz'] : ['Elige con qué micrófono te oigo y por dónde sueno.', '', ''];
+    if(e.mayor) return ['«' + e.mayor.nombre + '» es lo que más memoria usa ahora.', 'Ver su ventana', 'equipo', e.mayor.exe];
+    if(e.mayor === null) return ['Aquí ves qué programa está gastando más.', '', ''];
+    if(e.mem) return ['Estás usando el ' + e.mem + ' % de la memoria.', 'Revisar procesos', 'equipo', 'procesos'];
+    return ['Así va tu PC ahora mismo.', 'Programas conectados', 'conexiones'];
+  },
 };
 let visto = '';
 function pinta_apunte(){

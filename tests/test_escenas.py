@@ -266,7 +266,7 @@ class PanelesTests(unittest.TestCase):
             ligero = tablero.vivo(ligero=True)
         mide.assert_not_called()
         mira.assert_not_called()
-        self.assertEqual(set(ligero), {"pendientes", "accesos", "archivos", "tiempo", "encargos", "rutinas", "agenda",
+        self.assertEqual(set(ligero), {"pendientes", "accesos", "tiempo", "encargos", "rutinas", "agenda",
                                        "correo", "tareas", "proyectos", "reuniones", "ligero"})
         self.assertTrue(ligero["ligero"])
 

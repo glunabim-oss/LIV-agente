@@ -60,6 +60,7 @@ function pon(nombre, callada){                   // `callada`: el correo se va a
   else if(nombre === 'conexiones'){ if(cambia) LivConexiones.trae(); }
   else if(nombre === 'monday'){ if(cambia) LivMonday.trae(); }
   else if(nombre === 'archivos'){ if(cambia){ LivArchivos.trae(); manos.refresca(); } }
+  else if(nombre === 'pc'){ if(cambia) LivEquipo.entra(); }
   // La conversacion se abre por lo ultimo que se dijo.
   else if(nombre === 'charla'){ if(cambia){ $('hablado').scrollTop = $('hablado').scrollHeight; manos.refresca(); LivTaller.trae(); } }
   else if(cambia && nombre !== 'ella') manos.refresca();
@@ -1363,6 +1364,7 @@ function haz_apunte(que, dato){
   else if(que === 'obra') $('obraNueva').onclick();
   else if(que === 'redactar') $('correoEscribe').onclick();
   else if(que === 'contacto') $('personaNueva').onclick();
+  else if(que === 'equipo') LivEquipo.haz(dato);
   else if(que === 'archivo'){ if(dato) LivArchivos.mira(dato); else $('fiBusca').focus(); }
   else pon(que);
 }
@@ -1382,6 +1384,8 @@ function arranca(m){
   LivSemana.arranca({escena:manos.escena, cita:manos.cita, tarea:t => manos.editaTarea(t), obra:abre_entrega, mia:a => { pon('monday'); LivMonday.mira(a.t, a.id, true); },
     elige:dia => { const otro = dia.slice(0, 7) !== mes.anio + '-' + dos(mes.mes); al_dia(dia); if(otro) trae_mes(); else pinta_mes(); if(manos.diaElegido) manos.diaElegido(dia, true); }});
   LivMarco.arranca({busca:async texto => (await manos.escena({cual:'busca', texto})).hay, pregunta:manos.di, elige:abre_hallado, haz:haz_apunte});
+  LivEquipo.arranca({pide:cuerpo => manos.procesos(cuerpo), resumen:manos.refresca, pantalla:() => manos.di('Mira mi pantalla'), archivo:id => { pon('archivos'); LivArchivos.mira(id); },
+    escucha:manos.pruebaVoz, hayVoz:manos.hayVoz, ajuste:manos.ajuste, apunte:d => LivMarco.pinta({equipo:d})});
   LivArchivos.arranca({pide:cuerpo => manos.archivos(cuerpo), vista:manos.vistaArchivo, obra:n => abre_entrega({n}), vincula:vincula_obra, apunte:d => LivMarco.pinta({fichero:d}),
     correo:() => { manos.miraAdjuntos(); pon('correo'); if(!LivCarta.abierta()) escribe_correo(); },
     tareas:async texto => (await manos.escena({cual:'busca', texto, solo:'monday'})).hay});

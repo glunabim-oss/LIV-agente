@@ -54,18 +54,21 @@ const vacio = texto => crea('li', 'vacio', texto);
 
 /* ---------- el equipo, en vivo ---------- */
 const MUESTRAS = 40, ANCHO = 150, ALTO = 22;
-const ROTULOS = {cpu:'Procesador', mem:'Memoria', grafica:'Gráfica', disco:'Disco', red:'Red'};
+const ROTULOS = {cpu:'Procesador', mem:'Memoria RAM', grafica:'Gráfica', disco:'Disco', red:'Red'};
+const MODELO = {cpu:'pcCpu', grafica:'pcGrafica'};   // su nombre, que pone equipo.js
 const FILAS = {};
 function prepara_sistema(){
   for(const [clave, rotulo] of Object.entries(ROTULOS)){
-    const f = crea('div', 'fila'), s = crea('span', '', rotulo), g = document.createElementNS(NS, 'svg'), e = crea('em');
+    const f = crea('div', 'fila'), s = crea('span'), t = crea('b', '', rotulo), mas = crea('small'), barra = crea('i', 'pc-raya'), g = document.createElementNS(NS, 'svg'), e = crea('em');
     const area = document.createElementNS(NS, 'path'), linea = document.createElementNS(NS, 'path');
     g.setAttribute('viewBox', `0 0 ${ANCHO} ${ALTO}`); g.setAttribute('preserveAspectRatio', 'none');
     area.setAttribute('class', 'area'); linea.setAttribute('class', 'linea');
-    g.append(area, linea); f.append(s, g, e);
+    if(MODELO[clave]) mas.id = MODELO[clave];
+    s.append(t, mas); g.append(area, linea);
+    f.append(s, clave === 'mem' || clave === 'disco' ? barra : g, e);
     f.hidden = true;
     $('sistema').append(f);
-    FILAS[clave] = {f, s, e, area, linea, serie:[]};
+    FILAS[clave] = {f, t, mas, e, area, linea, barra, serie:[]};
   }
 }
 function traza(r, valor, tope = 1){     // un punto mas en la grafica de esa fila
@@ -87,18 +90,23 @@ function sistema(s){
     r.f.hidden = !hay;
     if(!hay) return;
     r.e.textContent = texto; r.f.title = titulo || '';
+    r.barra.style.setProperty('--w', (100*Math.min(1, Math.max(0, valor || 0))).toFixed(1) + '%');
     traza(r, valor, tope);
   };
   const m = s.mem, g = s.grafica, d = s.disco, red = s.red;
   pon('cpu', typeof s.cpu === 'number', Math.round(s.cpu) + ' %', '', s.cpu/100);
-  pon('mem', !!m, m && gigas(m.usada) + ' de ' + gigas(m.total) + ' GB', '', m ? m.usada/m.total : 0);
+  const llena = m && m.total ? m.usada/m.total : 0;
+  pon('mem', !!m, Math.round(100*llena) + ' %', '', llena);
+  if(m) FILAS.mem.mas.textContent = gigas(m.usada) + ' de ' + gigas(m.total) + ' GB';
+  FILAS.mem.f.classList.toggle('pc-alta', llena >= LivEquipo.LLENA);
+  LivEquipo.sistema(s);
   if(g){
     const memoria = gigas(g.usada) + ' de ' + gigas(g.total) + ' GB';
     const uso = typeof g.uso === 'number', grados = typeof g.grados === 'number' ? g.grados + ' °C' : '';
     pon('grafica', true, uso ? g.uso + ' %' + (grados ? ' · ' + grados : '') : memoria,
         'Memoria de la gráfica: ' + memoria, uso ? g.uso/100 : g.usada/g.total);
   } else pon('grafica', false);
-  if(d) FILAS.disco.s.textContent = 'Disco ' + d.letra;
+  if(d){ FILAS.disco.t.textContent = 'Disco ' + d.letra; FILAS.disco.mas.textContent = 'de ' + gigas(d.total) + ' GB'; }
   pon('disco', !!d, d && gigas(d.libre) + ' GB libres', d ? 'De ' + gigas(d.total) + ' GB' : '', d && d.total ? 1 - d.libre/d.total : 0);
   pon('red', !!red, red && '↓ ' + tasa(red.baja), red ? 'Sube: ' + tasa(red.sube) : '', red ? red.baja : 0,
       serie => Math.max(102400, ...serie));
@@ -154,31 +162,46 @@ function accesos(lista){
   if(!cambia('accesos', lista)) return;
   $('accesos').replaceChildren(...lista.map((a, n) => {
     const b = boton('tesela', 'Abrir ' + a.nombre);
-    b.append(crea('b', '', inicial(a.nombre, a.clase)), crea('span', '', a.nombre));
+    b.append(a.clase === 'programa' ? LivEquipo.logo(a.nombre) : crea('b', '', inicial(a.nombre, a.clase)), crea('span', '', a.nombre));
     b.onclick = () => manos.abre('acceso', n, a.nombre);
     return b;
   }));
 }
 
 /* ---------- las ventanas abiertas ---------- */
-function ventanas(v){
+const UNAS = 4;                         // programas a la vista; los demas, con un clic
+let desplegado = '', todasFuera = false;
+function ventanas(v, otra){
   $('pVentanas').hidden = !v;
-  if(!v || !cambia('ventanas', v)) return;
-  const caja = $('ventanas'), cambio = $('verVentanas');
-  cambio.textContent = v.ver ? 'ocultar' : 'mostrar';
+  if(!v || (!cambia('ventanas', v) && !otra)) return;
+  const caja = $('ventanas'), cambio = $('verVentanas'), hay = v.programas || [], todas = $('todasVentanas');
+  cambio.textContent = v.ver ? 'no mirarlas' : 'mostrarlas';
   cambio.onclick = () => manos.ventanas(!v.ver);
+  todas.hidden = true;
   if(!v.ver){
     $('nVentanas').textContent = 'oculto';
-    caja.replaceChildren(crea('p', 'callado', 'No estoy mirando tus ventanas.'));
+    caja.replaceChildren(crea('li', 'vacio', 'No estoy mirando tus ventanas.'));
     return;
   }
-  $('nVentanas').textContent = v.cuantas === 1 ? '1 ventana' : (v.cuantas || 0) + ' ventanas';
-  if(!v.delante){ caja.replaceChildren(crea('p', 'callado', 'No hay ninguna ventana abierta.')); return; }
-  const activa = crea('div', 'delante'), otras = crea('div', 'fichas');
-  activa.title = v.delante;
-  activa.append(crea('i'), crea('b', '', v.delante));
-  for(const t of v.otras || []){ const f = crea('span', 'ficha', t); f.title = t; otras.append(f); }
-  caja.replaceChildren(activa, otras);
+  $('nVentanas').textContent = v.cuantas ? String(v.cuantas) : '';
+  if(!hay.length){ caja.replaceChildren(vacio('No hay ninguna ventana abierta.')); return; }
+  // Por programa. Con una sola ventana, el clic va a ella; con varias, las ensena para elegir.
+  const filas = hay.map((p, n) => {
+    const li = crea('li', 'pc-prog' + (n ? '' : ' pc-delante')), de = crea('div', 'de'), varias = p.ventanas.length > 1;
+    li.tabIndex = 0;
+    li.title = varias ? p.nombre : 'Traerla delante: ' + p.ventanas[0].titulo;
+    de.append(crea('b', '', p.nombre), crea('span', 'que', varias ? p.ventanas.length + ' ventanas' : p.ventanas[0].titulo));
+    li.append(LivEquipo.logo(p.nombre), de);
+    if(varias) li.setAttribute('aria-expanded', String(desplegado === p.nombre));
+    li.onclick = () => { if(!varias) return manos.ventana(p.ventanas[0].asa); desplegado = desplegado === p.nombre ? '' : p.nombre; ventanas(v, true); };
+    li.onkeydown = e => { if(e.key === 'Enter') li.onclick(); };
+    if(!varias || desplegado !== p.nombre) return [li];
+    return [li, ...p.ventanas.map(x => { const s = crea('li', 'pc-suya'), b = boton('ca-liso', 'Traerla delante'); b.textContent = x.titulo; b.onclick = () => manos.ventana(x.asa); s.append(b); return s; })];
+  });
+  todas.hidden = hay.length <= UNAS;
+  todas.textContent = todasFuera ? 'Ver menos' : 'Ver los ' + hay.length + ' programas';
+  todas.onclick = () => { todasFuera = !todasFuera; ventanas(v, true); };
+  caja.replaceChildren(...(todasFuera ? filas : filas.slice(0, UNAS)).flat());
 }
 
 function pinta(d){
@@ -413,15 +436,8 @@ function tiempo(t){
 function sentidos(filas){
   const equipo = (filas || []).find(f => f.t === 'equipo');
   $('equipo').textContent = equipo ? equipo.v : '';
-  $('equipo').hidden = !equipo;
-  const resto = (filas || []).filter(f => f.t !== 'equipo');
-  if(!cambia('sentidos', resto)) return;
-  $('sentidos').replaceChildren(...resto.map(f => {
-    const li = crea('li');
-    li.title = f.v;
-    li.append(crea('b', '', f.t), crea('span', 'que', f.v));
-    return li;
-  }));
+  $('pcDetalle').hidden = !equipo;
+  LivEquipo.servicios(filas || []);
 }
 
 /* ---------- la orden en curso, paso a paso ---------- */

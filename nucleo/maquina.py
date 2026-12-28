@@ -206,7 +206,8 @@ def estado() -> dict:
     equipo = mira()
     quiere = plan(equipo)
     pendiente = falta(quiere, instalado())
-    return {"texto": texto(equipo), "plan": quiere, "falta": [NOMBRES[f] for f in pendiente]}
+    suya = la_nvidia(equipo) or next(iter(equipo.get("graficas", [])), None)
+    return {"texto": texto(equipo), "cpu": equipo.get("cpu") or "", "grafica": suya["nombre"] if suya else "", "plan": quiere, "falta": [NOMBRES[f] for f in pendiente]}
 
 
 def cambio() -> bool:

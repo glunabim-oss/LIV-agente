@@ -255,7 +255,7 @@ def sistema() -> dict:
 # ───── Las ventanas abiertas ─────────────────────────────────────────────
 
 _API = None
-TOPE_VENTANAS, TOPE_TITULO = 8, 90
+TOPE_TITULO = 120
 
 
 def _ventanas_api():
@@ -270,13 +270,14 @@ def _ventanas_api():
         user32.GetWindowLongW.argtypes, user32.GetWindowLongW.restype = [asa, ctypes.c_int], ctypes.c_long
         user32.GetWindowTextLengthW.argtypes = [asa]
         user32.GetWindowTextW.argtypes = [asa, ctypes.c_wchar_p, ctypes.c_int]
+        user32.GetWindowThreadProcessId.argtypes = [asa, ctypes.c_void_p]
         dwm.DwmGetWindowAttribute.argtypes = [asa, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_uint32]
         _API = (user32, dwm, firma)
     return _API
 
 
-def _titulos() -> list[str]:
-    """Los titulos de las ventanas de la barra de tareas, de la de delante hacia atras."""
+def _titulos() -> list[dict]:
+    """Las ventanas de la barra de tareas, de la de delante hacia atras: {titulo, asa, pid}."""
     user32, dwm, firma = _ventanas_api()
     titulos = []
 
@@ -293,7 +294,9 @@ def _titulos() -> list[str]:
                 return True
             texto = ctypes.create_unicode_buffer(largo + 1)
             user32.GetWindowTextW(ventana, texto, largo + 1)
-            titulos.append(texto.value)
+            pid = ctypes.c_uint32(0)
+            user32.GetWindowThreadProcessId(ventana, ctypes.byref(pid))
+            titulos.append({"titulo": texto.value, "asa": ventana, "pid": pid.value})
         except FALLOS:
             pass
         return len(titulos) < 60
@@ -313,16 +316,23 @@ def ver_ventanas(ver=None) -> bool:
     return lugar.ajustes().get("ver_ventanas") is not False
 
 
+def abiertas() -> list[dict]:
+    """Las ventanas abiertas, sin la de LIV. Ninguna si la persona no deja mirarlas: entonces ni se leen."""
+    if not WINDOWS or not ver_ventanas():
+        return []
+    vistas = [{**v, "titulo": " ".join(v["titulo"].split())[:TOPE_TITULO]} for v in _seguro(_titulos) or []]
+    return [v for v in vistas if v["titulo"] and not _propia(v["titulo"])]
+
+
 def ventanas():
-    """La ventana que se estaba usando y las demas. Solo los titulos, y solo en la pantalla."""
+    """La ventana que se estaba usando y todas, por programa. Solo los titulos, y solo en la pantalla."""
     if not WINDOWS:
         return None
     if not ver_ventanas():
         return {"ver": False}
-    titulos = [" ".join(t.split())[:TOPE_TITULO] for t in _titulos()]
-    titulos = [t for t in titulos if t and not _propia(t)]
-    return {"ver": True, "delante": titulos[0] if titulos else "",
-            "otras": titulos[1:1 + TOPE_VENTANAS], "cuantas": len(titulos)}
+    from . import procesos                                   # aqui: procesos se apoya en este modulo
+    hay = abiertas()
+    return {"ver": True, "delante": hay[0]["titulo"] if hay else "", "programas": procesos.agrupa(hay), "cuantas": len(hay)}
 
 
 # ───── Lo que mas se abre, y los ultimos archivos ───────────────────────
@@ -457,8 +467,7 @@ def vivo(ligero: bool = False) -> dict:
     """Todo lo que pintan los paneles, de una vez. Con `ligero`, sin medir el PC ni mirar sus
     ventanas: lo que pide la ventana cuando el panel del PC no esta a la vista."""
     out = {"pendientes": _seguro(avisos.proximos) or [],
-           "accesos": _seguro(accesos) or [],
-           "archivos": _seguro(recientes) or [], "tiempo": _seguro(tiempo.visto),
+           "accesos": _seguro(accesos) or [], "tiempo": _seguro(tiempo.visto),
            "encargos": _seguro(encargos.vistos) or [], "rutinas": _seguro(rutinas.vistas) or [],
            "agenda": _seguro(agenda.proximas) or [], "correo": _seguro(correo.resumen),
            "tareas": _seguro(lambda: tareas.vistas() | {"obras": _seguro(proyectos.nombres) or []}), "proyectos": _seguro(proyectos.resumen),

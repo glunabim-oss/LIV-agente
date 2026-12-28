@@ -38,7 +38,7 @@ function abre(){
   for(const [,nivel] of html.matchAll(/data-nivel="([^"]*)"/g)){const b=new El('button');b.dataset.nivel=nivel;ids.tareaNivel.append(b)}
   const hecho=[];
   const manos={abre:(...a)=>hecho.push(['abre',...a]),tecla:a=>hecho.push(['tecla',a]),
-               ventanas:v=>hecho.push(['ventanas',v]),di:f=>hecho.push(['di',f]),
+               ventanas:v=>hecho.push(['ventanas',v]),ventana:a=>hecho.push(['ventana',a]),di:f=>hecho.push(['di',f]),
                // El tiempo: lo que la búsqueda contesta lo pone cada prueba en `ciudades`.
                tiempoBusca:async c=>{hecho.push(['busca',c]);if(caja.ciudades instanceof Error)throw caja.ciudades;return {lugares:caja.ciudades||[]}},
                tiempoPon:s=>hecho.push(['pon',JSON.parse(JSON.stringify(s))]),tiempoQuita:()=>hecho.push(['quita']),
@@ -54,7 +54,7 @@ function abre(){
     LivCara:{nivel:()=>0},
   };
   vm.createContext(caja);
-  vm.runInContext(ui('tareas.js')+'\n'+ui('tablero.js')+'\nthis.T=LivTablero;this.F=LivTareas;',caja);
+  vm.runInContext(ui('equipo.js')+'\nthis.E=LivEquipo;'+ui('tareas.js')+'\n'+ui('tablero.js')+'\nthis.T=LivTablero;this.F=LivTareas;',caja);
   const T=caja.T;
   T.arranca(manos);
   const textos=id=>ids[id].children.map(k=>k.textContent);
@@ -67,7 +67,7 @@ const VIVO=()=>({
   pendientes:[{texto:'Llamar al proveedor',cuando:AHORA()+600,dicho:'hoy a las 10:10'},
               {texto:'Enviar planos',cuando:AHORA()+90000,dicho:'mañana'}],
   accesos:[{nombre:'Revit 2026',clase:'programa'},{nombre:'Proyectos',clase:'ruta'},{nombre:'youtube.com',clase:'pagina'}],
-  ventanas:{ver:true,delante:'Planta2.rvt - Revit',otras:['Excel','Outlook'],cuantas:3},
+  ventanas:{ver:true,delante:'Planta2.rvt - Revit',cuantas:4,programas:[{nombre:'Revit',ventanas:[{asa:'1',titulo:'Planta2.rvt - Revit'}]},{nombre:'Excel',ventanas:[{asa:'2',titulo:'Listado'},{asa:'3',titulo:'Cubicación'}]},{nombre:'Outlook',ventanas:[{asa:'4',titulo:'Bandeja'}]}]},
   archivos:[{nombre:'Planta2_clima.rvt',que:'abierto',cuando:AHORA()-30},{nombre:'notas',que:'escrito',cuando:AHORA()-600}],
 });
 
@@ -94,7 +94,11 @@ test('El equipo se pinta con lo que se mide, y lo que no se mide no aparece',()=
   assert.ok(filas.every(f=>f.hidden),'antes de medir no hay ninguna fila');
   v.T.pinta(VIVO());
   assert.deepEqual(filas.map(f=>[f.children[0].textContent,f.children[2].textContent]),
-    [['Procesador','23 %'],['Memoria','14,2 de 23,8 GB'],['Gráfica','18 % · 52 °C'],['Disco C:','312 GB libres'],['Red','↓ 2,4 MB/s']]);
+    [['Procesador','23 %'],['Memoria RAM14,2 de 23,8 GB','60 %'],['Gráfica','18 % · 52 °C'],['Disco C:de 930 GB','312 GB libres'],['Red','↓ 2,4 MB/s']]);
+  assert.equal(filas[1].classList.contains('pc-alta'),false);
+  v.T.pinta({...VIVO(),sistema:{mem:{usada:7,total:8}}});
+  assert.equal(filas[1].classList.contains('pc-alta'),true,'llena, en ámbar');
+  v.T.pinta(VIVO());
   assert.equal(filas[2].title,'Memoria de la gráfica: 2,1 de 12 GB');
   assert.equal(filas[4].title,'Sube: 40 KB/s');
   // Un PC sin NVIDIA y una primera lectura sin procesador ni red: esas filas se esconden, las otras siguen.
@@ -128,7 +132,7 @@ test('Pendientes y accesos: lo que hay, y un clic pide abrir justo eso',()=>{
   const toca=new Date(vivo.pendientes[0].cuando*1000).toDateString()===new Date().toDateString()?'hoy':'mañana';
   assert.match(v.textos('pendientes')[0],new RegExp('^●Llamar al proveedor'+toca+' \\d\\d:\\d\\d$'));
   assert.match(v.textos('pendientes')[1],/^○Enviar planos/);
-  assert.deepEqual(v.textos('accesos'),['RRevit 2026','▤Proyectos','◎youtube.com']);
+  assert.deepEqual(v.textos('accesos'),['Revit 2026','▤Proyectos','◎youtube.com']);
   v.ids.accesos.children[1].onclick();
   assert.deepEqual(v.hecho,[['abre','acceso',1,'Proyectos']]);
 });
@@ -173,24 +177,32 @@ test('Sin nada que enseñar lo dice, en vez de dejar un hueco',()=>{
   assert.equal(v.ids.ahoraQue.textContent,'última orden');
 });
 
-test('Las ventanas: la de delante primero, y un botón para dejar de mirarlas',()=>{
+test('Las ventanas van por programa: un clic trae la suya, o enseña las que tiene, y se pueden dejar de mirar',()=>{
   const v=abre();
   v.T.pinta(VIVO());
   assert.equal(v.ids.pVentanas.hidden,false);
-  assert.equal(v.ids.nVentanas.textContent,'3 ventanas');
-  assert.deepEqual(v.textos('ventanas'),['Planta2.rvt - Revit','ExcelOutlook']);
-  assert.equal(v.ids.verVentanas.textContent,'ocultar');
+  assert.equal(v.ids.nVentanas.textContent,'4');
+  assert.deepEqual(v.textos('ventanas'),['RevitPlanta2.rvt - Revit','EExcel2 ventanas','OOutlookBandeja'],'Revit lleva su logo; los demás, su inicial');
+  v.ids.ventanas.children[0].onclick();
+  v.ids.ventanas.children[1].onclick();
+  assert.deepEqual(v.textos('ventanas').slice(2,4),['Listado','Cubicación']);
+  v.ids.ventanas.children[3].children[0].onclick();
+  assert.deepEqual(v.hecho,[['ventana','1'],['ventana','3']]);
+  assert.equal(v.ids.todasVentanas.hidden,true);
+  const muchas={ver:true,delante:'A0',cuantas:6,programas:[...Array(6).keys()].map(n=>({nombre:'A'+n,ventanas:[{asa:String(n),titulo:'T'}]}))};
+  v.T.pinta({...VIVO(),ventanas:muchas});
+  assert.deepEqual([v.ids.ventanas.children.length,v.ids.todasVentanas.textContent],[4,'Ver los 6 programas']);
+  v.ids.todasVentanas.onclick();
+  assert.equal(v.ids.ventanas.children.length,6);
+  v.hecho.length=0;
   v.ids.verVentanas.onclick();
   v.T.pinta({...VIVO(),ventanas:{ver:false}});
   assert.equal(v.ids.nVentanas.textContent,'oculto');
   assert.deepEqual(v.textos('ventanas'),['No estoy mirando tus ventanas.']);
-  assert.equal(v.ids.verVentanas.textContent,'mostrar');
   v.ids.verVentanas.onclick();
   assert.deepEqual(v.hecho,[['ventanas',false],['ventanas',true]]);
-  v.T.pinta({...VIVO(),ventanas:{ver:true,delante:'',otras:[],cuantas:0}});
+  v.T.pinta({...VIVO(),ventanas:{ver:true,delante:'',programas:[],cuantas:0}});
   assert.deepEqual(v.textos('ventanas'),['No hay ninguna ventana abierta.']);
-  v.T.pinta({...VIVO(),ventanas:{ver:true,delante:'Bloc de notas',otras:[],cuantas:1}});
-  assert.equal(v.ids.nVentanas.textContent,'1 ventana');
 });
 
 test('Una lista que no ha cambiado no se vuelve a pintar',()=>{
@@ -256,11 +268,11 @@ test('Lo que espera tu clic y luego se hace es un solo paso',()=>{
 test('Los sentidos: el equipo va con el sistema, y el resto en su panel',()=>{
   const v=abre();
   v.T.sentidos([{t:'cerebro',v:'Haiku'},{t:'oído',v:'en línea'},{t:'equipo',v:'Intel Core i5 · 24 GB'}]);
-  assert.deepEqual(v.textos('sentidos'),['cerebroHaiku','oídoen línea']);
+  assert.deepEqual(v.textos('sentidos'),['AsistenteClaude · Haiku','Reconocimiento de vozen línea']);
   assert.equal(v.ids.equipo.textContent,'Intel Core i5 · 24 GB');
-  assert.equal(v.ids.equipo.hidden,false);
+  assert.equal(v.ids.pcDetalle.hidden,false,'el equipo entero, con un clic');
   v.T.sentidos([{t:'cerebro',v:'Opus'}]);
-  assert.equal(v.ids.equipo.hidden,true);
+  assert.equal(v.ids.pcDetalle.hidden,true);
   v.T.sentidos(null);
   assert.deepEqual(v.textos('sentidos'),[]);
 });
