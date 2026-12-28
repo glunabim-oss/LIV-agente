@@ -21,7 +21,7 @@ import uuid
 from collections import Counter
 from pathlib import Path
 
-from . import VERSION, enlaces, evidencia_cad as ev, guion_cad, lugar, operaciones as op, plano, programas
+from . import VERSION, enlaces, evidencia_cad as ev, guion_cad, lugar, operaciones as op, pc, plano, programas
 from .errores import Fallo
 
 LARGO = 40                                        # segundos: mas de lo que espera el conector (30)
@@ -81,6 +81,33 @@ class Ensayo:
             if fallo.code != "AUTOCAD_OTRO":
                 raise
             return programas._confirma_dibujo(sin_dibujo=True)["pid"]
+
+    def _espera_autocad(self) -> None:
+        """Antes de hacer copias o de preguntar nada: que AutoCAD conteste. Si no, se dice que hacer y se espera."""
+        while True:
+            try:
+                self._el_de_delante()
+                return
+            except Fallo as exc:
+                self.di("\n" + self._por_que(exc))
+            if not self._pide_mano("Cuando esté listo"):
+                raise Sale("Lo dejo aquí. No he hecho nada.")
+
+    @staticmethod
+    def _por_que(exc: Fallo) -> str:
+        """Lo que pasa y como se arregla. El codigo solo no le sirve a nadie."""
+        if _codigo(exc) in ("HOST_BUSY", "ACAD_BUSY"):
+            return "AutoCAD está ocupado: tiene un comando a medias o un cuadro abierto. Pulsa Esc en AutoCAD y cierra los cuadros."
+        if exc.code == "AUTOCAD_CUAL":
+            return "Hay más de un AutoCAD abierto. Deja solo uno."
+        if exc.code != "PROGRAMA_CERRADO":
+            return str(getattr(exc, "claro", "") or exc)[:400]
+        if pc.corre("acad.exe") is False:
+            return "AutoCAD no está abierto. Ábrelo y espera a que termine de cargar."
+        return ("AutoCAD está abierto, pero no contesta a LIV. Lo normal es que aún esté cargando: espera a ver la pantalla de inicio.\n"
+                "Si sigue igual, escribe MCPSTART en la línea de comandos de AutoCAD y pulsa Enter. Si dice que no conoce ese comando,\n"
+                "le falta el complemento: instálalo en LIV, en «Conexiones», y reinicia AutoCAD. Y si lo abriste como administrador,\n"
+                "ciérralo y ábrelo normal.")
 
     def _pasa_a(self, copia: dict) -> None:
         self._el_de_delante()
@@ -425,6 +452,8 @@ class Ensayo:
         plano._abre()
         enlace = enlaces.ACTIVOS._vivos.get("autocad") or {}
         self.informe["conector"] = enlace.get("version") or ""
+        self._espera_autocad()
+        self.di("\nAutoCAD contesta.")
         original = self._elige(dicho)
         rutas = self._copia(original)
         antes = _suma(original)
@@ -450,11 +479,11 @@ class Ensayo:
                 self._paso("7_reabierta", "Cerrar y volver a abrir un dibujo", self.reabierta)
         except (Fallo, KeyboardInterrupt) as exc:
             self.informe["cortado"] = _codigo(exc)
-            self.di("\nLo he dejado aquí: " + _codigo(exc))
+            self.di("\nLo he dejado aquí. " + (self._por_que(exc) if isinstance(exc, Fallo) else "Lo has parado tú."))
         ahora = self._sin_guardar(original)
         self.informe["original_intacto"] = _suma(original) == antes and (None in (ahora, sin_guardar) or ahora == sin_guardar)
         self.informe["copias_sin_guardar"] = all(r.is_file() and _suma(r) == antes for r in rutas)
-        self.informe["capacidades"] = self.capacidades()
+        self.informe["capacidades"] = self.capacidades() if self.informe["pasos"] else None      # sin probar no se dice nada
         return self.informe
 
     def _sin_guardar(self, original: Path):
@@ -476,7 +505,12 @@ class Ensayo:
         self.di("\nHay una forma más segura de cambiar un plano: un guion de LIV, siempre el mismo, que comprueba el dibujo\n"
                 "y lo cambia en un solo paso. Es código, y por eso te lo pregunto. Solo se usaría en las copias.\n"
                 f"Puedes leerlo entero en {texto}")
-        self.guion = str(self.pregunta("¿Lo pruebo en las copias? Escribe SI para permitirlo, o Enter para saltarlo: ")).strip().lower() in ("si", "sí", "s")
+        while True:                               # una tecla de mas no es un si, pero tampoco un no
+            dicho = str(self.pregunta("¿Lo pruebo en las copias? Escribe SI para permitirlo, o Enter para saltarlo: ")).strip().lower()
+            if dicho in ("", "n", "no", "si", "sí", "s"):
+                break
+            self.di("Eso no lo entiendo. Escribe solo SI, o pulsa Enter para saltarlo.")
+        self.guion = dicho in ("si", "sí", "s")
         self.informe["guion_permitido"] = self.guion
 
     def capacidades(self) -> dict:
@@ -518,7 +552,8 @@ def main(argv=None) -> int:
     destino = lugar.ENSAYO / "informe-ensayo-autocad.json"
     destino.write_text(json.dumps(informe, ensure_ascii=False, indent=1), encoding="utf-8")
     _imprime("\nEl original " + ("sigue exactamente igual." if informe["original_intacto"] else "NO está como al empezar: míralo antes de guardar nada."))
-    _imprime("Ya puedes cerrar en AutoCAD los dos dibujos «LIV-ensayo-…» sin guardarlos.")
+    if ensayo.uno:
+        _imprime("Ya puedes cerrar en AutoCAD los dibujos «LIV-ensayo-…» sin guardarlos.")
     _imprime("\nEl informe, sin nombres ni textos de tu plano, está en:\n  " + str(destino))
     if os.name == "nt":
         subprocess.Popen(["explorer", "/select,", str(destino)])

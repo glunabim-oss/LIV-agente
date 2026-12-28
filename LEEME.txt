@@ -351,6 +351,7 @@ EL ENSAYO DE AUTOCAD. ENSAYO_AUTOCAD.cmd prueba en tu PC lo que LIV puede
 asegurar al cambiar un plano, y siempre sobre una copia.
 - Cierra LIV y abre AutoCAD. Arrastra un .dwg grande encima del archivo, o
   ábrelo y elige entre los planos que tengas abiertos.
+- Lo primero es ver si AutoCAD contesta. Si no, te dice qué hacer y espera.
 - Hace dos copias en la carpeta de LIV y solo cambia esas. Antes de cada
   cambio mira que el dibujo que tienes delante sea la copia; si te pasas a
   otro plano, no escribe en él. Al final comprueba que el original sigue igual.

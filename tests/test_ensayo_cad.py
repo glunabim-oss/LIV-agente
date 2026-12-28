@@ -36,7 +36,7 @@ class Acad:
         self.original = Path(carpeta) / f"{SECRETO}.dwg"
         self.original.write_bytes(b"AC1032" + bytes(range(256)) * 40)
         self.abre(self.original)
-        self.cerrar_antes_de = None
+        self.cerrado = False
 
     # ───── lo que hace la persona ─────
     def abre(self, ruta):
@@ -85,7 +85,7 @@ class Acad:
         return {"state": "bound" if self.fijado else "none", "pid": 7 if self.fijado else None}
 
     def dwg_list_available_targets(self, _d):
-        return {"targets": [{"pid": 7}]}
+        return {"targets": [] if self.cerrado else [{"pid": 7}]}
 
     def dwg_switch_target(self, d):
         espera = d.get("expected_document_id") or (None if d.get("rebind") else self.fijado)
@@ -274,6 +274,46 @@ class EnteroTests(Montado):
                 mock.patch.object(ensayo_cad, "_imprime", side_effect=lambda *q: dicho.append(" ".join(q))):
             self.assertEqual(ensayo_cad.main([]), 1)
         self.assertIn("Abre LIV, conéctalo en «Conexiones»", dicho[0])
+
+
+class AntesDeEmpezarTests(Montado):
+    """Lo que paso la primera vez en su PC: AutoCAD no contestaba, y se entero despues de copiar y de preguntar."""
+    def test_autocad_is_checked_first_and_waited_for(self):
+        self.acad.cerrado, vueltas = True, []
+
+        def responde(texto):
+            if "Cuando esté listo" in texto:
+                self.assertFalse(lugar.ENSAYO.exists())       # aun no se ha copiado ni preguntado nada
+                vueltas.append(texto)
+                self.acad.cerrado = len(vueltas) < 3
+                return ""
+            return self.acad.pulsa(texto)
+        with mock.patch.object(ensayo_cad.pc, "corre", side_effect=[False, True, None]):
+            informe = self.ensaya(responde)
+        self.assertEqual(len(vueltas), 3)
+        dicho = " ".join(self.dicho)
+        self.assertIn("AutoCAD no está abierto. Ábrelo", dicho)
+        self.assertIn("MCPSTART", dicho)
+        self.assertNotIn("PROGRAMA_CERRADO", dicho)
+        self.assertIn("7_reabierta", informe["pasos"])
+
+    def test_leaving_there_leaves_nothing_behind(self):
+        self.acad.cerrado = True
+        with mock.patch.object(ensayo_cad.pc, "corre", return_value=False), self.assertRaises(ensayo_cad.Sale):
+            self.ensaya(lambda _t: "N")
+        self.assertFalse(lugar.ENSAYO.exists())
+
+    def test_a_stray_key_is_asked_again(self):
+        dichos = ["KJSI", "SI"]
+        informe = self.ensaya(lambda t: dichos.pop(0) if "Escribe SI" in t else self.acad.pulsa(t))
+        self.assertTrue(informe["guion_permitido"])
+        self.assertIn("Eso no lo entiendo", " ".join(self.dicho))
+
+    def test_what_was_not_tried_is_not_reported_as_bad(self):
+        with mock.patch.object(ensayo_cad.Ensayo, "_abre", side_effect=ficha("HOST_BUSY: AutoCAD is busy")):
+            informe = self.ensaya()
+        self.assertEqual((informe["cortado"], informe["capacidades"], informe["original_intacto"]), ("HOST_BUSY", None, True))
+        self.assertIn("Pulsa Esc en AutoCAD", " ".join(self.dicho))
 
 
 class NoEsLaCopiaTests(Montado):
