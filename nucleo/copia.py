@@ -27,6 +27,7 @@ ENTRAN = ("MEMORIA", "AVISOS", "AJUSTES", "GASTO", "DIARIO", "RUTINAS", "CORREO"
 NO_ENTRAN = {"ENSAYO": "copias de un plano para ensayar", "CLAVE": "es una clave", "CLAVE_VOZ": "es una clave", "CONEXIONES": "lleva las llaves de los programas",
              "BIMCOLLAB": "es un permiso de entrada", "MCP": "puede llevar claves escritas a mano",
              "INICIATIVA": "solo dice que se ha contado ya", "COBROS_HOJAS": "siguen en el correo",
+             "REVISAR": "es de lo que pasó en este PC", "A_MEDIAS": "solo vale hasta que acaba",
              "TURNOS": "solo sirve para buscar averias", "PROGRAMAS": "se vuelven a instalar", "PAQUETES": "se vuelven a bajar",
              "CAPTURAS": "son de usar y tirar", "VENTANA": "es del navegador",
              "DANADOS": "son los archivos rotos"}

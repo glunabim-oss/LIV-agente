@@ -156,6 +156,8 @@ class CaminoTests(unittest.TestCase):
         with self.assertRaises(Fallo):
             op.resuelve(una, "completada")
         fin = op.resuelve(una, "se_hizo")
+        self.assertEqual((fin.estado, fin.declarado, fin.ocupa), ("declarada", "se_hizo", True), "que lo diga no prueba que el programa haya acabado")
+        fin = op.suelta(fin)
         self.assertEqual((fin.estado, fin.declarado), ("resuelta_por_ti", "se_hizo"))
         self.assertEqual((fin.ultimo.sabido, fin.ultimo.observado[0].que), (op.SIN_RESPUESTA, op.OTRA_COSA))
         self.assertFalse(fin.ocupa)
@@ -173,13 +175,24 @@ class CaminoTests(unittest.TestCase):
         self.assertEqual(vistos, set(op.ESTADOS))
         self.assertEqual(op.CERRADOS, {"completada", "parcial", "fallida", "cancelada", "resuelta_por_ti"})
 
+    def test_it_may_still_be_at_it_until_it_answers_again(self):
+        una = op.responde(enviada(), op.SIN_RESPUESTA, "READ_TIMEOUT")
+        self.assertTrue(op.puede_seguir(una))
+        self.assertTrue(op.puede_seguir(op.observa(una, op.ILEGIBLE, True)))
+        self.assertFalse(op.puede_seguir(op.observa(una, op.OTRA_COSA)))
+        self.assertFalse(op.puede_seguir(op.observa(una, op.ILEGIBLE)), "contesta, aunque ese dibujo ya no se pueda leer")
+        self.assertFalse(op.puede_seguir(op.observa(op.responde(enviada(), op.RESPONDIDO), op.SIN_CAMBIOS)), "contesto")
+        for estado in ("reclamada", "incierta"):
+            with self.assertRaises(Fallo):
+                op.suelta(op.replace(una, estado=estado))
+
     def test_whatever_order_things_happen_in_the_promise_holds(self):
         """Miles de historias al azar, con LIV cerrandose cuando quiere: nunca hay un envio sin su propio clic."""
         azar = random.Random(7)
         for _ in range(4000):
             una, clics, envios = nueva(), 0, 0
             for _paso in range(14):
-                acto = azar.choice((op.ensena, op.cancela, op.reclama, op.envia, op.al_abrir, "si", "responde", "observa", "resuelve"))
+                acto = azar.choice((op.ensena, op.cancela, op.reclama, op.envia, op.al_abrir, op.suelta, "si", "responde", "observa", "resuelve"))
                 antes = una
                 try:
                     if acto == "si":

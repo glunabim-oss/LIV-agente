@@ -105,6 +105,9 @@ def veda(quien: dict) -> str:
         return "Esa es la ventana de LIV: tus permisos los das tú."
     if programa in NAVEGADORES and (BANCO.search(titulo) or SECRETOS.search(titulo)):
         return "Parece un banco, un pago o tus contraseñas: eso lo haces tú."
+    if programa == "acad.exe":
+        from . import historial                    # con el raton tambien se cambia un plano: el mismo control
+        return historial.quieto()
     return ""
 
 

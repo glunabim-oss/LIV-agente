@@ -315,6 +315,8 @@ derecha. También está en Ajustes, «Versión y copia de seguridad».
 - Si la nueva no llega a arrancar, vuelve sola a la que tenías y te lo dice.
   Y si arranca pero no te gusta, «Volver a la…» te deja en la de antes.
   Si queda algún cambio en un plano sin aclarar, te lo dice antes de volver.
+  Una versión anterior a la 0.72.0 no puede cambiar planos después de haber
+  usado esta: no entendería lo que ha quedado apuntado. También te lo dice.
 - Con un encargo en marcha o una reunión grabándose, espera.
 - Ábrela siempre con INICIAR_LIV.cmd y desde una carpeta tuya, donde pueda
   escribir. La carpeta sigue llamándose igual aunque cambie la versión.
@@ -355,8 +357,14 @@ SI SE CIERRA O SE RECARGA A MITAD
   «¿Cómo quedó este cambio?». Con «Que lo mire LIV» lee el plano y lo
   comprueba; ponlo antes delante en AutoCAD. O se lo dices tú. Mientras no
   se aclare, no vuelve a tocar ese plano.
+- Decir cómo quedó no basta para seguir si AutoCAD aún no contesta: puede
+  estar acabando aquello. Lo que dices queda apuntado, y LIV vuelve a escribir
+  en ese dibujo cuando AutoCAD responda o cuando lo cierres.
 - Si se cerró antes de mandar nada, te dice que no llegó a hacerse y te lo
   vuelve a enseñar si quieres. Nada se hace sin otro clic.
+- Si se cierra a mitad de algo que le pediste hablando, al abrirla ves qué le
+  pediste y qué llegó a hacer. Lo que no sabe, te dice que no lo sabe: solo te
+  ofrece pedirlo otra vez cuando consta que no llegó a empezar.
 - Solo hay una LIV abierta. Si abres INICIAR_LIV.cmd otra vez, te pone
   delante la que ya tienes.
 
@@ -1549,6 +1557,14 @@ Cómo trabaja en ellos:
   mira el plano y dile «sí se hizo» o «no se hizo». El historial se guarda un
   año y entra en la copia de seguridad diaria. Los cambios van siempre en
   Modelo: si estás en una presentación, te lo avisa.
+- LAS ÓRDENES SUELTAS («borra estos objetos», «guarda el dibujo», un script)
+  pasan por el mismo control: se apuntan antes de mandarlas, y si no se sabe
+  cómo quedó una, no se repite y ese dibujo espera. Tampoco toca AutoCAD con
+  el ratón mientras haya algo sin aclarar.
+- SI ESE HISTORIAL SE DAÑA, LIV no cambia nada en AutoCAD, en ningún plano,
+  hasta que los mires: podría haber un cambio a medias que ya no consta. Te
+  sale una tarjeta con lo que ha podido rescatar y el botón «Ya los he
+  mirado». Mientras, sí puede leerlos. El archivo dañado se guarda aparte.
 - SCRIPTS (Revit, AutoCAD y Blender): apagados. Un script puede hacer
   cualquier cosa, así que los enciendes tú en el panel, y aun así cada uno
   se enseña entero y espera tu clic. En Blender hacen falta para modelar.

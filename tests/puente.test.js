@@ -3329,7 +3329,8 @@ test('Si se corta a mitad, se dice, se pide lo que falta y no se repite nada',as
 test('Si LIV se cerró a mitad, no hace como si hubiera acabado',async()=>{
   const v=await abre({turno:()=>numera('tu_1',[{t:'accion',ve:'paso uno',ok:true}]),sesion:()=>({turno:null,permisos:[],abiertas:[]})});
   await v.escribe('haz algo');
-  assert.match(v.ids.aviso.textContent,/no llegó a hacerse|al abrirse te dirá/);
+  assert.match(v.ids.aviso.textContent,/no sé hasta dónde llegó.*Mira cómo quedó antes/);
+  assert.doesNotMatch(v.ids.aviso.textContent,/no llegó|otra vez/);
   assert.equal(v.ver().ocupada,false);
 });
 
@@ -3367,6 +3368,30 @@ test('Un cambio que no se sabe cómo quedó: sale al abrir y lo cierra la person
   await botones[1].onclick();
   assert.deepEqual(dichos.map(d=>d.como),['mira','se_hizo']);
   assert.equal(deClase(v,'permiso aclara').length,0);
+});
+
+test('Si falta historial, la tarjeta manda mirar los planos y no pregunta cómo quedó',async()=>{
+  const dichos=[];let vez=0;
+  const falta={id:'revisar',estado:'revisar',que:'',dibujo:'',cuando:'hoy',puntos:['«Planta.dwg»: Limpiar el plano, del hoy'],porque:'danado',copia:''};
+  const v=await abre({sesion:()=>({turno:null,permisos:[],abiertas:[falta,{...DUDA,id:'op_2',estado:'ilegible',puntos:[],copia:''}]}),
+    aclara:c=>{dichos.push({...c});if(!vez++)throw Object.assign(Error('AutoCAD está abierto y no me contesta.'),{codigo:'PLANO_SIGUE'});return {dice:'Apuntado.'}}});
+  const [una,otra]=deClase(v,'permiso aclara'), suyos=c=>c.children.filter(k=>k.tag==='button');
+  assert.match(una.textContent,/Mira tus planos.*se ha dañado.*Planta\.dwg.*Puede faltar alguno más.*no cambio nada en ninguno/s);
+  assert.match(otra.textContent,/Mira este plano.*Planta\.dwg.*no sé si se hizo/s);
+  assert.deepEqual([suyos(una).map(b=>b.textContent),suyos(otra).map(b=>b.textContent)],[['Ya los he mirado'],['Ya lo he mirado']]);
+  await suyos(una)[0].onclick();
+  assert.match(una.textContent,/no me contesta/);
+  assert.deepEqual([suyos(una)[0].disabled,deClase(v,'permiso aclara').length],[false,2],'sin saber si AutoCAD acabó, la tarjeta sigue');
+  await suyos(una)[0].onclick();
+  assert.deepEqual(dichos.map(d=>[d.id,d.como]),[['revisar','revisado'],['revisar','revisado']]);
+  assert.equal(deClase(v,'permiso aclara').length,1);
+});
+
+test('De una orden suelta que no llegó a salir no se ofrece volver a verla: no se guardan sus datos',async()=>{
+  const v=await abre({sesion:()=>({turno:null,permisos:[],abiertas:[{...DUDA,estado:'esperando',suelta:true,copia:''}]})});
+  const caja=deClase(v,'permiso aclara')[0];
+  assert.match(caja.textContent,/no se ha tocado.*pídemelo otra vez/s);
+  assert.deepEqual(caja.children.filter(k=>k.tag==='button').map(b=>b.textContent),['Entendido']);
 });
 
 test('Lo aprobado que no llegó a salir se puede volver a ver, y no se hace solo',async()=>{

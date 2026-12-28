@@ -6,16 +6,27 @@
      s.recibe(ev)     una linea: la cuenta y la pasa, una sola vez
      s.acabado()      si ya ha llegado su `fin`
      s.cual()         el id del turno, si se sabe
-     s.sigue()        pedir lo que falta hasta el `fin`. Falla si no hay nada que seguir */
+     s.sigue()        pedir lo que falta hasta el `fin`. Falla si no hay nada que seguir
+     LivSesion.casa(x)  que LIV es la que contesta: cada vez que se abre, es otra
+   Que un turno ya no este no prueba que no se hiciera: solo se ofrece repetirlo si consta que no llego a empezar. */
 const LivSesion = (() => {
 const CADA = 1200, INTENTOS = 12;                  // si LIV no contesta, unos quince segundos
+let deCasa = '';
+const casa = x => { if(x) deCasa = x; };
+
+// Lo que se dice cuando no se sabe hasta donde llego: que no se sabe, y lo que si consta.
+function sinSaber(consta){
+  const hay = (consta || []).filter(Boolean);
+  return Error('Se cortó a mitad de eso y no sé hasta dónde llegó. ' + (hay.length ? 'Lo que consta en tus planos: ' + hay.join(' · ') + ' De lo demás no lo sé. ' : '')
+    + 'Mira cómo quedó antes de volver a pedírmelo.');
+}
 
 /** `antes`: el turno que se vio justo antes de este: si es lo que contesta LIV, este no llego a empezar.
     @param {{dame: Function, pasa: Function, espera?: Function, antes?: string}} manos */
 function crea(manos){
-  let id = '', sec = 0, fin = true, antes = manos.antes || '';
+  let id = '', sec = 0, fin = true, antes = manos.antes || '', con = '';
   const espera = manos.espera || (ms => new Promise(r => setTimeout(r, ms)));
-  function empieza(){ antes = id || antes; id = ''; sec = 0; fin = false; }
+  function empieza(){ antes = id || antes; id = ''; sec = 0; fin = false; con = deCasa; }
   function recibe(ev){
     if(ev.turno){
       if(ev.turno !== id){ id = ev.turno; sec = 0; }
@@ -26,7 +37,7 @@ function crea(manos){
     manos.pasa(ev);
   }
   async function sigue(){
-    for(let mal = 0; !fin;){
+    for(let mal = 0, nada = 0; !fin;){
       let d;
       try{ d = await manos.dame('sesion', {turno:id, sec}); mal = 0; }
       catch(e){
@@ -34,17 +45,24 @@ function crea(manos){
         await espera(CADA);
         continue;
       }
-      const t = d && d.turno;
-      // Otro turno, o ninguno: aquel no llego a empezar, o LIV se ha cerrado y vuelto a abrir.
-      if(!t || (id ? t.id !== id : t.id === antes)) throw Error('Se cortó la conexión con LIV y eso no llegó a hacerse. Pídemelo otra vez.');
+      const t = d && d.turno, misma = !!(d && d.liv && con && d.liv === con);
+      // Se habia visto empezar y ya no esta: LIV se cerro, o vino otro turno detras. Pudo hacer cosas.
+      if(id && (!t || t.id !== id)) throw sinSaber(d && d.consta);
+      if(!id && !misma) throw sinSaber();          // no se llego a ver nada, y LIV ya no es la misma: tampoco se sabe
+      if(!id && (!t || t.id === antes)){
+        // La misma LIV, y ese turno no esta. Se mira dos veces, por si la peticion iba aun de camino.
+        if(nada++) throw Error('Se cortó la conexión con LIV y eso no llegó a empezar. Pídemelo otra vez.');
+        await espera(CADA);
+        continue;
+      }
       for(const ev of t.eventos) recibe(ev);
       if(!t.marcha) fin = true;
       if(!fin) await espera(CADA);
     }
   }
   /** Lo que ya habia pasado antes de abrir esta ventana: desde ahi se sigue. */
-  function retoma(turno){ id = turno.id; sec = 0; fin = false; }
+  function retoma(turno){ id = turno.id; sec = 0; fin = false; con = deCasa; }
   return {empieza, recibe, sigue, retoma, acabado:() => fin, cual:() => id};
 }
-return Object.freeze({crea});
+return Object.freeze({crea, casa});
 })();

@@ -7,6 +7,10 @@ donde solo se anade; y `evidencia`, el plano como estaba antes, solo mientras no
 La base decide quien escribe: en un mismo dibujo hay un solo cambio en marcha o sin aclarar. Quien no consigue
 reclamarlo no hace nada.
 
+Si la base aparece rota, se guarda aparte y se empieza otra; pero lo que ocupaba cada dibujo ya no consta, y eso no es
+estar libre. Antes de apartarla se deja una marca en otro archivo (`lugar.REVISAR`), y mientras este no se reclama nada
+en ningun dibujo, tampoco despues de reiniciar. La quita la persona cuando ha mirado sus planos.
+
 Quien llama anota ANTES de actuar: si aqui no se puede escribir, sale un Fallo y el cambio no se hace. Lo que queda es
 de este PC: un registro para reconstruir y corregir, no una prueba.
 """
@@ -28,7 +32,7 @@ from . import VERSION, lugar, operaciones as op
 from .errores import Fallo
 
 ESQUEMA = 1
-ESCRIBE_DESDE = "0.62.0"                          # una LIV mas antigua que esto solo la lee
+ESCRIBE_DESDE = "0.72.0"                          # una LIV mas antigua que esto solo la lee
 ARRANQUE = uuid.uuid4().hex                       # esta vez que LIV esta abierta: lo que quedo a medias de otra, se corto
 DIAS = 365                                        # desde que se cierra. Lo abierto y lo que no se sabe no caduca
 ESPERA = 10.0
@@ -69,7 +73,7 @@ def _base(escribe: bool):
     if not escribe and not lugar.OPERACIONES.is_file():
         yield None
         return
-    con = None
+    con, vaciada = None, escribe and _vaciada()
     try:
         lugar.OPERACIONES.parent.mkdir(parents=True, exist_ok=True)
         con = sqlite3.connect(lugar.OPERACIONES, timeout=ESPERA, isolation_level=None)
@@ -80,6 +84,8 @@ def _base(escribe: bool):
             if not escribe:                       # un archivo recien creado y vacio
                 yield None
                 return
+            if vaciada:
+                _marca("danado", [])
             for tabla in _TABLAS:
                 con.execute(tabla)
             con.executemany("INSERT INTO meta VALUES (?, ?)", (("esquema", str(ESQUEMA)), ("escribe_desde", ESCRIBE_DESDE)))
@@ -94,6 +100,84 @@ def _base(escribe: bool):
     finally:
         if con is not None:
             con.close()                           # sin COMMIT, SQLite lo deshace entero
+
+
+def _vaciada() -> bool:
+    """El archivo esta, pero a cero y no de ahora mismo: un corte de luz se ha llevado lo que habia."""
+    try:
+        s = lugar.OPERACIONES.stat()
+        return s.st_size == 0 and time.time() - s.st_mtime > 60
+    except OSError:
+        return False
+
+
+# ───── La marca: falta historial, y hay que mirar los planos ─────
+
+def _ocupados(ruta) -> dict[str, dict]:
+    """Los cambios que ocupaban su dibujo en esa base, hasta donde se deje leer. Es para decirselo a la persona."""
+    out: dict[str, dict] = {}
+    try:
+        con = sqlite3.connect(f"{ruta.resolve().as_uri()}?mode=ro", uri=True, timeout=ESPERA)
+        try:
+            for cual, estado, creada, tarjeta in con.execute("SELECT id, estado, creada, tarjeta FROM operaciones WHERE cerrada = ''"):
+                if estado in op.OCUPAN:
+                    out[str(cual)] = {"cuando": str(creada), **_de_la_tarjeta(tarjeta)}
+        finally:
+            con.close()
+    except (sqlite3.Error, OSError, UnicodeDecodeError):
+        pass
+    return out
+
+
+def _de_la_tarjeta(crudo) -> dict:
+    try:
+        d = json.loads(crudo)
+        return {"dibujo": str(d.get("dibujo") or ""), "que": str(d.get("que") or "")}
+    except (ValueError, TypeError, AttributeError):
+        return {"dibujo": "", "que": ""}
+
+
+def _marca(porque: str, planos: list[dict]) -> None:
+    """Se escribe ANTES de tocar la base. Si no se puede escribir, sale el fallo y la base se queda como esta."""
+    ya = por_revisar() or {}
+    planos = [*(ya.get("planos") or []), *(p for p in planos if p not in (ya.get("planos") or []))][:40]
+    lugar.pon(lugar.REVISAR, json.dumps({"porque": ya.get("porque") or porque, "cuando": ya.get("cuando") or op.ahora(), "planos": planos}, ensure_ascii=False).encode("utf-8"))
+
+
+def por_revisar() -> dict | None:
+    """Lo que dice la marca, o None si no hay. Si esta y no se entiende, cuenta igual."""
+    try:
+        crudo = lugar.REVISAR.read_bytes()
+    except (FileNotFoundError, NotADirectoryError):
+        return None
+    except OSError:
+        return {}
+    try:
+        d = json.loads(crudo)
+        return {"porque": str(d.get("porque") or ""), "cuando": str(d.get("cuando") or ""), "planos": [p for p in d.get("planos") or [] if isinstance(p, dict)]}
+    except (ValueError, AttributeError, TypeError):
+        return {}
+
+
+def con_marca() -> Fallo:
+    fallo = Fallo("No he tocado nada. El historial de mis cambios en los planos se ha dañado, y puede haber un cambio a medias que ya no consta. Hasta que la persona mire sus "
+                  "planos y pulse «Ya los he mirado» en la tarjeta que tiene en la ventana, no cambio nada en AutoCAD. Mirar y leer sí puedo.", "HISTORIAL_POR_REVISAR", 409)
+    fallo.claro = "No cambio nada en AutoCAD hasta que mires tus planos: mi historial de cambios se ha dañado. Tienes la tarjeta en «Trabajar»."
+    return fallo
+
+
+def sin_revisar() -> None:
+    if por_revisar() is not None:
+        raise con_marca()
+
+
+def revisado() -> None:
+    """La persona ha mirado sus planos. La base de ahora se deja empezada: una a cero volveria a marcar."""
+    _con(lambda con: None, True)
+    try:
+        lugar.insiste(lambda: lugar.REVISAR.unlink(missing_ok=True))
+    except OSError as exc:
+        raise Fallo("No he podido apuntarlo en el disco. Vuelve a pulsar.", "ALMACEN_DISCO", 500) from exc
 
 
 def _con(trabajo, escribe: bool):
@@ -113,6 +197,7 @@ def _aparta() -> bool:
         if vale(lugar.OPERACIONES):               # otro ya la ha apartado y ha empezado la nueva
             return True
         try:
+            _marca("danado", list(_ocupados(lugar.OPERACIONES).values()))
             lugar.DANADOS.mkdir(parents=True, exist_ok=True)
             a = lugar.DANADOS / f"operaciones {time.strftime('%Y-%m-%d %H%M%S')} {uuid.uuid4().hex[:4]}.db"
             lugar.insiste(lambda: os.replace(lugar.OPERACIONES, a))
@@ -161,12 +246,19 @@ def entera() -> bytes | None:
 
 
 def pon(crudo: bytes) -> None:
-    """La de una copia de seguridad, en su sitio. Se mira antes que este entera; la que hay no se toca si no."""
+    """La de una copia de seguridad, en su sitio. Se mira antes que este entera; la que hay no se toca si no.
+
+    Lo que ocupe su dibujo ahora y no este en la copia se perderia: queda la marca."""
     nueva = lugar.OPERACIONES.with_name("operaciones.recuperada")
     lugar.pon(nueva, crudo)
     try:
         if not vale(nueva):
             raise ValueError("no es una base entera")
+        if lugar.OPERACIONES.is_file():
+            hay, trae = _ocupados(lugar.OPERACIONES), _ocupados(nueva)
+            pierde = [p for cual, p in hay.items() if cual not in trae]
+            if pierde or not vale(lugar.OPERACIONES):
+                _marca("recuperado", pierde)
         lugar.insiste(lambda: os.replace(nueva, lugar.OPERACIONES))
         _diario().unlink(missing_ok=True)
     finally:
@@ -216,8 +308,8 @@ def _desaloja(con, destino: str) -> None:
         try:
             suya = _lee(cuerpo, huella)
         except (ValueError, TypeError, KeyError):
-            continue
-        if suya.estado != "reclamada":
+            suya = None                           # que no se entienda no es que este libre
+        if suya is None or suya.estado != "reclamada":
             raise Ocupado("Hay otro cambio en este dibujo que está en marcha o no se sabe cómo quedó. No he tocado nada.", "ALMACEN_OCUPADO", 409)
         fuera = op.al_abrir(suya)
         con.execute("UPDATE operaciones SET estado = ?, cuerpo = ? WHERE id = ?", (fuera.estado, _escribe(fuera), cual))
@@ -231,6 +323,7 @@ def nueva(pasos: list[op.Operacion], tarjeta: dict) -> None:
 
     def trabajo(con):
         if o.ocupa:
+            sin_revisar()                         # aqui dentro: abrir la base puede haber dejado la marca
             _desaloja(con, o.destino)
         corte = (datetime.now(timezone.utc) - timedelta(days=DIAS)).isoformat(timespec="milliseconds").replace("+00:00", "Z")
         con.execute("DELETE FROM operaciones WHERE cerrada <> '' AND cerrada < ?", (corte,))
@@ -283,6 +376,32 @@ def evidencia(operacion: str) -> dict | None:
 def abiertas(destino: str = "") -> list[Fila]:
     """Las que ocupan su dibujo: en marcha, o sin saberse como quedaron. La mas nueva primero."""
     return [f for f in lista(200, destino, True) if f.op.ocupa]
+
+
+def ilegibles(destino: str = "") -> list[dict]:
+    """Los que ocupan su dibujo y no se entienden: se sabe que estan y donde, pero no que eran."""
+    def trabajo(con):
+        return [] if con is None else con.execute("SELECT id, destino, estado, creada, tarjeta, cuerpo, huella FROM operaciones WHERE cerrada = ''"
+                                                  + (" AND destino = ?" if destino else ""), ([destino] if destino else [])).fetchall()
+    out = []
+    for cual, sitio, estado, creada, tarjeta, cuerpo, huella in _con(trabajo, False):
+        if estado in op.OCUPAN:
+            try:
+                _lee(cuerpo, huella)
+            except (ValueError, TypeError, KeyError):
+                out.append({"id": cual, "destino": sitio, "creada": str(creada), **_de_la_tarjeta(tarjeta)})
+    return out
+
+
+def cierra_ilegible(cual: str) -> None:
+    """La persona ha mirado ese plano. Lo guardado se conserva como esta."""
+    def trabajo(con):
+        fila = con.execute("SELECT estado FROM operaciones WHERE id = ? AND cerrada = ''", (cual,)).fetchone()
+        if fila is None:
+            raise Fallo("Ese cambio ya estaba aclarado.", "PLANO_NADA_QUE_ACLARAR", 404)
+        con.execute("UPDATE operaciones SET estado = 'resuelta_por_ti', cerrada = ? WHERE id = ?", (op.ahora(), cual))
+        con.execute("INSERT INTO eventos (operacion, sec, cuando, de, a, codigo) VALUES (?, ?, ?, ?, 'resuelta_por_ti', 'ILEGIBLE')", (cual, _sec(con, cual) + 1, op.ahora(), fila[0]))
+    _con(trabajo, True)
 
 
 def lista(cuantas: int = 20, destino: str = "", solo_abiertas: bool = False) -> list[Fila]:

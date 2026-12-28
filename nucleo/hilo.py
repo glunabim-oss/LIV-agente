@@ -7,6 +7,16 @@ from contextlib import contextmanager
 _EN: contextvars.ContextVar = contextvars.ContextVar("liv_trabajo", default="")
 
 
+_TURNO: contextvars.ContextVar = contextvars.ContextVar("liv_turno", default="")
+
+
+def turno(cual: str | None = None) -> str:
+    """El turno que esta corriendo en este hilo, para saber luego que hizo. Con `cual`, se dice."""
+    if cual is not None:
+        _TURNO.set(cual)
+    return _TURNO.get()
+
+
 def en() -> str:
     return _EN.get()
 

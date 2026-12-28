@@ -3,6 +3,9 @@
 La ventana se recarga, se corta o se cierra; el turno sigue aqui. Cada linea lleva de que turno es y su numero, asi que
 quien se perdio algo pide desde donde se quedo. De cada chat se guarda el ultimo, y solo mientras LIV esta abierta: lo hablado
 de otros dias esta en el diario, y lo que se hace en los planos, en su historial.
+
+Lo que si se escribe en el disco es el turno que esta en marcha hablando con ella, mientras dura (los chats de «Trabajar»
+tienen su hoja): si LIV se cierra a mitad, al abrirla se sabe que se le pidio y que llego a hacer.
 """
 from __future__ import annotations
 
@@ -10,9 +13,43 @@ import re
 import threading
 import uuid
 
+from . import lugar
+
 V = 1
 HILOS = re.compile(r"liv|trabajo|t_[0-9a-f]{12}")       # con ella, desde un panel, o un chat de «Trabajar»
 COMO = ("completo", "parado", "fallo")
+
+
+CORTADO = "LIV se cerró a mitad de esto. {} Mira cómo quedó antes de volver a pedirlo."
+
+
+def apunta_a_medias(turno: str, dicho: str, hizo: list[dict]) -> None:
+    """Lo pedido y lo que va hecho, antes de seguir. Que no se pueda escribir no para la conversacion."""
+    try:
+        lugar.guarda(lugar.A_MEDIAS, {"turno": turno, "dicho": dicho[:4000], "hizo": hizo[-40:]})
+    except OSError:
+        pass
+
+
+def acaba_a_medias(turno: str) -> None:
+    try:
+        if (lugar.lee(lugar.A_MEDIAS, {}) or {}).get("turno") == turno:
+            lugar.insiste(lambda: lugar.A_MEDIAS.unlink(missing_ok=True))
+    except (OSError, AttributeError):
+        pass
+
+
+def cortado() -> dict | None:
+    """El turno que se quedo a mitad cuando LIV se cerro, como si fuera uno ya acabado: lo que hizo, y que no se sabe el resto."""
+    d = lugar.lee(lugar.A_MEDIAS, {})
+    if not isinstance(d, dict) or not isinstance(d.get("turno"), str):
+        return None
+    hizo = [{"t": "accion", "ve": str(x.get("ve") or "")[:400], "ok": bool(x.get("ok"))} for x in d.get("hizo") or [] if isinstance(x, dict)]
+    bien = [x["ve"] for x in hizo if x["ok"]]
+    dice = "Consta que hizo: " + "; ".join(bien[-6:]) + ". Puede que algo más." if bien else "No consta que hiciera nada, pero puede que sí."
+    eventos = [*hizo, {"t": "nota", "d": CORTADO.format(dice)}, {"t": "fin", "como": "completo"}]
+    return {"id": d["turno"], "dicho": str(d.get("dicho") or ""), "hilo": "liv", "marcha": False,
+            "eventos": [{**e, "turno": d["turno"], "sec": i} for i, e in enumerate(eventos, 1)]}
 
 
 class Sesion:

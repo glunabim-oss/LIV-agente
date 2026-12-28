@@ -1,4 +1,5 @@
-"""Volver a la version anterior y otra vez a esta, con el programa de verdad de cada una. No debe perderse nada.
+"""Volver a la version anterior y otra vez a esta, con el programa de verdad de cada una. No debe perderse nada, y la
+de antes no puede cambiar planos: no conoce todos los estados en que puede haber quedado un cambio.
 
 Se trabaja con esta, se vuelve a la anterior y se trabaja con ella, y se vuelve a esta. Cada paso es otro proceso, con
 su propio codigo y la misma carpeta de datos, como en un PC. La anterior se baja de GitHub, o se da su carpeta:
@@ -16,7 +17,7 @@ import zipfile
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-ANTERIOR = "32ae2b7528a6ebcd561bd0f5ff0963624da3f9fe"          # la 0.62.1
+ANTERIOR = "0a7ce341ec468bda126b8085bb43e271767fff6c"          # la 0.71.0
 
 # Lo que hace cada una. Solo con lo que existe en las dos: es lo que haria la persona con ella.
 TRABAJA = r'''
@@ -30,9 +31,12 @@ proyectos.pon("Torre " + marca)
 memoria.recuerda("Prefiere los planos en milímetros (" + marca + ")")
 lugar.ajusta(**{"prueba_" + marca: True})
 sitio = {"pid": 7, "id": "d" + dibujo, "titulo": marca + ".dwg"}
-a = historial.Apunte(sitio, "plano_autocad", [{"que": "limpiar", "quitar": ["GAS"]}], [{"cmd": "erase_entities", "params": {"handles": ["A"]}}],
+try:
+    a = historial.Apunte(sitio, "plano_autocad", [{"que": "limpiar", "quitar": ["GAS"]}], [{"cmd": "erase_entities", "params": {"handles": ["A"]}}],
                      {"dibujo": marca + ".dwg", "que": "Limpiar el plano", "puntos": ["Borra 1 objetos"]})
-a.envia()
+    a.envia()
+except historial.Fallo as fallo:
+    print("no cambia planos:", fallo.code)
 print("trabajado con la", VERSION)
 sys.stdout.flush()
 os._exit(0)                                                      # sin despedirse: el cambio se queda sin saberse
@@ -61,7 +65,7 @@ def corre(programa: Path, casa: Path, guion: str, *mas) -> str:
     return r.stdout.strip()
 
 
-def mira(programa: Path, casa: Path, marcas: list[str]) -> dict:
+def mira(programa: Path, casa: Path, marcas: list[str], sin_plano: tuple = ("Sur",)) -> dict:
     """Que siga todo lo de antes, y que nada este danado."""
     d = json.loads(corre(programa, casa, MIRA).splitlines()[-1])
     assert not d["danados"] and not d["apartadas"], d
@@ -70,7 +74,7 @@ def mira(programa: Path, casa: Path, marcas: list[str]) -> dict:
             assert marca in d[donde], f"con la {d['version']} falta lo de {marca} en {donde}: {d[donde]}"
         assert "prueba_" + marca in d["ajustes"], d["ajustes"]
         suyos = [c for c in d["cambios"] if c[3] == marca + ".dwg"]
-        assert [c[1] for c in suyos] == ["incierta"], f"el cambio de {marca}: {suyos}"
+        assert [c[1] for c in suyos] == ([] if marca in sin_plano else ["incierta"]), f"el cambio de {marca}: {suyos}"
     print("con la", d["version"], "esta todo:", ", ".join(marcas), "·", len(d["cambios"]), "cambios en planos")
     return d
 
@@ -84,7 +88,9 @@ def main() -> int:
         print(corre(RAIZ, casa, TRABAJA, "Norte", "1"))
         uno = mira(RAIZ, casa, ["Norte"])
         mira(antes, casa, ["Norte"])
-        print(corre(antes, casa, TRABAJA, "Sur", "2"))
+        dicho = corre(antes, casa, TRABAJA, "Sur", "2")
+        print(dicho)
+        assert "no cambia planos: ALMACEN_NUEVO" in dicho, "la de antes ha cambiado un plano sin conocer lo que dejo la nueva"
         dos = mira(RAIZ, casa, ["Norte", "Sur"])
         assert dos["version"] != mira(antes, casa, ["Norte", "Sur"])["version"], "hacen falta dos versiones distintas"
         assert uno["cambios"][0] in dos["cambios"], "el historial de antes no se ha tocado"

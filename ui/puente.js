@@ -1672,6 +1672,7 @@ function sigueSolas(solas){
 async function retoma(){
   let d;
   try{d=await dame('sesion',{})}catch(e){retomado=true;return}
+  LivSesion.casa(d.liv);
   const t=d.turno, suyo=t&&t.hilo||'liv', siguen=[];
   if(t&&t.eventos){
     if(esChat(suyo))await LivTrabajos.abre(suyo);    // con lo que ya tenía guardado, que incluye este turno si acabó

@@ -1,0 +1,273 @@
+"""Todo lo que LIV escribe en AutoCAD pasa por el mismo control, y no saber no es estar libre."""
+import os
+import sqlite3
+import unittest
+from unittest import mock
+
+from nucleo import almacen, historial, hilo, lugar, manejo, operaciones as op, plano, procesos, programas
+from nucleo.errores import Fallo
+from tests.test_historial import OTRA, ConHistorial, ficha
+
+TARDA = "plugin read timeout; host work may still be running. Inspect its outcome before retrying writes."
+
+
+class ConOrdenes(ConHistorial):
+    def setUp(self):
+        super().setUp()
+        p = programas.POR_ID["autocad"]
+        programas._mira.side_effect = lambda a: (p, a["herramienta"], a["datos"], "lee" if a["herramienta"] in p.lee else "script" if a["herramienta"] in p.codigo else "cambia",
+                                                 {"version": "2.6.1", "herramientas": []})
+
+    def orden(self, herramienta="dwg_erase_entities", **datos):
+        return {"programa": "autocad", "herramienta": herramienta, "datos": datos or {"handles": ["B1"]}}
+
+    def manda(self, orden):
+        return programas.usa(orden, programas.propone(orden))
+
+    def falla(self, error, hace=lambda: None, calla=False, herramienta="dwg_erase_entities"):
+        """La orden acaba con ese error. `hace`: lo que llego a pasar en el dibujo. `calla`: despues AutoCAD ya no contesta."""
+        mudo = []
+
+        def entre(h):
+            if h == herramienta:
+                hace()
+                mudo.append(1)
+                raise ficha(error)
+            if mudo and calla:
+                raise ficha("HOST_BUSY: AutoCAD is busy")
+        self.acad.entre = entre
+
+    def bloquea(self, codigo, haz):
+        with self.assertRaises(Fallo) as f:
+            haz()
+        self.assertEqual(f.exception.code, codigo, str(f.exception))
+        return f.exception
+
+
+class SueltaTests(ConOrdenes):
+    def test_it_is_written_down_before_it_is_sent(self):
+        visto = []
+        self.acad.entre = lambda h: h == "dwg_erase_entities" and visto.append(self.una().op.estado)
+        self.manda(self.orden())
+        self.assertEqual(visto, ["enviando"])
+        f = self.una()
+        self.assertEqual((f.op.accion, f.op.estado, f.op.veredicto.como, f.tarjeta["que"], f.tarjeta["dibujo"]), ("orden_suelta", "completada", "segun_el_programa", "Borrar 1 objeto", "Planta.dwg"))
+        self.assertNotIn("B1", almacen._escribe(f.op), "de los datos queda la huella")
+        dicho = historial.cuenta({})
+        self.assertIn("Hecho, según el programa. No lo he podido comprobar.", dicho)
+        self.assertNotIn("Además, órdenes sueltas", dicho, "no se cuenta dos veces")
+
+    def test_if_it_cannot_be_written_down_it_is_not_sent(self):
+        propuesta = programas.propone(self.orden())
+        with mock.patch.object(almacen, "nueva", side_effect=Fallo("x", "ALMACEN_DISCO", 500)):
+            self.bloquea("PLANO_SIN_ANOTAR", lambda: programas.usa(self.orden(), propuesta))
+        self.assertEqual(self.acad.escrito, [])
+
+    def test_without_an_answer_the_same_order_never_goes_out_twice(self):
+        """Lo que encontro la auditoria: la orden llegaba dos veces y no constaba en ningun sitio."""
+        self.falla(TARDA, calla=True)
+        una = programas.propone(self.orden())
+        f = self.bloquea("PLANO_SIN_SABER", lambda: programas.usa(self.orden(), una))
+        self.assertIn("No lo repitas", str(f))
+        self.assertIn("Mira el plano", f.claro)
+        self.assertEqual((self.una().op.estado, self.acad.pedido.count("dwg_erase_entities")), ("incierta", 1))
+        for otra in (lambda: programas.usa(self.orden(), una), lambda: historial.libre(una.dibujo)):
+            self.bloquea("PLANO_SIN_ACLARAR", otra)
+        self.assertEqual(self.acad.pedido.count("dwg_erase_entities"), 1)
+
+    def test_if_it_answers_afterwards_the_counter_says_whether_it_was_done(self):
+        self.falla(TARDA)
+        f = self.bloquea("PLANO_NO_SE_HIZO", lambda: self.manda(self.orden()))
+        self.assertIn("no ha anotado ningún cambio", f.claro)
+        self.falla(TARDA, hace=lambda: self.acad.o.pop("B1"))
+        self.bloquea("PLANO_SIN_SABER", lambda: self.manda(self.orden()))
+        self.assertEqual(self.una().op.veredicto.repetir, op.SI_LO_RESUELVES)
+
+    def test_an_error_that_changed_nothing_is_just_an_error(self):
+        self.falla("Layer 'X' not found")
+        f = self.bloquea("MCP_FALLO", lambda: self.manda(self.orden()))
+        self.assertIn("not found", str(f))
+        self.assertIn("AutoCAD dio un error y no ha cambiado nada", historial.cuenta({}))
+        self.acad.entre = lambda h: None
+        self.manda(self.orden())                  # y se puede seguir
+
+    def test_an_error_halfway_that_did_change_something_is_not_known(self):
+        self.falla("Object reference not set", hace=lambda: self.acad.o.pop("B2"))
+        self.bloquea("PLANO_SIN_SABER", lambda: self.manda(self.orden()))
+        o, = historial.por_aclarar()
+        self.assertEqual((o["estado"], o["suelta"], o["error"]), ("incierta", True, True))
+
+    def test_saving_leaves_no_trace_in_the_drawing_so_silence_is_not_a_no(self):
+        self.falla(TARDA, herramienta="dwg_save_drawing")
+        self.bloquea("PLANO_SIN_SABER", lambda: self.manda(self.orden("dwg_save_drawing", path="x")))
+        for datos, deja in (({"commands": [{"cmd": "erase_entities"}]}, True), ({"commands": '[{"cmd": "save_drawing"}]'}, False), ({"commands": "roto"}, False)):
+            self.assertEqual(programas._deja_rastro("dwg_batch_execute", datos), deja)
+
+    def test_looking_at_it_later_settles_it(self):
+        self.falla(TARDA, calla=True)
+        self.bloquea("PLANO_SIN_SABER", lambda: self.manda(self.orden()))
+        self.acad.entre = lambda h: None
+        self.assertIn("no se hizo", plano.comprueba(self.una().op.id))
+        self.assertEqual(self.una().op.estado, "fallida")
+
+    def test_the_connector_restarting_is_still_one_attempt(self):
+        veces = []
+
+        def entre(h):
+            if h == "dwg_erase_entities" and not veces:
+                veces.append(1)
+                raise Fallo("An error occurred invoking 'dwg_erase_entities': TARGET_UNCONFIRMED: verify", "MCP_FALLO", 502)
+        self.acad.entre = entre
+        self.manda(self.orden())
+        self.assertEqual((len(almacen.lista(9)), self.una().op.estado), (1, "completada"))
+
+    def test_every_way_of_writing_is_in_the_list(self):
+        """Lo que no lee y no escribe en el dibujo se dice a mano; todo lo demas pasa por el historial."""
+        p = programas.POR_ID["autocad"]
+        self.assertEqual(programas.NO_ESCRIBEN - p.lee, {"dwg_open_drawing", "dwg_capture_view_image", "dwg_inspect_view_region"})
+        self.assertFalse(programas.SIN_RASTRO & p.lee)
+
+
+class DeclaraTests(ConOrdenes):
+    def corta_del_todo(self):
+        self.falla(TARDA, calla=True)
+        self.bloquea("PLANO_SIN_SABER", lambda: self.manda(self.orden()))
+        return historial.busca(self.una().op.id)
+
+    def test_saying_how_it_ended_does_not_free_the_drawing_while_autocad_is_silent(self):
+        dice = historial.cierra(self.corta_del_todo(), "no_se_hizo")
+        self.assertIn("puede seguir con ello", dice)
+        self.assertEqual((self.una().op.estado, self.una().op.declarado, historial.por_aclarar()), ("declarada", "no_se_hizo", []), "lo dicho queda apuntado y no se pregunta otra vez")
+        dibujo = {"pid": 7, "id": "d1", "titulo": "Planta.dwg"}
+        f = self.bloquea("PLANO_SIGUE", lambda: historial.libre(dibujo))
+        self.assertIn("ciérralo", f.claro)
+        with self.assertRaises(almacen.Ocupado):
+            historial.Apunte(dibujo, "plano_autocad", [], [], {})
+        self.acad.entre = lambda h: None          # vuelve a contestar: atiende en orden, asi que lo de antes acabo
+        historial.libre(dibujo)
+        self.assertEqual((self.una().op.estado, self.una().op.declarado), ("resuelta_por_ti", "no_se_hizo"))
+
+    def test_if_it_answers_the_click_frees_it_at_once(self):
+        fila = self.corta_del_todo()
+        self.acad.entre = lambda h: None
+        self.assertEqual(historial.cierra(fila, "se_hizo"), op.DECLARA["se_hizo"])
+        self.assertEqual(self.una().op.estado, "resuelta_por_ti")
+
+    def test_a_closed_autocad_cannot_be_at_it(self):
+        fila = self.corta_del_todo()
+        with mock.patch.object(procesos, "vive", return_value=False) as vive:
+            historial.cierra(fila, "no_se_hizo")
+        self.assertEqual((vive.call_args.args, self.una().op.estado), (("acad.exe", "7"), "resuelta_por_ti"))
+
+    def test_which_program_is_alive(self):
+        hay = [{"pid": 7, "exe": "acad.exe"}, {"pid": 8, "exe": "chrome.exe"}]
+        with mock.patch.object(procesos, "WINDOWS", True), mock.patch.object(procesos, "_crudos", side_effect=lambda: hay, create=True):
+            self.assertEqual([procesos.vive("acad.exe", x) for x in ("7", "8", "9", "")], [True, False, False, True], "otro programa con ese numero no es aquel")
+            hay.clear()
+            self.assertIsNone(procesos.vive("acad.exe"), "si Windows no lo dice, no se sabe")
+
+
+class DanadoTests(ConOrdenes):
+    def rompe(self):
+        with self.assertRaises(Fallo):
+            self.corta(True)
+        lugar.OPERACIONES.write_bytes(b"esto no es una base" * 400)
+
+    def test_a_damaged_history_stops_every_way_of_writing_even_after_restarting(self):
+        self.rompe()
+        dibujo, antes = {"pid": 7, "id": "d1", "titulo": "Planta.dwg"}, len(self.acad.escrito)
+        for _vez in range(2):                     # la segunda, con la base nueva ya puesta: como al volver a abrir LIV
+            for haz in (lambda: plano.propone(OTRA), lambda: programas.propone(self.orden()), lambda: historial.libre(dibujo), lambda: historial.Apunte(dibujo, "plano_autocad", [], [], {}),
+                        lambda: historial.libre({**dibujo, "id": "d9"})):
+                f = self.bloquea("HISTORIAL_POR_REVISAR", haz)
+        self.assertIn("se ha dañado", f.claro)
+        self.assertIn("se ha dañado", manejo.veda({"programa": "acad.exe", "titulo": "Planta.dwg"}), "tampoco con el raton")
+        self.assertEqual(len(self.acad.escrito), antes)
+        self.assertIn("6 objetos", plano.hace({}), "leer si se puede; aquel cambio si se habia hecho")
+
+    def test_the_mark_goes_first_and_without_it_the_base_stays(self):
+        self.rompe()
+        with mock.patch.object(lugar, "pon", side_effect=OSError("disco lleno")):
+            self.bloquea("ALMACEN_DISCO", lambda: almacen.lista())
+        self.assertEqual((almacen.apartadas(), lugar.OPERACIONES.exists()), (0, True))
+
+    def test_what_can_still_be_read_of_it_is_told(self):
+        with self.assertRaises(Fallo):
+            self.corta(True)
+        with mock.patch.object(almacen, "vale", return_value=False):
+            almacen._aparta()
+        o, = historial.por_aclarar()
+        self.assertEqual((o["id"], o["porque"]), ("revisar", "danado"))
+        self.assertIn("«Planta.dwg»: Limpiar el plano", o["puntos"][0])
+
+    def test_a_mark_that_cannot_be_read_still_counts(self):
+        lugar.REVISAR.write_bytes(b"\xff\xfe{")
+        self.bloquea("HISTORIAL_POR_REVISAR", lambda: historial.libre({"pid": 7, "id": "d1"}))
+        self.assertEqual(historial.por_aclarar()[0]["estado"], "revisar")
+
+    def test_only_the_person_takes_it_off_and_only_if_autocad_is_done(self):
+        self.rompe()
+        historial.por_aclarar()
+
+        def callado(_h):
+            raise ficha("HOST_BUSY: AutoCAD is busy")
+        self.acad.entre = callado
+        self.bloquea("PLANO_SIGUE", lambda: historial.revisa("revisar"))
+        self.assertIsNotNone(almacen.por_revisar())
+        self.acad.entre = lambda h: None
+        self.assertIn("Ya puedo", historial.revisa("revisar"))
+        self.assertEqual((almacen.por_revisar(), historial.por_aclarar()), (None, []))
+        self.manda(self.orden())
+        self.bloquea("PLANO_NADA_QUE_ACLARAR", lambda: historial.revisa("revisar"))
+
+    def test_an_emptied_file_is_not_a_new_one(self):
+        lugar.OPERACIONES.write_bytes(b"")
+        os.utime(lugar.OPERACIONES, (1_700_000_000, 1_700_000_000))
+        self.bloquea("HISTORIAL_POR_REVISAR", lambda: self.manda(self.orden()))
+        almacen.revisado()
+        self.manda(self.orden())                  # y no vuelve a saltar
+
+    def test_a_row_that_cannot_be_read_blocks_its_drawing_and_no_other(self):
+        with self.assertRaises(Fallo):
+            self.corta(True)
+        con = sqlite3.connect(lugar.OPERACIONES)
+        con.execute("UPDATE operaciones SET cuerpo = '{'")
+        con.commit()
+        con.close()
+        dibujo = {"pid": 7, "id": "d1", "titulo": "Planta.dwg"}
+        self.bloquea("PLANO_SIN_ACLARAR", lambda: historial.libre(dibujo))
+        historial.libre({**dibujo, "id": "d2"})
+        o, = historial.por_aclarar()
+        self.assertEqual((o["estado"], o["que"]), ("ilegible", "Limpiar el plano"))
+        historial.revisa(o["id"])
+        historial.libre(dibujo)
+        self.assertEqual(almacen.eventos(o["id"])[-1][2:], ("incierta", "resuelta_por_ti", "ILEGIBLE"))
+
+
+class RatonTests(ConOrdenes):
+    def test_the_mouse_does_not_touch_autocad_while_there_is_a_doubt(self):
+        acad = {"programa": "acad.exe", "titulo": "Planta.dwg"}
+        self.assertEqual(manejo.veda(acad), "")
+        self.falla(TARDA, calla=True)
+        self.bloquea("PLANO_SIN_SABER", lambda: self.manda(self.orden()))
+        self.assertIn("tampoco con el ratón", manejo.veda(acad))
+        self.assertEqual(manejo.veda({"programa": "winword.exe", "titulo": "Acta.docx - Word"}), "")
+        with mock.patch.object(procesos, "vive", return_value=False):
+            self.assertEqual(manejo.veda(acad), "", "aquel AutoCAD ya se cerro: este es otro")
+
+
+class TurnoTests(ConOrdenes):
+    def test_what_a_turn_did_is_known_after_a_restart(self):
+        hilo.turno("tu_7")
+        self.addCleanup(hilo.turno, "")
+        self.manda(self.orden())
+        hilo.turno("tu_8")
+        self.manda(self.orden(handles=["B2"]))
+        self.assertEqual(historial.del_turno("tu_7"), ["Borrar 1 objeto, en «Planta.dwg»: Hecho, según el programa. No lo he podido comprobar."])
+        self.assertEqual((historial.del_turno(""), historial.del_turno("tu_9")), ([], []))
+
+
+del ConHistorial
+
+if __name__ == "__main__":
+    unittest.main()

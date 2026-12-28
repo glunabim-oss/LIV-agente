@@ -13,6 +13,7 @@ import collections
 import dataclasses
 import json
 import math
+import re
 import time
 
 from . import almacen, copia_plano, enlaces, evidencia_cad as ev, guion_cad, historial, operaciones, programas
@@ -356,8 +357,12 @@ def _mira_como_quedo(fila: almacen.Fila, dibujo: dict) -> operaciones.Operacion:
     fila, prueba = dataclasses.replace(fila, op=operaciones.al_abrir(fila.op)), almacen.evidencia(fila.op.id)
     if prueba is None:
         raise historial.sin_aclarar(fila)
-    antes = ev.Foto.leida(prueba["foto"])
-    que, como, sigue = _como_queda(dibujo, antes, prueba["ordenes"], fila.op.ultimo.sabido, prueba["mm"], prueba["factor"])
+    if "suelta" in prueba:
+        que, sigue = _mira_suelta(dibujo, prueba, not historial.contesto_mal(fila.op.ultimo))
+        como = None
+    else:
+        antes = ev.Foto.leida(prueba["foto"])
+        que, como, sigue = _como_queda(dibujo, antes, prueba["ordenes"], fila.op.ultimo.sabido, prueba["mm"], prueba["factor"])
     queda = historial.guarda_vista(fila, que, sigue, _cuenta(como))
     if queda.ocupa:
         raise historial.sin_aclarar(fila)
@@ -461,8 +466,7 @@ def _dice(visto: dict, apunte: historial.Apunte, copia: str, como, antes: ev.Fot
         fallo = Fallo(dice + " El plano está como antes. Si la persona quiere, se puede volver a pedir.", "PLANO_NO_SE_HIZO", 502)
         fallo.claro = dice + " El plano está como antes."
         return _lanza(fallo)
-    fallo = Fallo("NO SÉ si el cambio se ha hecho. " + (o.veredicto.dice if o.veredicto else "") + " No lo repitas. Díselo a la persona con esas palabras y que mire el plano; "
-                  "con lo que diga, usa `cambios_en_planos` con `resuelve`. Mientras, en ese dibujo no se cambia nada más." + cola, "PLANO_SIN_SABER", 504)
+    fallo = historial.sin_saber(o, cola)
     fallo.claro = "No sé si se hizo. Mira el plano y dime si está hecho o no." + ("" if candados[0] else " " + candados[1])
     return _lanza(fallo)
 
@@ -545,13 +549,93 @@ def _cuenta(como) -> dict:
     return {"dice": como.dice, "mal": len(como.distintos) + len(como.faltan) + len(como.vuelven)} if como else {}
 
 
-def _apunta(args: dict, visto: dict) -> historial.Apunte:
+# ───── Las ordenes de una en una (`usar_programa`): el mismo control ─────
+
+def suelta(dibujo: dict, herramienta: str, datos: dict, que: str, puntos: list, manda, rastro: bool):
+    """Mandar una orden suelta. Se apunta antes, se manda una vez y, si no se sabe como quedo, el dibujo se queda ocupado.
+    `rastro`: si lo que hace esa orden mueve el contador de cambios del dibujo. Quien llama tiene `programas.CAD`."""
+    apunte = _reclama(dibujo, lambda: historial.Apunte.suelta(dibujo, herramienta, datos, que, puntos))
     try:
-        return _o_no_se_hace(lambda: historial.Apunte(visto["dibujo"], "plano_autocad", args["pasos"], visto["ordenes"], {
-            "dibujo": visto["dibujo"].get("titulo") or "", "que": visto["que"], "puntos": visto["puntos"], "ojo": visto["ojo"],
-            "para": str(args.get("para_que") or "").strip()[:200]}))
+        programas._fija_dibujo(dibujo)
+        contador, archivo = _de_antes(dibujo)
+        prueba = {"suelta": True, "contador": contador, "rastro": rastro}
+        _o_no_se_hace(lambda: apunte.envia("", prueba, archivo))        # queda escrito ANTES de llamar
+    except BaseException as exc:
+        apunte.no_sale(exc)
+        raise
+    salida = fallo = None
+    try:
+        salida = manda()
+    except BaseException as exc:                  # noqa: BLE001 - pase lo que pase, queda anotado lo que consta
+        fallo = exc
+    sabido = apunte.responde(fallo)
+    if fallo is None:
+        apunte.observa(operaciones.ILEGIBLE)      # AutoCAD dice que esta hecho; nadie lo ha comprobado, y asi se apunta
+        return salida
+    if sabido == operaciones.RECHAZADO or not isinstance(fallo, Exception):
+        raise fallo
+    if sabido == operaciones.REVERTIDO:
+        apunte.observa(operaciones.ILEGIBLE)
+        raise fallo
+    corto = not historial.contesto_mal(apunte.op.ultimo)
+    vista, sigue = _mira_suelta(dibujo, prueba, corto)
+    apunte.observa(vista, sigue)
+    if apunte.op.estado == "fallida":
+        if not corto:
+            raise fallo                           # dio un error y no cambio nada: lo que dijo es lo util
+        dice = historial.como_quedo(apunte.op)
+        fallo = Fallo(dice + " Si la persona quiere, se puede volver a pedir.", "PLANO_NO_SE_HIZO", 502)
+        fallo.claro = dice
+        raise fallo
+    porque = f" AutoCAD contestó con un error ({str(fallo)[:300]}), pero el dibujo ha cambiado." if not corto else ""
+    fallo = historial.sin_saber(apunte.op, porque)
+    fallo.claro = "No sé si se hizo. Mira el plano y dime si está hecho o no."
+    raise fallo
+
+
+def _de_antes(dibujo: dict) -> tuple[list | None, str]:
+    """El contador de cambios y el archivo del dibujo. Si no se pueden leer, se sigue sin ellos: solo sirven para aclarar despues."""
+    try:
+        contador = list(ev.contador(_pide))
+    except Fallo:
+        contador = None
+    try:
+        archivo = next((str(d.get("path") or "") for d in _pide("dwg_list_open_documents").get("documents") or [] if d.get("document_id") == dibujo["id"]), "")
+    except Fallo:
+        archivo = ""
+    return contador, archivo if re.search(r"[\\/]", archivo) else ""
+
+
+def _mira_suelta(dibujo: dict, prueba: dict, corto: bool) -> tuple[str, bool]:
+    """Que se ve despues de una orden suelta que no salio bien, y si AutoCAD puede seguir con ella. `corto`: si no contesto."""
+    if corto and not _contesta():
+        return operaciones.ILEGIBLE, True
+    if not prueba["contador"] or (corto and not prueba["rastro"]):
+        return operaciones.ILEGIBLE, False
+    try:
+        programas._fija_dibujo(dibujo)
+        for vez in range(2 if corto else 1):      # antes de decir que no se hizo, se mira dos veces
+            if vez:
+                time.sleep(PAUSA)
+            if list(ev.contador(_pide)) != prueba["contador"]:
+                return operaciones.OTRA_COSA, False
+    except Fallo:
+        return operaciones.ILEGIBLE, False
+    return operaciones.SIN_CAMBIOS, False
+
+
+def _apunta(args: dict, visto: dict) -> historial.Apunte:
+    return _reclama(visto["dibujo"], lambda: historial.Apunte(visto["dibujo"], "plano_autocad", args["pasos"], visto["ordenes"], {
+        "dibujo": visto["dibujo"].get("titulo") or "", "que": visto["que"], "puntos": visto["puntos"], "ojo": visto["ojo"],
+        "para": str(args.get("para_que") or "").strip()[:200]}))
+
+
+def _reclama(dibujo: dict, apunta) -> historial.Apunte:
+    """Coger el dibujo para un cambio. Si ya lo tiene otro, o no se sabe, no se hace."""
+    try:
+        return _o_no_se_hace(apunta)
     except almacen.Ocupado:
-        fila = historial.pendiente(visto["dibujo"])
+        fila = historial.pendiente(dibujo)
         raise (historial.sin_aclarar(fila) if fila else Fallo("Hay otro cambio en marcha en este dibujo. No he tocado nada.", "PLANO_OCUPADO", 409)) from None
 
 
@@ -560,7 +644,7 @@ def _o_no_se_hace(anota):
     try:
         return anota()
     except Fallo as fallo:
-        if fallo.code in ("ALMACEN_NUEVO", "ALMACEN_OCUPADO"):
+        if fallo.code in ("ALMACEN_NUEVO", "ALMACEN_OCUPADO", "HISTORIAL_POR_REVISAR"):
             raise
         if fallo.code == "ALMACEN_OTRO":
             raise Fallo("Otro cambio se me ha adelantado en este dibujo. No he tocado nada: vuelve a pedirlo.", "PLANO_OCUPADO", 409) from fallo

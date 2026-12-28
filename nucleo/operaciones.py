@@ -54,12 +54,14 @@ PASOS = {
     "enviando": {"fallida": "consta que no se hizo", "verificando": "respuesta clara", "incierta": "sin respuesta clara"},
     "verificando": {"completada": "comprobada, o segun el programa", "parcial": "hay diferencias", "incierta": "se contradicen"},
     "incierta": {"completada": "el resultado esta", "fallida": "el programa no ha anotado ningun cambio",
-                 "resuelta_por_ti": "lo declara la persona"},
+                 "declarada": "lo dice la persona"},
+    "declarada": {"resuelta_por_ti": "y consta que el programa ya no sigue con ello"},
     "completada": {}, "parcial": {}, "fallida": {}, "cancelada": {}, "resuelta_por_ti": {},
 }
 ESTADOS = tuple(PASOS)
 CERRADOS = frozenset(e for e, sigue in PASOS.items() if not sigue)
-OCUPAN = frozenset({"reclamada", "enviando", "verificando", "incierta"})     # mientras tanto, nadie mas escribe en ese destino
+# Mientras tanto, nadie mas escribe en ese destino. Que la persona diga como quedo no prueba que el programa haya acabado.
+OCUPAN = frozenset({"reclamada", "enviando", "verificando", "incierta", "declarada"})
 DECLARA = {"se_hizo": "La persona dice que se hizo.", "no_se_hizo": "La persona dice que no se hizo.",
            "arreglado": "La persona lo ha dejado como quería."}
 
@@ -293,7 +295,17 @@ def resuelve(op: Operacion, que: str) -> Operacion:
         raise Fallo("Di si se hizo, si no se hizo o si ya lo has arreglado.", "OPERACION_DECLARA", 400)
     if op.estado != "incierta":
         raise Fallo("Solo se resuelve a mano lo que ha quedado sin saberse.", "OPERACION_PASO", 409)
-    return _a(op, "resuelta_por_ti", declarado=que, declarado_cuando=ahora())
+    return _a(op, "declarada", declarado=que, declarado_cuando=ahora())
+
+
+def puede_seguir(op: Operacion) -> bool:
+    """Si el programa puede estar todavia con ese intento: no contesto, y desde entonces no ha vuelto a contestar."""
+    return op.veredicto == SIGUE
+
+
+def suelta(op: Operacion) -> Operacion:
+    """El programa ya no puede seguir con ello: se acaba la espera y el sitio queda libre."""
+    return _a(op, "resuelta_por_ti")
 
 
 def al_abrir(op: Operacion) -> Operacion:
@@ -309,6 +321,6 @@ def se_puede_proponer(op: Operacion) -> str:
     """Si se puede volver a proponer lo mismo: `si`, `si_lo_pides`, `si_lo_resuelves`, `no` o `no_hace_falta`."""
     if op.estado in ("cancelada", "resuelta_por_ti"):
         return SI
-    if op.veredicto is not None and op.estado not in ("reclamada", "enviando", "verificando"):
+    if op.veredicto is not None and op.estado not in ("reclamada", "enviando", "verificando", "declarada"):
         return op.veredicto.repetir
     return NO

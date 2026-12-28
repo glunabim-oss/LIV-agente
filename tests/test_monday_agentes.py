@@ -248,14 +248,16 @@ class EncargosTests(ConAgentes):
         self.dentro("101")
         self.api.asigna("101", "31", "Revisar planos")
         self.assertGreater(ma._SIGUIENTE[0], time.time() + 60, "acaba de mirar: no vuelve a preguntar en cada pulso")
+        libre = lambda: not ma._VA and not ma._UNO.locked()       # noqa: E731 - el cerrojo se suelta un instante despues que el rotulo
+        tp.espera(libre)
         ma._SIGUIENTE[0] = 0
         ma.toca()
-        tp.espera(lambda: not ma._VA)
+        tp.espera(libre)
         self.assertEqual(len(ma.toca()), 1)
         self.api.falla["Encargos"] = (429, "", "")
         ma._SIGUIENTE[0] = 0
         ma.toca()
-        tp.espera(lambda: not ma._VA)
+        tp.espera(libre)
         self.assertGreater(ma._SIGUIENTE[0], time.time() + ma.CADA)
         self.assertIn("límite de consultas", monday.panel()["agentes"]["liv"]["falla"])
         self.assertEqual(len(monday.panel()["agentes"]["liv"]["encargos"]), 1, "lo que ya había no se pierde")

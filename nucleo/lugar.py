@@ -62,6 +62,8 @@ MONDAY_SISTEMA = AGENTE / "monday-sistema.json"  # como se unen sus tableros, y 
 MONDAY_ESTADO = AGENTE / "monday-estado.json"    # como iban sus tableros la ultima vez que se miraron
 ACTOS = AGENTE / "conexiones.jsonl"       # lo que LIV ha hecho en ellos: que, cuando y como acabo
 OPERACIONES = AGENTE / "operaciones.db"   # los cambios que ha hecho en tus planos, con su permiso y como quedaron
+REVISAR = AGENTE / "planos-por-revisar.marca"   # si existe, aunque no se entienda, LIV no cambia nada en AutoCAD
+A_MEDIAS = AGENTE / "a-medias.json"       # lo que se le ha pedido hablando con ella y aun no ha acabado. Al acabar se borra
 TRABAJOS = AGENTE / "trabajos.json"       # las carpetas y los chats de «Trabajar»: sus nombres, no lo hablado
 INFORMES = AGENTE / "informes"            # el borrador del informe que lleva cada chat, y sus versiones
 CHATS = AGENTE / "chats"                  # y lo hablado y hecho en cada uno, un archivo por chat
@@ -89,7 +91,7 @@ SUYO = {"MEMORIA": "lo que recuerdo de ti", "AVISOS": "tus avisos", "RUTINAS": "
         "FIRMA": "la firma de tus correos", "COBROS": "los pagos", "PEDIDOS": "lo que piden por correo", "MONDAY": "tus notas sobre Monday",
         "MONDAY_GUIA": "tu guía de Monday", "MONDAY_AGENTES": "los encargos de Monday", "TRABAJOS": "tus carpetas y chats de «Trabajar»"}
 SIGUE = {"AJUSTES": "tus ajustes", "GASTO": "la cuenta de lo gastado", "CORREO": "tu cuenta de correo", "CONEXIONES": "los programas conectados",
-         "BIMCOLLAB": "el permiso de BIMcollab", "INICIATIVA": "lo que ya te he contado", "REVISIONES": "las revisiones que he guardado",
+         "BIMCOLLAB": "el permiso de BIMcollab", "A_MEDIAS": "lo que estaba haciendo al cerrarme", "INICIATIVA": "lo que ya te he contado", "REVISIONES": "las revisiones que he guardado",
          "TABLERO": "tus accesos y favoritos", "MONDAY_PROYECTOS": "los proyectos de Monday", "MONDAY_SISTEMA": "el diagnóstico de Monday",
          "MONDAY_ESTADO": "el estado de Monday"}
 INTACTO = ("MCP",)                 # lo escribe la persona a mano y LIV nunca: si no se entiende, no se toca

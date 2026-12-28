@@ -101,7 +101,15 @@ def _hace(programa: str, herramienta: str) -> str:
     return fichas.HACE.get(programa, {}).get(herramienta, "").split(":")[0]
 
 
-def _autocad(herramienta: str, datos: dict) -> dict:
+def orden_de_autocad(herramienta: str, datos: dict, como: str) -> tuple[str, list[str]]:
+    """Como queda en el historial una orden suelta: lo mismo que dice su tarjeta, sin volver a preguntarle al dibujo."""
+    if como == "script":
+        return "Ejecutar un programa escrito por LIV", []
+    dice = _autocad(herramienta, datos, False)
+    return dice["que"], dice["puntos"]
+
+
+def _autocad(herramienta: str, datos: dict, mira: bool = True) -> dict:
     puntos, ojo, si = [], [], AUTOCAD.get(herramienta, ("", "Sí, hazlo"))[1]
     if herramienta == "dwg_batch_execute":
         pasos = [("dwg_" + str(o.get("cmd") or ""), o.get("params") if isinstance(o.get("params"), dict) else {}) for o in _lista(datos.get("commands")) if isinstance(o, dict)]
@@ -115,7 +123,7 @@ def _autocad(herramienta: str, datos: dict) -> dict:
         guarda = any(c in A_DISCO for c, _d in pasos)
         raro = any(c in ("dwg_send_code", "dwg_run_lisp") for c, _d in pasos)
     else:
-        que, puntos = _paso(herramienta, datos), _son(_lista(datos.get("handles")))
+        que, puntos = _paso(herramienta, datos), _son(_lista(datos.get("handles"))) if mira else []
         borra = _lista(datos.get("handles")) if herramienta == "dwg_erase_entities" else []
         guarda, raro = herramienta in A_DISCO, False
     sitio = datos.get("output_path") or datos.get("path")

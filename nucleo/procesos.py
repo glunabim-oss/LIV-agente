@@ -88,6 +88,14 @@ def _crudos() -> list[dict]:
     return out
 
 
+def vive(exe: str, pid: str = "") -> bool | None:
+    """Si ese programa sigue abierto; con `pid`, si sigue ese y no otro. None si no se puede saber."""
+    hay = _crudos() if WINDOWS else []
+    if not hay:
+        return None
+    return any(u["exe"].lower() == exe.lower() and pid in ("", str(u["pid"])) for u in hay)
+
+
 def _por_dentro(pid: int) -> dict:
     sale = {"ruta": "", "nacio": 0, "tarda": 0, "pesa": 0}
     asa = _k.OpenProcess(0x1000, False, pid)                       # solo lo que Windows deja saber a cualquiera

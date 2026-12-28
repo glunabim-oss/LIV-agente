@@ -32,7 +32,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import bimcollab, dalux_mcp, enlaces, fichas, google, hilo, llaves, lugar, paquetes, pc, proyectos
+from . import bimcollab, dalux_mcp, enlaces, fichas, google, hilo, llaves, lugar, paquetes, pc, procesos, proyectos
 from .errores import Fallo
 from .propuesta import Propuesta
 
@@ -726,9 +726,9 @@ def en_breve(p: Programa, fallo: Fallo) -> str:
 CAD = threading.RLock()
 
 
-def _dwg(herramienta: str, datos: dict | None = None) -> dict:
+def _dwg(herramienta: str, datos: dict | None = None, plazo: float | None = None) -> dict:
     """Una pregunta a su conector sobre el propio enlace. No toca el dibujo."""
-    dicho = _mcp()._resultado(enlaces.ACTIVOS.llama("autocad", herramienta, datos or {}), CABE)
+    dicho = _mcp()._resultado(enlaces.ACTIVOS.llama("autocad", herramienta, datos or {}, *([plazo] if plazo else [])), CABE)
     try:
         hay = json.loads(dicho)
     except (TypeError, ValueError):
@@ -782,6 +782,26 @@ def _fija_dibujo(dibujo: dict) -> None:
     raise Fallo(f"Lo que aprobaste es para «{dibujo.get('titulo') or 'sin nombre'}», y en AutoCAD "
                 + (f"está delante «{otro}»." if otro else "ese dibujo ya no está delante.")
                 + " No he tocado nada. Vuelve a ese dibujo y pídelo otra vez.", "AUTOCAD_OTRO", 409)
+
+
+def ha_acabado(pid: str = "") -> bool:
+    """Si ese AutoCAD (o todos) ya no puede seguir con algo que se le mando antes. Consta de dos maneras: ya no esta abierto,
+    o ha contestado a una pregunta, que atiende en orden y de una en una. Si no consta, no."""
+    if procesos.vive("acad.exe", pid) is False:
+        return True
+    if not CAD.acquire(timeout=3):                # LIV esta escribiendo ahora mismo desde otro chat
+        return False
+    try:
+        _mira({"programa": "autocad", "herramienta": "dwg_query_entities", "datos": {}})      # que el conector este abierto
+        cuales = [pid] if pid else [str(t["pid"]) for t in _dwg("dwg_list_available_targets", None, 10).get("targets") or [] if isinstance(t, dict) and t.get("pid")]
+        for cual in cuales:
+            _dwg("dwg_switch_target", {"target": f"pid:{cual}", "verify": True, "rebind": True}, 10)
+            _dwg("dwg_list_open_documents", None, 10)
+        return bool(cuales)
+    except Fallo:
+        return False
+    finally:
+        CAD.release()
 
 
 def _abierto_ahora() -> str:
@@ -1067,7 +1087,7 @@ def propone(args: dict) -> Propuesta:
                 dibujo = _confirma_dibujo(herramienta == "dwg_open_drawing")
                 _sin_nada_pendiente(herramienta, dibujo)
         except Fallo as fallo:
-            fallo.claro = en_breve(p, fallo)
+            fallo.claro = getattr(fallo, "claro", "") or en_breve(p, fallo)
             raise
         if dibujo["titulo"]:
             lineas.append("Dibujo: " + dibujo["titulo"])
@@ -1102,27 +1122,38 @@ def propone(args: dict) -> Propuesta:
     return Propuesta.de(texto, **({"dibujo": dibujo} if dibujo else {}))
 
 
+# Piden permiso, pero no cambian el dibujo: abrir otro, y sacar una imagen de lo que se ve.
+NO_ESCRIBEN = frozenset({"dwg_open_drawing", "dwg_activate_document", "dwg_capture_view_image", "dwg_inspect_view_region"})
+# Lo que hacen no se nota en el contador de cambios del dibujo: escriben un archivo, tocan una variable o son codigo libre.
+SIN_RASTRO = frozenset({"dwg_save_drawing", "dwg_export_dxf", "dwg_set_system_variable", "dwg_record_change", "dwg_send_code", "dwg_run_lisp"})
+
+
+def _deja_rastro(herramienta: str, datos: dict) -> bool:
+    if herramienta != "dwg_batch_execute":
+        return herramienta not in SIN_RASTRO
+    try:
+        pasos = json.loads(datos["commands"]) if isinstance(datos.get("commands"), str) else datos["commands"]
+        return not any("dwg_" + str(p["cmd"]) in SIN_RASTRO for p in pasos)
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
 def _sin_nada_pendiente(herramienta: str, dibujo: dict) -> None:
     """Si en ese dibujo hay un cambio de LIV que no se sabe como quedo, no se escribe otro encima. Abrir otro dibujo, si."""
-    if herramienta not in ("dwg_open_drawing", "dwg_activate_document"):
+    if herramienta not in NO_ESCRIBEN:
         from . import historial                    # aqui: ese modulo usa este
         historial.libre(dibujo)
 
 
 def _en_autocad(herramienta: str, datos: dict, como: str, propuesta: Propuesta | None):
-    """Una orden a AutoCAD. Si cambia algo, solo en el dibujo de la propuesta aprobada."""
+    """Una orden a AutoCAD. Si cambia algo, solo en el dibujo de la propuesta aprobada, y apuntada antes de mandarla."""
     def llama():
-        return _mcp()._resultado(enlaces.ACTIVOS.llama("autocad", herramienta, datos), CABE)
-    with CAD:
-        if como == "lee":
-            return llama()
-        if propuesta is None or not propuesta.dibujo:
-            raise Fallo("En AutoCAD no se cambia nada sin el permiso de la persona.", "AUTOCAD_PERMISO", 403)
-        suyo = propuesta.dibujo
-        if herramienta == "dwg_open_drawing":
-            suyo = {**suyo, "id": ""}             # abrir otro no escribe en el que esta delante
-        _sin_nada_pendiente(herramienta, suyo)
-        _fija_dibujo(suyo)
+        dicho = _mcp()._resultado(enlaces.ACTIVOS.llama("autocad", herramienta, datos), CABE)
+        if como != "lee" and _cerrado(POR_ID["autocad"], dicho):
+            raise _esta_cerrado(POR_ID["autocad"], True)
+        return dicho
+
+    def manda():
         try:
             return llama()
         except Fallo as fallo:
@@ -1131,6 +1162,20 @@ def _en_autocad(herramienta: str, datos: dict, como: str, propuesta: Propuesta |
                 raise
             _fija_dibujo(suyo)
             return llama()
+    with CAD:
+        if como == "lee":
+            return llama()
+        if propuesta is None or not propuesta.dibujo:
+            raise Fallo("En AutoCAD no se cambia nada sin el permiso de la persona.", "AUTOCAD_PERMISO", 403)
+        suyo = propuesta.dibujo
+        if herramienta == "dwg_open_drawing":
+            suyo = {**suyo, "id": ""}             # abrir otro no escribe en el que esta delante
+        if herramienta in NO_ESCRIBEN:
+            _fija_dibujo(suyo)
+            return manda()
+        from . import permiso, plano               # aqui: esos modulos usan este
+        que, puntos = permiso.orden_de_autocad(herramienta, datos, como)
+        return plano.suelta(suyo, herramienta, datos, que, puntos, manda, _deja_rastro(herramienta, datos))
 
 
 def _de_otro_chat() -> None:
@@ -1160,7 +1205,7 @@ def usa(args: dict, propuesta: Propuesta | None = None):
         apunta(p, herramienta, como, False, proyecto, enlace["version"], datos, str(fallo), time.monotonic() - empezo)
         if fallo.code == "ENLACE_LLAVE":
             _FALLO[p.id] = str(fallo)
-        fallo.claro = en_breve(p, fallo)
+        fallo.claro = getattr(fallo, "claro", "") or en_breve(p, fallo)
         raise fallo from None
     if p.id == "openbim" and herramienta in ("buscar_choques", "seguir_choques"):
         enlaces.ACTIVOS.aguanta(p.id, 2 * 3600 if isinstance(salida, str) and '"en_marcha"' in salida[:400] else 0)

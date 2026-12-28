@@ -81,11 +81,20 @@ function quita(n){
 function aclara(o){
   if(dudas.has(o.id)) return;
   const caja = crea('div', 'permiso aclara'), todo = crea('div', 'pm-todo'), dice = crea('p', 'pm-ojo'), dudosa = o.estado === 'incierta';
+  const falta = o.estado === 'revisar', ciega = falta || o.estado === 'ilegible';     // no consta que se hizo: solo puede mirarlo la persona
   dice.hidden = true;
-  todo.append(crea('h4', 'pm-que', dudosa ? '¿Cómo quedó este cambio?' : 'Esto no llegó a hacerse'),
-    crea('p', 'pm-donde', 'AutoCAD · ' + o.dibujo + ' · ' + o.cuando), crea('p', 'pm-para', o.que), puntos(o.puntos),
-    crea('p', 'pm-vuelta', dudosa ? 'Se cortó mientras lo hacía y no sé si AutoCAD lo terminó. No lo repito ni toco ese plano hasta aclararlo.'
-      : 'Lo aprobaste, pero LIV se cerró antes de mandárselo a AutoCAD. El plano no se ha tocado.'));
+  if(falta) todo.append(crea('h4', 'pm-que', 'Mira tus planos antes de que siga en AutoCAD'), crea('p', 'pm-donde', 'AutoCAD · ' + o.cuando),
+    crea('p', 'pm-para', o.porque === 'recuperado' ? 'Al recuperar una copia de seguridad se ha perdido parte de mi historial de cambios.'
+      : 'El archivo donde apunto lo que cambio en tus planos se ha dañado. Lo he guardado aparte.'),
+    ...(o.puntos.length ? [crea('p', 'pm-vuelta', 'Esto estaba a medias o sin aclarar:'), puntos(o.puntos)] : []),
+    crea('p', 'pm-vuelta', (o.puntos.length ? 'Puede faltar alguno más. ' : 'Puede haber un cambio a medias que ya no recuerdo. ')
+      + 'Mientras no los mires puedo leer tus planos, pero no cambio nada en ninguno.'));
+  else todo.append(crea('h4', 'pm-que', dudosa ? '¿Cómo quedó este cambio?' : ciega ? 'Mira este plano antes de que siga' : 'Esto no llegó a hacerse'),
+    crea('p', 'pm-donde', 'AutoCAD · ' + o.dibujo + ' · ' + o.cuando), crea('p', 'pm-para', o.que), ...(o.puntos.length ? [puntos(o.puntos)] : []),
+    crea('p', 'pm-vuelta', dudosa ? (o.error ? 'AutoCAD dio un error, pero el dibujo ha cambiado: no sé si por esto.' : 'Se cortó mientras lo hacía y no sé si AutoCAD lo terminó.')
+        + ' No lo repito ni toco ese plano hasta aclararlo.'
+      : ciega ? 'Este cambio está dañado en mi historial: no sé si se hizo. No toco ese plano hasta que lo mires.'
+      : 'Lo aprobaste, pero LIV se cerró antes de mandárselo a AutoCAD. El plano no se ha tocado.' + (o.suelta ? ' Si aún hace falta, pídemelo otra vez.' : '')));
   if(o.copia) todo.append(crea('p', 'pm-vuelta', 'El plano de antes está en ' + o.donde + ': «' + o.copia + '».'));
   todo.append(dice);
   const cierra = () => { caja.remove(); dudas.delete(o.id); manos.miraHilos(); };
@@ -98,8 +107,9 @@ function aclara(o){
     }
     for(const b of botones) b.disabled = false;
   };
-  const botones = dudosa
+  const botones = ciega ? [boton(falta ? 'Ya los he mirado' : 'Ya lo he mirado', () => di('revisado'))] : dudosa
     ? [boton('Que lo mire LIV', () => di('mira')), boton('Sí se hizo', () => di('se_hizo')), boton('No se hizo', () => di('no_se_hizo')), boton('Ya lo he arreglado', () => di('arreglado'))]
+    : o.suelta ? [boton('Entendido', () => di('cancela'))]
     : [boton('Enséñamelo otra vez', async () => { cierra(); await manos.otraVez({id:o.id}); }), boton('Ya no hace falta', () => di('cancela'))];
   caja.append(todo, ...botones);
   dudas.set(o.id, caja);

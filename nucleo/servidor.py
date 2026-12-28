@@ -25,7 +25,7 @@ from . import (VERSION, actualiza, agenda, avisos, cartera, conectores, copia, c
                tecla, tiempo, vozpro)
 from .agente import Agente
 from .errores import Fallo
-from . import habla, hilo, plano, repartir, sesion, trabajos
+from . import almacen, habla, hilo, plano, repartir, sesion, trabajos
 from .habla import CONFIRMA, DATO, Hablador, SinMarcas, nombra, sin_marcas
 
 WEB = Path(__file__).resolve().parent.parent / "ui"
@@ -511,7 +511,15 @@ class Liv:
             # Sin saber cual (se corto antes de la primera linea): el ultimo de ese chat, si se dice de quien.
             otra = self.sesion if turno or de is None else self._sesiones.get(de if str(de).startswith("t_") else "") if de != "nuevo" else None
         suya = next((s for s in todas.values() if turno and s.id == turno), otra or sesion.Sesion())
-        out = {"v": sesion.V, "turno": suya.turno(turno, sec), "permisos": self.tarjetas()}
+        out = {"v": sesion.V, "liv": almacen.ARRANQUE, "turno": suya.turno(turno, sec), "permisos": self.tarjetas()}
+        if turno and suya.id != turno:
+            # Ese turno ya no esta aqui: LIV se cerro, o ha venido otro detras. Lo que hizo en los planos si consta.
+            try:
+                out["consta"] = historial.del_turno(turno)
+            except Fallo:
+                out["consta"] = []
+        if entera and not turno and out["turno"] is None:
+            out["turno"] = sesion.cortado()       # nada en marcha ni acabado desde que se abrio: lo que quedo cortado al cerrarse
         if entera:
             out["turnos"] = [t for t in (s.turno() for i, s in todas.items() if s is not suya and (i in marchan or s is ella)) if t]
             out["abiertas"] = self.por_aclarar(todas=True)
@@ -589,6 +597,10 @@ class Cuenta:
     def _linea(self, evento) -> bool:
         """Contarle algo a la ventana. Aunque ya no este, queda apuntado: al volver lo pide."""
         evento = self._v.sesion.apunta(self._v.sesion.id, evento)
+        if evento.get("t") == "accion":
+            self._a_medias.append({"ve": evento.get("ve"), "ok": evento.get("ok")})
+            if not self._v.chat:                  # los de «Trabajar» tienen su hoja
+                sesion.apunta_a_medias(self._v.sesion.id, self._pedido, self._a_medias)
         if not self._hay:
             return False
         try:
@@ -602,6 +614,9 @@ class Cuenta:
     def _entero(self, trabajo):
         a, v = self.liv, self._v
         self._hay, fin = True, {"como": "fallo"}
+        self._a_medias, self._pedido = [], v.sesion.turno("")["dicho"]
+        if not v.chat:
+            sesion.apunta_a_medias(v.sesion.id, self._pedido, [])
         try:
             self._cabeceras(200, "application/x-ndjson; charset=utf-8")
         except OSError:
@@ -617,6 +632,7 @@ class Cuenta:
                 except (OSError, Fallo):
                     self._linea({"t": "nota", "d": "No he podido guardar esto en el disco: al volver a abrir el chat no saldrá."})
             self._linea({"t": "fin", **fin})
+            sesion.acaba_a_medias(v.sesion.id)
 
     def _cuenta(self, trabajo) -> dict:
         """El agente trabaja en su hilo y aqui se va contando lo que pasa. Da lo que lleva el `fin`."""
@@ -634,6 +650,7 @@ class Cuenta:
             cola.put(evento)
 
         def corre():
+            hilo.turno(v.sesion.id)               # lo que haga en un plano queda apuntado con este turno
             try:
                 fin = trabajo(cuenta) or {}
             except Fallo as fallo:
@@ -857,6 +874,9 @@ class Puerta(Cuenta, BaseHTTPRequestHandler):
             como = str(dato.get("como") or "")
             if como == "mira":
                 dice = plano.comprueba(str(dato.get("id") or ""))
+            elif como == "revisado":
+                dice = historial.revisa(str(dato.get("id") or ""))
+                a.agente(self._chat(dato)).anota(f"[Sobre cambios en planos que el historial no puede leer, la persona ha mirado sus planos y ha pulsado que siga: {dice}]")
             else:
                 dice = historial.cierra(historial.busca(str(dato.get("id") or "")), como)
                 a.agente(self._chat(dato)).anota(f"[Sobre un cambio en un plano que no se sabía cómo quedó, la persona ha pulsado: {dice}]")
@@ -865,6 +885,8 @@ class Puerta(Cuenta, BaseHTTPRequestHandler):
             fila = historial.busca(str(dato.get("id") or ""))
             if fila.op.estado != "esperando":
                 raise Fallo("De ese cambio no se sabe si se hizo: primero hay que aclararlo.", "PLANO_SIN_ACLARAR", 409)
+            if fila.op.accion != "plano_autocad":
+                raise Fallo("De esa orden no guardo los datos: pídemela otra vez.", "PLANO_SUELTA", 409)
             args = {"pasos": fila.op.contenido["parametros"]["pasos"], "para_que": fila.tarjeta.get("para") or ""}
 
             def repite(emite):

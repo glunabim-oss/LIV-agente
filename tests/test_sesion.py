@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from nucleo import actualiza, agente, almacen, lugar, pc, servidor, sesion
+from nucleo import actualiza, agente, almacen, historial, lugar, pc, servidor, sesion
 from nucleo.errores import Fallo
 from tests.apoyo import Red, respuesta
 from tests.test_agente import usa
@@ -134,6 +134,39 @@ class PuertaTests(Caso):
         self.assertNotIn("abiertas", d, "lo que quedo sin aclarar se cuenta al abrir, no en cada mirada")
 
 
+class CerradaTests(Caso):
+    """LIV se cierra mientras hace algo que se le pidio hablando: al abrirla, lo dice."""
+    def test_what_was_being_done_is_told_when_it_opens_again(self):
+        self.abre(dice("x"))
+        visto = []
+
+        def turno(_texto, emite):
+            emite({"t": "accion", "ve": "enviar el correo a Ana Ruiz", "ok": True})
+            time.sleep(0.05)
+            visto.append(lugar.A_MEDIAS.read_bytes())
+            return {}
+        with mock.patch.object(agente.Agente, "turno", side_effect=turno):
+            self.turno(dato={"texto": "avisa a Ana y apunta la visita"})
+        self.assertFalse(lugar.A_MEDIAS.exists(), "acabo: ya no queda a medias")
+        self.assertNotIn("a medias", str(self.dice("sesion")[1]["turno"]))
+        lugar.A_MEDIAS.write_bytes(visto[0])      # como lo dejaria un cierre de golpe en ese momento
+        nueva = servidor.Liv(agente=self.liv.agente(), sentidos=Falsos())
+        t = nueva.sigue("", 0, True)["turno"]
+        self.assertEqual((t["dicho"], t["marcha"], [e["t"] for e in t["eventos"]]), ("avisa a Ana y apunta la visita", False, ["accion", "nota", "fin"]))
+        self.assertRegex(t["eventos"][1]["d"], "Consta que hizo: enviar el correo a Ana Ruiz. Puede que algo más. Mira cómo quedó antes de volver a pedirlo")
+        lugar.guarda(lugar.A_MEDIAS, {"turno": "tu_1", "dicho": "x", "hizo": [{"ve": "enviar", "ok": False}]})
+        self.assertIn("No consta que hiciera nada, pero puede que sí", sesion.cortado()["eventos"][1]["d"])
+        self.assertIsNone(nueva.sigue("tu_x", 3, False)["turno"], "solo al abrir")
+
+    def test_a_disk_that_does_not_write_does_not_stop_the_conversation(self):
+        self.abre(dice("Hola."))
+        with mock.patch.object(lugar, "guarda", side_effect=OSError("lleno")):
+            sesion.apunta_a_medias("tu_1", "hola", [])
+        lugar.A_MEDIAS.write_text("[]", encoding="utf-8")
+        self.assertIsNone(sesion.cortado())
+        self.assertEqual(self.turno(dato={"texto": "hola"})[-1]["t"], "fin")
+
+
 class Cortado(ConHistorial):
     def se_corta(self, hecho):
         with self.assertRaises(Fallo):
@@ -248,6 +281,15 @@ class VolverTests(Cortado):
             self.assertFalse((actualiza.sitio() / "vuelve.json").exists())
             self.assertEqual(actualiza.pide_volver(acepta=True), "0.62.1")
         self.assertEqual(self.una().op.estado, "incierta", "sigue apuntado")
+
+    def test_going_back_to_one_that_does_not_follow_the_record_is_said(self):
+        with mock.patch.object(actualiza, "se_puede", return_value=True), mock.patch.object(actualiza, "anterior", return_value="0.71.0"):
+            actualiza.pide_volver()               # sin nada apuntado en planos, no hay nada que decir
+            historial.Apunte({"pid": 7, "id": "d1"}, "plano_autocad", [], [], {}).no_sale(Fallo("x", "AUTOCAD_OTRO", 409))
+            with self.assertRaisesRegex(Fallo, "con la 0.71.0 no podré preparar planos"):
+                actualiza.pide_volver()
+            with mock.patch.object(actualiza, "anterior", return_value="0.72.0"):
+                actualiza.pide_volver()
 
 
 class UnaSolaTests(unittest.TestCase):

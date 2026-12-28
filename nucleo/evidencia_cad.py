@@ -247,6 +247,7 @@ def codigo(fallo: Exception) -> str:
             texto = str(json.loads(texto).get("error") or "")
         except ValueError:                        # cortada por larga: dentro hay un error por paso, y el que manda es el del final
             texto = "BATCH_ROLLED_BACK" if "BATCH_ROLLED_BACK" in texto else ""
+    texto = re.sub(r"^An error occurred invoking '[^']*':\s*", "", texto)      # lo antepone la libreria, no AutoCAD
     cabeza = texto.split(":", 1)[0].strip()
     if cabeza and cabeza == cabeza.upper() and cabeza.replace("_", "").isalnum() and "_" in cabeza:
         return cabeza
@@ -261,6 +262,13 @@ def codigo(fallo: Exception) -> str:
     if "closed connection" in texto:
         return "CLOSED_CONNECTION"
     return str(getattr(fallo, "code", "") or type(fallo).__name__)
+
+
+def se_corto(fallo: Exception) -> bool:
+    """Si se quedo sin contestar, y no que contestara con un error. Ante la duda, que se corto: puede seguir con ello."""
+    if getattr(fallo, "code", "") != "MCP_FALLO":
+        return True
+    return bool(re.search(r"time[ -]?out|timed out|connection|cancell?ed|disposed|may still|broken pipe|aborted", str(fallo), re.I))
 
 
 def pista(fallo: Exception) -> str:

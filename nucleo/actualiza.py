@@ -22,7 +22,7 @@ import urllib.error
 import zipfile
 from pathlib import Path, PurePosixPath
 
-from . import VERSION, encargos, historial, lugar, red, reuniones
+from . import VERSION, almacen, encargos, historial, lugar, red, reuniones
 from .errores import Fallo
 
 REPO = "glunabim-oss/LIV-agente"
@@ -236,15 +236,20 @@ def anterior() -> str:
 
 def pide_volver(acepta: bool = False) -> str:
     """Volver a la version de antes. Con algun cambio de un plano sin aclarar, primero se dice: la de antes no lo repite,
-    pero es mejor aclararlo con la que sabe mirarlo."""
+    pero es mejor aclararlo con la que sabe mirarlo. Si la de antes no entiende como quedo apuntado lo de los planos, tambien."""
     version = anterior()
     if not version or not se_puede():
         raise Fallo("No guardo ninguna versión anterior a la que volver.", "ACTUALIZA_ANTES", 409)
     _libre()
-    hay = historial.por_aclarar()
-    if hay and not acepta:
-        raise Fallo("Antes de volver, mira esto: no sé cómo quedó " + "; ".join(f"«{x['que']}» en «{x['dibujo']}»" for x in hay[:4])
-                    + ". Es mejor aclararlo ahora. Si aun así quieres volver, no se pierde: sigue apuntado.", "ACTUALIZA_SIN_ACLARAR", 409)
+    hay, avisa = historial.por_aclarar(), []
+    if hay:
+        avisa.append("no sé cómo quedó " + "; ".join(f"«{x['que']}» en «{x['dibujo']}»" if x["que"] else "lo último que cambié en tus planos" for x in hay[:4])
+                     + ". Es mejor aclararlo ahora; si aun así quieres volver, no se pierde: sigue apuntado.")
+    if lugar.OPERACIONES.is_file() and tuple(map(int, re.findall(r"\d+", version)[:3])) < tuple(map(int, almacen.ESCRIBE_DESDE.split("."))):
+        avisa.append(f"con la {version} no podré preparar planos de AutoCAD, porque no entiende cómo queda apuntado ahora. Y sus órdenes sueltas en AutoCAD no miran si hay algo sin "
+                     "aclarar.")
+    if avisa and not acepta:
+        raise Fallo("Antes de volver, mira esto: " + " Además, ".join(avisa), "ACTUALIZA_SIN_ACLARAR", 409)
     lugar.guarda(sitio() / "vuelve.json", {"version": version})
     return version
 

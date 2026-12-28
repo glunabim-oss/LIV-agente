@@ -491,6 +491,13 @@ except Fallo as f:
         con.commit()
         con.close()
         self.assertEqual(almacen.lista(), [])
+        r, = almacen.ilegibles("autocad:7:d1")
+        self.assertEqual((r["dibujo"], r["que"], almacen.ilegibles("autocad:7:d2")), ("Planta.dwg", "Centrar el plano", []))
+        with self.assertRaises(almacen.Ocupado):
+            self.apunta()
+        self.apunta("d2")
+        almacen.cierra_ilegible(r["id"])
+        self.apunta()
 
     def test_a_broken_base_is_set_aside_and_a_new_one_starts(self):
         self.apunta()
@@ -500,6 +507,10 @@ except Fallo as f:
                 for vieja in lugar.DANADOS.glob("*.db"):
                     vieja.unlink()
                 lugar.OPERACIONES.write_bytes(roto)
+                with self.assertRaises(Fallo) as f:
+                    self.apunta("d2")
+                self.assertEqual(f.exception.code, "HISTORIAL_POR_REVISAR", "lo que habia a medias ya no consta: no es que este libre")
+                almacen.revisado()
                 self.apunta("d2")
                 self.assertEqual([f.op.destino for f in almacen.lista()], ["autocad:7:d2"])
                 self.assertEqual([r.read_bytes() for r in lugar.DANADOS.glob("operaciones *.db")], [roto], "el original sigue entero")
@@ -543,6 +554,7 @@ except Fallo as f:
         self.apunta("d2")
         almacen.pon(dentro)
         self.assertEqual([f.op.destino for f in almacen.lista()], ["autocad:7:d1"])
+        self.assertEqual([p["dibujo"] for p in almacen.por_revisar()["planos"]], ["Planta.dwg"], "lo de d2 estaba en marcha y no va en la copia")
         lugar.OPERACIONES.write_bytes(b"rota" * 900)
         with zipfile.ZipFile(copia.haz()) as z:
             self.assertEqual(set(z.namelist()) & {"operaciones.db", "agenda.json"}, {"agenda.json"}, "una rota no impide copiar lo demas")
@@ -573,10 +585,11 @@ class CuentaTests(unittest.TestCase):
         dichos = [en("completada", veredicto=op.dictamina(op.RESPONDIDO, op.COMO_EL_RESULTADO)), en("completada", veredicto=op.dictamina(op.SIN_RESPUESTA, op.COMO_EL_RESULTADO)),
                   en("completada", veredicto=op.dictamina(op.RESPONDIDO, op.ILEGIBLE)), en("parcial", veredicto=op.dictamina(op.RESPONDIDO, op.OTRA_COSA)),
                   en("fallida", op.SIN_RESPUESTA, veredicto=op.dictamina(op.SIN_RESPUESTA, op.SIN_CAMBIOS)), en("fallida", op.RECHAZADO, "DOCUMENT_CHANGED"), en("fallida", op.RECHAZADO, "RARO"),
-                  en("incierta", op.SIN_RESPUESTA, "READ_TIMEOUT"), en("resuelta_por_ti", declarado="se_hizo"), en("cancelada"), en("enviando"), en("esperando")]
+                  en("incierta", op.SIN_RESPUESTA, "READ_TIMEOUT"), en("incierta", op.SIN_RESPUESTA, "ERROR: RARO"),
+                  en("fallida", op.SIN_RESPUESTA, "ERROR: RARO"), en("resuelta_por_ti", declarado="se_hizo"), en("declarada", declarado="se_hizo"), en("cancelada"), en("enviando"), en("esperando")]
         self.assertTrue(all(dichos))
         self.assertEqual(len(set(dichos)), len(dichos))
-        self.assertEqual(set(op.ESTADOS) - {"completada", "parcial", "fallida", "incierta", "resuelta_por_ti", "cancelada", "enviando", "esperando", "reclamada", "verificando", "lista", "propuesta"}, set())
+        self.assertEqual(set(op.ESTADOS) - {"completada", "parcial", "fallida", "incierta", "declarada", "resuelta_por_ti", "cancelada", "enviando", "esperando", "reclamada", "verificando", "lista", "propuesta"}, set())
         self.assertNotIn("RARO", " ".join(dichos))
 
 
