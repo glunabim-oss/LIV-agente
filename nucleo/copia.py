@@ -24,7 +24,7 @@ from .errores import Fallo
 ENTRAN = ("MEMORIA", "AVISOS", "AJUSTES", "GASTO", "DIARIO", "RUTINAS", "CORREO", "FIRMA", "AGENDA", "TAREAS", "CONTACTOS",
           "PROYECTOS", "REUNIONES", "REVISIONES", "PERSONALIDAD", "MONDAY", "MONDAY_GUIA", "MONDAY_AGENTES", "MONDAY_PROYECTOS",
           "MONDAY_SISTEMA", "MONDAY_ESTADO", "ACTOS", "TABLERO", "COBROS", "PEDIDOS")
-NO_ENTRAN = {"CLAVE": "es una clave", "CLAVE_VOZ": "es una clave", "CONEXIONES": "lleva las llaves de los programas",
+NO_ENTRAN = {"ENSAYO": "copias de un plano para ensayar", "CLAVE": "es una clave", "CLAVE_VOZ": "es una clave", "CONEXIONES": "lleva las llaves de los programas",
              "BIMCOLLAB": "es un permiso de entrada", "MCP": "puede llevar claves escritas a mano",
              "INICIATIVA": "solo dice que se ha contado ya", "COBROS_HOJAS": "siguen en el correo",
              "TURNOS": "solo sirve para buscar averias", "PROGRAMAS": "se vuelven a instalar", "PAQUETES": "se vuelven a bajar",

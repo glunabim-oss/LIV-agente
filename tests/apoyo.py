@@ -65,7 +65,7 @@ def casa_de_prueba(caso):
                           ("MONDAY_AGENTES", raiz / "monday-agentes.json"), ("MONDAY_PROYECTOS", raiz / "monday-proyectos.json"), ("MONDAY_GUIA", raiz / "monday-guia.json"),
                           ("ACTOS", raiz / "conexiones.jsonl"), ("PROGRAMAS", raiz / "programas"),
                           ("BIMCOLLAB", raiz / "bimcollab.json"),
-                          ("CAPTURAS", raiz / "capturas"), ("DANADOS", raiz / "danados"), ("VENTANA", raiz / "ventana"),
+                          ("CAPTURAS", raiz / "capturas"), ("ENSAYO", raiz / "ensayo"), ("DANADOS", raiz / "danados"), ("VENTANA", raiz / "ventana"),
                           ("TABLERO", raiz / "tablero.json"), ("REVISIONES", raiz / "revisiones.json"),
                           ("PAQUETES", raiz / "paquetes")):
         parche = mock.patch.object(lugar, nombre, valor)

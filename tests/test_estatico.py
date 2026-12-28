@@ -16,7 +16,7 @@ class LanzadoresTests(unittest.TestCase):
 
     def test_there_are_launchers(self):
         nombres = {p.name for p in self.CMD}
-        self.assertLessEqual({"INICIAR_LIV.cmd", "COMPROBAR.cmd", "ACTIVAR_AUDIO.cmd",
+        self.assertLessEqual({"INICIAR_LIV.cmd", "COMPROBAR.cmd", "ENSAYO_AUTOCAD.cmd", "ACTIVAR_AUDIO.cmd",
                               "ACTIVAR_VOZ_NATURAL.cmd", "ACTIVAR_GRAFICA.cmd", "PREPARAR_VOZ.cmd",
                               "python.cmd", "plan.cmd"}, nombres)
 

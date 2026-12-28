@@ -347,6 +347,24 @@ Abre COMPROBAR.cmd. Prueba todo de una pasada (la conexión con Claude, las
 herramientas, la pantalla, la tecla, el oído y la voz) y dice qué falla y por
 qué. Copia lo que salga y mándalo.
 
+EL ENSAYO DE AUTOCAD. ENSAYO_AUTOCAD.cmd prueba en tu PC lo que LIV puede
+asegurar al cambiar un plano, y siempre sobre una copia.
+- Cierra LIV y abre AutoCAD. Arrastra un .dwg grande encima del archivo, o
+  ábrelo y elige entre los planos que tengas abiertos.
+- Hace dos copias en la carpeta de LIV y solo cambia esas. Antes de cada
+  cambio mira que el dibujo que tienes delante sea la copia; si te pasas a
+  otro plano, no escribe en él. Al final comprueba que el original sigue igual.
+- Tarda entre 5 y 15 minutos. Te pide tres cosas a mano: Ctrl+Z, Ctrl+Y y
+  cerrar una copia sin guardar. Hacia el final AutoCAD se queda quieto unos
+  40 segundos: es a propósito.
+- Si tienes los scripts de AutoCAD encendidos, te pregunta si puede probar un
+  guion fijo de LIV en las copias. Es código: te dice dónde leerlo, y si no
+  escribes SI, no lo usa.
+- Deja un informe con cuántos objetos hay, de qué tipo, cuánto tarda y qué
+  contestó AutoCAD. No lleva el nombre del plano, ni capas, ni textos. No sale
+  solo de tu PC: lo mandas tú.
+- No guarda ningún dibujo y no gasta nada de Claude.
+
 EL MICRÓFONO. La ventana de LIV lo tiene permitido desde que se abre, sin
 preguntar. Si aun así no te oye: mira que el micrófono esté enchufado y sea
 el de entrada en Windows (Configuración, Sistema, Sonido), y que Windows deje
