@@ -27,7 +27,8 @@ PROYECTO = 60                 # letras del nombre de un proyecto
 LISTA = 60                    # lineas que se le dan a Claude de una vez
 A_LA_VISTA = 60               # pendientes que lleva la tarjeta de la ventana, que se desplaza
 RECIEN = 3                    # hechas hoy que la tarjeta sigue ensenando, tachadas
-NOTA = 600                    # letras de su nota
+NOTA = 1000                   # letras de su nota, que es donde va el desglose
+TITULO = 60                   # un titulo mas largo que esto, si no lo ha escrito la persona, se abrevia
 SIN_FECHA = ("", "sin fecha", "ninguna", "ninguno", "nunca", "quitar", "quitala", "sin plazo")
 NADA = SIN_FECHA + ("no", "sin hora", "sin aviso", "sin recordatorio", "no repetir", "no se repite", "quitalo")
 PRIORIDAD = {"alta": "alta", "urgente": "alta", "importante": "alta", "maxima": "alta", "normal": "", "media": "", "": "",
@@ -88,7 +89,7 @@ def _todo() -> dict:
         siguiente = int(got.get("siguiente") or 1)
     except (TypeError, ValueError):
         siguiente = 1
-    return {"siguiente": max([siguiente] + [t["id"] + 1 for t in lista]), "tareas": lista}
+    return {"siguiente": max([siguiente] + [t["id"] + 1 for t in lista]), "tareas": lista, "con_titulo": got.get("con_titulo") is True}
 
 
 def _guarda(todo: dict) -> None:
@@ -288,9 +289,81 @@ def _corto(para: str, hoy: dt.date) -> str:
     return f"{fecha.day} {agenda.MESES[fecha.month - 1][:3]}" + (f" {fecha.year}" if fecha.year != hoy.year else "")
 
 
-def describe(t: dict, hoy: dt.date | None = None) -> str:
-    hoy = hoy or dt.date.today()
-    partes = [f"n.º {t['id']}: {t['texto']}"]
+# ───── El titulo, corto, y el desglose en la nota ────────────────────────
+_SUELTA = re.compile(r"(?:[\s,;:.-]+|\s(?:a|al|con|de|del|e|el|en|la|las|lo|los|o|para|por|que|se|sin|su|sus|un|una|y))+$", re.I)
+
+
+def _breve(texto: str) -> str:
+    """Un titulo de unas palabras sacado de una frase larga, sin dejarlo en «los» o en «de»."""
+    if len(texto) <= TITULO:
+        return texto
+    corto = _SUELTA.sub("", texto[:49].rsplit(" ", 1)[0])
+    return corto if len(corto) >= 12 else texto[:TITULO]
+
+
+def es_titulo(t: dict) -> bool:
+    """Si el texto de la tarea es solo su proyecto («ID-0160 Loteo Norte»), y lo que hay que hacer esta en la nota."""
+    texto, suyo = agenda._plano(t["texto"]), agenda._plano(t["proyecto"])
+    if not t["nota"] or not suyo or not texto.endswith(suyo):
+        return False
+    delante = texto[:-len(suyo)].split()
+    return len(delante) <= 2 and (not delante or any(c.isdigit() for c in delante[-1]))
+
+
+def que(t: dict) -> str:
+    """Lo que hay que hacer, en una frase: para decirla, buscarla o ensenarla donde el proyecto ya se sabe."""
+    if not es_titulo(t):
+        return t["texto"]
+    nota = " ".join(t["nota"].split())
+    corta = nota if len(nota) <= TEXTO else nota[:TEXTO].rsplit(" ", 1)[0] + "…"
+    return corta.rstrip(" .")
+
+
+def _ordena(t: dict, mano: bool = False) -> None:
+    """El titulo de una tarea es corto y su desglose va en la nota: con un proyecto que tiene ID, el titulo es el ID y
+    el nombre del proyecto; si no, unas palabras. Con `mano` lo ha escrito la persona: si ya puso el ID, es su titulo."""
+    from . import proyectos                       # `proyectos` ya usa este modulo
+    titulo, codigo = proyectos.con_id(t["proyecto"])
+    dicho, nota = t["texto"], t["nota"]
+    if codigo and agenda._plano(t["proyecto"]) == agenda._plano(codigo):      # dicho por su ID: queda con su nombre
+        t["proyecto"] = proyectos.canonico(t["proyecto"], False)
+    if titulo:
+        if agenda._plano(dicho) == agenda._plano(titulo) or mano and agenda._plano(codigo) in agenda._plano(dicho):
+            return
+        if dicho.lower().startswith(codigo.lower()):
+            dicho = dicho[len(codigo):].lstrip(" :·,.–—-")
+            dicho = dicho[:1].upper() + dicho[1:]
+    elif mano or (titulo := _breve(dicho)) == dicho:
+        return
+    sabidas = set(re.findall(r"\w+", agenda._plano(nota)))
+    if dicho and not set(re.findall(r"\w+", agenda._plano(dicho))) <= sabidas:
+        nota = dicho + ("" if not nota else ("" if dicho[-1] in ".!?…:" else ".") + "\n" + nota)
+    t["texto"], t["nota"] = titulo, agenda._texto(nota, NOTA, lineas=True)
+
+
+def ordena_viejas() -> int:
+    """Una sola vez: las pendientes apuntadas antes de esta regla, con un proyecto con ID y sin nota, pasan a tenerla.
+    No se pierde nada: lo que decian queda en su nota. Devuelve cuantas."""
+    if not lugar.TAREAS.exists():
+        return 0
+    with CERROJO:
+        todo = _todo()
+        if todo["con_titulo"]:
+            return 0
+        cambian = 0
+        for t in todo["tareas"]:
+            if t["proyecto"] and not t["hecha"] and not t["nota"]:
+                antes = t["texto"]
+                _ordena(t, mano=True)
+                cambian += t["texto"] != antes
+        todo["con_titulo"] = True
+        _guarda(todo)
+    return cambian
+
+
+def describe(t: dict, hoy: dt.date | None = None, nota: bool = True) -> str:
+    hoy, solo_proyecto = hoy or dt.date.today(), es_titulo(t)
+    partes = [f"n.º {t['id']}: {t['texto']}" + (f" — {que(t)}" if solo_proyecto and nota else "")]
     if t["hecha"]:
         partes.append("hecha")
     elif t["para"]:
@@ -302,7 +375,7 @@ def describe(t: dict, hoy: dt.date | None = None) -> str:
                       + (f", diciendo «{t['mensaje']}»" if t["mensaje"] else ""))
     if t["repite"]:
         partes.append(REPITE[t["repite"]])
-    if t["proyecto"]:
+    if t["proyecto"] and not solo_proyecto:
         partes.append(f"proyecto «{t['proyecto']}»")
     return " · ".join(partes)
 
@@ -333,7 +406,8 @@ def _halla(todo: dict, numero=None, busca=None) -> dict:
     palabras = agenda._plano(busca).split()
     if not palabras:
         raise Fallo("Hace falta el número de la tarea, o unas palabras de lo que dice.", "TAREA_NUMERO", 400)
-    son = [t for t in todo["tareas"] if all(p in agenda._plano(t["texto"] + " " + t["proyecto"]) for p in palabras)]
+    dicen = lambda *campos: [t for t in todo["tareas"] if all(p in agenda._plano(" ".join(t[c] for c in campos)) for p in palabras)]      # noqa: E731
+    son = dicen("texto", "proyecto") or dicen("texto", "proyecto", "nota")
     pendientes = [t for t in son if not t["hecha"]]
     son = pendientes or son                       # si hay una pendiente que encaja, es esa y no una ya hecha
     if len(son) == 1:
@@ -346,9 +420,9 @@ def _halla(todo: dict, numero=None, busca=None) -> dict:
 
 
 # ───── Lo que hace LIV ─────────────────────────────────────────────────
-def pon(texto, para=None, proyecto=None, ahora: dt.datetime | None = None, **suyo) -> str:
+def pon(texto, para=None, proyecto=None, ahora: dt.datetime | None = None, mano: bool = False, **suyo) -> str:
     """Apuntar una tarea. En `suyo`: hora, aviso, mensaje, prioridad, repite y nota. Con hora y sin decir nada del
-    recordatorio, avisa a su hora."""
+    recordatorio, avisa a su hora. `mano`: la ha escrito la persona en la ventana."""
     ahora = ahora or dt.datetime.now()
     dicho = agenda._texto(texto, TEXTO)
     if not dicho:
@@ -357,13 +431,16 @@ def pon(texto, para=None, proyecto=None, ahora: dt.datetime | None = None, **suy
              "prioridad": "", "repite": "", "dia": 0, "sigue": 0, "nota": "", "proyecto": agenda._texto(proyecto, PROYECTO), "hecha": False,
              "creada": time.time(), "acabada": None}
     _aplica(nueva, ahora, para=para if para not in (None, "") else None, **suyo)
+    _ordena(nueva, mano)
     with CERROJO:
         todo = _todo()
         if sum(1 for t in todo["tareas"] if not t["hecha"]) >= TOPE:
             raise Fallo(f"Hay {TOPE} tareas pendientes: antes de apuntar otra hay que acabar o borrar alguna.",
                         "TAREAS_LLENO", 409)
         # La misma es la que dice lo mismo para el mismo dia y hora: «llamar a Luis» puede tocar dos veces.
-        igual = next((t for t in todo["tareas"] if not t["hecha"] and agenda._plano(t["texto"]) == agenda._plano(dicho)
+        # Y dos con el titulo de su proyecto son la misma si tambien lo es su nota.
+        igual = next((t for t in todo["tareas"] if not t["hecha"] and agenda._plano(t["texto"]) == agenda._plano(nueva["texto"])
+                      and (not es_titulo(nueva) or agenda._plano(t["nota"]) == agenda._plano(nueva["nota"]))
                       and (not nueva["para"] or (t["para"], t["hora"]) == (nueva["para"], nueva["hora"]))), None)
         if igual is not None:
             vista.dia(igual["para"])
@@ -377,7 +454,7 @@ def pon(texto, para=None, proyecto=None, ahora: dt.datetime | None = None, **suy
 
 
 def cambia(numero=None, busca=None, texto=None, para=None, proyecto=None, hecha=None,
-           ahora: dt.datetime | None = None, **suyo) -> str:
+           ahora: dt.datetime | None = None, mano: bool = False, **suyo) -> str:
     """Cambiar una tarea: lo que no se dice (None) se queda como estaba. Con `hecha`, darla por hecha o no.
     Una que se repite, al hacerla, deja apuntada la siguiente; al deshacerlo, se quita."""
     ahora = ahora or dt.datetime.now()
@@ -389,10 +466,18 @@ def cambia(numero=None, busca=None, texto=None, para=None, proyecto=None, hecha=
             dicho = agenda._texto(texto, TEXTO)
             if not dicho:
                 raise Fallo("La tarea no puede quedarse sin texto.", "TAREA_VACIA", 400)
+        if not mano and es_titulo(t):              # lo que decia estaba en la nota: es lo que se cambia, o lo que se lleva a otro proyecto
+            if texto is not None and agenda._plano(dicho) != agenda._plano(t["texto"]):
+                t["nota"] = "" if suyo.get("nota") is None else t["nota"]
+            elif proyecto is not None:
+                t["texto"] = _breve(que(t))
+        if texto is not None:
             t["texto"] = dicho
         _aplica(t, ahora, para=para, **suyo)
         if proyecto is not None:
             t["proyecto"] = agenda._texto(proyecto, PROYECTO)
+        if not mano and (texto is not None or proyecto is not None):
+            _ordena(t)
         if hecha is not None and bool(hecha) != t["hecha"]:
             t["hecha"] = bool(hecha)
             t["acabada"] = time.time() if t["hecha"] else None
@@ -437,6 +522,8 @@ def renombra_proyecto(antes, despues) -> int:
         todo = _todo()
         suyas = [t for t in todo["tareas"] if agenda._plano(t["proyecto"]) == viejo]
         for t in suyas:
+            if es_titulo(t):                       # su titulo es el del proyecto: cambia con el
+                t["texto"] = agenda._texto(t["texto"][:-len(t["proyecto"])] + nuevo, TEXTO)
             t["proyecto"] = nuevo
         if suyas:
             _guarda(todo)
@@ -459,7 +546,7 @@ def mira(proyecto=None, hechas=None, ahora: dt.datetime | None = None) -> str:
         cabeza = f"{len(pendientes)} tarea{'s' if len(pendientes) != 1 else ''} pendiente{'s' if len(pendientes) != 1 else ''}{de}"
         lineas.append(cabeza + (f", {vencidas} vencida{'s' if vencidas != 1 else ''}" if vencidas else "")
                       + f" (hoy es {agenda.fecha_larga(hoy)}):")
-        lineas += ["- " + describe(t, hoy) + (f"\n  Nota: {' '.join(t['nota'].split())}" if t["nota"] else "")
+        lineas += ["- " + describe(t, hoy, nota=False) + (f"\n  Nota: {' '.join(t['nota'].split())}" if t["nota"] else "")
                    for t in pendientes[:LISTA]]
         if len(pendientes) > LISTA:
             lineas.append(f"… y {len(pendientes) - LISTA} más.")
@@ -479,7 +566,8 @@ def _vista(t: dict, hoy: dt.date) -> dict:
     return {"n": t["id"], "texto": t["texto"], "para": t["para"], "hora": t["hora"], "dias": dias,
             "plazo": (_corto(t["para"], hoy) + " " + t["hora"]).strip(), "prioridad": t["prioridad"], "aviso": aviso,
             "salta": salta, "mensaje": t["mensaje"] if aviso else "", "repite": t["repite"], "cada": REPITE.get(t["repite"], ""), "nota": t["nota"],
-            "proyecto": t["proyecto"], "hecha": t["hecha"], "dicho": describe(t, hoy)}
+            "proyecto": t["proyecto"], "hecha": t["hecha"], "que": que(t), "titulo": es_titulo(t),
+            "dicho": describe(t, hoy, nota=False) + ("\n" + t["nota"] if t["nota"] else "")}
 
 
 def vistas(ahora: dt.datetime | None = None) -> dict:
@@ -547,7 +635,7 @@ def recuerda(ahora: dt.datetime | None = None) -> list[dict]:
         plazo += f" a las {t['hora']}" if t["hora"] else ""
         # Si la persona escribio lo que quiere oir, se dice eso y nada mas.
         suyo = t["mensaje"] and t["mensaje"] + ("" if t["mensaje"][-1] in ".!?…" else ".")
-        out.append({"tarea": t["id"], "texto": suyo or "Recordatorio: " + t["texto"] + (", " + plazo if plazo else "") + "."
+        out.append({"tarea": t["id"], "texto": suyo or "Recordatorio: " + que(t) + (", de " + t["texto"] if es_titulo(t) else "") + (", " + plazo if plazo else "") + "."
                     + (" Es de prioridad alta." if t["prioridad"] == "alta" else ""),
                     "tarde": _momento(era, ahora.date()) if (ahora - era).total_seconds() > TARDE else ""})
     return out
@@ -569,11 +657,11 @@ def desde_ventana(dato: dict) -> dict:
     deshacerlo) o borrarla. No pasa por Claude. Devuelve la tarjeta como queda."""
     suyo = {k: dato[k] for k in _OPCIONES if dato.get(k) is not None}
     if dato.get("pon") is not None:
-        pon(dato.get("pon"), dato.get("para"), dato.get("proyecto"), **suyo)
+        pon(dato.get("pon"), dato.get("para"), dato.get("proyecto"), mano=True, **suyo)
     elif dato.get("texto") is not None:
         if _ya_sono(dato):
             suyo = {k: v for k, v in suyo.items() if k not in ("aviso", "mensaje")}
-        cambia(dato.get("n") or "?", texto=dato["texto"], para=dato.get("para"), proyecto=dato.get("proyecto"), **suyo)
+        cambia(dato.get("n") or "?", texto=dato["texto"], para=dato.get("para"), proyecto=dato.get("proyecto"), mano=True, **suyo)
     elif dato.get("quita"):
         quita(dato.get("n"))
     elif dato.get("hecha") is not None:

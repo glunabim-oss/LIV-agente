@@ -128,7 +128,7 @@ test('Una tarea de la lista se abre con lo suyo, se guarda entera y se puede bor
   const v=abre(), t={n:7,texto:'Revisar',para:'2026-12-28',hora:'10:00',aviso:'2026-12-28T09:00',prioridad:'alta',repite:'',proyecto:'Torre Norte',nota:'con Luis'};
   v.F.edita(t);
   assert.deepEqual([v.F.lleva(),v.ids.tareaTexto.value,v.ids.tareaAviso.value,v.ids.tareaObra.value,v.ids.tareaPon.textContent,v.ids.tareaBorra.hidden,v.ids.tareaMas.hidden],
-                   [7,'Revisar','60','Torre Norte','Guardar',false,false]);
+                   [7,'Revisar','60','Torre Norte','Guardar',false,true]);
   v.pon('tareaHora','12:00');await v.envia();
   assert.deepEqual(v.hecho,[{n:7,texto:'Revisar',para:'2026-12-28',hora:'12:00',aviso:'2026-12-28T11:00',mensaje:'',prioridad:'alta',repite:'',proyecto:'Torre Norte',nota:'con Luis'}]);
   assert.equal(v.F.lleva(),0,'la ficha queda en blanco para la siguiente');
@@ -138,6 +138,19 @@ test('Una tarea de la lista se abre con lo suyo, se guarda entera y se puede bor
   assert.equal(v.ids.tareaDia.textContent,'mié 30 dic','…hasta que se pulsa otro');
   await v.ids.tareaBorra.onclick();
   assert.deepEqual(v.hecho.at(-1),{n:7,quita:true});
+});
+
+test('Un proyecto con ID pone el título, y lo escrito baja a la nota; sin él, vuelve',()=>{
+  const v=abre(),i=v.ids,ve=()=>[i.tareaTexto.value,i.tareaNota.value];
+  v.F.obras(['Torre Norte','Nave Hidrotec'],{'Torre Norte':'ID-7 Torre Norte'});
+  i.tareaTexto.value='Subir los modelos IFC';v.pon('tareaObra','Torre Norte');
+  assert.deepEqual(ve(),['ID-7 Torre Norte','Subir los modelos IFC']);
+  v.pon('tareaObra','Nave Hidrotec');
+  assert.deepEqual(ve(),['Subir los modelos IFC','']);
+  i.tareaNota.value='Con las cotas';v.pon('tareaObra','Torre Norte');
+  assert.deepEqual(ve(),['ID-7 Torre Norte','Subir los modelos IFC\nCon las cotas']);
+  i.tareaTexto.value='ID-7 Planos';v.F.obras(['Torre Norte'],{'Torre Norte':'ID-7 Torre Norte'});
+  assert.equal(i.tareaTexto.value,'ID-7 Planos','cambiado a mano, se respeta');
 });
 
 test('Si no se guarda se dice en llano y lo escrito se queda',async()=>{

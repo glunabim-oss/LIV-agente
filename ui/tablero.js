@@ -243,6 +243,7 @@ function tarea(t){
     que.onkeydown = e => { if(e.key === 'Enter') que.onclick(); };
   }
   li.append(marca, que, quita);
+  if(t.nota && !t.hecha) li.append(crea('span', 'tarea-nota', t.nota));
   // Debajo, lo que hay que saber de ella: su prioridad, para cuando es (lo dice el servidor: «hoy 10:00»,
   // «mar 29»), cuando la recuerda LIV, cada cuanto se repite y de que proyecto es.
   const datos = crea('span', 'datos');
@@ -250,13 +251,13 @@ function tarea(t){
   if(t.plazo && !t.hecha) datos.append(crea('em', '', t.plazo));
   if(t.salta) datos.append(crea('span', 'salta', 'aviso ' + t.salta));
   if(t.cada) datos.append(crea('span', 'salta', t.cada));
-  if(t.proyecto) datos.append(crea('i', 'proy', t.proyecto));
+  if(t.proyecto && !t.titulo) datos.append(crea('i', 'proy', t.proyecto));
   if(datos.children.length) li.append(datos);
   return li;
 }
 function tareas(v){
   v = v || {pendientes:[], hechas:[], total:0, vencidas:0, hoy:0, hechas_hoy:0};
-  LivTareas.obras(v.obras);
+  LivTareas.obras(v.obras, v.titulos);
   if(!cambia('tareas', v)) return;
   $('nTareas').textContent = [v.total ? v.total + (v.total === 1 ? ' pendiente' : ' pendientes') : '',
                               v.vencidas ? v.vencidas + (v.vencidas === 1 ? ' vencida' : ' vencidas') : '',

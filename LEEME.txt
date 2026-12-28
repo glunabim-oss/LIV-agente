@@ -208,8 +208,8 @@ queda a un lado, en una columna, con lo que conviene saber de ese panel, un
 clic para hacerlo y dónde escribirle. Lo hablado no se ve ahí: «Leer lo que
 te he contestado» lo abre en «Trabajar». La columna se ensancha cuando hay
 algo que aprobar, para que lo leas bien. Abajo hay una pestaña para cada
-panel, por si quieres abrirlo tú. El logo de arriba (o Esc) vuelve con ella
-sola:
+panel, por si quieres abrirlo tú. «LIV», la primera (o el logo de arriba, o
+Esc), vuelve con ella sola:
 - Agenda: la semana por horas, con las citas en azul, las tareas en morado y
   las entregas de tus proyectos en ámbar; o el mes entero (se elige arriba y
   se queda como lo dejes). Un clic en un día enseña lo que tiene; un clic en
@@ -245,9 +245,10 @@ sola:
 - Trabajar: todo lo hablado, entero, con sus títulos, listas y tablas, y la
   barra de escribir siempre debajo. Es donde trabajar con ella en un programa:
   eliges a la derecha cuál (Revit, AutoCAD, SketchUp, Monday...) y ya no hace
-  falta decirlo en cada orden. Puedes mandarle imágenes: pégalas con Ctrl+V,
-  arrástralas o usa el botón de la imagen, hasta seis de una vez. Debajo del
-  programa queda lo último que ha hecho en él.
+  falta decirlo en cada orden. Mientras estás ahí la ventana no salta sola a
+  otro panel, salvo que pidas ver algo. Puedes mandarle imágenes: pégalas con
+  Ctrl+V, arrástralas o usa el botón de la imagen, hasta seis de una vez.
+  Debajo del programa queda lo último que ha hecho en él.
 
 Arriba a la derecha, «Ajustes»: el modelo, conversación nueva, tu correo y tu
 firma, la voz, el micrófono y los altavoces, la clave y cerrar.
@@ -774,8 +775,12 @@ tarea»:
 - TEXTO DEL RECORDATORIO: lo que quieres que LIV te diga en ese momento, con
   tus palabras. Si lo dejas vacío, te dice la tarea.
 - PRIORIDAD: alta, normal o baja. Las altas salen marcadas y arriba.
-- PROYECTO, REPETIR Y NOTA, en «más opciones». Al marcar hecha una que se
-  repite, se apunta sola la siguiente.
+- PROYECTO Y NOTA: de qué es y el desglose de lo que hay que hacer.
+- REPETIR: al marcar hecha una que se repite, se apunta sola la siguiente.
+- Si la tarea es de un proyecto con ID, el título es el ID y el nombre del
+  proyecto, y lo que hay que hacer va debajo, en la nota. Si no tiene ID, el
+  título es algo breve. Las que ya tenías se ordenan solas al abrir LIV: lo
+  que decían pasa a la nota, no se pierde nada.
 Un clic en una tarea la abre para cambiarla. La casilla la marca hecha (otro
 clic lo deshace) y la × la borra. Primero va lo vencido y lo de hoy, luego lo
 de prioridad alta y luego lo demás por fecha. Las que tienen fecha salen
@@ -823,6 +828,10 @@ En «Tableros»:
   dicen, y «Ver … columnas más» enseña el resto.
 - Pulsa un estado, una fecha, un responsable, un número o un texto para
   cambiarlo: se guarda en Monday en ese momento, igual que allí.
+- En la lista de estados cada uno sale con su color de Monday. El que señalas
+  lleva un marco azul y el que ya está puesto, un ✓. Esc la cierra sin cambiar.
+- «Volver a…», a la izquierda, te deja donde estabas: en «Áreas» o en el
+  tablero anterior.
 - «Subir», en una columna de archivos, pone un archivo de tu PC.
 - «Abrir Monday al lado» abre la web de verdad en otra ventana, a la derecha.
   Monday no deja ponerla dentro de otro programa. La primera vez te pedirá
@@ -1259,6 +1268,9 @@ SketchUp, qué puedes pedirle:
   dólares por equipo entre los dos (se cambia en Ajustes, «Gasto»); si se
   acaba antes, te enseña lo que haya. Al terminar ves lo que ha costado.
 - Tras actualizar LIV, cierra SketchUp y ábrelo: el conector es nuevo.
+- Si SketchUp no consigue cerrar como sólido alguna pieza (pasa con detalles
+  de centésimas de milímetro), LIV prueba de tres maneras. Si aun así no
+  sale, pone el equipo entero igual y te dice cuál es.
 - No hace falta que abras SketchUp: si está cerrado, o en su pantalla de
   bienvenida, al pulsar «Ponerlo en SketchUp» LIV abre un modelo en blanco
   con el nombre del equipo y lo pone ahí (está en Documentos\LIV\SketchUp;

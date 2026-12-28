@@ -348,6 +348,17 @@ class SueltosTests(ConTablero):
         self.cae("MONDAY_ESTADOS", mt._valor, c, "Bitcoin")
         self.assertEqual(mt._columna({"id": "medio", "title": "Medio", "type": "dropdown", "settings": {"labels": [{"id": 1, "label": "Cheque"}]}})["estados"], ["Cheque"])
 
+    def test_every_status_has_its_colour_even_if_no_task_uses_it(self):
+        def tonos(ajustes):
+            return mt._columna({"id": "e", "title": "Estado", "type": "status", "settings": ajustes}).get("tonos")
+        nueva = {"labels": [{"id": 1, "label": "Ganado", "color": "bright_green"}, {"id": 2, "label": "Perdido", "color": "american_gray"},
+                            {"id": 3, "label": "Pre-Cierre", "color": "egg_yolk", "hex": "#ffcc11"}, {"id": 4, "label": "Raro", "color": "url(x)"}]}
+        self.assertEqual(tonos(nueva), {"Ganado": "#9cd326", "Perdido": "#808080", "Pre-Cierre": "#ffcc11"}, "un color que no se conoce no se inventa")
+        self.assertEqual(tonos({"settings": nueva}), tonos(nueva))
+        self.assertEqual(tonos({"labels": {"0": "En curso", "1": "Listo"}, "labels_colors": {"0": {"color": "#fdab3d"}, "1": {"color": "red;x"}}}), {"En curso": "#fdab3d"})
+        for raro in (None, [], {"labels": 3}, {"labels": [None, 4]}, {"labels": {"0": "x"}, "labels_colors": [1]}):
+            self.assertEqual(tonos(raro), {})
+
     def test_it_is_off_until_the_person_switches_it_on(self):
         self.assertFalse(re_.encendido())
         self.assertFalse(re_.es_suyo("11"))

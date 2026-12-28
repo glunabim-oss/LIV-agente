@@ -13,7 +13,8 @@ require 'json'
 
 module GELA
   module LivSketchup
-    VERSION = '1.2.0'
+    VERSION = '1.3.0'
+    LUPA = 100.0                # cuanto se agranda una pieza que a su tamaño no cierra
     CADA = 0.25                 # segundos entre una mirada al buzon y la siguiente
     LATIDO = 2.0                # segundos entre un «sigo aqui» y el siguiente
     TOPE = 3000                 # objetos que se cuentan de un modelo
@@ -276,16 +277,60 @@ module GELA
       Geom::Vector3d.new(x, y, z)
     end
 
-    def self.solido(entities, pieza)
-      puntos = pieza['puntos'].map { |p| punto(p) }
+    def self.cerrado?(entities)
+      lados = entities.grep(Sketchup::Edge)
+      !lados.empty? && lados.all? { |a| a.faces.length == 2 }
+    end
+
+    # Cara a cara. `lupa`: hecha mas grande y encogida despues. `salta`: la cara que no sale se deja, y sigue.
+    def self.por_caras(entities, pieza, lupa, salta)
+      puntos = pieza['puntos'].map { |p| punto(p.map { |v| v.to_f * lupa }) }
       pieza['caras'].each do |indices|
         suyos = indices.map { |i| puntos[i] }
-        cara = entities.add_face(suyos)
-        raise Aviso, "SketchUp no ha podido hacer una cara de «#{pieza['nombre']}»." unless cara
+        begin
+          cara = entities.add_face(suyos)
+        rescue ArgumentError
+          cara = nil
+        end
+        return false unless cara || salta
         # En el suelo SketchUp pone la cara boca abajo sin mirar el orden de los puntos.
-        cara.reverse! if cara.normal.dot(mirada(suyos)) < 0
+        cara.reverse! if cara && cara.normal.dot(mirada(suyos)) < 0
       end
-      return unless pieza['curva']
+      if lupa != 1
+        entities.transform_entities(Geom::Transformation.scaling(Geom::Point3d.new(0, 0, 0), 1.0 / lupa), entities.to_a)
+      end
+      cerrado?(entities)
+    end
+
+    # De una vez, como malla: SketchUp no junta ni corta nada por su cuenta.
+    def self.por_malla(entities, pieza)
+      malla = Geom::PolygonMesh.new(pieza['puntos'].length, pieza['caras'].length)
+      suyos = pieza['puntos'].map { |p| malla.add_point(punto(p)) }
+      pieza['caras'].each { |indices| malla.add_polygon(*indices.map { |i| suyos[i] }) }
+      entities.fill_from_mesh(malla, true, 0)
+      cerrado?(entities)
+    end
+
+    # SketchUp junta los puntos que estan a menos de unas centesimas de milimetro y no hace aristas mas cortas: una
+    # pieza con detalles muy finos se le queda abierta. Entonces se prueba de otras maneras, y si ninguna cierra se
+    # deja puesta igual: se ve bien, y se dice cual es. Devuelve si ha cerrado.
+    def self.solido(entities, pieza)
+      maneras = [lambda { por_caras(entities, pieza, 1, false) }, lambda { por_caras(entities, pieza, LUPA, false) },
+                 lambda { por_malla(entities, pieza) }, lambda { por_caras(entities, pieza, 1, true) }]
+      bien = maneras.any? do |hazla|
+        entities.clear! unless entities.length == 0
+        begin
+          hazla.call
+        rescue ArgumentError, RuntimeError, TypeError, NoMethodError
+          false
+        end
+      end
+      raise Aviso, "SketchUp no ha podido hacer «#{pieza['nombre']}»." if entities.grep(Sketchup::Face).empty?
+      suaviza(entities) if pieza['curva']
+      bien
+    end
+
+    def self.suaviza(entities)
       entities.grep(Sketchup::Edge).each do |a|
         caras = a.faces
         next unless caras.length == 2 && caras[0].normal.angle_between(caras[1].normal) < LLANO
@@ -337,6 +382,7 @@ module GELA
       equipo = modelo.definitions.add(datos['nombre'])
       equipo.description = datos['descripcion'].to_s
       textos = []
+      abiertas = []
       datos['piezas'].each do |pieza|
         copias = pieza['copias']
         if pieza['forma'] == 'texto'
@@ -346,24 +392,23 @@ module GELA
           next
         elsif copias
           una = modelo.definitions.add("#{equipo.name} - #{pieza['nombre']}")
-          solido(una.entities, pieza)
+          bien = solido(una.entities, pieza)
           puestas = copias.map { |c| equipo.entities.add_instance(una, Geom::Transformation.new(punto(c))) }
         else
           grupo = equipo.entities.add_group
-          solido(grupo.entities, pieza)
+          bien = solido(grupo.entities, pieza)
           grupo.name = pieza['nombre']
           puestas = [grupo]
         end
         pinta = material(pieza['color'], pieza['opacidad'])
         puestas.each { |e| e.material = pinta } if pinta
-        next if puestas[0].manifold?
-        raise Aviso, "«#{pieza['nombre']}» no ha quedado como un sólido cerrado, así que no he puesto nada. Revisa sus medidas."
+        abiertas << pieza['nombre'] unless bien && puestas[0].manifold?
       end
       equipo.invalidate_bounds
       hay = caja(equipo.bounds)
       quiere = datos['caja']
       justa = hay && [0, 1].all? { |i| [0, 1, 2].all? { |j| (hay[i][j] - quiere[i][j]).abs < 0.5 } }
-      raise Aviso, 'El equipo no ha salido con las medidas pedidas, así que no he puesto nada.' unless justa
+      raise Aviso, 'El equipo no ha salido con las medidas pedidas, así que no he puesto nada.' unless justa || !abiertas.empty?
       # Los textos, despues de comprobar las medidas: sus letras son de SketchUp y no se saben de antemano.
       textos.each do |una, donde, pieza|
         puesto = equipo.entities.add_instance(una, donde)
@@ -378,7 +423,7 @@ module GELA
         puesto.layer = vieja.layer unless datos['etiqueta']
         modelo.entities.erase_entities([vieja])
       end
-      ficha(puesto)
+      ficha(puesto).merge('abiertas' => abiertas)
     end
 
     def self.coloca(datos)

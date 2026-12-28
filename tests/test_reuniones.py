@@ -526,7 +526,8 @@ class UseTests(Base):
             self.assertEqual([p["tarea"] for p in d["ficha"]["acta"]["pendientes"]], [True, False])
             self.assertEqual(self.pide(tareas=self.n)["apuntadas"], 1, "solo la que faltaba")
             self.assertEqual(self.pide(tareas=self.n)["apuntadas"], 0)
-        dichas = [(t["texto"], t["para"], t["proyecto"]) for t in tareas._todo()["tareas"]]
+        dichas = [(t["nota"], t["para"], t["proyecto"]) for t in tareas._todo()["tareas"]]
+        self.assertEqual({t["texto"] for t in tareas._todo()["tareas"]}, {"P-14 Hospital de Talca"})
         self.assertEqual(dichas, [("Mandar los planos de cubierta (Luis)", "2026-12-25", "Hospital de Talca"),
                                   ("Pedir la grúa", "", "Hospital de Talca")])
         self.falla("REUNION_CUALES", self.pide, tareas=self.n, cuales="todas")

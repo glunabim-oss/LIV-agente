@@ -268,6 +268,22 @@ def _de_tarea(dicho, estricto: bool):
                 + "; ".join(_corto(p) for p in sorted(son, key=_orden)[:6]) + ". Di cuál.", "PROYECTO_VARIOS", 409)
 
 
+def con_id(nombre) -> tuple[str, str]:
+    """(«ID-0160 Loteo Norte», «ID-0160») para el titulo de una tarea de ese proyecto, si el proyecto tiene ID: el
+    codigo que se le puso o, si no, el que lleva delante su nombre. Si no tiene, («», «»)."""
+    nombre = agenda._texto(nombre, NOMBRE)
+    if not nombre:
+        return "", ""
+    suyo = agenda._plano(nombre)
+    p = next((p for p in _todo()["proyectos"] if suyo in (agenda._plano(p["nombre"]), agenda._plano(p["codigo"]))), None)
+    nombre = p["nombre"] if p else nombre
+    delante = ID_DELANTE.match(nombre)
+    codigo = (p["codigo"] if p else "") or (delante[0] if delante else "")
+    if not codigo:
+        return "", ""
+    return (nombre if _seguidas(_palabras(codigo), _palabras(nombre)) else f"{codigo} {nombre}"), codigo
+
+
 def canonico(dicho, estricto: bool = True):
     """El proyecto de una tarea, con el nombre tal como esta apuntado: «hospital» pasa a ser
     «Hospital de Talca» si solo ese encaja. Si no hay ninguno asi, se queda como se dijo: una tarea
@@ -652,6 +668,7 @@ def _carpetas_que(empieza: str, donde: str, segundos: float = 25.0) -> tuple[lis
     return son, True
 
 
+ID_DELANTE = re.compile(r"[A-Za-z]{1,6}(?:[-_]?\d{2,}|\s\d{3,})[\w.-]*(?=[\s_-]+\S)")      # «ID-0160 Loteo»; «Torre 2 norte» no lo es
 CODIGO_DELANTE = re.compile(r"([A-Za-z]{1,6}[-_ ]?\d[\w.-]*)(?=[\s_-]+\S)")
 
 
@@ -937,6 +954,11 @@ def panel(elegido=None, visto=None, ahora: dt.datetime | None = None) -> dict:
 def nombres() -> list[str]:
     """Los proyectos que no estan cerrados, para elegir uno al apuntar una tarea."""
     return sorted((p["nombre"] for p in _todo()["proyectos"] if p["estado"] != "cerrado"), key=agenda._plano)
+
+
+def titulos() -> dict[str, str]:
+    """De esos, los que tienen ID: el titulo que llevan sus tareas."""
+    return {n: t for n in nombres() if (t := con_id(n)[0])}
 
 
 def entregas(desde: str, hasta: str = "9999") -> list[dict]:

@@ -208,7 +208,8 @@ _DE_TAREA = {
                   "description": "Opcional. «alta» si dice que es urgente o importante."},
     "repite": {**TEXTO, "enum": ["no", "diaria", "laborables", "semanal", "mensual", "anual"],
                "description": "Opcional. Cada cuánto se repite, si lo dice: al hacerla queda apuntada la siguiente."},
-    "nota": {**TEXTO, "description": "Opcional. Detalles que no caben en el texto; vacío la quita."},
+    "nota": {**TEXTO, "description": "El desglose: lo que hay que hacer con sus detalles, como lo dijo la persona. Ponla "
+                                     "siempre que haya algo más que el título; vacío la quita."},
 }
 
 
@@ -690,7 +691,9 @@ CATALOGO = (
         "ocupado, con gente o en un sitio, es una cita (apuntar_cita); un temporizador («avísame "
         "en 20 minutos») es avisar. Pon solo lo que diga: ni fecha, ni hora, ni prioridad "
         "inventadas. Si son varias, llámala una vez por cada una.",
-        {"texto": {**TEXTO, "description": "Qué hay que hacer, en pocas palabras y empezando por el verbo."},
+        {"texto": {**TEXTO, "description": "Un título breve, de tres a seis palabras y empezando por el verbo: "
+                                           "«Subir modelos IFC». El resto va en `nota`. Si el proyecto tiene ID, LIV titula la "
+                                           "tarea con el ID y su nombre, y lo de aquí pasa a la nota."},
          "para": {**TEXTO, "description": "Opcional. La fecha límite, como 2026-12-31; también «hoy», «mañana» o "
                                           "un día de la semana, que es el próximo."},
          "proyecto": {**TEXTO, "description": "Opcional. El proyecto u obra al que pertenece, si lo dice."},
@@ -708,7 +711,7 @@ CATALOGO = (
         {"numero": {"type": "integer", "description": "El n.º de la tarea, si lo sabes."},
          "busca": {**TEXTO, "description": "Si no sabes el número: unas palabras de la tarea."},
          "hecha": {"type": "boolean", "description": "true si ya está hecha; false para volver a dejarla pendiente."},
-         "texto": {**TEXTO, "description": "El texto nuevo, si cambia."},
+         "texto": {**TEXTO, "description": "El título nuevo, breve, si cambia; el desglose va en `nota`."},
          "para": {**TEXTO, "description": "La fecha límite nueva, como 2026-12-31; «sin fecha» la quita."},
          "proyecto": {**TEXTO, "description": "El proyecto nuevo; vacío lo quita."},
          **_DE_TAREA},

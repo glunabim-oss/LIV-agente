@@ -31,6 +31,15 @@ CELDA = 2_000                    # letras de una celda de texto
 OCULTAS = ("name", "subtasks", "button", "item_assignees")
 _ID = re.compile(r"^[A-Za-z0-9_-]{1,100}$")
 _COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
+TONOS = {                        # los colores de un estado, por el nombre que les da Monday (su referencia de la API)
+    "working_orange": "#fdab3d", "done_green": "#00c875", "stuck_red": "#e2445c", "dark_blue": "#0086c0", "purple": "#9d50dd",
+    "explosive": "#ff642e", "grass_green": "#037f4c", "bright_blue": "#579bfc", "saladish": "#cab641", "egg_yolk": "#ffcb00", "blackish": "#333333",
+    "dark_red": "#bb3354", "sofia_pink": "#ff158a", "lipstick": "#ff5ac4", "dark_purple": "#784bd1", "bright_green": "#9cd326",
+    "chili_blue": "#66ccff", "american_gray": "#808080", "brown": "#7f5347", "dark_orange": "#d974b0", "sunset": "#ff7575", "bubble": "#faa1f1",
+    "peach": "#ffadad", "berry": "#e8697d", "winter": "#9aadbd", "river": "#68a1bd", "navy": "#225091", "aquamarine": "#4eccc6",
+    "indigo": "#5559df", "dark_indigo": "#401694", "pecan": "#563e3e", "lavender": "#a25ddc", "royal": "#2b76e5", "steel": "#a9bee8",
+    "orchid": "#dce3ea", "lilac": "#bda8f0", "tan": "#a0a0a0", "sky": "#a1e3f6", "coffee": "#bd816e", "teal": "#2da283",
+}
 _VISTAS: dict[str, set[str]] = {}                # las tareas que se han ensenado de cada tablero: solo esas se tocan con un clic
 _COLUMNAS: dict[str, list[dict]] = {}            # y sus columnas, como estaban al ensenarlo
 _CERROJO = threading.Lock()
@@ -63,10 +72,30 @@ def _fila(x: dict) -> dict:
             "celdas": {str(c.get("id")): _celda(c) for c in _lista(x.get("column_values"))}}
 
 
+def _tonos(ajustes) -> dict[str, str]:
+    """El color de cada estado de una columna, este o no puesto en alguna tarea. Monday lo da de dos formas."""
+    ajustes = ajustes if isinstance(ajustes, dict) else {}
+    if isinstance(ajustes.get("settings"), dict):
+        ajustes = ajustes["settings"]
+    etiquetas, aparte, out = ajustes.get("labels"), ajustes.get("labels_colors"), {}
+    aparte = aparte if isinstance(aparte, dict) else {}
+    pares = etiquetas.items() if isinstance(etiquetas, dict) else enumerate(etiquetas) if isinstance(etiquetas, list) else ()
+    for clave, uno in pares:
+        uno = uno if isinstance(uno, dict) else {"label": uno}
+        suyo = aparte.get(str(clave))
+        color = _color(uno.get("hex")) or _color(uno.get("color")) or TONOS.get(str(uno.get("color"))) or _color(suyo.get("color") if isinstance(suyo, dict) else suyo)
+        nombre = monday._linea(uno.get("label") or uno.get("name"), 60)
+        if nombre and color:
+            out[nombre] = color
+    return out
+
+
 def _columna(c: dict) -> dict:
     una = {"id": str(c.get("id") or ""), "n": _corto(c.get("title"), 80), "tipo": str(c.get("type") or "")}
     if una["tipo"] in ("status", "dropdown"):
         una["estados"] = [e["n"] for e in monday._estados(c.get("settings"))]
+        if una["tipo"] == "status":
+            una["tonos"] = _tonos(c.get("settings"))
     return una
 
 

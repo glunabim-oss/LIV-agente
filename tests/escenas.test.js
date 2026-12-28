@@ -99,7 +99,7 @@ function abre(contesta=()=>null,guarda=()=>null,piezas={}){
     proyecto:async dato=>{hecho.push(['proyecto',plano(dato)]);const r=piezas.proyecto?await piezas.proyecto(plano(dato)):null;if(r instanceof Error)throw r;return r},
     carpetas:async ruta=>{hecho.push(['carpetas',ruta]);const r=piezas.carpetas?await piezas.carpetas(ruta):null;if(r instanceof Error)throw r;return r},
     proyectoAbre:async(n,rel)=>{hecho.push(rel===undefined?['abre',n]:['abre',n,rel]);const r=piezas.abre?await piezas.abre(n,rel):{dice:'Abierto.'};if(r instanceof Error)throw r;return r}};
-  const caja={LivTaller:{trae(){},frases:()=>[],di(){}},setInterval:()=>0,URL:{revokeObjectURL:u=>hecho.push(['suelta',u])},
+  const caja={LivTaller:{trae(){},frases:()=>[],di(){}},setInterval:()=>0,window:{addEventListener(){}},URL:{revokeObjectURL:u=>hecho.push(['suelta',u])},
     document:{getElementById:id=>ids[id],createElement:tag=>new El(tag),createElementNS:(_,tag)=>new El(tag),createTextNode:t=>Object.assign(new El('#text'),{_texto:t}),body,
       // Como en la página de verdad, <body> también lleva data-escena: solo los botones cambian de escena.
       querySelectorAll:que=>que==='#temas [data-escena]'?enTemas:que==='button[data-escena]'?deEscena:que==='[data-escena]'?[body,...deEscena]
@@ -139,6 +139,14 @@ test('Al abrir se ve a ella sola, y un paso con tema enseña el panel de ese tem
   assert.equal(v.E.cual(),'pc');
 });
 
+test('En «Trabajar» la ventana no se va sola a otro panel; si se pide verlo, sí',()=>{
+  const v=abre();v.E.pon('charla');
+  for(const tema of ['archivos','agenda','correo','proyectos','contactos','reuniones','monday','conexiones','pc','cuaderno']){
+    v.E.paso({tema,ok:true,ve:'algo · de '+tema});assert.equal(v.E.cual(),'charla',tema);
+  }
+  v.E.paso({tema:'archivos',ok:true,pedido:true,ve:'mostrar archivos'});assert.equal(v.E.cual(),'archivos');
+  v.E.paso({tema:'agenda',ok:true,ve:'agenda · hoy'});assert.equal(v.E.cual(),'agenda','fuera de Trabajar sigue enseñando lo que mira');
+});
 test('Al ponerse a trabajar en un programa se va a «Trabajar», y no a la lista de conexiones',()=>{
   const v=abre();
   v.E.paso({tema:'conexiones',trabaja:true,ok:true,ve:'SketchUp · mirar el modelo'});

@@ -2138,9 +2138,6 @@ async function arranca(){
     llama:async()=>{sinEscucha=false;LivAtenta.tono();try{await conversa()}finally{if(!viva)LivAtenta.suelta()}},
     cambia:(que,e)=>{if(etapa==='reposo')$('estado').textContent=rotulo('reposo');if(e)aviso('«Oye LIV» se ha apagado. '+sinCodigo(e),true)},
   });
-  const suHoja=[...$('ajusteLados').children].find(b=>b.dataset.ajuste==='oye'), hayOye=!!(estado&&estado.oye&&estado.oye.hay);
-  $('oye').hidden=!hayOye;if(suHoja)suHoja.hidden=!hayOye;
-  LivAtenta.pon(hayOye&&estado.oye.puesto);
   LivTaller.arranca({
     pide:cuerpo=>dame('taller',cuerpo),
     sube:async(imagen,nombre)=>(await pide('taller_imagen',imagen,'application/octet-stream',{'X-Nombre':encodeURIComponent(nombre)})).json(),
@@ -2160,6 +2157,10 @@ async function arranca(){
   try{estado=await dame('estado')}
   catch(e){fallo(e);return}
   pintaEstado();
+  // Con el estado ya leído, no antes: si no, nunca se entera de que la tienes encendida.
+  const suHoja=[...$('ajusteLados').children].find(b=>b.dataset.ajuste==='oye'), hayOye=!!(estado.oye&&estado.oye.hay);
+  $('oye').hidden=!hayOye;if(suHoja)suHoja.hidden=!hayOye;
+  LivAtenta.pon(hayOye&&estado.oye.puesto);
   tiraLleva($('correoLleva'));
   tiraLleva($('rLleva'),{en:'hoja',alPintar:()=>LivAntes.mira()});
   if(correoPuesto())miraLleva();

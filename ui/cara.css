@@ -942,6 +942,7 @@ li.tarea,.citas li.tarea{align-items:center;cursor:default}
 li.tarea .que[role="button"]{cursor:pointer}
 li.tarea .que[role="button"]:hover,li.tarea .que[role="button"]:focus-visible{color:var(--enlace);outline:none}
 .panel li.tarea .datos em{margin:0}
+.panel li.tarea .tarea-nota{grid-column:2;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;white-space:pre-line;overflow-wrap:anywhere;font-size:13px;line-height:17px;color:var(--suave)}
 .panel li.tarea .datos .proy{max-width:72%}
 /* Solo la casilla: el logo de arriba tambien es .marca, y le salia este cuadro detras. */
 button.marca{
@@ -1729,6 +1730,9 @@ button.mo-cifra:hover{background:var(--alza)}
 .mt-barra select{max-width:min(420px,50vw);font-weight:600}
 .mt-barra input{width:240px}
 .mt-barra>button{padding:9px 6px;border:0;background:none;color:var(--enlace);font-size:14px;font-weight:600;cursor:pointer}
+.mt-barra>.cu-atras{display:block;max-width:min(300px,30vw);min-height:42px;padding:0 16px 0 12px;border:1px solid var(--borde-vivo);border-radius:10px;background:var(--tarjeta);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mt-barra>.cu-atras::before{display:inline-block;margin-right:10px;vertical-align:1px}
+.mt-barra>.cu-atras:hover{background:var(--alza)}
 .mt-barra>button:disabled{color:var(--apagado);cursor:default}
 #mtFuera{margin-left:auto}
 .mt-caja{flex:1;min-height:0;overflow:auto;border:1px solid var(--borde);border-radius:14px;background:var(--tarjeta);scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
@@ -1749,7 +1753,17 @@ button.mo-cifra:hover{background:var(--alza)}
 .mt-valor{display:block;width:100%;height:37px;padding:0 6px;border:0;background:none;font-size:13px;line-height:16px;color:var(--texto);cursor:pointer}
 .mt-valor:hover{box-shadow:inset 0 0 0 1px var(--acento)}
 .mt-valor.mt-color{color:#fff;font-weight:600;text-shadow:0 1px 2px rgba(0,0,0,.35)}
-.mt-abierta :is(select,input){width:100%;height:37px;padding:0 6px;border:2px solid var(--acento);background:var(--tarjeta);font-family:inherit;font-size:13.5px;color:var(--texto)}
+.mt-abierta>.mt-valor{box-shadow:inset 0 0 0 2px var(--acento),inset 0 0 0 3px #fff}
+/* La lista de estados y personas: el color no cambia nunca; la senalada lleva anillo, y la que ya esta puesta, su marca. */
+.mt-menu{position:fixed;inset:auto;margin:0;padding:8px;border:1px solid var(--borde-vivo);border-radius:12px;background:var(--tarjeta);box-shadow:0 14px 36px rgba(16,42,77,.22);color:var(--texto);text-align:left;overflow-y:auto;scrollbar-width:thin}
+.mt-opcion{display:flex;align-items:center;gap:10px;width:100%;min-height:36px;margin:0 0 6px;padding:6px 10px 6px 14px;border:0;border-radius:7px;background:var(--hueco);font-family:inherit;font-size:14px;line-height:18px;color:var(--texto);text-align:left;cursor:pointer}
+.mt-opcion:last-child{margin-bottom:0}
+.mt-opcion.mt-color{color:#fff;font-weight:600;text-shadow:0 1px 2px rgba(0,0,0,.4)}
+.mt-opcion span{flex:1}
+.mt-opcion i{flex:none;width:16px;font-style:normal;font-weight:700}
+.mt-opcion:focus{outline:3px solid var(--acento);outline-offset:1px}
+.mt-opcion:focus span{text-decoration:underline;text-underline-offset:3px}
+.mt-abierta input{width:100%;height:37px;padding:0 6px;border:2px solid var(--acento);background:var(--tarjeta);font-family:inherit;font-size:13.5px;color:var(--texto)}
 .mt td.mt-checkbox input{width:17px;height:17px;accent-color:var(--acento);cursor:pointer}
 .mt-archivos{display:flex;align-items:center;gap:6px;padding:0 8px}
 .mt-archivos span{flex:0 1 auto;min-width:34px;padding:3px 7px;border-radius:7px;background:var(--hueco);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px}

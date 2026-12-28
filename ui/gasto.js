@@ -26,6 +26,7 @@ function dibujo(e, manos){
     try{ d = await manos.pon(e.n) || {}; }catch(x){ pone.disabled = false; dice.className = 'pr-mal'; dice.textContent = llano(x); return; }
     dice.textContent = d.nuevo ? 'Puesto en un modelo nuevo, «' + d.modelo + '», que tienes abierto en SketchUp. Guárdalo con Ctrl+S.'
       : 'Puesto en ' + (d.modelo ? '«' + d.modelo + '»' : 'tu modelo') + '. Con Ctrl+Z, en SketchUp, se deshace.';
+    if(d.abiertas)dice.textContent += ' Está entero, pero SketchUp no ha cerrado como sólido: ' + d.abiertas + '. Se ve bien; solo no sirve para medir su volumen.';
     pie.replaceChildren(boton('', 'Cerrar', manos.quita));
   });
   pie.append(pone, boton('', 'Cambiarle algo', () => manos.cambia('Al modelo de «' + b.nombre + '» (boceto ' + b.boceto + ') cámbiale ')), boton('', 'Cerrar', manos.quita));

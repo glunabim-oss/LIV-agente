@@ -142,10 +142,10 @@ def _de_tareas(ahora: dt.datetime) -> list[dict]:
         dias, alta = (dt.date.fromisoformat(t["para"]) - hoy).days, t["prioridad"] == "alta"
         if dias > 1:
             continue
-        que = _entre_comillas(t["texto"]) + (f", de {t['proyecto']}," if t["proyecto"] else "")
+        que = _entre_comillas(tareas.que(t)) + (f", de {t['proyecto']}," if t["proyecto"] else "")
         hora = f" a las {t['hora']}" if t["hora"] else ""
         va = {"tema": "agenda", "dia": t["para"]}
-        uno = {"tipo": "tarea", "va": va, "dias": dias, "avisa": False, "hora": t["hora"], "corto": t["texto"]}
+        uno = {"tipo": "tarea", "va": va, "dias": dias, "avisa": False, "hora": t["hora"], "corto": tareas.que(t)}
         # Con un recordatorio suyo por sonar, el que avisa es el recordatorio.
         suyo = bool(t["aviso"]) and not t["avisada"]
         if dias < 0:

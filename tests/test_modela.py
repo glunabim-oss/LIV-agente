@@ -187,7 +187,7 @@ class AcabarTests(Caso):
         n, cual = (lambda e: (e["n"], e["boceto"]["boceto"]))(self.acaba())
         self.assertTrue(encargos.imagen(n).startswith(b"\x89PNG"))
         with self.sketchup(nuevo=False), mock.patch.object(programas, "usa", return_value="{}") as usa:
-            self.assertEqual(encargos.pon_boceto(n), {"puesto": "Caja", "modelo": "Casa", "nuevo": False})
+            self.assertEqual(encargos.pon_boceto(n), {"puesto": "Caja", "modelo": "Casa", "nuevo": False, "abiertas": ""})
         usa.assert_called_once_with({"programa": "sketchup", "herramienta": "crear_equipo", "datos": {"boceto": cual, "ventana": 7}})
         with self.assertRaises(Fallo) as fallo:               # sin conectar no se abre nada: se dice donde se conecta
             encargos.pon_boceto(n)

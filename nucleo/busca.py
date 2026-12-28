@@ -41,7 +41,7 @@ def _suyos():
         lambda: ({"que": "proyecto", "n": p["id"], "t": p["nombre"], "d": " · ".join(x for x in (p["codigo"], p["cliente"]) if x), "x": ""} for p in proyectos._todo()["proyectos"]),
         lambda: ({"que": "contacto", "n": c["id"], "t": c["nombre"], "d": c["empresa"] or c["correo"], "x": c["correo"]} for c in contactos._todo()["contactos"]),
         _de_monday,
-        lambda: ({"que": "tarea", "n": t["id"], "t": t["texto"], "d": " · ".join(x for x in (tareas._corto(t["para"], hoy) if t["para"] else "", t["proyecto"]) if x), "x": ""}
+        lambda: ({"que": "tarea", "n": t["id"], "t": tareas.que(t), "d": " · ".join(x for x in (tareas._corto(t["para"], hoy) if t["para"] else "", t["proyecto"]) if x), "x": ""}
                  for t in tareas._todo()["tareas"] if not t["hecha"]),
         _citas,
         lambda: ({"que": "reunion", "n": r["id"], "t": r["titulo"], "d": reuniones._dia_corto(r), "x": ""} for r in reuniones._todo()["reuniones"]),

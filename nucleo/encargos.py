@@ -215,14 +215,15 @@ def pon_boceto(numero) -> dict:
         if llaves.lee("sketchup").get("puesta") is not True:
             raise Fallo("", "PROGRAMA_SIN_CONECTAR", 409)
         listo = abre_sketchup.prepara(e.boceto["nombre"], bool(sustituye))
-        programas.usa({"programa": "sketchup", "herramienta": "crear_equipo", "datos": {
+        dicho = programas.usa({"programa": "sketchup", "herramienta": "crear_equipo", "datos": {
             "boceto": e.boceto["boceto"], "ventana": listo["proceso"], **({"sustituye": sustituye} if sustituye else {}),
             **({"en": AL_LADO} if listo["nuevo"] else {})}})
     except Fallo as exc:
         if exc.code == "PROGRAMA_SIN_CONECTAR":   # lo de siempre esta escrito para el modelo; esto lo lee la persona
             raise Fallo("Falta conectar SketchUp: hazlo en «Conexiones» y vuelve a pulsar. El dibujo se queda aquí.", exc.code, 409) from None
-        raise
-    return {"puesto": e.boceto["nombre"], "modelo": listo["modelo"], "nuevo": listo["nuevo"]}
+        raise Fallo(programas._suyo(str(exc)), exc.code, 409) from None
+    abiertas = re.search(r"no ha cerrado como sólido: ([^\"]{1,400}?)\. Se ven bien", str(dicho))
+    return {"puesto": e.boceto["nombre"], "modelo": listo["modelo"], "nuevo": listo["nuevo"], "abiertas": abiertas[1] if abiertas else ""}
 
 
 def _lo_dibujado(e) -> dict:

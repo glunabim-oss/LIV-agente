@@ -866,10 +866,20 @@ def crear(nombre=None, piezas=None, en=None, giro=0, etiqueta=None, descripcion=
         dato["mismo_sitio"] = en is None
     if sustituye is not None or any(p["forma"] == "texto" or p.get("opacidad", 1) < 1 for p in dato["piezas"]):
         _al_dia(ventana, (1, 2, 0) if any(p["forma"] == "texto" and p.get("gira") for p in dato["piezas"]) else (1, 1, 0))
-    puesto = _dicho(_pide("crea", dato, ventana))
+    try:
+        hecho = _pide("crea", dato, ventana)
+    except Fallo as fallo:
+        if "sólido cerrado" in str(fallo):         # solo lo dice el complemento de antes: el de ahora lo resuelve
+            raise Fallo("SketchUp sigue con el complemento de antes, que no puede con una de las piezas; el nuevo sí. Cierra SketchUp, vuelve "
+                        "a abrirlo y pulsa otra vez: el dibujo está guardado y no se paga de nuevo.", "SKETCHUP_VIEJO", 409) from fallo
+        raise
+    abiertas = [str(n)[:80] for n in hecho.pop("abiertas", None) or []]
+    puesto = _dicho(hecho)
     puesto.pop("solido", None)
     return {"puesto": puesto, "piezas": sum(len(p.get("copias") or [0]) for p in dato["piezas"]),
-            "comprobado": "cada pieza es un sólido cerrado y las medidas son las pedidas", "avisos": _tamano(dato["caja"])}
+            "comprobado": ("cada pieza es un sólido cerrado y las medidas son las pedidas" if not abiertas else
+                           "está puesto entero; SketchUp no ha cerrado como sólido: " + ", ".join(abiertas[:6]) + (f" y {len(abiertas) - 6} más" if len(abiertas) > 6 else "")
+                           + ". Se ven bien, pero no sirven para medir volumen ni para restar"), "avisos": _tamano(dato["caja"])}
 
 
 def colocar(equipo_, sitios, etiqueta=None, ventana=None) -> dict:
@@ -1002,7 +1012,7 @@ def servidor():
         "Pone un equipo en el modelo como un solo componente. `boceto`: el número que dio la herramienta boceto cuando ya se parece a lo que es; "
         "o, para algo muy simple, `nombre` y `piezas` como allí. `en` [x, y, z] en mm dice dónde va su punto de inserción; `giro`, grados sobre la "
         "vertical. `sustituye`: el id de uno que ya está puesto, para dejar este en su lugar en vez de otro al lado; úsalo siempre que sea "
-        "una versión mejor del mismo. Si una pieza no queda como sólido cerrado, no se pone nada."))
+        "una versión mejor del mismo. Si una pieza no queda como sólido cerrado, se pone igual y lo dice."))
     def _crear(nombre: str = "", piezas: list[dict[str, Any]] | None = None, en: list[float] | None = None, giro: float = 0,
                etiqueta: str = "", descripcion: str = "", ventana: int | None = None, boceto: str = "", sustituye: int | None = None) -> str:
         return dice(crear, nombre, piezas, en, giro, etiqueta, descripcion, ventana, boceto, sustituye)

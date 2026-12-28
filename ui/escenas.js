@@ -88,8 +88,9 @@ function paso(ev){
   // Se ha puesto a trabajar en un programa o a modelar: se ve en «Trabajar», y no en la lista de conexiones.
   if(ev && ev.trabaja){ if(escena !== 'charla') pon('charla'); LivTaller.trae(); return; }
   if(!TEMAS.includes(tema)) return;
-  // Trabajando en un programa, lo que hace ahi se ve sin salir: solo se va a Conexiones si se pide.
-  if(escena === 'charla' && (tema === 'conexiones' || tema === 'monday') && !ev.pedido){ LivTaller.trae(); return; }
+  // En «Trabajar» se queda: mire un archivo, la agenda o un programa, lo que hace se lee ahi mismo. Solo se va a otro
+  // panel si la persona pide verlo.
+  if(escena === 'charla' && !ev.pedido){ LivTaller.trae(); return; }
   if(tema === 'agenda') al_dia(ev.dia);          // el calendario, en el dia de lo que se acaba de tocar
   const del_correo = tema === 'correo' && ev.correo && typeof ev.correo === 'object' ? ev.correo : null;
   // Si LIV toca un proyecto, se ensena ese: lo que se estuviera escribiendo en el formulario se deja.
@@ -169,7 +170,7 @@ const del_dia = dia => (mes.datos && mes.datos.mes === mes.anio + '-' + dos(mes.
 // Las tareas que vencen un dia: van con sus citas, en el calendario y en la lista del dia.
 const vencen = dia => (mes.datos && mes.datos.mes === mes.anio + '-' + dos(mes.mes) && mes.tareas[dia]) || [];
 const cuantas = (n, una, varias) => n + ' ' + (n === 1 ? una : varias);
-function fila_tarea(t){
+function fila_tarea(t, en_su_obra){             // en la ficha de su proyecto, repetir el proyecto no dice nada
   const li = crea('li', 'tarea' + (t.hecha ? ' hecha' : '') + (!t.hecha && typeof t.dias === 'number' && t.dias < 0 ? ' vencida' : ''));
   const marca = boton('marca');
   marca.title = t.hecha ? 'Volver a dejarla pendiente' : 'Marcar como hecha';
@@ -177,7 +178,7 @@ function fila_tarea(t){
   marca.setAttribute('aria-pressed', String(!!t.hecha));
   marca.onclick = e => { e.stopPropagation(); manos.tarea({n:t.n, hecha:!t.hecha}); };
   li.title = t.dicho || t.texto;
-  const que = crea('span', 'que', t.texto);
+  const que = crea('span', 'que', en_su_obra && t.que || t.texto);
   if(!t.hecha && manos && manos.editaTarea){
     que.tabIndex = 0;
     que.setAttribute('role', 'button');
@@ -186,6 +187,7 @@ function fila_tarea(t){
     que.onkeydown = e => { if(e.key === 'Enter') que.onclick(e); };
   }
   li.append(marca, que);
+  if(t.nota && !t.hecha && !(en_su_obra && t.titulo)) li.append(crea('span', 'tarea-nota', t.nota));
   return li;
 }
 function fila_del_dia(t){                        // en la lista de un dia: a que hora y si corre prisa
@@ -1036,7 +1038,7 @@ function pinta_obra(){
 }
 // Una tarea del proyecto: su casilla, lo que dice, el boton de borrarla y, debajo, para cuando es.
 function fila_obra(t){
-  const li = fila_tarea(t), quita = boton('quita', '×');
+  const li = fila_tarea(t, true), quita = boton('quita', '×');
   quita.title = 'Borrar esta tarea';
   quita.setAttribute('aria-label', 'Borrar «' + t.texto + '»');
   quita.onclick = e => { e.stopPropagation(); manos.tarea({n:t.n, quita:true}); };

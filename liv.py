@@ -5,7 +5,8 @@ import sys
 import threading
 import time
 
-from nucleo import VERSION, actualiza, conectores, copia, correo, instala, limpia, lugar, nube, pc, pedidos, personalidad, programas, tecla, ventana, vozpro
+from nucleo import VERSION, actualiza, conectores, copia, correo, instala, limpia, lugar, nube, pc, pedidos, personalidad, programas, tareas, tecla, ventana, vozpro
+from nucleo.errores import Fallo
 from nucleo.servidor import Liv, Servidor
 
 SIN_VENTANA = 150          # segundos sin noticias de la ventana para darla por cerrada
@@ -36,6 +37,10 @@ def main() -> int:
     except Exception:                             # noqa: BLE001
         pass
     # Los conectores (MCP) arrancan aparte: uno lento no retrasa la ventana.
+    try:
+        tareas.ordena_viejas()                  # una sola vez: el titulo corto y el desglose en la nota
+    except Fallo:
+        pass                                    # el disco no deja: se quedan como estaban
     threading.Thread(target=conectores.ACTIVOS.arranca, daemon=True, name="liv-mcp").start()
     liv = Liv()
     if recuperada:

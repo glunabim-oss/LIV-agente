@@ -35,6 +35,7 @@ module Geom
       @to_a = que.map(&:to_f) if que.is_a?(Array)
       @to_a[12], @to_a[13], @to_a[14] = que.x, que.y, que.z if que.is_a?(Vector3d)
     end
+    def self.scaling(_p, k); new([k, 0, 0, 0, 0, k, 0, 0, 0, 0, k, 0, 0, 0, 0, 1]); end
     def self.rotation(p, v, a)
       raise 'el doble solo gira sobre la vertical' unless v.x == 0 && v.y == 0
       c, s = Math.cos(a), Math.sin(a) * (v.z < 0 ? -1 : 1)
@@ -51,6 +52,15 @@ module Geom
       end
       Point3d.new(*(0..2).map { |i| a[i] * o.x + a[4 + i] * o.y + a[8 + i] * o.z + a[12 + i] })
     end
+  end
+end
+
+module Geom
+  class PolygonMesh
+    attr_reader :puntos, :caras
+    def initialize(_puntos = 0, _caras = 0); @puntos, @caras = [], []; end
+    def add_point(p); @puntos << p; @puntos.length; end                       # se cuentan desde uno
+    def add_polygon(*i); @caras << i; @caras.length; end
   end
 end
 
@@ -77,7 +87,7 @@ module Sketchup
   end
   class Face < Drawingelement
     def bounds; Geom::BoundingBox.new.add(*puntos); end
-    attr_reader :puntos
+    attr_accessor :puntos
     def initialize(puntos)
       @puntos = puntos
       reverse! if puntos.all? { |p| p.z.abs < 1e-9 } && normal.z > 0          # la rareza del suelo
@@ -104,6 +114,17 @@ module Sketchup
         (@lados[k] ||= mete(Edge.new(p, q))).faces << cara
       end
       cara
+    end
+    def clear!; @cosas, @lados = [], {}; true; end
+    # Lo ya hecho se puede encoger por debajo de lo que se deja crear: los lados siguen siendo los que eran.
+    def transform_entities(t, quienes); quienes.each { |e| e.puntos = e.puntos.map { |p| t * p } if e.is_a?(Face) }; true; end
+    def fill_from_mesh(malla, _junta = true, _suave = 0)
+      raise ArgumentError, 'Entities must be empty' unless @cosas.empty?
+      malla.caras.each do |indices|
+        cara = mete(Face.new(indices.map { |i| malla.puntos[i - 1] }))
+        indices.each_with_index { |i, k| (@lados[[i, indices[(k + 1) % indices.length]].sort] ||= mete(Edge.new(malla.puntos[i - 1], malla.puntos[indices[(k + 1) % indices.length] - 1]))).faces << cara }
+      end
+      true
     end
     # Una letra es una caja: aqui importa donde cae el texto, no como es.
     def add_3d_text(texto, _alinea, _letra, _negrita, _cursiva, alto, _tolerancia, z, _relleno, relieve)

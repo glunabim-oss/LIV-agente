@@ -4,7 +4,7 @@
 
    No habla con el servidor: el puente le presta las manos.
      LivTareas.arranca({apunta})     una vez, al abrir. `apunta(cuerpo)` manda y, si falla, tira el motivo
-     LivTareas.obras([nombres])      los proyectos en marcha, para elegir
+     LivTareas.obras([nombres],{nombre:titulo})   los proyectos en marcha, para elegir, y el titulo de los que tienen ID
      LivTareas.edita(t)              abrir en la ficha una tarea de la lista
      LivTareas.dia(iso, clic)        el dia elegido en el calendario: es el de la tarea, sin volver a decirlo
      LivTareas.lleva()               el numero de la que se esta cambiando (0 si ninguna)
@@ -19,7 +19,7 @@ const TEMPRANO = '09:00';
 const ANTES = [['0', 'A su hora'], ['10', '10 minutos antes'], ['30', '30 minutos antes'], ['60', '1 hora antes'], ['1440', 'El día antes']];
 const SEMANA = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-let manos = null, numero = 0, nivel = '', tocado = false, conocidas = [], mandando = false;
+let manos = null, numero = 0, nivel = '', tocado = false, conocidas = [], titulos = {}, obra = '', mandando = false;
 let suyo = '', marcado = '';                     // el dia de la tarea, y el que esta elegido en el calendario
 
 function antes(dia, hora, minutos){              // «2026-12-28», «10:00» y 30 son «2026-12-28T09:30»
@@ -80,12 +80,28 @@ function pinta_obras(elegida){
   const suya = elegida === undefined ? $('tareaObra').value : elegida;
   const todas = suya && !conocidas.includes(suya) ? [suya, ...conocidas] : conocidas;
   $('tareaObra').replaceChildren(opcion('', 'Sin proyecto'), ...todas.map(n => opcion(n, n)));
-  $('tareaObra').value = suya;
+  $('tareaObra').value = obra = suya;
+}
+/* Con un proyecto que tiene ID, el titulo es su ID y su nombre, y lo que estaba escrito baja a la nota, que es el
+   desglose. Se ve antes de guardar, y el titulo se puede cambiar despues a mano. */
+const igual = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+function pon_titulo(){
+  const era = titulos[obra] || '', es = titulos[$('tareaObra').value] || '', dicho = $('tareaTexto').value.trim(), nota = $('tareaNota').value.trim();
+  obra = $('tareaObra').value;
+  if(es){
+    if(dicho && !igual(dicho, es) && !(era && igual(dicho, era))) $('tareaNota').value = nota ? dicho + '\n' + nota : dicho;
+    $('tareaTexto').value = es;
+    if(!$('tareaNota').value.trim()) $('tareaNota').focus();
+  }else if(era && igual(dicho, era)){            // deja de ser de ese proyecto: vuelve a decir lo suyo
+    const primera = nota.split('\n')[0];
+    $('tareaTexto').value = primera.length <= 60 ? primera : primera.slice(0, 60).replace(/\s+\S*$/, '');
+    if(primera === nota && primera.length <= 60) $('tareaNota').value = '';
+  }
 }
 function abre_mas(si){
   $('tareaMas').hidden = !si;
   $('tareaVerMas').setAttribute('aria-expanded', String(!!si));
-  $('tareaVerMas').textContent = si ? 'Menos opciones' : 'Proyecto, repetir y nota';
+  $('tareaVerMas').textContent = si ? 'Sin repetir' : 'Repetirla';
 }
 function dice(que){ $('tareaDice').textContent = que || ''; $('tareaDice').hidden = !que; }
 
@@ -105,7 +121,7 @@ function llena(t){
   $('tareaAvisoHora').value = aviso.slice(11);
   $('tareaMensaje').value = t ? t.mensaje || '' : '';
   pinta_avisos(cual ? cual[0] : aviso ? 'otro' : '');
-  abre_mas(!!t && !!(t.proyecto || t.repite || t.nota));
+  abre_mas(!!t && !!t.repite);
   $('tareaNueva').dataset.cambia = t ? 'si' : '';
   $('tareaPon').textContent = t ? 'Guardar' : 'Añadir tarea';
   $('tareaBorra').hidden = !t;
@@ -186,7 +202,8 @@ function arranca(m){
     }
   };
   for(const b of $('tareaNivel').children) if(b.dataset && b.dataset.nivel !== undefined) b.onclick = () => pon_nivel(b.dataset.nivel);
-  $('tareaVerMas').onclick = () => abre_mas($('tareaMas').hidden);
+  $('tareaObra').onchange = pon_titulo;
+  $('tareaVerMas').onclick = () => { const abre = $('tareaMas').hidden; if(!abre) $('tareaRepite').value = ''; abre_mas(abre); };
   $('tareaCancela').onclick = deja;
   $('tareaBorra').onclick = async () => {
     const n = numero;
@@ -195,7 +212,8 @@ function arranca(m){
   };
   llena(null);
 }
-function obras(nombres){
+function obras(nombres, suyos){
+  titulos = suyos && typeof suyos === 'object' ? suyos : {};
   const nuevas = Array.isArray(nombres) ? nombres.map(String) : [];
   if(JSON.stringify(nuevas) === JSON.stringify(conocidas)) return;
   conocidas = nuevas;
@@ -204,7 +222,7 @@ function obras(nombres){
 function nueva(o){
   if(numero) deja();
   despliega(true);
-  if(o && o.texto){ $('tareaTexto').value = String(o.texto).slice(0, 200); if(o.proyecto){ pinta_obras(o.proyecto); abre_mas(true); } }
+  if(o && o.texto){ $('tareaTexto').value = String(o.texto).slice(0, 200); if(o.proyecto){ pinta_obras(o.proyecto); obra = ''; pon_titulo(); } }
   $('tareaTexto').focus();
 }
 return Object.freeze({arranca, nueva, obras, edita, dia, lleva:() => numero, _:{momentos, antes, llena}});

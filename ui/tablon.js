@@ -5,6 +5,7 @@
      LivTablon.arranca(manos)      una vez
      LivTablon.tableros(lista,gente)  los que hay para elegir, y quien puede llevar una tarea
      LivTablon.abre(id,tarea,entera)  ensenar ese (y senalar una tarea, o abrirla entera al lado); siempre lo vuelve a pedir
+     LivTablon.cual()              el que se esta viendo: {id, nombre}
      LivTablon.trae()              pedir el que haya, si no esta o lleva un rato
 
    Pulsar una celda la cambia en Monday en el momento: es la mano de la persona, igual que alli. Lo que escriben otros
@@ -15,7 +16,7 @@ const crea = (tag, clase, texto) => { const e = document.createElement(tag); if(
 const boton = (clase, texto, al) => { const b = crea('button', clase, texto); b.type = 'button'; b.onclick = al; return b; };
 const en_llano = e => String((e && e.message) || 'No se ha podido.').replace(/\s*\[[A-Z][A-Z0-9_]+\]$/, '');
 const RATO = 60000, CAMBIAN = ['status', 'date', 'people', 'numbers', 'text', 'long_text', 'checkbox'];
-const v = {id:'', d:null, lista:[], gente:[], busca:'', celda:'', plegados:new Set(), todas:new Set(), ancho:0, pide:0, visto:0, dice:'', senala:'', yendo:false, colores:{}, f:null};    // `f`: la tarea abierta al lado
+const v = {id:'', d:null, lista:[], gente:[], busca:'', celda:'', plegados:new Set(), todas:new Set(), ancho:0, pide:0, visto:0, dice:'', senala:'', menu:null, yendo:false, colores:{}, f:null};    // `f`: la tarea abierta al lado
 let manos = null;
 
 /* ---------- pedirlo ---------- */
@@ -152,28 +153,48 @@ function cambia_fila(f, d){
   if(v.f && v.f.d && v.f.id === f.id && d && d.fila) v.f.d.fila = d.fila;
 }
 const pon = (f, c, valor, td) => guarda(f, c, () => manos.tabla({tablero:v.id, tarea:f.id, nombre:f.nombre, columna:c.id, valor}), td);
+const cierra = () => { if(v.celda){ v.celda = ''; pinta(); } };
+/* Elegir un estado o una persona. No es la lista del navegador: esa tapa de gris el color de la opcion por la que se
+   pasa, y no se sabe cual se esta eligiendo. Aqui cada una lleva siempre su color y solo una va senalada. */
+function menu(f, c, x, td, ancla){
+  const caja = crea('div', 'mt-menu'), de_estado = c.tipo === 'status', puestos = de_estado ? [x.t] : x.t.split(', ');
+  const hay = de_estado ? (c.estados || []).map(e => [e, e, e]) : v.gente.map(g => [g.id, g.nombre + (g.agente ? ' (agente)' : ''), g.nombre]);
+  const solo = puestos.length === 1, todas = hay.map(([valor, texto, nombre]) => {
+    const suya = puestos.includes(nombre), color = de_estado && ((c.tonos || {})[texto] || (v.colores[c.id] || {})[texto]);
+    const b = boton('mt-opcion' + (color ? ' mt-color' : ''), undefined, () => { if(suya && solo) cierra(); else pon(f, c, valor, td); });
+    if(color) b.style.backgroundColor = color;
+    b.append(crea('span', '', texto), crea('i', '', suya ? '✓' : ''));
+    b.setAttribute('role', 'option'); b.setAttribute('aria-selected', String(suya));
+    b.onpointerenter = () => b.focus({preventScroll:true});      // raton y teclado senalan la misma: nunca hay dos
+    return b;
+  });
+  caja.setAttribute('role', 'listbox'); caja.setAttribute('aria-label', c.n + ' de ' + f.nombre); caja.setAttribute('popover', 'manual');
+  caja.append(...(todas.length ? todas : [crea('p', 'callado', de_estado ? 'Esta columna no tiene estados.' : 'Todavía no conozco a tu gente de Monday.')]));
+  caja.onkeydown = e => {
+    const i = todas.indexOf(document.activeElement), n = todas.length;
+    let va = -1;
+    if(e.key === 'Escape' || e.key === 'Tab'){ e.preventDefault(); e.stopPropagation(); cierra(); return; }
+    if(e.key === 'ArrowDown') va = (i + 1) % n; else if(e.key === 'ArrowUp') va = (i + n - 1) % n; else if(e.key === 'Home') va = 0; else if(e.key === 'End') va = n - 1;
+    else if(e.key.length === 1 && e.key !== ' ') for(let k = 1; k <= n && va < 0; k++) if(hay[(i + k + n) % n][1].toLowerCase().startsWith(e.key.toLowerCase())) va = (i + k + n) % n;
+    if(va >= 0 && n){ e.preventDefault(); e.stopPropagation(); todas[va].focus(); }
+  };
+  return {caja, ancla, foco:todas[Math.max(0, hay.findIndex(h => puestos.includes(h[2])))] || caja};
+}
+function coloca(){                                // debajo de su celda; si no cabe, encima. Si la celda deja de verse, se cierra
+  const {caja, ancla} = v.menu, r = ancla.getBoundingClientRect(), marco = ancla.closest('.mt-caja,.mt-ficha').getBoundingClientRect();
+  if(r.bottom < marco.top || r.top > marco.bottom) return cierra();
+  caja.style.minWidth = Math.max(r.width, 190) + 'px';
+  const alto = caja.offsetHeight, bajo = innerHeight - r.bottom - 12, arriba = bajo < alto && r.top - 12 > bajo;
+  caja.style.maxHeight = Math.max(120, arriba ? r.top - 12 : bajo) + 'px';
+  caja.style.left = Math.max(8, Math.min(r.left, innerWidth - caja.offsetWidth - 8)) + 'px';
+  caja.style.top = (arriba ? Math.max(8, r.top - 4 - caja.offsetHeight) : r.bottom + 4) + 'px';
+}
 function editor(f, c, x, td, clave){
-  const cierra = () => { if(v.celda){ v.celda = ''; pinta(); } };
-  let campo;
-  if(c.tipo === 'status' || c.tipo === 'people'){
-    campo = crea('select');
-    const hay = c.tipo === 'status' ? (c.estados || []).map(e => [e, e]) : v.gente.map(g => [g.id, g.nombre + (g.agente ? ' (agente)' : '')]);
-    const suyo = c.tipo === 'status' && hay.some(h => h[0] === x.t);
-    if(!suyo){ const o = crea('option', '', x.t || 'Elige…'); o.value = ''; campo.append(o); }
-    for(const [valor, texto] of hay){
-      const o = crea('option', '', texto), color = (v.colores[c.id] || {})[texto];
-      o.value = valor; o.selected = suyo && valor === x.t;
-      if(color && c.tipo === 'status'){ o.style.backgroundColor = color; o.style.color = '#fff'; }
-      campo.append(o);
-    }
-    campo.onchange = () => { if(campo.value) pon(f, c, campo.value, td); };
-  }else{
-    campo = crea('input');
-    campo.type = c.tipo === 'date' ? 'date' : 'text';
-    campo.value = c.tipo === 'date' ? x.t.slice(0, 10) : x.t;
-    campo.onkeydown = e => { if(e.key === 'Enter'){ e.preventDefault(); if(campo.value !== x.t && (campo.value || c.tipo.includes('text'))) pon(f, c, campo.value, td); else cierra(); } };
-    if(c.tipo === 'date') campo.onchange = () => { if(/^\d{4}-\d\d-\d\d$/.test(campo.value) && campo.value >= '2000') campo.dataset.listo = '1'; };
-  }
+  const campo = crea('input');
+  campo.type = c.tipo === 'date' ? 'date' : 'text';
+  campo.value = c.tipo === 'date' ? x.t.slice(0, 10) : x.t;
+  campo.onkeydown = e => { if(e.key === 'Enter'){ e.preventDefault(); if(campo.value !== x.t && (campo.value || c.tipo.includes('text'))) pon(f, c, campo.value, td); else cierra(); } };
+  if(c.tipo === 'date') campo.onchange = () => { if(/^\d{4}-\d\d-\d\d$/.test(campo.value) && campo.value >= '2000') campo.dataset.listo = '1'; };
   campo.setAttribute('aria-label', c.n + ' de ' + f.nombre);
   // Al salir de una fecha elegida se guarda; de lo demas, se deja como estaba.
   campo.onblur = () => { if(v.celda !== clave) return; if(campo.dataset.listo && campo.value !== x.t.slice(0, 10)) pon(f, c, campo.value, td); else cierra(); };
@@ -196,7 +217,8 @@ const con_puntos = t => /^-?\d+(\.\d+)?$/.test(t) ? t.replace('.', ',').replace(
 function celda(f, c, donde){
   const x = f.celdas[c.id] || {t:''}, td = crea('td', 'mt-' + c.tipo), clave = (donde || '') + f.id + '|' + c.id;
   if(c.tipo === 'file'){ td.append(archivos(f, c, x, td)); return td; }
-  if(v.celda === clave){
+  const de_lista = c.tipo === 'status' || c.tipo === 'people', abierta = v.celda === clave;
+  if(abierta && !de_lista){
     const campo = editor(f, c, x, td, clave);
     td.append(campo);
     td.className += ' mt-abierta';
@@ -219,6 +241,14 @@ function celda(f, c, donde){
   b.setAttribute('aria-label', c.n + ': ' + (texto || 'vacío') + '. Cambiar');
   if(c.tipo === 'status' && x.color){ b.style.backgroundColor = x.color; b.className += ' mt-color'; }
   td.append(b);
+  if(de_lista){ b.setAttribute('aria-haspopup', 'listbox'); b.setAttribute('aria-expanded', String(abierta)); }
+  if(abierta){
+    const m = v.menu = menu(f, c, x, td, b);
+    td.append(m.caja);
+    td.className += ' mt-abierta';
+    b.onclick = cierra;
+    setTimeout(() => { if(v.menu !== m) return; if(m.caja.showPopover) m.caja.showPopover(); coloca(); if(v.menu === m) m.foco.focus({preventScroll:true}); }, 0);
+  }
   return td;
 }
 
@@ -291,6 +321,7 @@ function grupo(g, filas, columnas){
   return cuerpo;
 }
 function pinta(){
+  v.menu = null;
   pinta_ficha();
   const d = v.d && v.d.id === v.id ? v.d : null, elige = $('mtElige'), caja = $('mtTabla'), mas_columnas = $('mtColumnas');
   $('mtDice').textContent = v.dice; $('mtDice').hidden = !v.dice;
@@ -329,7 +360,12 @@ function tableros(lista, gente){
 }
 function arranca(m){
   manos = m;
-  $('mtElige').onchange = () => abre($('mtElige').value);
+  $('mtElige').onchange = () => m.ve($('mtElige').value);
+  // Pulsar fuera de la lista abierta la cierra. Se espera a que el clic llegue a lo que se ha pulsado: si es otra
+  // celda, se abre esa y aqui ya no hay nada que cerrar.
+  document.addEventListener('click', e => { const abierta = v.menu; if(abierta && !abierta.caja.contains(e.target)) setTimeout(() => { if(v.menu === abierta) cierra(); }, 0); }, true);
+  document.addEventListener('scroll', e => { if(v.menu && e.target !== v.menu.caja) coloca(); }, true);
+  window.addEventListener('resize', () => { if(v.menu) coloca(); });
   $('mtAlDia').onclick = () => { trae(true); if(v.f && !v.f.manda) ve_ficha(v.f.id, v.f.nombre); };
   $('mtColumnas').onclick = () => { if(!v.todas.delete(v.id)) v.todas.add(v.id); $('mtTabla').scrollLeft = 0; pinta(); };
   // Al cambiar de tamano la ventana se vuelve a repartir; con una celda abierta no, que se perderia lo escrito.
@@ -338,5 +374,6 @@ function arranca(m){
   $('mtForma').onsubmit = e => { e.preventDefault(); v.busca = $('mtBusca').value.trim(); v.senala = ''; trae(true); };
   $('mtBusca').oninput = () => { if(!$('mtBusca').value && v.busca){ v.busca = ''; trae(true); } };
 }
-return Object.freeze({arranca, tableros, abre, trae, _:{v, pinta, reparte, ve_ficha}});
+const cual = () => ({id:v.id, nombre:(v.lista.find(t => t.id === v.id) || {}).nombre || ''});
+return Object.freeze({arranca, tableros, abre, trae, cual, _:{v, pinta, reparte, ve_ficha}});
 })();

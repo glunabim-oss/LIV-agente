@@ -274,7 +274,7 @@ class TareasYCitasTests(Base):
         self.pon("Nave Hidrotec", codigo="N-7")
 
     def suyas(self, cual):
-        return [t["texto"] for t in self.ficha(cual)["tareas"]]
+        return [t["que"] for t in self.ficha(cual)["tareas"]]
 
     def test_a_task_belongs_to_the_project_its_label_says(self):
         tareas.pon("Con el nombre entero", None, "Hospital de Talca", ahora=AHORA)
@@ -285,6 +285,51 @@ class TareasYCitasTests(Base):
         tareas.pon("Sin proyecto", ahora=AHORA)
         self.assertEqual(self.suyas(1), ["Con el nombre entero", "Con una palabra", "Con el código"])
         self.assertEqual(self.suyas(2), ["De la nave"])
+
+    def test_a_task_of_a_project_with_id_is_titled_with_it_and_says_the_rest_in_its_note(self):
+        self.assertEqual([proyectos.con_id(n)[0] for n in ("Hospital de Talca", "p-2026-014", "Aeropuerto", "ID-0160 Loteo Norte", "Torre 2 norte", "Planta 2", "", None)],
+                         ["P-2026-014 Hospital de Talca", "P-2026-014 Hospital de Talca", "", "ID-0160 Loteo Norte", "", "", "", ""])
+        una = lambda n: next(t for t in tareas._todo()["tareas"] if t["id"] == n)      # noqa: E731
+        ve = lambda n: (una(n)["texto"], una(n)["nota"])      # noqa: E731
+        tareas.pon("Subir modelos IFC", None, "ID-0160 Loteo Norte", ahora=AHORA, nota="Subir los modelos IFC restantes, actualizados.")
+        self.assertEqual(ve(1), ("ID-0160 Loteo Norte", "Subir los modelos IFC restantes, actualizados."), "lo que ya dice la nota no se repite")
+        tareas.pon("ID-0160: pedir la grúa", "mañana", "ID-0160 Loteo Norte", ahora=AHORA, nota="De 40 toneladas")
+        self.assertEqual(ve(2), ("ID-0160 Loteo Norte", "Pedir la grúa.\nDe 40 toneladas"), "otra del mismo proyecto no es la misma tarea")
+        self.assertIn("ya estaba", tareas.pon("Subir modelos IFC", None, "ID-0160 Loteo Norte", ahora=AHORA, nota="Subir los modelos IFC restantes, actualizados."))
+        self.assertIn("n.º 2", tareas.cambia(busca="grúa", hecha=False, ahora=AHORA), "se encuentra por lo que hay que hacer")
+        # LIV la cambia: el titulo se queda y cambia el desglose. De proyecto: el titulo es el del nuevo.
+        tareas.cambia(2, texto="Pedir dos grúas", ahora=AHORA)
+        self.assertEqual(ve(2), ("ID-0160 Loteo Norte", "Pedir dos grúas"))
+        tareas.cambia(2, proyecto="Aeropuerto", ahora=AHORA)
+        self.assertEqual(ve(2)[0], "Pedir dos grúas")
+        tareas.cambia(2, proyecto="Hospital de Talca", ahora=AHORA)
+        self.assertEqual(ve(2), ("P-2026-014 Hospital de Talca", "Pedir dos grúas"))
+        # La mano de la persona manda: si pone otro titulo con el ID, es el suyo.
+        tareas.desde_ventana({"n": 2, "texto": "P-2026-014 Grúas", "proyecto": "Hospital de Talca", "nota": "Dos"})
+        self.assertEqual(ve(2), ("P-2026-014 Grúas", "Dos"))
+
+    def test_the_reminder_says_what_to_do_and_not_only_the_project(self):
+        tareas.pon("Subir los planos", "2026-12-24", "Hospital de Talca", ahora=AHORA, hora="23:00")
+        (dicho,) = tareas.recuerda(AHORA.replace(hour=23, minute=0))
+        self.assertTrue(dicho["texto"].startswith("Recordatorio: Subir los planos, de P-2026-014 Hospital de Talca"), dicho)
+
+    def test_renaming_the_project_renames_the_title_of_its_tasks(self):
+        tareas.pon("Subir los planos", None, "Hospital de Talca", ahora=AHORA)
+        proyectos.cambia(1, nombre="Hospital Regional")
+        t = tareas._todo()["tareas"][0]
+        self.assertEqual((t["texto"], t["proyecto"], t["nota"]), ("P-2026-014 Hospital Regional", "Hospital Regional", "Subir los planos"))
+
+    def test_the_old_ones_are_put_in_order_once_and_lose_nothing(self):
+        tareas.pon("Subir los planos", None, None, ahora=AHORA)
+        todo = tareas._todo()
+        base = todo["tareas"][0]
+        todo["tareas"] = [{**base, "id": i, "texto": x, "proyecto": p, "nota": n, "hecha": h} for i, (x, p, n, h) in enumerate((
+            ("Subir a Talca los modelos restantes", "Hospital de Talca", "", False), ("Con nota ya puesta", "Hospital de Talca", "mía", False),
+            ("Hecha", "Hospital de Talca", "", True), ("Del aeropuerto", "Aeropuerto", "", False)), 1)]
+        tareas._guarda({**todo, "con_titulo": False})
+        self.assertEqual((tareas.ordena_viejas(), tareas.ordena_viejas()), (1, 0))
+        self.assertEqual([(t["texto"], t["nota"]) for t in tareas._todo()["tareas"]],
+                         [("P-2026-014 Hospital de Talca", "Subir a Talca los modelos restantes"), ("Con nota ya puesta", "mía"), ("Hecha", ""), ("Del aeropuerto", "")])
 
     def test_a_task_liv_writes_or_looks_at_leaves_its_project_as_the_one_to_show(self):
         vez = proyectos._ULTIMO["vez"]
@@ -609,7 +654,8 @@ class VentanaTests(Base):
         self.assertEqual(visto["ficha"]["bitacora"], [])
         visto = proyectos.desde_ventana({"n": 1, "tarea": "Revisar mediciones", "para": "2026-12-29"})
         self.assertEqual([(t["texto"], t["para"], t["proyecto"]) for t in visto["ficha"]["tareas"]],
-                         [("Revisar mediciones", "2026-12-29", "Hospital de Talca")])
+                         [("P-2026-014 Hospital de Talca", "2026-12-29", "Hospital de Talca")])
+        self.assertEqual(visto["ficha"]["tareas"][0]["que"], "Revisar mediciones")
         visto = proyectos.desde_ventana({"n": 1, "gente_pon": 2})
         self.assertEqual([(g["n"], g["nombre"], g["correo"]) for g in visto["ficha"]["gente"]], [(2, "Ana Ruiz", "ana@ruiz.test")])
         self.assertEqual(proyectos.desde_ventana({"n": 1, "gente_quita": 2})["ficha"]["gente"], [])
@@ -719,7 +765,7 @@ class HerramientasTests(Base):
         self.hospital()
         self.pon("Hospital de Curicó")
         dicho = self.mano("apuntar_tarea").hace({"texto": "Revisar mediciones", "proyecto": "talca"})
-        self.assertTrue(dicho.endswith("proyecto «Hospital de Talca»."), dicho)
+        self.assertEqual(dicho, "Tarea apuntada, n.º 1: P-2026-014 Hospital de Talca — Revisar mediciones.")
         # Si podría ser de dos, no se adivina: se le dice a LIV, que pregunta.
         self.assertIn("Di cuál", self.falla("PROYECTO_VARIOS", self.mano("apuntar_tarea").hace,
                                            {"texto": "Otra", "proyecto": "hospital"}))

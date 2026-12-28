@@ -32,6 +32,10 @@ test('Un modelo revisado: el dibujo, sus medidas, lo que costó y el botón de p
   const n=G.dibujo(BIEN,manos({pon:async()=>({puesto:'Caldera mural',modelo:'Caldera mural',nuevo:true})}));
   await boton(n,'Ponerlo en SketchUp').onclick();
   assert.match(n.textContent,/modelo nuevo, «Caldera mural».*Ctrl\+S/);
+  assert.doesNotMatch(n.textContent,/no ha cerrado/);
+  const f=G.dibujo(BIEN,manos({pon:async()=>({modelo:'Sala',abiertas:'chapa de fondo'})}));
+  await boton(f,'Ponerlo en SketchUp').onclick();
+  assert.match(f.textContent,/Puesto en «Sala».*Está entero.*no ha cerrado como sólido: chapa de fondo\./,'una pieza no tira el modelo');
   assert.equal(boton(t,'Ponerlo en SketchUp'),undefined,'dos clics lo pondrían dos veces');
 });
 test('Si no se puede poner se dice por qué, y se puede volver a probar',async()=>{

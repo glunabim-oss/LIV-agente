@@ -118,7 +118,7 @@ class ElBotonTests(Abrir):
         cual = re.search(r'"boceto": "(b\d+)"', " ".join(b["text"] for b in visto if b["type"] == "text")).group(1)
         e = mock.Mock(boceto={"boceto": cual, "nombre": "Caldera"})
         with mock.patch.object(encargos, "_busca", return_value=e), mock.patch.object(abre, "_lanza", self.lanza):
-            self.assertEqual(encargos.pon_boceto(1), {"puesto": "Caldera", "modelo": "Caldera", "nuevo": True})
+            self.assertEqual(encargos.pon_boceto(1), {"puesto": "Caldera", "modelo": "Caldera", "nuevo": True, "abiertas": ""})
         puesta = next(o for o in su.mirar()["objetos"] if o["nombre"] == "Caldera" or "Caldera" in str(o))
         self.assertEqual((puesta["medidas_mm"], puesta["en_mm"]), ([450, 350, 800], [1500, 0, 0]), "al lado de la figura de la plantilla")
 

@@ -11,6 +11,7 @@ class El{
   setAttribute(k,v){this.attrs[k]=String(v)}
   removeAttribute(k){delete this.attrs[k]}
   focus(){this.foco=true}
+  contains(x){return x===this||this.todos(k=>k===x).length>0}
   get firstChild(){return this.children[0]}
   get textContent(){return this._t+this.children.map(k=>k.textContent).join('')}
   set textContent(v){this._t=String(v);this.children=[]}
@@ -32,14 +33,14 @@ function abre(vista='resumen'){
   for(const [,l] of html.matchAll(/data-lado="([^"]+)"/g)){const b=new El('button');b.dataset.lado=l;ids.mLados.append(b)}
   for(const l of ['areas','resumen','tablero','sistema']){const b=new El('button');b.dataset.vista=l;ids.mVistas.append(b)}
   const c={d:VISTA(),falla:null};
-  const doc={body:new El('body'),createElementNS:(ns,t)=>new El(t),getElementById:id=>ids[id]||Object.values(ids).flatMap(e=>e.todos(k=>k.id===id))[0]||null,createElement:t=>new El(t)};
+  const oye={},doc={body:new El('body'),addEventListener:(q,f)=>{oye[q]=f},createElementNS:(ns,t)=>new El(t),getElementById:id=>ids[id]||Object.values(ids).flatMap(e=>e.todos(k=>k.id===id))[0]||null,createElement:t=>new El(t)};
   const manos={cual:()=>'monday',di:f=>hecho.push(['di',f]),agenda:()=>hecho.push(['agenda']),escribe:t=>hecho.push(['escribe',t]),conexion:q=>hecho.push(['conexion',q]),
     escena:async x=>{hecho.push(['escena',plano(x)]);return c.d},monday:async x=>{hecho.push(['monday',plano(x)]);if(c.falla)throw new Error(c.falla);return c.d},
     tabla:async x=>{hecho.push(['tabla',plano(x)]);if(c.falla)throw new Error(c.falla);return x.ficha||'escribe' in x?c.ficha:x.tarea?{fila:c.fila}:x.sigue?c.mas:c.tabla},archivo:async(x,a)=>{hecho.push(['archivo',plano(x),a.name]);return {fila:c.fila}}};
-  const [M,T]=vm.runInNewContext(ui('tablon.js')+'\n'+ui('sistema.js')+'\n'+ui('monday.js')+'\n;[LivMonday,LivTablon._]',{document:doc,console,setTimeout:(f,ms)=>relojes.push([f,ms]),clearTimeout(){},window:{screen:{availWidth:2000,availHeight:1000,availLeft:0,availTop:0},open:(...x)=>hecho.push(['abre',...x])}});
+  const [M,T]=vm.runInNewContext(ui('tablon.js')+'\n'+ui('sistema.js')+'\n'+ui('monday.js')+'\n;[LivMonday,LivTablon._]',{document:doc,console,setTimeout:(f,ms)=>relojes.push([f,ms]),clearTimeout(){},window:{addEventListener(){},screen:{availWidth:2000,availHeight:1000,availLeft:0,availTop:0},open:(...x)=>hecho.push(['abre',...x])}});
   M.arranca(manos);
   M._.v.vista=vista;
-  return {body:doc.body,M,T,ids,hecho,relojes,c,manos,boton:(d,t)=>ids[d].todos(k=>k.tag==='button'&&k.textContent===t)[0]};
+  return {body:doc.body,doc,oye,M,T,ids,hecho,relojes,c,manos,boton:(d,t)=>ids[d].todos(k=>k.tag==='button'&&k.textContent===t)[0]};
 }
 test('Las cifras suman lo que hay, y al pulsar una se ven solo esas tareas',async()=>{
   const v=abre();await v.M.trae();
@@ -109,6 +110,7 @@ const TABLA=()=>({id:'1',nombre:'Obras',url:'https://estudio.monday.com/boards/1
   grupos:[{id:'g1',n:'Este mes',color:'#579bfc'},{id:'g2',n:'Próximos',color:''}],
   filas:[{id:'71',nombre:'Hospital <b>',url:'https://estudio.monday.com/boards/1/pulses/71',grupo:'g1',celdas:{pago:{t:'Pendiente',color:'#fdab3d'},dia:{t:'2027-01-15'},comp:{t:'',archivos:['a.pdf']},rel:{t:'Salud Sur'}}},
          {id:'72',nombre:'Nave',url:'javascript:alert(1)',grupo:'g1',celdas:{pago:{t:'Pagado',color:'#00c875'}}}]});
+const opciones=c=>c.todos(k=>/\bmt-opcion\b/.test(k.className));
 const quieto=()=>new Promise(r=>setImmediate(r));
 async function enTablero(cambia){
   const v=abre();v.c.tabla=TABLA();if(cambia)cambia(v);await v.M.trae();
@@ -136,16 +138,49 @@ test('Un tablero se ve entero, con sus grupos y sus colores, y lo de otros es so
 test('Pulsar un estado lo cambia en Monday, y se pinta como queda allí',async()=>{
   const v=await enTablero(v=>{v.c.fila={...TABLA().filas[0],celdas:{pago:{t:'Pagado',color:'#00c875'}}}});
   v.b('Pendiente')[0].onclick();
-  const s=v.ids.mtTabla.todos(k=>k.tag==='select')[0];
-  assert.deepEqual(s.children.map(o=>o.value),['Pendiente','Pagado']);
-  s.value='Pagado';s.onchange();await quieto();
+  assert.deepEqual(opciones(v.ids.mtTabla).map(o=>o.textContent),['Pendiente✓','Pagado']);
+  opciones(v.ids.mtTabla)[1].onclick();await quieto();
   assert.deepEqual(v.hecho.at(-1),['tabla',{tablero:'1',tarea:'71',nombre:'Hospital <b>',columna:'pago',valor:'Pagado'}]);
   assert.equal(v.b('Pagado').length,2);
+  assert.equal(opciones(v.ids.mtTabla).length,0,'elegido, se cierra');
+});
+test('En la lista cada estado lleva su color aunque nadie lo tenga puesto, y solo uno va señalado',async()=>{
+  const v=await enTablero(v=>{Object.assign(v.c.tabla.columnas[0],{estados:['Pre-Cierre','Pendiente','Pagado'],tonos:{'Pre-Cierre':'#ffcb00',Pagado:'#00c875'}})});
+  v.b('Pendiente')[0].onclick();
+  const o=opciones(v.ids.mtTabla),lista=v.ids.mtTabla.todos(k=>k.className==='mt-menu')[0];
+  assert.deepEqual(o.map(x=>x.style.backgroundColor),['#ffcb00','#fdab3d','#00c875']);
+  assert.deepEqual(o.map(x=>x.attrs['aria-selected']),['false','true','false']);
+  v.relojes.length=0;
+  o[2].onpointerenter();assert.ok(o[2].foco,'pasar el ratón la señala');
+  const tecla=k=>{const e={key:k,preventDefault(){},stopPropagation(){}};lista.onkeydown(e)};
+  v.doc.activeElement=o[2];o[0].foco=false;tecla('ArrowDown');assert.ok(o[0].foco,'y las flechas dan la vuelta');
+  v.doc.activeElement=o[0];o[1].foco=o[2].foco=false;tecla('p');assert.ok(o[1].foco,'una letra lleva a la siguiente que empieza así');
+  const antes=v.hecho.length;tecla('Escape');
+  assert.deepEqual([opciones(v.ids.mtTabla).length,v.hecho.length],[0,antes],'salir no cambia nada');
+});
+test('Pulsar la que ya está, o fuera de la lista, la cierra sin tocar Monday',async()=>{
+  const v=await enTablero(),antes=v.hecho.length;
+  v.b('Pendiente')[0].onclick();opciones(v.ids.mtTabla)[0].onclick();await quieto();
+  assert.equal(opciones(v.ids.mtTabla).length,0);
+  v.b('Pendiente')[0].onclick();v.relojes.length=0;
+  v.oye.click({target:opciones(v.ids.mtTabla)[1]});assert.equal(v.relojes.length,0,'dentro no cuenta');
+  v.oye.click({target:v.ids.mtBusca});v.relojes[0][0]();
+  assert.deepEqual([opciones(v.ids.mtTabla).length,v.hecho.length],[0,antes]);
+  v.b('Pendiente')[0].onclick();v.relojes.length=0;
+  v.oye.click({target:v.ids.mtTabla});v.b('Pagado').at(-1).onclick();v.relojes[0][0]();
+  assert.equal(opciones(v.ids.mtTabla).length,2,'si se ha pulsado otra celda, queda abierta la suya');
+});
+test('Una persona se elige igual, y la que hay sale marcada',async()=>{
+  const v=await enTablero(v=>{v.c.tabla.columnas.push({id:'q',n:'Responsable',tipo:'people'});v.c.tabla.filas[0].celdas.q={t:'Luis Ortega'};v.c.fila=TABLA().filas[0]});
+  v.b('Luis Ortega')[0].onclick();
+  assert.deepEqual(opciones(v.ids.mtTabla).map(o=>o.textContent),['Ana Ruiz','Luis Ortega✓','Agente de compras (agente)']);
+  opciones(v.ids.mtTabla)[0].onclick();await quieto();
+  assert.equal(v.hecho.at(-1)[1].valor,'11');
 });
 test('Si Monday no quiere, se dice y la celda sigue como estaba',async()=>{
   const v=await enTablero();
   v.b('Pendiente')[0].onclick();v.c.falla='No se puede. [MONDAY_API]';
-  const s=v.ids.mtTabla.todos(k=>k.tag==='select')[0];s.value='Pagado';s.onchange();await quieto();
+  opciones(v.ids.mtTabla)[1].onclick();await quieto();
   assert.equal(v.ids.mtDice.textContent,'No se puede.');
   assert.equal(v.b('Pendiente').length,1);
 });
@@ -179,8 +214,8 @@ test('Pulsar una tarea la abre entera al lado: sus celdas se cambian, y lo de ot
   for(const t of ['Este mes','Planta <i>','Luis Ortega · 10/01/2027','<img src=x> Revisado','plano.pdf','Gracias','Alguien'])assert.ok(f.textContent.includes(t),t);
   const b=t=>f.todos(k=>k.tag==='button'&&k.textContent===t)[0];
   b('Pendiente').onclick();
-  assert.deepEqual([f,v.ids.mtTabla].map(c=>c.todos(k=>k.tag==='select').length),[1,0],'se edita donde se ha pulsado, no en los dos sitios');
-  const s=f.todos(k=>k.tag==='select')[0];s.value='Pagado';s.onchange();await quieto();
+  assert.deepEqual([f,v.ids.mtTabla].map(c=>opciones(c).length>0?1:0),[1,0],'se edita donde se ha pulsado, no en los dos sitios');
+  opciones(f)[1].onclick();await quieto();
   assert.deepEqual(v.hecho.at(-1),['tabla',{tablero:'1',tarea:'71',nombre:'Hospital <b>',columna:'pago',valor:'Pagado'}]);
   assert.ok(b('Pagado'));assert.equal(v.b('Pagado').length,2,'y en el tablero también');
   b('×').onclick();
@@ -426,6 +461,23 @@ test('Por áreas: cada tablero en la suya, y un clic lo abre sin gastar',async()
   boton('Torre Norte').onclick();
   assert.equal(v.M._.v.vista,'tablero');
   assert.equal(v.hecho.filter(h=>h[0]==='di').length,0);
+});
+test('De un tablero se vuelve a donde se estaba: a Áreas, y al tablero anterior',async()=>{
+  const v=abre('areas'),b=v.ids.mtAtras;v.c.d.areas=AREAS();v.c.tabla=TABLA();await v.M.trae();
+  const boton=t=>v.ids.arLista.todos(k=>k.tag==='button'&&k.firstChild.textContent===t)[0];
+  v.ids.arLista.scrollTop=120;
+  boton('Cartera').onclick();await quieto();
+  assert.deepEqual([b.hidden,b.textContent],[false,'Volver a Áreas']);
+  v.ids.mtElige.value='2';v.ids.mtElige.onchange();await quieto();
+  assert.equal(b.textContent,'Volver a «Obras»');
+  v.M.mira('2','8');await quieto();
+  assert.equal(b.textContent,'Volver a «Obras»','señalar otra tarea del mismo no es ir a otro sitio');
+  b.onclick();await quieto();
+  assert.deepEqual([v.T.v.id,b.textContent],['1','Volver a Áreas']);
+  v.ids.arLista.scrollTop=0;b.onclick();
+  assert.deepEqual([v.M._.v.vista,v.ids.arLista.scrollTop,v.M._.v.viene.length],['areas',120,0]);
+  v.ids.mVistas.children[2].onclick();assert.equal(b.textContent,'Volver a Áreas');
+  v.ids.mVistas.children[1].onclick();assert.equal(b.hidden,true,'cambiar de pestaña empieza de nuevo');
 });
 test('Buscar entre las áreas abre las carpetas y mira también lo que llevas',async()=>{
   const v=abre('areas');v.c.d.areas=AREAS();await v.M.trae();

@@ -65,8 +65,19 @@ class ApuntarTests(Base):
     def test_the_text_is_cleaned_and_cut(self):
         self.pon("  Llamar \n al\tproveedor\u200b  " + "x" * 400)
         (t,) = self.todas()
-        self.assertTrue(t["texto"].startswith("Llamar al proveedor x"))
-        self.assertEqual(len(t["texto"]), tareas.TEXTO)
+        self.assertEqual(t["texto"], "Llamar al proveedor")
+        self.assertTrue(t["nota"].startswith("Llamar al proveedor x"))
+        self.assertEqual(len(t["nota"]), tareas.TEXTO)
+
+    def test_a_long_sentence_becomes_a_short_title_and_its_note(self):
+        larga = "Subir a Valle Norte los modelos IFC restantes actualizados y avisar a la constructora"
+        self.pon(larga)
+        self.assertEqual((self.todas()[0]["texto"], self.todas()[0]["nota"]), ("Subir a Valle Norte los modelos IFC restantes", larga))
+        self.pon("Pedir la grúa", nota="Para el viernes, de 40 toneladas")
+        self.assertEqual((self.todas()[1]["texto"], self.todas()[1]["nota"]), ("Pedir la grúa", "Para el viernes, de 40 toneladas"))
+        # Lo que escribe la persona no se abrevia.
+        self.pon(larga + ".", mano=True)
+        self.assertEqual((self.todas()[2]["texto"], self.todas()[2]["nota"]), (larga + ".", ""))
 
     def test_the_same_task_is_not_written_twice(self):
         self.pon("Pedir presupuesto de la enfriadora")
@@ -344,7 +355,8 @@ class VentanaTests(Base):
         self.pon("Vencida", "2026-12-22")
         self.pon("Sin fecha")
         visto = tareas.vistas(AHORA)
-        nada = {"hora": "", "prioridad": "", "aviso": "", "mensaje": "", "salta": "", "repite": "", "cada": "", "nota": ""}
+        nada = {"hora": "", "prioridad": "", "aviso": "", "mensaje": "", "salta": "", "repite": "", "cada": "", "nota": "", "titulo": False}
+        self.assertEqual([t.pop("que") for t in visto["pendientes"]], ["Vencida", "Para hoy", "Sin fecha"])
         self.assertEqual(visto["pendientes"], [
             {"n": 2, "texto": "Vencida", "para": "2026-12-22", "dias": -2, "plazo": "hace 2 días", "proyecto": "",
              "hecha": False, "dicho": "n.º 2: Vencida · vencida hace 2 días", **nada},

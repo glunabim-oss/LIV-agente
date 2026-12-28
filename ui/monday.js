@@ -21,7 +21,7 @@ const boton = (clase, texto, al) => { const b = crea('button', clase, texto); b.
 const cuantas = (n, una, varias) => n + ' ' + (n === 1 ? una : varias);
 const en_llano = e => String((e && e.message) || 'No se ha podido.').replace(/\s*\[[A-Z][A-Z0-9_]+\]$/, '');
 const RONDA = 1500, DE_UNA = 60;
-const v = {d:null, vista:'areas', ver:'todo', mira:null, toca:'', lado:'tableros', segura:'', edita:'', dice:'', ronda:0, pide:0, tope:DE_UNA};
+const v = {d:null, vista:'areas', ver:'todo', mira:null, toca:'', lado:'tableros', segura:'', edita:'', dice:'', ronda:0, pide:0, tope:DE_UNA, viene:[]};    // `viene`: por donde se ha ido entrando, para volver
 let manos = null;
 
 function hace(s){
@@ -57,7 +57,25 @@ function vista(cual){
   pinta();
   if(cual === 'tablero') LivTablon.trae();
 }
-function mira(id, tarea, entera){ v.vista = 'tablero'; pinta(); LivTablon.abre(id, tarea, entera); }
+function mira(id, tarea, entera){
+  const ahora = LivTablon.cual();
+  if(v.vista !== 'tablero') v.viene.push({vista:v.vista, y:$('arLista').scrollTop});
+  else if(ahora.id && ahora.id !== String(id)) v.viene.push(ahora);
+  v.viene = v.viene.slice(-20);
+  v.vista = 'tablero'; pinta(); LivTablon.abre(id, tarea, entera);
+}
+function vuelve(){
+  const de = v.viene.pop();
+  if(!de) return;
+  if(!de.vista){ pinta(); LivTablon.abre(de.id); return; }
+  vista(de.vista);
+  if(de.vista === 'areas') $('arLista').scrollTop = de.y;
+}
+function pestana(cual){                          // la mano de la persona: empieza camino nuevo, pero de «Tableros» tambien se vuelve
+  if(cual === 'tablero'){ if(v.vista !== 'tablero') v.viene = [{vista:v.vista, y:$('arLista').scrollTop}]; }
+  else v.viene = [];
+  vista(cual);
+}
 async function manda(cuerpo, al_ir_bien){
   const n = ++v.pide;
   v.dice = '';
@@ -509,6 +527,7 @@ function pinta_lado(){
 
 /* ---------- todo ---------- */
 /* ---------- por areas ---------- */
+const VISTAS = {areas:'Áreas', resumen:'Resumen', sistema:'Diagnóstico'};
 const TONO = {Comercial:'comercial', Finanzas:'finanzas', Operaciones:'operaciones', 'Dirección':'direccion'};
 const DIBUJO = {
   comercial:'M8 8V6.500A1.500 1.500 0 0 1 9.500 5h5A1.500 1.500 0 0 1 16 6.500V8M3.500 8h17v11h-17zM3.500 13h17', finanzas:'M4 20V10M10 20V4M16 20v-8M21 20H3',
@@ -576,6 +595,9 @@ function pinta(fuerza, viene){
   $('mAreas').hidden = !m || v.vista !== 'areas';
   if(m && v.vista === 'areas') pinta_areas();
   $('mEntero').hidden = !m || v.vista !== 'tablero';
+  const de = v.viene.at(-1);
+  $('mtAtras').hidden = !de;
+  if(de) $('mtAtras').title = $('mtAtras').textContent = 'Volver a ' + (de.vista ? VISTAS[de.vista] : '«' + de.nombre + '»');
   $('mSistema').hidden = !m || v.vista !== 'sistema';
   if(m && v.vista === 'sistema') LivSistema.pon(d.sistema, !!d.va);
   for(const b of $('mVistas').children) b.setAttribute('aria-pressed', String(b.dataset.vista === v.vista));
@@ -602,9 +624,10 @@ function pinta(fuerza, viene){
 
 function arranca(m){
   manos = m;
-  LivTablon.arranca(m);
+  LivTablon.arranca({...m, ve:id => mira(id)});
+  $('mtAtras').onclick = vuelve;
   LivSistema.arranca(m, () => manda({hace:'diagnosticar'}));
-  for(const b of $('mVistas').children) b.onclick = () => vista(b.dataset.vista);
+  for(const b of $('mVistas').children) b.onclick = () => pestana(b.dataset.vista);
   $('mEmpiezaVa').onclick = () => { if(v.d && v.d.conectado) manda({hace:'aprender'}); else manos.conexion('monday'); };
   $('mPara').onclick = () => manda({hace:'para'});
   $('arBusca').oninput = () => { if(v.d) pinta_areas(); };

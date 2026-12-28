@@ -205,8 +205,10 @@
         <section class="panel tareas" id="pTareas" aria-label="Tareas">
           <h3>Tareas <i id="nTareas"></i></h3>
           <form class="tarea-forma" id="tareaNueva" aria-label="Apuntar o cambiar una tarea">
-            <input type="text" id="tareaTexto" maxlength="200" autocomplete="off" placeholder="Añadir una tarea…" aria-label="Qué hay que hacer">
+            <input type="text" id="tareaTexto" maxlength="200" autocomplete="off" placeholder="Añadir una tarea…" aria-label="Título de la tarea">
             <div class="tarea-datos">
+              <label class="entera">Proyecto <select id="tareaObra"></select></label>
+              <label class="entera">Nota <textarea id="tareaNota" rows="2" maxlength="1000" placeholder="El desglose: qué hay que hacer"></textarea></label>
               <div class="tarea-dia" title="Es el día que tienes elegido en el calendario. Para cambiarlo, pulsa otro día."><span>Día</span>
                 <p><b id="tareaDia" aria-live="polite"></b> <button type="button" id="tareaSinDia"></button></p></div>
               <label>Hora <input type="time" id="tareaHora"></label>
@@ -222,10 +224,9 @@
                 <button type="button" data-nivel="">Normal</button>
                 <button type="button" data-nivel="baja">Baja</button>
               </div>
-              <button type="button" class="tarea-mas entera" id="tareaVerMas" aria-expanded="false" aria-controls="tareaMas">Proyecto, repetir y nota</button>
+              <button type="button" class="tarea-mas entera" id="tareaVerMas" aria-expanded="false" aria-controls="tareaMas">Repetirla</button>
               <div class="tarea-datos entera" id="tareaMas" hidden>
-                <label>Proyecto <select id="tareaObra"></select></label>
-                <label>Se repite <select id="tareaRepite">
+                <label class="entera">Se repite <select id="tareaRepite">
                   <option value="">No se repite</option>
                   <option value="diaria">Cada día</option>
                   <option value="laborables">De lunes a viernes</option>
@@ -233,7 +234,6 @@
                   <option value="mensual">Cada mes</option>
                   <option value="anual">Cada año</option>
                 </select></label>
-                <label class="entera">Nota <textarea id="tareaNota" rows="2" maxlength="600"></textarea></label>
               </div>
             </div>
             <p class="callado cae" id="tareaDice" role="alert" hidden></p>
@@ -514,6 +514,7 @@
       </div>
       <div class="cuerpo mo-entero" id="mEntero" hidden>
         <div class="mt-barra">
+          <button type="button" class="cu-atras" id="mtAtras" hidden></button>
           <select id="mtElige" aria-label="Qué tablero"></select>
           <form id="mtForma"><input type="search" id="mtBusca" maxlength="100" placeholder="Buscar una tarea" aria-label="Buscar una tarea en este tablero"></form>
           <button type="button" id="mtAlDia">Actualizar</button>
@@ -1156,6 +1157,7 @@
   </aside>
 
   <nav class="temas" id="temas" aria-label="Módulos">
+    <button type="button" data-escena="ella" aria-pressed="false"><svg class="dib" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500l1.900 5.100a2.600 2.600 0 0 0 1.500 1.500l5.100 1.900-5.100 1.900a2.600 2.600 0 0 0-1.500 1.500L12 20.500l-1.900-5.100a2.600 2.600 0 0 0-1.500-1.500L3.500 12l5.100-1.900a2.600 2.600 0 0 0 1.500-1.500z"/></svg><span>LIV</span></button>
     <button type="button" data-escena="charla" aria-pressed="false"><svg class="dib" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7.500" width="18" height="12" rx="2"/><path d="M9 7.500V5.500a1.500 1.500 0 0 1 1.500-1.500h3A1.500 1.500 0 0 1 15 5.500v2M3 12.500c5.500 2.600 12.500 2.600 18 0"/></svg><span>Trabajar</span></button>
     <button type="button" data-escena="monday" aria-pressed="false"><svg class="dib" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.500" y="4" width="17" height="16" rx="2"/><path d="M3.500 9.300h17M3.500 14.700h17M9.200 4v16M14.800 4v16"/></svg><span>Monday</span></button>
     <button type="button" data-escena="agenda" aria-pressed="false"><svg class="dib" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.500" y="5" width="17" height="15.500" rx="2"/><path d="M3.500 9.500h17M8 3v4M16 3v4"/></svg><span>Agenda</span><b id="cAgenda" hidden></b></button>

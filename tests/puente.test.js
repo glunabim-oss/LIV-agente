@@ -3036,3 +3036,15 @@ test('Como tinta de luz se la puede poner junto a un panel, y si se le pide un g
   assert.equal(v.lineas()[1][0],'hace');assert.match(v.lineas()[2][1],/así no hago gestos/);
   assert.deepEqual(v.escena('pon'),[],'no hace falta quitar el panel');
 });
+
+// ───── «Oye LIV» ─────────────────────
+test('Si «Oye LIV» está encendida, al abrir la ventana ya escucha su nombre; y si no, se ve dónde encenderla',async()=>{
+  const con=async oye=>{
+    const puesto=[];
+    const v=await abre({},{estado:{oye},prepara:caja=>{caja.LivAtenta={arranca(){},pon:si=>puesto.push(si),despierta:()=>false,finPrueba(){},suelta(){},oyo:()=>[]}}});
+    return {puesto,oculto:v.ids.oye.hidden};
+  };
+  assert.deepEqual(await con({hay:true,puesto:true,listo:true,sensible:'normal'}),{puesto:[true],oculto:false});
+  assert.deepEqual(await con({hay:true,puesto:false,listo:false,sensible:'normal'}),{puesto:[false],oculto:false});
+  assert.deepEqual(await con({hay:false,puesto:false}),{puesto:[false],oculto:true});
+});

@@ -28,7 +28,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import agenda, archivos, contactos, lugar, monday, monday_proyectos, pc, proyectos, reuniones
+from . import agenda, archivos, contactos, lugar, monday, monday_proyectos, pc, proyectos, reuniones, tareas
 from .errores import Fallo
 
 CLASES = {"proyecto": "Proyectos", "cliente": "Clientes", "equipo": "Equipos", "tema": "Temas"}
@@ -237,7 +237,7 @@ def _de_proyecto(o: dict, suyas: list, reuniones_: list, cliente: str, usan: lis
     if faltan:
         lineas += ["", "### Pendiente"]
         for t in faltan:
-            lineas.append("- " + _enlaza(_liso(t["texto"]), nombres, yo) + (f" · para el {_fecha(t['para'])}" if t["para"] else "")
+            lineas.append("- " + _enlaza(_liso(tareas.que(t)), nombres, yo) + (f" · para el {_fecha(t['para'])}" if t["para"] else "")
                           + (f" · prioridad {t['prioridad']}" if t["prioridad"] else ""))
     suyo = m and m.get("suyo")
     if suyo and suyo["total"]:
@@ -745,7 +745,7 @@ _RENGLON = re.compile(r"^- (\d\d)/(\d\d)/(\d{4}) · (.*)$")
 def _tareas_de(p: dict | None, m: dict | None, reparto: dict) -> list[dict]:
     """Lo que falta de un proyecto, de LIV y de Monday, lo que vence antes primero."""
     suyo = (m or {}).get("suyo") or {"tareas": []}
-    van = [{"que": t["texto"], "dia": t["para"] or "", "alta": t["prioridad"] == "alta", "mas": ""} for t in (reparto.get(p["id"], []) if p else []) if not t["hecha"]]
+    van = [{"que": tareas.que(t), "dia": t["para"] or "", "alta": t["prioridad"] == "alta", "mas": ""} for t in (reparto.get(p["id"], []) if p else []) if not t["hecha"]]
     van += [{"que": t["nombre"], "dia": t["dia"], "alta": False, "mas": " · ".join(x for x in (t["estado"], t["quien"]) if x)} for t in suyo["tareas"]]
     return sorted(van, key=lambda t: t["dia"] or "9999")
 

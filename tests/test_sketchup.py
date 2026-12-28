@@ -371,11 +371,34 @@ class ModeloTests(ConSketchup):
         self.falla("SKETCHUP_IDS", su.borrar, ["1"])
         self.falla("SKETCHUP_MEDIDA", su.mover, [1])
 
+    def test_a_piece_with_details_too_fine_for_sketchup_still_closes(self):
+        # Dos puntos a dos centesimas de milimetro: a su tamaño, SketchUp no hace esa arista.
+        self.abre()
+        dato = su.equipo("Placa", [{"forma": "caja", "medidas": [100, 100, 10], "nombre": "chapa de fondo"}])
+        base = [(0, 0), (100, 0), (100, 100), (0.02, 100), (0, 99.99)]
+        dato["piezas"][0]["puntos"] = [[x, y, z] for z in (0, 10) for x, y in base]
+        dato["piezas"][0]["caras"] = [[4, 3, 2, 1, 0], [5, 6, 7, 8, 9]] + [[k, (k + 1) % 5, (k + 1) % 5 + 5, k + 5] for k in range(5)]
+        dato["caja"] = [[0, 0, 0], [100, 100, 10]]
+        hecho = su._pide("crea", dato)
+        self.assertEqual(hecho["abiertas"], [])
+        pieza = su.mirar(su.mirar()["objetos"][-1]["id"])["objetos"][0]
+        self.assertEqual((pieza["medidas_mm"], pieza.get("solido", True)), ([100, 100, 10], True))
+
+    def test_one_open_piece_does_not_throw_away_the_whole_equipment(self):
+        self.abre()
+        dato = su.equipo("Dos cajas", [{"forma": "caja", "medidas": [100, 100, 100], "nombre": "cuerpo"},
+                                       {"forma": "caja", "medidas": [100, 100, 100], "en": [200, 0, 0], "nombre": "tapa"}])
+        dato["piezas"][1]["caras"].pop()
+        self.assertEqual(su._pide("crea", dato)["abiertas"], ["tapa"])
+        with mock.patch.object(su, "equipo", return_value=dato):
+            dicho = su.crear("Dos cajas", [])
+        self.assertIn("no ha cerrado como sólido: tapa. Se ven bien", dicho["comprobado"])
+        # El complemento de antes no sabe: se dice que hacer, y que el dibujo no se pierde.
+        with mock.patch.object(su, "_pide", side_effect=su.Fallo("«tapa» no ha quedado como un sólido cerrado, así que no he puesto nada.", "SKETCHUP_NO", 409)):
+            self.assertIn("vuelve a abrirlo", self.falla("SKETCHUP_VIEJO", su.crear, "Caja", [{"forma": "caja", "medidas": [100, 100, 100]}]))
+
     def test_what_does_not_come_out_leaves_the_model_as_it_was(self):
         self.abre()
-        dato = su.equipo("Caja", [{"forma": "caja", "medidas": [100, 100, 100]}])
-        dato["piezas"][0]["caras"].pop()
-        self.assertIn("sólido cerrado", self.falla("SKETCHUP_NO", su._pide, "crea", dato))
         dato = su.equipo("Caja", [{"forma": "caja", "medidas": [100, 100, 100]}])
         dato["caja"][1][0] = 200
         self.assertIn("medidas pedidas", self.falla("SKETCHUP_NO", su._pide, "crea", dato))
@@ -455,7 +478,7 @@ class DesdeLivTests(ConSketchup):
     def test_it_is_installed_used_and_taken_out(self):
         self.assertEqual((self.fila()["falta"], self.fila()["programa"]), ("instalar", "SketchUp 2024"))
         fila = self.pulsa("instala")
-        self.assertEqual((fila["estado"], fila["cerrado"], fila["version"]), ("puesta", True, "1.2.0"), fila["dice"])
+        self.assertEqual((fila["estado"], fila["cerrado"], fila["version"]), ("puesta", True, "1.3.0"), fila["dice"])
         # Abierto en la pantalla de bienvenida parece cerrado: se dice lo que falta, y el boceto sale igual.
         pide = {"programa": "SketchUp", "herramienta": "estado", "datos": {}}
         for va, dice in ((True, "Elige una plantilla"), (False, "SketchUp está cerrado"), (None, "cerrado o sin ningún modelo")):
