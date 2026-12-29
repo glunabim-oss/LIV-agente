@@ -406,6 +406,7 @@ def propone(args: dict) -> Propuesta:
         autocad.abre()
         dibujo = autocad.confirma()
         aclarado = ejecuta_cad.aclara(dibujo)
+        control_cad.no_insistas(dibujo, {"pasos": args["pasos"]})
         info, documentos = autocad.pide("dwg_get_drawing_info"), autocad.pide("dwg_list_open_documents").get("documents") or []
         foto, huella, archivo = _con_huella()
         ruta, sin_guardar = copia_plano.archivo(dibujo, documentos, archivo)
@@ -467,7 +468,7 @@ def hace(args: dict, propuesta: Propuesta | None = None) -> str:
         que, como, sigue, hay = ejecuta_cad.como_queda(dibujo, antes, visto["ordenes"], hecho.sabido, visto["mm"], visto["factor"])
         hecho.apunte.observa(que, sigue, ejecuta_cad.cuenta(como))
         candados = (True, "") if not visto["abre"] else (False, _sin_mirar(visto["abre"])) if sigue else _candados(visto["abre"])
-        if visto["vista"] and hecho.apunte.op.estado != "fallida":
+        if visto["vista"] and hecho.apunte.op.estado not in operaciones.SIN_EFECTO:
             _dibuja_hecho(visto, hay, como)
         enfocado = _encuadra(como)
     return _dice(visto, hecho.apunte, copia, como, antes, candados, enfocado)
@@ -505,10 +506,11 @@ def _dice(visto: dict, apunte: control_cad.Apunte, copia: str, como, antes: ev.F
                       "El porqué no consta: no lo inventes. Di cuál es y qué le pasa con esas medidas, y que el resto está comprobado. No lo repitas." + visto_ + puntos + cola, "PLANO_PARCIAL", 409)
         fallo.claro = f"Hecho, pero {cuantos} como se esperaba: {'; '.join(cuales[:2])}{f' y {n - 2} más' if n > 2 else ''}.{visto_} Para volver atrás, cierra el plano sin guardar." + ("" if candados[0] else " " + candados[1])
         return _lanza(fallo)
-    if o.estado == "fallida":
+    if o.estado in operaciones.SIN_EFECTO:
         dice = historial.como_quedo(o)
         dice += "" if "como antes" in dice else " El plano está como antes."
-        fallo = Fallo(dice + " Si la persona quiere, se puede volver a pedir.", "PLANO_NO_SE_HIZO", 502)
+        fallo = Fallo(dice + " " + (control_cad.SI_LO_PIDE if operaciones.no_consta(o) else "Si la persona quiere, se puede volver a pedir."),
+                      "PLANO_NO_CONSTA" if operaciones.no_consta(o) else "PLANO_NO_SE_HIZO", 502)
         fallo.claro = dice
         return _lanza(fallo)
     fallo = control_cad.sin_saber(o, cola)

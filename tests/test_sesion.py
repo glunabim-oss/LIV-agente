@@ -235,7 +235,7 @@ class SinAclararTests(Cortado):
         self.assertIn("ha pulsado", " ".join(self.liv.agente().notas))
 
     def test_she_can_go_and_look_at_the_drawing(self):
-        for hecho, queda in ((True, "completada"), (False, "fallida")):
+        for hecho, queda in ((True, "completada"), (False, "no_consta")):
             with self.subTest(hecho=hecho):
                 self.acad = Acad(PLANTA)
                 self.se_corta(hecho)

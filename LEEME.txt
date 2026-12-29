@@ -360,6 +360,9 @@ SI SE CIERRA O SE RECARGA A MITAD
 - Decir cómo quedó no basta para seguir si AutoCAD aún no contesta: puede
   estar acabando aquello. Lo que dices queda apuntado, y LIV vuelve a escribir
   en ese dibujo cuando AutoCAD responda o cuando lo cierres.
+- Si AutoCAD no contesta y al mirar el plano no se ve ningún cambio, no te dice
+  que falló: te dice que no le consta si llegó a empezar. Guarda cómo estaba el
+  plano y qué mandó, y no te lo propone otra vez hasta que tú lo pidas.
 - Si se cerró antes de mandar nada, te dice que no llegó a hacerse y te lo
   vuelve a enseñar si quieres. Nada se hace sin otro clic.
 - Si se cierra a mitad de algo que le pediste hablando, al abrirla ves qué le
@@ -585,6 +588,12 @@ Mientras, sigue libre para ti.
   sus fotos, en cualquier chat. Al abrirla sale «esperaba tu clic»: eso no se
   hizo. Pulsa «Volver a prepararlo» y te lo enseña otra vez, leyendo cómo está
   todo ahora, o «Ya no hace falta». La tarjeta de antes ya no vale.
+- Con varias tarjetas delante, tu «no» cierra solo la que contestas: las demás
+  siguen esperando, también si LIV se cierra. Al retomarlo, LIV sabe a qué
+  dijiste que no y no te lo vuelve a proponer.
+- Lo que pediste no se retira hasta que queda escrito en el disco cómo acabó. Si
+  el disco no deja (está lleno, por ejemplo), el chat sale «sin guardar»: LIV lo
+  sigue intentando sola y, hasta que pueda, no empieza otra cosa en ese chat.
 - Tu «sí» queda escrito en el disco antes de hacer nada. Si LIV se cierra
   mientras lo hace, al abrirla te dice que lo aprobaste y que puede estar
   hecho: míralo antes de repetirlo.

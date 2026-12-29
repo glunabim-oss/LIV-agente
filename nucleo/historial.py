@@ -45,11 +45,11 @@ def como_quedo(o: op.Operacion) -> str:
     porque = PORQUE.get(intento.codigo, "") if intento else ""
     if o.estado in ("completada", "parcial"):
         return dice + _cuantos(intento)
-    if o.estado == "fallida":
+    if o.estado in op.SIN_EFECTO:
         if sabido == op.REVERTIDO:
             return "Falló a la mitad y AutoCAD lo deshizo entero."
         if sabido == op.SIN_RESPUESTA:
-            return "AutoCAD dio un error, y no se ve ningún cambio." if contesto_mal(intento) else dice
+            return "AutoCAD dio un error, y no se ve ningún cambio. No me consta si llegó a empezar." if contesto_mal(intento) else dice
         return "No se hizo" + (f": {porque}." if porque else ". No llegó a empezar.")
     if o.estado == "incierta":
         return ("NO SÉ SI SE HIZO: " + ("LIV se cerró mientras AutoCAD trabajaba." if intento.codigo == "LIV_CERRADA"
@@ -85,6 +85,8 @@ def dudoso(dibujo: dict) -> str:
         ultima = next((f for f in almacen.lista(60) if (f.tarjeta.get("dibujo") or "") == (dibujo.get("titulo") or "")), None)
     except Fallo:
         return ""
+    if ultima is not None and op.no_consta(ultima.op):
+        return f"De mi cambio anterior en este plano ({nombre(ultima)}) no me consta si llegó a empezar. Lo leí después y no se veía ningún cambio."
     if ultima is None or ultima.op.estado != "incierta":
         return ""
     return f"No sé si se hizo mi cambio anterior en este plano ({nombre(ultima)}). Míralo antes de aprobar: podrías hacerlo dos veces."
@@ -162,7 +164,7 @@ def _dia(iso: str) -> str:
 def _color(o: op.Operacion) -> str:
     if o.estado == "completada" or (o.estado == "resuelta_por_ti" and o.declarado != "no_se_hizo"):
         return "bien"
-    return "ojo" if o.estado == "parcial" or o.ocupa else "no"
+    return "ojo" if o.estado == "parcial" or o.ocupa or op.no_consta(o) else "no"
 
 
 def _obras(planos: list[dict]) -> None:

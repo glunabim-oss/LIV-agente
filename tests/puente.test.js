@@ -3305,6 +3305,23 @@ test('Un chat en cola que se está mirando pasa a trabajar delante de ti',async(
   assert.deepEqual([visto().slice(0,2),v.ver().ocupada],[['resume','Hecho.'],false]);
 });
 
+test('Un trabajo que empieza y acaba entre dos latidos deja igual su tarjeta, y no se queda en «trabajando»',async()=>{
+  let permisos=[], como='marcha', esperan=[], marchan=[DOS], veces=0;
+  const v=await abre({trabajos:()=>{veces++;return {carpetas:[],chats:[{...OTRO,como}],proyectos:[]}},trabajo_abre:c=>({id:c.id,antes:0,turnos:[],dibujos:[]}),
+    pulso:()=>({llamada:false,avisos:[],solas:[],marchan,esperan}),sesion:()=>({turno:null,permisos})});
+  v.caja.escena='charla';await vm.runInContext('LivTrabajos.abre("'+DOS+'")',v.caja);v.manos().llega('charla');await respira(10);
+  const late=v.relojes.find(([,ms])=>ms===1500)[0], tarjetas=()=>v.ids.hablado.children.filter(k=>/^permiso/.test(k.className));
+  const antes=veces;await late();await respira(10);
+  assert.deepEqual([tarjetas().length,veces-antes],[0,0],'sigue en marcha: no hay nada que pedir');
+  marchan=[];como='espera';esperan=[7];permisos=[{t:'permiso',n:7,ve:'limpiar',detalle:'x',hilo:DOS}];
+  await late();await respira(10);
+  assert.equal(tarjetas().length,1);
+  assert.match(v.ids.trTodo.children[0].children[0].children[1].textContent,/espera tu clic/);
+  await late();await respira(10);assert.equal(tarjetas().length,1,'no se repite');
+  vm.runInContext('LivPermisos.quita(7)',v.caja);await late();await respira(10);
+  assert.equal(tarjetas().length,0,'recién contestada no vuelve, aunque el servidor aún la tenga');
+});
+
 test('Un chat que se queda esperando tu clic lo dice aunque estés en otro panel, y lleva hasta él',async()=>{
   const v=await abre({trabajos:()=>({carpetas:[],chats:[CHAT],proyectos:[]}),trabajo_abre:c=>({id:c.id,antes:0,turnos:[],dibujos:[]}),
     turno:()=>[{t:'permiso',n:3,ve:'limpiar',detalle:'x'},{t:'texto',d:'Lo tienes para aprobar.'},FIN]});

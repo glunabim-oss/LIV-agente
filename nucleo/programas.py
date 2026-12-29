@@ -1023,7 +1023,7 @@ def propone(args: dict) -> Propuesta:
     lineas = [f"Programa: {p.nombre}", f"Acción: {herramienta}" + (" (script libre)" if como == "script" else "")]
     if p.id == "autocad" and como != "lee":
         try:
-            dibujo = _ejecutor(p).para_pedir(herramienta)
+            dibujo = _ejecutor(p).para_pedir(herramienta, datos)
         except Fallo as fallo:
             fallo.claro = getattr(fallo, "claro", "") or en_breve(p, fallo)
             raise
@@ -1072,7 +1072,7 @@ def _de_otro_chat() -> None:
 class Ejecutor(Protocol):
     """Quien controla los cambios de un programa donde no se manda nada directamente: lo anota, lo manda y mira como quedo."""
 
-    def para_pedir(self, herramienta: str) -> dict: ...                                       # antes de pedir permiso: donde se escribe
+    def para_pedir(self, herramienta: str, datos: dict) -> dict: ...                          # antes de pedir permiso: donde se escribe
     def manda(self, herramienta: str, datos: dict, como: str, propuesta: Propuesta | None): ...
 
 

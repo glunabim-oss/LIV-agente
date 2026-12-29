@@ -1111,7 +1111,7 @@ body:not(.hablando)[data-escena="charla"] .empieza{
 .tr-chat small{font-size:12px;color:var(--tenue)}
 .tr-chat.marcha small,.tr-tarjeta.marcha small{color:var(--enlace);font-weight:600}
 .tr-chat.espera small,.tr-tarjeta.espera small{color:var(--aviso);font-weight:600}
-.tr-chat:is(.parada,.cortada,.sinclic) small,.tr-tarjeta:is(.parada,.cortada,.sinclic) small{color:var(--aviso);font-weight:600}
+.tr-chat:is(.parada,.cortada,.sinclic,.singuardar) small,.tr-tarjeta:is(.parada,.cortada,.sinclic,.singuardar) small{color:var(--aviso);font-weight:600}
 .tr-quedan{display:grid;gap:9px;justify-items:start;margin:2px 0 10px;padding:12px;border:1px solid var(--borde-vivo);border-radius:12px;background:var(--hueco)}
 .tr-quedan p{font-size:13px;line-height:1.45;color:var(--texto)}
 .tr-otras{margin-top:4px;border-top:1px solid var(--borde);border-radius:0 0 10px 10px}

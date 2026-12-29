@@ -97,7 +97,7 @@ def aclara(dibujo: dict) -> str:
     if fila is None:
         return ""
     queda = _mira_como_quedo(fila, dibujo)
-    return f"Mi cambio anterior ({historial.nombre(fila)}) " + ("no dejó ningún cambio que se vea: lo acabo de mirar." if queda.estado == "fallida" else "SÍ se hizo: lo acabo de comprobar. No lo pidas dos veces.")
+    return f"Mi cambio anterior ({historial.nombre(fila)}) " + ("no dejó ningún cambio que se vea: lo acabo de mirar." if queda.estado in operaciones.SIN_EFECTO else "SÍ se hizo: lo acabo de comprobar. No lo pidas dos veces.")
 
 
 def comprueba(cual: str) -> str:
@@ -113,7 +113,7 @@ def comprueba(cual: str) -> str:
             raise Fallo(f"Para comprobarlo tengo que ver «{dibujo['titulo'] or 'ese dibujo'}» tal como quedó, y no lo tengo delante. Ponlo delante en AutoCAD y vuelve a pulsar. "
                         "Si ya lo cerraste, míralo tú y dime cómo está.", "PLANO_NO_DELANTE", 409) from fallo
         queda = _mira_como_quedo(fila, dibujo)
-    return "Lo he mirado: ese cambio " + ("no dejó nada que se vea; está como antes." if queda.estado == "fallida" else "sí se hizo.")
+    return "Lo he mirado: ese cambio " + ("no dejó nada que se vea; está como antes." if queda.estado in operaciones.SIN_EFECTO else "sí se hizo.")
 
 
 def _mira_como_quedo(fila: almacen.Fila, dibujo: dict) -> operaciones.Operacion:
@@ -155,11 +155,11 @@ def suelta(dibujo: dict, herramienta: str, datos: dict, que: str, puntos: list, 
     corto = not historial.contesto_mal(apunte.op.ultimo)
     vista, sigue = _mira_suelta(dibujo, hecho.prueba, corto)
     apunte.observa(vista, sigue)
-    if apunte.op.estado == "fallida":
+    if apunte.op.estado in operaciones.SIN_EFECTO:
         if not corto:
-            raise fallo                           # dio un error y no cambio nada: lo que dijo es lo util
+            raise fallo                           # dio un error y no se ve nada: lo que dijo es lo util
         dice = historial.como_quedo(apunte.op)
-        fallo = Fallo(dice + " Si la persona quiere, se puede volver a pedir.", "PLANO_NO_SE_HIZO", 502)
+        fallo = Fallo(dice + " " + control_cad.SI_LO_PIDE, "PLANO_NO_CONSTA", 502)
         fallo.claro = dice
         raise fallo
     porque = "" if corto else (f" AutoCAD contestó con un error ({str(fallo)[:300]}), "
@@ -261,13 +261,14 @@ def _mira_suelta(dibujo: dict, prueba: dict, corto: bool) -> tuple[str, bool]:
 
 # ───── Lo que `programas` le deja a este modulo (`programas.Ejecutor`; se lo pone `montaje`) ─────
 
-def para_pedir(herramienta: str) -> dict:
+def para_pedir(herramienta: str, datos: dict) -> dict:
     """Antes de pedir permiso: en que dibujo se va a escribir. Si en el hay un cambio sin aclarar, no se escribe otro encima.
     Abrir otro dibujo, si."""
     with autocad.CAD:
         dibujo = autocad.confirma(herramienta == "dwg_open_drawing")
         if herramienta not in autocad.NO_ESCRIBEN:
             control_cad.libre(dibujo)
+            control_cad.no_insistas(dibujo, control_cad.de_suelta(herramienta, datos))
     return dibujo
 
 

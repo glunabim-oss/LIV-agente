@@ -1,4 +1,5 @@
 """Todo lo que LIV escribe en AutoCAD pasa por el mismo control, y no saber no es estar libre."""
+import dataclasses
 import os
 import sqlite3
 import tempfile
@@ -6,9 +7,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from nucleo import ejecuta_cad, control_cad, autocad, almacen, historial, hilo, lugar, manejo, operaciones as op, plano, procesos, programas
+from nucleo import ejecuta_cad, control_cad, autocad, almacen, historial, hilo, lugar, manejo, operaciones as op, permiso, plano, procesos, programas
 from nucleo.errores import Fallo
-from tests.test_historial import OTRA, ConHistorial, ficha
+from tests.test_historial import LIMPIA, OTRA, ConHistorial, ficha
 
 TARDA = "plugin read timeout; host work may still be running. Inspect its outcome before retrying writes."
 
@@ -84,7 +85,7 @@ class SueltaTests(ConOrdenes):
 
     def test_if_it_answers_afterwards_the_counter_says_whether_it_was_done(self):
         self.falla(TARDA)
-        f = self.bloquea("PLANO_NO_SE_HIZO", lambda: self.manda(self.orden()))
+        f = self.bloquea("PLANO_NO_CONSTA", lambda: self.manda(self.orden()))
         self.assertIn("no se ve ningún cambio", f.claro)
         self.falla(TARDA, hace=lambda: self.acad.o.pop("B1"))
         self.bloquea("PLANO_SIN_SABER", lambda: self.manda(self.orden()))
@@ -123,7 +124,7 @@ class SueltaTests(ConOrdenes):
                 self.falla("export failed: bad layer", herramienta="dwg_export_dxf")
                 with self.assertRaisesRegex(Fallo, "bad layer"):
                     self.manda(self.orden("dwg_export_dxf", output_path=str(sale)))
-                self.assertEqual(self.una().op.estado, "fallida")
+                self.assertEqual(self.una().op.estado, "no_consta")
 
     def test_what_nothing_can_prove_is_not_known(self):
         for herramienta, datos in (("dwg_send_code", {"code": "x"}), ("dwg_export_dxf", {"output_path": r"Z:\no esta\a.dxf"}), ("dwg_export_dxf", {"output_path": "a.dxf"}),
@@ -147,11 +148,11 @@ class SueltaTests(ConOrdenes):
         self.falla("failed", herramienta="dwg_set_system_variable")
         with self.assertRaisesRegex(Fallo, "failed"):
             self.manda(self.orden("dwg_set_system_variable", name="osmode", value=9))
-        self.assertEqual(self.una().op.estado, "fallida")
+        self.assertEqual(self.una().op.estado, "no_consta")
 
     def test_saving_is_looked_at_in_its_file_and_code_in_nothing(self):
         self.falla(TARDA, herramienta="dwg_save_drawing")
-        self.bloquea("PLANO_NO_SE_HIZO", lambda: self.manda(self.orden("dwg_save_drawing", confirm=True)))      # su archivo esta como estaba
+        self.bloquea("PLANO_NO_CONSTA", lambda: self.manda(self.orden("dwg_save_drawing", confirm=True)))      # su archivo esta como estaba
         self.falla(TARDA, herramienta="dwg_save_drawing", hace=lambda: self.archivo_del_dibujo().write_bytes(b"otro"))
         self.bloquea("PLANO_SIN_SABER", lambda: self.manda(self.orden("dwg_save_drawing", confirm=True)))
         control_cad.cierra(self.una(), "se_hizo")
@@ -171,7 +172,7 @@ class SueltaTests(ConOrdenes):
         self.bloquea("PLANO_SIN_SABER", lambda: self.manda(self.orden()))
         self.acad.entre = lambda h: None
         self.assertIn("no dejó nada que se vea", ejecuta_cad.comprueba(self.una().op.id))
-        self.assertEqual(self.una().op.estado, "fallida")
+        self.assertEqual(self.una().op.estado, "no_consta")
 
     def test_the_connector_restarting_is_still_one_attempt(self):
         veces = []
@@ -330,7 +331,41 @@ class TurnoTests(ConOrdenes):
         self.assertEqual((historial.del_turno(""), historial.del_turno("tu_9")), ([], []))
 
 
-del ConHistorial
+
+
+class NoInsistasTests(ConHistorial):
+    """Lo que no consta si empezo no se pierde ni se repite solo: lo vuelve a pedir la persona."""
+    def cae(self):
+        with self.assertRaises(Fallo) as f:
+            self.corta(hecho=False, vuelve=True)
+        return f.exception
+
+    def test_the_agent_cannot_propose_the_same_again_in_the_same_turn(self):
+        hilo.turno("tu_uno")
+        self.addCleanup(hilo.turno, "")
+        self.assertEqual(self.cae().code, "PLANO_NO_CONSTA")
+        with self.assertRaises(Fallo) as f:
+            plano.propone(LIMPIA)
+        self.assertEqual(f.exception.code, "PLANO_NO_INSISTAS")
+        plano.propone({"pasos": [{"que": "centrar"}]})                          # otra cosa, si
+        hilo.turno("tu_dos")                                                    # la persona ha vuelto a hablar
+        ojos = permiso.claro("plano_autocad", LIMPIA, plano.propone(LIMPIA))["ojo"]
+        self.assertTrue(any("no me consta si llegó a empezar" in o for o in ojos), ojos)
+
+    def test_the_evidence_of_the_last_ones_is_kept_and_no_more(self):
+        with mock.patch.object(almacen, "PRUEBAS", 2):
+            for _ in range(4):
+                self.cae()
+        self.assertEqual([almacen.evidencia(f.op.id) is not None for f in almacen.lista()], [True, True, False, False])
+        self.assertEqual([f.op.ocupa for f in almacen.lista()], [False] * 4, "el dibujo queda libre: AutoCAD ya ha contestado")
+
+    def test_the_ones_closed_by_an_older_liv_are_told_as_what_they_are(self):
+        self.cae()
+        o = self.una().op
+        vieja = dataclasses.replace(o, estado="fallida", veredicto=dataclasses.replace(o.veredicto, estado="fallida", repetir=op.SI))
+        self.assertTrue(op.no_consta(vieja))
+        self.assertEqual(op.se_puede_proponer(vieja), op.SI_LO_PIDES)
+        self.assertIn("No me consta si llegó a empezar", historial.como_quedo(vieja))
 
 
 class ComoAntesTests(unittest.TestCase):
@@ -355,6 +390,9 @@ class ComoAntesTests(unittest.TestCase):
         self.assertIn("No me consta si llegó a empezar", visto)
         self.assertNotIn("no se hizo", visto)
         self.assertEqual(no_empezo, "No se ha hecho.")
+
+
+del ConHistorial
 
 
 if __name__ == "__main__":

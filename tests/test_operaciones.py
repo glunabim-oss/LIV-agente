@@ -33,7 +33,7 @@ class TablasTests(unittest.TestCase):
                 (op.RESPONDIDO, op.SIN_CAMBIOS, "incierta", "", op.SI_LO_RESUELVES),
                 (op.RESPONDIDO, op.COMO_ANTES, "incierta", "", op.SI_LO_RESUELVES),
                 (op.SIN_RESPUESTA, op.ILEGIBLE, "incierta", "", op.NO),
-                (op.SIN_RESPUESTA, op.SIN_CAMBIOS, "fallida", "", op.SI),
+                (op.SIN_RESPUESTA, op.SIN_CAMBIOS, "no_consta", "", op.SI_LO_PIDES),
                 (op.SIN_RESPUESTA, op.COMO_EL_RESULTADO, "completada", "observada", op.NO_HACE_FALTA),
                 (op.SIN_RESPUESTA, op.COMO_ANTES, "incierta", "", op.SI_LO_RESUELVES),
                 (op.SIN_RESPUESTA, op.OTRA_COSA, "incierta", "", op.SI_LO_RESUELVES),
@@ -43,7 +43,7 @@ class TablasTests(unittest.TestCase):
 
     def test_the_same_content_as_before_is_not_the_same_as_nothing_happened(self):
         self.assertEqual(op.dictamina(op.SIN_RESPUESTA, op.COMO_ANTES).estado, "incierta")
-        self.assertEqual(op.dictamina(op.SIN_RESPUESTA, op.SIN_CAMBIOS).estado, "fallida")
+        self.assertEqual(op.dictamina(op.SIN_RESPUESTA, op.SIN_CAMBIOS).estado, "no_consta")
 
     def test_while_it_may_still_be_running_nothing_seen_proves_anything(self):
         for visto in op.OBSERVADO:
@@ -57,6 +57,14 @@ class TablasTests(unittest.TestCase):
                 self.assertIn(v.repetir, (op.NO, op.SI_LO_RESUELVES))
             if v.repetir == op.SI:                # se ofrece otra vez solo si consta que no se hizo
                 self.assertEqual(v.estado, "fallida")
+
+    def test_failed_is_only_what_is_known_to_have_failed(self):
+        """Lo que encontro la cuarta auditoria: «no contesto y no se ve nada» se cerraba igual que un rechazo confirmado."""
+        for sabido, visto in itertools.product(op.SABIDO, op.OBSERVADO):
+            v = op.dictamina(sabido, visto)
+            if v.estado == "fallida":
+                self.assertIn(sabido, (op.NO_ENVIADO, op.RECHAZADO, op.REVERTIDO))
+            self.assertEqual(v.estado == "no_consta", (sabido, visto) == (op.SIN_RESPUESTA, op.SIN_CAMBIOS))
 
     def test_words_it_does_not_know_are_a_mistake_and_not_a_guess(self):
         for mal in (("hecho", op.SIN_CAMBIOS), (op.RESPONDIDO, "bien")):
@@ -173,7 +181,7 @@ class CaminoTests(unittest.TestCase):
                     vistos.add(a)
                     cola.append(a)
         self.assertEqual(vistos, set(op.ESTADOS))
-        self.assertEqual(op.CERRADOS, {"completada", "parcial", "fallida", "cancelada", "resuelta_por_ti"})
+        self.assertEqual(op.CERRADOS, {"completada", "parcial", "fallida", "no_consta", "cancelada", "resuelta_por_ti"})
 
     def test_it_may_still_be_at_it_until_it_answers_again(self):
         una = op.responde(enviada(), op.SIN_RESPUESTA, "READ_TIMEOUT")

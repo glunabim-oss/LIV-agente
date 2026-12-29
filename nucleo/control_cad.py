@@ -18,6 +18,9 @@ from .errores import Fallo
 from .propuesta import Propuesta
 
 
+SI_LO_PIDE = "No lo vuelvas a proponer por tu cuenta: díselo a la persona y, si después de mirar el plano lo pide otra vez, se prepara de nuevo."
+
+
 def destino(dibujo: dict) -> str:
     return f"autocad:{dibujo.get('pid') or ''}:{dibujo.get('id') or ''}"
 
@@ -42,9 +45,7 @@ class Apunte:
     @classmethod
     def suelta(cls, dibujo: dict, herramienta: str, datos: dict, que: str, puntos: list) -> "Apunte":
         """Una orden de una en una. De sus datos se guarda la huella, no el contenido."""
-        crudo = json.dumps(datos, ensure_ascii=False, sort_keys=True, default=str)
-        return cls(dibujo, historial.SUELTA, [], [], {"dibujo": dibujo.get("titulo") or "", "que": que, "puntos": puntos, "suelta": True},
-                   {"herramienta": herramienta, "huella": hashlib.sha256(crudo.encode("utf-8")).hexdigest()})
+        return cls(dibujo, historial.SUELTA, [], [], {"dibujo": dibujo.get("titulo") or "", "que": que, "puntos": puntos, "suelta": True}, de_suelta(herramienta, datos))
 
     def envia(self, copia: str = "", prueba: dict | None = None, archivo: str = "") -> None:
         """Lo ultimo antes de llamar a AutoCAD. Si no se puede escribir, o ya no es suyo, no se llama."""
@@ -81,6 +82,23 @@ def _codigo(exc: BaseException) -> str:
         return type(exc).__name__[:60]
     dijo = ev.sabido(exc) == op.SIN_RESPUESTA and not ev.se_corto(exc)
     return ((historial.CON_ERROR if dijo else "") + ev.codigo(exc))[:60]
+
+
+def de_suelta(herramienta: str, datos: dict) -> dict:
+    crudo = json.dumps(datos, ensure_ascii=False, sort_keys=True, default=str)
+    return {"herramienta": herramienta, "huella": hashlib.sha256(crudo.encode("utf-8")).hexdigest()}
+
+
+def no_insistas(dibujo: dict, parametros: dict) -> None:
+    """Lo mismo, en el mismo dibujo y en el mismo turno en que quedo a medias o sin constar si empezo: eso lo vuelve a pedir la
+    persona, no el agente por su cuenta. En cuanto ella dice algo mas, es otro turno."""
+    turno = hilo.turno()
+    for f in almacen.lista(20, destino(dibujo)) if turno else ():
+        if f.tarjeta.get("turno") == turno and f.op.contenido["parametros"] == parametros and op.se_puede_proponer(f.op) == op.SI_LO_PIDES:
+            fallo = Fallo(f"Esto mismo se acaba de mandar en este dibujo ({historial.nombre(f)}) y quedó así: {historial.como_quedo(f.op)} {SI_LO_PIDE} No he tocado nada.",
+                          "PLANO_NO_INSISTAS", 409)
+            fallo.claro = "Ya lo he intentado y no me consta cómo fue. Mira el plano y dime si lo quieres otra vez."
+            raise fallo
 
 
 def pendiente(dibujo: dict) -> almacen.Fila | None:

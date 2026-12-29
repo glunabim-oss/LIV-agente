@@ -232,7 +232,7 @@ class PermisoTests(Caso):
             a.turno("cierra chrome", self.visto.append)
         ejecuta.assert_not_called()
         self.assertEqual(self.de("permiso"),
-                         [{"t": "permiso", "n": 1, "ve": "cerrar Chrome",
+                         [{"t": "permiso", "n": 1, "id": mock.ANY, "ve": "cerrar Chrome",
                            "detalle": "Stop-Process -Name chrome", "huella": mock.ANY, "breve": True, "claro": mock.ANY}])
         resultado = self.red.pedidos[1]["messages"][2]["content"][0]
         self.assertIn("NO ESTÁ HECHO", resultado["content"])

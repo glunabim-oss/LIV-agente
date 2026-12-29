@@ -35,7 +35,7 @@ class Cuenta:
         if evento.get("t") == "accion":
             self._a_medias.append({"ve": evento.get("ve"), "ok": evento.get("ok")})
             if not self._v.chat:                  # los de «Trabajar» tienen su hoja
-                sesion.apunta_a_medias(self._v.sesion.id, self._pedido, self._a_medias)
+                self._apunta()
         if not self._hay:
             return False
         try:
@@ -45,12 +45,16 @@ class Cuenta:
             self._hay = False
             return False
 
+    def _apunta(self, menos: str = "") -> None:
+        """Lo que se esta haciendo hablando con ella, y las tarjetas que siguen delante. `menos`: la que se acaba de contestar."""
+        sesion.apunta_a_medias(self._v.sesion.id, self._pedido, self._a_medias, [x["ve"] for x in self.liv.vivas("") if x["id"] != menos or not menos], self._solo_no)
+
     def _entero(self, trabajo):
         a, v = self.liv, self._v
         self._hay, fin = True, {"como": "fallo"}
-        self._a_medias, self._pedido = [], v.sesion.turno("")["dicho"]
-        if not v.chat:
-            sesion.apunta_a_medias(v.sesion.id, self._pedido, [])
+        self._a_medias, self._pedido, self._solo_no = [], v.sesion.turno("")["dicho"], False
+        if not v.chat and self._pedido:            # sin pedido es un clic: se apunta al saber que ha contestado
+            self._apunta()
         try:
             self._abre()
         except OSError:
@@ -61,13 +65,10 @@ class Cuenta:
             for x in a.por_aclarar():
                 self._linea({"t": "operacion", "operacion": x})
             espera = a.queda_esperando(v)          # acabar el turno no es acabar lo que se pidio
-            if v.chat:
-                try:
-                    trabajos.acaba(v.chat, v.sesion.id, v.sesion.turno("")["eventos"] + [{"t": "fin", **fin}], espera)
-                except (OSError, Fallo):
-                    self._linea({"t": "nota", "d": "No he podido guardar esto en el disco: al volver a abrir el chat no saldrá."})
+            if v.chat and not a.registra(v, v.sesion.turno("")["eventos"] + [{"t": "fin", **fin}], espera):
+                self._linea({"t": "nota", "d": trabajos.SIN_REGISTRAR})
             self._linea({"t": "fin", **fin})
-            sesion.acaba_a_medias(v.sesion.id, self._pedido, self._a_medias, () if v.chat else espera)
+            sesion.acaba_a_medias(v.sesion.id, self._pedido, self._a_medias, () if v.chat else [x["ve"] for x in espera])
 
     def _cuenta(self, trabajo) -> dict:
         """El agente trabaja en su hilo y aqui se va contando lo que pasa. Da lo que lleva el `fin`."""

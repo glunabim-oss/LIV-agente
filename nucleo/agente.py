@@ -20,6 +20,7 @@ import datetime as dt
 import queue
 import threading
 import time
+import uuid
 from collections import deque
 
 from . import herramientas as caja
@@ -752,7 +753,7 @@ class Agente:
             claro = {} if recelo else permiso.claro(mano.nombre, args, propuesta)
             if args.get("sustituye") is True and mano.nombre == "usar_programa":
                 self._retira(args, emite)
-            tarjeta = {**caja.con_tema({"t": "permiso", "n": self._numero, "ve": ve, "detalle": detalle[:DETALLE], "huella": huella(mano.nombre, args, propuesta),
+            tarjeta = {**caja.con_tema({"t": "permiso", "n": self._numero, "id": "pr_" + uuid.uuid4().hex[:16], "ve": ve, "detalle": detalle[:DETALLE], "huella": huella(mano.nombre, args, propuesta),
                                         **({"claro": claro} if claro else {})}, mano), "breve": True}
             self.pendientes[self._numero], self.tarjetas[self._numero] = (mano, args, propuesta), tarjeta
             emite(tarjeta)

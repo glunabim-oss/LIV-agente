@@ -8,7 +8,7 @@
      LivTrabajos.abierto()       cual se tiene delante
      LivTrabajos.carpeta()       donde ira el proximo
      LivTrabajos.titulo(cual)    como se llama
-     LivTrabajos.como(cual)      en que esta: marcha, espera, cola, parada, cortada, sinclic o nada
+     LivTrabajos.como(cual)      en que esta: marcha, espera, cola, parada, cortada, sinclic, singuardar o nada
      LivTrabajos.empieza(cual)   lo que quedo sin empezar al cerrarse LIV: un chat, o todos sin decir cual
      LivTrabajos.sale(cual)      se le ha escrito a uno que esperaba en la cola: empieza con eso. Dice si esperaba
      LivTrabajos.otras(hay)      si hay algo pedido desde otras pestanas que ver */
@@ -16,7 +16,7 @@ const LivTrabajos=(()=>{
 const $=id=>document.getElementById(id);
 const crea=(tag,clase,texto)=>{const e=document.createElement(tag);if(clase)e.className=clase;if(texto!==undefined)e.textContent=texto;return e};
 const boton=(clase,texto,hace,que)=>{const b=crea('button',clase,texto);b.type='button';b.onclick=hace;if(que){b.title=que;b.setAttribute('aria-label',que)}return b};
-const COMO={marcha:'trabajando…',espera:'espera tu clic',cola:'en cola',parada:'sin empezar',cortada:'sin acabar',sinclic:'esperaba tu clic'};
+const COMO={marcha:'trabajando…',espera:'espera tu clic',cola:'en cola',parada:'sin empezar',cortada:'sin acabar',sinclic:'esperaba tu clic',singuardar:'sin guardar'};
 let manos=null, d={carpetas:[],chats:[],proyectos:[]}, abierto='', carpeta='', pedido=0, lista=0, hayOtras=false;
 let edita='', borra='', reloj=null, visto='';                 // la carpeta que se esta cambiando, y lo que se borra con otro clic
 const plegadas=new Set((()=>{try{return JSON.parse(localStorage.getItem('liv-plegadas')||'[]')}catch(e){return []}})());
@@ -234,6 +234,6 @@ function arranca(m){
   pinta();
   return trae();
 }
-return Object.freeze({arranca,trae,abre,nace,nuevo,titulo,empieza,sale,como:cual=>(suyo(cual)||{}).como||'',abierto:()=>abierto,carpeta:()=>carpeta,
+return Object.freeze({arranca,trae,abre,nace,nuevo,titulo,empieza,sale,como:cual=>(suyo(cual)||{}).como||'',marchan:()=>d.chats.filter(c=>c.como==='marcha').map(c=>c.id),abierto:()=>abierto,carpeta:()=>carpeta,
   otras(hay){if(hay===hayOtras)return;hayOtras=hay;if(!hay&&abierto==='otras')abierto='';pinta()}});
 })();

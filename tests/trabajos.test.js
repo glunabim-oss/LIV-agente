@@ -203,3 +203,10 @@ test('Lo que esperaba tu clic al cerrar LIV se prepara otra vez desde su chat, o
   await v.ids.trEmpieza.onclick();
   assert.deepEqual(v.pedidos.find(x=>x[0]==='trabajo'),['trabajo',{hace:'empieza',id:A}]);
 });
+
+test('Uno que acabó y el disco no deja guardar lo dice, y no ofrece repetirlo ni darlo por acabado',async()=>{
+  const v=await abre({...PANEL(),chats:[chat(A,'Limpia el plano',C1,'singuardar')]});
+  assert.match(v.fila('Limpia el plano').textContent,/sin guardar/);
+  await v.T.abre(A);
+  assert.deepEqual([v.ids.trEmpieza.hidden,v.ids.trAcabado.hidden],[true,true]);
+});

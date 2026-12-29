@@ -4,10 +4,12 @@
      LivPermisos.conecta(manos)     una vez, con lo que presta el puente
      LivPermisos.pon(ev, alDecidir) la tarjeta de un permiso. Si ya esta puesta, no se repite
      LivPermisos.quita(n)           ya no vale; devuelve si estaba
+     LivPermisos.vista(n)           si ya se ha ensenado alguna vez, aunque ya se haya contestado
      LivPermisos.aclara(o)          un cambio que LIV no sabe como quedo, o que no llego a salir */
 const LivPermisos = (() => {
 const crea = (tag, clase, texto) => { const e = document.createElement(tag); if(clase) e.className = clase; if(texto) e.textContent = texto; return e; };
 const boton = (texto, hace) => { const b = crea('button', '', texto); b.type = 'button'; b.onclick = hace; return b; };
+const vistas = new Set();
 const cajas = new Map(), dudas = new Map();       // las que estan a la vista: por su numero, y por el cambio
 let manos = null;
 function conecta(m){ manos = m; }
@@ -44,6 +46,7 @@ function laOrden(detalle, abierta, codigo){
 }
 function pon(ev, alDecidir){
   if(!alDecidir && cajas.has(ev.n)) return;
+  if(!alDecidir) vistas.add(ev.n);
   const caja = crea('div', 'permiso'), claro = ev.claro;
   const partes = [claro ? enClaro(claro, ev.detalle) : crea('p', '', 'LIV pide permiso · ' + ev.ve)];
   const si = boton(claro && claro.si || 'hazlo', () => decide(true)), no = boton(claro ? 'No, déjalo como está' : 'déjalo', () => decide(false));
@@ -122,5 +125,5 @@ function aclara(o){
   dudas.set(o.id, caja);
   manos.cuelga(caja);
 }
-return Object.freeze({conecta, pon, quita, aclara});
+return Object.freeze({conecta, pon, quita, aclara, vista:n => vistas.has(n)});
 })();

@@ -25,10 +25,12 @@ CORTADO = "LIV se cerró a mitad de esto. {} Mira cómo quedó antes de volver a
 SIN_CLIC = "Esperaba tu permiso para «{}» y LIV se cerró antes de que contestaras: no se hizo. Si todavía lo quieres, pídemelo otra vez."
 
 
-def apunta_a_medias(turno: str, dicho: str, hizo: list[dict]) -> None:
-    """Lo pedido y lo que va hecho, antes de seguir. Que no se pueda escribir no para la conversacion."""
+def apunta_a_medias(turno: str, dicho: str, hizo=(), espera=(), acabo: bool = False) -> None:
+    """Lo pedido y lo que va hecho, antes de seguir. `espera`: las tarjetas que siguen sin contestar. `acabo`: no se esta
+    haciendo nada, solo falta su clic. Que no se pueda escribir no para la conversacion."""
     try:
-        lugar.guarda(lugar.A_MEDIAS, {"turno": turno, "dicho": dicho[:4000], "hizo": hizo[-40:]})
+        lugar.guarda(lugar.A_MEDIAS, {"turno": turno, "dicho": dicho[:4000], "hizo": list(hizo)[-40:], "acabo": acabo,
+                                      **({"espera": [str(x)[:400] for x in espera]} if espera else {})})
     except OSError:
         pass
 
@@ -36,10 +38,7 @@ def apunta_a_medias(turno: str, dicho: str, hizo: list[dict]) -> None:
 def acaba_a_medias(turno: str, dicho: str = "", hizo=(), espera=()) -> None:
     """El turno ha acabado. Si deja algo esperando un clic, lo pedido no: se apunta que, por si LIV se cierra antes."""
     if espera:
-        try:
-            lugar.guarda(lugar.A_MEDIAS, {"turno": turno, "dicho": dicho[:4000], "hizo": list(hizo)[-40:], "espera": [str(x)[:400] for x in espera]})
-        except OSError:
-            pass
+        apunta_a_medias(turno, dicho, hizo, espera, True)
         return
     try:
         if (lugar.lee(lugar.A_MEDIAS, {}) or {}).get("turno") == turno:
@@ -57,8 +56,11 @@ def cortado() -> dict | None:
     bien = [x["ve"] for x in hizo if x["ok"]]
     dice = "Consta que hizo: " + "; ".join(bien[-6:]) + ". Puede que algo más." if bien else "No consta que hiciera nada, pero puede que sí."
     espera = [str(x) for x in d.get("espera") or []] if isinstance(d.get("espera") or [], list) else []
-    nota = SIN_CLIC.format("», «".join(espera)) if espera else CORTADO.format(dice)
-    eventos = [*hizo, {"t": "nota", "d": nota}, {"t": "fin", "como": "completo"}]
+    notas = [] if d.get("acabo", bool(espera)) else [CORTADO.format(dice)]
+    notas += [SIN_CLIC.format("», «".join(espera))] if espera else []
+    if not notas:
+        return None                                # solo dijo que no a algo: no quedo nada a medias
+    eventos = [*hizo, *({"t": "nota", "d": n} for n in notas), {"t": "fin", "como": "completo"}]
     return {"id": d["turno"], "dicho": str(d.get("dicho") or ""), "hilo": "liv", "marcha": False,
             "eventos": [{**e, "turno": d["turno"], "sec": i} for i, e in enumerate(eventos, 1)]}
 

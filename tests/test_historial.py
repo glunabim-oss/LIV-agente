@@ -150,7 +150,9 @@ class PlanoTests(ConHistorial):
     def test_no_answer_and_nothing_changed(self):
         with self.assertRaisesRegex(Fallo, "no se ve ningún cambio desde entonces: está como antes. No me consta si llegó a empezar") as f:
             self.corta(hecho=False, vuelve=True)
-        self.assertEqual((f.exception.code, self.una().op.estado), ("PLANO_NO_SE_HIZO", "fallida"))
+        self.assertEqual((f.exception.code, self.una().op.estado), ("PLANO_NO_CONSTA", "no_consta"))
+        self.assertIn("No lo vuelvas a proponer por tu cuenta", str(f.exception))
+        self.assertTrue(almacen.evidencia(self.una().op.id)["ordenes"], "con que reconstruirlo")
 
     def sin_saber(self, hecho=True):
         with self.assertRaises(Fallo) as f:
@@ -170,7 +172,7 @@ class PlanoTests(ConHistorial):
 
     def test_the_next_time_it_looks_before_proposing(self):
         """Escalar dos veces no es escalar una: antes de proponer otro cambio se mira si el anterior se hizo."""
-        for hecho, dice, estado in ((True, "SÍ se hizo", "completada"), (False, "no dejó ningún cambio que se vea", "fallida")):
+        for hecho, dice, estado in ((True, "SÍ se hizo", "completada"), (False, "no dejó ningún cambio que se vea", "no_consta")):
             with self.subTest(hecho=hecho):
                 self.setUp()
                 self.sin_saber(hecho)
@@ -585,12 +587,12 @@ class CuentaTests(unittest.TestCase):
             return historial.como_quedo(op.replace(base, estado=estado, veredicto=veredicto, declarado=declarado, intentos=(op.Intento("in_1", "x", "x", sabido, codigo),)))
         dichos = [en("completada", veredicto=op.dictamina(op.RESPONDIDO, op.COMO_EL_RESULTADO)), en("completada", veredicto=op.dictamina(op.SIN_RESPUESTA, op.COMO_EL_RESULTADO)),
                   en("completada", veredicto=op.dictamina(op.RESPONDIDO, op.ILEGIBLE)), en("parcial", veredicto=op.dictamina(op.RESPONDIDO, op.OTRA_COSA)),
-                  en("fallida", op.SIN_RESPUESTA, veredicto=op.dictamina(op.SIN_RESPUESTA, op.SIN_CAMBIOS)), en("fallida", op.RECHAZADO, "DOCUMENT_CHANGED"), en("fallida", op.RECHAZADO, "RARO"),
+                  en("no_consta", op.SIN_RESPUESTA, veredicto=op.dictamina(op.SIN_RESPUESTA, op.SIN_CAMBIOS)), en("fallida", op.RECHAZADO, "DOCUMENT_CHANGED"), en("fallida", op.RECHAZADO, "RARO"),
                   en("incierta", op.SIN_RESPUESTA, "READ_TIMEOUT"), en("incierta", op.SIN_RESPUESTA, "ERROR: RARO"),
                   en("fallida", op.SIN_RESPUESTA, "ERROR: RARO"), en("resuelta_por_ti", declarado="se_hizo"), en("declarada", declarado="se_hizo"), en("cancelada"), en("enviando"), en("esperando")]
         self.assertTrue(all(dichos))
         self.assertEqual(len(set(dichos)), len(dichos))
-        self.assertEqual(set(op.ESTADOS) - {"completada", "parcial", "fallida", "incierta", "declarada", "resuelta_por_ti", "cancelada", "enviando", "esperando", "reclamada", "verificando", "lista", "propuesta"}, set())
+        self.assertEqual(set(op.ESTADOS) - {"completada", "parcial", "fallida", "no_consta", "incierta", "declarada", "resuelta_por_ti", "cancelada", "enviando", "esperando", "reclamada", "verificando", "lista", "propuesta"}, set())
         self.assertNotIn("RARO", " ".join(dichos))
 
 

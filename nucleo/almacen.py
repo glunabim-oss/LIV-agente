@@ -2,7 +2,8 @@
 
 Es SQLite porque hay cosas que van juntas o no van: como queda un cambio y el apunte de por que. Lo demas de LIV sigue
 en sus archivos de siempre. Tablas: `operaciones`, como esta cada cambio, y `eventos`, lo que le ha ido pasando,
-donde solo se anade; y `evidencia`, el plano como estaba antes, solo mientras no se sepa como quedo.
+donde solo se anade; y `evidencia`, el plano como estaba antes, mientras no se sepa como quedo. De lo que se cierra sin
+que conste si empezo se conserva la de los ultimos: es con lo que se reconstruye que paso.
 
 La base decide quien escribe: en un mismo dibujo hay un solo cambio en marcha o sin aclarar. Quien no consigue
 reclamarlo no hace nada.
@@ -35,6 +36,7 @@ ESQUEMA = 1
 ESCRIBE_DESDE = "0.72.0"                          # una LIV mas antigua que esto solo la lee
 ARRANQUE = uuid.uuid4().hex                       # esta vez que LIV esta abierta: lo que quedo a medias de otra, se corto
 DIAS = 365                                        # desde que se cierra. Lo abierto y lo que no se sabe no caduca
+PRUEBAS = 20                                      # las que se guardan de cambios ya cerrados
 ESPERA = 10.0
 _ROTA = {sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB}
 _APARTA = threading.Lock()
@@ -353,7 +355,10 @@ def cambia(antes: op.Operacion, *pasos: op.Operacion, tarjeta: dict | None = Non
         if tarjeta:
             vieja = json.loads(con.execute("SELECT tarjeta FROM operaciones WHERE id = ?", (o.id,)).fetchone()[0])
             con.execute("UPDATE operaciones SET tarjeta = ? WHERE id = ?", (json.dumps({**vieja, **tarjeta}, ensure_ascii=False), o.id))
-        if not o.abierta:
+        if o.estado == "no_consta":
+            con.execute("DELETE FROM evidencia WHERE operacion IN (SELECT o.id FROM operaciones o JOIN evidencia e ON e.operacion = o.id"
+                        " WHERE o.cerrada <> '' ORDER BY o.cerrada DESC, o.rowid DESC LIMIT -1 OFFSET ?)", (PRUEBAS,))
+        elif not o.abierta:
             con.execute("DELETE FROM evidencia WHERE operacion = ?", (o.id,))
         elif prueba is not None:
             con.execute("INSERT OR REPLACE INTO evidencia VALUES (?, ?)", (o.id, gzip.compress(json.dumps(prueba, separators=(",", ":")).encode("utf-8"), 5)))
@@ -361,7 +366,7 @@ def cambia(antes: op.Operacion, *pasos: op.Operacion, tarjeta: dict | None = Non
 
 
 def evidencia(operacion: str) -> dict | None:
-    """El plano de antes y lo que se le iba a hacer, si sigue sin saberse como quedo."""
+    """El plano de antes y lo que se le iba a hacer, de lo que no se sabe como quedo o no consta si empezo."""
     def trabajo(con):
         if con is None or not con.execute("SELECT 1 FROM sqlite_master WHERE name = 'evidencia'").fetchone():
             return None

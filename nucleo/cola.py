@@ -8,7 +8,7 @@ se escribe, hasta el disco, antes de hacer nada. Asi:
   espera    en su hoja solo consta que se puso en la cola: seguro que no empezo
   cortado   consta que empezo y no que acabara: pudo hacer cosas
   fallo     acabo con un fallo: pudo hacer cosas
-  permiso   lo que preparo esperaba un clic: eso no se hizo. La tarjeta no se guarda, se prepara otra vez con lo que haya
+  permiso   algo de lo que preparo esperaba un clic: eso no se hizo. La tarjeta no se guarda, se prepara otra vez con lo que haya
 Al abrir LIV ninguno arranca solo: gastan, piden clics y uno cortado puede estar hecho a medias. Los empieza la persona.
 """
 from __future__ import annotations
@@ -98,9 +98,9 @@ def quedaron() -> list[dict]:
         x = _lee(ruta)
         if x is None:
             continue
-        como = trabajos.como_acabo(x["chat"]) if trabajos.hay(x["chat"]) else ""
-        if como:
-            sale.append({**x, "parado": como, "espera": trabajos.esperaba(x["chat"])})
+        quedo = trabajos.como_quedo(x["chat"]) if trabajos.hay(x["chat"]) else trabajos.Quedo("")
+        if quedo.como:
+            sale.append({**x, "parado": quedo.como, "espera": list(quedo.espera), "no": list(quedo.no)})
         elif not lugar.danado("TRABAJOS"):         # con la lista de chats rota, que no salga no quiere decir que se borrara
             try:
                 quita(x["chat"])

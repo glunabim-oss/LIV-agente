@@ -53,14 +53,17 @@ PASOS = {
     "lista": {"reclamada": "gasta la aprobacion", "cancelada": "ya no esta vigente"},
     "reclamada": {"esperando": "se corto antes de enviar: hace falta otro clic", "enviando": "anotado antes de enviar",
                   "fallida": "no llego a enviarse"},
-    "enviando": {"fallida": "consta que no empezo, se deshizo, o no se ve ningun cambio", "verificando": "respuesta clara", "incierta": "sin respuesta clara"},
+    "enviando": {"fallida": "consta que no empezo", "verificando": "respuesta clara", "incierta": "sin respuesta clara"},
     "verificando": {"completada": "comprobada, o segun el programa", "parcial": "hay diferencias", "incierta": "se contradicen"},
-    "incierta": {"completada": "el resultado esta", "fallida": "no se ve ningun cambio",
+    "incierta": {"completada": "el resultado esta", "fallida": "se deshizo entero", "no_consta": "no contesto y no se ve ningun cambio",
                  "declarada": "lo dice la persona"},
     "declarada": {"resuelta_por_ti": "y consta que el programa ya no sigue con ello"},
-    "completada": {}, "parcial": {}, "fallida": {}, "cancelada": {}, "resuelta_por_ti": {},
+    "completada": {}, "parcial": {}, "fallida": {}, "no_consta": {}, "cancelada": {}, "resuelta_por_ti": {},
 }
 ESTADOS = tuple(PASOS)
+# «fallida» es que consta: no empezo, o se deshizo. «no_consta», que no contesto y que donde se notaria no se nota nada: el
+# sitio queda libre, porque el programa ya no sigue con ello, pero lo de antes se guarda y no se vuelve a proponer sola.
+SIN_EFECTO = frozenset({"fallida", "no_consta"})
 CERRADOS = frozenset(e for e, sigue in PASOS.items() if not sigue)
 # Mientras tanto, nadie mas escribe en ese destino. Que la persona diga como quedo no prueba que el programa haya acabado.
 OCUPAN = frozenset({"reclamada", "enviando", "verificando", "incierta", "declarada"})
@@ -109,7 +112,7 @@ _TABLA = {
     (RESPONDIDO, OTRA_COSA): Veredicto("parcial", "", SI_LO_PIDES, "El programa dice que está hecho, pero no todo ha quedado como se esperaba."),
     (RESPONDIDO, SIN_CAMBIOS): Veredicto("incierta", "", SI_LO_RESUELVES, _SE_CONTRADICE),
     (RESPONDIDO, COMO_ANTES): Veredicto("incierta", "", SI_LO_RESUELVES, _SE_CONTRADICE),
-    (SIN_RESPUESTA, SIN_CAMBIOS): Veredicto("fallida", "", SI, "No contestó, y no se ve ningún cambio desde entonces: está como antes. No me consta si llegó a empezar."),
+    (SIN_RESPUESTA, SIN_CAMBIOS): Veredicto("no_consta", "", SI_LO_PIDES, "No contestó, y no se ve ningún cambio desde entonces: está como antes. No me consta si llegó a empezar."),
     (SIN_RESPUESTA, COMO_EL_RESULTADO): Veredicto("completada", "observada", NO_HACE_FALTA, "Está hecho: lo he visto al leerlo. El programa no contestó."),
     (SIN_RESPUESTA, COMO_ANTES): Veredicto("incierta", "", SI_LO_RESUELVES, "No contestó. Está como antes, pero algo cambió entre medias: no sé si se hizo y se deshizo."),
     (SIN_RESPUESTA, OTRA_COSA): Veredicto("incierta", "", SI_LO_RESUELVES, "No contestó, y lo que veo no es ni lo de antes ni lo previsto."),
@@ -319,10 +322,17 @@ def al_abrir(op: Operacion) -> Operacion:
     return op
 
 
+def no_consta(op: Operacion) -> bool:
+    """Si no se sabe ni si empezo. Hasta la 0.79.0 se cerraban como fallidas, pero lo que se supo del intento esta escrito."""
+    return op.estado == "no_consta" or op.estado == "fallida" and op.ultimo is not None and op.ultimo.sabido == SIN_RESPUESTA
+
+
 def se_puede_proponer(op: Operacion) -> str:
     """Si se puede volver a proponer lo mismo: `si`, `si_lo_pides`, `si_lo_resuelves`, `no` o `no_hace_falta`."""
     if op.estado in ("cancelada", "resuelta_por_ti"):
         return SI
+    if no_consta(op):
+        return SI_LO_PIDES
     if op.veredicto is not None and op.estado not in ("reclamada", "enviando", "verificando", "declarada"):
         return op.veredicto.repetir
     return NO

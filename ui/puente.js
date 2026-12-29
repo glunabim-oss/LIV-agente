@@ -1662,8 +1662,9 @@ LivPermisos.conecta({
   },
 });
 // Lo que espera un clic, tal como lo tiene LIV. Sirve al abrir, y si un clic no ha llegado a valer.
-async function traeTarjetas(){
-  try{for(const ev of (await dame('sesion',{turno:''})).permisos||[])LivPermisos.pon(ev)}catch(e){}
+// `nuevas`: solo las que no se han visto; una recién contestada puede seguir un instante en la lista.
+async function traeTarjetas(nuevas){
+  try{for(const ev of (await dame('sesion',{turno:''})).permisos||[])if(!nuevas||!LivPermisos.vista(ev.n))LivPermisos.pon(ev)}catch(e){}
 }
 // Al abrir o al recargar: lo último que se habló vuelve a verse, sin voz ni gestos; las tarjetas que esperaban un clic
 // vuelven igual, y si LIV seguía trabajando, se sigue viendo lo que hace.
@@ -2210,6 +2211,9 @@ async function late(){
   let d;
   try{d=await dame('pulso',micro?{mic:micro}:{})}catch(e){return}   // sin servidor se reintenta solo
   sigueSolas(d.solas);
+  // Uno muy corto empieza y acaba entre dos latidos: su tarjeta y cómo quedó se piden aparte. Y lo que el disco no dejaba escribir, ya está.
+  if((d.esperan||[]).some(n=>!LivPermisos.vista(n)))await traeTarjetas(true);
+  if(d.guardado||d.marchan&&LivTrabajos.marchan().some(c=>!d.marchan.includes(c)&&!turnos.has(c)))LivTrabajos.trae();
   for(const a of d.avisos||[]){
     di(a.cita?'agenda':(a.tarea?'recordatorio':'aviso')+(a.tarde?' · era para '+a.tarde:''),'hace');
     di(a.texto,'dice');

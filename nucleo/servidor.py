@@ -24,7 +24,7 @@ from . import (VERSION, actualiza, agenda, avisos, cartera, conectores, control_
                tecla, tiempo, vozpro, vista_plano)
 from .coordinador import Coordinador
 from .errores import Fallo
-from . import habla, hilo, sesion, trabajos, turno
+from . import habla, hilo, trabajos, turno
 from .habla import nombra, sin_marcas
 
 WEB = Path(__file__).resolve().parent.parent / "ui"
@@ -419,10 +419,11 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
                 a.agente(de).comprueba(dato.get("n"), str(dato.get("huella") or ""))
 
             def decide(emite):
+                suya = next((t.get("id", "") for t in a.tarjetas() if t["n"] == dato.get("n")), "")
                 dicho = a.contesta(self._v, dato.get("n"), bool(dato.get("si")))
                 if dicho and not self._v.chat:     # hablando con ella no hay hoja: se apunta en lo que esta a medias
-                    self._pedido = dicho
-                    sesion.apunta_a_medias(self._v.sesion.id, dicho, [])
+                    self._pedido, self._solo_no = dicho, not dato.get("si")
+                    self._apunta(suya)
                 self._segun_lo_dicho("")
                 return a.agente(self._v.chat).decide(dato.get("n"), bool(dato.get("si")), emite)
             self._fluye(decide, de=de)
@@ -536,7 +537,7 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
             chat = str(dato.get("id") or "")
             va = a.vuelta(chat) if chat else None
             marcha = va.sesion.id if va else ""
-            self._responde(_json({**trabajos.abre(chat, marcha, bool(dato.get("todo")), a.como_espera(chat)),
+            self._responde(_json({**trabajos.abre(chat, marcha, bool(dato.get("todo")), a.como_espera(chat), a.sin_escribir(chat)),
                                   "dibujos": [e for e in reversed(encargos.vistos()) if e["chat"] == chat and e.get("boceto") and e["como"] != "marcha"]}))
         elif ruta == "trabajo":
             # Ordenar: carpetas, nombres, mover y borrar.
@@ -683,7 +684,8 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
                                               {"t": "texto", "d": hecho["corto"] or hecho["dice"]}], hecho["gasto"])
                     except (OSError, Fallo):       # la ventana lo ensena igual; al reabrir el chat no saldria
                         pass
-            self._responde(_json({"llamada": llamada, "solas": a.solas(), "avisos": tocan, "encargos": hechos, "novedades": novedades,
+            faltaba = bool(a.sin_guardar())
+            self._responde(_json({"llamada": llamada, "guardado": a.por_registrar() and faltaba, "solas": a.solas(), "marchan": sorted(a.en_marcha()), "esperan": [t["n"] for t in a.tarjetas()], "avisos": tocan, "encargos": hechos, "novedades": novedades,
                                   # Si LIV ha pedido grabar una reunion: el microfono lo tiene la ventana.
                                   "graba": reuniones.pedido(),
                                   "danados": [d["que"] for d in lugar.danados()],
