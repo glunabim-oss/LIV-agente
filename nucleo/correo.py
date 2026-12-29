@@ -2089,10 +2089,10 @@ def _copia(listo: dict, correo: EmailMessage, sitio: str, marca: str) -> str:
     return carpeta["lee"]
 
 
-def envia(para="", asunto="", texto="", cc="", responde_a=None, carpeta="", adjuntos=None, visto: str | None = None) -> str:
-    """Enviar un correo. Solo se llega aqui con el clic de la persona. `visto`: ver `ejecuta_correo.hace`."""
+def envia(para="", asunto="", texto="", cc="", responde_a=None, carpeta="", adjuntos=None, visto: str | None = None, envio: str = "") -> str:
+    """Enviar un correo. Solo se llega aqui con el clic de la persona. `visto` y `envio`: ver `ejecuta_correo.hace`."""
     listo = _prepara(para, asunto, texto, cc, responde_a, carpeta, adjuntos, cabe=CABE, completo=True)
-    dicho = _sale(listo, _monta(listo), visto=visto)
+    dicho = _sale(listo, _monta(listo), visto=visto, envio=envio)
     _gasta(listo)
     return dicho + _lleva(listo)
 
@@ -2142,7 +2142,9 @@ def escribe(dato: dict) -> dict:
         else:
             if dato.get("proyecto") is not None:           # el que ha elegido al lado, en «Antes de enviar»
                 listo["proyecto"] = dato["proyecto"]
-            dice = _sale(listo, _monta(listo), mano=True)
+            # `envio` es de esta hoja: el mismo clic que llega dos veces es un correo. Si otro igual ya salio, se dice, y hace
+            # falta otro clic, que es de otro envio, para repetirlo.
+            dice = _sale(listo, _monta(listo), mano=True, visto=None if dato.get("repite") is True else "", envio=str(dato.get("envio") or "")[:64])
     except Fallo as exc:
         llano = getattr(exc, "claro", "") or re.split(r" Si no (?:la )?sabes", str(exc))[0]
         raise Fallo(llano, exc.code, exc.status) from exc
@@ -2171,7 +2173,7 @@ def sobre(para, asunto, texto) -> dict:
             "texto": listo["texto"]}
 
 
-def envia_cita(para, asunto, texto, calendario: str, metodo: str) -> str:
+def envia_cita(para, asunto, texto, calendario: str, metodo: str, envio: str = "") -> str:
     """Una cita por correo, en el formato que entienden los calendarios. Va dos veces, como las
     mandan los calendarios de siempre: como parte del correo (lo que Outlook ensena con sus
     botones de aceptar) y como archivo adjunto, para el programa que solo mire adjuntos.
@@ -2181,7 +2183,7 @@ def envia_cita(para, asunto, texto, calendario: str, metodo: str) -> str:
     correo.add_alternative(calendario, subtype="calendar", cte="base64", params={"method": metodo})
     correo.add_attachment(calendario.encode("utf-8"), maintype="application", subtype="ics",
                           filename="anulada.ics" if metodo == "CANCEL" else "cita.ics")
-    return _sale(listo, correo, clase=metodo)
+    return _sale(listo, correo, clase=metodo, envio=envio)
 
 
 _SALIDA: list = [None]
@@ -2192,11 +2194,11 @@ def pon_salida(quien) -> None:
     _SALIDA[0] = quien
 
 
-def _sale(listo: dict, correo: EmailMessage, clase: str = "", mano: bool = False, visto: str | None = None) -> str:
+def _sale(listo: dict, correo: EmailMessage, clase: str = "", mano: bool = False, visto: str | None = None, envio: str = "") -> str:
     """La unica puerta por la que sale un correo. Si falta quien lo apunta, no sale."""
     if _SALIDA[0] is None:
         raise Fallo("No envío nada: falta la pieza de LIV que apunta cada correo antes de que salga. Ciérrala y vuelve a abrirla.", "CORREO_SIN_CONTROL", 500)
-    return _SALIDA[0](listo, correo, clase=clase, mano=mano, visto=visto)
+    return _SALIDA[0](listo, correo, clase=clase, mano=mano, visto=visto, envio=envio)
 
 
 def entrega(listo: dict, correo: EmailMessage) -> dict:

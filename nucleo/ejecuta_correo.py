@@ -45,18 +45,24 @@ def _sitio(listo: dict) -> dict:
     return {"programa": "correo", "id": _huella(listo["cuenta"]["direccion"].lower(), quienes, asunto)[:24], "titulo": listo["asunto"]}
 
 
-def _parametros(listo: dict, clase: str) -> dict:
-    return {"herramienta": ACCION, "huella": _huella(listo["texto"], clase)}
+def _parametros(listo: dict, clase: str, mensaje=None) -> dict:
+    """Que correo es: lo que dice, lo que cita debajo y lo que lleva. El mismo texto con otro plano no es el mismo correo."""
+    mas = []
+    if listo.get("cita"):
+        mas.append(listo["cita"])
+    if not clase and mensaje is not None and (listo["adjuntos"] or listo.get("bandeja")):
+        mas.append(sorted(hashlib.sha256(p.get_payload(decode=True) or b"").hexdigest() for p in mensaje.iter_attachments()))
+    return {"herramienta": ACCION, "huella": _huella(listo["texto"], clase, *mas)}
 
 
 def _cuantos(n: int) -> str:
     return "una persona" if n == 1 else f"{n} personas"
 
 
-def _tarjeta(listo: dict, mensaje, clase: str, mano: bool, entrega: str = "") -> dict:
+def _tarjeta(listo: dict, mensaje, clase: str, mano: bool, entrega: str = "", envio: str = "") -> dict:
     lleva_ = len(listo["adjuntos"]) + len(listo.get("bandeja") or ())
     return {"dibujo": listo["asunto"], "que": ("Enviar una invitación a " if clase else "Enviar un correo a ") + _cuantos(len(listo["para"]) + len(listo["cc"])),
-            "puntos": [f"Con {lleva_} adjunto{'s' if lleva_ > 1 else ''}"] if lleva_ else [], "suelta": True, "hilo": correo._hilo(mensaje, {})["hilo"], **({"mano": True} if mano else {}), **({"entrega": entrega} if entrega else {})}
+            "puntos": [f"Con {lleva_} adjunto{'s' if lleva_ > 1 else ''}"] if lleva_ else [], "suelta": True, "hilo": correo._hilo(mensaje, {})["hilo"], **({"mano": True} if mano else {}), **({"entrega": entrega} if entrega else {}), **({"envio": envio} if envio else {})}
 
 
 # ───── Lo que lleva: una entrega ─────
@@ -93,12 +99,31 @@ def _apuntada(trabajo) -> bool:
 
 # ───── Repetirlo ─────
 
-def _ultimo(dibujo: dict, parametros: dict) -> almacen.Fila | None:
+def _salio(f: almacen.Fila) -> bool:
+    """Si salio, pudo salir o esta saliendo."""
+    return f.op.estado == "reclamada" or f.op.estado not in control_cad.NO_SALIERON and f.op.declarado != "no_se_hizo"
+
+
+def _ultimo(filas: list, dibujo: dict, parametros: dict) -> almacen.Fila | None:
     """La ultima vez que se mando este mismo correo, si salio o pudo salir."""
-    for f in almacen.lista(1000, accion=ACCION):
-        if f.op.destino == control_cad.destino(dibujo) and f.op.contenido["parametros"] == parametros and f.op.estado not in control_cad.NO_SALIERON and f.op.declarado != "no_se_hizo":
-            return f
-    return None
+    return next((f for f in filas if f.op.destino == control_cad.destino(dibujo) and f.op.contenido["parametros"] == parametros and _salio(f)), None)
+
+
+def _repasa(dibujo: dict, parametros: dict, visto: str | None, envio: str, mano: bool):
+    """Lo que se mira al reservar el envio, en la misma transaccion: que este clic no se haya gastado ya, y que no haya salido
+    otro igual que la persona no sabia."""
+    def repasa(filas: list) -> None:
+        if envio and any(f.tarjeta.get("envio") == envio and _salio(f) for f in filas):
+            raise _claro(almacen.Repetida("Ese envío ya se hizo: ese clic valía para uno. No lo he enviado otra vez.", "CORREO_YA_SALIO", 409), "Ese correo ya salió. No lo envío dos veces.")
+        ultimo = None if visto is None else _ultimo(filas, dibujo, parametros)
+        if ultimo is None or ultimo.op.id == visto:
+            return
+        if mano:
+            raise _claro(almacen.Repetida("Este mismo correo ya salió.", "CORREO_REPETIDO", 409),
+                         f"Este mismo correo ya lo enviaste el {historial._cuando(ultimo.op.creada)}. Si lo quieres mandar otra vez, pulsa «Enviar otra vez».")
+        raise _claro(almacen.Repetida("Este mismo correo ya salió después de enseñarle la tarjeta a la persona. El clic no era para repetirlo: no lo he enviado otra vez.", "CORREO_YA_SALIO", 409),
+                     "Este mismo correo ya salió hace un momento. No lo envío dos veces.")
+    return repasa
 
 
 def _si_habia(dibujo: dict, parametros: dict) -> None:
@@ -116,16 +141,17 @@ def _si_habia(dibujo: dict, parametros: dict) -> None:
 def propone(args: dict) -> Propuesta:
     """La tarjeta: el correo entero. Si es repetir uno que ya salio, lo dice arriba, y el clic es para repetir ESE."""
     listo, texto = correo.para_aprobar(args)
-    dibujo, parametros = _sitio(listo), _parametros(listo, "")
+    mensaje = correo._monta(listo) if listo["adjuntos"] or listo["bandeja"] else None
+    dibujo, parametros = _sitio(listo), _parametros(listo, "", mensaje)
     _si_habia(dibujo, parametros)
-    antes = _ultimo(dibujo, parametros)
+    antes = _ultimo(almacen.lista(1000, accion=ACCION), dibujo, parametros)
     ojo = f"OJO: este mismo correo ya lo mandé el {historial._cuando(antes.op.creada)}. {historial.como_quedo(antes.op)} Si lo apruebas, sale otra vez.\n\n" if antes else ""
     tienen = []
-    if listo["adjuntos"] or listo["bandeja"]:
-        docs, obra, _de, _hilo = _lo_que_lleva(listo, correo._monta(listo))
+    if mensaje is not None:
+        docs, obra, _de, _hilo = _lo_que_lleva(listo, mensaje)
         tienen = entregado.contra(docs, _gente(listo), obra or 0)
     ojo += "".join(("OJO: " if a["ojo"] else "") + f"{a['que']}. {a['dice']}\n" for a in tienen) + ("\n" if tienen else "")
-    return Propuesta.de(ojo + texto, visto=antes.op.id if antes else "")
+    return Propuesta.de(ojo + texto, visto=antes.op.id if antes else "", envio=uuid.uuid4().hex)
 
 
 def envia(args: dict, propuesta: Propuesta | None = None) -> str:
@@ -133,7 +159,7 @@ def envia(args: dict, propuesta: Propuesta | None = None) -> str:
     if propuesta is None:
         raise Fallo("Un correo no sale sin que la persona lo apruebe.", "CORREO_PERMISO", 403)
     return correo.envia(args.get("para", ""), args.get("asunto", ""), args.get("texto", ""), args.get("cc", ""), args.get("responde_a"), args.get("carpeta", ""),
-                        args.get("adjuntos"), visto=propuesta.datos["visto"])
+                        args.get("adjuntos"), visto=propuesta.datos["visto"], envio=propuesta.datos["envio"])
 
 
 # ───── Mandarlo ─────
@@ -144,13 +170,11 @@ def _sabe(exc):
     return op.RECHAZADO if isinstance(exc, Fallo) and codigo != "CORREO_DUDA" else op.SIN_RESPUESTA, codigo
 
 
-def hace(listo: dict, mensaje, clase: str = "", mano: bool = False, visto: str | None = None) -> str:
-    """Por aqui sale todo correo (`correo._sale`). `visto`: el ultimo igual que se le dijo a la persona al pedirle permiso."""
-    dibujo, parametros = _sitio(listo), _parametros(listo, clase)
+def hace(listo: dict, mensaje, clase: str = "", mano: bool = False, visto: str | None = None, envio: str = "") -> str:
+    """Por aqui sale todo correo (`correo._sale`). `visto`: el ultimo igual que se le dijo a la persona al pedirle permiso (None, no se
+    mira). `envio`: la marca de lo que autorizo su clic; con la misma no salen dos."""
+    dibujo, parametros = _sitio(listo), _parametros(listo, clase, mensaje)
     _si_habia(dibujo, parametros)
-    if visto is not None and (ultimo := _ultimo(dibujo, parametros)) and ultimo.op.id != visto:
-        raise _claro(Fallo("Este mismo correo ya salió después de enseñarle la tarjeta a la persona. El clic no era para repetirlo: no lo he enviado otra vez.", "CORREO_YA_SALIO", 409),
-                     "Este mismo correo ya salió hace un momento. No lo envío dos veces.")
     # Una invitacion lleva su cita, no un documento.
     entrega = uuid.uuid4().hex if not clase and (listo["adjuntos"] or listo.get("bandeja")) else ""
     apuntada = [True]
@@ -161,7 +185,7 @@ def hace(listo: dict, mensaje, clase: str = "", mano: bool = False, visto: str |
         return "", prueba, ""
     prueba = {"sena": str(mensaje["Message-ID"]), "cuenta": _huella(listo["cuenta"]["direccion"].lower())}
     try:
-        hecho = lleva(dibujo, lambda _d: None, lambda: control_cad.Apunte(dibujo, ACCION, [], [], _tarjeta(listo, mensaje, clase, mano, entrega), parametros), prepara,
+        hecho = lleva(dibujo, lambda _d: None, lambda: control_cad.Apunte(dibujo, ACCION, [], [], _tarjeta(listo, mensaje, clase, mano, entrega, envio), parametros, _repasa(dibujo, parametros, visto, envio, mano)), prepara,
                       lambda: correo.entrega(listo, mensaje), _sabe)
     except Fallo as fallo:
         if entrega:

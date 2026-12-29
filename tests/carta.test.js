@@ -35,7 +35,7 @@ function abre(envia=async()=>({dice:'Enviado.'})){
   caja.LivAntes={abre:o=>hecho.push(['antes',o?plano(o):null]),mira(){},cierra(){},elegido:()=>caja.elige||{}};
   vm.runInContext(ui('carta.js')+'\nthis.C=LivCarta;',caja);
   caja.C.arranca({envia:async d=>{hecho.push(['envia',plano(d)]);return envia(d)},pon:()=>hecho.push(['pon']),cierra:()=>hecho.push(['cierra']),hecho:(t,b)=>hecho.push(['hecho',t,!!b])});
-  return {C:caja.C,ids,hecho,manda:()=>ids.redacta.onsubmit({preventDefault(){}})};
+  return {C:caja.C,caja,ids,hecho,manda:()=>ids.redacta.onsubmit({preventDefault(){}})};
 }
 
 test('Solo se pintan las piezas conocidas, y lo que no lo es se salta sin romper el resto',()=>{
@@ -82,7 +82,9 @@ test('Si no sale, se dice y lo escrito sigue ahí; al salir, la hoja queda en bl
   assert.deepEqual([ids.rDice.textContent,ids.rTexto.textContent,ids.rEnvia.disabled,ids.redacta.hidden],['Falta el asunto del correo.','Hola',false,false]);
   falla=false;ids.rAsunto.value='Rejillas';
   await manda();
-  assert.deepEqual(hecho.at(-2),['envia',{para:'luis@acme.test',cc:'',asunto:'Rejillas',texto:'Hola'}],'sin la coma del final');
+  const {envio,...dato}=hecho.at(-2)[1];
+  assert.deepEqual(dato,{para:'luis@acme.test',cc:'',asunto:'Rejillas',texto:'Hola'},'sin la coma del final');
+  assert.equal(envio,hecho.at(-3)?.[1]?.envio??envio,'sigue siendo el mismo envío: el primero no salió');
   assert.deepEqual(hecho.at(-1),['hecho','Enviado a luis@acme.test.',false]);
   assert.deepEqual([ids.redacta.hidden,ids.rTexto.textContent,C.a_medias()],[true,'',false]);
 });
@@ -95,6 +97,37 @@ test('Dos clics en «Enviar» no mandan dos correos',async()=>{
   assert.equal(ids.rEnvia.disabled,true);
   suelta();await uno;await otro;
   assert.equal(hecho.filter(h=>h[0]==='envia').length,1);
+});
+
+test('Un correo igual a otro que ya salió se avisa, y repetirlo es otro clic y otro envío',async()=>{
+  let falla=true;
+  const {C,ids,hecho,manda}=abre(async()=>{if(falla)throw Object.assign(Error('Este mismo correo ya lo enviaste. Si lo quieres mandar otra vez, pulsa «Enviar otra vez».'),{codigo:'CORREO_REPETIDO'});return {dice:'Enviado.'}});
+  const mandado=()=>hecho.filter(h=>h[0]==='envia').map(h=>h[1]);
+  C.abre();ids.rPara.value='a@b.test';ids.rTexto.textContent='Hola';
+  await manda();
+  assert.match(ids.rDice.textContent,/ya lo enviaste/);
+  assert.equal(ids.rEnvia.textContent,'Enviar otra vez');
+  // Si cambia lo que dice, ya no es repetir aquel.
+  ids.rTexto.oninput();
+  assert.equal(ids.rEnvia.textContent,'Enviar');
+  await manda();
+  falla=false;
+  await manda();
+  const [uno,dos,tres]=mandado();
+  assert.deepEqual([uno.repite,dos.repite,tres.repite],[undefined,undefined,true]);
+  assert.equal(new Set([uno.envio,dos.envio,tres.envio]).size,3,'cada autorización es la suya');
+  C.abre();
+  assert.equal(ids.rEnvia.textContent,'Enviar','la hoja nueva empieza de cero');
+});
+
+test('El proyecto que se elige al lado va con el correo; el que LIV supone, no',async()=>{
+  const {C,ids,hecho,manda,caja}=abre(async()=>({dice:'Enviado.'}));
+  for(const elige of [{},{proyecto:4}]){
+    caja.elige=elige;
+    C.abre();ids.rPara.value='a@b.test';ids.rTexto.textContent='x';
+    await manda();
+  }
+  assert.deepEqual(hecho.filter(h=>h[0]==='envia').map(h=>h[1].proyecto),[undefined,4]);
 });
 
 test('Descartar algo escrito pide dos clics; el borrador se guarda como borrador',async()=>{

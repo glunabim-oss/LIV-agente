@@ -5,11 +5,12 @@ el correo aceptado y con el correo perdido. LIV no puede distinguir los dos ulti
 """
 import json
 import re
+import threading
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from nucleo import almacen, control_cad, correo, despacho, ejecuta_correo, historial, lugar, montaje, operaciones as op, proyectos, vinculos
+from nucleo import agenda, almacen, control_cad, correo, despacho, ejecuta_correo, herramientas, historial, lugar, montaje, operaciones as op, proyectos, vinculos
 from nucleo.errores import Fallo
 from tests import buzon as B
 from tests.test_correo import CLAVE, Caso, ConObras
@@ -260,6 +261,74 @@ class RepetirTests(Correos):
         ejecuta_correo.envia(A_LUIS, una)
         self.falla("CORREO_YA_SALIO", ejecuta_correo.envia, A_LUIS, otra)
         self.assertEqual(len(self.salida.enviados), 1)
+
+    def test_two_at_the_same_moment_are_one_mail(self):
+        """La segunda ya ha pasado las comprobaciones de antes cuando la primera acaba: se decide al reservar."""
+        una, otra = ejecuta_correo.propone(A_LUIS), ejecuta_correo.propone(A_LUIS)
+        de_verdad, dentro = ejecuta_correo._si_habia, []
+
+        def espera(*a):
+            de_verdad(*a)
+            if not dentro:                        # la primera en llegar se queda aqui hasta que la otra ha salido entera
+                dentro.append(1)
+                ejecuta_correo.envia(A_LUIS, una)
+        with mock.patch.object(ejecuta_correo, "_si_habia", espera):
+            self.falla("CORREO_YA_SALIO", ejecuta_correo.envia, A_LUIS, otra)
+        self.assertEqual(len(self.salida.enviados), 1)
+
+    def test_many_threads_with_the_same_click_are_one_mail(self):
+        dato, sale = {**A_LUIS, "envio": "hoja-1"}, []
+
+        def manda():
+            try:
+                sale.append(correo.escribe(dato)["dice"])
+            except Fallo as exc:
+                sale.append(exc.code)
+        hilos = [threading.Thread(target=manda) for _ in range(6)]
+        for h in hilos:
+            h.start()
+        for h in hilos:
+            h.join(30)
+        self.assertEqual(len(self.salida.enviados), 1, sale)
+        self.assertEqual(sum(1 for s in sale if s not in ("CORREO_YA_SALIO", "CORREO_EN_MARCHA", "CORREO_REPETIDO")), 1, sale)
+
+    def test_one_card_is_worth_one_mail(self):
+        tarjeta = ejecuta_correo.propone(A_LUIS)
+        ejecuta_correo.envia(A_LUIS, tarjeta)
+        self.falla("CORREO_YA_SALIO", ejecuta_correo.envia, A_LUIS, tarjeta)
+        self.assertEqual(len(self.salida.enviados), 1)
+
+    def test_from_the_window_repeating_one_needs_its_own_click(self):
+        correo.escribe({**A_LUIS, "envio": "hoja-1"})
+        dicho = self.falla("CORREO_REPETIDO", correo.escribe, {**A_LUIS, "envio": "hoja-2"})
+        self.assertRegex(str(dicho), r"^Este mismo correo ya lo enviaste el .+ Si lo quieres mandar otra vez, pulsa «Enviar otra vez»\.$")
+        correo.escribe({**A_LUIS, "envio": "hoja-3", "repite": True})
+        self.falla("CORREO_YA_SALIO", correo.escribe, {**A_LUIS, "envio": "hoja-3", "repite": True})
+        self.assertEqual(len(self.salida.enviados), 2)
+
+    def test_one_that_did_not_go_can_go_with_the_same_click(self):
+        self.salida.corta_en = "DATA"
+        self.falla("CORREO_CORTADO", correo.escribe, {**A_LUIS, "envio": "hoja-1"})
+        self.salida.corta_en = ""
+        correo.escribe({**A_LUIS, "envio": "hoja-1"})
+        self.assertEqual(len(self.salida.enviados), 1)
+
+    def test_the_same_words_with_another_drawing_are_another_mail(self):
+        correo.adjunta("C-101_R01.pdf", b"%PDF uno")
+        correo.escribe({**A_LUIS, "envio": "hoja-1"})
+        correo.adjunta("C-101_R02.pdf", b"%PDF dos")
+        correo.escribe({**A_LUIS, "envio": "hoja-2"})
+        self.assertEqual(len(self.salida.enviados), 2)
+
+    def test_an_invitation_card_is_worth_one_invitation(self):
+        agenda.pon("Visita de obra", "2030-05-06", "10:00")
+        args = {"numero": agenda._todo()["citas"][0]["id"], "para": "luis@prueba.test"}
+        mano = next(h for h in herramientas.CATALOGO if h.propone is agenda.propone_invita)
+        tarjeta = mano.propone(args)
+        mano.hace(args, tarjeta)
+        self.falla("CORREO_YA_SALIO", mano.hace, args, tarjeta)
+        mano.hace(args, mano.propone(args))
+        self.assertEqual(len(self.salida.enviados), 2)
 
     def test_another_text_is_another_mail(self):
         self.pide()

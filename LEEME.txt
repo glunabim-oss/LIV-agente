@@ -859,7 +859,9 @@ Lo que hace y lo que no:
   Que no esté en "Enviados" puede no probar nada: en muchas cuentas, Hostinger
   incluida, esa copia la deja LIV después de enviar.
 - Si le pides enviar otra vez un correo igual a uno que ya salió, la tarjeta
-  te lo avisa arriba, con la fecha.
+  te lo avisa arriba, con la fecha. Si lo escribes tú, te lo dice antes de
+  mandarlo: para repetirlo, «Enviar otra vez». Cada clic vale para un correo.
+  El mismo texto con otro adjunto no es el mismo correo.
 - «¿Salió el correo de las mediciones?»: LIV te dice qué ha enviado y cómo
   quedó. Guarda un año el asunto y a cuántas personas iba, no el texto ni las
   direcciones. Si llevaba documentos, qué documentos y a quién quedan aparte, en
@@ -1505,7 +1507,15 @@ SI ALGO CAMBIA DESPUÉS DE APROBARLO:
   lo enseño como el mismo, para que lo apruebes o digas «No es el mismo». Y
   lo aprobado que el acta nueva no trae sale en «Por decidir».
 - Le diste a «Aprobado» sin querer: otro clic lo deja por revisar.
+- La cambias de proyecto: sus tareas van con ella, menos las que moviste tú. Lo
+  que estuvieras a punto de aprobar hay que mirarlo otra vez: sus tareas irían
+  a otro sitio.
+- Ya tenías en ese proyecto una tarea que dice lo mismo para el mismo día: no la
+  apunta dos veces. Pero es tuya: no la cambia ni la mueve sin preguntarte. La
+  misma frase en dos proyectos son dos tareas.
 Las tareas que borras no vuelven solas: en su punto, «Apuntarla otra vez».
+Si se va la luz o se llena el disco a mitad de aprobar o de cambiarla de
+proyecto, no queda a medias: LIV lo acaba al volver, y no hace falta repetirlo.
 
 SI YA TIENES EL AUDIO (del móvil, de una llamada), «Importar audio…» lo
 trae.
@@ -2091,7 +2101,8 @@ GELA\LIV tu carpeta es GELA\ALPHA: mira el apartado siguiente.)
 En %LOCALAPPDATA%\GELA\LIV\agente: la clave, lo que recuerda de ti, los
 avisos, tu agenda (agenda.json), tus tareas (tareas.json), tus contactos
 (contactos.json), tus proyectos con su bitácora (proyectos.json), lo que has
-entregado y a quién (entregado.json), tus
+entregado y a quién (entregado.json), lo que se quedó a medias de guardar
+(por-acabar.json, solo mientras lo haya), tus
 reuniones (reuniones.json y la carpeta reuniones, con el audio y el texto de
 cada una), las rutinas, su carácter, tus habilidades y tus conectores. También
 la cuenta de correo (correo.json), con su contraseña cifrada por Windows para

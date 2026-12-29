@@ -19,6 +19,7 @@ import uuid
 from . import lugar, vista
 from .diario import DIAS, MESES
 from .errores import Fallo
+from .propuesta import Propuesta
 
 CERROJO = threading.Lock()
 TOPE = 2000                   # citas como mucho
@@ -937,7 +938,12 @@ def detalle_invita(args: dict) -> str:
     return "\n".join(lineas)
 
 
-def invita(numero, para=None, mensaje=None, anula=None) -> str:
+def propone_invita(args: dict) -> Propuesta:
+    """La tarjeta de una invitacion. Su clic vale para un envio, y no para dos."""
+    return Propuesta.de(detalle_invita(args), envio=uuid.uuid4().hex)
+
+
+def invita(numero, para=None, mensaje=None, anula=None, envio: str = "") -> str:
     """Mandar la cita por correo como invitacion, o avisar de que se anula. Solo con el clic de la persona."""
     from . import correo
     listo = _invitacion(numero, para, mensaje, anula)
@@ -947,7 +953,7 @@ def invita(numero, para=None, mensaje=None, anula=None) -> str:
     calendario = ics(enviar, metodo, listo["organiza"] if listo["invitados"] else None, listo["invitados"],
                      listo["nota"])
     dicho = correo.envia_cita(listo["sobre"]["para"], listo["sobre"]["asunto"], listo["sobre"]["texto"], calendario,
-                              metodo)
+                              metodo, envio)
     with CERROJO:
         todo = _todo()
         viva = next((o for o in todo["citas"] if o["id"] == c["id"]), None)

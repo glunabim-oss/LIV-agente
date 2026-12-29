@@ -77,7 +77,7 @@ async function manda(cuerpo){
   v.dice = ''; v.borra = ''; v.mandando = true;
   try{
     const d = await manos.reunion(cuerpo);
-    if(d && d.chocan) v.dice = 'Queda ' + (d.chocan === 1 ? 'un punto' : d.chocan + ' puntos') + ' por decidir: su tarea la cambiaste tú. Di en cada uno qué vale.';
+    if(d && d.chocan) v.dice = 'Queda ' + (d.chocan === 1 ? 'un punto' : d.chocan + ' puntos') + ' por decidir: su tarea la cambiaste tú o ya la tenías. Di en cada uno qué vale.';
     if(pedido === v.pedido) toma(d); else trae();
     manos.refresca();
     return d;
@@ -356,7 +356,7 @@ function fila_punto(p, dicho, detalles, tarea){
   if(p.estado !== 'aprobado'){
     if(p.parece) avisa('', 'Aprobaste algo parecido: ' + (p.antes || 'lo mismo, dicho de otra manera') + '. ', decide('distinto', 'No es el mismo', 'Este es otro punto; el de antes queda aparte, para que decidas', 'ca-liso'));
     else if(p.antes) avisa('', 'Lo que aprobaste decía: ' + p.antes);
-    for(const c of p.choca || []) avisa('ojo', c.que + ': en tu tarea pusiste «' + c.tuya + '»; el acta dice «' + c.acta + '»');
+    for(const c of p.choca || []) avisa('ojo', c.que + (p.ajena ? ': la tarea que ya tenías dice «' : ': en tu tarea pusiste «') + c.tuya + '»; el acta dice «' + c.acta + '»');
     if((p.choca || []).length){
       avisa('ojo', '', decide('acta', 'Vale el acta', 'Aprobar, y poner en tu tarea lo que dice el acta', 'ca-liso'), decide('tarea', 'Vale mi tarea', 'Aprobar, y dejar tu tarea como la pusiste', 'ca-liso'));
       return li;
@@ -376,7 +376,7 @@ function suelto(p){
   const li = crea('li', 'junta-pende ju-suelto'), datos = crea('div', 'de'), hace = crea('em', 'ju-debajo');
   const b = (que, texto, titulo) => { const x = boton('ca-liso', texto); x.title = titulo; x.onclick = () => manda({punto:la().id, uid:p.uid, hace:que}); hace.append(x); };
   datos.append(crea('span', '', p.que), crea('em', 'ju-aviso', (p.motivo === 'rehecha' ? 'Lo habías aprobado y el acta nueva no lo trae.' : 'Lo quitaste del acta.')
-    + ({va:' Su tarea sigue en tu lista.', tuya:' Su tarea la cambiaste tú: se queda.', hecha:' Su tarea ya está hecha: se queda.'}[p.como] || '')));
+    + ({va:' Su tarea sigue en tu lista.', tuya:' Su tarea la cambiaste tú: se queda.', ajena:' Su tarea ya la tenías antes: se queda.', hecha:' Su tarea ya está hecha: se queda.'}[p.como] || '')));
   if(p.motivo === 'rehecha') b('vuelve', 'Volver a ponerlo', 'Vuelve al acta como lo aprobaste');
   if(p.como === 'va') b('quita_tarea', 'Quitar su tarea', 'Se borra de tus tareas');
   b('deja', p.como === 'va' ? 'Dejar la tarea' : p.como ? 'Entendido' : 'Dejarlo fuera', 'No cambia nada más');

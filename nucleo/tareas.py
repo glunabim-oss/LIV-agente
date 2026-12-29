@@ -77,8 +77,14 @@ def _sana(t) -> dict | None:
             "repite": t["repite"] if para and t.get("repite") in REPITE else "", "dia": dia, "sigue": sigue,
             "nota": agenda._texto(t.get("nota"), NOTA, lineas=True),
             "proyecto": agenda._texto(t.get("proyecto"), PROYECTO), "personal": t.get("personal") is True,
-            "hecha": bool(t.get("hecha")), "creada": numero_o(t.get("creada")) or 0.0,
+            "origen": _origen(t.get("origen")), "hecha": bool(t.get("hecha")), "creada": numero_o(t.get("creada")) or 0.0,
             "acabada": numero_o(t.get("acabada")) if t.get("hecha") else None}
+
+
+def _origen(o) -> dict | None:
+    """De que reunion y de que punto de su acta ha salido, si ha salido de una."""
+    vale = isinstance(o, dict) and isinstance(o.get("reunion"), int) and not isinstance(o["reunion"], bool) and isinstance(o.get("punto"), str) and o["punto"]
+    return {"reunion": o["reunion"], "punto": o["punto"][:64]} if vale else None
 
 
 def _todo() -> dict:
@@ -434,37 +440,43 @@ def pon(texto, para=None, proyecto=None, ahora: dt.datetime | None = None, mano:
     return apunta(texto, para, proyecto, ahora, mano, **suyo)[0]
 
 
-def apunta(texto, para=None, proyecto=None, ahora: dt.datetime | None = None, mano: bool = False, **suyo) -> tuple[str, dict]:
+def apunta(texto, para=None, proyecto=None, ahora: dt.datetime | None = None, mano: bool = False, origen: dict | None = None, **suyo) -> tuple[str, dict, dict]:
     """Apuntar una tarea. En `suyo`: hora, aviso, mensaje, prioridad, repite y nota. Con hora y sin decir nada del
-    recordatorio, avisa a su hora. `mano`: la ha escrito la persona en la ventana. Devuelve lo que se dice y la tarea."""
+    recordatorio, avisa a su hora. `mano`: la ha escrito la persona en la ventana. `origen`: de que punto de que acta sale;
+    si la de ese punto ya esta, es esa, diga lo que diga. Devuelve lo que se dice, la tarea, y como se pedia."""
     ahora = ahora or dt.datetime.now()
     dicho = agenda._texto(texto, TEXTO)
     if not dicho:
         raise Fallo("La tarea no dice nada.", "TAREA_VACIA", 400)
     nueva = {"id": 0, "texto": dicho, "para": "", "hora": "", "aviso": "", "avisada": False, "mensaje": "",
-             "prioridad": "", "repite": "", "dia": 0, "sigue": 0, "nota": "", "proyecto": agenda._texto(proyecto, PROYECTO), "personal": False, "hecha": False,
+             "prioridad": "", "repite": "", "dia": 0, "sigue": 0, "nota": "", "proyecto": agenda._texto(proyecto, PROYECTO), "personal": False, "origen": _origen(origen), "hecha": False,
              "creada": time.time(), "acabada": None}
     _aplica(nueva, ahora, para=para if para not in (None, "") else None, **suyo)
     _ordena(nueva, mano)
     with CERROJO:
         todo = _todo()
+        suya = next((t for t in todo["tareas"] if t["origen"] and nueva["origen"] and t["origen"]["punto"] == nueva["origen"]["punto"]), None)
+        if suya is not None:
+            return "Esa tarea ya estaba apuntada: " + describe(suya, ahora.date()) + ".", dict(suya), nueva
         if sum(1 for t in todo["tareas"] if not t["hecha"]) >= TOPE:
             raise Fallo(f"Hay {TOPE} tareas pendientes: antes de apuntar otra hay que acabar o borrar alguna.",
                         "TAREAS_LLENO", 409)
-        # La misma es la que dice lo mismo para el mismo dia y hora: «llamar a Luis» puede tocar dos veces.
+        # La misma es la que dice lo mismo, del mismo proyecto y para el mismo dia y hora: «llamar a Luis» puede tocar dos
+        # veces, y «enviar planos» de dos proyectos son dos tareas.
         # Y dos con el titulo de su proyecto son la misma si tambien lo es su nota.
         igual = next((t for t in todo["tareas"] if not t["hecha"] and agenda._plano(t["texto"]) == agenda._plano(nueva["texto"])
+                      and agenda._plano(t["proyecto"]) == agenda._plano(nueva["proyecto"])
                       and (not es_titulo(nueva) or agenda._plano(t["nota"]) == agenda._plano(nueva["nota"]))
                       and (not nueva["para"] or (t["para"], t["hora"]) == (nueva["para"], nueva["hora"]))), None)
         if igual is not None:
             vista.dia(igual["para"])
-            return "Esa tarea ya estaba apuntada: " + describe(igual, ahora.date()) + ".", dict(igual)
+            return "Esa tarea ya estaba apuntada: " + describe(igual, ahora.date()) + ".", dict(igual), nueva
         nueva["id"] = todo["siguiente"]
         todo["tareas"].append(nueva)
         todo["siguiente"] += 1
         _guarda(todo)
     vista.dia(nueva["para"])
-    return "Tarea apuntada, " + describe(nueva, ahora.date()) + ".", dict(nueva)
+    return "Tarea apuntada, " + describe(nueva, ahora.date()) + ".", dict(nueva), nueva
 
 
 def cambia(numero=None, busca=None, texto=None, para=None, proyecto=None, hecha=None,
@@ -497,7 +509,7 @@ def cambia(numero=None, busca=None, texto=None, para=None, proyecto=None, hecha=
             t["acabada"] = time.time() if t["hecha"] else None
             if t["hecha"] and t["repite"]:
                 dia = _siguiente(t, ahora.date())
-                nueva = dict(t, id=todo["siguiente"], para=dia, hecha=False, acabada=None, creada=time.time(), avisada=False,
+                nueva = dict(t, id=todo["siguiente"], para=dia, origen=None, hecha=False, acabada=None, creada=time.time(), avisada=False,
                              aviso=_mueve(t["aviso"], (t["para"], t["hora"]), (dia, t["hora"])) if t["aviso"] else "")
                 todo["tareas"].append(nueva)
                 todo["siguiente"] += 1

@@ -8,7 +8,7 @@ import datetime as dt
 import json
 from unittest import mock
 
-from nucleo import acuerdos, agente, copia, herramientas, lugar, permiso, proyectos, reuniones, tareas
+from nucleo import acuerdos, agente, copia, herramientas, lugar, permiso, por_acabar, proyectos, reuniones, tareas
 from tests.apoyo import respuesta
 from tests.test_reuniones import AHORA, T, U, Base, acta
 
@@ -103,14 +103,14 @@ class ApproveTests(Actas):
         self.assertEqual(self.aprueba_todo()["nuevas"], 1)
         self.assertEqual(len(self.tareas()), 2)
 
-    def test_a_crash_between_the_task_and_the_note_does_not_double_it(self):
+    def test_a_crash_between_the_task_and_the_note_is_finished_later_and_does_not_double_it(self):
         p = self.punto("pendientes", 1)
         with mock.patch.object(acuerdos, "guarda", side_effect=OSError):
-            with self.assertRaises(OSError):
-                self.pide(punto=self.n, uid=p["uid"], sena=p["sena"], hace="aprueba")
-        self.assertEqual((len(self.tareas()), self.punto("pendientes", 1)["estado"]), (1, "revisar"))
-        self.hace("pendientes", 1)
-        self.assertEqual(len(self.tareas()), 1)
+            self.falla("POR_ACABAR", self.pide, punto=self.n, uid=p["uid"], sena=p["sena"], hace="aprueba")
+            self.assertEqual(len(self.tareas()), 1)
+            self.assertEqual(self.punto("pendientes", 1)["estado"], "revisar")
+        self.assertEqual((self.punto("pendientes", 1)["estado"], self.punto("pendientes", 1)["como"]), ("aprobado", "va"))
+        self.assertEqual((len(self.tareas()), por_acabar.de("")), (1, []))
 
     def test_a_deleted_task_is_not_put_back_alone(self):
         self.aprueba_todo()

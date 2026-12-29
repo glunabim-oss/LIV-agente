@@ -33,8 +33,8 @@ def si_lo_pide(o: op.Operacion) -> str:
 class Apunte:
     """Un cambio que se esta haciendo. Quien lo hace avisa aqui de cada paso."""
 
-    def __init__(self, dibujo: dict, accion: str, pasos: list, ordenes: list, tarjeta: dict, parametros: dict | None = None):
-        """El clic ya esta dado. Se anota y se gasta en el mismo momento."""
+    def __init__(self, dibujo: dict, accion: str, pasos: list, ordenes: list, tarjeta: dict, parametros: dict | None = None, repasa=None):
+        """El clic ya esta dado. Se anota y se gasta en el mismo momento. `repasa`: ver `almacen.nueva`."""
         cuenta = collections.Counter()
         for o in ordenes:
             cuenta[o["cmd"]] += len(o["params"]["handles"])
@@ -45,7 +45,7 @@ class Apunte:
         lista = op.decide(ensenada, True, ensenada.huella)
         self.op, self.anotado = op.reclama(lista), True
         # De que turno y de que chat es: si se corta, con esto se sabe que llego a hacer.
-        almacen.nueva([propuesta, ensenada, lista, self.op], {**tarjeta, **{k: v for k, v in (("chat", hilo.en()), ("turno", hilo.turno())) if v}})
+        almacen.nueva([propuesta, ensenada, lista, self.op], {**tarjeta, **{k: v for k, v in (("chat", hilo.en()), ("turno", hilo.turno())) if v}}, repasa)
 
     @classmethod
     def suelta(cls, dibujo: dict, herramienta: str, datos: dict, que: str, puntos: list, repite: str = "") -> "Apunte":
@@ -362,13 +362,16 @@ def reclama(dibujo: dict, apunta) -> Apunte:
         return o_no_se_hace(apunta)
     except almacen.Ocupado:
         fila = pendiente(dibujo)
-        raise (sin_aclarar(fila) if fila else Fallo(f"Hay otro cambio en marcha en {sitios.de(dibujo).este}. No he tocado nada.", "PLANO_OCUPADO", 409)) from None
+        en_marcha = fila and fila.op.estado in ("reclamada", "enviando", "verificando")       # los de otra vez que LIV estuvo abierta ya no se leen asi
+        raise (sin_aclarar(fila) if fila and not en_marcha else Fallo(f"Hay otro cambio en marcha en {sitios.de(dibujo).este}. No he tocado nada.", "PLANO_OCUPADO", 409)) from None
 
 
 def o_no_se_hace(anota):
     """Lo que no se puede anotar no se hace."""
     try:
         return anota()
+    except almacen.Repetida:
+        raise
     except Fallo as fallo:
         if fallo.code in ("ALMACEN_NUEVO", "ALMACEN_OCUPADO", "HISTORIAL_POR_REVISAR"):
             raise

@@ -37,7 +37,7 @@ jobs:
       - name: Nada sin usar ni mal escrito
         run: python -m pyflakes nucleo sentidos tests liv.py instalar/cambia.py
       - name: Pruebas de Python
-        run: python -E -s -B -m unittest discover -s tests -t .
+        run: python -E -s -B -m tests.en_grupos
       - name: Pruebas de la ventana
         shell: bash
         run: node --test tests/*.test.js

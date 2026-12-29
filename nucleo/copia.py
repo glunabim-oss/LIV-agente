@@ -22,7 +22,7 @@ from . import almacen, archivos, lugar, pc
 from .errores import Fallo
 
 ENTRAN = ("MEMORIA", "AVISOS", "AJUSTES", "GASTO", "DIARIO", "RUTINAS", "CORREO", "FIRMA", "AGENDA", "TAREAS", "CONTACTOS",
-          "PROYECTOS", "VINCULOS", "REUNIONES", "ACUERDOS", "ENTREGADO", "REVISIONES", "PERSONALIDAD", "MONDAY", "MONDAY_GUIA", "MONDAY_AGENTES", "MONDAY_PROYECTOS",
+          "PROYECTOS", "VINCULOS", "REUNIONES", "ACUERDOS", "POR_ACABAR", "ENTREGADO", "REVISIONES", "PERSONALIDAD", "MONDAY", "MONDAY_GUIA", "MONDAY_AGENTES", "MONDAY_PROYECTOS",
           "MONDAY_SISTEMA", "MONDAY_ENSAYO", "MONDAY_ESTADO", "ACTOS", "TABLERO", "COBROS", "PEDIDOS", "OPERACIONES", "TRABAJOS")
 NO_ENTRAN = {"ENSAYO": "copias de un plano para ensayar", "CLAVE": "es una clave", "CLAVE_VOZ": "es una clave", "CONEXIONES": "lleva las llaves de los programas",
              "BIMCOLLAB": "es un permiso de entrada", "MCP": "puede llevar claves escritas a mano",

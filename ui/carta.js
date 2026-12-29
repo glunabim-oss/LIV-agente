@@ -93,6 +93,7 @@ const LivCarta = (() => {
     $('rCc').parentNode.hidden = true;
     $('rVerCc').hidden = false;
     seguro(false);
+    otra(false);
     ofrece();
   }
   // Un borrador tuyo que se sigue escribiendo: sus piezas otra vez como texto con formato. Ni imagenes ni enlaces.
@@ -138,6 +139,16 @@ const LivCarta = (() => {
     }
   }
   let reloj = 0, pregunta = false, original = null, tira = null;
+  // Cada hoja es un envio: el mismo clic que llegue dos veces es un correo. Si otro igual ya habia salido se dice, y
+  // «Enviar otra vez» es ya otro envio.
+  let envio = '', repite = false;
+  const marca = () => typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
+  function otra(si){
+    envio = marca();
+    if(si === repite) return;
+    repite = si;
+    $('rEnvia').textContent = si ? 'Enviar otra vez' : 'Enviar';
+  }
   function seguro(si){
     clearTimeout(reloj);
     pregunta = si;
@@ -206,10 +217,10 @@ const LivCarta = (() => {
     dice(borrador ? 'Guardando el borrador…' : 'Enviando…');
     ocupa(true);
     const dato = {para:campo('rPara').replace(/[,;\s]+$/, ''), cc:campo('rCc').replace(/[,;\s]+$/, ''), asunto:campo('rAsunto'),
-                  texto:texto(), ...(rico() ? {rico:rico()} : {}), ...(borrador ? {borrador:true} : {}), ...LivAntes.elegido(), ...(hilo ? {...hilo, cita:!!$('rCita').checked} : {}), ...(reenvia || {})};
+                  texto:texto(), ...(rico() ? {rico:rico()} : {}), ...(borrador ? {borrador:true} : {envio, ...(repite ? {repite:true} : {})}), ...LivAntes.elegido(), ...(hilo ? {...hilo, cita:!!$('rCita').checked} : {}), ...(reenvia || {})};
     let hecho;
     try{ hecho = await manos.envia(dato); }
-    catch(e){ ocupa(false); dice(String((e && e.message) || 'No ha salido.').replace(/\s*\[[A-Z][A-Z0-9_]+\]$/, ''), true); return; }
+    catch(e){ ocupa(false); if(e && e.codigo === 'CORREO_REPETIDO') otra(true); dice(String((e && e.message) || 'No ha salido.').replace(/\s*\[[A-Z][A-Z0-9_]+\]$/, ''), true); return; }
     ocupa(false);
     vacia();
     dice('');
@@ -233,9 +244,9 @@ const LivCarta = (() => {
     };
     for(const id of ['rPara', 'rCc']){
       $(id).onfocus = () => { cual = id; ofrece(); };
-      $(id).oninput = () => { cual = id; ofrece(); LivAntes.mira(); };
+      $(id).oninput = () => { cual = id; ofrece(); LivAntes.mira(); if(repite) otra(false); };
     }
-    for(const id of ['rAsunto', 'rTexto']){ $(id).onfocus = () => { $('rGente').hidden = true; }; $(id).oninput = () => LivAntes.mira(); }
+    for(const id of ['rAsunto', 'rTexto']){ $(id).onfocus = () => { $('rGente').hidden = true; }; $(id).oninput = () => { LivAntes.mira(); if(repite) otra(false); }; }
     for(const b of $('rFormato').children){
       const que = b.dataset && b.dataset.formato;
       if(!que) continue;

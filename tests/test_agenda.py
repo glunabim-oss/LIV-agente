@@ -704,7 +704,7 @@ class TablaTests(Base):
     def test_the_tools_say_what_the_rules_say(self):
         manos = herramientas.por_nombre()
         self.assertTrue(manos["enviar_cita"].permiso)
-        self.assertIs(manos["enviar_cita"].detalle, agenda.detalle_invita)
+        self.assertIs(manos["enviar_cita"].propone, agenda.propone_invita)
         for nombre in ("agenda", "apuntar_cita", "cambiar_cita", "borrar_cita", "cita_a_calendario"):
             self.assertFalse(manos[nombre].permiso, nombre)
         self.assertFalse(manos["agenda"].ajeno, "la agenda la ha apuntado ella: mirarla no mancha la conversación")

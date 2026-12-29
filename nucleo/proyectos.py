@@ -23,7 +23,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import agenda, archivos, contactos, correo, lugar, pc, tareas
+from . import agenda, archivos, contactos, correo, lugar, pc, por_acabar, tareas
 from .errores import Fallo
 
 CERROJO = threading.Lock()
@@ -729,7 +729,8 @@ def cambia(cual, nombre=None, cliente=None, codigo=None, entrega=None, estado=No
     hoy = ahora.date()
     entran, salen = _personas(mas_gente), _personas(menos_gente)
     sitio = None if carpeta is None else str(_resuelve(carpeta)) if str(carpeta).strip() else ""
-    antes = None
+    va = None
+    acaba()
     with CERROJO:
         todo = _todo()
         p = _halla(todo, cual)
@@ -741,8 +742,7 @@ def cambia(cual, nombre=None, cliente=None, codigo=None, entrega=None, estado=No
         if codigo is not None:
             marca = agenda._texto(codigo, CODIGO)
         _choca(todo, nuevo_nombre, marca, salvo=p)
-        if nuevo_nombre != p["nombre"]:
-            antes = p["nombre"]
+        antes = p["nombre"]
         p["nombre"], p["codigo"] = nuevo_nombre, marca
         if cliente is not None:
             p["cliente"] = agenda._texto(cliente, CLIENTE)
@@ -762,12 +762,34 @@ def cambia(cual, nombre=None, cliente=None, codigo=None, entrega=None, estado=No
                 p["gente"].append(c["id"])
         if len(p["gente"]) > GENTE:
             raise Fallo(f"En un proyecto caben {GENTE} personas.", "PROYECTO_GENTE", 409)
-        _guarda(todo)
-    if antes is not None:
-        # Las tareas que decian el nombre de antes pasan a decir el nuevo: siguen siendo suyas.
-        tareas.renombra_proyecto(antes, p["nombre"])
+        if nuevo_nombre != antes:
+            va = por_acabar.empieza("proyecto_nombre", p["id"], {"creado": p["creado"], "antes": antes, "despues": nuevo_nombre})
+        try:
+            _guarda(todo)
+        except Fallo:
+            if va:
+                por_acabar.acabado(va)           # sigue llamandose como antes: no hay nada que acabar
+            raise
+    if va:
+        por_acabar.corre(va, _renombra)
     _apunta_ultimo(p["id"])
     return "Cambiado, " + describe(p, hoy) + "."
+
+
+def _renombra(d: dict) -> None:
+    """Las tareas que decian el nombre de antes pasan a decir el nuevo: siguen siendo suyas."""
+    if any(p["creado"] == d["creado"] and p["nombre"] == d["despues"] for p in _todo()["proyectos"]):
+        tareas.renombra_proyecto(d["antes"], d["despues"])
+
+
+def acaba(calla: bool = False) -> None:
+    """Terminar los cambios de nombre que se quedaron a medias, antes de tocar otra vez los proyectos."""
+    for c in por_acabar.de("proyecto_nombre"):
+        try:
+            por_acabar.corre(c, _renombra)
+        except Fallo:
+            if not calla:
+                raise
 
 
 def uno(cual) -> dict:
@@ -776,8 +798,8 @@ def uno(cual) -> dict:
         return dict(_halla(_todo(), cual))
 
 
-def anota(cual, texto, ahora: dt.datetime | None = None) -> str:
-    """Una nota en la bitacora del proyecto, con la fecha de ahora."""
+def anota(cual, texto, ahora: dt.datetime | None = None, una_vez: bool = False) -> str:
+    """Una nota en la bitacora del proyecto, con la fecha de ahora. `una_vez`: si ya esta esa misma, de ese momento, no se repite."""
     dicho = agenda._texto(texto, APUNTE, lineas=True)
     if not dicho:
         raise Fallo("La nota no dice nada.", "PROYECTO_NOTA", 400)
@@ -785,6 +807,8 @@ def anota(cual, texto, ahora: dt.datetime | None = None) -> str:
     with CERROJO:
         todo = _todo()
         p = _halla(todo, cual)
+        if una_vez and any((a["cuando"], a["texto"]) == (cuando, dicho) for a in p["bitacora"]):
+            return f"Apuntado en la bitácora de «{p['nombre']}»."
         p["bitacora"].append({"id": max((a["id"] for a in p["bitacora"]), default=0) + 1, "cuando": cuando, "texto": dicho})
         _guarda(todo)
     _apunta_ultimo(p["id"])

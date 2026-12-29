@@ -113,8 +113,8 @@ def _cambia(p: dict, dicho: dict, parece: bool = False) -> None:
         p["anotado"] = False
 
 
-def al_dia(cuentas: dict, r: dict) -> tuple[dict, bool]:
-    """Lo que se sabe de los puntos de esta acta, en su mismo orden, y si ha habido que cambiar algo. No guarda."""
+def al_dia(cuentas: dict, r: dict, proyecto: str = "") -> tuple[dict, bool]:
+    """Lo que se sabe de los puntos de esta acta, en su mismo orden, y si ha habido que cambiar algo. `proyecto`: su nombre. No guarda."""
     acta, clave = r["acta"], str(r["id"])
     hay = _del_acta(acta) if acta else []
     reg = cuentas["reuniones"].get(clave)
@@ -129,7 +129,7 @@ def al_dia(cuentas: dict, r: dict) -> tuple[dict, bool]:
             if r["aprobada"] or apuntada:
                 p.update(estado="aprobado", ok=dict(dicho), aprobado_el=r["cuando"])
             if apuntada:
-                p["tarea"] = _la_de_antes(p)
+                p["tarea"] = _la_de_antes(p, proyecto)
             if clase == "acuerdo" and r["hechas"]["bitacora"]:
                 p["anotado"] = True
             reg["puntos"].append(p)
@@ -194,10 +194,20 @@ def _foto(t: dict) -> dict:
     return {k: t[k] for k in ("texto", "nota", "para", "proyecto")}
 
 
-def _la_de_antes(p: dict) -> dict:
-    """La tarea que salio de un pendiente antes de que se llevara esta cuenta: la que dice lo mismo, si es una sola."""
+# Una tarea que ya estaba y dice lo mismo no la puso este punto: es de la persona, o de otra reunion. Se enlaza, pero nada de
+# lo que diga cuenta como puesto por el, y asi cualquier cambio se pregunta.
+AJENA = {"texto": "-", "nota": "-", "para": "-", "proyecto": "-"}
+
+
+def _dicho_en(t: dict) -> tuple:
+    """Lo que dice una tarea, sin contar como se titula: si a su proyecto le cambian el nombre, dice lo mismo."""
+    return tareas.que(t), "" if tareas.es_titulo(t) else t["nota"]
+
+
+def _la_de_antes(p: dict, proyecto: str) -> dict:
+    """La tarea que salio de un pendiente antes de que se llevara esta cuenta: la que dice lo mismo en su proyecto, si es una sola."""
     dicho = como_tarea(p)
-    son = [t for t in tareas._todo()["tareas"] if _dice(t, dicho)]
+    son = [t for t in tareas._todo()["tareas"] if _dice(t, dicho) and agenda._plano(t["proyecto"]) == agenda._plano(proyecto)]
     if len(son) != 1:
         return {"id": 0, "de": {"que": dicho, "para": p["cuando"]}, "es": {"texto": "", "nota": "", "para": "", "proyecto": ""}}
     es = _foto(son[0])
@@ -212,7 +222,7 @@ def difiere(p: dict, t: dict | None) -> list[dict]:
         return []
     de, es, out = p["tarea"]["de"], p["tarea"]["es"], []
     dicho = como_tarea(p)
-    if dicho != de["que"] and (t["texto"], t["nota"]) != (es["texto"], es["nota"]) and not _dice(t, dicho):
+    if dicho != de["que"] and _dicho_en(t) != _dicho_en(es) and not _dice(t, dicho):
         out.append({"campo": "que", "tuya": tareas.que(t), "acta": dicho})
     if p["cuando"] != de["para"] and t["para"] not in (es["para"], p["cuando"]):
         out.append({"campo": "para", "tuya": t["para"], "acta": p["cuando"]})
@@ -233,15 +243,15 @@ def hara(p: dict) -> str:
     return "cambia" if (como_tarea(p), p["cuando"]) != (p["tarea"]["de"]["que"], p["tarea"]["de"]["para"]) else ""
 
 
-def _apunta(p: dict, proyecto: str | None, ahora: dt.datetime) -> None:
-    dicho = como_tarea(p)
+def _apunta(p: dict, proyecto: str | None, ahora: dt.datetime, reunion: int) -> None:
+    dicho, origen = como_tarea(p), {"reunion": reunion, "punto": p["uid"]}
     try:
-        t = tareas.apunta(dicho, p["cuando"] or None, proyecto, ahora)[1]
+        _, t, puesta = tareas.apunta(dicho, p["cuando"] or None, proyecto, ahora, origen=origen)
     except Fallo as exc:
-        if exc.code == "TAREAS_LLENO":
+        if exc.code != "AGENDA_DIA":
             raise
-        t = tareas.apunta(dicho, None, proyecto, ahora)[1]        # una fecha que ya no vale no impide apuntarla
-    p["tarea"] = {"id": t["id"], "de": {"que": dicho, "para": p["cuando"]}, "es": _foto(t)}
+        _, t, puesta = tareas.apunta(dicho, None, proyecto, ahora, origen=origen)        # una fecha que ya no vale no impide apuntarla
+    p["tarea"] = {"id": t["id"], "de": {"que": dicho, "para": p["cuando"]}, "es": _foto(puesta) if t["origen"] == origen else dict(AJENA)}
 
 
 def _pon_al_dia(p: dict, t: dict, manda: str, ahora: dt.datetime) -> None:
@@ -259,14 +269,17 @@ def _pon_al_dia(p: dict, t: dict, manda: str, ahora: dt.datetime) -> None:
     p["tarea"].update(de={"que": dicho, "para": p["cuando"]}, es=_foto(t))
 
 
-def aprueba(p: dict, proyecto: str | None, ahora: dt.datetime, manda: str = "") -> str:
+def aprueba(p: dict, proyecto: str | None, ahora: dt.datetime, reunion: int, manda: str = "", vio: dict | None = None) -> str:
     """La persona da por bueno un punto. Devuelve que ha pasado con su tarea. Si choca con lo que ella puso y no ha dicho
-    que vale (`manda`: «acta» o «tarea»), no se aprueba."""
+    que vale (`manda`: «acta» o «tarea»), no se aprueba. `vio`: como estaba su tarea al decirlo; si despues la ha vuelto a
+    cambiar, vale lo ultimo que puso ella."""
     va = hara(p)
+    if va == "choque" and manda == "acta" and vio is not None and _foto(tarea_de(p)) != vio:
+        manda = "tarea"
     if va == "choque" and manda not in ("acta", "tarea"):
         return "choque"
     if va == "nueva":
-        _apunta(p, proyecto, ahora)
+        _apunta(p, proyecto, ahora, reunion)
     elif va in ("cambia", "choque"):
         _pon_al_dia(p, tarea_de(p), manda, ahora)
     elif p["tarea"]:
@@ -275,11 +288,11 @@ def aprueba(p: dict, proyecto: str | None, ahora: dt.datetime, manda: str = "") 
     return va
 
 
-def otra_vez(p: dict, proyecto: str | None, ahora: dt.datetime) -> None:
+def otra_vez(p: dict, proyecto: str | None, ahora: dt.datetime, reunion: int) -> None:
     """Apuntar de nuevo una tarea que la persona borro."""
     if p["estado"] != "aprobado" or p["clase"] != "pendiente" or tarea_de(p) is not None:
         raise Fallo("Ese pendiente ya tiene su tarea.", "ACUERDO_CON_TAREA", 409)
-    _apunta(p, proyecto, ahora)
+    _apunta(p, proyecto, ahora, reunion)
 
 
 def distinto(reg: dict, p: dict) -> None:
@@ -299,7 +312,12 @@ def quita(reg: dict, p: dict) -> None:
 
 
 def cambiada(p: dict, t: dict) -> bool:
-    return any(t[k] != p["tarea"]["es"][k] for k in ("texto", "nota", "para"))
+    return _dicho_en(t) != _dicho_en(p["tarea"]["es"]) or t["para"] != p["tarea"]["es"]["para"]
+
+
+def ajena(p: dict) -> bool:
+    """Si su tarea ya estaba antes de aprobarlo: no la puso este punto."""
+    return bool(p["tarea"]) and p["tarea"]["es"] == AJENA
 
 
 # ───── Decirlo ─────
@@ -316,9 +334,10 @@ def sena(*cosas) -> str:
     return hashlib.sha256(json.dumps(cosas, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()[:16]
 
 
-def de_punto(p: dict) -> str:
+def de_punto(p: dict, obra: str) -> str:
+    """`obra` es la marca de su proyecto: aprobar para uno no vale para otro."""
     t = tarea_de(p)
-    return sena(p["uid"], _lo_dicho(p), p["estado"], hara(p), difiere(p, t))
+    return sena(obra, p["uid"], _lo_dicho(p), p["estado"], hara(p), difiere(p, t))
 
 
 def _antes(p: dict, hoy: dt.date) -> str:
@@ -334,18 +353,18 @@ def _antes(p: dict, hoy: dt.date) -> str:
     return " · ".join(partes)
 
 
-def vista(p: dict, hoy: dt.date) -> dict:
+def vista(p: dict, hoy: dt.date, obra: str = "") -> dict:
     """Un punto, como lo pinta la ventana."""
     t = tarea_de(p)
     como = "" if p["tarea"] is None else "antes" if not p["tarea"]["id"] else "fuera" if t is None else "hecha" if t["hecha"] else "va"
     choca = [{"que": "Qué hacer" if c["campo"] == "que" else "Para cuándo", "tuya": c["tuya"] if c["campo"] == "que" else _dia(c["tuya"], hoy),
               "acta": c["acta"] if c["campo"] == "que" else _dia(c["acta"], hoy)} for c in difiere(p, t)]
-    return {"uid": p["uid"], "sena": de_punto(p), "estado": p["estado"], "antes": _antes(p, hoy), "parece": p["parece"], "como": como,
-            "hara": hara(p) if p["estado"] == "revisar" else "", "choca": choca}
+    return {"uid": p["uid"], "sena": de_punto(p, obra), "estado": p["estado"], "antes": _antes(p, hoy), "parece": p["parece"], "como": como,
+            "hara": hara(p) if p["estado"] == "revisar" else "", "choca": choca, "ajena": ajena(p)}
 
 
 def vista_suelto(p: dict, hoy: dt.date) -> dict:
     t = tarea_de(p)
-    como = "" if t is None else "hecha" if t["hecha"] else "tuya" if cambiada(p, t) else "va"
+    como = "" if t is None else "hecha" if t["hecha"] else "ajena" if ajena(p) else "tuya" if cambiada(p, t) else "va"
     return {"uid": p["uid"], "clase": p["clase"], "que": p["que"], "quien": p["quien"], "dia": _dia(p["cuando"], hoy) if p["cuando"] else "",
             "motivo": p["motivo"], "como": como, "tarea": tareas.que(t) if t else ""}

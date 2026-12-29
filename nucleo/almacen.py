@@ -302,6 +302,10 @@ class Ocupado(Fallo):
     """Ya hay un cambio en marcha, o sin aclarar, en ese dibujo."""
 
 
+class Repetida(Fallo):
+    """Eso mismo ya esta hecho, y el permiso no era para repetirlo."""
+
+
 def recursos(o: op.Operacion) -> tuple[str, ...]:
     """Lo que ocupa ese cambio: su sitio, o todo lo que toca si es mas de uno."""
     return sitios.recursos_de(o.destino, o.contenido.get("alcance"))
@@ -325,15 +329,18 @@ def _desaloja(con, quiere: tuple[str, ...]) -> None:
         _eventos(con, [suya, fuera], _sec(con, cual))
 
 
-def nueva(pasos: list[op.Operacion], tarjeta: dict) -> None:
+def nueva(pasos: list[op.Operacion], tarjeta: dict, repasa=None) -> None:
     """Una operacion que empieza, con los pasos que ya ha dado: si nadie mas esta en ese dibujo. De paso se quita lo
-    cerrado hace mas de un año, salvo lo que es una entrega: eso no caduca."""
+    cerrado hace mas de un año, salvo lo que es una entrega: eso no caduca. `repasa` recibe las ultimas de su clase y lanza
+    `Repetida` si esta ya se hizo: se mira y se reserva en la misma transaccion, asi que dos a la vez no pasan las dos."""
     o = pasos[-1]
 
     def trabajo(con):
         if o.ocupa:
             sin_revisar()                         # aqui dentro: abrir la base puede haber dejado la marca
             _desaloja(con, recursos(o))
+        if repasa:
+            repasa(_filas(con.execute("SELECT cuerpo, huella, tarjeta, arranque FROM operaciones WHERE accion = ? ORDER BY creada DESC, rowid DESC LIMIT 1000", (o.accion,)).fetchall()))
         corte = (datetime.now(timezone.utc) - timedelta(days=DIAS)).isoformat(timespec="milliseconds").replace("+00:00", "Z")
         con.execute("DELETE FROM operaciones WHERE cerrada <> '' AND cerrada < ? AND tarjeta NOT LIKE ?", (corte, '%"entrega": "%'))
         con.execute("INSERT INTO operaciones VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -425,8 +432,12 @@ def lista(cuantas: int = 20, destino: str = "", solo_abiertas: bool = False, acc
                            + (" AND cerrada = ''" if solo_abiertas else "") + (" AND accion = ?" if accion else "")
                            + (" AND (" + " OR ".join("destino LIKE ?" for _ in de) + ")" if de else "") + " ORDER BY creada DESC, rowid DESC LIMIT ?",
                            (*([destino] if destino else []), *([accion] if accion else []), *(d + ":%" for d in de), cuantas)).fetchall()
+    return _filas(_con(trabajo, False))
+
+
+def _filas(leidas) -> list[Fila]:
     out = []
-    for cuerpo, huella, tarjeta, arranque in _con(trabajo, False):
+    for cuerpo, huella, tarjeta, arranque in leidas:
         try:
             o = _lee(cuerpo, huella)
             out.append(Fila(op.al_abrir(o) if arranque != ARRANQUE else o, json.loads(tarjeta), o))

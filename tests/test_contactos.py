@@ -219,9 +219,9 @@ class CorreoTests(CasoCorreo):
     def test_inviting_someone_by_name_sends_the_appointment_to_their_address(self):
         agenda.pon("Reunión de obra", "jueves", "10:00", 90)
         mano = herramientas.por_nombre()["enviar_cita"]
-        self.assertIn("Para: mariana@estudio.test", mano.detalle({"numero": 1, "para": "Mariana"}))
+        self.assertIn("Para: mariana@estudio.test", mano.propone({"numero": 1, "para": "Mariana"}).detalle)
         with self.assertRaises(Fallo) as varios:
-            mano.detalle({"numero": 1, "para": "Luis"})
+            mano.propone({"numero": 1, "para": "Luis"})
         self.assertEqual(varios.exception.code, "CONTACTO_VARIOS")
         agenda.invita(1, "Mariana, Luis Ortega")
         self.assertEqual(self.salida.enviados[-1]["para"], ["mariana@estudio.test", "luis@hidrotec.test"])

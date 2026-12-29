@@ -255,7 +255,7 @@ class Liv(Coordinador):
         self.cerrojo = threading.Lock()
         self._contando = threading.Lock()          # dos latidos a la vez no apuntan dos veces lo mismo
         self.llamada = threading.Event()
-        self.pulso = 0.0
+        self.pulso, self.repaso = 0.0, -60.0
         self.reinicia = False                      # si al cerrar hay que volver a abrir
         self.decir: list[str] = []                 # lo que LIV tiene que contar al arrancar
         self.micro = ""                            # «granted», «prompt» o «denied», cuando la ventana lo cuenta
@@ -681,6 +681,10 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
                 copia.con_el_pulso()
             except Exception as exc:                  # noqa: BLE001 - ni la version ni la copia tumban lo demas
                 averias.de_fondo(exc, "version y copia")
+            if time.monotonic() - a.repaso > 20:     # lo que se quedo a medias de guardar, si lo hay
+                a.repaso = time.monotonic()
+                reuniones.acaba(calla=True)
+                proyectos.acaba(calla=True)
             try:
                 monday_proyectos.con_el_pulso()
                 cuaderno.si_cambia()

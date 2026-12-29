@@ -695,10 +695,10 @@ CATALOGO = (
                                           "antes y no dices nada, va a los mismos."},
          "mensaje": {**TEXTO, "description": "Opcional. Unas líneas suyas que acompañan a la invitación."},
          "anula": {"type": "boolean", "description": "true para avisar de que la cita se cancela."}},
-        lambda a: agenda.invita(a.get("numero"), a.get("para"), a.get("mensaje"), a.get("anula")),
+        lambda a, p=None: agenda.invita(a.get("numero"), a.get("para"), a.get("mensaje"), a.get("anula"), p.datos["envio"] if p else ""),
         lambda a: ("anular la cita n.º " if a.get("anula") else "enviar la cita n.º ") + str(a.get("numero"))
         + (" · " + _corta(a.get("para"), 40) if a.get("para") else ""),
-        ("numero",), permiso=True, detalle=agenda.detalle_invita),
+        ("numero",), permiso=True, propone=agenda.propone_invita),
     Herramienta(
         "tareas",
         "Mira las tareas pendientes de la persona: lo que tiene por hacer, con su día y hora si "

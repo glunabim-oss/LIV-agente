@@ -1901,7 +1901,9 @@ test('Responder abre la hoja con a quién y el asunto puestos; al enviar se dice
   assert.deepEqual([v.ids.rPara.value,v.ids.rCc.value,v.ids.rAsunto.value],['Luis Ortega <luis@acme.test>','marta@andes.test','Re: Planos']);
   v.ids.rTexto.textContent='Recibido.';
   v.ids.redacta.onsubmit({preventDefault(){}});await v.espera();await v.espera();
-  assert.deepEqual(v.hecho.at(-1),['envia',{para:'Luis Ortega <luis@acme.test>',cc:'marta@andes.test',asunto:'Re: Planos',texto:'Recibido.',
+  const {envio}=v.hecho.at(-1)[1];
+  assert.ok(envio,'cada envío lleva su marca');
+  assert.deepEqual(v.hecho.at(-1),['envia',{envio,para:'Luis Ortega <luis@acme.test>',cc:'marta@andes.test',asunto:'Re: Planos',texto:'Recibido.',
     responde_a:2,carpeta:'Bandeja de entrada',cita:true}]);
   assert.deepEqual([v.ids.redacta.hidden,v.ids.abierto.hidden],[true,false]);
   assert.match(v.ids.abierto.children[0].textContent,/^Enviado a luis@acme\.test/);

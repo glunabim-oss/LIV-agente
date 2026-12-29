@@ -1,0 +1,262 @@
+"""Lo que toca varios archivos se hace entero, aunque se corte en cualquier momento.
+
+No se prueba un corte que se nos ha ocurrido: se corta en cada escritura, una por una, y despues tiene que quedar como si no se
+hubiera cortado, o como si no se hubiera empezado. Nunca a medias.
+"""
+import datetime as dt
+from unittest import mock
+
+from nucleo import acuerdos, lugar, por_acabar, proyectos, reuniones, tareas
+from nucleo.errores import Fallo
+from tests.test_acuerdos import Actas
+from tests.test_reuniones import AHORA
+
+LUNES = dt.datetime(2027, 1, 4, 9, 0)
+
+
+class SeVaLaLuz(BaseException):
+    """No es un fallo que nadie recoja: el programa deja de existir ahi."""
+
+
+class CortesTests(Actas):
+    def setUp(self):
+        super().setUp()
+        proyectos.pon("Nave Hidrotec", "Hidrotec", "ID-021", ahora=AHORA)
+        self.nave = next(p["id"] for p in proyectos._todo()["proyectos"] if p["codigo"] == "ID-021")
+        self.guardado = {n: (getattr(lugar, n).read_bytes() if getattr(lugar, n).exists() else None) for n in ("TAREAS", "REUNIONES", "ACUERDOS", "PROYECTOS", "POR_ACABAR")}
+
+    def foto(self):
+        for n in ("TAREAS", "REUNIONES", "ACUERDOS", "PROYECTOS", "POR_ACABAR"):
+            ruta = getattr(lugar, n)
+            self.guardado[n] = ruta.read_bytes() if ruta.exists() else None
+
+    def vuelve(self):
+        for n, crudo in self.guardado.items():
+            ruta = getattr(lugar, n)
+            if crudo is None:
+                ruta.unlink(missing_ok=True)
+            else:
+                ruta.write_bytes(crudo)
+
+    def estado(self):
+        """Todo lo que tiene que cuadrar entre si."""
+        r = reuniones._una(reuniones._todo(), self.n)
+        puntos = reuniones._puntos(r)[1]["puntos"]
+        return {"proyecto": r["proyecto"], "aprobada": r["aprobada"], "bitacora": r["hechas"]["bitacora"],
+                "apuntadas": [p["tarea"] for p in r["acta"]["pendientes"]], "puntos": [(p["que"], p["estado"], p["anotado"], bool(acuerdos.tarea_de(p)), p["tarea"] and p["tarea"]["es"]) for p in puntos],
+                "tareas": sorted((t["texto"], t["nota"], t["para"], t["proyecto"]) for t in tareas._todo()["tareas"]),
+                "obras": [(p["nombre"], [a["texto"] for a in p["bitacora"]]) for p in proyectos._todo()["proyectos"]]}
+
+    def corta_en_todas(self, hace, minimo):
+        """Hacerlo cortando en la 1.ª escritura, en la 2.ª... hasta que ya no se corta."""
+        self.foto()
+        antes = self.estado()
+        hace()
+        bien = self.estado()
+        self.assertNotEqual(antes, bien)
+        self.assertEqual(por_acabar.de(""), [])
+        de_verdad = lugar.guarda
+        for error in (OSError, SeVaLaLuz):
+            for k in range(1, 30):
+                self.vuelve()
+                van = [0]
+
+                def guarda(ruta, dato):
+                    van[0] += 1
+                    if van[0] == k or van[0] > k and error is OSError:         # el disco sigue lleno; la luz solo se va una vez
+                        raise error()
+                    return de_verdad(ruta, dato)
+                with self.subTest(error=error.__name__, escritura=k), mock.patch.object(lugar, "guarda", guarda):
+                    try:
+                        hace()
+                        cortado = False
+                    except (Fallo, OSError, SeVaLaLuz):
+                        cortado = True
+                if not cortado:
+                    self.assertGreaterEqual(k - 1, minimo)
+                    self.assertEqual(self.estado(), bien)
+                    break
+                # Se vuelve a abrir LIV: acaba lo que quedara.
+                reuniones.recoge()
+                proyectos.acaba()
+                with self.subTest(error=error.__name__, escritura=k):
+                    self.assertIn(self.estado(), (antes, bien))
+                    self.assertEqual(por_acabar.de(""), [])
+                    if k > 2:
+                        self.assertEqual(self.estado(), bien)
+                    hace_otra = self.estado()
+                    reuniones.recoge()
+                    self.assertEqual(self.estado(), hace_otra)
+            else:
+                self.fail("no acaba nunca")
+
+    def test_approving_the_whole_minutes(self):
+        sena = self.ficha()["acta"]["sena"]
+        self.corta_en_todas(lambda: reuniones.aprueba(self.n, sena=sena, ahora=LUNES), 4)
+
+    def test_approving_one_point(self):
+        p = self.punto("pendientes", 0)
+        self.corta_en_todas(lambda: reuniones.punto(self.n, p["uid"], "aprueba", p["sena"], LUNES), 4)
+
+    def test_moving_the_meeting_takes_its_tasks(self):
+        self.aprueba_todo()
+        self.corta_en_todas(lambda: reuniones.cambia(self.n, proyecto=self.nave), 4)
+        self.assertEqual({t["proyecto"] for t in tareas._todo()["tareas"]}, {"Nave Hidrotec"})
+
+    def test_a_correction_that_changes_its_task(self):
+        self.aprueba_todo()
+        self.pide(corrige=self.n, parte="pendientes", i=0, cuando="2027-01-08")
+        p = self.punto("pendientes", 0)
+        self.assertEqual(p["hara"], "cambia")
+        self.corta_en_todas(lambda: reuniones.punto(self.n, p["uid"], "aprueba", p["sena"], LUNES), 4)
+
+    def test_the_minutes_win_over_what_the_person_wrote(self):
+        self.aprueba_todo()
+        t = tareas._todo()["tareas"][0]
+        tareas.cambia(t["id"], para="2027-01-20", ahora=LUNES)
+        self.pide(corrige=self.n, parte="pendientes", i=0, cuando="2027-01-08")
+        p = self.punto("pendientes", 0)
+        self.assertEqual(p["hara"], "choque")
+        self.corta_en_todas(lambda: reuniones.punto(self.n, p["uid"], "acta", p["sena"], LUNES), 4)
+        self.assertEqual(tareas.una(t["id"])["para"], "2027-01-08")
+
+    def test_the_log_of_the_project_gets_each_thing_once(self):
+        self.aprueba_todo()
+        self.corta_en_todas(lambda: reuniones.a_bitacora(self.n, LUNES), 4)
+        self.assertEqual(len(next(p for p in proyectos._todo()["proyectos"] if p["id"] == self.p)["bitacora"]), 1)
+
+    def test_renaming_a_project_takes_its_tasks(self):
+        self.aprueba_todo()
+        self.corta_en_todas(lambda: proyectos.cambia(self.p, nombre="Hospital Regional"), 3)
+
+
+class AMediasTests(Actas):
+    def setUp(self):
+        super().setUp()
+        proyectos.pon("Nave Hidrotec", "Hidrotec", ahora=AHORA)
+        self.nave = next(p["id"] for p in proyectos._todo()["proyectos"] if p["nombre"] == "Nave Hidrotec")
+
+    def muda_a_medias(self):
+        self.aprueba_todo()
+        with mock.patch.object(tareas, "_guarda", side_effect=Fallo("El disco.", "TAREAS_DISCO", 500)):
+            dicho = self.falla("POR_ACABAR", reuniones.cambia, self.n, proyecto=self.nave)
+        return dicho
+
+    def test_choosing_the_same_project_again_finishes_it(self):
+        """El caso de la auditoria: ya dice que es de la Nave, y sus tareas seguian en el Hospital."""
+        self.muda_a_medias()
+        self.assertNotEqual({t["proyecto"] for t in tareas._todo()["tareas"]}, {"Nave Hidrotec"})
+        reuniones.cambia(self.n, proyecto=self.nave)
+        self.assertEqual({t["proyecto"] for t in tareas._todo()["tareas"]}, {"Nave Hidrotec"})
+
+    def test_it_is_said_that_it_is_decided_and_not_lost(self):
+        self.aprueba_todo()
+        with mock.patch.object(tareas, "_guarda", side_effect=Fallo("El disco.", "TAREAS_DISCO", 500)), self.assertRaises(Fallo) as visto:
+            reuniones.cambia(self.n, proyecto=self.nave)
+        self.assertIn("no hace falta que lo repitas", str(visto.exception))
+
+    def test_while_it_is_not_finished_nothing_else_is_done_to_that_meeting(self):
+        self.muda_a_medias()
+        with mock.patch.object(tareas, "_guarda", side_effect=Fallo("El disco.", "TAREAS_DISCO", 500)):
+            for hace in (lambda: reuniones.cambia(self.n, titulo="Otra"), lambda: reuniones.quita(self.n), lambda: reuniones.a_bitacora(self.n), lambda: reuniones.procesa(self.n, "acta")):
+                self.falla("POR_ACABAR", hace)
+            self.assertTrue(reuniones.panel(self.n)["ficha"])                  # verla, siempre
+
+    def test_what_cannot_be_written_down_is_not_started(self):
+        self.aprueba_todo()
+        de_verdad = lugar.guarda
+        with mock.patch.object(lugar, "guarda", lambda ruta, dato: de_verdad(ruta, dato) if ruta != lugar.POR_ACABAR else (_ for _ in ()).throw(OSError())):
+            self.falla("POR_ACABAR_DISCO", reuniones.cambia, self.n, proyecto=self.nave)
+        self.assertEqual(reuniones._una(reuniones._todo(), self.n)["proyecto"], self.p)
+
+    def test_choosing_the_project_it_already_has_changes_nothing(self):
+        self.aprueba_todo()
+        reuniones.a_bitacora(self.n)
+        reuniones.cambia(self.n, proyecto=self.p)
+        self.assertTrue(reuniones._una(reuniones._todo(), self.n)["hechas"]["bitacora"])
+
+    def test_another_meeting_with_the_same_number_gets_nothing(self):
+        self.aprueba_todo()
+        por_acabar.empieza("reunion_muda", self.n, {"creado": 1.0, "a": self.p, "antes": "Nave Hidrotec"})
+        antes = tareas._todo()
+        reuniones.recoge()
+        self.assertEqual((tareas._todo(), por_acabar.de("")), (antes, []))
+
+    def test_what_the_person_changes_meanwhile_wins(self):
+        self.aprueba_todo()
+        self.pide(corrige=self.n, parte="pendientes", i=0, cuando="2027-01-08")
+        t = tareas._todo()["tareas"][0]
+        tareas.cambia(t["id"], para="2027-01-20", ahora=LUNES)
+        p = self.punto("pendientes", 0)
+        with mock.patch.object(tareas, "_guarda", side_effect=Fallo("El disco.", "TAREAS_DISCO", 500)):
+            self.falla("POR_ACABAR", reuniones.punto, self.n, p["uid"], "acta", p["sena"], LUNES)
+        tareas.cambia(t["id"], para="2027-01-25", ahora=LUNES)
+        reuniones.recoge()
+        self.assertEqual((tareas.una(t["id"])["para"], self.punto("pendientes", 0)["estado"]), ("2027-01-25", "aprobado"))
+
+
+class DestinoTests(Actas):
+    def setUp(self):
+        super().setUp()
+        proyectos.pon("Nave Hidrotec", "Hidrotec", ahora=AHORA)
+        self.nave = next(p["id"] for p in proyectos._todo()["proyectos"] if p["nombre"] == "Nave Hidrotec")
+
+    def test_a_card_for_one_project_does_not_approve_for_another(self):
+        ficha, tarjeta = self.ficha()["acta"], reuniones.propone({"reunion": self.n, "que": "aprobar"})
+        una = reuniones.propone({"reunion": self.n, "que": "aprobar", "punto": "grúa"})
+        p = ficha["puntos"]["pendientes"][1]
+        reuniones.cambia(self.n, proyecto=self.nave)
+        self.falla("ACUERDO_CAMBIADO", self.pide, aprueba=self.n, sena=ficha["sena"])
+        self.falla("ACUERDO_CAMBIADO", self.pide, punto=self.n, uid=p["uid"], sena=p["sena"], hace="aprueba")
+        for t in (tarjeta, una):
+            self.falla("ACUERDO_CAMBIADO", reuniones.usa, {"reunion": self.n, "que": "aprobar"}, t)
+        self.assertEqual(self.tareas(), [])
+        self.assertEqual(self.aprueba_todo()["nuevas"], 2)
+        self.assertEqual({t[2] for t in self.tareas()}, {"Nave Hidrotec"})
+
+    def test_a_new_name_for_the_same_project_is_the_same_project(self):
+        sena = self.ficha()["acta"]["sena"]
+        proyectos.cambia(self.p, nombre="Hospital Regional")
+        self.assertEqual(self.pide(aprueba=self.n, sena=sena)["nuevas"], 2)
+
+    def test_after_renaming_the_project_a_correction_does_not_look_like_the_persons(self):
+        proyectos.cambia(self.p, codigo="ID-014")
+        self.aprueba_todo()
+        proyectos.cambia(self.p, nombre="Hospital Regional")
+        self.pide(corrige=self.n, parte="pendientes", i=0, texto="Mandar los planos y las secciones")
+        self.assertEqual(self.punto("pendientes", 0)["hara"], "cambia")
+
+
+class OrigenTests(Actas):
+    def test_the_same_words_in_two_projects_are_two_tasks(self):
+        tareas.pon("Pedir la grúa", proyecto="Nave Hidrotec", ahora=AHORA)
+        self.aprueba_todo()
+        self.assertEqual(sorted(t[2] for t in self.tareas() if t[0] == "Pedir la grúa"), ["Hospital de Talca", "Nave Hidrotec"])
+        self.pide(corrige=self.n, parte="pendientes", i=1, texto="Pedir dos grúas")
+        self.hace("pendientes", 1)
+        self.assertIn(("Pedir la grúa", "", "Nave Hidrotec"), self.tareas())
+
+    def test_the_task_knows_which_point_it_came_from(self):
+        self.aprueba_todo()
+        self.assertEqual([t["origen"] for t in tareas._todo()["tareas"]], [{"reunion": self.n, "punto": self.punto("pendientes", i)["uid"]} for i in (0, 1)])
+
+    def test_one_she_already_had_is_linked_but_never_changed_without_asking(self):
+        tareas.pon("Pedir la grúa", proyecto="Hospital de Talca", ahora=AHORA)
+        self.assertEqual(self.aprueba_todo()["nuevas"], 2)
+        self.assertEqual(len(self.tareas()), 2)
+        self.pide(corrige=self.n, parte="pendientes", i=1, texto="Pedir dos grúas")
+        p = self.punto("pendientes", 1)
+        self.assertEqual((p["hara"], p["ajena"], p["choca"][0]["tuya"]), ("choque", True, "Pedir la grúa"))
+        self.hace("pendientes", 1, "acta")
+        self.assertIn("Pedir dos grúas", [t[0] for t in self.tareas()])
+
+    def test_one_she_already_had_does_not_leave_with_the_meeting_nor_with_the_point(self):
+        tareas.pon("Pedir la grúa", proyecto="Hospital de Talca", ahora=AHORA)
+        proyectos.pon("Nave Hidrotec", "Hidrotec", ahora=AHORA)
+        self.aprueba_todo()
+        reuniones.cambia(self.n, proyecto=next(p["id"] for p in proyectos._todo()["proyectos"] if p["nombre"] == "Nave Hidrotec"))
+        self.assertIn(("Pedir la grúa", "", "Hospital de Talca"), self.tareas())
+        self.pide(corrige=self.n, parte="pendientes", i=1, texto="")
+        suelto = self.ficha()["acta"]["sueltos"][0]
+        self.assertEqual(suelto["como"], "ajena")
+        self.falla("ACUERDO_TAREA_TUYA", self.pide, punto=self.n, uid=suelto["uid"], hace="quita_tarea")

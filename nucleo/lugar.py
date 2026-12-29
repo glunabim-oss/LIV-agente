@@ -49,6 +49,7 @@ PROYECTOS = AGENTE / "proyectos.json"     # sus proyectos: cliente, entrega, gen
 VINCULOS = AGENTE / "vinculos.json"       # cual es cada proyecto en Monday y en el correo, segun la persona
 REUNIONES = AGENTE / "reuniones.json"     # sus reuniones: cuando fueron, de que proyecto y su acta
 ACUERDOS = AGENTE / "acuerdos.json"       # de cada acta, que puntos ha aprobado la persona y que tarea salio de cada uno
+POR_ACABAR = AGENTE / "por-acabar.json"   # los cambios que tocan varios de estos archivos y se quedaron a medias. Al acabar se borra
 ENTREGADO = AGENTE / "entregado.json"     # que documentos ha entregado, en que revision, a quien y cuando
 SALA = AGENTE / "reuniones"               # y la carpeta con su audio y lo que se dijo
 REVISIONES = AGENTE / "revisiones.json"   # las copias de Word y Excel que ha hecho LIV, y su huella
@@ -100,7 +101,7 @@ SUYO = {"MEMORIA": "lo que recuerdo de ti", "AVISOS": "tus avisos", "RUTINAS": "
         "TAREAS": "tus tareas", "CONTACTOS": "tus contactos", "PROYECTOS": "tus proyectos", "VINCULOS": "los enlaces de tus proyectos", "REUNIONES": "tus reuniones y sus actas", "ACUERDOS": "lo que has aprobado de tus actas", "ENTREGADO": "lo que has entregado",
         "FIRMA": "la firma de tus correos", "COBROS": "los pagos", "PEDIDOS": "lo que piden por correo", "MONDAY": "tus notas sobre Monday",
         "MONDAY_GUIA": "tu guía de Monday", "MONDAY_AGENTES": "los encargos de Monday", "TRABAJOS": "tus carpetas y chats de «Trabajar»"}
-SIGUE = {"AJUSTES": "tus ajustes", "GASTO": "la cuenta de lo gastado", "CORREO": "tu cuenta de correo", "CONEXIONES": "los programas conectados",
+SIGUE = {"POR_ACABAR": "lo que se quedó a medias de guardar", "AJUSTES": "tus ajustes", "GASTO": "la cuenta de lo gastado", "CORREO": "tu cuenta de correo", "CONEXIONES": "los programas conectados",
          "BIMCOLLAB": "el permiso de BIMcollab", "A_MEDIAS": "lo que estaba haciendo al cerrarme", "INICIATIVA": "lo que ya te he contado", "RECADOS": "lo que me quedaba por decirte", "REVISIONES": "las revisiones que he guardado",
          "TABLERO": "tus accesos y favoritos", "MONDAY_PROYECTOS": "los proyectos de Monday", "MONDAY_SISTEMA": "el diagnóstico de Monday", "MONDAY_ENSAYO": "el ensayo de Monday",
          "MONDAY_ESTADO": "el estado de Monday"}
