@@ -41,11 +41,11 @@ test('Si no se puede enlazar lo dice sin el código del fallo, y se puede repeti
   await v.caja.todos().find(e=>e.tag==='form').onsubmit({preventDefault(){}});
   assert.match(v.caja.textContent,/No llego al servidor\./);
   assert.doesNotMatch(v.caja.textContent,/SERVIDOR_NO/);
-  assert.equal(v.boton('Enlazar este PC').disabled,false);
+  assert.equal(v.boton('Enlazar LIV').disabled,false);
 });
-test('Mandar las claves, quitar un aparato y soltar el PC piden un segundo clic; el primero no manda nada',async()=>{
+test('Mandar las claves, quitar un aparato y soltar LIV piden un segundo clic; el primero no manda nada',async()=>{
   const con=PC({enlace:ENLACE(),aparatos:[APARATO()]});
-  for(const [cual,otra,sale] of [['Mandar mis claves','Pulsa otra vez para',{hace:'claves'}],['Quitar','deja de entrar',{hace:'quita',id:'a1'}],['Soltar este PC','Pulsa otra vez y dejo',{hace:'suelta'}]]){
+  for(const [cual,otra,sale] of [['Mandar mis claves','Pulsa otra vez para',{hace:'claves'}],['Quitar','deja de entrar',{hace:'quita',id:'a1'}],['Soltar LIV del servidor','Pulsa otra vez y dejo',{hace:'suelta'}]]){
     const v=await abre(con,()=>con);
     await v.boton(cual).onclick();
     assert.equal(v.pedido.length,1,cual);

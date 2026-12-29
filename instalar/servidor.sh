@@ -201,5 +201,5 @@ for _ in $(seq 60); do
 done
 [ "${BIEN:-}" = 1 ] || para "LIV esta puesta, pero https://$DIRECCION no contesta todavia. Si en el panel de tu proveedor hay un cortafuegos, abre los puertos 80 y 443, y vuelve a ejecutarme."
 di "Listo. LIV esta en https://$DIRECCION"
-echo "Ahora enlaza tu PC. La tablet se anade despues, desde ese mismo sitio."
+echo "Ahora enlaza LIV: se hace desde el programa, en tu PC. La tablet se anade despues, desde ese mismo sitio."
 /usr/local/bin/liv codigo pc

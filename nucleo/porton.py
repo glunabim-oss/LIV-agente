@@ -140,7 +140,7 @@ class PuertaNube(Puerta):
                 dicha = self.headers.get("Authorization") or ""
                 self._pc = aparatos.de_llave(dicha[7:] if dicha.startswith("Bearer ") else "", "pc")
                 if self._pc is None:
-                    raise Fallo("El servidor ya no reconoce este PC. Enlázalo otra vez con un código nuevo.", "APARATO_NO", 403)
+                    raise Fallo("El servidor ya no reconoce a la LIV de este PC. Enlázala otra vez con un código nuevo.", "APARATO_NO", 403)
             else:
                 if self.headers.get("Origin") != self.direccion:
                     raise Fallo("Esa petición no viene de la página de LIV.", "ORIGEN", 403)

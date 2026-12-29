@@ -83,7 +83,7 @@ def _pide(direccion: str, que: str, dato: dict, llave: str = "", plazo: float = 
 def _al_mio(que: str, dato: dict | None = None, plazo: float = PLAZO) -> dict:
     e = _todo()
     if not e:
-        raise Fallo("Este PC no está enlazado con ningún servidor.", "ENLACE_NO", 409)
+        raise Fallo("LIV no está enlazada con ningún servidor.", "ENLACE_NO", 409)
     try:
         llave = cofre.abre(e["llave"])
     except (OSError, ValueError, AttributeError) as exc:
@@ -238,7 +238,7 @@ def enlaza(donde, codigo) -> None:
     if lugar.nube():
         raise Fallo("Esto ya es el servidor: se enlaza desde la LIV de tu PC.", "ENLACE_NO", 409)
     if _todo():
-        raise Fallo("Este PC ya está enlazado. Quita antes ese enlace.", "ENLACE_YA", 409)
+        raise Fallo("LIV ya está enlazada. Quita antes ese enlace.", "ENLACE_YA", 409)
     donde = direccion(donde)
     got = _pide(donde, "entra", {"codigo": str(codigo or "")[:40], "nombre": platform.node()[:40]})
     try:
@@ -318,7 +318,7 @@ def _que_claves() -> dict:
 def manda_claves() -> str:
     """Las que tiene este PC, por la conexion cifrada. Alli se guardan cerradas con la llave del servidor."""
     if not puesto():
-        raise Fallo("Primero hay que enlazar este PC con el servidor.", "ENLACE_NO", 409)
+        raise Fallo("Primero hay que enlazar LIV con el servidor.", "ENLACE_NO", 409)
     try:
         van = _que_claves()
     except (OSError, ValueError) as exc:

@@ -391,7 +391,8 @@ sudo bash servidor.sh
    Tarda unos minutos. Si tienes un dominio propio que ya apunta al servidor,
    la segunda es: sudo bash servidor.sh liv.tudominio.com
 3. Al terminar enseña una dirección y un código. En tu PC abre LIV, Ajustes,
-   «Nube y tablet», pon las dos cosas y pulsa «Enlazar este PC».
+   «Nube y tablet», pon las dos cosas y pulsa «Enlazar LIV». Se enlaza el
+   programa, no el PC: nadie entra en él desde fuera.
 4. Ahí mismo pulsa «Mandar mis claves al servidor», para que pueda trabajar
    sin tu PC.
 5. Y «Añadir una tablet o un teléfono»: sale otro código. En la tablet abre

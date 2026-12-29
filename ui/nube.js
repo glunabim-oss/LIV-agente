@@ -63,11 +63,11 @@ async function ajustes(manos){
   }
   function sinEnlace(){
     const s = crea('section'), f = crea('form', 'nu-forma'), donde = crea('input'), codigo = crea('input');
-    s.append(crea('h3', '', 'LIV en tu servidor'), crea('p', 'callado', 'Con LIV también en un servidor la usas desde la tablet aunque este PC esté apagado. Los dos comparten agenda, tareas, contactos, proyectos y actas. '
-      + 'Tus planos, modelos y carpetas no salen de aquí, y nadie puede entrar en este PC desde fuera.'));
+    s.append(crea('h3', '', 'LIV en tu servidor'), crea('p', 'callado', 'Con LIV también en un servidor la usas desde la tablet aunque este PC esté apagado. Los dos comparten agenda, tareas, contactos, proyectos y actas. Se enlaza el programa, no tu PC: '
+      + 'tus planos, modelos y carpetas no salen de aquí, y nadie puede entrar en él desde fuera.'));
     donde.placeholder = 'https://…'; donde.autocomplete = 'off'; donde.spellcheck = false; codigo.placeholder = 'ABCDE-FGHJK'; codigo.autocomplete = 'off'; codigo.maxLength = 20;
     for(const [que, campo] of [['Dirección', donde], ['Código', codigo]]){ const l = crea('label', '', que); l.append(campo); f.append(l); }
-    const b = uno('Enlazar este PC', null, true); b.type = 'submit';
+    const b = uno('Enlazar LIV', null, true); b.type = 'submit';
     f.append(b);
     f.onsubmit = e => { e.preventDefault(); return haz({hace:'enlaza', direccion:donde.value, codigo:codigo.value}, 'Enlazando…'); };
     s.append(f, crea('p', 'callado', 'La dirección y el código te los da el instalador del servidor, al terminar.'));
@@ -97,7 +97,7 @@ async function ajustes(manos){
         : 'En este PC no hay ninguna clave puesta que mandar.'));
       if(claves.length) c.append(botones(dos('claves', 'Mandar mis claves al servidor', 'Pulsa otra vez para mandarlas', () => haz({hace:'claves'}, 'Mandándolas…'))));
       const f = crea('section');
-      f.append(crea('h3', '', 'Dejar de compartir'), crea('p', 'callado', 'Los datos se quedan como están en los dos sitios, y cada uno sigue por su cuenta.'), botones(dos('suelta', 'Soltar este PC', 'Pulsa otra vez y dejo de compartir', () => haz({hace:'suelta'}, 'Soltando…'))));
+      f.append(crea('h3', '', 'Dejar de compartir'), crea('p', 'callado', 'Los datos se quedan como están en los dos sitios, y cada uno sigue por su cuenta.'), botones(dos('suelta', 'Soltar LIV del servidor', 'Pulsa otra vez y dejo de compartir', () => haz({hace:'suelta'}, 'Soltando…'))));
       van.push(s, losAparatos(), c, f);
     }
     if(espera || dice) van.unshift(crea('p', 'nu-dice' + (mal && !espera ? ' pr-mal' : ''), espera || dice));
