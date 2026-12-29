@@ -1,5 +1,5 @@
 """En que programa se escribe un cambio, y como se llama alli lo que se cambia: en AutoCAD, un dibujo; en Revit, un modelo; en Monday,
-una tarea, o el tablero si se crea algo.
+una tarea, o el tablero si se crea algo; al enviar, un correo.
 
 El control de los cambios es el mismo para todos. Lo que cambia son las palabras, el programa que hay que mirar y quien sabe
 hablar con el: eso esta aqui o cuelga de aqui.
@@ -46,7 +46,8 @@ class Sitio:
 
 
 SITIOS = {s.id: s for s in (Sitio("autocad", "AutoCAD", "acad.exe", "dibujo", "plano"), Sitio("revit", "Revit", "revit.exe", "modelo", "modelo"),
-                            Sitio("monday", "Monday", "", "tarea", "tarea", True), Sitio("tablero", "Monday", "", "tablero", "tablero"))}
+                            Sitio("monday", "Monday", "", "tarea", "tarea", True), Sitio("tablero", "Monday", "", "tablero", "tablero"),
+                            Sitio("correo", "Tu servidor de correo", "", "correo", "correo"))}
 MONDAY = ("monday", "tablero")
 PRUEBA = "LIV · Prueba"                           # el tablero del ensayo de Monday: lo que se hace en el no sale en la lista de cambios
 

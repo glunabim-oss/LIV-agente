@@ -850,6 +850,19 @@ Lo que hace y lo que no:
   dices que no, no sale. Un correo de más de 10.000 letras no lo envía,
   porque no cabría entero a la vista: puede dejártelo como borrador.
 - «Déjalo en borradores» lo guarda en tu carpeta de borradores sin enviar.
+- NINGÚN CORREO SE ENVÍA DOS VECES SOLO. LIV apunta cada uno antes de que
+  salga. Si se corta la conexión antes de entregarlo, te dice que no ha salido.
+  Si se corta con el correo ya en camino, no lo sabe, y te lo dice: lo busca en
+  tu buzón, no lo repite, y te deja una tarjeta en "Trabajar" para que digas
+  «Sí salió» o «No salió». Si alguien le contesta, LIV lo ve y lo cierra sola.
+  Mientras, a esas personas y con ese asunto no envía otro; los demás, sí.
+  Que no esté en "Enviados" puede no probar nada: en muchas cuentas, Hostinger
+  incluida, esa copia la deja LIV después de enviar.
+- Si le pides enviar otra vez un correo igual a uno que ya salió, la tarjeta
+  te lo avisa arriba, con la fecha.
+- «¿Salió el correo de las mediciones?»: LIV te dice qué ha enviado y cómo
+  quedó. Guarda un año el asunto y a cuántas personas iba, no el texto ni las
+  direcciones. En la ficha de cada proyecto, "Actividad", salen los suyos.
 - Los adjuntos se guardan en Documentos\LIV\Adjuntos, sin pisar nada. Los
   que pueden ejecutar algo (.exe, .bat, .js, .lnk, .html...) ni los guarda
   ni los abre.
@@ -1738,9 +1751,9 @@ Cómo trabaja en ellos:
   pasan por el mismo control: se apuntan antes de mandarlas, y si no se sabe
   cómo quedó una, no se repite y ese dibujo espera. Tampoco toca AutoCAD con
   el ratón mientras haya algo sin aclarar.
-- SI ESE HISTORIAL SE DAÑA, LIV no cambia nada en AutoCAD, en ningún plano,
-  hasta que los mires: podría haber un cambio a medias que ya no consta. Te
-  sale una tarjeta con lo que ha podido rescatar y el botón «Ya los he
+- SI ESE HISTORIAL SE DAÑA, LIV no cambia nada en tus planos ni en Monday, ni
+  envía correos, hasta que mires: podría haber algo a medias que ya no consta.
+  Te sale una tarjeta con lo que ha podido rescatar y el botón «Ya los he
   mirado». Mientras, sí puede leerlos. El archivo dañado se guarda aparte.
 - SCRIPTS (Revit, AutoCAD y Blender): apagados. Un script puede hacer
   cualquier cosa, así que los enciendes tú en el panel, y aun así cada uno

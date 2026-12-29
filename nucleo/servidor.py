@@ -19,7 +19,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import (VERSION, actualiza, agenda, averias, avisos, cartera, conectores, control_cad, copia, copia_plano, cobros, correo, cuaderno, despacho, diario, encargos, entrega, escenas, estante, fluida, gente, habilidades, historial, informes, iniciativa, instala, lugar, maquetas, maquina, monday, monday_agentes, monday_guia, monday_proyectos, monday_tablero, montaje, nube, oye, pc, pedidos, procesos, programas, proyectos, recados, reuniones, rutinas, tareas,
+from . import (VERSION, actualiza, agenda, averias, avisos, cartera, conectores, control_cad, copia, copia_plano, cobros, correo, cuaderno, despacho, diario, ejecuta_correo, encargos, entrega, escenas, estante, fluida, gente, habilidades, historial, informes, iniciativa, instala, lugar, maquetas, maquina, monday, monday_agentes, monday_guia, monday_proyectos, monday_tablero, montaje, nube, oye, pc, pedidos, procesos, programas, proyectos, recados, reuniones, rutinas, tareas,
                tablero, taller,
                tecla, tiempo, vozpro, vista_plano)
 from .coordinador import Coordinador
@@ -498,8 +498,9 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
                 dice = control_cad.revisa(str(dato.get("id") or ""))
                 a.agente(self._chat(dato)).anota(f"[Sobre cambios en planos que el historial no puede leer, la persona ha mirado sus planos y ha pulsado que siga: {dice}]")
             else:
-                dice = control_cad.cierra(control_cad.busca(str(dato.get("id") or "")), como)
-                a.agente(self._chat(dato)).anota(f"[Sobre un cambio en un plano que no se sabía cómo quedó, la persona ha pulsado: {dice}]")
+                fila = control_cad.busca(str(dato.get("id") or ""))
+                dice, correo_ = control_cad.cierra(fila, como), fila.op.accion == ejecuta_correo.ACCION
+                a.agente(self._chat(dato)).anota(f"[Sobre {'un correo que no se sabía si había salido' if correo_ else 'un cambio en un plano que no se sabía cómo quedó'}, la persona ha pulsado: {dice}]")
             self._responde(_json({"dice": dice}))
         elif ruta == "otra_vez":
             fila = control_cad.busca(str(dato.get("id") or ""))

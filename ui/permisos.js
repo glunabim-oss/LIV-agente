@@ -95,12 +95,18 @@ function aclara(o){
   const falta = o.estado === 'revisar', ciega = falta || o.estado === 'ilegible';     // no consta que se hizo: solo puede mirarlo la persona
   const suyo = o.programa || 'AutoCAD', lugar = o.lugar || 'plano', el = o.el || 'el ' + lugar, ese = o.ese || 'ese ' + lugar, este = o.este || 'este ' + lugar;
   dice.hidden = true;
-  if(falta) todo.append(crea('h4', 'pm-que', 'Mira tus planos, tus modelos y tu Monday antes de que siga'), crea('p', 'pm-donde', 'AutoCAD, Revit y Monday · ' + o.cuando),
+  const carta = !!o.correo && !ciega;         // un correo: no se «hace», sale
+  if(falta) todo.append(crea('h4', 'pm-que', 'Mira tus planos, tus modelos y tu Monday antes de que siga'), crea('p', 'pm-donde', 'AutoCAD, Revit, Monday y el correo · ' + o.cuando),
     crea('p', 'pm-para', o.porque === 'recuperado' ? 'Al recuperar una copia de seguridad se ha perdido parte de mi historial de cambios.'
-      : 'El archivo donde apunto lo que cambio en tus planos y en Monday se ha dañado. Lo he guardado aparte.'),
+      : 'El archivo donde apunto lo que cambio en tus planos y en Monday, y los correos que envío, se ha dañado. Lo he guardado aparte.'),
     ...(o.puntos.length ? [crea('p', 'pm-vuelta', 'Esto estaba a medias o sin aclarar:'), puntos(o.puntos)] : []),
     crea('p', 'pm-vuelta', (o.puntos.length ? 'Puede faltar alguno más. ' : 'Puede haber un cambio a medias que ya no recuerdo. ')
-      + 'Mientras no los mires puedo leerlos, pero no cambio nada en ninguno.'));
+      + 'Mientras no los mires puedo leerlos, pero no cambio nada en ninguno ni envío correos.'));
+  else if(carta) todo.append(crea('h4', 'pm-que', dudosa ? '¿Salió este correo?' : 'Este correo no llegó a salir'),
+    crea('p', 'pm-donde', 'Correo · ' + o.cuando), crea('p', 'pm-para', '«' + o.dibujo + '»'), puntos([o.que, ...o.puntos]),
+    crea('p', 'pm-vuelta', dudosa ? 'Se cortó la conexión mientras lo enviaba y no sé si salió. No lo repito. A esas personas y con ese asunto no envío otro hasta saberlo; los demás correos siguen igual.'
+      : 'Lo aprobaste, pero LIV se cerró antes de enviarlo. Si aún hace falta, pídemelo otra vez.'),
+    ...(dudosa ? [crea('p', 'pm-vuelta', 'Lo más seguro es preguntarle a quien lo recibe. Si te contesta, lo veré yo sola en tu bandeja.')] : []));
   else todo.append(crea('h4', 'pm-que', dudosa ? '¿Cómo quedó este cambio?' : ciega ? 'Mira ' + este + ' antes de que siga' : 'Esto no llegó a hacerse'),
     crea('p', 'pm-donde', suyo + ' · ' + o.dibujo + ' · ' + o.cuando), crea('p', 'pm-para', o.que), ...(o.puntos.length ? [puntos(o.puntos)] : []),
     crea('p', 'pm-vuelta', dudosa ? (o.error ? suyo + ' dio un error, pero ' + (suyo === 'AutoCAD' ? 'el dibujo ha cambiado: no sé si por esto.' : 'no sé si llegó a hacer algo.')
@@ -121,12 +127,13 @@ function aclara(o){
     for(const b of botones) b.disabled = false;
   };
   const botones = ciega ? [boton(falta ? 'Ya los he mirado' : 'Ya lo he mirado', () => di('revisado'))] : dudosa
-    ? [boton('Que lo mire LIV', () => di('mira')), boton('Sí se hizo', () => di('se_hizo')), boton('No se hizo', () => di('no_se_hizo')), boton('Ya lo he arreglado', () => di('arreglado'))]
+    ? [boton('Que lo mire LIV', () => di('mira')), boton(carta ? 'Sí salió' : 'Sí se hizo', () => di('se_hizo')), boton(carta ? 'No salió' : 'No se hizo', () => di('no_se_hizo')),
+      ...(carta ? [] : [boton('Ya lo he arreglado', () => di('arreglado'))])]
     : o.suelta ? [boton('Entendido', () => di('cancela'))]
     : [boton('Enséñamelo otra vez', async () => { cierra(); await manos.otraVez({id:o.id}); }), boton('Ya no hace falta', () => di('cancela'))];
   caja.append(todo, ...botones);
   if(dudosa){                                  // puede tardar en saberse: que no tape el panel mientras tanto
-    const luego = boton('Luego', () => { caja.luego = true; escena(''); manos.miraHilos(); manos.dice('Te espera en «Trabajar». Hasta aclararlo no toco ' + ese + '.'); });
+    const luego = boton('Luego', () => { caja.luego = true; escena(''); manos.miraHilos(); manos.dice('Te espera en «Trabajar». ' + (carta ? 'Hasta aclararlo no lo repito.' : 'Hasta aclararlo no toco ' + ese + '.')); });
     luego.className = 'pm-luego';
     luego.title = 'Quitarla de aquí y verla en «Trabajar»';
     caja.append(luego);

@@ -276,6 +276,8 @@ class Salida:
         self.usuario, self.clave = usuario, clave
         self.saludos, self.entradas, self.enviados = [], [], []
         self.corta_en = ""
+        self.corta_tras = ""              # con el texto ya entregado: «acepta» y se calla, o lo «pierde»
+        self.copia = None                 # donde este servidor deja el, por su cuenta, copia de lo que acepta
 
 
 class _Smtp(socketserver.StreamRequestHandler):
@@ -332,8 +334,14 @@ class _Smtp(socketserver.StreamRequestHandler):
                     if not trozo:
                         return
                     crudo += trozo
-                salida.enviados.append({"de": de, "para": list(para),
-                                        "crudo": crudo[:-5].replace(b"\r\n..", b"\r\n.") + b"\r\n"})
+                if salida.corta_tras != "pierde":
+                    salida.enviados.append({"de": de, "para": list(para),
+                                            "crudo": crudo[:-5].replace(b"\r\n..", b"\r\n.") + b"\r\n"})
+                    if salida.copia:
+                        salida.copia(salida.enviados[-1]["crudo"])
+                if salida.corta_tras:
+                    self.connection.close()
+                    return
                 self._di("250 recibido")
             elif orden == "RSET":
                 self._di("250 vale")

@@ -205,7 +205,7 @@ function actividad(f){
     const li = crea('li', 'ca-cambio ' + c.color);
     li.append(crea('b', '', c.que), crea('span', '', [c.donde, c.cuando].filter(Boolean).join(' · ')), crea('span', 'ca-quedo', c.dice));
     return li;
-  }) : [crea('li', 'vacio', 'Nada todavía en los planos de su carpeta ni en sus tareas de Monday.')]));
+  }) : [crea('li', 'vacio', 'Nada todavía en los planos de su carpeta, en sus tareas de Monday ni en correos enviados desde aquí.')]));
 }
 // 4500000 se lee 4.500.000. Lo que no es un numero pelado se deja como viene.
 const con_puntos = t => /^-?\d+(\.\d+)?$/.test(t) ? t.replace('.', ',').replace(/\d+/, n => n.replace(/\B(?=(\d{3})+$)/g, '.')) : t;

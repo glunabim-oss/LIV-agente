@@ -2044,7 +2044,11 @@ def _quienes(direcciones) -> str:
 
 
 def detalle(args: dict) -> str:
-    """El correo tal como va a salir, para la pantalla. Lo que no se podria enviar falla aqui."""
+    return para_aprobar(args)[1]
+
+
+def para_aprobar(args: dict) -> tuple[dict, str]:
+    """El correo tal como va a salir, y escrito para la pantalla. Lo que no se podria enviar falla aqui."""
     listo = _prepara(args.get("para"), args.get("asunto"), args.get("texto"), args.get("cc"),
                      args.get("responde_a"), args.get("carpeta"), args.get("adjuntos"), cabe=CABE, completo=True)
     lineas = ["De: " + str(listo["de"]), "Para: " + _quienes(listo["para"])]
@@ -2059,7 +2063,7 @@ def detalle(args: dict) -> str:
     # porque lo puede cambiar hasta el momento de aprobar.
     if listo["firma"]:
         lineas.append("Firma: al pie va tu imagen de firma.")
-    return "\n".join(lineas) + "\n\n" + listo["texto"]
+    return listo, "\n".join(lineas) + "\n\n" + listo["texto"]
 
 
 def _copia(listo: dict, correo: EmailMessage, sitio: str, marca: str) -> str:
@@ -2079,10 +2083,10 @@ def _copia(listo: dict, correo: EmailMessage, sitio: str, marca: str) -> str:
     return carpeta["lee"]
 
 
-def envia(para="", asunto="", texto="", cc="", responde_a=None, carpeta="", adjuntos=None) -> str:
-    """Enviar un correo. Solo se llega aqui con el clic de la persona."""
+def envia(para="", asunto="", texto="", cc="", responde_a=None, carpeta="", adjuntos=None, visto: str | None = None) -> str:
+    """Enviar un correo. Solo se llega aqui con el clic de la persona. `visto`: ver `ejecuta_correo.hace`."""
     listo = _prepara(para, asunto, texto, cc, responde_a, carpeta, adjuntos, cabe=CABE, completo=True)
-    dicho = _sale(listo, _monta(listo))
+    dicho = _sale(listo, _monta(listo), visto=visto)
     _gasta(listo)
     return dicho + _lleva(listo)
 
@@ -2130,9 +2134,9 @@ def escribe(dato: dict) -> dict:
         if borra:
             dice = f"Borrador guardado en «{_copia(listo, _monta(listo), 'borradores', '(\\Draft \\Seen)')}»."
         else:
-            dice = _sale(listo, _monta(listo))
+            dice = _sale(listo, _monta(listo), mano=True)
     except Fallo as exc:
-        llano = re.split(r" Si no (?:la )?sabes", str(exc))[0].replace("que mire en Enviados", "mira en Enviados")
+        llano = getattr(exc, "claro", "") or re.split(r" Si no (?:la )?sabes", str(exc))[0]
         raise Fallo(llano, exc.code, exc.status) from exc
     _gasta(listo)
     quienes = ", ".join(d.addr_spec for d in listo["para"])
@@ -2169,34 +2173,90 @@ def envia_cita(para, asunto, texto, calendario: str, metodo: str) -> str:
     correo.add_alternative(calendario, subtype="calendar", cte="base64", params={"method": metodo})
     correo.add_attachment(calendario.encode("utf-8"), maintype="application", subtype="ics",
                           filename="anulada.ics" if metodo == "CANCEL" else "cita.ics")
-    return _sale(listo, correo)
+    return _sale(listo, correo, clase=metodo)
 
 
-def _sale(listo: dict, correo: EmailMessage) -> str:
-    """Un correo ya montado, por la puerta de salida. Dice a quien ha salido y donde queda la copia."""
-    datos = listo["cuenta"]
+_SALIDA: list = [None]
+
+
+def pon_salida(quien) -> None:
+    """Quien apunta cada correo antes de que salga y comprueba despues (`ejecuta_correo.hace`). Lo pone `montaje` al arrancar."""
+    _SALIDA[0] = quien
+
+
+def _sale(listo: dict, correo: EmailMessage, clase: str = "", mano: bool = False, visto: str | None = None) -> str:
+    """La unica puerta por la que sale un correo. Si falta quien lo apunta, no sale."""
+    if _SALIDA[0] is None:
+        raise Fallo("No envío nada: falta la pieza de LIV que apunta cada correo antes de que salga. Ciérrala y vuelve a abrirla.", "CORREO_SIN_CONTROL", 500)
+    return _SALIDA[0](listo, correo, clase=clase, mano=mano, visto=visto)
+
+
+def entrega(listo: dict, correo: EmailMessage) -> dict:
+    """Darselo al servidor, UNA vez. Vuelve si lo ha aceptado, con las direcciones que no ha admitido.
+
+    El servidor dice «354» cuando ya espera el texto. Un corte antes de eso es seguro que no salio; uno despues, no se sabe: solo
+    ese fallo es CORREO_DUDA, y de los demas consta que no ha salido nada."""
+    datos, ya_va = listo["cuenta"], []
     with _smtp(datos["smtp"], datos["direccion"], _clave(datos)) as puerta:
+        contesta = puerta.getreply
+
+        def oye():
+            codigo, dice = contesta()
+            if codigo == 354:
+                ya_va.append(True)
+            return codigo, dice
+        puerta.getreply = oye
         try:
-            rechazados = puerta.send_message(correo)
+            return dict(puerta.send_message(correo) or {})
         except smtplib.SMTPRecipientsRefused as exc:
             malos = ", ".join(list(exc.recipients)[:5])
             raise Fallo(f"No ha salido: el servidor no admite a quien va ({malos}).", "CORREO_DESTINO", 422) from exc
         except smtplib.SMTPResponseException as exc:
             raise Fallo(f"No ha salido: el servidor no ha aceptado el correo. Dice: «{_dice(exc)}».",
                         "CORREO_RECHAZADO", 502) from exc
+        except smtplib.SMTPNotSupportedError as exc:
+            raise Fallo("No ha salido: el servidor no admite una dirección con esas letras.", "CORREO_DESTINO", 422) from exc
         except (OSError, smtplib.SMTPException) as exc:
-            raise Fallo("Se ha cortado la conexión al enviar y no sé si ha llegado a salir: que mire en Enviados "
-                        f"antes de repetirlo ({type(exc).__name__}).", "CORREO_DUDA", 502) from exc
+            if ya_va:
+                raise Fallo(f"Se ha cortado la conexión con el correo ya en camino: no sé si ha salido ({type(exc).__name__}).", "CORREO_DUDA", 502) from exc
+            raise Fallo("No ha salido: se ha cortado la conexión antes de entregarlo. Se puede volver a enviar.", "CORREO_CORTADO", 502) from exc
+
+
+def enviado(listo: dict, correo: EmailMessage, rechazados: list[str]) -> str:
+    """El servidor lo ha aceptado: a quien ha salido y donde queda la copia."""
     dice = "Enviado a " + ", ".join(d.addr_spec for d in listo["para"] + listo["cc"]
-                                    if d.addr_spec not in (rechazados or {})) + "."
+                                    if d.addr_spec not in rechazados) + "."
     if rechazados:
-        dice += " El servidor NO ha admitido a: " + ", ".join(list(rechazados)[:5]) + "."
-    if datos.get("copia", True):
+        dice += " El servidor NO ha admitido a: " + ", ".join(rechazados[:5]) + "."
+    if listo["cuenta"].get("copia", True):
         try:
             dice += f" Queda copia en «{_copia(listo, correo, 'enviados', '(\\Seen)')}»."
         except Fallo:
             dice += " No he podido dejar copia en Enviados."
     return dice
+
+
+def consta(sena: str) -> str:
+    """Donde se ve que un correo salio, por su seña: «enviados», «entrada» (iba tambien para la persona), «respuesta» o «devuelto».
+    Vacio si no se ve en ningun sitio, que no prueba que no saliera. No marca nada como leido."""
+    with _buzon() as buzon:
+        try:
+            enviados = _elige(buzon, "enviados")
+        except Fallo:                             # hay buzones sin esa carpeta
+            enviados = None
+        for carpeta, cabecera, prueba in ((enviados, "Message-ID", "enviados"), (_elige(buzon, ""), "Message-ID", "entrada"), (_elige(buzon, ""), "In-Reply-To", "respuesta")):
+            if carpeta is None:
+                continue
+            _abre(buzon, carpeta)
+            tipo, dato = buzon.uid("SEARCH", "HEADER", cabecera, _cita(sena))
+            hallados = sorted(_numeros(dato)) if tipo == "OK" else []
+            if hallados and prueba != "respuesta":
+                return prueba
+            for uno in _trae(buzon, hallados[-10:], "(UID BODY.PEEK[HEADER.FIELDS (FROM CONTENT-TYPE)])").values():
+                cabeza = _mensaje(uno["cuerpo"])
+                quien = email.utils.parseaddr(_cabecera(cabeza, "From"))[1]
+                return "devuelto" if "delivery-status" in _cabecera(cabeza, "Content-Type").lower() or re.match(r"(?i)(mailer-daemon|postmaster)@", quien) else prueba
+    return ""
 
 
 def borrador(para="", asunto="", texto="", cc="", responde_a=None, carpeta="", adjuntos=None) -> str:

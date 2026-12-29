@@ -20,7 +20,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from nucleo import agente, archivos, comprobar, contactos, correo, despacho, escenas, herramientas, lugar, pc, proyectos, red
+from nucleo import agente, archivos, comprobar, contactos, correo, despacho, ejecuta_correo, escenas, herramientas, lugar, pc, proyectos, red
 from nucleo.errores import Fallo
 from tests import buzon as B
 from tests.apoyo import Red, casa_de_prueba, png, respuesta
@@ -784,11 +784,10 @@ class EscribirTests(Caso):
                                 "Queda copia en «Enviados».")
 
     def test_a_drop_while_sending_says_it_does_not_know_and_a_failed_copy_does_not_undo_the_sending(self):
-        self.salida.corta_en = "DATA"
-        dicho = self.falla("CORREO_DUDA", correo.envia, "luis@prueba.test", "Hola", "Texto")
-        self.assertIn("no sé si ha llegado a salir", dicho)
-        self.assertIn("mire en Enviados", dicho)
-        self.salida.corta_en = ""
+        self.salida.corta_tras = "pierde"
+        with mock.patch.object(ejecuta_correo, "ESPERAS", (0.0,)):
+            self.assertIn("NO SÉ si el correo ha salido", self.falla("CORREO_DUDA", correo.envia, "luis@prueba.test", "Hola que se corta", "Texto"))
+        self.salida.corta_tras = ""
         self.buzon.corta_en = "APPEND"
         self.assertEqual(correo.envia("luis@prueba.test", "Hola", "Texto"),
                          "Enviado a luis@prueba.test. No he podido dejar copia en Enviados.")
@@ -836,7 +835,7 @@ class ArnesTests(Caso):
     def test_the_tools_are_declared_as_the_rules_say(self):
         manos = herramientas.por_nombre()
         self.assertTrue(manos["enviar_correo"].permiso)
-        self.assertIs(manos["enviar_correo"].detalle, correo.detalle)
+        self.assertIs(manos["enviar_correo"].propone, ejecuta_correo.propone)
         self.assertEqual({n for n, m in manos.items() if m.ajeno}, {"correo", "leer_correo", "guardar_adjunto", "reuniones", "leer_chat", "leer_pagina", "mirar_web", "usar_el_pc",
                                                                      "monday", "monday_agente", "monday_subir"})
         self.assertEqual({n for n, m in manos.items() if m.recela}, {"abrir", "recordar", "guardar_habilidad", "cambiar_caracter",

@@ -237,8 +237,9 @@ def correos(o: dict, todas: list[dict], a_la_vista: dict | None) -> list[dict]:
 # ───── Con los planos y lo cambiado ─────
 
 def cambios(o: dict, todas: list[dict]) -> list[dict]:
-    """Lo que LIV ha cambiado que es de este proyecto: en los planos de su carpeta, y en su fila y su tablero de Monday si se sabe
-    que es el suyo."""
-    seguro = o["m"] if o["como"] != "nombre" else None
+    """Lo que LIV ha cambiado que es de este proyecto: en los planos de su carpeta, en su fila y su tablero de Monday si se sabe
+    que es el suyo, y los correos que han salido de aqui."""
+    seguro, todo, lista = o["m"] if o["como"] != "nombre" else None, _todo(), _con_codigo(todas)
     return historial.de_proyecto(o["p"]["id"] if o["p"] else 0, [x["p"] for x in todas if x["p"]], str(seguro["id"]) if seguro else "",
-                                 str((seguro.get("suyo") or {}).get("id") or "") if seguro else "")
+                                 str((seguro.get("suyo") or {}).get("id") or "") if seguro else "",
+                                 del_correo=lambda hilo, asunto: de_correo(hilo, asunto, None, todo, lista)[0])

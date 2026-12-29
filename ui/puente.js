@@ -980,6 +980,9 @@ LivPermisos.conecta({
 async function traeTarjetas(nuevas){
   try{for(const ev of (await dame('sesion',{turno:''})).permisos||[])if(!nuevas||!LivPermisos.vista(ev.n))LivPermisos.pon(ev)}catch(e){}
 }
+async function traeDudas(){
+  try{for(const o of (await dame('sesion',{})).abiertas||[])LivPermisos.aclara(o)}catch(e){}
+}
 // Al abrir o al recargar: lo último que se habló vuelve a verse, sin voz ni gestos; las tarjetas que esperaban un clic
 // vuelven igual, y si LIV seguía trabajando, se sigue viendo lo que hace.
 let repaso=false;
@@ -1751,7 +1754,9 @@ const MANOS={
   // Un correo que has escrito tú aquí: sale con tu clic, sin pasar por Claude. A LIV solo se le cuenta que lo has enviado.
   envia:async cuerpo=>{
     if(LivAdjuntos.subiendo())throw Error('Espera a que termine de subir lo que adjuntas.');
-    const r=await dame('correo_envia',cuerpo);
+    let r;
+    try{r=await dame('correo_envia',cuerpo)}
+    catch(e){if(/^CORREO_(DUDA|SIN_ACLARAR)$/.test(e.codigo||''))traeDudas();throw e}      // su tarjeta, para decir si salió
     LivAdjuntos.mira();
     return r;
   },

@@ -17,7 +17,7 @@ from typing import Callable
 
 from .errores import Fallo
 from .propuesta import Propuesta
-from . import (agenda, archivos, avisos, consumo, contactos, control_cad, cobros, correo, cuaderno, diario, edita, encargos, entrega, habilidades, historial, informes, iniciativa, manejo, memoria, paginas, pantallas, pc, pedidos, personalidad,
+from . import (agenda, archivos, avisos, consumo, contactos, control_cad, cobros, correo, cuaderno, diario, edita, ejecuta_correo, encargos, entrega, habilidades, historial, informes, iniciativa, manejo, memoria, paginas, pantallas, pc, pedidos, personalidad,
                monday, monday_agentes, monday_tablero, plano, programas, proyectos, repartir, reuniones, rutinas,
                tablero, taller, tareas, tiempo, vista, whatsapp, vinculos)
 
@@ -626,8 +626,8 @@ CATALOGO = (
         "asunto salen solos. Las direcciones tienen que ser de verdad: sácalas de sus correos o "
         "pregúntaselas, nunca las inventes. Escribe el texto completo, como lo escribiría ella, "
         "y firma con su nombre.",
-        CORREO_ESCRIBE, _escribe(correo.envia), lambda a: "enviar correo · " + _a_quien(a),
-        ("texto",), permiso=True, detalle=correo.detalle),
+        CORREO_ESCRIBE, ejecuta_correo.envia, lambda a: "enviar correo · " + _a_quien(a),
+        ("texto",), permiso=True, propone=ejecuta_correo.propone),
     Herramienta(
         "guardar_borrador",
         "Deja un correo escrito en los borradores de su correo, sin enviarlo, para que lo revise y "
@@ -1346,11 +1346,11 @@ CATALOGO = (
         plano.hace, plano.ve, (), sale=True, propone=plano.propone, pregunta=lambda a: bool(a.get("pasos"))),
     Herramienta(
         "cambios_en_planos",
-        "Lo que LIV ha cambiado en los planos de AutoCAD, los modelos de Revit y el Monday de la persona: qué, cuándo, dónde, con qué permiso y cómo quedó. Úsala cuando pregunte "
-        "qué le hiciste a un plano, a un modelo o a una tarea de Monday, qué has cambiado hoy o si algo llegó a hacerse. Cuéntalo como lo dice: lo que no se sabe no se da por hecho. "
+        "Lo que LIV ha cambiado en los planos de AutoCAD, los modelos de Revit y el Monday de la persona, y los correos que han salido por LIV: qué, cuándo, dónde, con qué permiso y cómo quedó. Úsala cuando pregunte "
+        "qué le hiciste a un plano, a un modelo o a una tarea de Monday, qué has cambiado hoy, o si algo llegó a hacerse o un correo a salir. Cuéntalo como lo dice: lo que no se sabe no se da por hecho. "
         "Si un cambio quedó sin saberse y la persona te dice cómo ve el plano, apúntalo con `resuelve`: solo lo que ha dicho ella, nunca lo que supongas.",
-        {"dibujo": {**TEXTO, "description": "Parte del nombre del dibujo, del modelo o de la tarea. Sin él, los últimos de todos."},
-         "programa": {"type": "string", "enum": ["autocad", "revit", "monday"], "description": "Solo los de ese programa."},
+        {"dibujo": {**TEXTO, "description": "Parte del nombre del dibujo, del modelo o de la tarea, o del asunto del correo. Sin él, los últimos de todos."},
+         "programa": {"type": "string", "enum": ["autocad", "revit", "monday", "correo"], "description": "Solo los de ese programa."},
          "cuantos": {"type": "integer", "description": "Cuántos, si pide más de 8."},
          "resuelve": {"type": "string", "enum": ["se_hizo", "no_se_hizo", "arreglado"], "description": "Lo que dice la persona del cambio que quedó sin saberse. Espera su clic."}},
         control_cad.cambios, historial.ve, (), sale=True, propone=control_cad.propone, pregunta=lambda a: bool(a.get("resuelve"))),

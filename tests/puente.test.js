@@ -3508,6 +3508,30 @@ test('Un cambio dudoso en Revit se cuenta con su programa y su modelo, y sin dec
   assert.doesNotMatch(dice,/AutoCAD|se cortó/i);
 });
 
+const CARTA={...DUDA,id:'op_9',programa:'Tu servidor de correo',correo:true,lugar:'correo',que:'Enviar un correo a 2 personas',dibujo:'Mediciones',puntos:['Con 1 adjunto'],suelta:true,copia:'',dijo_si:false};
+test('De un correo que no se sabe si salió se pregunta eso, y no se habla de planos ni de cambios',async()=>{
+  const dichos=[],v=await abre({sesion:()=>({turno:null,permisos:[],abiertas:[CARTA]}),aclara:c=>{dichos.push(c);return {dice:'La persona dice que se hizo.'}}});
+  const caja=deClase(v,'permiso aclara')[0];
+  assert.match(caja.textContent,/¿Salió este correo\?.*«Mediciones».*a 2 personas.*Con 1 adjunto.*no sé si salió.*los demás correos siguen igual/s);
+  assert.doesNotMatch(caja.textContent,/plano|cambio|toco/i);
+  const b=caja.children.filter(k=>k.tag==='button');
+  assert.deepEqual(b.map(x=>x.textContent),['Que lo mire LIV','Sí salió','No salió','Luego']);
+  await b[1].onclick();
+  assert.deepEqual([dichos,deClase(v,'permiso aclara').length],[[{id:'op_9',como:'se_hizo',chat:''}],0]);
+  const n=await abre({sesion:()=>({turno:null,permisos:[],abiertas:[{...CARTA,estado:'esperando'}]})});
+  assert.match(deClase(n,'permiso aclara')[0].textContent,/no llegó a salir.*LIV se cerró antes de enviarlo/s);
+});
+
+test('Si se corta un correo escrito en la ventana, sale su tarjeta y lo escrito se queda',async()=>{
+  for(const [codigo,salen] of [['CORREO_DUDA',1],['CORREO_SIN_ACLARAR',1],['CORREO_CORTADO',0]]){
+    let hay=[];
+    const v=await abre({sesion:()=>({turno:null,permisos:[],abiertas:hay}),correo_envia:()=>{hay=[CARTA];throw Object.assign(Error('No sé si ha salido.'),{codigo})}});
+    await assert.rejects(v.manos().envia({para:'luis@acme.test'}),/No sé si ha salido/);
+    await espera();
+    assert.equal(deClase(v,'permiso aclara').length,salen,codigo);
+  }
+});
+
 test('De una orden suelta que no llegó a salir no se ofrece volver a verla: no se guardan sus datos',async()=>{
   const v=await abre({sesion:()=>({turno:null,permisos:[],abiertas:[{...DUDA,estado:'esperando',suelta:true,copia:''}]})});
   const caja=deClase(v,'permiso aclara')[0];

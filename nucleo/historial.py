@@ -47,10 +47,38 @@ def _cuando(iso: str) -> str:
         return "sin fecha"
 
 
+# De un correo no se dice «hecho»: se dice si salio. Que lo lea quien lo recibe es otra cosa.
+CORREO = {"CORREO_DESTINO": "el servidor no admitió a quien iba", "CORREO_RECHAZADO": "el servidor no lo aceptó", "CORREO_CLAVE": "el servidor no aceptó la contraseña",
+          "CORREO_CORTADO": "se cortó la conexión antes de entregarlo", "CORREO_RED": "no pude hablar con el servidor", "CORREO_SIN_CIFRAR": "el servidor no cifraba la conexión"}
+VISTO = {"enviados": "está en «Enviados»", "entrada": "te llegó a ti también", "respuesta": "ya lo han contestado", "devuelto": "pero volvió un aviso de que no se pudo entregar"}
+
+
+def _del_correo(o: op.Operacion) -> str:
+    intento = o.ultimo
+    datos = json.loads(intento.observado[-1].datos) if intento and intento.observado else {}
+    if o.estado == "completada":
+        return f"Salió: {VISTO[datos['prueba']]}." if datos.get("prueba") in VISTO else "Salió: tu servidor de correo lo aceptó."
+    if o.estado == "parcial":
+        n = int(datos.get("no_admitio") or 0)
+        return "Salió, pero no para todos: el servidor no admitió " + (f"{n} direcciones." if n > 1 else "una dirección.")
+    if o.estado == "incierta":
+        return "NO SÉ SI SALIÓ: " + ("LIV se cerró mientras lo enviaba." if intento.codigo == "LIV_CERRADA" else "se cortó la conexión cuando el servidor ya lo estaba recibiendo.")
+    if o.estado in ("declarada", "resuelta_por_ti"):
+        return {"se_hizo": "La persona dice que salió.", "no_se_hizo": "La persona dice que no salió."}.get(o.declarado, "La persona ya lo ha arreglado.")
+    if o.estado in ("reclamada", "enviando", "verificando"):
+        return "Se está enviando."
+    if o.estado in ("esperando", "lista", "propuesta"):
+        return "No salió: LIV se cerró antes de enviarlo."
+    porque = CORREO.get(intento.codigo if intento else "", "")
+    return "No salió" + (f": {porque}." if porque else ".")
+
+
 def como_quedo(o: op.Operacion) -> str:
     intento, dice = o.ultimo, o.veredicto.dice if o.veredicto else ""
     sabido = intento.sabido if intento else ""
     s = sitios.de(o.destino)
+    if s.id == "correo":
+        return _del_correo(o)
     porque = PORQUE.get(intento.codigo, "").replace("{}", s.nombre) if intento else ""
     if o.estado in ("completada", "parcial"):
         return dice + _cuantos(intento)
@@ -109,7 +137,7 @@ def _rota(r: dict) -> str:
 def _donde(sitio: str) -> dict:
     """Como se llama el programa y lo que se cambia en el, para la tarjeta."""
     s = sitios.de(sitio)
-    return {"programa": s.nombre, "cosa": s.cosa, "lugar": s.lugar, "el": s.el, "ese": s.en_ese, "este": s.en_este}
+    return {"programa": s.nombre, **({"correo": True} if s.id == "correo" else {}), "cosa": s.cosa, "lugar": s.lugar, "el": s.el, "ese": s.en_ese, "este": s.en_este}
 
 
 def por_aclarar() -> list[dict]:
@@ -145,11 +173,11 @@ def cuenta(args: dict) -> str:
     except (TypeError, ValueError):
         cuantas = CUANTAS
     busca, cual = str(args.get("dibujo") or "").strip().lower(), str(args.get("programa") or "").strip().lower()
-    suyos = sitios.MONDAY if cual == "monday" else (cual,) if cual in PLANOS else ()
+    suyos = sitios.MONDAY if cual == "monday" else (cual,) if cual in (*PLANOS, "correo") else ()
     filas = [f for f in almacen.lista(400 if busca else cuantas, de=suyos) if busca in str(f.tarjeta.get("dibujo") or "").lower()][:cuantas]
     lineas = []
     for f in filas:
-        otro = "" if sitios.de(f.op.destino).id == "autocad" else f" ({sitios.de(f.op.destino).nombre})"
+        otro = {"autocad": "", "correo": " (correo)"}.get(sitios.de(f.op.destino).id, f" ({sitios.de(f.op.destino).nombre})")
         lineas.append(f"\n{_cuando(f.op.creada)} · «{f.tarjeta.get('dibujo') or 'sin nombre'}»{otro} · {f.tarjeta.get('que') or f.op.accion}")
         lineas += ["- " + str(p) for p in f.tarjeta.get("puntos") or []]
         if f.tarjeta.get("para"):
@@ -243,8 +271,9 @@ def de_monday(cuantos: int = 40) -> list[dict]:
              "puntos": [str(p) for p in f.tarjeta.get("puntos") or []], "dice": como_quedo(f.op), "color": _color(f.op), "mano": bool(f.tarjeta.get("mano"))} for f in filas]
 
 
-def de_proyecto(n: int, lista: list[dict], tarea: str = "", tablero: str = "", cuantos: int = 12) -> list[dict]:
-    """Lo ultimo que LIV ha cambiado de un proyecto: los planos que estan en su carpeta, y en Monday su tarea o las de su tablero."""
+def de_proyecto(n: int, lista: list[dict], tarea: str = "", tablero: str = "", cuantos: int = 12, del_correo=None) -> list[dict]:
+    """Lo ultimo que LIV ha cambiado de un proyecto: los planos que estan en su carpeta, en Monday su tarea o las de su tablero, y los
+    correos que han salido por ella (`del_correo` dice de que proyecto es uno, por su conversacion y su asunto)."""
     try:
         filas = almacen.lista(400)
     except Fallo:
@@ -255,6 +284,8 @@ def de_proyecto(n: int, lista: list[dict], tarea: str = "", tablero: str = "", c
     for f in filas:
         if sitios.de(f.op.destino).id in sitios.MONDAY:
             suyo = bool(alli & set(almacen.recursos(f.op))) and f.tarjeta.get("tablero") != sitios.PRUEBA
+        elif sitios.de(f.op.destino).id == "correo":
+            suyo = bool(n and del_correo) and del_correo(str(f.tarjeta.get("hilo") or ""), str(f.tarjeta.get("dibujo") or "")) == n
         else:
             de = proyectos.de_ruta(f.tarjeta.get("archivo"), lista) if n and f.tarjeta.get("archivo") else None
             suyo = bool(de) and de["id"] == n
@@ -296,4 +327,5 @@ def _sueltas() -> str:
 def ve(args: dict) -> str:
     if args.get("resuelve"):
         return "Planos y modelos · apuntar cómo quedó un cambio"
-    return ("Monday" if args.get("programa") == "monday" else "Planos y modelos") + " · lo que he cambiado"
+    cual = args.get("programa")
+    return "Correo · lo que ha salido por LIV" if cual == "correo" else ("Monday" if cual == "monday" else "Planos y modelos") + " · lo que he cambiado"
