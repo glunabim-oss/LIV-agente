@@ -124,7 +124,7 @@ class QuienEntraTests(Caso):
         self.assertEqual(self.pide("/movimientos.bin", metodo="GET")[1]["Content-Type"], "application/octet-stream")
         for peso in (400, 600, 700):
             self.assertEqual(self.pide("/selawik-%d.woff2" % peso, metodo="GET")[1]["Content-Type"], "font/woff2")
-        for dibujo in ("/gela.svg", "/plano.svg", "/liv-gela.svg"):
+        for dibujo in ("/gela.svg", "/plano.svg", "/icono-liv.svg", "/nombre-liv.svg"):
             self.assertEqual(self.pide(dibujo, metodo="GET")[1]["Content-Type"], "image/svg+xml; charset=utf-8")
 
     def test_the_key_never_leaves_in_the_state(self):

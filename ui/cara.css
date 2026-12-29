@@ -101,7 +101,9 @@ header{
   font-size:30px;font-weight:700;letter-spacing:.1em;color:var(--texto);
 }
 .marca img{display:block;height:40px;width:auto}
-.marca b{font-weight:700;line-height:38px;padding-left:18px;border-left:1px solid var(--borde-vivo)}
+/* Su nombre es un dibujo, y no texto: con letra corriente se perdia al lado del logo. */
+.marca b{display:flex;align-items:center;height:38px;padding-left:20px;border-left:1px solid var(--borde-vivo)}
+.marca b img{height:30px}
 .lado{margin-left:auto;display:flex;align-items:center;gap:20px;color:var(--apagado);font-size:13.5px;white-space:nowrap}
 /* Grabando una reunion: se ve en cualquier panel. El punto late; el rojo es solo para esto. */
 .grabando{display:flex;align-items:center;border:1px solid #f0c4c0;border-radius:999px;background:#fff5f4;overflow:hidden}
@@ -2439,7 +2441,8 @@ button.mo-cifra:hover{background:var(--alza)}
   .escenario{padding:0 14px}
   .marca{gap:10px;font-size:22px;letter-spacing:.08em}
   .marca img{height:28px}
-  .marca b{padding-left:10px}
+  .marca b{height:28px;padding-left:12px}
+  .marca b img{height:21px}
   .reloj{display:none}
   :root{--cabe-ancho:110px;--tira:56px}
   /* en dos lineas, una por cuenta, y sin la raya que las separaba de lado */

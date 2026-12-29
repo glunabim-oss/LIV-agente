@@ -163,13 +163,19 @@ class PaginaTests(unittest.TestCase):
     def test_the_window_wears_the_brand(self):
         # La cabecera lleva el logo de GELA Engineering Lab, con su nombre para quien no ve la imagen.
         pagina = (UI / "index.html").read_text(encoding="utf-8")
-        self.assertRegex(pagina, r'<button type="button" class="marca" data-escena="ella"[^>]*><img src="/gela\.svg" alt="GELA Engineering Lab"[^>]*><b>LIV</b></button>')
+        self.assertRegex(pagina, r'<button type="button" class="marca" data-escena="ella"[^>]*><img src="/gela\.svg" alt="GELA Engineering Lab"[^>]*><b><img src="/nombre-liv\.svg" alt="LIV"[^>]*></b></button>')
         hoja = (UI / "cara.css").read_text(encoding="utf-8")
         self.assertIn("url(/plano.svg)", hoja)
+        # El nombre es un dibujo con su propia letra: nada de fuera, y ningun relleno que no sea el suyo.
+        nombre = (UI / "nombre-liv.svg").read_text(encoding="utf-8")
+        self.assertTrue(nombre.startswith("<svg "))
+        self.assertEqual(nombre.count("url("), nombre.count("url(#azul)"))
+        for prohibido in ("<script", "href=", "<image", "<foreignObject", "<text", "onload"):
+            self.assertNotIn(prohibido, nombre)
         # Los dos colores del logo, tal cual: en el logo, en el icono y, el cian, en la hoja.
         logo = (UI / "gela.svg").read_text(encoding="utf-8")
-        icono = (UI / "liv-gela.svg").read_text(encoding="utf-8")
-        self.assertIn('<link rel="icon" href="/liv-gela.svg">', pagina)
+        icono = (UI / "icono-liv.svg").read_text(encoding="utf-8")
+        self.assertIn('<link rel="icon" href="/icono-liv.svg">', pagina)
         # Con otra direccion que el de antes: el navegador guarda el icono por su direccion.
         self.assertFalse((UI / "liv.svg").exists())
         for dibujo in (logo, icono):
@@ -177,7 +183,7 @@ class PaginaTests(unittest.TestCase):
             self.assertIn('"#03b3fe"', dibujo)
         self.assertIn("--acento-claro:#03b3fe;", hoja)
         # Un dibujo es una imagen, no una pagina: sin guiones, sin nada de fuera.
-        for nombre in ("gela.svg", "liv-gela.svg", "plano.svg"):
+        for nombre in ("gela.svg", "icono-liv.svg", "plano.svg"):
             dibujo = (UI / nombre).read_text(encoding="utf-8")
             self.assertTrue(dibujo.startswith("<svg "), nombre)
             for prohibido in ("<script", "href=", "http://www.w3.org/1999/xlink", "url(", "<image", "<foreignObject", "onload"):
