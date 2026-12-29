@@ -14,7 +14,7 @@ recordar olvidar avisar avisos_puestos quitar_aviso habilidad guardar_habilidad 
 pensar_a_fondo lo_hablado borrar_lo_hablado rutina rutinas correo leer_correo enviar_correo guardar_borrador agenda apuntar_cita cambiar_cita borrar_cita
 enviar_cita tareas apuntar_tarea cambiar_tarea borrar_tarea contactos apuntar_contacto cambiar_contacto borrar_contacto proyectos apuntar_proyecto
 cambiar_proyecto anotar_proyecto borrar_proyecto reuniones usar_acta programas usar_programa leer_pagina mostrar monday monday_anotar monday_agente
-monday_responder consumo mirar_web resumen_y_avisos registrar_pago pedido_de_correo repartir entregas apuntar_entrega pagos
+monday_responder consumo mirar_web resumen_y_avisos registrar_pago pedido_de_correo repartir entregas apuntar_entrega pagos lo_aprendido
 """.split())
 
 RUTAS = frozenset("""
@@ -22,7 +22,7 @@ turno permiso sesion aclara otra_vez voz voz_navegador velocidad voz_trabajo voz
 taller trabajos trabajo_abre trabajo taller_imagen fluida_pase fluida_apunta estado tablero escena tiempo_busca tiempo_pon tiempo_quita pulso para
 mientras calla modo clave quita_clave correo_pon correo_quita correo_imagen correo_remota correo_envia correo_antes correo_bandeja correo_firma
 correo_firma_ve modelo nueva rutina_quita tarea contacto proyecto conexion monday monday_tabla monday_archivo monday_guia conexion_imagen reunion oido
-encargo_para topes cobros pedidos iniciativa programa nube
+encargo_para topes cobros pedidos iniciativa aprende programa nube
 """.split())
 
 # De los botones que comparten ruta, los que alli no tienen con que.

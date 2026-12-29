@@ -585,6 +585,7 @@ const AJUSTES={correo:()=>LivBuzon.pide(),voz:()=>LivVoces.pide(),clave:()=>LivA
     if(d.ver)cuentaSola({resumen:d.ver,texto:'',callada:true});else di(d.dicho,'dice');
   }}),
   oye:()=>LivAtenta.ajustes({pide:async datos=>estado.oye=await dame('oye',datos),pon:LivAjustes.pon,estado:estado.oye}),
+  aprende:()=>LivAprende.ajustes({pide:datos=>dame('aprende',datos),pon:LivAjustes.pon}),
   gasto:()=>LivGasto.ajustes({pide:datos=>dame('topes',datos),pon:LivAjustes.pon}),
   cobros:()=>LivCobro.ajustes({pide:datos=>dame('cobros',datos),pon:LivAjustes.pon}),
   pedidos:()=>LivPedido.ajustes({pide:datos=>dame('pedidos',datos),pon:LivAjustes.pon}),
@@ -1579,12 +1580,20 @@ function cuentaNovedad(x){
   if(x.resumen||x.asuntos){cuentaSola(x);return}
   if(x.cobro){ensenaCobro(x.cobro,x.texto);return}
   if(x.clase==='pedido'){cuentaPedido(x);return}
+  if(x.clase==='aprende'){cuentaAprendido(x);return}
   di(x.clase==='monday'?'encargo · Monday':x.clase==='liv'?x.titulo:(x.clase==='vigila'?'vigilancia · ':x.clase==='reunion'?'reunión · ':'rutina · ')+x.titulo,'hace');
   if(x.clase==='reunion')cuentaReunion();
   if(x.clase==='monday'&&LivEscenas.cual()==='monday')LivMonday.trae();   // el encargo aparece donde se está mirando
   di(x.texto,'dice');
   if(!ocupada())anuncia(x.texto);
   vigila();
+}
+// Algo que ha aprendido sola: se enseña con su vuelta atrás, y no se dice en voz alta.
+function cuentaAprendido(x){
+  if(!x.chat)di(x.texto,'hace');
+  aviso(x.texto,true,[{texto:'Vale',hace:()=>aviso()},
+    {texto:'Deshacer',hace:async()=>{try{await dame('aprende',{que:'quita',n:x.leccion});aviso('Olvidado.',false,[],true)}catch(e){fallo(e)}}},
+    {texto:'Ver',hace:()=>{aviso();LivAjustes.abre('aprende')}}],true);
 }
 function cuentaEncargo(e){
   const suya=e.origen==='rutina';

@@ -806,6 +806,19 @@ test('Lo que piden por correo se avisa callado, sin gastar voz; la tarjeta sale 
   assert.deepEqual(dichos,[]);
 });
 
+test('Algo aprendido se dice sin voz, y se deshace ahí mismo',async()=>{
+  const dichos=[], pedido=[], llega=[[{clase:'aprende',titulo:'lo aprendido',texto:'He aprendido: Los planos van en metros.',leccion:3}]];
+  const v=await abre({pulso:()=>({llamada:false,avisos:[],encargos:[],novedades:llega.shift()||[]}),aprende:c=>{pedido.push(c);return{encendido:true,caben:80,lecciones:[],quitadas:[]}},di:c=>{dichos.push(c.texto);return wav()}});
+  await v.relojes.find(([,ms])=>ms===1500)[0]();
+  assert.match(v.ids.aviso.textContent,/He aprendido: Los planos van en metros\./);
+  const botones=[...v.ids.aviso.children].filter(b=>b.onclick);
+  assert.deepEqual(botones.map(b=>b.textContent),['Vale','Deshacer','Ver']);
+  await botones[1].onclick();
+  assert.deepEqual([pedido.at(-1).que,pedido.at(-1).n],['quita',3]);
+  assert.match(v.ids.aviso.textContent,/Olvidado/);
+  assert.deepEqual(dichos,[]);
+});
+
 test('Una rutina que salta dice lo que tenía que decir, sin anunciarse; si falla, lo dice',async()=>{
   const dichos=[];
   const acaban=[{n:4,titulo:'Parte de la mañana',como:'hecho',dice:'Hoy hay 8 grados y tienes un aviso a las 12.',origen:'rutina'},

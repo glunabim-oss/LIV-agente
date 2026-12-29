@@ -182,9 +182,14 @@ Unattended-Upgrade::Automatic-Reboot-Time "09:30";
 EOF
 
 di "5 de 5 · En marcha"
+# Si Caddy se cae, o al arrancar encuentra el puerto todavia ocupado, vuelve a intentarlo solo: sin el no se entra.
+mkdir -p /etc/systemd/system/caddy.service.d
+printf '[Unit]\nStartLimitIntervalSec=0\n[Service]\nRestart=on-failure\nRestartSec=2\n' > /etc/systemd/system/caddy.service.d/liv.conf
 systemctl daemon-reload
 systemctl enable -q liv caddy
-systemctl restart liv caddy
+systemctl restart liv
+# Si ya esta en marcha se le cambia la configuracion sin pararlo.
+systemctl reload-or-restart caddy || for _ in $(seq 15); do sleep 2; systemctl is-active -q caddy && break; done
 [ "${LIV_SIN_COMPROBAR:-}" = 1 ] && exit 0
 for _ in $(seq 60); do
   curl -fsS -m 5 -o /dev/null "https://$DIRECCION/" 2>/dev/null && BIEN=1 && break

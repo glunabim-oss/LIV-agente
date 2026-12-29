@@ -735,6 +735,12 @@ body[data-nube] .temas :is([data-escena="archivos"],[data-escena="pc"]),body[dat
 .cabeza .nu-solo,body[data-nube] :is(.junta-nueva,#jComo){display:none}
 body[data-nube] .cabeza .nu-solo{display:block}
 body[data-nube] .c-juntas{grid-template-columns:minmax(0,1fr)}
+/* Lo aprendido (ui/aprende.js) */
+.ap-lista{display:flex;flex-direction:column;margin:0;padding:0;list-style:none}
+.ap-lista li{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding:11px 0;border-top:1px solid var(--borde)}
+.ap-lista li:first-child{border-top:0}
+.ap-lista li>:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.ap-regla{color:var(--texto)}
 /* En una tablet tumbada: el nombre del proyecto se lee entero, y la cabecera de la agenda no se dobla. */
 @media (min-width:1100px) and (max-width:1399px){
   .ca-titulos,.panel li.ca-fila{grid-template-columns:minmax(150px,1fr) minmax(0,20%) 56px 84px;gap:10px}

@@ -39,6 +39,7 @@ COBROS = AGENTE / "cobros.json"           # los pagos que han llegado por correo
 PEDIDOS = AGENTE / "pedidos.json"         # las observaciones y las solicitudes de presupuesto que llegan por correo
 COBROS_HOJAS = AGENTE / "cobros"          # el comprobante de cada uno, mientras no se registra
 INICIATIVA = AGENTE / "iniciativa.json"   # lo que ya ha contado sin que le pregunten
+APRENDIDO = AGENTE / "aprendido.json"    # lo que LIV ha aprendido sola: nucleo/aprendido.py
 RUTINAS = AGENTE / "rutinas.json"         # lo que hace sola a su hora, y las carpetas que vigila
 CORREO = AGENTE / "correo.json"           # la cuenta de correo; la contrasena va cifrada por Windows
 FIRMA = AGENTE / "firma.json"             # la imagen que va al pie de los correos: cual es y a que ancho
@@ -122,7 +123,7 @@ _SIN_LEER: set[Path] = set()       # lo que esta en el disco pero no se dejo lee
 # SUYO: lo ha puesto o decidido la persona y no se puede rehacer. Se queda como esta, sin escribir encima, hasta que ella elija.
 # SIGUE: se rehace solo o se vuelve a poner. El roto se aparta y LIV continua, avisando.
 # En los dos casos se conserva el original en DANADOS, con su fecha. Aqui va como se le llama a cada uno en pantalla.
-SUYO = {"POR_ACABAR": "lo que se quedó a medias de guardar", "MEMORIA": "lo que recuerdo de ti", "AVISOS": "tus avisos", "RUTINAS": "tus rutinas", "AGENDA": "tu agenda",
+SUYO = {"POR_ACABAR": "lo que se quedó a medias de guardar", "MEMORIA": "lo que recuerdo de ti", "APRENDIDO": "lo que he aprendido", "AVISOS": "tus avisos", "RUTINAS": "tus rutinas", "AGENDA": "tu agenda",
         "TAREAS": "tus tareas", "CONTACTOS": "tus contactos", "PROYECTOS": "tus proyectos", "VINCULOS": "los enlaces de tus proyectos", "REUNIONES": "tus reuniones y sus actas", "ACUERDOS": "lo que has aprobado de tus actas", "ENTREGADO": "lo que has entregado",
         "FIRMA": "la firma de tus correos", "COBROS": "los pagos que llegan", "PAGADO": "los pagos registrados", "PEDIDOS": "lo que piden por correo", "MONDAY": "tus notas sobre Monday",
         "MONDAY_GUIA": "tu guía de Monday", "MONDAY_AGENTES": "los encargos de Monday", "TRABAJOS": "tus carpetas y chats de «Trabajar»"}

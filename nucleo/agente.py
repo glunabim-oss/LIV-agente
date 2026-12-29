@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import copy
 import datetime as dt
+import json
 import queue
 import threading
 import time
@@ -25,7 +26,7 @@ from collections import deque
 
 from . import herramientas as caja
 from . import diario as _diario
-from . import averias, correo, cuaderno, documentos, en_nube, figuras, habilidades, hilo, informes, lugar, manejo, memoria, nube, paginas, personalidad, permiso, programas, reparto, taller, trabajos_vista, vista, vozpro
+from . import aprendido, averias, correo, cuaderno, documentos, en_nube, figuras, habilidades, hilo, informes, lugar, manejo, memoria, nube, paginas, personalidad, permiso, programas, reparto, taller, trabajos_vista, vista, vozpro
 from .errores import Fallo
 from .propuesta import huella
 from .habla import MARCAS, consulta, sin_marcas
@@ -285,6 +286,7 @@ class Agente:
         self.cerrojo = threading.Lock()
         self._para = threading.Event()     # la persona ha dicho que pare lo que esta haciendo
         self._aguarda = False              # cumpliendo un clic, que aun no es un turno
+        self.pedido, self.dados = "", []   # lo que se pidio en el ultimo turno que salio bien, y lo que se uso en este (nucleo/aprende.py)
         self.tropiezos: list[dict] = []    # lo que no ha salido en este turno: con que herramienta y su codigo
         self._puerta = threading.Lock()
         self._mientras: list[str] | None = None    # lo que dice mientras trabaja; None, si no se trabaja
@@ -325,7 +327,7 @@ class Agente:
         sistema = ((ERES.replace(EN_SU_PC, en_nube.ES) if lugar.nube() else ERES) + personalidad.texto() + QUIEN.replace(SABES, "")
                    # Solo quien habla con la persona, y solo si su voz lo va a interpretar.
                    + (HABLADA if self.lleva_diario and vozpro.hablada() else "")
-                   + habilidades.para_el_modelo() + SABES + memoria.para_el_modelo())
+                   + habilidades.para_el_modelo() + SABES + memoria.para_el_modelo() + aprendido.para_el_modelo())
         # Con diario, lo ultimo hablado sale de ahi: vale aunque LIV se haya cerrado entre medias.
         if self.chat:
             antes = trabajos_vista.rastro(self.chat)
@@ -346,6 +348,7 @@ class Agente:
             sistema += A_FONDO
         self.sistema = sistema
         self.ajeno = False                        # nada de fuera leido todavia en esta conversacion
+        self.usadas: set[str] = set()             # con que se ha trabajado en ella
         self.bandeja = correo.SIN_NADA            # de lo que hay para adjuntar, aun no se le ha contado nada
         self.donde = ""                           # ni con que programa se esta trabajando
         self.del_informe = ""                     # ni que este chat lleve un informe
@@ -378,6 +381,10 @@ class Agente:
         lugar.ajusta(modelo=self.elegido, esfuerzo=self.esfuerzo)
         with self.cerrojo:
             self.nueva()
+
+    def cliente_de_fondo(self):
+        """Para quien hace algo suyo sin ser el (nucleo/aprende.py)."""
+        return self._cli()
 
     def _cli(self):
         return self._cliente or nube.cliente()
@@ -528,6 +535,7 @@ class Agente:
             del self.mensajes[i]                  # no dijo nada mas: sin ella no falta nada
 
     def _turno(self, dicho, emite, sigue=False, imagenes=()) -> dict:
+        self.pedido, self.dados = "", []
         if not sigue:
             self.tropiezos = []
         motivo = "" if sigue else self._toca_nueva()
@@ -619,6 +627,7 @@ class Agente:
                 # Tal cual llego, pensamiento incluido: es lo que la API espera de vuelta.
                 self.mensajes.append({"role": "assistant", "content": contenido})
                 paginas.conoce_respuesta(contenido)       # y las que ha encontrado la busqueda
+                self.usadas.update(str(getattr(b, "name", "")) for b in contenido if getattr(b, "type", "") in ("tool_use", "server_tool_use"))
                 dijo = _texto(contenido)
                 if dijo:
                     respuesta = (respuesta + " " + dijo).strip()
@@ -675,6 +684,7 @@ class Agente:
         self.gastado += usd
         mes = nube.apunta(usd, self._donde)
         respuesta = sin_marcas(respuesta)         # las indicaciones son para la voz: no se guardan
+        self.pedido = dicho
         self.rastro.append(("Persona", dicho[:300]))
         if respuesta:
             self.rastro.append(("LIV", respuesta[:300]))
@@ -703,6 +713,9 @@ class Agente:
             args = getattr(bloque, "input", None)
             args = dict(args) if isinstance(args, dict) else {}
             salida, mal = self._una(mano, args, emite, hechos, getattr(bloque, "name", "?"))
+            if len(self.dados) < 60:
+                self.dados.append({"h": getattr(bloque, "name", "?"), "args": json.dumps(args, ensure_ascii=False, default=str)[:400], "mal": mal,
+                                   "espera": not mal and str(salida).startswith("NO ESTÁ HECHO"), "dice": str(salida)[:400] if mal else ""})
             resultado = {"type": "tool_result", "tool_use_id": bloque.id, "content": documentos.a_medida(salida)}
             if mal:
                 resultado["is_error"] = True

@@ -19,7 +19,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import (VERSION, actualiza, agenda, aprueba_acta, averias, avisos, cartera, cobros, conectores, control, copia, copia_plano, correo, cuaderno, declara, despacho, diario,
+from . import (VERSION, actualiza, agenda, aprendido, aprueba_acta, averias, avisos, cartera, cobros, conectores, control, copia, copia_plano, correo, cuaderno, declara, despacho, diario,
                ejecuta_correo, en_nube, encargos, enlace, entrega, escenas, estante, fluida, gemela, gente, graba_reunion, habilidades, historial, informes, iniciativa, instala, lugar, maquetas, maquina, monday,
                monday_agentes, monday_guia, monday_proyectos, monday_tablero, montaje, nube, oye, pc, pedidos, procesa_reunion, procesos, programas, proyectos, recados, reunion, reuniones,
                reuniones_vista, rutinas, tablero, taller, tareas, tecla, tiempo, vista_plano, vozpro)
@@ -36,7 +36,7 @@ ARCHIVOS = {
     "/escenas.js": ("escenas.js", "text/javascript"), "/tareas.js": ("tareas.js", "text/javascript"),
     "/carta.js": ("carta.js", "text/javascript"), "/programa.js": ("programa.js", "text/javascript"), "/nube.js": ("nube.js", "text/javascript"),
     "/parte.js": ("parte.js", "text/javascript"), "/atenta.js": ("atenta.js", "text/javascript"),
-    "/gasto.js": ("gasto.js", "text/javascript"), "/maqueta.js": ("maqueta.js", "text/javascript"), "/cielo.js": ("cielo.js", "text/javascript"), "/cobro.js": ("cobro.js", "text/javascript"), "/pedido.js": ("pedido.js", "text/javascript"),
+    "/gasto.js": ("gasto.js", "text/javascript"), "/aprende.js": ("aprende.js", "text/javascript"), "/maqueta.js": ("maqueta.js", "text/javascript"), "/cielo.js": ("cielo.js", "text/javascript"), "/cobro.js": ("cobro.js", "text/javascript"), "/pedido.js": ("pedido.js", "text/javascript"),
     # Las reuniones: grabarlas con el microfono de la ventana, y su panel.
     "/graba.js": ("graba.js", "text/javascript"), "/reuniones.js": ("reuniones.js", "text/javascript"),
     # Las conexiones con los programas de la persona, y su panel.
@@ -965,6 +965,8 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
             self._responde(_json(self._nube(dato)))
         elif ruta == "iniciativa":
             self._responde(_json(iniciativa.desde_ventana(dato)))
+        elif ruta == "aprende":
+            self._responde(_json(aprendido.desde_ventana(dato)))
         elif ruta == "programa":
             # La version de LIV y su copia de seguridad. Lo que cambia algo de verdad pide reiniciar.
             que, reinicia = str(dato.get("que") or ""), False

@@ -9,7 +9,7 @@ import queue
 import threading
 import time
 
-from . import averias, habla, hilo, lugar, hoja, maquetas, nube, registro, sesion, trabajos_vista
+from . import aprende, averias, habla, hilo, lugar, hoja, maquetas, nube, registro, sesion, trabajos_vista
 from .errores import Fallo
 
 
@@ -90,6 +90,8 @@ class Cuenta:
                 self._linea({"t": "nota", "d": trabajos_vista.SIN_REGISTRAR})
             self._linea({"t": "fin", **fin})
             sesion.acaba_a_medias(v.sesion.id, self._pedido, self._a_medias, () if v.chat else [x["ve"] for x in espera])
+            if fin.get("como") == "completo":
+                aprende.mira(a.agente(v.chat or ""), v.chat or "")
 
     def _cuenta(self, trabajo) -> dict:
         """El agente trabaja en su hilo y aqui se va contando lo que pasa. Da lo que lleva el `fin`."""

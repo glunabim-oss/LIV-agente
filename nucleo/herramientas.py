@@ -17,7 +17,7 @@ from typing import Callable
 
 from .errores import Fallo
 from .propuesta import Propuesta
-from . import (agenda, aprueba_acta, archivos, avisos, cobros, consumo, contactos, correo, cuaderno, declara, diario, edita, ejecuta_correo, encargos, entrega, entregado, graba_reunion,
+from . import (agenda, aprendido, aprueba_acta, archivos, avisos, cobros, consumo, contactos, correo, cuaderno, declara, diario, edita, ejecuta_correo, encargos, entrega, entregado, graba_reunion,
                habilidades, historial, informes, iniciativa, manejo, memoria, monday, monday_agentes, monday_tablero, pagado, paginas, pantallas, pc, pedidos, personalidad, plano,
                programas, proyectos, repartir, reuniones, reuniones_vista, rutinas, tablero, taller, tareas, tiempo, vinculos, vista, whatsapp)
 
@@ -1440,6 +1440,14 @@ CATALOGO = (
          "hasta": {**TEXTO, "description": "Opcional. AAAA-MM-DD."}},
         lambda a: pagado.dice(a.get("proyecto"), a.get("quien"), a.get("desde"), a.get("hasta")),
         lambda a: "los pagos" + (" · " + _corta(a.get("proyecto") or a.get("quien"), 40) if a.get("proyecto") or a.get("quien") else ""), sale=True),
+    Herramienta(
+        "lo_aprendido",
+        "Lo que has aprendido tú sola de sus correcciones y de tus tropiezos con los programas: `ver` lo lista; `quitar`, con su `numero`, olvida una (solo cuando "
+        "te lo pida, y mira antes cuál es). Aprendes sola al acabar: no hace falta que lo apuntes. Para «¿qué has aprendido?», «olvida lo de las capas».",
+        {"accion": {"type": "string", "enum": ["ver", "quitar"]},
+         "numero": {"type": "integer", "description": "Para quitar: su número en la lista."}},
+        lambda a: "Olvidado: " + aprendido.quita(a.get("numero"))["regla"] if a.get("accion") == "quitar" else aprendido.dice(),
+        lambda a: "olvidar algo aprendido" if a.get("accion") == "quitar" else "lo aprendido", ("accion",), recela=lambda a: a.get("accion") == "quitar"),
 )
 
 # La busqueda en internet la hace Anthropic en sus servidores: aqui solo se pide.
@@ -1473,7 +1481,7 @@ SIN_TEMA = ("recordar", "olvidar", "habilidad", "guardar_habilidad", "borrar_hab
             "modelar_aparte", "colocar_ventana",
             # Abrir AutoCAD o mirar la pantalla no es querer ver «Tu PC»: la ventana se queda donde esta.
             "abrir", "ver_pantalla", "ejecutar", "usar_el_pc", "plano_autocad",
-            "cambios_en_planos", "repartir", "informe")
+            "cambios_en_planos", "repartir", "informe", "lo_aprendido")
 # Con estas se esta trabajando: la ventana pasa a «Trabajar», que es donde se ve lo que se va haciendo.
 TRABAJA = ("usar_programa", "usar_el_pc", "modelar_aparte", "plano_autocad", "informe")
 _TEMA = {nombre: tema_ for tema_, nombres in TEMAS.items() for nombre in nombres}

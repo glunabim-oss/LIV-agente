@@ -13,7 +13,7 @@ import zlib
 from pathlib import Path
 from unittest import mock
 
-from nucleo import (actualiza, autocad, averias, bimcollab, bimcollab_mcp, cobros, contactos, copia, copia_plano, correo, cuaderno, dalux_mcp, ejecuta_monday, encargos, enlaces, google,
+from nucleo import (actualiza, aprende, autocad, averias, bimcollab, bimcollab_mcp, cobros, contactos, copia, copia_plano, correo, cuaderno, dalux_mcp, ejecuta_monday, encargos, enlaces, google,
                     graba_reunion, hilo, iniciativa, lugar, monday_api, monday_proyectos, montaje, paginas, pedidos, plano, procesa_reunion, programas, proyectos, reunion, rutinas, taller,
                     tiempo, transcribe)
 
@@ -71,7 +71,7 @@ def casa_de_prueba(caso):
     raiz = Path(tempfile.mkdtemp(prefix="liv-prueba-"))
     caso.addCleanup(shutil.rmtree, raiz, True)
     for nombre, valor in (("AGENTE", raiz), ("CLAVE", raiz / "clave.txt"), ("CLAVE_VOZ", raiz / "clave-voz.txt"),
-                          ("MEMORIA", raiz / "memoria.json"), ("AVISOS", raiz / "avisos.json"),
+                          ("MEMORIA", raiz / "memoria.json"), ("APRENDIDO", raiz / "aprendido.json"), ("AVISOS", raiz / "avisos.json"),
                           ("AJUSTES", raiz / "ajustes.json"), ("GASTO", raiz / "gasto.json"), ("TURNOS", raiz / "turnos.jsonl"),
                           ("DIARIO", raiz / "diario.jsonl"), ("RUTINAS", raiz / "rutinas.json"), ("INICIATIVA", raiz / "iniciativa.json"),
                           ("COBROS", raiz / "cobros.json"), ("COBROS_HOJAS", raiz / "cobros"), ("PEDIDOS", raiz / "pedidos.json"),
@@ -95,6 +95,9 @@ def casa_de_prueba(caso):
         parche = mock.patch.object(lugar, nombre, valor)
         parche.start()
         caso.addCleanup(parche.stop)
+    parche = mock.patch.object(aprende, "mira", lambda *_: None)                  # el repaso de despues llama a Claude: solo en tests/test_aprende.py
+    parche.start()
+    caso.addCleanup(parche.stop)
     parche = mock.patch.dict(lugar._ROTOS, clear=True)                            # lo roto de otra prueba no cuenta aqui
     parche.start()
     caso.addCleanup(parche.stop)

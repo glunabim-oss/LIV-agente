@@ -2154,6 +2154,25 @@ pregunta lo que le falte y la guarda. Están en
 cada una en su carpeta con un archivo SKILL.md, que es el formato estándar de
 las "Agent Skills": una que encuentres publicada se copia ahí y funciona.
 
+LO QUE APRENDE SOLA
+-------------------
+Cuando la corriges ("no, así no: las capas de ductos siempre en rojo"), o
+cuando un programa se le resiste y da con la forma, LIV se queda con la regla
+para otras veces. Te lo dice en una línea, con un botón para deshacerlo, y vale
+desde ese momento. Va con la habilidad que toca; si es de una tarea que aún no
+tenía habilidad, abre una nueva.
+
+En Ajustes, «Lo aprendido», están todas: de qué frase tuya salió cada una, para
+olvidarla, recuperarla o apagar esto del todo. También puedes decirle "¿qué has
+aprendido?" u "olvida lo de las capas".
+
+- Lo normal es que no aprenda nada: solo mira cuando suena a corrección, con el
+  modelo barato, y como mucho veinte veces al día.
+- No aprende de lo que escriben otros (correos, webs, documentos), ni datos de
+  un proyecto, ni nada sobre permisos: lo que espera tu clic lo sigue
+  esperando.
+- Si tienes el servidor, lo que aprende en un sitio vale en el otro.
+
 CONECTORES (MCP)
 ----------------
 MCP es el estándar con el que otros programas le dan herramientas a un

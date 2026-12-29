@@ -15,14 +15,15 @@ herramienta `habilidad` cuando le hacen falta: una habilidad que no se usa no
 cuesta nada.
 
 Hay dos carpetas: la que trae LIV y la tuya, en tu PC. Si dos se llaman
-igual, gana la tuya.
+igual, gana la tuya. Lo que LIV aprende sola (nucleo/aprendido.py) va detras de
+las instrucciones de la suya, o es una habilidad entera si aun no la habia.
 """
 from __future__ import annotations
 
 import re
 from pathlib import Path
 
-from . import lugar
+from . import aprendido, lugar
 from .errores import Fallo
 
 DE_FABRICA = Path(__file__).resolve().parent.parent / "habilidades"
@@ -61,6 +62,7 @@ def _lee(skill: Path) -> tuple[dict, str] | None:
 def todas() -> dict[str, dict]:
     """Las habilidades que hay, por nombre: {descripcion, carpeta, tuya}."""
     hay: dict[str, dict] = {}
+    de_otro_sitio = set()
     for carpeta in _carpetas():
         try:
             dentro = sorted(p for p in carpeta.iterdir() if p.is_dir())
@@ -75,9 +77,13 @@ def todas() -> dict[str, dict]:
             if not NOMBRE.fullmatch(nombre):
                 continue
             if lugar.nube() and cabecera.get("donde") == "pc":        # las de AutoCAD y SketchUp: en el servidor no hay con que
+                de_otro_sitio.add(nombre)
                 continue
             hay[nombre] = {"descripcion": " ".join(cabecera.get("description", "").split())[:DESCRIBE],
                            "carpeta": sitio, "tuya": carpeta == lugar.HABILIDADES}
+    for nombre, para in aprendido.nuevas().items():
+        if nombre not in hay and nombre not in de_otro_sitio:
+            hay[nombre] = {"descripcion": para[:DESCRIBE], "carpeta": None, "tuya": True}
     return hay
 
 
@@ -101,8 +107,11 @@ def carga(nombre: str, archivo: str = "") -> str:
         hay = ", ".join(sorted(todas())) or "ninguna"
         raise Fallo(f"No hay ninguna habilidad llamada «{nombre}». Las que hay: {hay}.",
                     "HABILIDAD_NO", 404)
-    carpeta: Path = dato["carpeta"]
-    archivo = str(archivo or "").strip()
+    carpeta, archivo = dato["carpeta"], str(archivo or "").strip()
+    if carpeta is None:                           # solo hay lo que ha aprendido
+        if archivo:
+            raise Fallo(f"Esa habilidad no tiene ningún archivo «{archivo}».", "HABILIDAD_ARCHIVO", 404)
+        return aprendido.tras(nombre)
     if archivo:
         pedido = (carpeta / archivo).resolve()
         if carpeta.resolve() not in pedido.parents or not pedido.is_file():
@@ -118,7 +127,7 @@ def carga(nombre: str, archivo: str = "") -> str:
     if otros:
         texto += ("\n\n[Esta habilidad trae además estos archivos; pídelos con `habilidad` y su "
                   "nombre en `archivo` si las instrucciones los mencionan: " + ", ".join(otros) + "]")
-    return texto or "Esta habilidad no tiene instrucciones escritas."
+    return "\n\n".join(x for x in (texto, aprendido.tras(nombre)) if x) or "Esta habilidad no tiene instrucciones escritas."
 
 
 def guarda(nombre: str, descripcion: str, instrucciones: str) -> str:
@@ -152,6 +161,10 @@ def borra(nombre: str) -> str:
         raise Fallo(f"No hay ninguna habilidad llamada «{nombre}».", "HABILIDAD_NO", 404)
     if not dato["tuya"]:
         raise Fallo("Esa habilidad viene con LIV y no se puede borrar.", "HABILIDAD_FIJA", 400)
-    import shutil
-    shutil.rmtree(dato["carpeta"], ignore_errors=True)
+    for x in aprendido.lecciones():
+        if x["habilidad"] == nombre:
+            aprendido.quita(x["n"])
+    if dato["carpeta"] is not None:
+        import shutil
+        shutil.rmtree(dato["carpeta"], ignore_errors=True)
     return f"Borrada la habilidad «{nombre}»."
