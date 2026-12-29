@@ -5,7 +5,7 @@ import time
 import unittest
 from unittest import mock
 
-from nucleo import trabajos_vista, hoja, agente, cola, coordinador, herramientas, hilo, lugar, programas, proyectos, repartir, reparto, taller, trabajos
+from nucleo import trabajos_vista, hoja, agente, cola, coordinador, herramientas, hilo, lugar, proyectos, repartir, reparto, taller, trabajos
 from nucleo.errores import Fallo
 from tests.apoyo import casa_de_prueba, png, respuesta
 from tests.test_agente import usa
@@ -540,19 +540,6 @@ class RepartoTests(unittest.TestCase):
         self.para.set()
         with self.assertRaises(reparto.Dejalo):
             self.coge("sketchup", "b")
-
-    def test_what_one_chat_prepared_in_revit_is_not_applied_from_another(self):
-        uno, otro = trabajos.nuevo("cambia los ductos")["id"], trabajos.nuevo("cambia los muros")["id"]
-        programas._PREPARADO.append("UPDATE ductos")
-        programas._PREPARA[0] = uno
-        with hilo.dentro(uno):
-            programas._de_otro_chat()
-        with hilo.dentro(otro), self.assertRaises(Fallo) as mal:
-            programas._de_otro_chat()
-        self.assertEqual(mal.exception.code, "REVIT_DE_OTRO")
-        trabajos.haz({"hace": "borra", "id": uno})
-        with hilo.dentro(otro):
-            programas._de_otro_chat()              # aquel chat ya no esta: no se queda bloqueado para siempre
 
 
 class ClicTests(unittest.TestCase):

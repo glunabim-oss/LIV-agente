@@ -573,6 +573,7 @@ para verlo. «Parar» para solo el que tienes delante.
   un plano o un modelo delante, y dos a la vez se lo pisarían. El segundo espera
   a que el primero acabe, y te dice a cuál espera.
 - Lo que preparas en Revit desde un chat se aplica o se descarta desde ese chat.
+  Si quedó algo preparado de otro día, la tarjeta lo enseña y te lo avisa.
 - Cada agente gasta lo suyo: tres trabajos a la vez cuestan lo mismo que esos
   tres uno detrás de otro, pero se gastan en menos tiempo.
 - Con varios en marcha, los chats contestan por escrito, sin voz, salvo que
@@ -1637,7 +1638,8 @@ Cómo trabaja en ellos:
   Es una ayuda para mirar: los textos salen como un recuadro, y si el plano es
   muy grande pueden faltar objetos y te lo dice. Con los scripts de AutoCAD
   apagados, cada objeto es un recuadro. Guarda los dibujos de los últimos
-  cambios, solo en tu PC, y también se abren desde «Planos que he cambiado».
+  cambios, solo en tu PC, y también se abren desde
+  «Planos y modelos que he cambiado».
 - SI UN OBJETO NO QUEDA BIEN: LIV mira los objetos uno por uno después de cada
   cambio. Si alguno no cuadra te dice cuál es (qué es, su capa y su código), qué
   medida tiene y cuál debía tener, y te lo deja centrado en AutoCAD. Si no
@@ -1652,8 +1654,21 @@ Cómo trabaja en ellos:
   tiene que estar guardado con un nombre. Lleva lo último que guardaste: si
   tienes algo sin guardar, la tarjeta te lo avisa. Quedan las 10 últimas de
   cada plano.
-- PARA VOLVER ATRÁS: cierra el dibujo sin guardar, o abre la copia. No cuentes
-  con Ctrl+Z: puede no deshacer lo que hace LIV en AutoCAD.
+- MODELOS DE REVIT: funciona igual, y es la parte más nueva. LIV prepara los
+  cambios, los ensaya dentro de Revit sin dejarlos puestos, y la tarjeta te dice
+  en palabras qué dato cambia, qué ponía y qué pondrá, y en cuántos elementos.
+  Con tu clic entra todo o no entra nada. Después le pregunta al modelo, dato a
+  dato, si ha quedado así; que el conector diga «hecho» no le basta.
+  . No toca nada si tienes delante otro modelo, o si alguien ha cambiado esos
+    datos desde que viste la tarjeta. Te lo dice y te enseña otra.
+  . Lo que borres puede llevarse lo que depende de ello (puertas de un muro,
+    cotas, etiquetas): lo avisa antes y, si puede contarlo, dice cuántos fueron.
+  . De un muro, un nivel o una familia nuevos, y de los scripts, solo sabe lo
+    que contesta Revit: ahí dice «hecho, según el programa».
+  . No hace copia del archivo .rvt: guarda tú antes. Lo que entra es un solo
+    paso de «Deshacer» de Revit.
+- PARA VOLVER ATRÁS EN AUTOCAD: cierra el dibujo sin guardar, o abre la copia.
+  No cuentes con Ctrl+Z: puede no deshacer lo que hace LIV en AutoCAD.
 - «HECHO Y COMPROBADO»: al acabar, LIV vuelve a leer el plano y mira objeto
   por objeto si su capa, su sitio y su tamaño son los previstos. Si alguno no
   lo está, te dice cuántos y en qué capas.

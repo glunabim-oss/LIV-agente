@@ -86,7 +86,7 @@ class PlanoTests(ConHistorial):
         with mal(), self.assertRaises(Fallo) as f:
             plano.hace(LIMPIA, propuesta)
         self.assertEqual(f.exception.code, "PLANO_SIN_ANOTAR")
-        self.assertIn("No he tocado el plano", str(f.exception))
+        self.assertIn("No he tocado nada", str(f.exception))
         self.assertEqual(self.acad.mandado, [])
         # y si falla justo en el «voy a enviar», tampoco
         suya = plano.propone(LIMPIA)

@@ -10,7 +10,7 @@ en el codigo por su cuenta (nucleo/lee_codigo.py), con su nombre cada cosa.
 """
 from __future__ import annotations
 
-from . import control_cad, entrega, lee_codigo, maquetas, orden_cad, plano, programas
+from . import control_cad, entrega, lee_codigo, maquetas, orden_cad, orden_revit, plano, programas
 from .orden_cad import corto as _corto, hace as _hace
 from .propuesta import Propuesta
 
@@ -44,6 +44,13 @@ def _orden(args: dict, propuesta: Propuesta | None) -> dict:
         titulo = propuesta.dibujo.get("titulo") if propuesta else ""
         return {**orden_cad.tarjeta(herramienta, datos), "donde": donde + (f" · {titulo}" if titulo else "")}
     ojo = [o[:1].upper() + o[1:] for o in (p.avisa(herramienta, datos) if p.avisa else [])]
+    if p.id == "revit":
+        titulo = propuesta.dibujo.get("titulo") if propuesta else ""
+        donde += f" · {titulo}" if titulo else ""
+        if herramienta == "apply_changes":        # lo que hay en la cola solo lo sabe quien la ha leido: sin eso, la tarjeta de siempre
+            suya = propuesta.dibujo["claro"]
+            return {**suya, "donde": donde, "ojo": [*suya["ojo"], *ojo]}
+        return {**orden_revit.tarjeta(herramienta, datos), "donde": donde, "ojo": ojo, "vuelta": ""}
     puntos = []
     if p.id == "monday":
         from . import monday, monday_reglas

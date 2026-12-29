@@ -163,8 +163,8 @@ def por_revisar() -> dict | None:
 
 def con_marca() -> Fallo:
     fallo = Fallo("No he tocado nada. El historial de mis cambios en los planos se ha dañado, y puede haber un cambio a medias que ya no consta. Hasta que la persona mire sus "
-                  "planos y pulse «Ya los he mirado» en la tarjeta que tiene en la ventana, no cambio nada en AutoCAD. Mirar y leer sí puedo.", "HISTORIAL_POR_REVISAR", 409)
-    fallo.claro = "No cambio nada en AutoCAD hasta que mires tus planos: mi historial de cambios se ha dañado. Tienes la tarjeta en «Trabajar»."
+                  "planos y modelos y pulse «Ya los he mirado» en la tarjeta que tiene en la ventana, no cambio nada en AutoCAD ni en Revit. Mirar y leer sí puedo.", "HISTORIAL_POR_REVISAR", 409)
+    fallo.claro = "No cambio nada en AutoCAD ni en Revit hasta que mires tus planos y modelos: mi historial de cambios se ha dañado. Tienes la tarjeta en «Trabajar»."
     return fallo
 
 

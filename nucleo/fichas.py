@@ -79,7 +79,9 @@ HACE = {
         "recall_knowledge": "Lo que ya aprendió del modelo", "revit_api_lookup": "Consultar la API de Revit",
         "manage_documents": "Abrir, guardar y sincronizar modelos", "manage_parameters": "Ver o cambiar parámetros",
         "manage_selection": "Ver o cambiar lo seleccionado", "manage_dimensions": "Ver o crear cotas", "family_parameters": "Parámetros de familia",
-        "manage_dialogs": "Los avisos que saca Revit", "apply_changes": "Aplicar los cambios preparados", "execute_csharp": "Scripts de C#"},
+        "manage_dialogs": "Los avisos que saca Revit", "apply_changes": "Aplicar los cambios preparados", "execute_csharp": "Scripts de C#",
+        "create_elements": "Crear elementos: muros, niveles, familias…", "transform_elements": "Mover, girar, copiar o borrar elementos",
+        "visual_override": "Colores y visibilidad en una vista"},
     "autocad": {
         "dwg_health": "Comprobar que AutoCAD contesta", "dwg_get_drawing_info": "El dibujo abierto: unidades, límites y contenido",
         "dwg_get_drawing_profile": "Cómo está organizado el dibujo", "dwg_list_layers": "Las capas", "dwg_list_blocks": "Los bloques y cuántos hay",

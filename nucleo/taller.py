@@ -162,6 +162,6 @@ def panel() -> dict:
             "chat": trabajos_vista.resumen(hilo.en()) if hilo.en() else None,
             "vista": {k: vista[k] for k in ("n", "programa", "accion")} if vista and (hilo.en() or vista["programa"] == nombre) else None,
             "informe": informes.vista(hilo.en()),
-            "planos": historial.breve() if cual in ("", "autocad") else {"filas": [], "total": 0},
+            "planos": historial.breve(programa=cual) if cual in ("", "autocad", "revit") else {"filas": [], "total": 0},
             "actos": [{"cuando": str(a.get("cuando") or "")[11:16], "accion": fichas.HACE.get(de, {}).get(str(a.get("accion") or ""), str(a.get("accion") or "")), "como": a.get("como"),
                        "bien": a.get("bien") is True} for a, de in _actos(cual)]}

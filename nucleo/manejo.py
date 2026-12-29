@@ -105,9 +105,10 @@ def veda(quien: dict) -> str:
         return "Esa es la ventana de LIV: tus permisos los das tú."
     if programa in NAVEGADORES and (BANCO.search(titulo) or SECRETOS.search(titulo)):
         return "Parece un banco, un pago o tus contraseñas: eso lo haces tú."
-    if programa == "acad.exe":
+    from . import sitios
+    if suyo := next((s.id for s in sitios.SITIOS.values() if s.exe == programa), ""):
         from . import control_cad                  # con el raton tambien se cambia un plano: el mismo control
-        return control_cad.quieto()
+        return control_cad.quieto(suyo)
     return ""
 
 

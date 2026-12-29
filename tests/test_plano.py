@@ -8,7 +8,7 @@ import threading
 import unittest
 from unittest import mock
 
-from nucleo import control_cad, autocad, agente, almacen, copia_plano, encargos, enlaces, evidencia_cad as ev, guion_cad, herramientas, llaves, lugar, nube, orden_cad, permiso, plano, programas
+from nucleo import control_cad, autocad, agente, almacen, copia_plano, encargos, enlaces, ejecuta_revit, evidencia_cad as ev, guion_cad, herramientas, llaves, lugar, nube, orden_cad, permiso, plano, programas
 from nucleo.errores import Fallo
 from tests.apoyo import Red, casa_de_prueba, respuesta
 
@@ -699,7 +699,8 @@ class CabezaTests(ConPlano):
         self.assertEqual({p["model"] for p in self.red.pedidos}, {nube.RAPIDO})
         a = self.agente(self.usa("usar_programa", {"programa": "revit", "herramienta": "create_wall", "datos": {}}), self.fin())
         visto = []
-        a.turno("levanta un muro en Revit", visto.append)
+        with mock.patch.object(ejecuta_revit, "para_pedir", return_value={"programa": "revit", "pid": 7, "id": "p", "titulo": "Torre.rvt", "archivo": ""}):
+            a.turno("levanta un muro en Revit", visto.append)
         self.assertTrue(any(e["t"] == "permiso" for e in visto), visto)
         self.assertEqual([p["model"] for p in self.red.pedidos], [nube.RAPIDO, nube.CAPAZ])
 

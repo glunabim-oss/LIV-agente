@@ -4,8 +4,16 @@
 """
 from __future__ import annotations
 
-from . import ejecuta_cad, programas
+from . import control_cad, ejecuta_cad, ejecuta_revit, programas, sitios
+
+QUIEN = {"autocad": ejecuta_cad, "revit": ejecuta_revit}
 
 
 def monta() -> None:
-    programas.pon_ejecutor("autocad", ejecuta_cad)
+    for cual, quien in QUIEN.items():
+        programas.pon_ejecutor(cual, quien)
+
+
+def comprueba(cual: str) -> str:
+    """El boton «Que lo mire LIV» de un cambio que no se sabe como quedo: lo mira quien lleva ese programa."""
+    return QUIEN[sitios.de(control_cad.busca(cual).op.destino).id].comprueba(cual)

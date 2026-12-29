@@ -66,8 +66,6 @@ _HACE: dict[str, str] = {}        # lo que se esta haciendo ahora con cada conex
 _FALLO: dict[str, str] = {}       # lo ultimo que fue mal en cada una
 _VISTA: dict = {}                 # la ultima imagen que ha devuelto un programa
 _VISTAS: dict[str, dict] = {}     # y la ultima de cada chat de «Trabajar»
-_PREPARADO: list[str] = []        # lo que se ha preparado en Revit y todavia no se ha aplicado
-_PREPARA = [""]                   # y que chat lo preparo
 # Un script libre con nombre de otra manera, en un programa que cambie sus herramientas.
 SUENA_A_SCRIPT = re.compile(r"(execute|eval|run|send)_?(code|script|lisp|csharp|c_sharp|python|command|shell|sql)"
                             r"|graphql|all_.*api|arbitrary")
@@ -137,9 +135,6 @@ def _ojo_revit(h, d) -> list[str]:
         sale.append("guarda el modelo en el disco.")
     if hace == "delete" or (h == "manage_documents" and hace == "close"):
         sale.append("borra elementos del modelo." if hace == "delete" else "cierra el documento.")
-    if h == "apply_changes":
-        sale.append("aplica al modelo abierto lo que estaba preparado:\n" + ("\n".join(_PREPARADO) or
-                    "(no sé qué hay: lo preparó otra sesión. Pide antes un ensayo.)"))
     return sale
 
 
@@ -252,8 +247,10 @@ PROGRAMAS: tuple[Programa, ...] = (
                "apply_changes": ("dryRun", {True})},
         prueba=("ping", {}), avisa=_ojo_revit,
         consejo="Empieza con ping y list_revit_instances. Para muchos datos, sync_db y query_sql. Para cambiar muchos "
-                "elementos: stage_sql, apply_changes con dryRun en true para ensayar, cuéntale el resultado, y solo "
-                "entonces apply_changes de verdad. Medidas en mm. No sincronices con el central si no te lo piden."),
+                "elementos: stage_sql y después apply_changes; LIV lo ensaya antes de pedir permiso, le enseña a la persona cada "
+                "cambio, lo aplica entero o nada y lo comprueba en el modelo. Lo preparado sigue en la cola aunque se cierre LIV: "
+                "si la persona dice que no, o cambia de idea, bórralo con stage_sql (DELETE). sync_db, con las categorías y los "
+                "parámetros que vayas a cambiar. Medidas en mm. No sincronices con el central si no te lo piden."),
     Programa(
         "autocad", 5, "AutoCAD", _DISENO, 1, "leer el dibujo abierto y cambiarlo con permiso", "local",
         pagina="https://github.com/bimwright/dwg-mcp/releases/latest", revisada="2.6.2 (bimwright, Apache-2.0)",
@@ -840,8 +837,6 @@ def desconecta(p: Programa) -> str:
     """Se cierra y se olvida su llave. Lo que haya que decirle a la persona, si queda algo por hacer."""
     enlaces.ACTIVOS.cierra(p.id)
     _FALLO.pop(p.id, None)
-    if p.id == "revit":
-        _PREPARADO.clear()
     if p.id == "sketchup":
         _quita_sketchup()
     if p.id in google.PERMISOS:
@@ -1013,23 +1008,24 @@ def explicado(args: dict) -> dict:
 
 
 def propone(args: dict) -> Propuesta:
-    """Lo que se ensena al pedir permiso: entero, o no se pide. En AutoCAD lleva el dibujo donde se va a escribir."""
+    """Lo que se ensena al pedir permiso: entero, o no se pide. En AutoCAD y en Revit lleva el dibujo o el modelo donde se va a escribir."""
     p, herramienta, datos, como, enlace = valida(args)
     if p.id == "sketchup" and not _su_abierto():
         raise fallo_cerrado(p, True)              # un permiso para algo que no se va a poder hacer no sirve
     if como == "script":
         explicado(args)
     proyecto = _proyecto(args)
-    dibujo = None
+    dibujo, suyo = None, {}
     lineas = [f"Programa: {p.nombre}", f"Acción: {herramienta}" + (" (script libre)" if como == "script" else "")]
-    if p.id == "autocad" and como != "lee":
+    if p.id in CON_EJECUTOR and como != "lee":
         try:
             dibujo = _ejecutor(p).para_pedir(herramienta, datos)
         except Fallo as fallo:
             fallo.claro = getattr(fallo, "claro", "") or en_breve(p, fallo)
             raise
+        suyo = {k: dibujo.pop(k) for k in ("detalle",) if k in dibujo}       # lo que ensena entero quien lleva ese programa
         if dibujo["titulo"]:
-            lineas.append("Dibujo: " + dibujo["titulo"])
+            lineas.append(("Dibujo: " if p.id == "autocad" else "Modelo: ") + dibujo["titulo"])
         if dibujo.get("repite"):
             lineas.append("OJO: " + dibujo["repite"]["dice"])
     if proyecto:
@@ -1048,7 +1044,9 @@ def propone(args: dict) -> Propuesta:
         lineas.append("OJO: " + ojo)
     # Un script se lee como script; lo demas, campo a campo.
     guion = next((datos[c] for c in ("code", "lisp", "script") if isinstance(datos.get(c), str)), None)
-    if como == "script" and guion is not None:
+    if suyo:
+        lineas += [""] + suyo["detalle"]
+    elif como == "script" and guion is not None:
         resto = {k: v for k, v in datos.items() if v is not guion}
         lineas += ["", guion] + (["", json.dumps(resto, ensure_ascii=False, indent=1)] if resto else [])
     else:
@@ -1063,15 +1061,6 @@ def propone(args: dict) -> Propuesta:
     return Propuesta.de(texto, **({"dibujo": dibujo} if dibujo else {}))
 
 
-def _de_otro_chat() -> None:
-    """Lo preparado en Revit se aplica todo junto: lo de un chat no puede salir con el clic dado en otro."""
-    from . import trabajos                         # aqui, que trabajos importa este modulo
-    otro = _PREPARA[0]
-    if _PREPARADO and otro and otro != hilo.en() and trabajos.hay(otro):
-        raise Fallo(f"En Revit hay cambios preparados desde otro chat, «{trabajos.fila(otro)['titulo']}», sin aplicar. Dile a la persona que "
-                    "primero los aplique o los descarte allí: si no, saldrían mezclados.", "REVIT_DE_OTRO", 409)
-
-
 class Ejecutor(Protocol):
     """Quien controla los cambios de un programa donde no se manda nada directamente: lo anota, lo manda y mira como quedo."""
 
@@ -1080,7 +1069,7 @@ class Ejecutor(Protocol):
 
 
 # Este modulo no conoce a los que lo usan: se los pone `montaje` al arrancar. Si falta, no se hace; nunca se va por el otro camino.
-CON_EJECUTOR = frozenset({"autocad"})
+CON_EJECUTOR = frozenset({"autocad", "revit"})
 _EJECUTORES: dict[str, Ejecutor] = {}
 
 
@@ -1100,8 +1089,6 @@ def usa(args: dict, propuesta: Propuesta | None = None):
     """Hacerlo. Aqui ya se ha mirado si pedia permiso; se vuelve a mirar que se puede. `propuesta` es la que se aprobo."""
     p, herramienta, datos, como, enlace = valida(args)
     proyecto, empezo = _proyecto(args), time.monotonic()
-    if p.id == "revit" and herramienta in ("stage_sql", "apply_changes"):
-        _de_otro_chat()
     pone = maquetas.poniendo(datos.get("boceto")) if p.id == "sketchup" and herramienta == "crear_equipo" else contextlib.nullcontext()
     try:
         with pone:
@@ -1122,13 +1109,6 @@ def usa(args: dict, propuesta: Propuesta | None = None):
         enlaces.ACTIVOS.aguanta(p.id, 2 * 3600 if isinstance(salida, str) and '"en_marcha"' in salida[:400] else 0)
     if p.clase == "local" and herramienta != "boceto" and llaves.lee(p.id).get("cerrado"):    # un boceto sale con el programa cerrado
         llaves.guarda(p.id, cerrado=False, contesta="")
-    if p.id == "revit":
-        if herramienta == "stage_sql":
-            _PREPARA[0] = hilo.en()
-            _PREPARADO.append(en_corto(datos.get("sql") or json.dumps(datos, ensure_ascii=False), 1200))
-            del _PREPARADO[:-8]
-        elif herramienta == "apply_changes" and como == "cambia":
-            _PREPARADO.clear()
     apunta(p, herramienta, como, True, proyecto, enlace["version"], datos, "", time.monotonic() - empezo)
     if p.id == "monday" and como == "cambia":
         from . import monday, vista                # aqui, que monday importa este modulo

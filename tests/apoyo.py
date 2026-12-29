@@ -162,8 +162,8 @@ def casa_de_prueba(caso):
     # Las conexiones: ni una abierta ni una llave de otra prueba, y ninguna llega a sus servidores ni abre el navegador.
     abiertos, no_llama = enlaces.Enlaces(), mock.Mock(side_effect=AssertionError("una prueba ha intentado salir a Dalux o a BIMcollab"))
     for donde, nombre, valor in (
-            (enlaces, "ACTIVOS", abiertos), (programas, "_HACE", {}), (programas, "_FALLO", {}), (programas, "_VISTA", {}), (programas, "_VISTAS", {}), (programas, "_PREPARA", [""]),
-            (programas, "_PREPARADO", []), (google, "_ACCESO", {}), (google, "_CURSO", {}),
+            (enlaces, "ACTIVOS", abiertos), (programas, "_HACE", {}), (programas, "_FALLO", {}), (programas, "_VISTA", {}), (programas, "_VISTAS", {}),
+            (google, "_ACCESO", {}), (google, "_CURSO", {}),
             (google, "_pide", mock.Mock(side_effect=AssertionError("una prueba ha intentado llamar a Google"))),
             (bimcollab, "_ACCESO", ["", 0.0]), (bimcollab, "_CURSO", [{}]), (bimcollab_mcp, "_GUARDADO", {}),
             (dalux_mcp, "_GUARDADO", {}), (dalux_mcp, "_PROBADA", [""]), (bimcollab, "_abre", no_llama), (dalux_mcp, "_abre", no_llama),

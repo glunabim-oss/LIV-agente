@@ -3482,6 +3482,13 @@ test('Si falta historial, la tarjeta manda mirar los planos y no pregunta cómo 
   assert.equal(deClase(v,'permiso aclara').length,1);
 });
 
+test('Un cambio dudoso en Revit se cuenta con su programa y su modelo, y sin decir que se cortó si contestó que sí',async()=>{
+  const v=await abre({sesion:()=>({turno:null,permisos:[],abiertas:[{...DUDA,programa:'Revit',lugar:'modelo',suelta:true,copia:'',dijo_si:true}]})});
+  const dice=deClase(v,'permiso aclara')[0].textContent;
+  assert.match(dice,/Revit · Planta\.dwg.*Revit dijo que estaba hecho, pero al leer el modelo no lo veo así.*ni toco ese modelo/s);
+  assert.doesNotMatch(dice,/AutoCAD|se cortó/i);
+});
+
 test('De una orden suelta que no llegó a salir no se ofrece volver a verla: no se guardan sus datos',async()=>{
   const v=await abre({sesion:()=>({turno:null,permisos:[],abiertas:[{...DUDA,estado:'esperando',suelta:true,copia:''}]})});
   const caja=deClase(v,'permiso aclara')[0];

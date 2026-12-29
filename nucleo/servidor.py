@@ -19,7 +19,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import (VERSION, actualiza, agenda, averias, avisos, cartera, conectores, control_cad, copia, copia_plano, cobros, correo, cuaderno, despacho, diario, ejecuta_cad, encargos, entrega, escenas, estante, fluida, gente, habilidades, historial, informes, iniciativa, instala, lugar, maquetas, maquina, monday, monday_agentes, monday_guia, monday_proyectos, monday_tablero, nube, oye, pc, pedidos, procesos, programas, proyectos, recados, reuniones, rutinas, tareas,
+from . import (VERSION, actualiza, agenda, averias, avisos, cartera, conectores, control_cad, copia, copia_plano, cobros, correo, cuaderno, despacho, diario, encargos, entrega, escenas, estante, fluida, gente, habilidades, historial, informes, iniciativa, instala, lugar, maquetas, maquina, monday, monday_agentes, monday_guia, monday_proyectos, monday_tablero, montaje, nube, oye, pc, pedidos, procesos, programas, proyectos, recados, reuniones, rutinas, tareas,
                tablero, taller,
                tecla, tiempo, vozpro, vista_plano)
 from .coordinador import Coordinador
@@ -492,7 +492,7 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
             # Un cambio en un plano que quedo sin saberse, o que no llego a salir: lo que dice la persona con su clic.
             como = str(dato.get("como") or "")
             if como == "mira":
-                dice = ejecuta_cad.comprueba(str(dato.get("id") or ""))
+                dice = montaje.comprueba(str(dato.get("id") or ""))
             elif como == "revisado":
                 dice = control_cad.revisa(str(dato.get("id") or ""))
                 a.agente(self._chat(dato)).anota(f"[Sobre cambios en planos que el historial no puede leer, la persona ha mirado sus planos y ha pulsado que siga: {dice}]")

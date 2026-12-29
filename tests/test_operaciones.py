@@ -229,13 +229,14 @@ class CaminoTests(unittest.TestCase):
 
 class SueltoTests(unittest.TestCase):
     def test_only_the_plan_changes_go_through_the_rules(self):
-        """Solo los modulos de AutoCAD y el ensayo: nadie mas usa el guion ni estas reglas."""
+        """Solo los modulos de AutoCAD y Revit y el ensayo: nadie mas usa el guion ni estas reglas."""
         import re
         from pathlib import Path
         raiz = Path(op.__file__).parent
         usan = {p.name for p in raiz.glob("*.py")
                 if re.search(r"^from \. import .*\b(operaciones|evidencia_cad|guion_cad)\b", p.read_text(encoding="utf-8"), re.M)}
-        self.assertEqual(usan - {"evidencia_cad.py", "ensayo_cad.py", "guion_cad.py"}, {"almacen.py", "autocad.py", "control_cad.py", "ejecuta_cad.py", "historial.py", "plano.py"})
+        self.assertEqual(usan - {"evidencia_cad.py", "ensayo_cad.py", "guion_cad.py"}, {"almacen.py", "autocad.py", "camino.py", "control_cad.py", "ejecuta_cad.py", "ejecuta_revit.py", "evidencia_revit.py",
+                                                                                "historial.py", "plano.py"})
         self.assertEqual(sorted(p.name for p in raiz.glob("*.py") if "guion_cad" in p.read_text(encoding="utf-8") and p.name != "guion_cad.py"), ["ensayo_cad.py", "plano.py"])
         self.assertFalse([p.name for p in raiz.glob("*.py") if p.name != "ensayo_cad.py" and "ensayo_cad" in p.read_text(encoding="utf-8")])
 

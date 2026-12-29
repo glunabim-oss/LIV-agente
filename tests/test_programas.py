@@ -249,9 +249,6 @@ class OjoTests(unittest.TestCase):
     def test_revit_says_what_cannot_be_undone(self):
         self.assertIn("MODELO CENTRAL", self.ojo("revit", "manage_documents", {"action": "sync_with_central"}))
         self.assertIn("no hay vuelta atrás", self.ojo("revit", "manage_documents", {"action": "open", "allowUpgrade": True}))
-        self.assertIn("no sé qué hay", self.ojo("revit", "apply_changes", {}))
-        programas._PREPARADO.append("UPDATE params SET value = 300")
-        self.assertIn("UPDATE params SET value = 300", self.ojo("revit", "apply_changes", {}))
 
     def test_deleting_is_called_deleting(self):
         self.assertIn("borra", self.ojo("monday", "delete_item", {}))
@@ -451,7 +448,8 @@ class AutocadTests(unittest.TestCase):
 
     def test_a_script_is_explained_to_someone_who_does_not_read_code(self):
         orden = {"programa": "Revit", "herramienta": "execute_csharp", "datos": {"code": self.CODIGO}, "proyecto": "ID-014 Torre Norte", "explica": self.EXPLICA}
-        with mock.patch.object(programas, "valida", return_value=(programas.POR_ID["revit"], "execute_csharp", orden["datos"], "script", self.enlace)):
+        with mock.patch.object(programas, "valida", return_value=(programas.POR_ID["revit"], "execute_csharp", orden["datos"], "script", self.enlace)), \
+                mock.patch.object(programas._ejecutor(programas.POR_ID["revit"]), "para_pedir", return_value={"programa": "revit", "pid": 7, "id": "p", "titulo": "", "archivo": ""}):
             c = permiso.claro("usar_programa", orden, programas.propone(orden))
             self.assertEqual(c, {"que": self.EXPLICA["titulo"], "donde": "Revit · ID-014 Torre Norte", "puntos": self.EXPLICA["cambia"], "no_toca": self.EXPLICA["no_toca"],
                                  "leido": ["Cambia qué se ve en las vistas y cómo.", "No he visto llamadas conocidas para borrar, guardar ni sacar archivos."], "si": "Sí, hazlo", "codigo": True})

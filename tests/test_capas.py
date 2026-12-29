@@ -1,15 +1,16 @@
-"""Quien puede llamar a quien en lo de AutoCAD. Si esto se tuerce, se vuelve a escribir en un plano por dos caminos."""
+"""Quien puede llamar a quien en lo de AutoCAD y Revit. Si esto se tuerce, se vuelve a escribir en un plano o en un modelo por dos caminos."""
 import ast
 import re
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from nucleo import ejecuta_cad, montaje, programas
+from nucleo import ejecuta_cad, ejecuta_revit, montaje, programas
 from nucleo.errores import Fallo
 
 RAIZ = Path(programas.__file__).parent
 CAD = ("autocad", "orden_cad", "control_cad", "ejecuta_cad", "plano", "historial")
+REVIT = ("revit", "evidencia_revit", "orden_revit", "ejecuta_revit")
 
 
 def conoce(modulo: str, dentro: bool = True) -> set[str]:
@@ -39,8 +40,18 @@ class CapasTests(unittest.TestCase):
         for i, m in enumerate(orden):
             self.assertFalse(conoce(m) & set(orden[i:]), m)
 
+    def test_revit_neither_and_the_two_programs_do_not_mix(self):
+        orden = ("sitios", "evidencia_revit", "revit", "orden_revit", "camino", "ejecuta_revit")
+        for i, m in enumerate(orden):
+            self.assertNotIn(m, alcanza(m), m)
+            self.assertFalse(conoce(m) & set(orden[i:]), m)
+        self.assertFalse(conoce("ejecuta_revit") & {"autocad", "ejecuta_cad", "plano"})
+        self.assertFalse(conoce("ejecuta_cad") & set(REVIT))
+        for m in ("revit", "evidencia_revit", "orden_revit"):
+            self.assertFalse(conoce(m) & {"control_cad", "almacen", "historial"}, f"{m} no decide ni apunta nada")
+
     def test_programs_do_not_know_who_uses_them(self):
-        self.assertFalse((alcanza("programas") | conoce("programas")) & set(CAD))
+        self.assertFalse((alcanza("programas") | conoce("programas")) & {*CAD, *REVIT, "camino"})
 
     def test_the_history_only_reads(self):
         """Contar lo que se hizo no puede cambiarlo, ni decidir si un dibujo queda libre."""
@@ -51,21 +62,22 @@ class CapasTests(unittest.TestCase):
     def test_only_one_place_sends_a_change(self):
         """Anotar que se manda y anotar que se contesto solo lo hace el camino comun."""
         for m in RAIZ.glob("*.py"):
-            if m.stem not in ("ejecuta_cad", "control_cad"):
+            if m.stem not in ("camino", "control_cad"):
                 self.assertNotRegex(m.read_text(encoding="utf-8"), r"\bapunte\.(?:envia|responde|no_sale)\(", m.name)
 
-    def test_without_who_controls_it_autocad_is_not_touched(self):
+    def test_without_who_controls_it_nothing_is_touched(self):
         montaje.monta()
         self.assertIs(programas._EJECUTORES["autocad"], ejecuta_cad)
+        self.assertIs(programas._EJECUTORES["revit"], ejecuta_revit)
         self.assertEqual(set(programas._EJECUTORES), programas.CON_EJECUTOR)
-        with mock.patch.dict(programas._EJECUTORES, clear=True), mock.patch.object(programas, "valida", return_value=(
-                programas.POR_ID["autocad"], "dwg_erase_entities", {"handles": ["A"]}, "cambia", {"version": "", "herramientas": []})), \
-                mock.patch.object(programas.enlaces.ACTIVOS, "llama") as llama:
-            for haz in (programas.usa, programas.propone):
-                with self.assertRaises(Fallo) as f:
-                    haz({"programa": "autocad", "herramienta": "dwg_erase_entities", "datos": {}})
-                self.assertEqual(f.exception.code, "PROGRAMA_SIN_CONTROL")
-        llama.assert_not_called()
+        for cual, h in (("autocad", "dwg_erase_entities"), ("revit", "apply_changes")):
+            with mock.patch.dict(programas._EJECUTORES, clear=True), mock.patch.object(programas, "valida", return_value=(
+                    programas.POR_ID[cual], h, {"handles": ["A"]}, "cambia", {"version": "", "herramientas": []})), mock.patch.object(programas.enlaces.ACTIVOS, "llama") as llama:
+                for haz in (programas.usa, programas.propone):
+                    with self.assertRaises(Fallo) as f:
+                        haz({"programa": cual, "herramienta": h, "datos": {}})
+                    self.assertEqual(f.exception.code, "PROGRAMA_SIN_CONTROL")
+            llama.assert_not_called()
 
     def test_who_controls_each_program_is_said_when_starting_and_nowhere_else(self):
         """Ni por cargar un archivo, ni por el orden en que se cargan."""
@@ -74,12 +86,12 @@ class CapasTests(unittest.TestCase):
                 self.assertNotRegex(m.read_text(encoding="utf-8"), r"programas\.pon_ejecutor|programas\._EJECUTORES", m.name)
         arranque = (RAIZ.parent / "liv.py").read_text(encoding="utf-8")
         self.assertLess(arranque.index("montaje.monta()"), arranque.index("liv = Liv()"))
-        for cual, quien in (("revit", ejecuta_cad), ("autocad", object())):
+        for cual, quien in (("blender", ejecuta_cad), ("revit", object())):
             with self.assertRaises(ValueError):
                 programas.pon_ejecutor(cual, quien)
 
     def test_autocad_only_uses_the_open_part_of_programs(self):
-        for m in CAD:
+        for m in (*CAD, *REVIT):
             self.assertEqual(re.findall(r"\bprogramas\._\w+", (RAIZ / f"{m}.py").read_text(encoding="utf-8")), [], m)
 
 

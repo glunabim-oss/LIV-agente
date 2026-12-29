@@ -11,42 +11,16 @@ import os
 import re
 import time
 
-from . import almacen, autocad, control_cad, evidencia_cad as ev, historial, operaciones, orden_cad, programas
+from . import almacen, autocad, camino, control_cad, evidencia_cad as ev, historial, operaciones, orden_cad, programas, sitios
 from .errores import Fallo
 from .propuesta import Propuesta
 
 TOPE = 40_000                                     # objetos de un dibujo; con mas, se dice y no se toca
 
 
-@dataclasses.dataclass
-class Hecho:
-    apunte: control_cad.Apunte
-    prueba: dict                                  # lo de antes, para comparar
-    salida: object
-    fallo: Exception | None
-    sabido: str
-
-
-def lleva(dibujo: dict, anota, prepara, manda) -> Hecho:
-    """El camino de todo cambio. `anota` da el apunte; `prepara`, la copia, lo que habra que comparar y el archivo; `manda` lo hace.
-    Vuelve si se hizo o si no se sabe: lo que consta que no llego a hacerse sale como fallo. Quien llama tiene `autocad.CAD`."""
-    apunte = control_cad.reclama(dibujo, anota)   # desde aqui, este dibujo es de este cambio
-    try:
-        autocad.fija(dibujo)
-        copia, prueba, archivo = prepara()
-        control_cad.o_no_se_hace(lambda: apunte.envia(copia, prueba, archivo))        # queda escrito ANTES de llamar
-    except BaseException as exc:
-        apunte.no_sale(exc)
-        raise
-    salida = fallo = None
-    try:
-        salida = manda()
-    except BaseException as exc:                  # noqa: BLE001 - pase lo que pase, queda anotado lo que consta
-        fallo = exc
-    sabido = apunte.responde(fallo)
-    if fallo is not None and (sabido == operaciones.RECHAZADO or not isinstance(fallo, Exception)):
-        raise fallo
-    return Hecho(apunte, prueba, salida, fallo, sabido)
+def lleva(dibujo: dict, anota, prepara, manda):
+    """El camino de todo cambio (`camino`), en AutoCAD. Quien llama tiene `autocad.CAD`."""
+    return camino.lleva(dibujo, autocad.fija, anota, prepara, manda)
 
 
 def foto() -> ev.Foto:
@@ -92,18 +66,13 @@ def cuenta(como) -> dict:
 
 
 def aclara(dibujo: dict) -> str:
-    """Si en ese dibujo quedo un cambio sin saberse, se mira ahora. Si ya se sabe, se dice; si no, no se propone otro."""
-    fila = control_cad.pendiente(dibujo)
-    if fila is None:
-        return ""
-    queda = _mira_como_quedo(fila, dibujo)
-    return f"Mi cambio anterior ({historial.nombre(fila)}) " + ("no dejó ningún cambio que se vea: lo acabo de mirar." if queda.estado in operaciones.SIN_EFECTO else "SÍ se hizo: lo acabo de comprobar. No lo pidas dos veces.")
+    return control_cad.aclara(dibujo, _mira_como_quedo)
 
 
 def comprueba(cual: str) -> str:
     """El boton «Que lo mire LIV»: mirar el plano y ver si aquel cambio se hizo. Solo lee."""
     fila = control_cad.busca(cual)
-    _, pid, suyo = fila.op.destino.split(":", 2)
+    pid, suyo = sitios.partes(fila.op.destino)
     dibujo = {"pid": pid, "id": suyo, "titulo": fila.tarjeta.get("dibujo") or ""}
     with autocad.CAD:
         autocad.abre()
@@ -112,12 +81,11 @@ def comprueba(cual: str) -> str:
         except Fallo as fallo:
             raise Fallo(f"Para comprobarlo tengo que ver «{dibujo['titulo'] or 'ese dibujo'}» tal como quedó, y no lo tengo delante. Ponlo delante en AutoCAD y vuelve a pulsar. "
                         "Si ya lo cerraste, míralo tú y dime cómo está.", "PLANO_NO_DELANTE", 409) from fallo
-        queda = _mira_como_quedo(fila, dibujo)
-    return "Lo he mirado: ese cambio " + ("no dejó nada que se vea; está como antes." if queda.estado in operaciones.SIN_EFECTO else "sí se hizo.")
+        return control_cad.lo_que_se_vio(fila, _mira_como_quedo(fila, dibujo))
 
 
 def _mira_como_quedo(fila: almacen.Fila, dibujo: dict) -> operaciones.Operacion:
-    """Releer el plano por un cambio que quedo sin saberse, y anotarlo. Si sigue sin saberse, es un fallo."""
+    """Releer el plano por un cambio que quedo sin saberse, y anotarlo."""
     # Aqui nadie mas de LIV esta escribiendo: si pone «enviando» es que no se pudo anotar como acabo.
     fila, prueba = dataclasses.replace(fila, op=operaciones.al_abrir(fila.op)), almacen.evidencia(fila.op.id)
     if prueba is None:
@@ -128,10 +96,7 @@ def _mira_como_quedo(fila: almacen.Fila, dibujo: dict) -> operaciones.Operacion:
     else:
         antes = ev.Foto.leida(prueba["foto"])
         que, como, sigue, _hay = como_queda(dibujo, antes, prueba["ordenes"], fila.op.ultimo.sabido, prueba["mm"], prueba["factor"])
-    queda = control_cad.guarda_vista(fila, que, sigue, cuenta(como))
-    if queda.ocupa:
-        raise control_cad.sin_aclarar(fila)
-    return queda
+    return control_cad.guarda_vista(fila, que, sigue, cuenta(como))
 
 
 # ───── Las ordenes de una en una (`usar_programa`) ─────
