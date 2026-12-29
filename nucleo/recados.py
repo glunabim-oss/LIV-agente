@@ -120,6 +120,12 @@ def dame(reloj: float | None = None, ahora: float | None = None) -> list[dict]:
     return out
 
 
+def esperan() -> int:
+    """Cuantos avisos hay sin confirmar, sin darlos: es lo unico que se dice con la ventana bloqueada."""
+    with CERROJO:
+        return sum(1 for x in _HAY if x["clase"] == "avisos")
+
+
 def oido(cuales) -> None:
     """La ventana confirma los que ha ensenado. Uno que no este no es un error: ya estaba confirmado."""
     cuales = {str(x) for x in cuales} if isinstance(cuales, list) else set()

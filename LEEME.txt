@@ -2224,13 +2224,44 @@ y vuelve a abrir LIV.
 - Lo que devuelve un conector viaja a Claude, como un archivo que LIV lee.
 - Si uno no arranca, LIV lo dice con el motivo y sigue con lo demás.
 
+EL PIN DE ENTRADA
+-----------------
+
+Si quieres, LIV te pide un PIN en este PC. Se pone en Ajustes, «PIN de entrada»:
+de 4 a 12 cifras, dos veces. Te lo pide:
+
+- Al abrir LIV.
+- Cuando nadie toca el ratón ni el teclado durante un rato: 5, 15, 30 minutos o
+  una hora, el que elijas. Mientras trabajas en AutoCAD, Revit o lo que sea no
+  se bloquea. Tampoco mientras grabas una reunión o le hablas.
+- Cuando pulsas «Bloquear ahora».
+
+Bloqueada no enseña nada ni te escucha, pero sigue con lo que estuviera
+haciendo. Si salta un recordatorio te dice que hay uno, sin decir cuál, y te lo
+enseña entero en cuanto pones el PIN.
+
+Al ponerlo te da un código de recuperación, una sola vez: apúntalo fuera del PC.
+Si no recuerdas el PIN, entras con él y pones otro. A los cinco fallos seguidos
+hay que esperar un minuto, y más cada vez.
+
+Protege la ventana de LIV, no el PC. Quien use tu sesión de Windows abierta y
+sepa buscar puede llegar a los archivos: si te levantas, Windows + L.
+
+Si has perdido el PIN y también el código: cierra LIV y borra pestillo.json de
+la carpeta que se dice aquí abajo.
+
+La tablet y el teléfono tienen cada uno su propio PIN, aparte de este.
+
+
 DÓNDE GUARDA SUS COSAS
 ----------------------
 (Si la tenías instalada cuando se llamaba ALPHA, donde esta guía dice
 GELA\LIV tu carpeta es GELA\ALPHA: mira el apartado siguiente.)
 
-En %LOCALAPPDATA%\GELA\LIV\agente: la clave, lo que recuerda de ti, los
-avisos, tu agenda (agenda.json), tus tareas (tareas.json), tus contactos
+En %LOCALAPPDATA%\GELA\LIV\agente: tus claves de Claude y de ElevenLabs
+(clave.txt y clave-voz.txt, cifradas por Windows para tu usuario; las que ya
+tenías se cifran solas al abrir), la huella de tu PIN si has puesto uno
+(pestillo.json), lo que recuerda de ti, los avisos, tu agenda (agenda.json), tus tareas (tareas.json), tus contactos
 (contactos.json), tus proyectos con su bitácora (proyectos.json), lo que has
 entregado y a quién (entregado.json), lo que se quedó a medias de guardar
 (por-acabar.json, solo mientras lo haya), los pagos registrados (pagos.json) y

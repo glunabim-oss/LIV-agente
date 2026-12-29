@@ -22,7 +22,7 @@ from pathlib import Path
 
 from . import (VERSION, actualiza, agenda, aprendido, aprueba_acta, averias, avisos, cartera, cobros, conectores, control, copia, copia_plano, correo, cuaderno, declara, despacho, diario,
                ejecuta_correo, en_nube, encargos, enlace, entrega, escenas, estante, fluida, gemela, gente, graba_reunion, habilidades, historial, informes, iniciativa, instala, lugar, maquetas, maquina, monday,
-               monday_agentes, monday_guia, monday_proyectos, monday_tablero, montaje, nube, oye, pc, pedidos, procesa_reunion, procesos, programas, proyectos, recados, reunion, reuniones,
+               monday_agentes, monday_guia, monday_proyectos, monday_tablero, montaje, nube, oye, pc, pedidos, pestillo, procesa_reunion, procesos, programas, proyectos, recados, reunion, reuniones,
                reuniones_vista, rutinas, tablero, taller, tareas, tecla, tiempo, vista_plano, vozpro)
 from .coordinador import Coordinador
 from .errores import Fallo
@@ -35,7 +35,7 @@ ARCHIVOS = {
     "/cara.js": ("cara.js", "text/javascript"), "/oido.js": ("oido.js", "text/javascript"),
     "/puente.js": ("puente.js", "text/javascript"), "/tablero.js": ("tablero.js", "text/javascript"), "/equipo.js": ("equipo.js", "text/javascript"),
     "/escenas.js": ("escenas.js", "text/javascript"), "/tareas.js": ("tareas.js", "text/javascript"),
-    "/carta.js": ("carta.js", "text/javascript"), "/programa.js": ("programa.js", "text/javascript"), "/nube.js": ("nube.js", "text/javascript"),
+    "/carta.js": ("carta.js", "text/javascript"), "/programa.js": ("programa.js", "text/javascript"), "/nube.js": ("nube.js", "text/javascript"), "/pestillo.js": ("pestillo.js", "text/javascript"),
     "/parte.js": ("parte.js", "text/javascript"), "/atenta.js": ("atenta.js", "text/javascript"),
     "/gasto.js": ("gasto.js", "text/javascript"), "/aprende.js": ("aprende.js", "text/javascript"), "/maqueta.js": ("maqueta.js", "text/javascript"), "/cielo.js": ("cielo.js", "text/javascript"), "/cobro.js": ("cobro.js", "text/javascript"), "/pedido.js": ("pedido.js", "text/javascript"),
     # Las reuniones: grabarlas con el microfono de la ventana, y su panel.
@@ -258,6 +258,7 @@ class Liv(Coordinador):
         self._contando = threading.Lock()          # dos latidos a la vez no apuntan dos veces lo mismo
         self.llamada = threading.Event()
         self.pulso, self.repaso = 0.0, -60.0
+        self.pestillo = pestillo.Pestillo()
         self.reinicia = False                      # si al cerrar hay que volver a abrir
         self.decir: list[str] = []                 # lo que LIV tiene que contar al arrancar
         self.micro = ""                            # «granted», «prompt» o «denied», cuando la ventana lo cuenta
@@ -505,6 +506,7 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
                 raise Fallo("Peticion ilegible.", "ILEGIBLE", 400)
         a = self.liv
         en_nube.deja(ruta, dato)
+        echado = a.pestillo.deja(ruta)            # con el PIN sin poner no se contesta nada mas
         if ruta == "turno":
             self._turno(cuerpo if en_bytes else None, str(dato.get("texto") or ""))
         elif ruta == "permiso":
@@ -711,6 +713,11 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
             llamada = a.llamada.is_set()
             a.llamada.clear()
             a.cuida()
+            if echado:                             # sigue viva, y no cuenta nada: solo cuantos avisos esperan
+                a.descubre()
+                a.retoma.por_registrar()
+                self._responde(_json({"echado": True, "avisan": recados.esperan()}))
+                return
             por_decir = a.recoge()
             hechos = encargos.acabados()
             for hecho in hechos:
@@ -737,6 +744,8 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
             if cogida and va:                      # para que se vea tambien al volver a este turno
                 va.sesion.apunta(va.sesion.id, {"t": "mientras", "d": str(dato.get("texto"))[:4000]})
             self._responde(_json({"cogida": cogida}))
+        elif ruta == "pestillo":
+            self._responde(_json(a.pestillo.haz(dato)))
         elif ruta == "calla":
             a.calla()
             self._responde(_json({"callada": True}))

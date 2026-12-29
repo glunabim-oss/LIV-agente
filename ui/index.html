@@ -14,6 +14,7 @@
 <script defer src="/tareas.js"></script>
 <script defer src="/programa.js"></script>
 <script defer src="/nube.js"></script>
+<script defer src="/pestillo.js"></script>
 <script defer src="/parte.js"></script>
 <script defer src="/cobro.js"></script>
 <script defer src="/pedido.js"></script>
@@ -1368,10 +1369,25 @@
       <button type="button" data-ajuste="pedidos">Observaciones y presupuestos</button>
       <button type="button" data-ajuste="cobros">Pagos</button>
       <button type="button" data-ajuste="nube">Nube y tablet</button>
+      <button type="button" data-ajuste="pestillo">PIN de entrada</button>
       <button type="button" data-ajuste="programa">Versión y copia</button>
     </nav>
     <div class="ajuste-cuerpo" id="ajusteCuerpo"></div>
     <p class="ajuste-dice" id="ajusteDice" role="status" hidden></p>
+  </dialog>
+
+  <dialog class="pestillo" id="pestillo" closedby="none" aria-labelledby="pestilloQue">
+    <img class="pestillo-nombre" src="/nombre-liv.svg" alt="LIV">
+    <form id="pestilloForma">
+      <h2 id="pestilloQue">Pon tu PIN</h2>
+      <p id="pestilloHay" role="status" hidden></p>
+      <p id="pestilloDice"></p>
+      <label><span id="pestilloRotulo">PIN</span><input id="pestilloPin" type="password" inputmode="numeric" autocomplete="off" maxlength="20"></label>
+      <p id="pestilloMal" role="alert" hidden></p>
+      <button type="submit" class="lleno" id="pestilloEntra">Entrar</button>
+      <button type="button" class="pestillo-llano" id="pestilloOlvido">No recuerdo el PIN</button>
+    </form>
+    <img class="pestillo-casa" src="/gela.svg" alt="GELA Engineering Lab">
   </dialog>
 
   <div class="visor" id="visor" role="dialog" aria-modal="true" aria-label="Imagen del correo" hidden>

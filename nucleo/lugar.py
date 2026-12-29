@@ -87,6 +87,7 @@ DANADOS = AGENTE / "danados"              # los originales de los archivos que h
 PLANOS_VISTOS = AGENTE / "planos-vistos"  # el antes y el despues de los ultimos cambios en planos, para verlos en la ventana
 ENSAYO = AGENTE / "ensayo"                # las copias de un plano con que se ensaya AutoCAD, y su informe
 TABLERO = AGENTE / "tablero.json"        # lo que mas se abre y los ultimos archivos, para los paneles
+PESTILLO = AGENTE / "pestillo.json"       # el PIN de la ventana en este PC, si hay: solo su huella
 APARATOS = AGENTE / "aparatos.json"       # en el servidor: la tablet y los PC que pueden entrar. De sus llaves, solo la huella
 ENLACE = AGENTE / "enlace.json"           # en el PC: con que servidor comparte sus datos; su llave va cifrada
 GEMELA = AGENTE / "gemela"                # y como estaba cada archivo la ultima vez que los dos estuvieron de acuerdo
@@ -130,7 +131,8 @@ SUYO = {"POR_ACABAR": "lo que se quedó a medias de guardar", "MEMORIA": "lo que
 SIGUE = {"AJUSTES": "tus ajustes", "GASTO": "la cuenta de lo gastado", "CORREO": "tu cuenta de correo", "CONEXIONES": "los programas conectados",
          "BIMCOLLAB": "el permiso de BIMcollab", "A_MEDIAS": "lo que estaba haciendo al cerrarme", "INICIATIVA": "lo que ya te he contado", "RECADOS": "lo que me quedaba por decirte", "REVISIONES": "las revisiones que he guardado",
          "TABLERO": "tus accesos y favoritos", "MONDAY_PROYECTOS": "los proyectos de Monday", "MONDAY_SISTEMA": "el diagnóstico de Monday", "MONDAY_ENSAYO": "el ensayo de Monday",
-         "MONDAY_ESTADO": "el estado de Monday", "ENLACE": "el enlace con tu servidor", "APARATOS": "los aparatos que pueden entrar"}
+         "MONDAY_ESTADO": "el estado de Monday", "ENLACE": "el enlace con tu servidor", "APARATOS": "los aparatos que pueden entrar",
+         "PESTILLO": "tu PIN de entrada"}
 INTACTO = ("MCP",)                 # lo escribe la persona a mano y LIV nunca: si no se entiende, no se toca
 LISTAS = ("MEMORIA", "AVISOS")     # los demas son un objeto
 _ROTOS: dict[str, dict] = {}       # los que se han encontrado asi y siguen sin resolver

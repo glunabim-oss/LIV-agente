@@ -730,8 +730,24 @@ summary.icono::-webkit-details-marker{display:none}
 .nu-forma label{display:flex;flex-direction:column;gap:5px;width:100%;font-size:14px;color:var(--suave)}
 .nu-forma input{width:100%;padding:10px 12px;border:1px solid var(--borde-vivo);border-radius:11px;background:var(--tarjeta);font:inherit;font-size:15px;color:var(--texto)}
 .nu-dice{padding:12px 16px;border-radius:12px;background:var(--hueco)}
-/* En el servidor no hay carpetas, ventanas ni «Oye LIV». */
-body[data-nube] .temas :is([data-escena="archivos"],[data-escena="pc"]),body[data-nube] #ajusteLados [data-ajuste="oye"]{display:none}
+/* El PIN de la ventana (ui/pestillo.js): lo tapa todo. */
+.pestillo{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:32px 20px 24px;border:0;background:var(--fondo);color:var(--texto);overflow:auto}
+.pestillo[open]{display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:24px}
+.pestillo::backdrop{background:#f3f9fe}
+.pestillo form{width:100%;max-width:400px;margin:auto 0;display:flex;flex-direction:column;gap:14px;padding:28px;background:var(--tarjeta);border:1px solid var(--borde);border-radius:20px;box-shadow:var(--sombra-hoja)}
+.pestillo h2{margin:0;font-size:22px;font-weight:600;color:var(--texto)}
+.pestillo p{margin:0;color:var(--apagado)}
+.pestillo #pestilloHay{padding:10px 14px;border-radius:12px;background:var(--hueco);color:var(--texto)}
+.pestillo #pestilloMal{color:#b3261e}                  /* no `--alta`: en la pantalla de LIV es una medida */
+.pestillo label{display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--suave)}
+.pestillo input{width:100%;height:50px;padding:0 14px;border:1px solid var(--borde-vivo);border-radius:12px;background:var(--tarjeta);color:var(--texto);font:inherit;font-size:18px;letter-spacing:.12em}
+.pestillo button{min-height:48px;border:0;border-radius:12px;font:inherit;font-weight:600;cursor:pointer;color:var(--sobre-acento);background:var(--degradado)}
+.pestillo button:disabled{opacity:.6;cursor:default}
+.pestillo button.pestillo-llano{background:none;color:var(--enlace);font-weight:400;min-height:40px}
+.pestillo-nombre{height:54px}
+.pestillo-casa{height:26px;opacity:.75}
+/* En el servidor no hay carpetas, ventanas ni «Oye LIV», y cada aparato ya tiene su PIN. */
+body[data-nube] .temas :is([data-escena="archivos"],[data-escena="pc"]),body[data-nube] #ajusteLados :is([data-ajuste="oye"],[data-ajuste="pestillo"]){display:none}
 .cabeza .nu-solo,body[data-nube] :is(.junta-nueva,#jComo){display:none}
 body[data-nube] .cabeza .nu-solo{display:block}
 body[data-nube] .c-juntas{grid-template-columns:minmax(0,1fr)}

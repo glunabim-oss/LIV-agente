@@ -94,6 +94,11 @@ async function abre(rutas={},{llave='#llave',estado={},prepara=()=>{}}={}){
         caja.graba={id:1,titulo:o.titulo||'Reunión',segundos:0};caja.grabacion.cambia(caja.graba);return {id:1}},
       termina:async p=>{pedidas.push(['termina',p]);caja.graba=null;caja.grabacion.cambia(null);caja.grabacion.fin({id:1,guardada:true,porque:'',faltan:0})},
       descarta:async()=>{pedidas.push(['descarta'])},trae:async(a,p)=>{pedidas.push(['trae',a.name,p])}},
+    // El PIN, fingido: `caja.pin` guarda lo que el puente le presta. `echa` y `suelta` hacen lo de verdad con el estado.
+    LivPestillo:(()=>{let si=false,n=0,van=[];return {conecta:m=>{caja.pin=m},echado:()=>si,vez:()=>n,
+      echa:c=>{if(!si){si=true;caja.pin.calla()}if(typeof c==='number')(caja.avisan=caja.avisan||[]).push(c)},
+      suelta:d=>{if(!si)return;si=false;n++;const v=van;van=[];v.forEach(f=>f());caja.pin.abierta(d||{})},
+      espera:()=>si?new Promise(r=>van.push(r)):Promise.resolve()}})(),
     LivAntes:{arranca(){},abre(){},mira(){},cierra(){},elegido:()=>({})},
     LivCielo:{arranca:m=>{caja.cielo=m}},
     LivReuniones:new Proxy({},{get:(_,cual)=>(...datos)=>{reuniones.push([cual,...datos])}}),
@@ -3635,4 +3640,29 @@ test('Al acabar un cambio en un plano, su antes y su después van debajo, en su 
   const figuras=v.ids.hablado.children.filter(k=>k.className==='cv');
   assert.deepEqual(figuras.map(k=>k.hilo),[CHAT.id,CHAT.id]);
   assert.deepEqual({...await v.caja.compara.pide('pv_nuevod')},{visto:'pv_nuevod'});
+});
+
+// ───── El PIN de este PC ─────────────────────
+const CERRADA=()=>Object.assign(Error('LIV está bloqueada. Pon tu PIN. [PESTILLO]'),{codigo:'PESTILLO'});
+test('Al abrir con PIN lo pide antes de nada, sigue dando señales, y al ponerlo arranca entera',async()=>{
+  let cerrada=true;
+  const v=await abre({estado:()=>{if(cerrada)throw CERRADA();return ESTADO},pulso:()=>cerrada?{echado:true,avisan:2}:{llamada:false,avisos:[]}});
+  assert.equal(v.caja.LivPestillo.echado(),true);
+  assert.ok(v.llamo('pulso').length>=1,'sin latidos LIV se cerraría');
+  assert.deepEqual([...v.caja.avisan],[2]);
+  assert.equal(v.llamo('trabajos').length,0,'pidió cosas con el PIN sin poner');
+  cerrada=false;
+  v.caja.LivPestillo.suelta({});
+  await new Promise(r=>setTimeout(r,60));
+  assert.ok(v.llamo('trabajos').length>=1,'no arrancó al entrar');
+  assert.equal(v.caja.LivPestillo.echado(),false);
+});
+test('Si se bloquea con la ventana abierta, se calla y no pinta lo que traiga ese latido',async()=>{
+  let cerrada=false;
+  const v=await abre({pulso:()=>cerrada?{echado:true,avisan:0}:{llamada:false,avisos:[]}});
+  const [late]=v.relojes.find(([,ms])=>ms===1500);
+  cerrada=true;await late();
+  assert.equal(v.caja.LivPestillo.echado(),true);
+  cerrada=false;await late();
+  assert.equal(v.caja.LivPestillo.echado(),false,'si se puso en otra ventana, esta también se abre');
 });

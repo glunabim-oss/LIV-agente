@@ -55,8 +55,12 @@ def _limpio(codigo) -> str:
     return re.sub(r"[^A-Z0-9]", "", str(codigo or "").upper())[:40]
 
 
-def _pin(pin: str, sal: str) -> str:
+def cierra_pin(pin: str, sal: str) -> str:
     return hashlib.scrypt(pin.encode("utf-8"), salt=bytes.fromhex(sal), n=2 ** 14, r=8, p=1).hex()
+
+
+def facil(pin: str) -> bool:
+    return len(set(pin)) < 3 or pin in "01234567890" or pin in "09876543210"
 
 
 def codigo(clase: str = "ventana") -> dict:
@@ -75,7 +79,7 @@ def alta(dicho, nombre, clase: str, pin: str = "") -> tuple[dict, str]:
     """Dar de alta un aparato con su codigo. Da el aparato y su llave, que no se vuelve a ver."""
     if clase == "ventana" and not re.fullmatch(r"\d{6,12}", str(pin or "")):
         raise Fallo("El PIN son al menos seis cifras.", "PIN_CORTO", 400)
-    if clase == "ventana" and (len(set(pin)) < 3 or pin in "01234567890" or pin in "09876543210"):
+    if clase == "ventana" and facil(pin):
         raise Fallo("Ese PIN se adivina enseguida. Elige otro.", "PIN_FACIL", 400)
     sena = _huella(_limpio(dicho))
     with _CERROJO:
@@ -95,7 +99,7 @@ def alta(dicho, nombre, clase: str, pin: str = "") -> tuple[dict, str]:
                 raise Fallo("Hay demasiados PC enlazados. Quita alguno que ya no uses.", "APARATOS_TOPE", 409)
             nuevo["hueco"] = hueco
         else:
-            nuevo.update(sal=sal, pin=_pin(pin, sal))
+            nuevo.update(sal=sal, pin=cierra_pin(pin, sal))
         todo["codigos"].remove(suyo)
         todo["aparatos"].append(nuevo)
         _guarda(todo)
@@ -122,7 +126,7 @@ def comprueba(cual: str, pin) -> None:
         suyo = next((a for a in todo["aparatos"] if a["id"] == cual and not a.get("parado")), None)
         if suyo is None:
             raise Fallo("Este aparato ya no está dado de alta.", "APARATO_NO", 403)
-        if not hmac.compare_digest(_pin(str(pin or "")[:40], suyo["sal"]), suyo["pin"]):
+        if not hmac.compare_digest(cierra_pin(str(pin or "")[:40], suyo["sal"]), suyo["pin"]):
             suyo["fallos"] = int(suyo.get("fallos") or 0) + 1
             quedan = FALLOS - suyo["fallos"]
             suyo["parado"] = quedan <= 0

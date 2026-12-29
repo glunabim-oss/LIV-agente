@@ -2,8 +2,8 @@
 
 La cifra Windows para la sesion de la persona (DPAPI): copiar el archivo a otro
 PC, o abrirlo desde otra cuenta, no sirve de nada. Lo usan el correo y las
-conexiones. Una clave no se escribe nunca en claro, ni en un registro, ni se le
-pasa a Claude.
+conexiones, y tambien las claves de Claude y de ElevenLabs. Una clave no se
+escribe nunca en claro, ni en un registro, ni se le pasa a Claude.
 """
 from __future__ import annotations
 
@@ -13,7 +13,10 @@ import os
 import sys
 from pathlib import Path
 
+from . import lugar
 from .errores import Fallo
+
+EN_WINDOWS = sys.platform == "win32"
 
 
 def dpapi(datos: bytes, cifrar: bool) -> bytes:
@@ -57,7 +60,7 @@ def cifra(clave: str) -> dict:
     crudo = clave.encode("utf-8")
     if os.environ.get("LIV_SERVIDOR") == "1":
         return {"como": "servidor", "dato": base64.b64encode(_del_servidor().encrypt(crudo)).decode("ascii")}
-    if sys.platform == "win32":
+    if EN_WINDOWS:
         return {"como": "windows", "dato": base64.b64encode(dpapi(crudo, True)).decode("ascii")}
     return {"como": "claro", "dato": base64.b64encode(crudo).decode("ascii")}       # fuera de Windows: solo pruebas
 
@@ -78,7 +81,8 @@ def abre(secreto) -> str:
 
 
 def lee_suelta(ruta: Path) -> str:
-    """Una clave que va sola en su archivo (la de Claude, la de ElevenLabs). En el servidor esta cifrada; en el PC, en la carpeta de la persona."""
+    """Una clave que va sola en su archivo (la de Claude, la de ElevenLabs). Las que guardo una version anterior a la 1.1 en un PC estan sin cifrar
+    hasta que `asegura` las cierra."""
     texto = ruta.read_text(encoding="utf-8").strip()
     if not texto.startswith("{"):
         return texto
@@ -89,6 +93,24 @@ def lee_suelta(ruta: Path) -> str:
 
 
 def pon_suelta(ruta: Path, valor: str) -> None:
-    ruta.parent.mkdir(parents=True, exist_ok=True)
-    ruta.write_text(json.dumps(cifra(valor)) if os.environ.get("LIV_SERVIDOR") == "1" else valor, encoding="utf-8")
+    lugar.pon(ruta, (json.dumps(cifra(valor)) if _se_cierran() else valor).encode("utf-8"))
     os.chmod(ruta, 0o600)
+
+
+def _se_cierran() -> bool:
+    return EN_WINDOWS or os.environ.get("LIV_SERVIDOR") == "1"       # fuera de ahi solo hay pruebas
+
+
+def asegura(ruta: Path) -> bool:
+    """Cifrar una clave que se guardo sin cifrar. Antes de tocar la que hay se comprueba que la nueva se deja abrir: si algo no va, se
+    queda como estaba y LIV sigue. Da si la ha cambiado."""
+    if not _se_cierran():
+        return False
+    try:
+        valor = ruta.read_text(encoding="utf-8").strip()
+        if not valor or valor.startswith("{") or abre(cifra(valor)) != valor:
+            return False
+        pon_suelta(ruta, valor)
+        return True
+    except (OSError, ValueError, Fallo):
+        return False

@@ -13,7 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest import mock
 from urllib.parse import parse_qs, urlsplit
 
-from nucleo import lugar, servidor, vozpro
+from nucleo import cofre, lugar, servidor, vozpro
 from nucleo.errores import Fallo
 from tests.apoyo import casa_de_prueba
 from tests.test_servidor import Caso as CasoServidor
@@ -370,7 +370,7 @@ class CasaEnElServidorTests(CasoServidor):
 class ClaveTests(Caso):
     def test_a_good_key_is_checked_saved_and_the_best_voice_is_chosen(self):
         dicho = vozpro.guarda_clave("  " + BUENA + " \n")
-        self.assertEqual(lugar.CLAVE_VOZ.read_text(encoding="utf-8"), BUENA)
+        self.assertEqual(cofre.lee_suelta(lugar.CLAVE_VOZ), BUENA)
         # En español y de mujer primero; luego en español; luego de mujer; al final, lo demás.
         self.assertEqual([v["id"] for v in dicho["voces"]], ["v-valeria", "v-hombre", "v-ingles", "v-rara"])
         self.assertEqual(vozpro.estado(), {"clave": True, "activa": True, "voz": "v-valeria", "nombre": "Valeria",

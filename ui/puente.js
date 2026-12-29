@@ -26,7 +26,7 @@ let callada=false;
 let pista=Promise.resolve(), sonando=null, salida=null, avisoReloj=null;
 
 // ───── Hablar con el servidor ─────────────────────
-const {pide,dame,lee}=LivRed.crea(llave);
+const {pide,dame,lee,alEchar}=LivRed.crea(llave);
 
 // Un turno: lo que va pasando, hasta su `fin`. Si se corta antes, se pide el resto a LIV, que sigue trabajando.
 const CORTADO='Se ha cortado la conexión con LIV. Miro por dónde iba…';
@@ -589,6 +589,7 @@ const AJUSTES={correo:()=>LivBuzon.pide(),voz:()=>LivVoces.pide(),clave:()=>LivA
   gasto:()=>LivGasto.ajustes({pide:datos=>dame('topes',datos),pon:LivAjustes.pon}),
   cobros:()=>LivCobro.ajustes({pide:datos=>dame('cobros',datos),pon:LivAjustes.pon}),
   pedidos:()=>LivPedido.ajustes({pide:datos=>dame('pedidos',datos),pon:LivAjustes.pon}),
+  pestillo:()=>LivPestillo.ajustes({pide:datos=>dame('pestillo',datos),pon:LivAjustes.pon,ocupada:()=>!!LivGraba.activa()}),
   nube:()=>LivNube.ajustes({pide:async datos=>{const d=await dame('nube',datos);if('enlace' in d)estado.enlace=d.enlace;return d},pon:LivAjustes.pon,fuera:()=>location.replace('/')}),
   programa:()=>LivPrograma.pinta({pide:datos=>dame('programa',datos),pon:LivAjustes.pon,reinicia:seReinicia})};
 // El resumen del día o un aviso: una tarjeta en la conversación, que se va cuando la persona la da por vista.
@@ -1540,7 +1541,11 @@ function cuentaEnlace(enlace){
 async function late(){
   if(cerrada)return;
   let d;
+  const vez=LivPestillo.vez();
   try{d=await dame('pulso',micro?{mic:micro}:{})}catch(e){return}   // sin servidor se reintenta solo
+  if(vez!==LivPestillo.vez())return;                // preguntado antes de poner el PIN: ya no vale
+  if(d.echado){LivPestillo.echa(d.avisan);return}
+  LivPestillo.suelta();
   sigueSolas(d.solas);
   // Uno muy corto empieza y acaba entre dos latidos: su tarjeta y cómo quedó se piden aparte. Y lo que el disco no dejaba escribir, ya está.
   if((d.esperan||[]).some(n=>!LivPermisos.vista(n)))await traeTarjetas(true);
@@ -1690,7 +1695,7 @@ async function actaCorreo(n,titulo){
 const PANELES=2000, CALMA=window.LIV_CALMA||20000;
 let vista=0;
 async function vigila(){
-  if(cerrada||!llave||document.hidden)return;
+  if(cerrada||!llave||document.hidden||LivPestillo.echado())return;
   vista=Date.now();
   let d;
   try{d=await dame('tablero',LivTablero.visible()?{}:{ligero:true})}catch(e){return}
@@ -1809,7 +1814,7 @@ async function arranca(){
   LivSonido.arranca({nivel:v=>LivTablero.micro(v),ocupado:()=>!!(viva||abriendo||LivGraba.activa())}).catch(()=>{});
   LivAtenta.arranca({
     pregunta:async(pcm,empieza)=>(await pide('oye',pcm,'application/octet-stream',empieza?{'X-Empieza':'1'}:{})).json(),
-    libre:()=>!!estado&&!viva&&!abriendo&&!cerrada&&!LivGraba.activa(),
+    libre:()=>!!estado&&!viva&&!abriendo&&!cerrada&&!LivGraba.activa()&&!LivPestillo.echado(),
     llama:async()=>{sinEscucha=false;LivAtenta.tono();try{await conversa()}finally{if(!viva)LivAtenta.suelta()}},
     cambia:(que,e)=>{if(etapa==='reposo')$('estado').textContent=rotulo('reposo');if(e)aviso('«Oye LIV» se ha apagado. '+sinCodigo(e),true)},
   });
@@ -1844,8 +1849,24 @@ async function arranca(){
   pon('reposo');
   if(!llave&&location.protocol==='https:'){location.replace('/');return}
   if(!llave){aviso('Abre LIV con su icono, o con INICIAR_LIV.cmd, y usa la ventana que aparece.',true);return}
-  try{estado=await dame('estado')}
-  catch(e){fallo(e);return}
+  LivPestillo.conecta({pide:datos=>dame('pestillo',datos),calla:()=>{cuelga();if(ocupada()||ellaSuena())callaYa()},
+    dice:texto=>{if(estado)anuncia(texto,true)},
+    abierta:d=>{
+      if(d.quitado)aviso('Has entrado con tu código, así que ya no hay PIN. Pon otro en Ajustes, «PIN de entrada».',true);
+      if(estado){late();vigila()}
+    }});
+  alEchar(()=>LivPestillo.echa());
+  for(;;){
+    try{estado=await dame('estado');break}
+    catch(e){
+      if(e.codigo!=='PESTILLO'){fallo(e);return}
+      // Con el PIN sin poner la ventana sigue dando señales: si no, LIV creería que se ha cerrado.
+      const da=setInterval(late,PULSO);
+      late();
+      await LivPestillo.espera();
+      clearInterval(da);
+    }
+  }
   pintaEstado();
   // Con el estado ya leído, no antes: si no, nunca se entera de que la tienes encendida.
   const suHoja=[...$('ajusteLados').children].find(b=>b.dataset.ajuste==='oye'), hayOye=!!(estado.oye&&estado.oye.hay);
