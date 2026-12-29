@@ -73,7 +73,8 @@ class CierraTests(unittest.TestCase):
 
     @unittest.skipUnless(os.name == "nt", "es de Windows")
     def test_a_hung_one_is_closed_and_the_place_is_free(self):
-        otra = subprocess.Popen([sys.executable, "-E", "-s", "-B", "-c", "from nucleo import unica; import time; print(unica.coge(), flush=True); time.sleep(90)"],
+        guion = "import sys, time; from pathlib import Path; from nucleo import lugar, unica; lugar.AGENTE = Path(sys.argv[1]); print(unica.coge(), flush=True); time.sleep(90)"
+        otra = subprocess.Popen([sys.executable, "-E", "-s", "-B", "-c", guion, str(unica.lugar.AGENTE)],
                                 cwd=RAIZ, stdout=subprocess.PIPE, stdin=subprocess.DEVNULL)
         self.addCleanup(otra.stdout.close)
         self.addCleanup(otra.wait)
