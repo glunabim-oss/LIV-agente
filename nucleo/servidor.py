@@ -60,7 +60,7 @@ ARCHIVOS = {
     # El busto sobre el que va la cara, su relieve (para que la cabeza gire) y su silueta.
     "/busto.jpg": ("busto.jpg", "image/jpeg"), "/relieve.png": ("relieve.png", "image/png"),
     "/silueta.png": ("silueta.png", "image/png"),
-    "/liv.svg": ("liv.svg", "image/svg+xml"),
+    "/liv-gela.svg": ("liv-gela.svg", "image/svg+xml"),
     # La marca de GELA Engineering Lab (la cabecera) y los trazos de plano de detras del retrato.
     "/gela.svg": ("gela.svg", "image/svg+xml"), "/plano.svg": ("plano.svg", "image/svg+xml"),
     # La letra de la ventana donde no hay Segoe UI (Selawik, con licencia abierta): viaja con LIV, no se pide a internet.

@@ -168,13 +168,16 @@ class PaginaTests(unittest.TestCase):
         self.assertIn("url(/plano.svg)", hoja)
         # Los dos colores del logo, tal cual: en el logo, en el icono y, el cian, en la hoja.
         logo = (UI / "gela.svg").read_text(encoding="utf-8")
-        icono = (UI / "liv.svg").read_text(encoding="utf-8")
+        icono = (UI / "liv-gela.svg").read_text(encoding="utf-8")
+        self.assertIn('<link rel="icon" href="/liv-gela.svg">', pagina)
+        # Con otra direccion que el de antes: el navegador guarda el icono por su direccion.
+        self.assertFalse((UI / "liv.svg").exists())
         for dibujo in (logo, icono):
             self.assertIn('"#002047"', dibujo)
             self.assertIn('"#03b3fe"', dibujo)
         self.assertIn("--acento-claro:#03b3fe;", hoja)
         # Un dibujo es una imagen, no una pagina: sin guiones, sin nada de fuera.
-        for nombre in ("gela.svg", "liv.svg", "plano.svg"):
+        for nombre in ("gela.svg", "liv-gela.svg", "plano.svg"):
             dibujo = (UI / nombre).read_text(encoding="utf-8")
             self.assertTrue(dibujo.startswith("<svg "), nombre)
             for prohibido in ("<script", "href=", "http://www.w3.org/1999/xlink", "url(", "<image", "<foreignObject", "onload"):
