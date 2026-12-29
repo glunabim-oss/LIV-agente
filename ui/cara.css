@@ -2596,6 +2596,11 @@ body:not([data-escena="charla"]) #hablado:has(>.pa:last-child)>:not(:last-child)
 .pa-boceto{width:min(720px,100%)}
 .mq-cabeza{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px}
 .mq-cabeza h3{font-size:20px;overflow-wrap:anywhere}
+.mq-cotas summary{cursor:pointer;width:fit-content}
+.mq-tabla{display:flex;flex-direction:column;margin:4px 0 6px}
+.mq-tabla p{display:flex;flex-wrap:wrap;gap:2px 14px;padding:4px 0;border-top:1px solid var(--borde)}
+.mq-tabla p>:first-child{flex:1 1 200px;min-width:0;overflow-wrap:anywhere}
+.mq-tabla p>:last-child{flex:0 1 220px;overflow-wrap:anywhere}
 /* La vista previa de un modelo (maqueta.js): el lienzo, sus vistas y la pieza elegida */
 .mq{display:flex;flex-direction:column;gap:8px;min-width:0}
 .mq-marco{position:relative;overflow:hidden;height:clamp(210px,100vh - 530px,460px);border-radius:14px;color:var(--rotulo);background:radial-gradient(circle at 50% 38%,var(--tarjeta),var(--hueco) 78%)}

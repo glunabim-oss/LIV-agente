@@ -917,7 +917,7 @@ function pasa(ev){
     case 'con': if(repaso)conImagenes(ev.d); break;
     case 'permiso': if(!repaso){if(!lejos()){LivTablero.paso({ve:ev.ve,espera:true});LivEscenas.paso(ev);LivInforme.ve('chat')}LivPermisos.pon({...ev,hilo:esChat(T.hilo)?T.hilo:''})} T.parrafo=null; break;
     case 'retira': LivPermisos.quita(ev.n); break;      // hay otra tarjeta en su lugar
-    case 'maqueta': if(!laMaqueta(ev.maqueta.id))ensenaMaqueta(ev.maqueta,true);T.parrafo=null;break;
+    case 'maqueta': if(!laMaqueta(ev.maqueta.id))ensenaMaqueta(ev.maqueta,true);T.maqueta=ev.maqueta.id;T.parrafo=null;break;
     case 'operacion': if(!repaso)LivPermisos.aclara(ev.operacion); T.parrafo=null; break;
     // Has dicho que pare: lo que esperaba tu permiso de eso ya no vale.
     case 'parado':
@@ -942,7 +942,9 @@ function pasa(ev){
       tiempos(ev);
       if(repaso)break;
       if(ev.como==='fallo'&&!T.mal)aviso('Esto se ha cortado por un fallo mío. Mira qué he llegado a hacer y pídemelo otra vez.',true);
-      if(!lejos())LivTablero.fin(ev); if(proActiva())consumoVoz(); break;
+      if(!lejos())LivTablero.fin(ev); if(proActiva())consumoVoz();
+      // El modelo es lo que se viene a ver: queda desde su principio, aunque debajo haya medidas que leer.
+      if(T.maqueta&&laMaqueta(T.maqueta)&&seVe(T.hilo))alaVista($('hablado'),laMaqueta(T.maqueta)); break;
     // Algo que esta ventana no conoce no se calla: lo normal es que LIV se haya actualizado y la ventana no.
     default: aviso('LIV me ha mandado algo que esta ventana no conoce. Pulsa F5 para ponerla al día: no se pierde nada.',true);
   }

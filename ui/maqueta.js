@@ -343,6 +343,27 @@ function tarjeta(m, manos){
   t.append(cabeza, visor(una({...manos, cambia}, m.nombre)), como, dice, pie);
   const di = (texto, mal) => { dice.className = mal ? 'pr-mal' : 'callado'; dice.textContent = texto; };
   const renglon = (clase, texto) => como.append(crea('p', clase, texto));
+  // Lo que se ha comprobado con cuentas: las medidas de la ficha, y lo que se ha visto raro al juntar las piezas.
+  function fichas(){
+    const c = m.cotas || [], mal = c.filter(x => !x.bien), raro = m.avisos || [];
+    if(c.length){
+      const d = crea('details', 'mq-cotas'), tabla = crea('div', 'mq-tabla');
+      d.open = mal.length > 0;
+      d.append(crea('summary', mal.length ? 'pr-mal' : 'pr-bien', mal.length ? (mal.length === 1 ? 'Una medida no cuadra' : mal.length + ' medidas no cuadran') + ' con la ficha'
+        : c.length === 1 ? 'La medida de la ficha cuadra' : 'Las ' + c.length + ' medidas de la ficha cuadran'));
+      for(const x of [...mal, ...c.filter(x => x.bien)]){
+        const f = crea('p', x.bien ? '' : 'pr-mal');
+        f.append(crea('span', '', x.que), crea('b', '', cifra(x.hay) + ' mm'), crea('span', 'callado', (x.bien ? '' : 'la ficha dice ' + cifra(x.mm) + ' mm') + (x.de ? (x.bien ? '' : ' · ') + x.de : '')));
+        tabla.append(f);
+      }
+      d.append(tabla); como.append(d);
+    }
+    if(raro.length){
+      const d = crea('details', 'mq-cotas'), ul = crea('ul', 'pa-pegas');
+      ul.append(...raro.map(x => crea('li', '', x)));
+      d.append(crea('summary', 'callado', raro.length === 1 ? 'Un detalle que mirar' : raro.length + ' detalles que mirar'), ul); como.append(d);
+    }
+  }
   const cierra = () => boton('', 'Cerrar', async () => { try{ await manos.quita(); }catch(e){ di(llano(e), true); } });
 
   async function pone(otraVez){
@@ -366,6 +387,7 @@ function tarjeta(m, manos){
         : !m.revisado ? 'Sin revisar: compáralo tú con las fotos antes de ponerlo.' : 'Quien lo revisa aún le ve pegas:');
       if(m.revisado && !m.vale){ const ul = crea('ul', 'pa-pegas'); ul.append(...m.pegas.map(x => crea('li', '', x))); como.append(ul); }
     }
+    fichas();
     if(m.guardada === false) renglon('pr-mal', 'No he podido guardarlo en el disco: si cierras LIV se pierde. Mira si queda sitio.');
     const otra = boton('', 'Cambiarle algo', () => cambia());
     if(m.como === 'puesta'){

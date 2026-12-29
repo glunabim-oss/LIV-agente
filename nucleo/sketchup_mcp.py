@@ -28,7 +28,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import archivos, boceto3d, formas3d, malla3d, pc
+from . import archivos, boceto3d, formas3d, malla3d, pc, revisa3d
 from .formas3d import CARAS, EJES, volumen
 from .errores import Fallo
 
@@ -816,7 +816,7 @@ def repon(cual, dato: dict, buzon: Path) -> None:
         raise Fallo("Un boceto se dice por su número, como «b12».", "SKETCHUP_BOCETO", 400)
     ruta = buzon / f"boceto-{cual}.json"
     if not ruta.is_file():
-        _apunta(ruta, {k: dato.get(k) or "" for k in ("nombre", "piezas", "descripcion")})
+        _apunta(ruta, {k: dato.get(k) or "" for k in ("nombre", "piezas", "descripcion", "cotas")})
 
 
 def _apunta(ruta: Path, dato: dict) -> None:
@@ -836,15 +836,16 @@ def resumen(cual, buzon: Path | None = None) -> dict:
     """Que es un boceto que ya esta: su nombre, sus medidas y sus piezas."""
     suyo = _lee_boceto(cual, buzon)
     return {"nombre": suyo["nombre"], "medidas_mm": _medidas(equipo(suyo["nombre"], suyo["piezas"])["caja"]),
-            "piezas": [p["nombre"] for p in suyo["piezas"]]}
+            "piezas": [p["nombre"] for p in suyo["piezas"]], "cotas": suyo.get("cotas") or [], "avisos": suyo.get("avisos") or []}
 
 
-def boceto(nombre=None, piezas=None, base=None, quita=None, vistas=None, solo=None, descripcion=None, buzon=None) -> tuple[dict, bytes]:
-    """Apuntarlo y dibujarlo. Con `base`, las piezas son las que cambian o se anaden: se reconocen por su nombre."""
-    vienen = []                                   # los bocetos de los que sale este: el nuevo ocupa su sitio
+def boceto(nombre=None, piezas=None, base=None, quita=None, vistas=None, solo=None, descripcion=None, buzon=None,
+           cotas=None) -> tuple[dict, bytes]:
+    """Apuntarlo, revisarlo y dibujarlo. Con `base`, las piezas son las que cambian o se anaden: se reconocen por su nombre."""
+    vienen, tenia = [], ()                        # los bocetos de los que sale este: el nuevo ocupa su sitio
     if base:
         antes = _lee_boceto(base, buzon)
-        vienen = [*(antes.get("de") or []), str(base)][-60:]
+        vienen, tenia = [*(antes.get("de") or []), str(base)][-60:], antes.get("cotas") or ()
         nuevas = piezas or []
         if not isinstance(nuevas, list) or any(not isinstance(p, dict) or not p.get("nombre") for p in nuevas):
             raise Fallo("Al cambiar un boceto, cada pieza lleva el `nombre` de la que cambia, o uno nuevo si se añade.", "SKETCHUP_BOCETO", 400)
@@ -864,15 +865,63 @@ def boceto(nombre=None, piezas=None, base=None, quita=None, vistas=None, solo=No
     nombres = [str(p.get("nombre") or f"pieza {n}") for n, p in enumerate(piezas, 1)]
     if len(set(nombres)) < len(nombres):
         raise Fallo("Hay dos piezas con el mismo nombre: ponles nombres distintos, que con ellos se corrigen.", "SKETCHUP_BOCETO", 400)
+    pide = _cotas(cotas, set(nombres), tenia)
     quiere = _quiere(vistas or ["frente", "iso"])
     imagen = _pinta(dato, quiere, solo)
+    visto = revisa3d.mira(_colores(dato["piezas"]), pide)
     buzon = buzon or _buzon()
     cual = f"b{int(time.time() * 1000)}{next(_NUMERO) % 10}"
     _apunta(buzon / f"boceto-{cual}.json", {"nombre": dato["nombre"], "piezas": [{**p, "nombre": n} for p, n in zip(piezas, nombres)],
-                                            "descripcion": dato.get("descripcion", ""), "de": vienen})
-    return {"boceto": cual, "medidas_mm": _medidas(dato["caja"]), "piezas": nombres, "vistas": quiere,
-            "ahora": "Compáralo con las fotos y el plano. Si algo no se parece, corrígelo con `base` y solo las piezas que cambian. "
-                     "Cuando esté bien, crear_equipo con este `boceto`."}, imagen
+                                            "descripcion": dato.get("descripcion", ""), "de": vienen,
+                                            "cotas": visto["cotas"], "avisos": visto["avisos"]})
+    return {"boceto": cual, "medidas_mm": _medidas(dato["caja"]), "piezas": nombres, "vistas": quiere, "revision": revisado(visto),
+            "ahora": "Arregla lo que diga `revision` y compáralo con las fotos y el plano. Si algo no se parece, corrígelo con `base` y solo las "
+                     "piezas que cambian. Cuando esté bien, crear_equipo con este `boceto`."}, imagen
+
+
+def revisado(visto: dict) -> dict:
+    """Lo que la geometria dice del conjunto, para quien dibuja."""
+    mal, van = [c for c in visto["cotas"] if not c["bien"]], len(visto["cotas"])
+    sale: dict = {"cotas": f"cuadran las {van} de la ficha" if van and not mal else [revisa3d.en_claro(c) for c in mal] if mal else
+                  "no has dicho ninguna: pon en `cotas` las que da la ficha y se comprueban solas",
+                  "conjunto": [a["dice"] + " " + a["haz"] for a in visto["avisos"][:12]] or "sin piezas sueltas, enterradas, repetidas ni caras en el mismo plano"}
+    if len(visto["avisos"]) > 12:
+        sale["y_mas"] = len(visto["avisos"]) - 12
+    if not visto["entera"]:
+        sale["ojo"] = "tiene demasiado detalle para revisarlo entero: mira tú si queda alguna pieza en el aire"
+    return sale
+
+
+def _cotas(crudo, nombres, antes=()) -> list[dict]:
+    """Las medidas de la ficha que el modelo tiene que cumplir. Las de antes siguen, menos las que se repiten y las de piezas que ya no estan."""
+    if crudo in (None, "", []):
+        crudo = []
+    if not isinstance(crudo, list) or len(crudo) > revisa3d.COTAS or any(not isinstance(c, dict) for c in crudo):
+        raise Fallo(f"`cotas` son hasta {revisa3d.COTAS} medidas de la ficha: {{que, mm, eje, piezas}} o {{que, mm, eje, centro, desde}}.", "SKETCHUP_COTA", 400)
+    salen = []
+    for c in crudo:
+        que = " ".join(str(c.get("que") or "").split())[:80]
+        if not que:
+            raise Fallo("Cada cota dice en `que` qué se mide, como «ancho» o «ida, desde la izquierda».", "SKETCHUP_COTA", 400)
+        eje = pc.plano(str(c.get("eje") or "")).strip()
+        if eje not in EJES:
+            raise Fallo(f"La cota «{que}» necesita su `eje`: x el ancho, y el fondo, z el alto.", "SKETCHUP_COTA", 400)
+        suya = {"que": que, "mm": _numero(c.get("mm"), f"La cota «{que}»", 0.1, 10 * GRANDE), "eje": eje, "de": " ".join(str(c.get("de") or "").split())[:80]}
+        for campo in ("piezas", "desde"):
+            dichas = c.get(campo)
+            if dichas:
+                suya[campo] = [str(x) for x in (dichas if isinstance(dichas, list) else [dichas])]
+        if c.get("centro"):
+            suya["centro"] = str(c["centro"])
+            suya["lado"] = "fin" if pc.plano(str(c.get("lado") or "")).strip() == "fin" else "principio"
+        faltan = [x for x in [*suya.get("piezas", []), *suya.get("desde", []), *([suya["centro"]] if "centro" in suya else [])] if x not in nombres]
+        if faltan:
+            raise Fallo(f"La cota «{que}» habla de «{faltan[0]}», y no hay ninguna pieza que se llame así.", "SKETCHUP_COTA", 400)
+        salen.append(suya)
+    dichas = {c["que"] for c in salen}
+    siguen = [{k: v for k, v in c.items() if k not in ("hay", "bien")} for c in antes if c["que"] not in dichas
+              and all(x in nombres for x in [*c.get("piezas", []), *c.get("desde", []), *([c["centro"]] if c.get("centro") else [])])]
+    return (siguen + salen)[-revisa3d.COTAS:]
 
 
 def _al_dia(ventana, desde=(1, 1, 0)) -> None:
@@ -956,6 +1005,11 @@ COMO_BOCETO = (
     "ancho, y = fondo (el frente mira hacia -y), z = alto. Para corregir: `base` (el número del boceto anterior), en `piezas` solo las que "
     "cambian o se añaden (con su `nombre`; sin `forma`, basta con los campos que cambian) y en `quita` las que sobran. `vistas`, hasta tres: frente, atras, derecha, izquierda, planta, abajo, "
     "iso, iso_izquierda, iso_atras, iso_abajo; para comparar con una foto, la que mire desde el mismo lado, y sola si importa el detalle. `solo`: nombres de piezas, para verlas de cerca.\n"
+    "`cotas`: las medidas que da la ficha, y se comprueban contra el modelo cada vez: {que: «ancho», mm: 450, eje: x} mide el equipo entero; con `piezas` "
+    "[nombres], solo esas; {que: «ida, desde la izquierda», mm: 65, eje: x, centro: «ida», desde: [«carcasa»]} mide del borde de menos valor de `desde` "
+    "al centro de esa pieza (`lado`: fin, desde el otro borde). `de`: de qué documento y página sale. Pon las tres del cuerpo y dónde cae cada conexión; se "
+    "guardan de un boceto a otro. En la respuesta, `revision` dice cuáles no cuadran y qué piezas han quedado en el aire, enterradas, repetidas o en el mismo "
+    "plano que otra: arréglalo antes de seguir.\n"
     "Cada pieza: `nombre` (único), `forma`, `en` [x, y, z], `color` #rrggbb, `opacidad` 0-1 y, si hace falta, `gira` [gx, gy, gz] en grados (alrededor "
     "de su `en`), `espejo` x, y o z para tener también su otra mitad al otro lado del 0 (o {x: 300} si el plano va por ahí), y "
     "`repite` {veces, paso: [x, y, z]} (una lista de dos hace una cuadrícula, o una fila en ronda) o {veces, alrededor: z, centro: [x, y, z], grados: 360} en "
@@ -1030,8 +1084,9 @@ def servidor():
 
     @su.tool(name="boceto", annotations=mira, description=COMO_BOCETO)
     def _boceto(nombre: str = "", piezas: list[dict[str, Any]] | None = None, base: str = "", quita: list[str] | None = None,
-                vistas: list[str] | None = None, solo: list[str] | None = None, descripcion: str = ""):
-        dicho, imagen = hace(boceto, nombre, piezas, base, quita, vistas, solo, descripcion)
+                vistas: list[str] | None = None, solo: list[str] | None = None, descripcion: str = "",
+                cotas: list[dict[str, Any]] | None = None):
+        dicho, imagen = hace(boceto, nombre, piezas, base, quita, vistas, solo, descripcion, None, cotas)
         return [json.dumps(dicho, ensure_ascii=False), Image(data=imagen, format="png")]
 
     @su.tool(name="crear_equipo", annotations=pone, description=(

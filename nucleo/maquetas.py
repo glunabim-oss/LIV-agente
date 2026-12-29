@@ -89,7 +89,8 @@ def _como(m: dict) -> str:
 def ficha(m: dict) -> dict:
     """Lo que se ensena de ella. Las piezas no van: la geometria se pide aparte."""
     return {**{k: m.get(k) for k in ("id", "chat", "boceto", "nombre", "medidas", "aparte", "revisado", "vale", "pegas", "sustituye", "usd", "modelo", "nuevo", "abiertas")},
-            "como": _como(m), "cuantas": len(m["piezas"]), "guardada": m["id"] not in _SUELTAS}
+            "cotas": [{k: c.get(k) for k in ("que", "mm", "hay", "bien", "de")} for c in m.get("cotas") or []],
+            "avisos": [a["dice"] for a in m.get("avisos") or []], "como": _como(m), "cuantas": len(m["piezas"]), "guardada": m["id"] not in _SUELTAS}
 
 
 def guarda(chat: str, boceto: str, usd: float = 0.0, aparte: bool = False, **dicho) -> dict:
@@ -105,7 +106,7 @@ def guarda(chat: str, boceto: str, usd: float = 0.0, aparte: bool = False, **dic
             return ficha(igual)
         m = {"id": "m_" + uuid.uuid4().hex[:12], "t": time.time(), "chat": chat, "boceto": boceto, "nombre": resumen["nombre"],
              "medidas": str(resumen["medidas_mm"]).removesuffix(" mm"), "piezas": suyo["piezas"], "descripcion": suyo.get("descripcion") or "",
-             "aparte": aparte, "revisado": False, "vale": False, "pegas": [], "sustituye": None, "usd": round(float(usd), 5), "como": QUIETA,
+             "cotas": resumen["cotas"], "avisos": resumen["avisos"], "aparte": aparte, "revisado": False, "vale": False, "pegas": [], "sustituye": None, "usd": round(float(usd), 5), "como": QUIETA,
              "modelo": "", "nuevo": False, "abiertas": "", "cerrada": False,
              **{k: v for k, v in dicho.items() if k in ("revisado", "vale", "pegas", "sustituye")}}
         _escribe(m)

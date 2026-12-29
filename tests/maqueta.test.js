@@ -69,6 +69,20 @@ test('Cambiarle algo deja la frase empezada con el número del boceto',()=>{
   assert.match(m.hecho[0][1],/«Caldera mural» \(boceto b12\) cámbiale $/);
 });
 
+test('Las medidas de la ficha se ven con su resultado; las que no cuadran, abiertas y las primeras',()=>{
+  const c=(que,mm,hay,bien,de='')=>({que,mm,hay,bien,de});
+  const bien=M.tarjeta({...BIEN,cotas:[c('Ancho',450,450,true,'manual, p. 12'),c('Alto',763,763.5,true)],avisos:[]},manos());
+  assert.match(bien.textContent,/Las 2 medidas de la ficha cuadran/);assert.match(bien.textContent,/Ancho 450 mm manual, p\. 12/);
+  assert.equal(todos(bien,'details')[0].open,false);
+  const mal=M.tarjeta({...BIEN,cotas:[c('Ancho',450,450,true),c('Fondo',345,365,false,'p. 12')]},manos()), d=todos(mal,'details')[0];
+  assert.equal(d.open,true);assert.match(d.textContent,/Una medida no cuadra con la ficha.*Fondo 365 mm la ficha dice 345 mm · p\. 12.*Ancho/s);
+  assert.equal(todos(M.tarjeta(BIEN,manos()),'details').length,0,'una de antes no las lleva');
+});
+test('Lo raro al juntar las piezas se dice sin adornos, como texto',()=>{
+  const t=M.tarjeta({...BIEN,avisos:['«<b>logo</b>» no toca el resto.']},manos());
+  assert.match(t.textContent,/Un detalle que mirar/);assert.deepEqual(todos(t,'li').map(l=>l.textContent),['«<b>logo</b>» no toca el resto.']);
+});
+
 // ───── Las cuentas ─────
 const {ejes,mitad,camara,pieza,abre,cotas}=M.cuentas;
 const cerca=(a,b,x=1e-6)=>Math.abs(a-b)<x;

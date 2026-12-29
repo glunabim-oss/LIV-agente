@@ -49,7 +49,11 @@ En SketchUp, con `usar_programa` y la herramienta `boceto`: no toca el modelo y 
   bomba, motores, mandos, cúpulas); `transicion` para reducciones y campanas; `secciones` para todo lo abombado o que cambia de forma por el camino
   (asientos, carcasas, volutas): una sola pieza, nunca trozos apilados; `esfera`; `tuberia` para tubos, y con `medidas` para asas, marcos y patas planas; `texto` para la marca. Lo que va en círculo (pernos, aspas, radios), con `repite` y `alrededor`; lo que hay a
   los dos lados, con `espejo`.
-- Colores como los de la foto. Mejor piezas que se tocan o se meten un poco una en otra que caras en el mismo plano.
+- **Pon en `cotas` lo que da la ficha**: ancho, fondo y alto del cuerpo, y dónde cae cada conexión, con su página en `de`. LIV las comprueba con cuentas en
+  cada boceto y la persona ve la tabla. No las cambies para que cuadren: si una no cuadra, está mal el modelo, o la has leído mal del plano.
+- Cada boceto vuelve con su `revision`. Déjala limpia antes de afinar la forma: una pieza en el aire, una enterrada que no se ve, dos iguales
+  en el mismo sitio, o dos caras en el mismo plano, que en SketchUp parpadean. Lo que se apoya en otra pieza entra 1 mm en ella; lo que asoma, sale 1 mm.
+- Colores como los de la foto.
 - Compara la imagen con la foto punto por punto: proporciones, contornos, dónde está cada cosa, qué falta. Corrige con
   `base` y solo las piezas que cambian. Haz al menos dos vueltas, y mira también las vistas donde están las conexiones.
 - Si una zona pequeña no se aprecia, `solo` con sus piezas la enseña de cerca.

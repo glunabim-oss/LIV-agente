@@ -93,6 +93,24 @@ class PedirTests(Caso):
         self.assertEqual(self.dicho(p[6])[1], 1, "lo vuelve a mirar corregido")
         self.assertAlmostEqual(nube.gasto()["usd"], hecho["usd"], places=3)
 
+    def test_a_dimension_that_does_not_match_goes_back_even_if_it_looks_fine(self):
+        cota = {"que": "Ancho", "mm": 460, "eje": "x", "de": "manual, p. 12"}
+        mano = self.monta(self.boceta(1, nombre="Caldera", piezas=[CAJA], cotas=[cota]), respuesta([T("Hecha.")]), self.dicta(2, True), respuesta([T("Listo.")]),
+                          self.boceta(3, base="PONER", piezas=[{"nombre": CAJA["nombre"], "medidas": [460, *CAJA["medidas"][1:]]}]), respuesta([T("Corregida.")]),
+                          self.dicta(4, True), respuesta([T("Listo.")]))
+        de_verdad = encargos.modela.Pareja._boceta
+        with mock.patch.object(encargos.modela.Pareja, "_boceta", lambda yo, a: de_verdad(yo, {**a, "base": yo.ultimo["boceto"]} if a.get("base") else a)):
+            mano.hace({"que": "Una caldera mural", "titulo": "Caldera"})
+            hecho = self.acaba()
+        dice = "Ancho: la ficha dice 460 mm y el modelo mide 450 mm"
+        p = self.red.pedidos
+        self.assertIn(dice, json.dumps(p[1]["messages"], ensure_ascii=False), "a quien dibuja, con el propio boceto")
+        self.assertIn("NO CUADRA. " + dice, self.dicho(p[2])[0], "a quien revisa, sin tener que medirlo a ojo")
+        self.assertIn(dice, self.dicho(p[4])[0], "y se devuelve aunque lo haya dado por bueno")
+        self.assertIn("cuadran: Ancho: 460 mm", self.dicho(p[6])[0])
+        self.assertEqual((hecho["como"], hecho["maqueta"]["vale"], hecho["maqueta"]["cotas"]),
+                         ("hecho", True, [{"que": "Ancho", "mm": 460, "hay": 460, "bien": True, "de": "manual, p. 12"}]))
+
     def test_neither_of_them_can_touch_the_model_or_ask_for_permission(self):
         mano = self.monta(self.boceta(1, nombre="Caja", piezas=[CAJA]), respuesta([T("Hecha.")]), self.dicta(2, True), respuesta([T("Listo.")]))
         with mock.patch.object(programas, "usa") as usa:

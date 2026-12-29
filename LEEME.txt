@@ -1479,6 +1479,10 @@ ventas (CSV) o tu F29 (PDF) y pídele que te lo resuma. No hace falta que le
 des tu clave, y no se la des. Lo que salga lo revisa tu contador.
 
 SketchUp, qué puedes pedirle:
+- «¿Por qué parpadean estas caras?», «¿por qué no me sale sólido?», «¿cómo
+  traigo el DWG a escala?»: sabe cómo funciona SketchUp y te lo explica paso
+  a paso. Lo que LIV no puede hacer ahí (editar dentro de un componente,
+  poner etiquetas, secciones o escenas) te lo dice y te da los pasos.
 - «Revisa el modelo»: busca geometría suelta, piezas que no son sólidos,
   escaladas, en espejo, repetidas o sin nombre, y medidas que parecen de
   otra unidad. Solo te lo dice; no arregla nada por su cuenta.
@@ -1497,6 +1501,14 @@ SketchUp, qué puedes pedirle:
   el alto. Para acercarte: + y -, o la rueda después de pulsar el dibujo.
 - Pulsa una pieza y te dice cuál es; con «Cambiarla» le dices a LIV qué le
   tiene que hacer.
+- Debajo del modelo salen las medidas de la ficha, comprobadas con cuentas: lo
+  que dice el fabricante, en qué página, y lo que mide el modelo. Si alguna no
+  cuadra, sale la primera. A LIV se le devuelve antes de enseñártelo, y si al
+  final no lo consigue, lo ves tú.
+- «Detalles que mirar» son cosas que se ven raras al juntar las piezas: una en
+  el aire, una enterrada dentro de otra, dos iguales en el mismo sitio, o dos
+  caras en el mismo plano, que en SketchUp parpadean. A veces están así a
+  propósito. Revisarlo no gasta nada: lo hace tu PC.
 - Cuando LIV te pide permiso para poner un equipo, el modelo sale en la misma
   tarjeta: apruebas lo que estás viendo.
 - Lo que no has puesto se queda en su chat aunque cierres SketchUp o LIV, y en
