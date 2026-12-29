@@ -3,12 +3,17 @@
 Hay dos puertas para cambiar algo alli, y las dos pasan por `hace`: el conector (lo que pide Claude con `usar_programa`) y la API
 (la mano de la persona en el tablero, subir archivos, los pagos y lo que se atiende desde Monday).
 
-Si Monday no contesta, el cambio puede estar hecho: no se repite ni se da por fallido, se mira. Y como Monday no es un programa de
-este PC, no se queda trabajando: si pasados unos segundos no se ve nada, no se ha hecho.
+Si Monday no contesta, el cambio puede estar hecho: no se repite ni se da por fallido, se mira. Y si al mirarlo no se ve, tampoco
+consta que no vaya a llegar: Monday es un servicio de internet, y perder su respuesta no cancela lo que se le mando. Se queda sin
+saber, y lo que toca queda ocupado, hasta que se vea hecho o la persona lo de por no hecho sabiendo eso.
+
+Antes de escribir se lee como esta ahora. Si no se puede leer, no se escribe: lo que se leyo para la tarjeta sirve para comparar,
+pero no prueba como esta en este momento.
 """
 from __future__ import annotations
 
 import collections
+import contextlib
 import dataclasses
 import json
 import re
@@ -25,6 +30,7 @@ TRAS_EL_SI = (0.0, 0.8, 2.0)
 TRAS_SUBIR = (0.0, 1.0, 2.0, 4.0)
 TRAS_EL_NO = (0.5, 1.5)
 TRAS_CALLAR = (1.0, 2.0, 4.0, 6.0)
+PARA_LEER = (0.0, 0.7, 2.0)                       # leer si se puede repetir: no cambia nada
 _CERROJO, _POR_SITIO = threading.Lock(), collections.defaultdict(threading.RLock)
 
 
@@ -127,7 +133,35 @@ def _lee(partes: list[dict], con: str, antes: list | None = None) -> list:
     return out
 
 
+def como_esta(partes: list[dict], con: str = "") -> list:
+    """Lo de ahora mismo, leido ahora. Si no se puede leer no se sigue: sin eso ni se puede ensenar lo que se va a cambiar ni saber si
+    alguien lo ha tocado."""
+    for espera in PARA_LEER:
+        time.sleep(espera)
+        try:
+            return _lee(partes, con or llave())
+        except Fallo as fallo:
+            if fallo.code in ("MONDAY_LLAVE", "MONDAY_SIN_CUENTA", "MONDAY_LIMITE", "MONDAY_NO_PUEDE"):
+                raise
+    fallo = Fallo("No he podido leer en Monday cómo está ahora lo que hay que cambiar, y sin verlo no escribo encima. No he tocado nada: díselo a la persona, y si lo quiere, "
+                  "vuelve a pedirlo dentro de un momento.", "MONDAY_SIN_LEER", 504)
+    fallo.claro = "No he podido leer en Monday cómo está ahora, y sin verlo no escribo encima. No he tocado nada: prueba dentro de un momento."
+    raise fallo
+
+
 # ───── Que cambia una orden del conector ─────
+
+_NUMEROS = re.compile(r"(board|item|parentItem|parentBoard|sourceBoard|targetBoard)s?_?ids?", re.I)
+
+
+def _que_nombra(datos, tableros: set, tareas_: set) -> None:
+    """Los tableros y las tareas que nombra una orden que no se sabe comprobar, esten donde esten."""
+    for k, x in datos.items() if isinstance(datos, dict) else enumerate(datos) if isinstance(datos, list) else ():
+        if isinstance(k, str) and _NUMEROS.fullmatch(k):
+            (tareas_ if "item" in k.lower() else tableros).update(str(y) for y in (x if isinstance(x, list) else [x]) if str(y).isdigit())
+        else:
+            _que_nombra(x, tableros, tareas_)
+
 
 def _titulos(tablero: str) -> dict:
     t = next((t for t in monday._tableros() if t["id"] == tablero), None)
@@ -160,7 +194,9 @@ def partes_de(herramienta: str, datos: dict) -> list[dict]:
         return [celdas(str(x.get("boardId") or tablero), str(x.get("itemId") or ""), ev.valores(x.get("columnValues"))) for x in _de_monday(datos["updates"])]
     if herramienta == "create_items" and _de_monday(datos.get("items")):
         return [_crea(tablero, x) for x in _de_monday(datos["items"])]
-    return [{"clase": "otra"}]
+    tableros, suyas = set(), set()
+    _que_nombra(datos, tableros, suyas)
+    return [{"clase": "otra", "tableros": sorted(tableros), "tareas": sorted(suyas)}]
 
 
 def _nuevos(partes: list[dict], salida) -> list[dict]:
@@ -184,16 +220,50 @@ def _nuevos(partes: list[dict], salida) -> list[dict]:
 
 def _sitio(partes: list[dict], titulo: str) -> dict:
     """Donde se escribe: una tarea, o el tablero si se crea algo o si son varias."""
+    if partes[0]["clase"] == "otra":
+        return {"programa": "tablero", "pid": "", "id": next(iter(partes[0].get("tableros") or []), ""), "titulo": titulo}
     suyas = {p.get("tarea") for p in partes}
     if len(suyas) == 1 and (una := suyas.pop()):
         return {"programa": "monday", "pid": "", "id": una, "titulo": titulo}
     return {"programa": "tablero", "pid": "", "id": next((p["tablero"] for p in partes if p.get("tablero")), ""), "titulo": titulo}
 
 
-def _turno_en(dibujo: dict):
-    """Dos cambios seguidos de la persona en la misma tarea se hacen uno detras de otro, no se estorban."""
+def _recursos(partes: list[dict], antes: list | None, dibujo: dict, con: str) -> list[str]:
+    """Todo lo que toca este cambio: cada tarea, y el tablero donde esta, que comparte con los demas. Crear algo ocupa el tablero para
+    crear; lo que cambia el tablero mismo (una columna, un grupo) lo ocupa entero, con todas sus tareas."""
+    de = {p["tarea"]: a["tablero"] for p, a in zip(partes, antes or []) if p.get("tarea") and isinstance(a, dict) and a.get("tablero")}
+    faltan = sorted({p["tarea"] for p in partes if p.get("tarea") and not p.get("tablero") and p["tarea"] not in de} | {x for p in partes for x in p.get("tareas") or []})
+    if faltan:
+        de |= {i: t["tablero"] for i, t in _tareas_ya(faltan, con).items()}
+    out = {control_cad.destino(dibujo)}
+    dentro = lambda t: {sitios.ENTERO + sitios.todo_el_tablero(t)} if t else set()                                    # noqa: E731
+    for p in partes:
+        if p["clase"] == "otra":
+            out |= {x for t in p.get("tableros") or [] for x in (f"tablero::{t}", sitios.todo_el_tablero(t))}
+            out |= {x for i in p.get("tareas") or [] for x in ({f"monday::{i}"} | dentro(de.get(i)))}
+        elif p["clase"] == "crea":
+            out |= {f"tablero::{p['tablero']}"} | dentro(p["tablero"]) | ({f"monday::{p['padre']}"} if p["padre"] else set())
+        else:
+            out |= {f"monday::{p['tarea']}"} | dentro(p.get("tablero") or de.get(p["tarea"]))
+    return sorted(x for x in out if not (x.startswith(sitios.ENTERO) and x[1:] in out))
+
+
+def _tareas_ya(ids: list[str], con: str) -> dict[str, dict]:
+    """De que tablero es cada una. Con lo mismo que `como_esta`: si no se puede leer, no se sigue."""
+    leidas = como_esta([{"clase": "borra", "tarea": i} for i in ids], con)
+    return dict(zip(ids, leidas))
+
+
+@contextlib.contextmanager
+def _turno_en(recursos: list[str]):
+    """Dos cambios seguidos de la persona en lo mismo se hacen uno detras de otro, no se estorban. Siempre en el mismo orden, para que
+    dos que toquen varias tareas no se esperen el uno al otro."""
     with _CERROJO:
-        return _POR_SITIO[control_cad.destino(dibujo)]
+        suyos = [_POR_SITIO[x] for x in sorted(recursos) if not x.startswith(sitios.ENTERO)]
+    with contextlib.ExitStack() as pila:
+        for cerrojo in suyos:
+            pila.enter_context(cerrojo)
+        yield
 
 
 def _sin_su(partes: list[dict]) -> list[dict]:
@@ -241,9 +311,10 @@ def _sabe(varias: bool):
 
 def _ya_estaba(dibujo: dict, accion: str, parametros: dict) -> None:
     """Si habia un cambio sin saberse, se mira ahora. Si era este mismo y si se hizo, no se hace otra vez."""
-    f = control_cad.pendiente(dibujo)
-    dicho = control_cad.aclara(dibujo, _mira_como_quedo)
-    if f is not None and "SÍ se hizo" in dicho and f.op.accion == accion and f.op.contenido["parametros"] == parametros:
+    ya = []
+    control_cad.aclara(dibujo, _mira_como_quedo, lambda f, queda: ya.append(1) if queda.estado not in op.SIN_EFECTO and f.op.destino == control_cad.destino(dibujo)
+                       and f.op.accion == accion and f.op.contenido["parametros"] == parametros else None)
+    if ya:
         fallo = Fallo("Eso ya estaba hecho: Monday no contestó cuando lo mandé, y al mirarlo ahora está. No lo he repetido.", "MONDAY_YA_ESTA", 409)
         fallo.claro = "Eso ya estaba hecho: lo acabo de comprobar en Monday. No lo he repetido."
         raise fallo
@@ -254,23 +325,19 @@ def hace(partes: list[dict], manda, que: str, titulo: str, puntos: list[str], *,
 
     `aprobado` es lo que se leyo al ensenar la tarjeta: si alguien ha cambiado esas celdas desde entonces, no se toca nada."""
     con, dibujo, accion, parametros = con or llave(), _sitio(partes, titulo), _accion(partes), _de(partes, herramienta)
+    dibujo["recursos"] = (aprobado or {}).get("recursos") or _recursos(partes, None, dibujo, con)
     visto = {"antes": None}
     repite = (aprobado or {}).get("repite")
 
     def prepara():
-        try:
-            visto["antes"] = _lee(partes, con)
-        except Fallo as fallo:
-            if fallo.code in ("MONDAY_LLAVE", "MONDAY_SIN_CUENTA"):
-                raise
-            visto["antes"] = (aprobado or {}).get("antes")     # lo de la tarjeta: menos fresco, pero sirve para comparar
-        if aprobado and aprobado.get("antes") is not None and visto["antes"] is not None and (cambio := _ha_cambiado(partes, aprobado["antes"], visto["antes"])):
+        visto["antes"] = como_esta(partes, con)                # sin esto no se escribe: ver el comienzo de este archivo
+        if aprobado and aprobado.get("antes") is not None and (cambio := _ha_cambiado(partes, aprobado["antes"], visto["antes"])):
             fallo = Fallo(f"Ha cambiado en Monday desde que se lo enseñé a la persona: {cambio}. No he tocado nada: vuelve a pedirlo y lo mira otra vez.", "MONDAY_CAMBIO", 409)
             fallo.claro = f"Ha cambiado en Monday desde que te lo enseñé: {cambio}. No he tocado nada."
             raise fallo
         return "", {"monday": partes, "antes": visto["antes"]}, ""
     tarjeta = {"dibujo": titulo, "tablero": tablero, "que": que, "puntos": puntos, "suelta": True, **({"mano": True} if mano else {}), **({"repite": repite["id"]} if repite else {})}
-    with _turno_en(dibujo):
+    with _turno_en(dibujo["recursos"]):
         _ya_estaba(dibujo, accion, parametros)
         if not mano:
             control_cad.autorizado(dibujo, accion, parametros, repite)
@@ -279,8 +346,13 @@ def hace(partes: list[dict], manda, que: str, titulo: str, puntos: list[str], *,
         suyas = _nuevos(partes, hecho.salida) if hecho.sabido == op.RESPONDIDO else partes
         esperas = (TRAS_SUBIR if partes[0]["clase"] == "archivo" else TRAS_EL_SI) if hecho.sabido == op.RESPONDIDO else TRAS_EL_NO if hecho.fallo and ev.contesto(hecho.fallo) else TRAS_CALLAR
         visto_, datos, nuevo = _mira_hasta(suyas, visto["antes"], hecho.sabido, esperas, con)
-        hecho.apunte.observa(visto_, False, datos)
+        hecho.apunte.observa(visto_, _puede_llegar(hecho.sabido, hecho.fallo is not None and ev.contesto(hecho.fallo), visto_), datos)
     return _acaba(hecho, nuevo or next((p["nuevo"] for p in suyas if p.get("nuevo")), ""), datos)
+
+
+def _puede_llegar(sabido: str, contesto: bool, visto: str) -> bool:
+    """Si Monday puede terminarlo todavia: se callo, y no se ve hecho. Si contesto con un error ya ha acabado, y si se ve, tambien."""
+    return sabido == op.SIN_RESPUESTA and not contesto and visto != op.COMO_EL_RESULTADO
 
 
 def _ha_cambiado(partes: list[dict], antes: list, ahora: list) -> str:
@@ -316,7 +388,10 @@ def _acaba(hecho, nuevo: str, datos: dict) -> Queda:
         fallo.claro = (dijo.strip() if dijo else "Monday no contestó.") + " Lo he vuelto a mirar y sigue como estaba. No lo repito por mi cuenta: si lo quieres, vuelve a pedirlo."
         raise fallo
     fallo = control_cad.sin_saber(o, dijo + sin_anotar)
-    fallo.code, fallo.claro = "MONDAY_SIN_SABER", "No sé si se ha hecho: Monday no contestó y no he podido comprobarlo. Míralo en Monday antes de repetirlo."
+    fallo.code = "MONDAY_SIN_SABER"
+    mirado = o.ultimo.observado and o.ultimo.observado[-1].que != op.ILEGIBLE
+    fallo.claro = "No sé si se ha hecho: Monday no contestó" + (". Lo he mirado y aún no se ve, pero todavía podría llegar." if mirado else " y no he podido comprobarlo.") + \
+        " No lo repito ni toco más ahí hasta aclararlo: tienes la tarjeta en «Trabajar»."
     raise fallo
 
 
@@ -327,7 +402,8 @@ def _mira_como_quedo(fila: almacen.Fila, _dibujo: dict) -> op.Operacion:
     if prueba is None or "monday" not in prueba:
         raise control_cad.sin_aclarar(fila)
     que, datos, _ = _mira_hasta(prueba["monday"], prueba["antes"], fila.op.ultimo.sabido, (), llave(), True)
-    return control_cad.guarda_vista(fila, que, False, datos)
+    intento = fila.op.ultimo
+    return control_cad.guarda_vista(fila, que, _puede_llegar(intento.sabido, historial.contesto_mal(intento), que), datos)
 
 
 def comprueba(cual: str) -> str:
@@ -357,12 +433,10 @@ def _donde(partes: list[dict], antes: list | None) -> tuple[str, str]:
 def para_pedir(herramienta: str, datos: dict) -> dict:
     """Antes de pedir permiso: que tarea es, como esta y si es repetir algo. Lo que se ensena es lo que se compara al hacerlo."""
     partes = partes_de(herramienta, datos)
-    try:
-        antes = _lee(partes, llave())
-    except Fallo:
-        antes = None                              # se puede pedir igual: al acabar se dira que no se ha podido comprobar
+    antes = como_esta(partes)                     # lo que no se puede leer no se puede ensenar, ni aprobar
     titulo, tablero = _donde(partes, antes)
     dibujo = {**_sitio(partes, titulo), "tablero": tablero}
+    dibujo["recursos"] = _recursos(partes, antes, dibujo, llave())
     aclarado = control_cad.aclara(dibujo, _mira_como_quedo)
     repite = control_cad.si_se_repite(dibujo, _accion(partes), _de(partes, herramienta))
     return {**dibujo, "antes": antes, **({"repite": repite} if repite else {}), **({"aclarado": aclarado} if aclarado else {})}

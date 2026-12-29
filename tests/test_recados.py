@@ -49,6 +49,30 @@ class EntregaTests(Base):
         self.assertTrue(recados.deja("aviso_1", "avisos", {"texto": "Llamar"}), "si lo vuelven a traer, ya esta dicho")
         self.assertEqual(self.dame(ahora=2e6), [])
 
+    def test_nothing_unconfirmed_is_ever_thrown_away_to_make_room(self):
+        with mock.patch.object(recados, "CABEN", 3):
+            for i in range(3):
+                self.assertTrue(recados.deja(f"a{i}", "avisos", {"texto": str(i)}, t=HOY.timestamp()))
+            self.assertFalse(recados.deja("a3", "avisos", {"texto": "3"}, t=HOY.timestamp()), "no cabe: quien lo trae no lo da por dicho")
+            self.assertTrue(recados.deja("a0", "avisos", {"texto": "0"}), "el que ya estaba, sigue a salvo")
+            for i in range(4):                             # estas no tienen a quien volver
+                recados.novedad({"clase": "liv", "texto": f"n{i}"})
+            self.assertEqual([x["texto"] for x in self.dame()], ["0", "1", "2", "n0", "n1", "n2", "n3"])
+            self.abre_otra()
+            self.assertEqual(len(self.en_disco()), 7)
+            recados.oido(self.en_disco())                  # se confirman todos de una vez, sean los que sean
+            self.assertEqual(self.en_disco(), [])
+            self.assertTrue(recados.deja("a3", "avisos", {"texto": "3"}, t=HOY.timestamp()))
+
+    def test_a_reminder_that_does_not_fit_comes_back_from_its_place(self):
+        avisos.pon("Llamar a la obra", a_las="09:50", dia="2026-12-31", ahora=HOY - dt.timedelta(hours=1))
+        dichos = []
+        with mock.patch.object(recados, "CABEN", 0):
+            avisos.vencidos(HOY.timestamp(), deja=self.deja("aviso"))
+        self.assertEqual(self.en_disco(), [])
+        avisos.vencidos(HOY.timestamp(), deja=lambda cual, dato, clave: dichos.append(dato["texto"]) or True)
+        self.assertEqual(len(dichos), 1)
+
     def test_a_broken_file_or_a_strange_line_stops_nothing(self):
         bueno = {"id": "a", "clase": "avisos", "dato": {"texto": "Llamar"}, "t": HOY.timestamp()}
         lugar.guarda(lugar.RECADOS, {"recados": [3, {"id": "b"}, {**bueno, "id": "c", "clase": "otra"}, {**bueno, "t": "ayer"}, bueno]})

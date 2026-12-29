@@ -27,7 +27,7 @@ def get_board_info(boardId: int) -> str:
 
 
 @servidor.tool(description="Crea un elemento en un tablero.")
-def create_item(boardId: int, name: str) -> str:
+def create_item(boardId: int, name: str, columnValues: str) -> str:       # el oficial exige los tres, aunque no haya columnas que poner
     HECHAS.append(name)
     return f"creado: {name} (van {len(HECHAS)})"
 

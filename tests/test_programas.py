@@ -15,7 +15,7 @@ from importlib.util import find_spec
 from pathlib import Path
 from unittest import mock
 
-from nucleo import autocad, agente, comprobar, enlaces, fichas, google, herramientas, llaves, lugar, permiso, programas
+from nucleo import autocad, agente, comprobar, ejecuta_monday, enlaces, fichas, google, herramientas, llaves, lugar, permiso, programas
 from nucleo.errores import Fallo
 from nucleo.propuesta import Propuesta
 from nucleo.programas import POR_ID, PROGRAMAS, clase
@@ -284,6 +284,11 @@ class ConMonday(unittest.TestCase):
         parche = mock.patch.object(programas, "PROGRAMAS", tuple(POR_ID[p.id] for p in PROGRAMAS))
         parche.start()
         self.addCleanup(parche.stop)
+        # Aqui se prueba el conector. Lo que LIV lee por la API antes de escribir (sin eso no escribe) es de test_monday_cambios.
+        parche = mock.patch.object(ejecuta_monday, "como_esta", lambda partes, con="": [
+            {"ids": [], "item": None} if p["clase"] == "crea" else {"id": p.get("tarea"), "nombre": "", "tablero": "5", "vive": True, "grupo": "", "celdas": {}} for p in partes])
+        parche.start()
+        self.addCleanup(parche.stop)
 
     def fila(self):
         return next(f for f in programas.panel()["programas"] if f["id"] == "monday")
@@ -521,7 +526,7 @@ class UsarTests(ConMonday):
     def test_claude_reads_what_there_is_and_what_asks_for_permission(self):
         dicho = programas.dice("Monday")
         self.assertIn("- get_board_info(boardId*:integer) [mira]", dicho)
-        self.assertIn("- create_item(boardId*:integer, name*:string) [pide permiso]", dicho)
+        self.assertIn("- create_item(boardId*:integer, name*:string, columnValues*:string) [pide permiso]", dicho)
         self.assertIn("- algo_nuevo() [pide permiso]", dicho, "lo que no se ha revisado pregunta, aunque diga que solo mira")
         self.assertNotIn("all_monday_api", dicho)
         self.assertNotIn("execute_script", dicho)
@@ -568,7 +573,7 @@ class UsarTests(ConMonday):
 
     def test_everything_done_is_written_down_with_its_project_and_how_it_ended(self):
         programas.usa(self.orden("get_board_info", {"boardId": 5}))
-        self.hazlo("create_item", {"boardId": 5, "name": "Ductos nivel 2"}, proyecto="Hospital")
+        self.hazlo("create_item", {"boardId": 5, "name": "Ductos nivel 2", "columnValues": "{}"}, proyecto="Hospital")
         with self.assertRaises(Fallo):
             self.hazlo("update_items", {"name": "x"})
         falla, crea, mira = programas.actos(3)
@@ -590,7 +595,7 @@ class UsarTests(ConMonday):
 
     def test_what_does_not_fit_on_screen_is_not_asked(self):
         with self.assertRaises(Fallo) as fallo:
-            programas.detalle(self.orden("create_item", {"boardId": 1, "name": "x" * 12_000}))
+            programas.detalle(self.orden("create_item", {"boardId": 1, "name": "x" * 12_000, "columnValues": "{}"}))
         self.assertEqual(fallo.exception.code, "PROGRAMA_LARGO")
 
     def test_on_approval_the_person_sees_exactly_what_is_sent(self):
@@ -613,7 +618,7 @@ class ConClaudeTests(ConMonday):
         return respuesta([{"type": "text", "text": texto}])
 
     def test_changing_something_waits_for_the_click_and_then_it_is_done(self):
-        red = Red(self.usa("usar_programa", self.orden("create_item", {"boardId": 5, "name": "Visita"})),
+        red = Red(self.usa("usar_programa", self.orden("create_item", {"boardId": 5, "name": "Visita", "columnValues": "{}"})),
                   self.di("Te pido permiso para crearlo."), self.di("Creado."))
         a = agente.Agente(cliente=red.cliente())
         a.turno("crea una visita en el tablero 5", self.visto.append)

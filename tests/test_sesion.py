@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from nucleo import control_cad, actualiza, agente, almacen, coordinador, lugar, pc, servidor, sesion
+from nucleo import control_cad, actualiza, agente, almacen, coordinador, lugar, montaje, pc, servidor, sesion
 from nucleo.errores import Fallo
 from tests.apoyo import Red, respuesta
 from tests.test_agente import usa
@@ -252,6 +252,13 @@ class SinAclararTests(Cortado):
         codigo, d = self.dice("aclara", {"id": o["id"], "como": "mira"})
         self.assertEqual((codigo, d["codigo"], self.una().op.estado), (409, "PLANO_NO_DELANTE", "incierta"))
         self.assertIn("Planta.dwg", d["error"])
+
+    def test_the_window_gets_the_words_for_the_person_not_the_ones_for_the_model(self):
+        fallo = Fallo("Usa `cambios_en_planos` con `resuelve`.", "PLANO_SIN_ACLARAR", 409)
+        with mock.patch.object(montaje, "comprueba", side_effect=fallo):
+            self.assertIn("cambios_en_planos", self.dice("aclara", {"id": "x", "como": "mira"})[1]["error"], "si no hay otra, esa")
+            fallo.claro = "Aún no se ve hecho."
+            self.assertEqual(self.dice("aclara", {"id": "x", "como": "mira"})[1]["error"], "Aún no se ve hecho.")
 
     def sin_salir(self):
         """LIV se cerro con el clic dado y antes de mandar nada: lo escribe otro proceso, que ya no esta."""

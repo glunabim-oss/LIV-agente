@@ -29,7 +29,7 @@ import uuid
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 
-from . import VERSION, lugar, operaciones as op
+from . import VERSION, lugar, operaciones as op, sitios
 from .errores import Fallo
 
 ESQUEMA = 1
@@ -302,15 +302,22 @@ class Ocupado(Fallo):
     """Ya hay un cambio en marcha, o sin aclarar, en ese dibujo."""
 
 
-def _desaloja(con, destino: str) -> None:
-    """Que en ese destino no haya nadie. El que reclamo y aun no ha enviado pierde el sitio: al ir a enviar vera que ya
-    no es suyo y no enviara. El que ya envio, o no se sabe como quedo, lo conserva."""
+def recursos(o: op.Operacion) -> tuple[str, ...]:
+    """Lo que ocupa ese cambio: su sitio, o todo lo que toca si es mas de uno."""
+    return sitios.recursos_de(o.destino, o.contenido.get("alcance"))
+
+
+def _desaloja(con, quiere: tuple[str, ...]) -> None:
+    """Que en lo que se va a tocar no haya nadie, aunque aquel cambio fuera de varias cosas y este de una. El que reclamo y aun no ha
+    enviado pierde el sitio: al ir a enviar vera que ya no es suyo y no enviara. El que ya envio, o no se sabe como quedo, lo conserva."""
     marcas = ", ".join("?" * len(op.OCUPAN))
-    for cual, cuerpo, huella in con.execute(f"SELECT id, cuerpo, huella FROM operaciones WHERE destino = ? AND estado IN ({marcas})", (destino, *sorted(op.OCUPAN))).fetchall():
+    for cual, sitio, cuerpo, huella in con.execute(f"SELECT id, destino, cuerpo, huella FROM operaciones WHERE estado IN ({marcas})", tuple(sorted(op.OCUPAN))).fetchall():
         try:
             suya = _lee(cuerpo, huella)
         except (ValueError, TypeError, KeyError):
             suya = None                           # que no se entienda no es que este libre
+        if not (sitios.choca_rota(sitio, quiere) if suya is None else sitios.chocan(recursos(suya), quiere)):
+            continue
         if suya is None or suya.estado != "reclamada":
             raise Ocupado("Hay otro cambio mío ahí mismo que está en marcha o no se sabe cómo quedó. No he tocado nada.", "ALMACEN_OCUPADO", 409)
         fuera = op.al_abrir(suya)
@@ -326,7 +333,7 @@ def nueva(pasos: list[op.Operacion], tarjeta: dict) -> None:
     def trabajo(con):
         if o.ocupa:
             sin_revisar()                         # aqui dentro: abrir la base puede haber dejado la marca
-            _desaloja(con, o.destino)
+            _desaloja(con, recursos(o))
         corte = (datetime.now(timezone.utc) - timedelta(days=DIAS)).isoformat(timespec="milliseconds").replace("+00:00", "Z")
         con.execute("DELETE FROM operaciones WHERE cerrada <> '' AND cerrada < ?", (corte,))
         con.execute("INSERT INTO operaciones VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -378,19 +385,19 @@ def evidencia(operacion: str) -> dict | None:
         return None
 
 
-def abiertas(destino: str = "") -> list[Fila]:
-    """Las que ocupan su dibujo: en marcha, o sin saberse como quedaron. La mas nueva primero."""
-    return [f for f in lista(200, destino, True) if f.op.ocupa]
+def abiertas(destino: str = "", tocan: tuple[str, ...] = ()) -> list[Fila]:
+    """Las que ocupan su dibujo: en marcha, o sin saberse como quedaron. La mas nueva primero. `tocan`: solo las que chocan con eso."""
+    return [f for f in lista(2000, destino, True) if f.op.ocupa and (not tocan or sitios.chocan(recursos(f.op), tocan))]
 
 
-def ilegibles(destino: str = "") -> list[dict]:
+def ilegibles(destino: str = "", tocan: tuple[str, ...] = ()) -> list[dict]:
     """Los que ocupan su dibujo y no se entienden: se sabe que estan y donde, pero no que eran."""
     def trabajo(con):
         return [] if con is None else con.execute("SELECT id, destino, estado, creada, tarjeta, cuerpo, huella FROM operaciones WHERE cerrada = ''"
                                                   + (" AND destino = ?" if destino else ""), ([destino] if destino else [])).fetchall()
     out = []
     for cual, sitio, estado, creada, tarjeta, cuerpo, huella in _con(trabajo, False):
-        if estado in op.OCUPAN:
+        if estado in op.OCUPAN and (not tocan or sitios.choca_rota(sitio, tocan)):
             try:
                 _lee(cuerpo, huella)
             except (ValueError, TypeError, KeyError):

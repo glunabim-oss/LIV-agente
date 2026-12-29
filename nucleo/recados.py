@@ -20,7 +20,7 @@ from . import agenda, averias, avisos, cobros, iniciativa, lugar, pedidos, tarea
 OTRA_VEZ = 6                    # segundos sin confirmar, y se vuelve a dar a la ventana
 TARDE = 120                     # segundos, y hay que decirlo de otra manera
 VIEJO = 7 * 86400               # una novedad de hace mas de una semana ya no lo es. Un aviso de la persona, siempre se da
-CABEN = 300
+CABEN = 300                     # con tantos sin confirmar no se cogen mas de quien puede volver a traerlos. Los que hay no se tiran nunca
 CLASES = ("avisos", "novedades")
 
 CERROJO = threading.Lock()
@@ -59,14 +59,18 @@ def recupera() -> None:
 
 def deja(cual: str, clase: str, dato: dict, nota: str = "", de: str = "", clave=None, t: float | None = None) -> bool:
     """Un recado. `cual`: su identificador, siempre el mismo para la misma cosa. `de` y `clave`: a quien se le pregunta como queda si
-    llega tarde. Da si ya esta a salvo en el disco: hasta entonces, quien lo trae no lo da por dicho."""
+    llega tarde. Da si ya esta a salvo en el disco: hasta entonces, quien lo trae no lo da por dicho.
+
+    Aqui no se tira nada que la ventana no haya confirmado. Si se juntan demasiados, un aviso nuevo se queda en su sitio (la agenda, la
+    tarea) y vuelve a venir; una novedad no tiene donde quedarse, asi que se coge siempre, y caduca sola a la semana."""
     with CERROJO:
         if cual in _DICHOS:
             return True
         if any(x["id"] == cual for x in _HAY):
             return _guarda() if _FALTA[0] else True
+        if clase == "avisos" and len(_HAY) >= CABEN:
+            return False
         _HAY.append({"id": cual, "clase": clase, "de": de, "clave": clave, "dato": dato, "nota": nota, "t": time.time() if t is None else t})
-        del _HAY[:-CABEN]
         return _guarda()
 
 
@@ -118,7 +122,7 @@ def dame(reloj: float | None = None, ahora: float | None = None) -> list[dict]:
 
 def oido(cuales) -> None:
     """La ventana confirma los que ha ensenado. Uno que no este no es un error: ya estaba confirmado."""
-    cuales = {str(x) for x in cuales[:CABEN]} if isinstance(cuales, list) else set()
+    cuales = {str(x) for x in cuales} if isinstance(cuales, list) else set()
     with CERROJO:
         suyos = {x["id"] for x in _HAY} & cuales
         if suyos:

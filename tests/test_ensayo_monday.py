@@ -73,12 +73,13 @@ class EnsayoTests(ConCambios):
         vacia = en._Ensayo.vacia
 
         def a_ciegas(yo):
-            ciego["si"], self.api.corta["Estado"] = True, "despues"
+            self.api.tras["Estado"], self.api.corta["Estado"] = lambda: ciego.update(si=True), "despues"
             try:
                 return vacia(yo)
             finally:
                 ciego["si"] = False
                 self.api.corta.clear()
+                self.api.tras.clear()
         with mock.patch.object(type(self.api), "Mira", mira), mock.patch.object(en._Ensayo, "vacia", a_ciegas):
             e = self.ensaya()
         self.assertEqual([(p["id"], p["codigo"]) for p in e["pasos"] if not p["bien"]], [("vacia", "MONDAY_SIN_SABER")], self.como(e))

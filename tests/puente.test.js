@@ -3456,13 +3456,29 @@ test('Un cambio que no se sabe cómo quedó: sale al abrir y lo cierra la person
     aclara:c=>{dichos.push(c);if(c.como==='mira')throw Object.assign(Error('Ponlo delante en AutoCAD.'),{codigo:'PLANO_NO_DELANTE'});return {dice:'Se hizo.'}}});
   const caja=deClase(v,'permiso aclara')[0], botones=caja.children.filter(k=>k.tag==='button');
   assert.match(caja.textContent,/¿Cómo quedó este cambio\?.*Planta\.dwg.*No lo repito/s);
-  assert.deepEqual(botones.map(b=>b.textContent),['Que lo mire LIV','Sí se hizo','No se hizo','Ya lo he arreglado']);
+  assert.deepEqual(botones.map(b=>b.textContent),['Que lo mire LIV','Sí se hizo','No se hizo','Ya lo he arreglado','Luego']);
   await botones[0].onclick();
   assert.match(caja.textContent,/Ponlo delante en AutoCAD/);
   assert.equal(botones[1].disabled,false);
   await botones[1].onclick();
   assert.deepEqual(dichos.map(d=>d.como),['mira','se_hizo']);
   assert.equal(deClase(v,'permiso aclara').length,0);
+});
+
+test('Un cambio sin aclarar se puede dejar para luego: no tapa los paneles y espera en «Trabajar»',async()=>{
+  const dichos=[];
+  const v=await abre({sesion:()=>({turno:null,permisos:[],abiertas:[DUDA]}),aclara:c=>{dichos.push(c);return {dice:'x'}}});
+  const caja=deClase(v,'permiso aclara')[0];
+  v.caja.escena='monday';v.manos().llega('monday');
+  assert.equal(caja.className,'permiso aclara','sin pedirlo, sigue a la vista');
+  caja.children.filter(k=>k.tag==='button').pop().onclick();
+  assert.equal(caja.className,'permiso-luego');
+  assert.match(v.ids.aviso.textContent+v.ids.hablado.textContent,/Te espera en «Trabajar»/);
+  v.caja.escena='charla';v.manos().llega('charla');
+  assert.equal(caja.className,'permiso aclara');
+  v.caja.escena='correo';v.manos().llega('correo');
+  assert.equal(caja.className,'permiso-luego');
+  assert.deepEqual(dichos,[],'no se ha aclarado nada');
 });
 
 test('Si falta historial, la tarjeta manda mirar los planos y no pregunta cómo quedó',async()=>{
@@ -3483,8 +3499,9 @@ test('Si falta historial, la tarjeta manda mirar los planos y no pregunta cómo 
 });
 
 test('Un cambio dudoso en Revit se cuenta con su programa y su modelo, y sin decir que se cortó si contestó que sí',async()=>{
-  const m=await abre({sesion:()=>({turno:null,permisos:[],abiertas:[{...DUDA,programa:'Monday',lugar:'tarea',el:'la tarea',ese:'esa tarea',este:'esta tarea',suelta:true,copia:'',dijo_si:false}]})});
-  assert.match(deClase(m,'permiso aclara')[0].textContent,/no sé si Monday lo terminó\. No lo repito ni toco esa tarea hasta/);
+  const m=await abre({sesion:()=>({turno:null,permisos:[],abiertas:[{...DUDA,programa:'Monday',lugar:'tarea',el:'la tarea',ese:'esa tarea',este:'esta tarea',suelta:true,copia:'',dijo_si:false,
+    riesgo:'Monday todavía podría hacerlo: quedaría dos veces.'}]})});
+  assert.match(deClase(m,'permiso aclara')[0].textContent,/no sé si Monday lo terminó\. No lo repito ni toco esa tarea hasta aclararlo\. Monday todavía podría hacerlo: quedaría dos veces\./);
   const v=await abre({sesion:()=>({turno:null,permisos:[],abiertas:[{...DUDA,programa:'Revit',lugar:'modelo',suelta:true,copia:'',dijo_si:true}]})});
   const dice=deClase(v,'permiso aclara')[0].textContent;
   assert.match(dice,/Revit · Planta\.dwg.*Revit dijo que estaba hecho, pero al leer el modelo no lo veo así.*ni toco ese modelo/s);

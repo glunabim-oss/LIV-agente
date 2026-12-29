@@ -391,11 +391,11 @@ def _comenta(p: dict, texto: str, **como) -> ejecuta_monday.Queda:
 
 
 def _un_comentario(p: dict, texto: str) -> dict:
-    return {"clase": "comenta", "tarea": p["tarea"]["id"], "texto": texto}
+    return {"clase": "comenta", "tablero": p["t"]["id"], "tarea": p["tarea"]["id"], "texto": texto}
 
 
 def _un_archivo(p: dict, columna: str, comentario: str = "") -> dict:
-    return {"clase": "archivo", "tarea": p["tarea"]["id"], "columna": columna, "comentario": comentario, "nombre": p["nombre"], "huella": hashlib.sha256(p["datos"]).hexdigest()}
+    return {"clase": "archivo", "tablero": p["t"]["id"], "tarea": p["tarea"]["id"], "columna": columna, "comentario": comentario, "nombre": p["nombre"], "huella": hashlib.sha256(p["datos"]).hexdigest()}
 
 
 def _pasos(p: dict) -> dict[str, dict]:
@@ -423,8 +423,10 @@ def detalle(args: dict) -> str:
 def propone(args: dict) -> Propuesta:
     """La tarjeta. Si algo de esto ya se mando y no consta como quedo, lo dice, y el clic vale para repetirlo."""
     p = _plan(args, True)
-    repite = {k: r for k, parte in _pasos(p).items() if (r := ejecuta_monday.se_repite([parte], p["tarea"]["nombre"]))}
-    return Propuesta.de("\n".join([_detalle(p), *("OJO: " + r["dice"] for r in repite.values())]), sello=_sello(p), repite=repite)
+    pasos = _pasos(p)
+    repite = {k: r for k, parte in pasos.items() if (r := ejecuta_monday.se_repite([parte], p["tarea"]["nombre"]))}
+    return Propuesta.de("\n".join([_detalle(p), *("OJO: " + r["dice"] for r in repite.values())]), sello=_sello(p), repite=repite,
+                        antes=ejecuta_monday.como_esta([pasos["celdas"]]) if "celdas" in pasos else None)
 
 
 def sube(args: dict, propuesta: Propuesta | None = None) -> str:
@@ -436,15 +438,18 @@ def sube(args: dict, propuesta: Propuesta | None = None) -> str:
         fallo = Fallo("Desde que se lo enseñé a la persona ha cambiado algo: la tarea en Monday, o el archivo. No he tocado nada: vuelve a pedirlo y lo mira otra vez.", "MONDAY_CAMBIO", 409)
         fallo.claro = "Desde que te lo enseñé ha cambiado algo: la tarea en Monday, o el archivo. No he tocado nada."
         raise fallo
-    hecho = _haz(p, visto["repite"])
+    hecho = _haz(p, visto["repite"], visto["antes"])
     vista.pon(tablero=p["t"]["id"], tarea_de_monday=p["tarea"]["id"])
     return hecho + ("" if p["entera"] else " Díselo a la persona, y no lo repitas por tu cuenta.")
 
 
-def _haz(p: dict, repite: dict | None = None) -> str:
-    """Un paso detras de otro, y el siguiente solo si el anterior esta. Deja en `p` si ha quedado todo como se queria."""
+def _haz(p: dict, repite: dict | None = None, antes: list | None = None) -> str:
+    """Un paso detras de otro, y el siguiente solo si el anterior esta. Deja en `p` si ha quedado todo como se queria.
+
+    `antes`: como estaban las celdas al aprobarlo. Subir el archivo tarda: si alguien las cambia mientras, no se escribe encima."""
     pasos, quedas = _pasos(p), []
-    aprobado = lambda k: {"repite": (repite or {}).get(k)}                                   # noqa: E731
+    antes = antes or (ejecuta_monday.como_esta([pasos["celdas"]]) if "celdas" in pasos else None)
+    aprobado = lambda k: {"repite": (repite or {}).get(k), **({"antes": antes} if k == "celdas" else {})}            # noqa: E731
     apuntar = {"tablero": p["t"]["nombre"], "tarea": p["tarea"]["nombre"], "archivo": p["nombre"], "bytes": len(p["datos"])}
     tipo = mimetypes.guess_type(p["nombre"])[0] or "application/octet-stream"
     if not p["datos"]:

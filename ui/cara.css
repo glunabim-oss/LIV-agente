@@ -697,6 +697,7 @@ body:not([data-escena="ella"]):not([data-escena="charla"]):not([data-ancho]):has
 body:not([data-escena="ella"]):has(#hablado .permiso) .onda,
 body:not([data-escena="ella"]):has(#hablado .permiso) #fichaAhora{display:none}
 body:not([data-escena="ella"]) .permiso{padding:14px 16px}
+.permiso-luego,body[data-escena="charla"] .permiso .pm-luego{display:none}
 @media (min-width:1100px){
   body:not([data-escena="ella"]) .escenario::before,body[data-escena="charla"] .escenario::after{
     content:"";grid-column:1;grid-row:1/-1;z-index:-1;pointer-events:none;

@@ -104,7 +104,7 @@ function aclara(o){
   else todo.append(crea('h4', 'pm-que', dudosa ? '¿Cómo quedó este cambio?' : ciega ? 'Mira ' + este + ' antes de que siga' : 'Esto no llegó a hacerse'),
     crea('p', 'pm-donde', suyo + ' · ' + o.dibujo + ' · ' + o.cuando), crea('p', 'pm-para', o.que), ...(o.puntos.length ? [puntos(o.puntos)] : []),
     crea('p', 'pm-vuelta', dudosa ? (o.error ? suyo + ' dio un error, pero ' + (suyo === 'AutoCAD' ? 'el dibujo ha cambiado: no sé si por esto.' : 'no sé si llegó a hacer algo.')
-        : o.dijo_si ? suyo + ' dijo que estaba hecho, pero al leer ' + el + ' no lo veo así.' : 'Se cortó mientras lo hacía y no sé si ' + suyo + ' lo terminó.') + ' No lo repito ni toco ' + ese + ' hasta aclararlo.'
+        : o.dijo_si ? suyo + ' dijo que estaba hecho, pero al leer ' + el + ' no lo veo así.' : 'Se cortó mientras lo hacía y no sé si ' + suyo + ' lo terminó.') + ' No lo repito ni toco ' + ese + ' hasta aclararlo.' + (o.riesgo ? ' ' + o.riesgo : '')
       : ciega ? 'Este cambio está dañado en mi historial: no sé si se hizo. No toco ' + ese + ' hasta que lo mires.'
       : 'Lo aprobaste, pero LIV se cerró antes de mandárselo a ' + suyo + ': no se ha tocado nada en ' + el + '.' + (o.suelta ? ' Si aún hace falta, pídemelo otra vez.' : '')));
   if(o.copia) todo.append(crea('p', 'pm-vuelta', 'El plano de antes está en ' + o.donde + ': «' + o.copia + '».'));
@@ -116,6 +116,7 @@ function aclara(o){
     catch(e){
       if(e.codigo === 'PLANO_NADA_QUE_ACLARAR'){ cierra(); return; }
       dice.hidden = false; dice.textContent = manos.sinCodigo(e);
+      todo.scrollTop = todo.scrollHeight;      // lo que contesta va al final: que no quede fuera
     }
     for(const b of botones) b.disabled = false;
   };
@@ -124,8 +125,18 @@ function aclara(o){
     : o.suelta ? [boton('Entendido', () => di('cancela'))]
     : [boton('Enséñamelo otra vez', async () => { cierra(); await manos.otraVez({id:o.id}); }), boton('Ya no hace falta', () => di('cancela'))];
   caja.append(todo, ...botones);
+  if(dudosa){                                  // puede tardar en saberse: que no tape el panel mientras tanto
+    const luego = boton('Luego', () => { caja.luego = true; escena(''); manos.miraHilos(); manos.dice('Te espera en «Trabajar». Hasta aclararlo no toco ' + ese + '.'); });
+    luego.className = 'pm-luego';
+    luego.title = 'Quitarla de aquí y verla en «Trabajar»';
+    caja.append(luego);
+  }
   dudas.set(o.id, caja);
   manos.cuelga(caja);
 }
-return Object.freeze({conecta, pon, quita, aclara, vista:n => vistas.has(n)});
+// Las que se han dejado para luego solo se ven en «Trabajar».
+function escena(cual){
+  for(const c of dudas.values()) if(c.luego) c.className = cual === 'charla' ? 'permiso aclara' : 'permiso-luego';
+}
+return Object.freeze({conecta, pon, quita, aclara, escena, vista:n => vistas.has(n)});
 })();

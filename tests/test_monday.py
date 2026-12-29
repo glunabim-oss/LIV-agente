@@ -251,7 +251,7 @@ class CambiarTests(ConEmpresa):
         args = self.orden("change_item_column_values", {"boardId": 101, "itemId": 1, "columnValues": json.dumps(
             {"estado": {"label": "Listo"}, "resp": {"personsAndTeams": [{"id": 12, "kind": "person"}]}, "entrega": {"date": "2027-01-15"}})})
         dicho = programas.detalle(args)
-        for algo in ("Tablero: «Obras en curso»", "Tarea: «Planos de ductos del Hospital de Talca»", "Estado → Listo", "Responsable → Luis Ortega", "Entrega → 2027-01-15", '"itemId": 1'):
+        for algo in ("Tablero: «Obras en curso»", "Tarea: «Planos de ductos del Hospital de Talca»", "Estado: (vacío) → Listo", "Responsable: (vacío) → Luis Ortega", "Entrega: (vacío) → 2027-01-15", '"itemId": 1'):
             self.assertIn(algo, dicho)
         for raro in ({}, {"boardId": 5}, {"boardId": 101, "columnValues": "no es json"}, {"boardId": 101, "columnValues": "[1]"}):
             self.assertEqual(monday.en_claro("x", raro), [])

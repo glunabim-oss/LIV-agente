@@ -245,5 +245,6 @@ def sabido(fallo: BaseException | None, varias: bool) -> str:
 
 
 def contesto(fallo: BaseException) -> bool:
-    """Si llego a contestar con un error, en vez de callarse."""
-    return getattr(fallo, "code", "") in _CONTESTA and not re.search(r"time[ -]?out|timed out|socket hang up|ECONN|fetch failed|internal.?server|\b50[0234]\b", _todo(fallo), re.I)
+    """Si fue Monday quien contesto con un error, en vez de callarse. El conector tambien contesta cuando se le corta a el la linea con
+    Monday: eso no cuenta, porque no dice si Monday acabo."""
+    return getattr(fallo, "code", "") in _CONTESTA and not re.search(r"time[ -]?out|timed out|socket hang up|ECONN|EPIPE|EAI_AGAIN|fetch failed|network|aborted|terminated|premature|unknown error|unavailable|bad gateway|internal.?server|\b50[0234]\b", _todo(fallo), re.I)

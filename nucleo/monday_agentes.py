@@ -672,7 +672,7 @@ def responde(args: dict) -> str:
     try:
         manda = (lambda: _cambia("contesta", "LIV: contestar", llave, apuntar={**apuntar, "texto": texto}, i=x["tarea"], p=x["padre"], b=cuerpo)) if x["padre"] else \
             (lambda: _cambia("comenta", "LIV: comentar", llave, apuntar={**apuntar, "texto": texto}, i=x["tarea"], b=cuerpo))
-        quedas.append(ejecuta_monday.hace([{"clase": "comenta", "tarea": x["tarea"], "texto": texto}], manda, "Contestar en la tarea, como LIV", x["nombre"], [_corto(texto, 200)],
+        quedas.append(ejecuta_monday.hace([{"clase": "comenta", "tablero": x["tablero"], "tarea": x["tarea"], "texto": texto}], manda, "Contestar en la tarea, como LIV", x["nombre"], [_corto(texto, 200)],
                                           con=llave, tablero=x["donde"]))
     except Fallo as fallo:
         if estado:

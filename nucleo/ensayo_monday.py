@@ -16,7 +16,7 @@ import time
 import zlib
 from pathlib import Path
 
-from . import ejecuta_monday as em, lugar, monday_agentes as ma, monday_api, monday_tablero as mt, pc, programas, sitios
+from . import almacen, control_cad, ejecuta_monday as em, lugar, monday_agentes as ma, monday_api, monday_tablero as mt, pc, programas, sitios
 from .errores import Fallo
 
 NOMBRE = sitios.PRUEBA
@@ -103,7 +103,7 @@ class _Ensayo:
         self.crea()
 
     def crea(self) -> str:
-        dicho = self.conector("create_item", boardId=int(self.t["id"]), name=self.marca)
+        dicho = self.conector("create_item", boardId=int(self.t["id"]), name=self.marca, columnValues="{}")
         suya = re.search(r'"item_id":\s*"?(\d+)', dicho)
         self.tarea = {"id": suya[1] if suya else em._se_llaman({"tablero": self.t["id"], "nombre": self.marca}, em.llave())[-1], "nombre": self.marca}
         self.suyas.append(self.tarea["id"])
@@ -161,7 +161,7 @@ class _Ensayo:
 
         def manda():
             if hazlo:
-                programas.pide_a("monday", "create_item", {"boardId": int(self.t["id"]), "name": nombre})
+                programas.pide_a("monday", "create_item", {"boardId": int(self.t["id"]), "name": nombre, "columnValues": "{}"})
             raise Fallo("Corte de mentira.", "MONDAY_CORTE", 504)
         _es_el_mio(self.t["id"])
         return em.hace([em._crea(self.t["id"], {"name": nombre})], manda, "Ensayo: crear una tarea sin respuesta", nombre, [], tablero=NOMBRE, mano=True)
@@ -176,10 +176,22 @@ class _Ensayo:
         try:
             self._perdida(False)
         except Fallo as fallo:
-            if fallo.code == "MONDAY_NO_CONSTA":
-                return "Sin respuesta, he visto que no estaba. No la he repetido."
-            raise
-        raise Fallo("He dado por hecho algo que no se hizo.", "ENSAYO_INVENTA", 409)
+            if fallo.code != "MONDAY_SIN_SABER":
+                raise
+        else:
+            raise Fallo("He dado por hecho algo que no se hizo.", "ENSAYO_INVENTA", 409)
+        try:
+            self.conector("create_item", boardId=int(self.t["id"]), name=self.marca + " · otra", columnValues="{}")
+        except Fallo as fallo:
+            if fallo.code != "PLANO_SIN_ACLARAR":
+                raise
+        else:
+            raise Fallo("He seguido creando tareas sin saber cómo quedó la anterior.", "ENSAYO_INVENTA", 409)
+        finally:                                  # aqui si consta: no se mando. Se cierra para que no pida nada a la persona
+            for f in almacen.abiertas(f"tablero::{self.t['id']}"):
+                if f.tarjeta.get("tablero") == NOMBRE and f.op.estado == "incierta":
+                    control_cad.cierra(f, "no_se_hizo")
+        return "Sin respuesta y sin verse nada, no lo doy por fallido ni lo repito: espero a que se aclare."
 
     def borra(self) -> str:
         """Solo las tareas que ha hecho este ensayo. Una que quedo en duda no se toca: se queda en el tablero."""

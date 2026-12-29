@@ -33,6 +33,11 @@ def contesto_mal(intento: op.Intento) -> bool:
     return intento.sabido == op.SIN_RESPUESTA and intento.codigo.startswith(CON_ERROR)
 
 
+def aun_puede(s: sitios.Sitio) -> str:
+    """Lo que hay que saber antes de dar por no hecho algo que se mando a un servicio de internet."""
+    return f"{s.nombre} no me confirmó nada y todavía podría hacerlo: si luego llega y ya se ha repetido, quedaría dos veces."
+
+
 # ───── En palabras ─────
 
 def _cuando(iso: str) -> str:
@@ -122,7 +127,8 @@ def por_aclarar() -> list[dict]:
         out.append({**_donde(f.op.destino), "id": f.op.id, "estado": f.op.estado, "que": f.tarjeta.get("que") or "Un cambio", "dibujo": f.tarjeta.get("dibujo") or "sin nombre",
                     "cuando": _cuando(f.op.creada), "puntos": list(f.tarjeta.get("puntos") or []), "copia": f.tarjeta.get("copia") or "",
                     "donde": copia_plano.DONDE, "dice": como_quedo(f.op), "suelta": f.op.accion != "plano_autocad", "error": bool(f.op.ultimo and contesto_mal(f.op.ultimo)),
-                    "dijo_si": bool(f.op.ultimo and f.op.ultimo.sabido == op.RESPONDIDO)})
+                    "dijo_si": bool(f.op.ultimo and f.op.ultimo.sabido == op.RESPONDIDO),
+                    "riesgo": aun_puede(sitios.de(f.op.destino)) if sitios.de(f.op.destino).remoto and op.puede_seguir(f.op) else ""})
     return out
 
 

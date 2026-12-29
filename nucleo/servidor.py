@@ -414,7 +414,8 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
         self.wfile.write(datos)
 
     def _falla(self, fallo: Fallo):
-        self._responde(_json({"error": str(fallo), "codigo": fallo.code}), codigo=fallo.status)
+        # Aqui lee la persona. Lo que lleva instrucciones para el modelo tiene su propia frase para ella.
+        self._responde(_json({"error": getattr(fallo, "claro", "") or str(fallo), "codigo": fallo.code}), codigo=fallo.status)
 
     def do_GET(self):
         ruta = self.path.split("?", 1)[0]
