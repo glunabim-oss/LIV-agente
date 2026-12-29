@@ -1529,25 +1529,7 @@ async function late(){
   // Uno muy corto empieza y acaba entre dos latidos: su tarjeta y cómo quedó se piden aparte. Y lo que el disco no dejaba escribir, ya está.
   if((d.esperan||[]).some(n=>!LivPermisos.vista(n)))await traeTarjetas(true);
   if(d.guardado||d.marchan&&LivTrabajos.marchan().some(c=>!d.marchan.includes(c)&&!turnos.has(c)))LivTrabajos.trae();
-  for(const a of d.avisos||[]){
-    di(a.cita?'agenda':(a.tarea?'recordatorio':'aviso')+(a.tarde?' · era para '+a.tarde:''),'hace');
-    di(a.texto,'dice');
-    if(!ocupada())anuncia(a.cita||a.tarea?a.texto:'Aviso. '+a.texto,true);
-    if(a.cita||a.tarea)vigila();
-  }
-  // Lo que hace sola: un archivo que llega a una carpeta vigilada, o una rutina que no ha podido saltar.
-  for(const x of d.novedades||[]){
-    if(x.resumen||x.asuntos){cuentaSola(x);continue}
-    if(x.cobro){ensenaCobro(x.cobro,x.texto);continue}
-    if(x.clase==='pedido'){cuentaPedido(x);continue}
-    di(x.clase==='monday'?'encargo · Monday':x.clase==='liv'?x.titulo:(x.clase==='vigila'?'vigilancia · ':x.clase==='reunion'?'reunión · ':'rutina · ')+x.titulo,'hace');
-    if(x.clase==='reunion')cuentaReunion();
-    if(x.clase==='monday'&&LivEscenas.cual()==='monday')LivMonday.trae();   // el encargo aparece donde se está mirando
-    di(x.texto,'dice');
-    if(!ocupada())anuncia(x.texto);
-    vigila();
-  }
-  llegan(d.encargos||[]);
+  llegan([[d.avisos,cuentaAviso],[d.novedades,cuentaNovedad],[d.encargos,e=>e.chat?acabaEncargo(e):cuentaEncargo(e)]]);
   $('hayVersion').hidden=!d.version_nueva;
   cuentaDanados(d.danados||[]);
   // LIV ha pedido grabar una reunión, o cerrar la que se graba: el micrófono lo tiene esta ventana.
@@ -1556,19 +1538,37 @@ async function late(){
   else if(d.llamada&&oreja)callaYa();                // con la conversación abierta, la tecla de llamada la calla
 }
 
-// Los encargos que han acabado. LIV no los da por contados hasta que esta ventana lo confirma: si algo se corta por el camino, vuelven
-// a llegar con el mismo número, y entonces solo se confirman.
+// Lo que LIV dice sin que le pregunten: avisos, lo que ha visto sola y los encargos que han acabado. No lo da por dicho hasta que esta
+// ventana lo confirma: si algo se corta por el camino, vuelve a llegar con el mismo número, y entonces solo se confirma.
 const oidos=new Set();
-function llegan(lista){
+function llegan(listas){
   const ids=[];
-  for(const e of lista){
-    if(!e.id||!oidos.has(e.id)){
+  for(const [lista,cuenta] of listas)for(const x of lista||[]){
+    if(!x.id||!oidos.has(x.id)){
       // Si no se puede pintar como toca, que al menos se lea.
-      try{if(e.chat)acabaEncargo(e);else cuentaEncargo(e)}catch(x){aviso('«'+e.titulo+'»: '+(e.corto||e.dice),true)}
+      try{cuenta(x)}catch(e){aviso((x.titulo?'«'+x.titulo+'»: ':'')+(x.corto||x.texto||x.dice),true)}
     }
-    if(e.id){oidos.add(e.id);ids.push(e.id)}
+    if(x.id){oidos.add(x.id);ids.push(x.id)}
   }
-  if(ids.length)dame('encargo_oido',{ids}).catch(()=>{});     // sin confirmar, LIV lo vuelve a dar
+  if(ids.length)dame('oido',{ids}).catch(()=>{});     // sin confirmar, LIV lo vuelve a dar
+}
+function cuentaAviso(a){
+  di((a.cita?'agenda':a.tarea?'recordatorio':'aviso')+(a.tarde?' · era para '+a.tarde:''),'hace');
+  di(a.texto,'dice');
+  if(!ocupada())anuncia(a.cita||a.tarea?a.texto:'Aviso. '+a.texto,true);
+  if(a.cita||a.tarea)vigila();
+}
+// Lo que hace sola: un archivo que llega a una carpeta vigilada, o una rutina que no ha podido saltar.
+function cuentaNovedad(x){
+  if(x.resumen||x.asuntos){cuentaSola(x);return}
+  if(x.cobro){ensenaCobro(x.cobro,x.texto);return}
+  if(x.clase==='pedido'){cuentaPedido(x);return}
+  di(x.clase==='monday'?'encargo · Monday':x.clase==='liv'?x.titulo:(x.clase==='vigila'?'vigilancia · ':x.clase==='reunion'?'reunión · ':'rutina · ')+x.titulo,'hace');
+  if(x.clase==='reunion')cuentaReunion();
+  if(x.clase==='monday'&&LivEscenas.cual()==='monday')LivMonday.trae();   // el encargo aparece donde se está mirando
+  di(x.texto,'dice');
+  if(!ocupada())anuncia(x.texto);
+  vigila();
 }
 function cuentaEncargo(e){
   const suya=e.origen==='rutina';

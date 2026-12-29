@@ -71,6 +71,7 @@ COLA = AGENTE / "en-cola"                 # los trabajos repartidos que aun no h
 MAQUETAS = AGENTE / "maquetas"            # los modelos que ha preparado en cada chat, esten puestos en SketchUp o no
 PROGRAMAS = AGENTE / "programas"          # los conectores que instala LIV, cada uno en su carpeta
 CAPTURAS = AGENTE / "capturas"
+RECADOS = AGENTE / "recados.json"         # lo que LIV tiene que decirle y no consta que haya visto. Al confirmarlo la ventana, se quita
 ENCARGOS = AGENTE / "encargos"            # los encargos aparte y las rutinas que aun no se han contado, un archivo por cada uno
 AVERIAS = AGENTE / "averias.jsonl"        # los fallos de dentro: donde, y con que herramienta. Sin claves
 VENTANA = AGENTE / "ventana"
@@ -96,7 +97,7 @@ SUYO = {"MEMORIA": "lo que recuerdo de ti", "AVISOS": "tus avisos", "RUTINAS": "
         "FIRMA": "la firma de tus correos", "COBROS": "los pagos", "PEDIDOS": "lo que piden por correo", "MONDAY": "tus notas sobre Monday",
         "MONDAY_GUIA": "tu guía de Monday", "MONDAY_AGENTES": "los encargos de Monday", "TRABAJOS": "tus carpetas y chats de «Trabajar»"}
 SIGUE = {"AJUSTES": "tus ajustes", "GASTO": "la cuenta de lo gastado", "CORREO": "tu cuenta de correo", "CONEXIONES": "los programas conectados",
-         "BIMCOLLAB": "el permiso de BIMcollab", "A_MEDIAS": "lo que estaba haciendo al cerrarme", "INICIATIVA": "lo que ya te he contado", "REVISIONES": "las revisiones que he guardado",
+         "BIMCOLLAB": "el permiso de BIMcollab", "A_MEDIAS": "lo que estaba haciendo al cerrarme", "INICIATIVA": "lo que ya te he contado", "RECADOS": "lo que me quedaba por decirte", "REVISIONES": "las revisiones que he guardado",
          "TABLERO": "tus accesos y favoritos", "MONDAY_PROYECTOS": "los proyectos de Monday", "MONDAY_SISTEMA": "el diagnóstico de Monday",
          "MONDAY_ESTADO": "el estado de Monday"}
 INTACTO = ("MCP",)                 # lo escribe la persona a mano y LIV nunca: si no se entiende, no se toca

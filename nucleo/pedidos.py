@@ -359,6 +359,14 @@ def toca() -> list[dict]:
     return out
 
 
+def tarde(cual, dato: dict, _desde: dt.datetime, _ahora: dt.datetime) -> dict | None:
+    """La tarjeta de un correo que no llego a ensenarse, como este ahora. None si ya no espera nada."""
+    with _CERROJO:
+        p = next((p for p in _todo()["pedidos"] if p["id"] == cual), None)
+    texto = _titulo(p) if p else ""
+    return {**dato, "texto": texto, "pedido": vista_de(p)} if texto else None
+
+
 def _fecha(dicho) -> str:
     try:
         return dt.date.fromisoformat(str(dicho or "")).isoformat() if dicho else ""

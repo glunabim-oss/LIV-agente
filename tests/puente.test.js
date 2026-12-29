@@ -710,12 +710,12 @@ test('Un encargo que acaba se ve y se dice en voz alta, y si falló lo dice',asy
 test('Un encargo se confirma al enseñarlo; si vuelve a llegar, se confirma otra vez y no se repite',async()=>{
   const dichos=[], uno={id:'e_1',n:1,titulo:'Resumir',como:'hecho',dice:'Resumen hecho.'};
   let falla=true;
-  const v=await abre({pulso:()=>({llamada:false,avisos:[],encargos:[uno]}),encargo_oido:()=>{if(falla)throw new Error('se cortó');return {vale:true}},di:c=>{dichos.push(c.texto);return wav()}});
+  const v=await abre({pulso:()=>({llamada:false,avisos:[],encargos:[uno]}),oido:()=>{if(falla)throw new Error('se cortó');return {vale:true}},di:c=>{dichos.push(c.texto);return wav()}});
   const late=v.relojes.find(([,ms])=>ms===1500)[0];
   await late();await espera(20);
   falla=false;
   await late();await espera(20);
-  assert.deepEqual(v.llamo('encargo_oido').map(c=>c[1]),[{ids:['e_1']},{ids:['e_1']}]);
+  assert.deepEqual(v.llamo('oido').map(c=>c[1]),[{ids:['e_1']},{ids:['e_1']}]);
   assert.deepEqual([dichos,v.lineas().length],[['Resumen hecho.'],2]);
 });
 test('Lo que un encargo pudo dejar a medias se ve siempre, y no alarga lo que se oye',async()=>{
@@ -725,10 +725,27 @@ test('Lo que un encargo pudo dejar a medias se ve siempre, y no alarga lo que se
   assert.deepEqual(v.lineas().map(([,t])=>t),['encargo · Resumir · falló','No hay conexión.',ojo]);
   assert.deepEqual(dichos,['No he podido con «Resumir». No hay conexión.']);
 });
+test('Los avisos y lo que LIV ha visto sola se confirman igual: juntos, y sin repetirse si vuelven',async()=>{
+  const dichos=[], d={llamada:false,avisos:[{id:'aviso_1',texto:'Llamar a Hidrotec',tarde:''},{id:'cita_1',texto:'No llegué a avisarte. Tenías hoy a las 10:00: Reunión.',tarde:'',cita:true}],
+    novedades:[{id:'n_1',clase:'vigila',titulo:'Descargas',texto:'Ha llegado oferta.pdf.'}],encargos:[{id:'e_1',n:1,titulo:'Resumir',como:'hecho',dice:'Resumen hecho.'}]};
+  const v=await abre({pulso:()=>d,oido:()=>({vale:true}),di:c=>{dichos.push(c.texto);return wav()}}), late=v.relojes.find(([,ms])=>ms===1500)[0];
+  await late();await espera(30);
+  const lineas=v.lineas().length;
+  await late();await espera(30);
+  assert.deepEqual(v.llamo('oido').map(c=>c[1].ids),[['aviso_1','cita_1','n_1','e_1'],['aviso_1','cita_1','n_1','e_1']]);
+  assert.deepEqual([v.lineas().length,dichos.length],[lineas,4]);
+});
+test('Uno que no se puede pintar se lee igual, se confirma y no tapa a los demás',async()=>{
+  const v=await abre({pulso:()=>({llamada:false,novedades:[{id:'n_1',clase:'cobro',titulo:'pago',texto:'Ha llegado un pago.',cobro:{}}],avisos:[{id:'aviso_1',texto:'Llamar',tarde:''}]}),oido:()=>({vale:true}),di:()=>wav()},
+    {prepara:c=>{c.LivCobro={tarjeta(){throw new Error('rota')}}}});
+  await v.relojes.find(([,ms])=>ms===1500)[0]();await espera(20);
+  assert.deepEqual(v.llamo('oido').map(c=>c[1].ids),[['aviso_1','n_1']]);
+  assert.match(v.ids.aviso.textContent,/«pago»: Ha llegado un pago\./);
+});
 test('Sin nada que contar no se confirma nada',async()=>{
   const v=await abre({pulso:()=>({llamada:false,avisos:[],encargos:[]})});
   await v.relojes.find(([,ms])=>ms===1500)[0]();await espera(10);
-  assert.equal(v.llamo('encargo_oido').length,0);
+  assert.equal(v.llamo('oido').length,0);
 });
 
 test('De un encargo se dice y se escribe solo lo corto; lo demás se lee en Archivos',async()=>{

@@ -336,7 +336,7 @@ class PulsoTests(Caso):
         agenda.pon("La de mañana", "mañana", "10:00")
         (aviso,) = json.loads(self.pide("/api/pulso")[2])["avisos"]
         self.assertRegex(aviso.pop("texto"), r"^En [45] minutos: Reunión de obra, en Sala 2\.$")
-        self.assertEqual(aviso, {"tarde": "", "cita": True})
+        self.assertEqual(aviso, {"tarde": "", "cita": True, "id": f"cita_1_{empieza:%Y-%m-%dT%H:%M}"})
         self.assertEqual(json.loads(self.pide("/api/pulso")[2])["avisos"], [], "una vez")
         codigo, visto = self.dice("tablero")
         self.assertEqual([(c["n"], c["titulo"], c["hora"]) for c in visto["agenda"]],
@@ -364,7 +364,7 @@ class PulsoTests(Caso):
         import time
         time.sleep(0.05)
         with mock.patch.object(agenda, "vencidas", side_effect=RuntimeError("rota")):
-            self.assertEqual(json.loads(self.pide("/api/pulso")[2])["avisos"], [{"texto": "llamar a Hidrotec", "tarde": ""}])
+            self.assertEqual(json.loads(self.pide("/api/pulso")[2])["avisos"], [{"texto": "llamar a Hidrotec", "tarde": "", "id": mock.ANY}])
 
     def test_a_due_alert_is_delivered_and_the_model_is_told(self):
         self.abre(respuesta([{"type": "text", "text": "Sí, te lo dije."}]))
@@ -372,7 +372,7 @@ class PulsoTests(Caso):
         import time
         time.sleep(0.05)
         self.assertEqual(json.loads(self.pide("/api/pulso")[2])["avisos"],
-                         [{"texto": "llamar a Hidrotec", "tarde": ""}])
+                         [{"texto": "llamar a Hidrotec", "tarde": "", "id": mock.ANY}])
         self.assertEqual(json.loads(self.pide("/api/pulso")[2])["avisos"], [])
         self.turno(dato={"texto": "¿me avisaste?"})
         self.assertIn("llamar a Hidrotec",
@@ -591,7 +591,7 @@ class PanelesTests(Caso):
         with mock.patch.object(rutinas, "toca", side_effect=[[dict(nueva)], []]):
             codigo, pulso = self.dice("pulso")
             self.assertEqual(pulso["novedades"], [{"clase": "vigila", "titulo": "Descargas",
-                                                   "texto": "Ha llegado un archivo a Descargas: oferta.pdf."}])
+                                                   "texto": "Ha llegado un archivo a Descargas: oferta.pdf.", "id": mock.ANY}])
             self.assertEqual(self.dice("pulso")[1]["novedades"], [])
         self.turno(dato={"texto": "ábrelo"})
         llego = json.dumps(self.red.pedidos[0]["messages"][-1], ensure_ascii=False)

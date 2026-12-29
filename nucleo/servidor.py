@@ -19,7 +19,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import (VERSION, actualiza, agenda, averias, avisos, cartera, conectores, control_cad, copia, copia_plano, cobros, correo, cuaderno, despacho, diario, ejecuta_cad, encargos, entrega, escenas, estante, fluida, gente, habilidades, historial, informes, iniciativa, instala, lugar, maquetas, maquina, monday, monday_agentes, monday_guia, monday_proyectos, monday_tablero, nube, oye, pc, pedidos, procesos, programas, proyectos, reuniones, rutinas, tareas,
+from . import (VERSION, actualiza, agenda, averias, avisos, cartera, conectores, control_cad, copia, copia_plano, cobros, correo, cuaderno, despacho, diario, ejecuta_cad, encargos, entrega, escenas, estante, fluida, gente, habilidades, historial, informes, iniciativa, instala, lugar, maquetas, maquina, monday, monday_agentes, monday_guia, monday_proyectos, monday_tablero, nube, oye, pc, pedidos, procesos, programas, proyectos, recados, reuniones, rutinas, tareas,
                tablero, taller,
                tecla, tiempo, vozpro, vista_plano)
 from .coordinador import Coordinador
@@ -261,6 +261,7 @@ class Liv(Coordinador):
         # Los encargos aparte trabajan con la clave, el modelo y los conectores de este agente.
         encargos.conecta(self.agente)
         encargos.recupera()                        # los que se cortaron al cerrarse LIV: se cuentan con el primer latido
+        recados.recupera()                         # y lo que no se le llego a decir
 
     def apunta_encargos(self) -> None:
         """Los encargos que han acabado, en la conversacion que los pidio: una vez cada uno. El que no se pueda escribir se queda
@@ -280,6 +281,41 @@ class Liv(Coordinador):
                 que = f"La rutina «{e.titulo}» ha saltado" if e.origen == "rutina" else f"El encargo {e.numero} «{e.titulo}» ha acabado"
                 self.agente(suyo).anota(f"[{que} ({encargos.COMO[e.como]}) y LIV ya se lo ha dicho: {e.dice[:340]}]")
                 encargos.apuntados([e])
+
+    def recoge(self) -> dict:
+        """Con cada latido: lo que haya que decirle sin que pregunte. Lo que se descubre se deja en los recados y se da desde alli
+        hasta que la ventana lo confirma. Una fuente que falla no calla a las demas."""
+        def deja(de, nota):
+            return lambda cual, dato, clave: recados.deja(cual, "avisos", dato, nota(dato), de, clave)
+
+        def tope():
+            while self.decir:
+                yield {"clase": "liv", "titulo": "versión y copia", "texto": self.decir.pop(0)}
+            if texto := nube.aviso_tope():
+                yield {"clase": "liv", "titulo": "gasto", "texto": texto}
+
+        for donde, mira in (("avisos", lambda: avisos.vencidos(deja=deja("aviso", lambda d: f"[Saltó un aviso y ya se lo has dicho: {d['texto']}]"))),
+                            ("agenda", lambda: agenda.vencidas(deja=deja("agenda", lambda d: f"[LIV le ha avisado de una cita de su agenda: {d['texto']}]"))),
+                            # Los recordatorios de las tareas: se dicen una vez, y la tarea sigue pendiente.
+                            ("tareas", lambda: tareas.recuerda(deja=deja("tarea", lambda d: f"[LIV le ha recordado la tarea n.º {d['tarea']}, diciendo: {d['texto']}]")))):
+            try:
+                mira()
+            except Exception as exc:                  # noqa: BLE001 - una agenda rota no tumba la tecla ni los avisos
+                averias.de_fondo(exc, donde)
+        # Lo que hace sola: las rutinas y las carpetas que vigila, las actas que ya estan, lo que le ponen en Monday, el resumen y
+        # los avisos importantes, y los pagos y las peticiones que llegan por correo.
+        for donde, mira in (("rutinas", rutinas.toca), ("reuniones", reuniones.acabadas), ("encargos de Monday", monday_agentes.toca),
+                            ("iniciativa", lambda: iniciativa.toca(ocupada=self.ocupada())), ("pagos", cobros.toca), ("pedidos de correo", pedidos.toca), ("gasto", tope)):
+            try:
+                for novedad in mira():
+                    recados.novedad(novedad)
+            except Exception as exc:                  # noqa: BLE001 - lo que hace sola no tumba la tecla ni los avisos
+                averias.de_fondo(exc, donde)
+        van = recados.dame()
+        for x in van:
+            if x["nota"]:
+                self.agente("").anota(x["nota"])
+        return {clase: [x["dato"] for x in van if x["clase"] == clase] for clase in recados.CLASES}
 
     def guarda(self, audio: bytes) -> int:
         with self.cerrojo:
@@ -647,61 +683,13 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
                 cuaderno.si_cambia()
             except Exception as exc:                  # noqa: BLE001 - el cuaderno no tumba la tecla ni los avisos
                 averias.de_fondo(exc, "cuaderno")
-            tocan = avisos.vencidos()
-            for aviso in tocan:
-                a.agente("").anota(f"[Saltó un aviso y ya se lo has dicho: {aviso['texto']}]")
-            try:
-                citas = agenda.vencidas()
-            except Exception as exc:                  # noqa: BLE001 - una agenda rota no tumba la tecla ni los avisos
-                averias.de_fondo(exc, "agenda")
-                citas = []
-            for cita in citas:
-                a.agente("").anota(f"[LIV le ha avisado de una cita de su agenda: {cita['texto']}]")
-            # Los recordatorios de las tareas: se dicen una vez, y la tarea sigue pendiente.
-            try:
-                recuerdos = tareas.recuerda()
-            except Exception as exc:                  # noqa: BLE001 - unas tareas rotas no tumban la tecla ni los avisos
-                averias.de_fondo(exc, "tareas")
-                recuerdos = []
-            for r in recuerdos:
-                a.agente("").anota(f"[LIV le ha recordado la tarea n.º {r['tarea']}, diciendo: {r['texto']}]")
-            tocan = tocan + [c | {"cita": True} for c in citas] + recuerdos
-            # Lo que hace sola: las rutinas a las que les llega la hora y las carpetas que vigila.
-            try:
-                novedades = rutinas.toca()
-            except Exception as exc:                  # noqa: BLE001 - lo que hace sola no tumba la tecla ni los avisos
-                averias.de_fondo(exc, "rutinas")
-                novedades = []
-            novedades = novedades + reuniones.acabadas()       # y las actas que ya estan
-            try:
-                novedades = novedades + monday_agentes.toca()  # y los encargos que le ponen a LIV en Monday
-            except Exception as exc:                  # noqa: BLE001 - Monday no tumba la tecla ni los avisos
-                averias.de_fondo(exc, "encargos de Monday")
-            try:
-                novedades = novedades + iniciativa.toca(ocupada=a.ocupada())
-            except Exception as exc:                  # noqa: BLE001 - el resumen y los avisos tampoco
-                averias.de_fondo(exc, "iniciativa")
-            try:
-                novedades = novedades + cobros.toca()          # y los pagos que han llegado por correo
-            except Exception as exc:                  # noqa: BLE001 - un correo raro tampoco
-                averias.de_fondo(exc, "pagos")
-            try:
-                novedades = novedades + pedidos.toca()         # las observaciones y las solicitudes de presupuesto
-            except Exception as exc:                  # noqa: BLE001 - ni otro
-                averias.de_fondo(exc, "pedidos de correo")
-            while a.decir:
-                novedades.append({"clase": "liv", "titulo": "versión y copia", "texto": a.decir.pop(0)})
-            tope = nube.aviso_tope()
-            if tope:
-                novedades.append({"clase": "liv", "titulo": "gasto", "texto": tope})
-            for novedad in novedades:
-                a.agente("").anota(novedad.pop("nota", "") or f"[LIV le ha dicho por su cuenta: {novedad['texto']}]")
+            por_decir = a.recoge()
             hechos = encargos.acabados()
             for hecho in hechos:
                 hecho["chat"] = hecho["chat"] if trabajos.hay(hecho["chat"]) else ""
             a.apunta_encargos()
             faltaba = bool(a.retoma.sin_guardar())
-            self._responde(_json({"llamada": llamada, "guardado": a.retoma.por_registrar() and faltaba, "solas": a.solas(), "marchan": sorted(a.en_marcha()), "esperan": [t["n"] for t in a.tarjetas()], "avisos": tocan, "encargos": hechos, "novedades": novedades,
+            self._responde(_json({"llamada": llamada, "guardado": a.retoma.por_registrar() and faltaba, "solas": a.solas(), "marchan": sorted(a.en_marcha()), "esperan": [t["n"] for t in a.tarjetas()], **por_decir, "encargos": hechos,
                                   # Si LIV ha pedido grabar una reunion: el microfono lo tiene la ventana.
                                   "graba": reuniones.pedido(),
                                   "danados": [d["que"] for d in lugar.danados()],
@@ -905,9 +893,10 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
                 raise Fallo("Falta el audio.", "REUNION_TROZO", 400)
             self._responde(_json(reuniones.trozo(reuniones._solo_numero(self.headers.get("X-Reunion")),
                                                  self.headers.get("X-Parte"), cuerpo)))
-        elif ruta == "encargo_oido":
-            # La ventana ha ensenado como acabaron: hasta aqui su hoja sigue en el disco.
+        elif ruta == "oido":
+            # Lo que la ventana ya ha ensenado: hasta aqui sigue en el disco.
             encargos.oido(dato.get("ids"))
+            recados.oido(dato.get("ids"))
             self._responde(_json({"vale": True}))
         elif ruta == "encargo_para":
             encargos.para(dato.get("n"))

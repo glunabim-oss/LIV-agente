@@ -28,7 +28,7 @@ NO_ENTRAN = {"ENSAYO": "copias de un plano para ensayar", "CLAVE": "es una clave
              "BIMCOLLAB": "es un permiso de entrada", "MCP": "puede llevar claves escritas a mano",
              "INICIATIVA": "solo dice que se ha contado ya", "COBROS_HOJAS": "siguen en el correo",
              "REVISAR": "es de lo que pasó en este PC", "A_MEDIAS": "solo vale hasta que acaba", "COLA": "solo vale hasta que empieza",
-             "TURNOS": "solo sirve para buscar averias", "AVERIAS": "es de lo que pasó en este PC", "ENCARGOS": "solo vale hasta que se cuentan", "PROGRAMAS": "se vuelven a instalar", "PAQUETES": "se vuelven a bajar",
+             "TURNOS": "solo sirve para buscar averias", "AVERIAS": "es de lo que pasó en este PC", "ENCARGOS": "solo vale hasta que se cuentan", "RECADOS": "solo vale hasta que se cuenta", "PROGRAMAS": "se vuelven a instalar", "PAQUETES": "se vuelven a bajar",
              "CAPTURAS": "son de usar y tirar", "PLANOS_VISTOS": "son dibujos de cambios ya hechos: lo que cuenta es el historial", "VENTANA": "es del navegador",
              "DANADOS": "son los archivos rotos"}
 CARPETAS = {"HABILIDADES": ("*",), "SALA": ("*.txt",), "CHATS": ("*.jsonl",), "INFORMES": ("*.json",), "MAQUETAS": ("m_*.json",)}       # de las reuniones, lo escrito y no el audio

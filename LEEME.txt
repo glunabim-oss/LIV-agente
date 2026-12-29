@@ -1713,6 +1713,20 @@ Y si algo que intentó cambiar dio error, te lo dice aparte: un error no prueba
 que no cambiara nada, así que míralo. Solo dice «no llegó a cambiar nada»
 cuando consta.
 
+AVISOS Y RECORDATORIOS
+----------------------
+LIV no da por dicho un aviso, una cita ni un recordatorio hasta que su
+ventana lo ha enseñado. Si algo se corta en medio, o la cierras justo
+entonces, te lo dice al volver, una sola vez.
+
+- Lo que llega tarde lo dice como toca: «No llegué a avisarte. Tenías hoy a las
+  10:00: reunión de obra», y no «en 10 minutos».
+- Si entretanto has hecho la tarea, o has borrado o movido la cita, no te lo
+  dice.
+- Con LIV cerrada no puede avisarte. Al abrirla te dice los avisos y los
+  recordatorios que se pasaron; de una cita, solo si empezó hace menos de 10
+  minutos.
+
 USAR TU PC
 ----------
 Para lo que no tiene conector, LIV puede coger el ratón y el teclado: abre el

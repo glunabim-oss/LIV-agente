@@ -88,16 +88,20 @@ def quita(numero) -> str:
     return "Aviso quitado."
 
 
-def vencidos(ahora: float | None = None) -> list[dict]:
-    """Los que ya tocan. Se devuelven UNA vez: al darlos, se quitan."""
+def vencidos(ahora: float | None = None, deja=None) -> list[dict]:
+    """Los que ya tocan. Se devuelven UNA vez: al darlos, se quitan. `deja(id, dato, clave)`: si se dice, solo se quitan los que
+    asegura que estan a salvo en otro sitio."""
     ahora = time.time() if ahora is None else ahora
     with CERROJO:
         avisos = _todos()
-        tocan = [a for a in avisos if a["cuando"] <= ahora]
-        if tocan:
-            lugar.guarda(lugar.AVISOS, [a for a in avisos if a["cuando"] > ahora])
-    out = []
-    for a in sorted(tocan, key=lambda a: a["cuando"]):
-        tarde = ahora - a["cuando"] > 120
-        out.append({"texto": a["texto"], "tarde": _hora(a["cuando"]) if tarde else ""})
+        tocan = sorted((a for a in avisos if a["cuando"] <= ahora), key=lambda a: a["cuando"])
+        out = [{"texto": a["texto"], "tarde": _hora(a["cuando"]) if ahora - a["cuando"] > 120 else ""} for a in tocan]
+        fuera = [a for a, dato in zip(tocan, out) if deja is None or deja(f"aviso_{a.get('id')}_{int(a['cuando'])}", dato, a["cuando"])]
+        if fuera:
+            lugar.guarda(lugar.AVISOS, [a for a in avisos if a not in fuera])
     return out
+
+
+def tarde(cuando, dato: dict, _desde: dt.datetime, _ahora: dt.datetime) -> dict:
+    """Uno que no llego a decirse a su hora: se dice de cuando era."""
+    return {**dato, "tarde": _hora(float(cuando))}

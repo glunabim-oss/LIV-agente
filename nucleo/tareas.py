@@ -616,8 +616,9 @@ def entre(desde: str, hasta: str, ahora: dt.datetime | None = None) -> dict:
     return dias
 
 
-def recuerda(ahora: dt.datetime | None = None) -> list[dict]:
-    """Los recordatorios que ya tocan, dichos para la voz. Cada uno se da UNA vez; la tarea sigue pendiente."""
+def recuerda(ahora: dt.datetime | None = None, deja=None) -> list[dict]:
+    """Los recordatorios que ya tocan, dichos para la voz. Cada uno se da UNA vez; la tarea sigue pendiente. `deja(id, dato, clave)`:
+    si se dice, solo se dan por dichos los que asegura que estan a salvo en otro sitio."""
     ahora = ahora or dt.datetime.now()
     toca = lambda t: (t["aviso"] and not t["avisada"] and not t["hecha"]        # noqa: E731
                       and dt.datetime.fromisoformat(t["aviso"]) <= ahora)
@@ -626,23 +627,32 @@ def recuerda(ahora: dt.datetime | None = None) -> list[dict]:
     with CERROJO:
         todo = _todo()
         tocan = sorted((t for t in todo["tareas"] if toca(t)), key=lambda t: t["aviso"])
-        for t in tocan:
-            t["avisada"] = True
-        if tocan:
+        out, dichas = [_recordatorio(t, ahora) for t in tocan], False
+        for t, dato in zip(tocan, out):
+            if deja is None or deja(f"tarea_{t['id']}_{t['aviso']}", dato, [t["id"], t["aviso"]]):
+                t["avisada"] = dichas = True
+        if dichas:
             _guarda(todo)
-    out = []
-    for t in tocan:
-        era = dt.datetime.fromisoformat(t["aviso"])
-        plazo = _plazo(t["para"], ahora.date())
-        if plazo.startswith("vencida"):
-            plazo = "era para el " + _plazo(t["para"], ahora.date(), largo=True)
-        plazo += f" a las {t['hora']}" if t["hora"] else ""
-        # Si la persona escribio lo que quiere oir, se dice eso y nada mas.
-        suyo = t["mensaje"] and t["mensaje"] + ("" if t["mensaje"][-1] in ".!?…" else ".")
-        out.append({"tarea": t["id"], "texto": suyo or "Recordatorio: " + que(t) + (", de " + t["texto"] if es_titulo(t) else "") + (", " + plazo if plazo else "") + "."
-                    + (" Es de prioridad alta." if t["prioridad"] == "alta" else ""),
-                    "tarde": _momento(era, ahora.date()) if (ahora - era).total_seconds() > TARDE else ""})
     return out
+
+
+def tarde(clave, _dato: dict, _desde: dt.datetime, ahora: dt.datetime) -> dict | None:
+    """Uno que no llego a decirse, dicho con la tarea como este ahora. None si ya esta hecha, no esta, o tiene otro recordatorio."""
+    t = next((t for t in _todo()["tareas"] if t["id"] == clave[0]), None)
+    return _recordatorio(t, ahora) if t and not t["hecha"] and t["aviso"] == clave[1] else None
+
+
+def _recordatorio(t: dict, ahora: dt.datetime) -> dict:
+    era = dt.datetime.fromisoformat(t["aviso"])
+    plazo = _plazo(t["para"], ahora.date())
+    if plazo.startswith("vencida"):
+        plazo = "era para el " + _plazo(t["para"], ahora.date(), largo=True)
+    plazo += f" a las {t['hora']}" if t["hora"] else ""
+    # Si la persona escribio lo que quiere oir, se dice eso y nada mas.
+    suyo = t["mensaje"] and t["mensaje"] + ("" if t["mensaje"][-1] in ".!?…" else ".")
+    return {"tarea": t["id"], "texto": suyo or "Recordatorio: " + que(t) + (", de " + t["texto"] if es_titulo(t) else "") + (", " + plazo if plazo else "") + "."
+            + (" Es de prioridad alta." if t["prioridad"] == "alta" else ""),
+            "tarde": _momento(era, ahora.date()) if (ahora - era).total_seconds() > TARDE else ""}
 
 
 _OPCIONES = ("hora", "aviso", "mensaje", "prioridad", "repite", "nota", "personal")

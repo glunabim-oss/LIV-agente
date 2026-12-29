@@ -593,10 +593,11 @@ def de_la_semana(dia=None, ahora: dt.datetime | None = None) -> dict:
     return {"lunes": lunes.isoformat(), "hoy": ahora.date().isoformat(), "dias": dias}
 
 
-def vencidas(ahora: dt.datetime | None = None) -> list[dict]:
-    """Los avisos de las citas que estan al caer. Cada vez de cada cita se avisa UNA vez."""
+def vencidas(ahora: dt.datetime | None = None, deja=None) -> list[dict]:
+    """Los avisos de las citas que estan al caer. Cada vez de cada cita se avisa UNA vez. `deja(id, dato, clave)`: si se dice, solo
+    se dan por avisadas las que asegura que estan a salvo en otro sitio."""
     ahora = ahora or dt.datetime.now()
-    out = []
+    out, avisadas = [], False
     with CERROJO:
         todo = _todo()
         con_aviso = [c for c in todo["citas"] if c["hora"] and c["avisa"]]
@@ -609,7 +610,6 @@ def vencidas(ahora: dt.datetime | None = None) -> list[dict]:
                 continue
             if c["avisada"] >= marca:
                 continue
-            c["avisada"] = marca
             falta = math.ceil((inicio - ahora).total_seconds() / 60)
             if falta > 90:
                 cuando = f"A las {inicio:%H:%M}" + (" de mañana" if inicio.date() > ahora.date() else "")
@@ -621,11 +621,27 @@ def vencidas(ahora: dt.datetime | None = None) -> list[dict]:
                 cuando = "Ahora"
             else:
                 cuando = f"Ha empezado hace {int((ahora - inicio).total_seconds() // 60)} minutos"
-            out.append({"texto": f"{cuando}: {c['titulo']}" + (f", en {c['lugar']}" if c["lugar"] else "") + ".",
-                        "tarde": ""})
-        if out:
+            out.append({"texto": f"{cuando}: {_que_y_donde(c)}", "tarde": ""})
+            if deja is None or deja(f"cita_{c['id']}_{marca}", out[-1] | {"cita": True}, [c["id"], marca]):
+                c["avisada"], avisadas = marca, True
+        if avisadas:
             _guarda(todo)
     return out
+
+
+def _que_y_donde(c: dict) -> str:
+    return c["titulo"] + (f", en {c['lugar']}" if c["lugar"] else "") + "."
+
+
+def tarde(clave, dato: dict, _desde: dt.datetime, ahora: dt.datetime) -> dict | None:
+    """Un aviso que no llego a decirse: «en 10 minutos» ya no vale. None si esa cita ya no esta."""
+    cual, inicio = clave[0], dt.datetime.fromisoformat(clave[1])
+    c = next((c for c in _todo()["citas"] if c["id"] == cual), None)
+    if c is None or not any(i == inicio for i, _fin, _c in _entre([c], inicio - dt.timedelta(minutes=1), inicio + dt.timedelta(minutes=1))):
+        return None                                    # borrada, o cambiada de hora: de la nueva se avisa aparte
+    dias = (inicio.date() - ahora.date()).days
+    dia = {-1: "ayer", 0: "hoy", 1: "mañana"}.get(dias) or f"el {fecha_larga(inicio.date())}"
+    return {**dato, "texto": f"{'Tienes' if inicio > ahora else 'No llegué a avisarte. Tenías'} {dia} a las {inicio:%H:%M}: {_que_y_donde(c)}"}
 
 
 # ───── El formato de las invitaciones (iCalendar) ─────────────────────────

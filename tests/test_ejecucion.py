@@ -380,7 +380,7 @@ class VentanaTests(ConVentana):
         self.assertEqual((cuenta["id"], cuenta["titulo"], cuenta["como"]), ("e_" + "c" * 12, "Parte de obra", "cortado"))
         self.assertEqual(self.dice("pulso")[1]["encargos"], [])
         self.assertEqual(len(list(lugar.ENCARGOS.iterdir())), 1, "la ventana aun no ha dicho que lo ha ensenado")
-        self.assertEqual(self.dice("encargo_oido", {"ids": [cuenta["id"]]}), (200, {"vale": True}))
+        self.assertEqual(self.dice("oido", {"ids": [cuenta["id"]]}), (200, {"vale": True}))
         self.assertEqual(list(lugar.ENCARGOS.iterdir()), [])
         self.assertEqual(self.dice("tablero")[1]["encargos"][0]["como"], "cortado")
 
@@ -395,7 +395,7 @@ class VentanaTests(ConVentana):
         en_el_chat = lambda: sum(len(t["eventos"]) for t in self.dice("trabajo_abre", {"id": chat})[1]["turnos"])       # noqa: E731
         with mock.patch.object(trabajos.hoja, "suma", side_effect=OSError("no queda sitio")):
             [cuenta] = self.dice("pulso")[1]["encargos"]
-        self.dice("encargo_oido", {"ids": [cuenta["id"]]})
+        self.dice("oido", {"ids": [cuenta["id"]]})
         self.assertEqual((en_el_chat(), len(list(lugar.ENCARGOS.iterdir()))), (0, 1), "vista, pero falta en su chat: la hoja sigue")
         self.dice("pulso")
         self.assertEqual((en_el_chat(), list(lugar.ENCARGOS.iterdir())), (2, []))
