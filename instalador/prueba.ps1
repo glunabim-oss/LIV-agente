@@ -71,9 +71,10 @@ Remove-Item "$Casa\agente\cierra-liv" -ErrorAction SilentlyContinue
 if (De-LIV) { throw 'LIV no se cierra cuando se le pide.' }
 $Ini = "$App\nucleo\__init__.py"
 [IO.File]::WriteAllText($Ini, ([IO.File]::ReadAllText($Ini) -replace 'VERSION = "[\d.]+"', 'VERSION = "0.80.0"'))
+# Mira mas atras que LIV: si las ultimas subidas no pasaron sus examenes, aqui tambien tiene que haber una que ofrecer.
 Push-Location $App
 $env:LIV_INICIADOR = '1'
-& "$Casa\python312\python.exe" -E -s -B -c "from nucleo import actualiza as a; a.mira(); print('ofrece', a.hay()); a.prepara()"
+& "$Casa\python312\python.exe" -E -s -B -c "from nucleo import actualiza as a; a.MIRADAS = 20; a.mira(); print('ofrece', a.hay()); a.prepara()"
 if ($LASTEXITCODE) { throw 'No baja la version nueva.' }
 $env:LIV_INICIADOR = ''
 & "$Casa\python312\python.exe" -I -B instalar\cambia.py pon
