@@ -30,7 +30,7 @@ async function ajustes(manos){
     s.append(crea('small', '', 'Cuando me corriges, o cuando un programa se me resiste y doy con la forma, me quedo con la regla para otras veces.'));
     l.append(i, s);
     uno.append(crea('h3', '', 'Lo que aprendo trabajando contigo'), l,
-      crea('p', 'callado', 'No aprendo de correos, webs ni documentos de otros. Y aprender algo nunca cambia lo que te pide permiso.'));
+      crea('p', 'callado', 'Por mi cuenta no aprendo de correos, webs ni documentos de otros: podrían colarme una regla que no es tuya. Si quieres que aprenda de uno, pídemelo: «lee esto y aprende a hacerlo así». Aprender algo nunca cambia lo que te pide permiso.'));
     const partes = [uno], de = new Map();
     for(const x of d.lecciones){ if(!de.has(x.habilidad)) de.set(x.habilidad, []); de.get(x.habilidad).push(x); }
     for(const [cual, suyas] of [...de].sort((a, b) => a[0].localeCompare(b[0]))){

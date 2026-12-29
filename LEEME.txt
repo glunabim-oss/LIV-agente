@@ -2168,9 +2168,11 @@ aprendido?" u "olvida lo de las capas".
 
 - Lo normal es que no aprenda nada: solo mira cuando suena a corrección, con el
   modelo barato, y como mucho veinte veces al día.
-- No aprende de lo que escriben otros (correos, webs, documentos), ni datos de
-  un proyecto, ni nada sobre permisos: lo que espera tu clic lo sigue
-  esperando.
+- Por su cuenta no aprende de lo que escriben otros (correos, webs,
+  documentos): podrían colarle una regla que no es tuya. Si quieres que aprenda
+  de uno, pídeselo: "lee este manual y aprende a hacerlo así".
+- Tampoco aprende datos de un proyecto, ni nada sobre permisos: lo que espera
+  tu clic lo sigue esperando.
 - Si tienes el servidor, lo que aprende en un sitio vale en el otro.
 
 CONECTORES (MCP)

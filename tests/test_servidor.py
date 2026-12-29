@@ -1,10 +1,15 @@
 """La puerta, por HTTP de verdad: quién entra, qué se sirve y cómo se cuenta un turno."""
+import contextlib
 import datetime
 import email
 import email.policy
+import io
 import json
+import os
 import re
 import shutil
+import socket
+import struct
 import tempfile
 import threading
 import time
@@ -90,6 +95,32 @@ class Caso(unittest.TestCase):
     def dice(self, ruta, dato=None):
         codigo, _, crudo = self.pide("/api/" + ruta, dato)
         return codigo, json.loads(crudo)
+
+
+class CortesTests(Caso):
+    def test_a_window_that_hangs_up_is_not_an_error_and_anything_else_is_noted(self):
+        self.abre()
+        with contextlib.redirect_stderr(io.StringIO()) as sale:
+            for exc, apunta in ((ConnectionResetError(10054, "cortada"), 0), (BrokenPipeError(), 0), (TimeoutError(), 0), (ValueError("de verdad"), 1)):
+                with mock.patch.object(servidor.averias, "apunta") as apuntado:
+                    try:
+                        raise exc
+                    except Exception:
+                        self.servidor.handle_error(None, ("127.0.0.1", 1))
+                self.assertEqual(apuntado.call_count, apunta, exc)
+        self.assertEqual(sale.getvalue(), "")
+
+    def test_a_connection_cut_for_real_leaves_nothing_on_the_screen(self):
+        self.abre()
+        with contextlib.redirect_stderr(io.StringIO()) as sale:
+            for _ in range(5):
+                s = socket.create_connection(("127.0.0.1", self.servidor.server_port))
+                s.sendall(b"POST /api/estado HTTP/1.1\r\nContent-Le")
+                s.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii" if os.name != "nt" else "hh", 1, 0))
+                s.close()                                     # sin despedirse: al otro lado le llega un corte
+            time.sleep(0.4)
+            self.assertEqual(self.dice("aprende", {})[0], 200, "y sigue contestando")
+        self.assertNotIn("Traceback", sale.getvalue())
 
 
 class QuienEntraTests(Caso):

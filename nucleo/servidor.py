@@ -13,6 +13,7 @@ import json
 import os
 import secrets
 import socket
+import sys
 import threading
 import time
 import urllib.parse
@@ -1140,6 +1141,12 @@ class Servidor(ThreadingHTTPServer):
         if exclusivo is not None and not self.allow_reuse_address:
             self.socket.setsockopt(socket.SOL_SOCKET, exclusivo, 1)
         super().server_bind()
+
+    def handle_error(self, request, client_address):
+        """Que la ventana corte una conexion (se cierra, se recarga) no es un fallo. Lo demas queda apuntado con las averias."""
+        exc = sys.exc_info()[1]
+        if exc is not None and not isinstance(exc, (ConnectionError, TimeoutError)):
+            averias.apunta(exc, "servidor")
 
     @classmethod
     def en_casa(cls, liv: Liv | None = None) -> "Servidor":
