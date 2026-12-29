@@ -338,7 +338,7 @@ class CatalogoTests(unittest.TestCase):
                           "preparar_whatsapp", "leer_chat", "leer_pagina", "moverse", "mostrar", "proyectos_de_carpetas", "monday",
                           "monday_anotar", "monday_agente", "monday_responder", "monday_subir", "consumo", "mirar_web", "guardar_catalogo",
                           "cuaderno", "apuntar_cuaderno", "resumen_y_avisos", "usar_el_pc", "modelar_aparte",
-                          "colocar_ventana", "registrar_pago", "pedido_de_correo", "plano_autocad", "cambios_en_planos", "repartir", "informe", "entregas", "apuntar_entrega"])
+                          "colocar_ventana", "registrar_pago", "pedido_de_correo", "plano_autocad", "cambios_en_planos", "repartir", "informe", "entregas", "apuntar_entrega", "pagos"])
         self.assertEqual(herramientas.para_claude(herramientas.CATALOGO),
                          herramientas.para_claude(herramientas.CATALOGO))
 
@@ -364,6 +364,7 @@ class CatalogoTests(unittest.TestCase):
                           "contactos",                                           # la gente con la que trabaja, al mirarla
                           "proyectos",                                           # y sus proyectos, con lo que tienen dentro
                           "cuaderno",                                            # sus notas, al mirarlas
+                          "pagos",                                               # quien le ha pagado, y cuanto
                           "entregas",                                            # a quien le entrego que
                           "resumen_y_avisos",                                    # su dia y lo que vence, al leerlo
                           "reuniones",                                           # lo que se dijo en ellas, y su acta

@@ -108,3 +108,49 @@ test('Los ajustes dicen lo que gasta y dónde se registra',async()=>{
   c.boton('Volver a avisar').onclick();await pausa();
   assert.deepEqual(visto.pedido.slice(1),[{que:'cambia',sola:true},{que:'cambia',tablero:'301'},{que:'cambia',vuelve:'a@b.test'}]);
 });
+test('El proyecto se propone, y solo viaja si la persona lo cambia',async()=>{
+  const obras=[{n:1,nombre:'Nave Hidrotec'},{n:2,nombre:'Torre <Norte>'}];
+  const {C,manos,visto}=monta(d=>LISTO({como:d.que==='hazlo'?'hecho':'listo',obras,obra:d.obra===undefined?1:d.obra}));
+  const t=C.tarjeta(LISTO({obras,obra:1}),manos), cual=()=>t.querySelectorAll('select').find(s=>s.hijos.some(o=>o.textContent==='De ninguno'));
+  assert.equal(cual().value,'1');
+  assert.match(t.textContent,/Torre <Norte>/);
+  cual().value='2';cual().onchange();
+  assert.deepEqual(visto.pedido,[],'sin registrar, no se guarda nada aún');
+  t.boton('Registrarlo').onclick();
+  await pausa();
+  assert.deepEqual(visto.pedido.at(-1),{que:'hazlo',id:'a1',valores:{canc:'1250000',est:'Pagado'},obra:2});
+  cual().value='0';cual().onchange();
+  await pausa();
+  assert.deepEqual(visto.pedido.at(-1),{que:'obra',id:'a1',obra:0},'ya registrado, cambia al momento');
+  assert.equal(C.tarjeta(LISTO({obras:[]}),manos).textContent.includes('De ninguno'),false);
+});
+test('A medias se vuelve a mirar, y luego se ofrece solo lo que falta',async()=>{
+  const resto=LISTO({resto:true,subido:true,texto:'En Monday falta algo: «Estado Pago» pone «Pendiente».',cambios:[{id:'est',n:'Estado Pago',tipo:'status',antes:'Pendiente',valor:'Pagado',estados:['Pagado']}]});
+  const {C,manos,visto}=monta(()=>resto);
+  const t=C.tarjeta(LISTO({como:'medias',texto:'x'}),manos);
+  t.boton('Volver a mirarlo').onclick();
+  await pausa();
+  assert.deepEqual(visto.pedido,[{que:'mira',id:'a1'}]);
+  assert.match(t.textContent,/Este pago se empezó a registrar\. En Monday falta algo/);
+  assert.doesNotMatch(t.textContent,/sube «comprobante/,'ya está subido');
+  assert.equal(t.querySelectorAll('select').length,1,'la cuota ya no se elige');
+  assert.ok(t.boton('Registrar lo que falta')&&t.boton('Dejarlo así')&&!t.boton('Descartar'));
+});
+test('En la ficha del proyecto salen sus pagos, cómo están en Monday y los que no tienen proyecto',()=>{
+  const uno=(mas={})=>({uid:'u1',importe:'1250000',moneda:'CLP',fecha:'23/12/2026',apuntado:'29/12/2026',quien:'Hidrotec <b>',cuota:{id:'30001',nombre:'Nave',senas:'N° Cuota: 1'},tablero:{id:'301',nombre:'Pagos clientes'},
+    papel:'c.pdf',correo:null,como:'bien',dice:'Comprobado en Monday: está como se pidió.',visto:'29/12/2026 a las 16:40',cobro:'',...mas});
+  const {C}=monta(), ido=[], manos={manda:c=>ido.push(plano(c)),monday:(t,f)=>ido.push([t,f]),abre:id=>ido.push(id)};
+  const pinta=pagos=>{const e=new El('div');e.append(...C.registrados({n:7,pagos},manos));return e};
+  const e=pinta({lista:[uno(),uno({uid:'u2',como:'falta',cobro:'c9',papel:'',dice:'En Monday falta algo.'})],mas:3,sueltos:[uno({uid:'u3'})]});
+  assert.match(e.textContent,/1\.250\.000 CLP 23\/12\/2026 · Hidrotec <b> «Nave» · N° Cuota: 1, en Pagos clientes Comprobado en Monday: está como se pidió\. \(29\/12\/2026 a las 16:40\)/);
+  assert.match(e.textContent,/y 3 más/);
+  const [a,b]=e.todos().filter(x=>x.className==='rg-uno'), suelto=e.todos().filter(x=>x.className==='rg-uno')[2];
+  assert.equal(a.boton('Registrar lo que falta'),undefined);
+  assert.equal(b.boton('Comprobante'),undefined);
+  for(const [x,t] of [[a,'Volver a mirarlo'],[a,'Comprobante'],[a,'En Monday'],[a,'No es de este'],[b,'Registrar lo que falta'],[suelto,'Es de este proyecto']])x.boton(t).onclick();
+  assert.deepEqual(ido,[{n:7,pago:{mira:'u1'}},{n:7,pago:{papel:'u1'}},['301','30001'],{n:7,pago:{quita:'u1'}},'c9',{n:7,pago:{es:'u3'}}]);
+  assert.equal(suelto.boton('Volver a mirarlo'),undefined);
+  assert.equal(pinta({lista:[],mas:0,sueltos:[]}).textContent,'');
+  assert.match(pinta({lista:[],mas:0,sueltos:[],danado:true}).textContent,/dañado/);
+  assert.deepEqual(plano(C.registrados({n:0,solo_monday:true,pagos:{lista:[],sueltos:[uno()]}},manos)),[]);
+});

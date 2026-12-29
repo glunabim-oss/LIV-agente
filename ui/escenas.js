@@ -406,7 +406,7 @@ function pinta_correo(){
   $('correoPagos').hidden = !pagos.length;
   $('correoPagos').replaceChildren(...pagos.slice(0, 4).map(c => {
     const b = boton('', '');
-    b.append(crea('b', '', c.quien), crea('span', '', c.como === 'leyendo' ? 'leyendo el pago…' : c.como === 'listo' ? 'pago listo para registrar' : 'parece un pago'));
+    b.append(crea('b', '', c.quien), crea('span', '', c.como === 'leyendo' ? 'leyendo el pago…' : c.como === 'listo' ? 'pago listo para registrar' : c.como === 'medias' ? 'pago a medias' : 'parece un pago'));
     b.onclick = () => manos.cobro({que:'ver', id:c.id});
     return b;
   }));
@@ -1468,7 +1468,7 @@ function arranca(m){
   $('obraAbre').onclick = async () => { await abre_obra(); if(obras.carpetasDice) hoja_obra('archivos'); };
   $('caTraelo').onclick = () => { const f = la_obra(); if(f && f.solo_monday) manda_proyecto({trae:f.n}); };
   LivCartera.arranca({manda:manda_proyecto, correo:m => { pon('correo'); trae_correo({abre:m.n, carpeta:m.carpeta}); }, elige:elige_obra, entra:entra_obra, abre:async () => { await abre_obra(); pinta_proyectos(); }, dinero:trae_dinero, tarea:t => fila_obra(t),
-    monday:(tablero, tarea) => { pon('monday'); LivMonday.mira(tablero, tarea, true); }, reunion:id => { pon('reuniones'); LivReuniones.elige(id); }});
+    pago:id => manos.cobro({que:'mira', id}), monday:(tablero, tarea) => { pon('monday'); LivMonday.mira(tablero, tarea, true); }, reunion:id => { pon('reuniones'); LivReuniones.elige(id); }});
   LivEntregado.arranca({manda:manda_proyecto, halla:(n, halla) => manos.antes({proyecto:n, halla}), gente:() => ((obras.vista && obras.vista.contactos) || []).map(c => c.nombre),
     // El correo con la revision nueva: se abre escrito a medias, con el archivo puesto. Lo envia la persona.
     escribe:async (o, n, rel) => {

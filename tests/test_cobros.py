@@ -334,8 +334,9 @@ class HacerloTests(ConPagos):
         self.api.falla["Estado"] = (200, "INTERNAL", "boom")
         d = cobros.hazlo(c["id"])
         self.assertEqual(d["como"], "medias")
-        self.assertIn("Lo que faltaba no se ha hecho", d["texto"])
-        self.assertIn("Mira en Monday", d["texto"])
+        for trozo in ("Monday ha contestado con un error: «boom». En Monday falta algo:", "«Monto Cancelado» pone «vacío»", "«Estado Pago» pone «Pendiente»"):
+            self.assertIn(trozo, d["texto"])
+        self.assertNotIn("comprobante", d["texto"], "ese sí está")
         self.cae("COBRO_YA", cobros.hazlo, c["id"])
 
     def test_closing_liv_halfway_is_not_forgotten(self):
@@ -348,7 +349,7 @@ class HacerloTests(ConPagos):
         c = self.con_uno()
         cobros.hazlo(c["id"])
         d = self.con_uno(dicho(cuota="30002"))
-        self.assertTrue(any(x.startswith("Ya registraste uno con los mismos datos") for x in d["dudas"]), d["dudas"])
+        self.assertTrue(any(x.startswith("Ese mismo comprobante ya lo registraste") for x in d["dudas"]), d["dudas"])
 
     def test_a_payment_without_papers_changes_only_the_row(self):
         c = self.con_uno(dicho(adjunto=0), texto="Has recibido una transferencia por $ 1.250.000 de HIDROTEC SPA.", asunto="Aviso de transferencia", adjuntos=())

@@ -67,7 +67,7 @@ def celda(quiso, hay: dict | None) -> bool | None:
     if not isinstance(quiso, dict):
         if tipo == "numbers":
             uno, otro = _numero(quiso), _numero(texto)
-            return None if uno is None or otro is None else abs(uno - otro) < 1e-9
+            return False if uno is not None and not texto.strip() else None if uno is None or otro is None else abs(uno - otro) < 1e-9
         if tipo == "date":
             return texto.startswith(str(quiso)[:10])
         if tipo in ("status", "dropdown"):

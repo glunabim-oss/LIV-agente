@@ -1,12 +1,14 @@
 """Los pagos que llegan, por correo o en una captura (casi siempre de WhatsApp): LIV deja preparado el cambio en Monday, a
 falta de un clic.
 
-En tres pasos, y cada uno hace solo lo suyo:
+En cuatro pasos, y cada uno hace solo lo suyo:
 1. Reconocerlo. Lo hace este PC con palabras, sin Claude y sin gastar: solo dice «esto parece un comprobante».
 2. Leerlo. Una sola pregunta a Claude, sin herramientas, con el correo, su comprobante y las cuotas pendientes. Solo
    cuando la persona lo pide, o siempre si ella lo ha encendido.
 3. Comprobarlo y ensenarlo. El programa revisa la respuesta contra Monday y contra la guia de la persona, y la deja en
    una tarjeta con el antes y el despues. Nada cambia en Monday hasta su clic.
+4. Registrarlo y volver a mirarlo. Queda apuntado con su proyecto y su comprobante (`pagado`), y «registrado» solo se dice
+   despues de leer la fila otra vez. Si falta algo, se prepara solo lo que falta, a la espera de otro clic.
 
 Una captura la manda la persona en la ventana: ahi no hay nada que reconocer, se lee cuando lo pide. No se guarda en el
 disco hasta que se sabe que es un comprobante, y entonces solo esa.
@@ -25,7 +27,7 @@ import secrets
 import threading
 import time
 
-from . import averias, contactos, correo, encargos, iniciativa, lugar, monday, monday_api, monday_guia, monday_reglas, nube, pc
+from . import averias, contactos, correo, ejecuta_monday, encargos, iniciativa, lugar, monday, monday_api, monday_guia, monday_reglas, nube, pagado, pc, proyectos
 from . import monday_tablero as mt
 from . import taller, vista
 from .errores import Fallo
@@ -43,11 +45,12 @@ TODOS = 20 * 1024 * 1024                         # lo que pesan juntos: una peti
 LEE = 12_000                                     # letras del correo que se le pasan a Claude
 SITIO = 12_000
 GUARDA, DIAS = 60, 60                            # los que se recuerdan, y cuanto tiempo
-ABIERTOS = ("asoma", "leyendo", "listo", "falta", "mal", "haciendo")
+ABIERTOS = ("asoma", "leyendo", "listo", "falta", "mal", "haciendo", "medias")
 _CERROJO = threading.RLock()
 _TURNO = threading.Lock()                        # de uno en uno: cada lectura cuesta dinero
 _VIVOS: set[str] = set()                         # los que se estan leyendo o haciendo ahora mismo
 _NUEVAS: list[dict] = []                         # lo que falta por ensenar: {"id", "pedido"}
+_AL_ABRIR = [True]                               # al abrir LIV se vuelve a ensenar lo que quedo a medias
 _CAPTURAS: dict[str, dict] = {}                  # las capturas de cada pago que no viene de un correo: {"papeles", "dicho"}
 
 
@@ -66,14 +69,17 @@ def _todo() -> dict:
         if c["como"] == "leyendo":
             c["como"] = "asoma"
         elif c["como"] == "haciendo":
-            c.update(como="medias", texto="LIV se cerró mientras lo registraba. Mira en Monday qué ha quedado puesto.")
+            c.update(como="medias", texto="LIV se cerró mientras lo registraba. Vuelvo a mirarlo en Monday cuando quieras, y te digo qué falta.")
     return out
 
 
 def _guarda(todo: dict) -> None:
     corte = time.time() - DIAS * 86400
     vivos = [c for c in todo["cobros"] if c["como"] in ABIERTOS or c.get("vez", 0) > corte]
-    todo["cobros"] = vivos[-GUARDA:]
+    sobran = len(vivos) - GUARDA                 # lo que espera no se tira por viejo, haya los que haya
+    for c in [c for c in vivos if c["como"] not in ABIERTOS][:max(0, sobran)]:
+        vivos.remove(c)
+    todo["cobros"] = vivos
     lugar.guarda(lugar.COBROS, todo)
 
 
@@ -227,7 +233,7 @@ def _ficha(numero: int, carpeta: str, mensaje, llego: str) -> dict:
     nombre, direccion = correo.email.utils.parseaddr(correo._cabecera(mensaje, "From"))
     return {"id": secrets.token_hex(6), "llave": f"{(correo.cuenta() or {}).get('direccion', '')}|{carpeta}|{numero}", "n": numero, "carpeta": carpeta,
             "quien": correo._corta(nombre or direccion, 90) or "(nadie)", "direccion": direccion.lower()[:200],
-            "asunto": correo._corta(correo._cabecera(mensaje, "Subject"), 160) or "(sin asunto)",
+            "asunto": correo._corta(correo._cabecera(mensaje, "Subject"), 160) or "(sin asunto)", "hilo": correo._hilo(mensaje, {})["hilo"],
             "cuando": correo._fecha_corta(correo._cuando(mensaje, llego)), "como": "asoma", "vez": time.time()}
 
 
@@ -475,7 +481,7 @@ def _senas(f: dict, columnas: list[dict]) -> dict:
     return {"id": f["id"], "nombre": f["nombre"][:160], "senas": mt._senas(f, columnas)[:220]}
 
 
-def _dudas(c: dict, d: dict, p: dict | None, pagadas: list[dict], columnas: list[dict]) -> list[str]:
+def _dudas(c: dict, d: dict, p: dict | None, pagadas: list[dict], columnas: list[dict], papel: dict | None = None) -> list[str]:
     """Lo que el programa ve por su cuenta, sin fiarse de lo leido."""
     out, importe = [], _numero(d["importe"])
     numeros = [x["id"] for x in columnas if x["tipo"] in ("numbers", "formula")]
@@ -492,11 +498,29 @@ def _dudas(c: dict, d: dict, p: dict | None, pagadas: list[dict], columnas: list
             out.append(no)
     if c["n"] and contactos.conoce(c["direccion"]) is None:
         out.append("Quien manda el correo no está en tus contactos.")
+    if ya := pagado.repetido(d, _huella(papel), c["id"]):
+        return out + ya
     ya = next((x for x in _todo()["cobros"] if x["como"] == "hecho" and x["id"] != c["id"] and (x.get("dice") or {}).get("importe") == d["importe"]
                and (x.get("dice") or {}).get("fecha") == d["fecha"] and (x.get("dice") or {}).get("referencia") == d["referencia"]), None)
     if ya and importe is not None:
         out.append("Ya registraste uno con los mismos datos, " + (f"del correo «{ya['asunto'][:60]}»." if ya.get("n") else "de otra captura."))
     return out
+
+
+def _huella(papel: dict | None) -> str:
+    return hashlib.sha256(papel["datos"]).hexdigest() if papel else ""
+
+
+_CHOCA = "La cuota parece de"
+
+
+def _de_quien(c: dict, cuota: dict | None, dudas: list[str]) -> dict:
+    """El proyecto que se propone. Lo que la persona ya haya dicho no se cambia."""
+    dudas = [x for x in dudas if not x.startswith(_CHOCA)]
+    if c.get("obra_dicha"):
+        return {"dudas": dudas}
+    n, choca = pagado.de_quien(cuota, c.get("hilo") or "", c["asunto"] if c["n"] else "")
+    return {"obra": n, "dudas": ([choca] if choca else []) + dudas}
 
 
 def _apunta_plan(c: dict, p: dict, faltas: list[str]) -> dict:
@@ -552,8 +576,8 @@ def _prepara(c: dict, principal) -> dict:
                **({"estados": por[x["columna"]]["estados"][:60]} if por[x["columna"]].get("estados") else {})} for x in cambios]
     quien = {} if c["n"] or not dice["quien_paga"] else {"quien": dice["quien_paga"][:90]}
     return {"como": "listo" if p else "falta", "texto": "", "usd": usd, **quien, "dice": dice, "tablero": {"id": t["id"], "nombre": t["nombre"]},
-            "cuota": None, "cambios": suelto, "faltas": [], **(_apunta_plan(c, p, faltas) if p else {}),
-            "dudas": (_dudas(c, d, p, pagadas, columnas) + [_corta(x, 200) for x in d["dudas"] if str(x or "").strip()])[:6],
+            "cuota": None, "cambios": suelto, "faltas": [], **(plan := _apunta_plan(c, p, faltas) if p else {}),
+            **_de_quien(c, plan.get("cuota"), (_dudas(c, d, p, pagadas, columnas, papel) + [_corta(x, 200) for x in d["dudas"] if str(x or "").strip()])[:6]),
             "otras": [_senas(f, columnas) for f in otras], "podrian": len([x for x in primero if x in suyas]), "columna_archivo": columna,
             "archivo": {"nombre": papel["nombre"], "tipo": papel["tipo"], "pesa": mt._peso(len(papel["datos"]))} if papel else None, "despues": _corta(d["despues"], 240)}
 
@@ -644,22 +668,32 @@ def de_captura(fotos: list[dict], dicho="") -> dict:
 
 def vista_de(c: dict) -> dict:
     """Lo que ve la ventana. Los textos los han escrito otros: alli van siempre como texto."""
-    return {k: c[k] for k in ("id", "n", "carpeta", "quien", "direccion", "asunto", "cuando", "como", "texto", "usd", "dice", "tablero", "cuota", "cambios", "faltas",
-                              "dudas", "otras", "podrian", "archivo", "despues") if k in c}
+    v = {k: c[k] for k in ("id", "n", "carpeta", "quien", "direccion", "asunto", "cuando", "como", "texto", "usd", "dice", "tablero", "cuota", "cambios", "faltas",
+                           "dudas", "otras", "podrian", "archivo", "despues", "obra", "resto", "subido") if k in c}
+    if c["como"] in ("listo", "falta", "hecho", "medias"):
+        suyas = proyectos._todo()["proyectos"]
+        v["obras"] = [{"n": p["id"], "nombre": p["nombre"]} for p in sorted(suyas, key=proyectos._orden) if p["estado"] != "cerrado" or p["id"] == c.get("obra")]
+        v["obra"] = c.get("obra") if any(p["id"] == c.get("obra") for p in suyas) else 0
+    return v
 
 
 def _titulo(c: dict) -> str:
     if not c["n"]:
         return {"listo": "El pago está listo para registrarlo.", "falta": "He leído el pago. Falta que me digas de qué cuota es.",
-                "no": f"Ahí no veo un pago: {c.get('texto') or ''}", "mal": f"No he podido leer el pago. {c.get('texto') or ''}"}.get(c["como"], "")
+                "no": f"Ahí no veo un pago: {c.get('texto') or ''}", "mal": f"No he podido leer el pago. {c.get('texto') or ''}",
+                "medias": f"Un pago se quedó a medias. {c.get('texto') or ''}"}.get(c["como"], "")
     return {"asoma": f"Ha llegado un correo que parece un comprobante de pago, de {c['quien']}.", "listo": f"El pago de {c['quien']} está listo para registrarlo.",
             "falta": f"He leído el pago de {c['quien']}. Falta que me digas de qué cuota es.", "no": f"No es un pago: {c.get('texto') or ''}",
-            "mal": f"No he podido leer el pago de {c['quien']}. {c.get('texto') or ''}"}.get(c["como"], "")
+            "mal": f"No he podido leer el pago de {c['quien']}. {c.get('texto') or ''}",
+            "medias": f"El pago de {c['quien']} se quedó a medias. {c.get('texto') or ''}"}.get(c["como"], "")
 
 
 def toca() -> list[dict]:
     """Lo que hay que ensenar ahora. La llama el pulso. Lo que la persona ha pedido sale ya; lo que LIV ve sola, cuando no molesta."""
     with _CERROJO:
+        if _AL_ABRIR[0]:
+            _AL_ABRIR[0] = False
+            _NUEVAS.extend({"id": c["id"], "pedido": False} for c in _todo()["cobros"] if c["como"] == "medias")
         if not _NUEVAS:
             return []
         calla = iniciativa._con_otra_cosa(dt.datetime.now())
@@ -687,10 +721,10 @@ def tarde(cual, _dato: dict, _desde: dt.datetime, _ahora: dt.datetime) -> dict |
 
 
 def _papel(c: dict) -> dict | None:
-    if not c.get("archivo"):
-        return None
+    if not c.get("archivo") or c.get("subido"):
+        return None                                # no hay, o ya esta en Monday
     try:
-        return {"nombre": c["archivo"]["nombre"], "datos": _hoja(c["id"]).read_bytes()}
+        return {"nombre": c["archivo"]["nombre"], "tipo": c["archivo"].get("tipo") or "", "datos": _hoja(c["id"]).read_bytes()}
     except OSError as exc:
         raise Fallo("Ya no tengo el comprobante guardado. Vuelve a prepararlo.", "COBRO_HOJA", 409) from exc
 
@@ -702,7 +736,17 @@ def _con_valores(c: dict, valores) -> list[dict]:
     return [x for x in van if x["valor"]]
 
 
-def elige(cual, cuota, valores=None) -> dict:
+def _con_obra(c: dict, obra) -> dict:
+    """El proyecto que tenia puesto la tarjeta al pulsar. Si la persona lo ha cambiado, ya no se le propone otro."""
+    if obra is None or obra == c.get("obra", 0):
+        return {}
+    n = proyectos._solo_numero(obra) if obra else 0
+    if n:
+        proyectos.uno(n)
+    return {"obra": n, "obra_dicha": True}
+
+
+def elige(cual, cuota, valores=None, obra=None) -> dict:
     """La persona dice de que cuota es. Se mira en Monday como esta y se vuelve a ensenar."""
     with _CERROJO:
         c = _uno(_todo(), cual)
@@ -710,6 +754,9 @@ def elige(cual, cuota, valores=None) -> dict:
             raise Fallo("Ese pago ya no está esperando.", "COBRO_YA", 409)
         if str(cuota) not in {x["id"] for x in c.get("otras") or []}:
             raise Fallo("Esa cuota no está entre las pendientes.", "COBRO_CUOTA", 404)
+        if c.get("resto"):
+            raise Fallo("Este pago ya se empezó a registrar en esa cuota. Si no era esa, corrígelo en Monday.", "COBRO_EMPEZADO", 409)
+        c = {**c, **_con_obra(c, obra)}
     t = _el_tablero()
     if t["id"] != c["tablero"]["id"]:
         raise Fallo("Has cambiado de tablero de cobros. Vuelve a prepararlo.", "COBRO_TABLERO", 409)
@@ -718,17 +765,23 @@ def elige(cual, cuota, valores=None) -> dict:
     importe = _numero(c["dice"]["importe"])
     if no := _cuadra(p["tarea"], p["columnas"], importe, [{"columna": x["c"]["id"], "valor": x["dice"]} for x in p["cambios"]]):
         dudas.insert(0, no)
-    return vista_de(_cambia(cual, como="listo", dudas=dudas, **_apunta_plan(c, p, faltas)))
+    plan = _apunta_plan(c, p, faltas)
+    return vista_de(_cambia(cual, **{"como": "listo", **({"obra": c["obra"], "obra_dicha": True} if c.get("obra_dicha") else {}), **plan, **_de_quien(c, plan["cuota"], dudas)}))
 
 
-def hazlo(cual, valores=None) -> dict:
+def _llano(fallo: Fallo) -> str:
+    return re.sub(r"\s*\[[A-Z_0-9]+\]$", "", getattr(fallo, "claro", "") or str(fallo))
+
+
+def hazlo(cual, valores=None, obra=None) -> dict:
     """El clic de la persona. Se hace lo que veia en la tarjeta: si algo ha cambiado desde entonces, no se hace y se le ensena."""
     with _CERROJO:
         c = _uno(_todo(), cual)
         if c["como"] != "listo" or not c.get("cuota"):
             raise Fallo("Ese pago ya está registrado." if c["como"] == "hecho" else "Ese pago ya no está esperando.", "COBRO_YA", 409)
+        c = {**c, **_con_obra(c, obra)}
         _VIVOS.add(c["id"])
-        _cambia(c["id"], como="haciendo")
+        _cambia(c["id"], como="haciendo", obra=c.get("obra", 0), obra_dicha=bool(c.get("obra_dicha")))
     queda = {"como": "listo"}
     try:
         t = _el_tablero()
@@ -737,6 +790,8 @@ def hazlo(cual, valores=None) -> dict:
         papel, cambios = _papel(c), _con_valores(c, valores)
         if not cambios and not papel:
             raise Fallo("No queda nada que registrar.", "COBRO_VACIO", 400)
+        # Lo de la fila se lee antes de compararlo con la tarjeta: lo que cambie despues lo ve quien escribe.
+        visto = ejecuta_monday.como_esta([{"clase": "celdas", "tarea": c["cuota"]["id"]}])
         p, faltas = _mira_plan(t, c["cuota"]["id"], cambios, c.get("columna_archivo") or "", papel)
         antes = {x["id"]: x["antes"] for x in c["cambios"]}
         if any(x["antes"] != antes[x["c"]["id"]] for x in p["cambios"]):
@@ -745,19 +800,111 @@ def hazlo(cual, valores=None) -> dict:
         if set(faltas) - set(c.get("faltas") or []):
             queda.update(_apunta_plan(c, p, faltas))
             raise Fallo("Con esos datos no cumple tu guía. Te lo he puesto arriba: si aun así lo quieres, vuelve a pulsar.", "COBRO_GUIA", 409)
-        queda = {"como": "medias", "texto": "No sé si ha llegado a registrarse. Mira en Monday antes de repetirlo."}
+        partes = list(mt._pasos(p).values())
+        if not partes:
+            raise Fallo("No queda nada que registrar.", "COBRO_VACIO", 400)
         try:
-            hecho = mt._haz(p)
-        except Fallo as fallo:
-            queda["texto"] = re.sub(r"\s*\[[A-Z_0-9]+\]$", "", getattr(fallo, "claro", "") or str(fallo)) + " Mira en Monday cómo ha quedado."
-        else:
-            vista.pon(tablero=t["id"], tarea_de_monday=p["tarea"]["id"])
-            queda = {"como": "hecho", "texto": hecho, **_apunta_plan(c, p, faltas)}
-            _tira_hoja(c["id"])
+            repite = _otra_vez(p)
+            if no_visto := [r["dice"] for r in repite.values() if r["dice"] not in (c.get("dudas") or [])]:
+                queda["dudas"] = [*no_visto, *(c.get("dudas") or [])][:6]
+                raise Fallo("Eso ya se intentó y no consta cómo quedó. Te lo he puesto arriba: si aun así lo quieres, vuelve a pulsar.", "COBRO_OTRA_VEZ", 409)
+            p["cobro"] = pagado.empieza(c, partes, ejecuta_monday.como_esta(partes), c.get("obra", 0), papel, c.get("dudas") or [])
+        except pagado.Repetido as fallo:
+            queda["dudas"] = [*fallo.dudas, *(c.get("dudas") or [])][:6]
+            raise
+        # Lo que se va a poner, con lo que la persona haya corregido: si se corta, es lo que habra que buscar.
+        plan = _apunta_plan(c, p, faltas)
+        _cambia(c["id"], **plan, todos={**(c.get("todos") or {}), **{x["id"]: x for x in plan["cambios"]}})
+        queda = {"como": "medias", "texto": "No sé si ha llegado a registrarse. Vuelve a mirarlo antes de repetirlo."}
+        hecho, fallo = "", None
+        try:
+            hecho = mt._haz(p, repite, visto if p["cambios"] else None)
+        except Fallo as exc:
+            fallo = exc
+        queda = _acaba(c, p, hecho, fallo)
+        if queda["como"] == "listo":
+            raise Fallo(_llano(fallo) + " No se ha registrado nada.", fallo.code, fallo.status) from fallo
     finally:
         _VIVOS.discard(c["id"])
         nuevo = _cambia(c["id"], **queda)
     return vista_de(nuevo)
+
+
+def _acaba(c: dict, p: dict, hecho: str, fallo: Fallo | None) -> dict:
+    """Como queda la tarjeta. No se fia de lo que contesto Monday: se vuelve a leer la fila."""
+    vista.pon(tablero=c["tablero"]["id"], tarea_de_monday=c["cuota"]["id"])
+    try:
+        v = pagado.mira(p["cobro"])
+    except Fallo:                                  # no se puede leer: queda lo que conteste, y se dice que es eso
+        entero = fallo is None and p["entera"]
+        texto = hecho if entero else (_llano(fallo) if fallo else hecho) + " No he podido volver a mirarlo en Monday."
+        pagado.sin_mirar(p["cobro"], entero, texto)
+        return _hecho(c, texto) if entero else {"como": "medias", "texto": texto}
+    if v["como"] == pagado.BIEN:
+        return _hecho(c, (hecho.split(". ")[0] + ". " if hecho else "") + v["texto"])
+    if fallo is not None and v["como"] == pagado.FALTA and v["viva"] and not v["puestas"] and not c.get("resto"):
+        pagado.olvida(p["cobro"])                  # consta que no se hizo nada: vuelve a estar como antes del clic
+        return {"como": "listo", "dudas": _con_ojos(c, p)}
+    dijo = re.search(r"Monday ha contestado con un error: «[^»]*»", str(fallo or ""))
+    return {"como": "medias", "texto": (dijo[0] + ". " if dijo else "") + v["texto"]}
+
+
+def _otra_vez(p: dict) -> dict:
+    """Lo que ya se mando igual y no consta que quedara: repetirlo lo tiene que decir la persona, sabiendolo."""
+    return {k: r for k, parte in mt._pasos(p).items() if (r := ejecuta_monday.se_repite([parte], p["tarea"]["nombre"]))}
+
+
+def _con_ojos(c: dict, p: dict) -> list[str]:
+    """Los avisos de la tarjeta, con eso puesto delante: el siguiente clic ya lo sabe."""
+    ojos = [r["dice"] for r in _otra_vez(p).values()]
+    return [*ojos, *(x for x in c.get("dudas") or [] if x not in ojos)][:6]
+
+
+def _hecho(c: dict, texto: str) -> dict:
+    _tira_hoja(c["id"])
+    return {"como": "hecho", "texto": texto, "resto": False}
+
+
+def revisa(cual) -> dict:
+    """Volver a mirar en Monday un pago ya empezado. Si falta algo, la tarjeta queda lista con solo lo que falta, a la espera del clic."""
+    with _CERROJO:
+        c = _uno(_todo(), cual)
+        if c["como"] not in ("medias", "hecho", "fuera"):
+            return vista_de(c)
+    r = pagado.de_cobro(c["id"])
+    if r is None:
+        raise Fallo("Ese pago es de antes de que los apuntara, y no puedo comprobarlo yo. Míralo en Monday.", "COBRO_SIN_APUNTE", 409)
+    v = pagado.mira(r["uid"])
+    if v["como"] == pagado.BIEN:
+        return vista_de(_cambia(c["id"], **_hecho(c, v["texto"])))
+    if v["como"] == pagado.DUDA or not v["viva"]:
+        cola = " Si lo miras tú y no está, dilo en su tarjeta de «Trabajar»." if v["como"] == pagado.DUDA else ""
+        return vista_de(_cambia(c["id"], como="medias", texto=v["texto"] + cola))
+    t = _el_tablero()
+    if t["id"] != r["tablero"]["id"]:
+        raise Fallo("Ese pago está en otro tablero de cobros, y ahora tienes elegido este. Míralo en Monday.", "COBRO_TABLERO", 409)
+    puestos = {k: x["valor"] for k, x in (c.get("todos") or {}).items()}
+    faltan = [{"columna": k, "valor": puestos[k]} for k in v["faltan"] if puestos.get(k)]
+    papel = None if v["papel"] else pagado.papel(r)
+    if papel:
+        lugar.COBROS_HOJAS.mkdir(parents=True, exist_ok=True)
+        _hoja(c["id"]).write_bytes(papel["datos"])
+    if not faltan and not papel:
+        return vista_de(_cambia(c["id"], como="medias", texto=v["texto"]))
+    p, faltas = _mira_plan(t, r["cuota"]["id"], faltan, c.get("columna_archivo") or "", papel)
+    if not p["cambios"] and not papel:            # solo falta un porcentaje que alguien ha cambiado alli: ese no se toca
+        return vista_de(_cambia(c["id"], como="medias", texto=v["texto"]))
+    return vista_de(_cambia(c["id"], **{**_apunta_plan(c, p, faltas), "como": "listo", "resto": True, "subido": v["papel"], "texto": v["texto"], "dudas": _con_ojos(c, p)}))
+
+
+def pon_obra(cual, obra) -> dict:
+    """La persona dice de que proyecto es. Si ya esta registrado, cambia tambien en lo registrado."""
+    with _CERROJO:
+        c = _uno(_todo(), cual)
+        va = _con_obra(c, obra)
+        if (r := pagado.de_cobro(c["id"])) is not None:
+            pagado.pon_obra(r["uid"], va.get("obra", c.get("obra", 0)))
+        return vista_de(_cambia(c["id"], **va))
 
 
 def fuera(cual, calla: bool = False) -> None:
@@ -767,12 +914,17 @@ def fuera(cual, calla: bool = False) -> None:
         c = _uno(todo, cual)
         if c["como"] == "haciendo":
             raise Fallo("Lo estoy registrando ahora mismo.", "COBRO_YA", 409)
-        if c["como"] not in ("hecho", "medias"):
+        if c["como"] != "hecho":                 # si se quedo a medias, en lo registrado sigue constando
             c.update(como="fuera", vez=time.time())
         if calla and c["direccion"] and c["direccion"] not in todo["callados"]:
             todo["callados"].append(c["direccion"])
         _guarda(todo)
     _tira_hoja(str(cual))
+
+
+def siguen() -> frozenset:
+    """Las tarjetas que aun se pueden volver a abrir."""
+    return frozenset(c["id"] for c in _todo()["cobros"])
 
 
 def pendientes() -> list[dict]:
@@ -837,9 +989,13 @@ def desde_ventana(dato: dict) -> dict:
     if que == "ver":
         return vista_de(_uno(_todo(), cual))
     if que == "elige":
-        return elige(cual, dato.get("cuota"), dato.get("valores"))
+        return elige(cual, dato.get("cuota"), dato.get("valores"), dato.get("obra"))
     if que == "hazlo":
-        return hazlo(cual, dato.get("valores"))
+        return hazlo(cual, dato.get("valores"), dato.get("obra"))
+    if que == "mira":
+        return revisa(cual)
+    if que == "obra":
+        return pon_obra(cual, dato.get("obra"))
     if que == "fuera":
         fuera(cual, dato.get("calla") is True)
     elif que == "cambia":

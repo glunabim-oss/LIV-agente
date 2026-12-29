@@ -17,7 +17,7 @@ from typing import Callable
 
 from .errores import Fallo
 from .propuesta import Propuesta
-from . import (agenda, archivos, avisos, consumo, contactos, control_cad, cobros, correo, cuaderno, diario, edita, ejecuta_correo, encargos, entrega, entregado, habilidades, historial, informes, iniciativa, manejo, memoria, paginas, pantallas, pc, pedidos, personalidad,
+from . import (agenda, archivos, avisos, consumo, contactos, control_cad, cobros, correo, cuaderno, diario, edita, ejecuta_correo, encargos, entrega, entregado, habilidades, historial, informes, iniciativa, manejo, memoria, pagado, paginas, pantallas, pc, pedidos, personalidad,
                monday, monday_agentes, monday_tablero, plano, programas, proyectos, repartir, reuniones, rutinas,
                tablero, taller, tareas, tiempo, vista, whatsapp, vinculos)
 
@@ -87,7 +87,7 @@ class Herramienta:
 # herramienta nueva que nadie ponga aqui cuenta como que cambia. De las tres ultimas, lo que cambia algo espera siempre un clic.
 MIRAN = frozenset({"equipo", "ver_pantalla", "buscar_archivos", "leer_archivo", "mirar_archivo", "avisos_puestos", "habilidad", "tiempo_que_hace", "pensar_a_fondo",
                    "lo_hablado", "correo", "leer_correo", "agenda", "tareas", "contactos", "proyectos", "reuniones", "programas", "leer_chat", "leer_pagina", "mirar_web",
-                   "moverse", "mostrar", "monday", "consumo", "cuaderno", "usar_programa", "plano_autocad", "cambios_en_planos", "entregas"})
+                   "moverse", "mostrar", "monday", "consumo", "cuaderno", "usar_programa", "plano_autocad", "cambios_en_planos", "entregas", "pagos"})
 
 
 def _leido(ruta, que: str) -> None:
@@ -1422,6 +1422,16 @@ CATALOGO = (
          "dia": {**TEXTO, "description": "Opcional. Hoy si no lo dice; «ayer», «el lunes» o una fecha."}},
         lambda a: entregado.apunta(a.get("proyecto"), a.get("documentos"), a.get("quien"), str(a.get("como") or ""), str(a.get("dia") or "")),
         lambda a: "apuntar entrega" + (" · " + _corta(a.get("proyecto"), 40) if a.get("proyecto") else ""), ("proyecto", "documentos", "quien"), recela=lambda _a: True),
+    Herramienta(
+        "pagos",
+        "Los pagos que se han registrado desde aquí: de qué proyecto, cuánto, cuándo, a qué cuota de Monday y si allí quedó como se pidió. Úsala para «¿qué pagos ha hecho "
+        "Hidrotec?» o «¿qué pagos registramos en diciembre?». No es lo que se debe ni todo lo pagado: eso lo dice Monday, con `monday`. Para registrar uno nuevo, registrar_pago.",
+        {"proyecto": {**TEXTO, "description": "Opcional. El nombre, el código o el n.º del proyecto."},
+         "quien": {**TEXTO, "description": "Opcional. Quién pagó."},
+         "desde": {**TEXTO, "description": "Opcional. AAAA-MM-DD: del día del pago en adelante."},
+         "hasta": {**TEXTO, "description": "Opcional. AAAA-MM-DD."}},
+        lambda a: pagado.dice(a.get("proyecto"), a.get("quien"), a.get("desde"), a.get("hasta")),
+        lambda a: "los pagos" + (" · " + _corta(a.get("proyecto") or a.get("quien"), 40) if a.get("proyecto") or a.get("quien") else ""), sale=True),
 )
 
 # La busqueda en internet la hace Anthropic en sus servidores: aqui solo se pide.
@@ -1439,7 +1449,7 @@ TEMAS = {
                "tareas", "apuntar_tarea", "cambiar_tarea", "borrar_tarea"),
     "correo": ("correo", "leer_correo", "guardar_adjunto", "enviar_correo", "guardar_borrador", "registrar_pago", "pedido_de_correo"),
     "contactos": ("contactos", "apuntar_contacto", "cambiar_contacto", "borrar_contacto"),
-    "proyectos": ("proyectos", "proyectos_de_carpetas", "apuntar_proyecto", "cambiar_proyecto", "anotar_proyecto", "borrar_proyecto", "entregas", "apuntar_entrega"),
+    "proyectos": ("proyectos", "proyectos_de_carpetas", "apuntar_proyecto", "cambiar_proyecto", "anotar_proyecto", "borrar_proyecto", "entregas", "apuntar_entrega", "pagos"),
     "reuniones": ("reuniones", "grabar_reunion", "reunion_de_archivo", "usar_acta"),
     "conexiones": ("programas", "usar_programa"),
     "monday": ("monday", "monday_anotar", "monday_agente", "monday_responder", "monday_subir"),

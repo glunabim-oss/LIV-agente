@@ -119,7 +119,7 @@ def _lee(partes: list[dict], con: str, antes: list | None = None) -> list:
         elif p["clase"] == "archivo" and p["columna"]:
             out.append(juntas[p["tarea"]]["celdas"].get(p["columna"], {}).get("archivos") or [])
         elif p["clase"] == "archivo":
-            out.append(next((d["archivos"] for d in _dichos(p["tarea"], con) if d["id"] == p["comentario"]), []))
+            out.append([a for d in _dichos(p["tarea"], con) if p["comentario"] in ("", d["id"]) for a in d["archivos"]])          # sin saber en cual, en todos
         elif p["clase"] == "comenta":
             out.append(_dichos(p["tarea"], con))
         elif p["clase"] == "crea":
@@ -336,7 +336,8 @@ def hace(partes: list[dict], manda, que: str, titulo: str, puntos: list[str], *,
             fallo.claro = f"Ha cambiado en Monday desde que te lo enseñé: {cambio}. No he tocado nada."
             raise fallo
         return "", {"monday": partes, "antes": visto["antes"]}, ""
-    tarjeta = {"dibujo": titulo, "tablero": tablero, "que": que, "puntos": puntos, "suelta": True, **({"mano": True} if mano else {}), **({"repite": repite["id"]} if repite else {})}
+    tarjeta = {"dibujo": titulo, "tablero": tablero, "que": que, "puntos": puntos, "suelta": True, **({"mano": True} if mano else {}), **({"repite": repite["id"]} if repite else {}),
+               **({"cobro": aprobado["cobro"]} if (aprobado or {}).get("cobro") else {})}
     with _turno_en(dibujo["recursos"]):
         _ya_estaba(dibujo, accion, parametros)
         if not mano:

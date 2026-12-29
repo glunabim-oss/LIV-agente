@@ -7,7 +7,8 @@
      LivCartera.previa(f, o)     al lado, el elegido
      LivCartera.ficha(f, o)      las hojas de la ficha que no pinta escenas.js
 
-     manos.manda(cuerpo) guarda un clic del proyecto; manos.correo(m) abre un correo.
+     manos.manda(cuerpo) guarda un clic del proyecto; manos.correo(m) abre un correo; manos.pago(id), la
+     tarjeta de un pago al que le falta algo.
 
    No decide nada: lo que no se sabe de un proyecto (su fase, su avance) se deja vacio. Los nombres los escriben otros:
    van solo como texto. */
@@ -251,7 +252,7 @@ const HOJAS = {resumen:'caResumen', tareas:'caTareas', archivos:'caArchivos', re
 function ficha(f, o){
   for(const b of $('caHojas').children){
     b.setAttribute('aria-pressed', String(b.dataset.hoja === o.hoja));
-    if(b.dataset.hoja === 'finanzas') b.hidden = !f.alli;
+    if(b.dataset.hoja === 'finanzas') b.hidden = !(f.alli || f.pagos && (f.pagos.lista.length || f.pagos.sueltos.length));
   }
   for(const [n, id] of Object.entries(HOJAS)) $(id).hidden = n !== o.hoja;
   $('caTrae').hidden = !f.solo_monday;
@@ -261,6 +262,7 @@ function ficha(f, o){
   $('caOtra').textContent = f.entrega_alli ? 'En Monday pone otra fecha: ' + f.entrega_alli + '.' : '';
   $('caOtra').hidden = !f.entrega_alli;
   resumen(f); en_monday(f); acordado(f); reunidas(f); actividad(f); dinero(f, o); LivEntregado.pinta(f);
+  $('caPagos').replaceChildren(...LivCobro.registrados(f, {manda:manos.manda, monday:manos.monday, abre:manos.pago}));
 }
 function arranca(m){ manos = m; }
 return Object.freeze({arranca, lista, previa, ficha, LISTAS, _:{con_puntos}});

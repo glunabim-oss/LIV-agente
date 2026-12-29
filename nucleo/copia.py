@@ -22,11 +22,11 @@ from . import almacen, archivos, lugar, pc
 from .errores import Fallo
 
 ENTRAN = ("MEMORIA", "AVISOS", "AJUSTES", "GASTO", "DIARIO", "RUTINAS", "CORREO", "FIRMA", "AGENDA", "TAREAS", "CONTACTOS",
-          "PROYECTOS", "VINCULOS", "REUNIONES", "ACUERDOS", "POR_ACABAR", "ENTREGADO", "REVISIONES", "PERSONALIDAD", "MONDAY", "MONDAY_GUIA", "MONDAY_AGENTES", "MONDAY_PROYECTOS",
+          "PROYECTOS", "VINCULOS", "REUNIONES", "ACUERDOS", "POR_ACABAR", "ENTREGADO", "PAGADO", "REVISIONES", "PERSONALIDAD", "MONDAY", "MONDAY_GUIA", "MONDAY_AGENTES", "MONDAY_PROYECTOS",
           "MONDAY_SISTEMA", "MONDAY_ENSAYO", "MONDAY_ESTADO", "ACTOS", "TABLERO", "COBROS", "PEDIDOS", "OPERACIONES", "TRABAJOS")
 NO_ENTRAN = {"ENSAYO": "copias de un plano para ensayar", "CLAVE": "es una clave", "CLAVE_VOZ": "es una clave", "CONEXIONES": "lleva las llaves de los programas",
              "BIMCOLLAB": "es un permiso de entrada", "MCP": "puede llevar claves escritas a mano",
-             "INICIATIVA": "solo dice que se ha contado ya", "COBROS_HOJAS": "siguen en el correo",
+             "INICIATIVA": "solo dice que se ha contado ya", "COBROS_HOJAS": "siguen en el correo", "PAGADO_PAPELES": "estan subidos a Monday",
              "REVISAR": "es de lo que pasó en este PC", "A_MEDIAS": "solo vale hasta que acaba", "COLA": "solo vale hasta que empieza",
              "TURNOS": "solo sirve para buscar averias", "AVERIAS": "es de lo que pasó en este PC", "ENCARGOS": "solo vale hasta que se cuentan", "RECADOS": "solo vale hasta que se cuenta", "PROGRAMAS": "se vuelven a instalar", "PAQUETES": "se vuelven a bajar",
              "CAPTURAS": "son de usar y tirar", "PLANOS_VISTOS": "son dibujos de cambios ya hechos: lo que cuenta es el historial", "VENTANA": "es del navegador",

@@ -449,7 +449,7 @@ def _haz(p: dict, repite: dict | None = None, antes: list | None = None) -> str:
     `antes`: como estaban las celdas al aprobarlo. Subir el archivo tarda: si alguien las cambia mientras, no se escribe encima."""
     pasos, quedas = _pasos(p), []
     antes = antes or (ejecuta_monday.como_esta([pasos["celdas"]]) if "celdas" in pasos else None)
-    aprobado = lambda k: {"repite": (repite or {}).get(k), **({"antes": antes} if k == "celdas" else {})}            # noqa: E731
+    aprobado = lambda k: {"repite": (repite or {}).get(k), "cobro": p.get("cobro"), **({"antes": antes} if k == "celdas" else {})}      # noqa: E731
     apuntar = {"tablero": p["t"]["nombre"], "tarea": p["tarea"]["nombre"], "archivo": p["nombre"], "bytes": len(p["datos"])}
     tipo = mimetypes.guess_type(p["nombre"])[0] or "application/octet-stream"
     if not p["datos"]:

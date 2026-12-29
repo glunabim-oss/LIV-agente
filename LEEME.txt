@@ -921,6 +921,20 @@ al lado.
   puedes corregir cualquier dato o elegir otra cuota.
 - Mira en tu banco que el dinero ha entrado: un comprobante se puede
   falsificar, y LIV no ve tu cuenta.
+- PROYECTO: la tarjeta dice de cuál es, y lo puedes cambiar. Si la cuota parece
+  de uno y el correo de otro, te lo avisa.
+- DESPUÉS DE REGISTRARLO, LO VUELVE A MIRAR EN MONDAY. Solo dice «Registrado»
+  si la fila quedó como se pidió. Si no, te dice qué falta, y «Registrar lo que
+  falta» pone solo eso: no sube el comprobante dos veces.
+- Si Monday no contesta o LIV se cierra a la mitad, no lo repite sola. La
+  tarjeta vuelve al abrir LIV: «Volver a mirarlo».
+- Si ese comprobante, o uno con los mismos datos, ya lo registraste, te avisa
+  antes, aunque uno viniera por correo y el otro por WhatsApp.
+- En la ficha del proyecto, «Finanzas», quedan los pagos registrados desde LIV:
+  cuánto, cuándo, de qué cuota, el comprobante y cómo está en Monday. «Volver a
+  mirarlo» lo comprueba otra vez. Los de antes de la 0.97.0 no salen.
+- También hablando: «¿qué pagos ha hecho Hidrotec?». Lo que se debe lo dice
+  Monday, no esta lista.
 - Si has subido tu guía de Monday, comprueba sus reglas antes de proponerlo.
 - Si cada cuota lleva el importe del proyecto entero y aparte su porcentaje,
   hace la cuenta y te dice cuánto tocaba. Si el porcentaje está vacío y sale en
@@ -2102,7 +2116,8 @@ En %LOCALAPPDATA%\GELA\LIV\agente: la clave, lo que recuerda de ti, los
 avisos, tu agenda (agenda.json), tus tareas (tareas.json), tus contactos
 (contactos.json), tus proyectos con su bitácora (proyectos.json), lo que has
 entregado y a quién (entregado.json), lo que se quedó a medias de guardar
-(por-acabar.json, solo mientras lo haya), tus
+(por-acabar.json, solo mientras lo haya), los pagos registrados (pagos.json) y
+sus comprobantes (comprobantes, que no van en la copia: están en Monday), tus
 reuniones (reuniones.json y la carpeta reuniones, con el audio y el texto de
 cada una), las rutinas, su carácter, tus habilidades y tus conectores. También
 la cuenta de correo (correo.json), con su contraseña cifrada por Windows para

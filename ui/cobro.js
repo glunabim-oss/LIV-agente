@@ -1,6 +1,7 @@
 'use strict';
 /* Un pago que ha llegado por correo o en una captura: la tarjeta con lo leido y lo que cambiaria en Monday, y sus ajustes.
      LivCobro.tarjeta(c, manos)     desde que asoma hasta que queda registrado; se repinta sola
+     LivCobro.registrados(f, manos) los de un proyecto, en su hoja «Finanzas». manos = {manda(cuerpo), monday(tablero, fila), abre(id)}
      LivCobro.ajustes(manos)        la caja de Ajustes
    manos = {pide(datos), ve(donde), quita(), pon(caja), ajusta()}. Nada cambia en Monday hasta «Registrarlo en Monday».
    Los nombres y los textos los han escrito otros: siempre como texto. */
@@ -81,14 +82,27 @@ function tarjeta(c, manos){
     return dl;
   }
   function cuota(){                                   // de cual es: la elegida, y las demas por si no es esa
+    if(c.resto) return crea('p', '', 'En «' + c.tablero.nombre + '», «' + c.cuota.nombre + '».');
     const l = crea('label', 'co-cuota'), s = crea('select'), hay = c.cuota ? [c.cuota] : [], otras = (c.otras || []).filter(x => !c.cuota || x.id !== c.cuota.id);
     if(!c.cuota) s.append(opcion('', 'Elige de cuál es…'));
     s.append(...[...hay, ...otras].map(x => opcion(x.id, x.nombre + (x.senas ? ' · ' + x.senas : ''))));
     s.value = c.cuota ? c.cuota.id : '';
-    s.onchange = () => s.value && manda({que:'elige', id:c.id, cuota:s.value, valores:valores()});
+    s.onchange = () => s.value && manda({que:'elige', id:c.id, cuota:s.value, valores:valores(), ...suya()});
     l.append(crea('span', '', 'En «' + (c.tablero ? c.tablero.nombre : 'Monday') + '»'), s);
     return l;
   }
+  // De que proyecto es, aqui en LIV: lo que se propone, y lo que diga la persona. Ya registrado, cambia al momento.
+  let elegida;
+  function obra(ya){
+    if(!c.obras || !c.obras.length) return null;
+    const l = crea('label', 'co-cuota'), s = crea('select');
+    s.append(opcion('0', 'De ninguno'), ...c.obras.map(o => opcion(String(o.n), o.nombre)));
+    s.value = String(elegida === undefined ? c.obra || 0 : elegida);
+    s.onchange = () => { elegida = +s.value; if(ya) manda({que:'obra', id:c.id, obra:elegida}); };
+    l.append(crea('span', '', 'Proyecto'), s);
+    return l;
+  }
+  const suya = () => elegida === undefined ? {} : {obra:elegida};
   function lista(clase, titulo, textos){
     if(!textos || !textos.length) return null;
     const s = crea('div', clase), ul = crea('ul', 'pa-pegas');
@@ -101,25 +115,26 @@ function tarjeta(c, manos){
       [boton('lleno', 'Prepararlo', () => manda({que:'prepara', id:c.id})), correo(), boton('', 'Prepararlos siempre', () => manda({que:'prepara', id:c.id, siempre:true})),
         boton('', 'No es un pago', () => quita(false))]],
     leyendo:() => [[crea('p', 'co-leyendo', 'Leo el comprobante y busco la cuota en Monday…')], [correo(), boton('', 'Dejarlo', () => quita(false))]],
-    falta:() => [[leido(), crea('p', '', 'No tengo claro de qué cuota es. Elígela y te enseño cómo quedaría.'), cuota(), lista('co-dudas', 'Ojo con', c.dudas)],
+    falta:() => [[leido(), crea('p', '', 'No tengo claro de qué cuota es. Elígela y te enseño cómo quedaría.'), cuota(), obra(), lista('co-dudas', 'Ojo con', c.dudas)],
       [correo(), boton('', 'Descartar', () => quita(false))]],
     listo:() => {
       campos = (c.cambios || []).map(campo);
       const tabla = crea('div', 'co-tabla'), alto = crea('div', 'co-fila co-alto');
       alto.append(crea('span', 'co-que', 'Columna'), crea('span', 'co-antes', 'Ahora'), crea('span', '', 'Quedaría'));
       tabla.append(alto, ...campos.map(x => x.fila));
-      return [[leido(), cuota(), tabla, c.archivo ? crea('p', 'callado', 'Además, sube «' + c.archivo.nombre + '» a esa fila.') : null,
+      return [[c.resto ? crea('p', 'co-mal', 'Este pago se empezó a registrar. ' + (c.texto || '')) : null, leido(), cuota(), obra(), campos.length ? tabla : null, c.archivo && !c.subido ? crea('p', 'callado', 'Además, sube «' + c.archivo.nombre + '» a esa fila.') : null,
         lista('co-faltas', 'Tu guía pide otra cosa', c.faltas), lista('co-dudas', 'Ojo con', c.dudas), crea('p', 'co-banco', BANCO)],
-        [boton('lleno', 'Registrarlo en Monday', () => manda({que:'hazlo', id:c.id, valores:valores()})), correo(), boton('', 'Descartar', () => quita(false))]];
+        [boton('lleno', c.resto ? 'Registrar lo que falta' : 'Registrarlo en Monday', () => manda({que:'hazlo', id:c.id, valores:valores(), ...suya()})), correo(), boton('', c.resto ? 'Dejarlo así' : 'Descartar', () => quita(false))]];
     },
     haciendo:() => [[crea('p', 'co-leyendo', 'Lo estoy registrando en Monday…')], []],
-    hecho:() => [[crea('p', 'co-bien', 'Registrado en Monday.'), c.texto ? crea('p', 'callado', c.texto) : null, c.despues ? crea('p', '', 'Después: ' + c.despues) : null],
+    hecho:() => [[crea('p', 'co-bien', 'Registrado en Monday.'), c.texto ? crea('p', 'callado', c.texto) : null, obra(true), c.despues ? crea('p', '', 'Después: ' + c.despues) : null],
       [boton('lleno', 'Listo', manos.quita), monday()]],
-    medias:() => [[crea('p', 'co-mal', c.texto || 'Se ha quedado a medias. Míralo en Monday.')], [boton('lleno', 'Verlo en Monday', monday().onclick), correo(), boton('', 'Cerrar', manos.quita)]],
+    medias:() => [[crea('p', 'co-mal', c.texto || 'Se ha quedado a medias. Míralo en Monday.')], [boton('lleno', 'Volver a mirarlo', () => manda({que:'mira', id:c.id})), monday(), correo(), boton('', 'Dejarlo así', () => quita(false))]],
     no:() => [[crea('p', '', (c.n ? 'No es un pago recibido. ' : 'Ahí no veo un pago recibido. ') + (c.texto || ''))], [boton('lleno', 'Vale', () => quita(false)), correo(), c.n ? boton('', 'No avisar de este remitente', () => quita(true)) : null]],
     mal:() => [[crea('p', 'co-mal', c.texto || 'No he podido leerlo.')], [boton('lleno', 'Volver a probar', () => manda({que:'prepara', id:c.id})), correo(), boton('', 'Descartar', () => quita(false))]],
   };
   function dibuja(){
+    if(elegida !== undefined && elegida === (c.obra || 0)) elegida = undefined;
     campos = [];
     const alto = crea('div', 'co-cabeza'), abajo = crea('div', 'pa-abajo');
     const [cuerpo, botones] = (PINTA[c.como] || PINTA.mal)();
@@ -133,6 +148,33 @@ function tarjeta(c, manos){
   t.pon = pon;
   dibuja();
   return t;
+}
+
+/* ---------- los registrados de un proyecto ---------- */
+const COMO = {bien:'rg-bien', falta:'rg-mal', nose:'rg-mal'};
+function uno(r, n, manos){
+  const li = crea('li', 'rg-uno'), cabeza = crea('p', 'rg-cuanto'), pie = crea('p', 'rg-pie');
+  cabeza.append(crea('b', '', [cifra(r.importe), r.moneda].filter(Boolean).join(' ') || 'Sin importe'), crea('span', '', [r.fecha || 'registrado el ' + r.apuntado, r.quien].filter(Boolean).join(' · ')));
+  li.append(cabeza, crea('p', 'rg-donde', '«' + r.cuota.nombre + '»' + (r.cuota.senas ? ' · ' + r.cuota.senas : '') + ', en ' + r.tablero.nombre), crea('p', COMO[r.como] || '', r.dice + (r.visto ? ' (' + r.visto + ')' : '')));
+  if(n){                                              // de los que no se sabe de quien son: si es de este
+    pie.append(boton('ca-liso', 'Es de este proyecto', () => manos.manda({n, pago:{es:r.uid}})));
+  }else{
+    pie.append(boton('ca-liso', 'Volver a mirarlo', () => manos.manda({n:manos.n, pago:{mira:r.uid}})));
+    if(r.como === 'falta' && r.cobro) pie.append(boton('ca-liso', 'Registrar lo que falta', () => manos.abre(r.cobro)));
+    if(r.papel) pie.append(boton('ca-liso', 'Comprobante', () => manos.manda({n:manos.n, pago:{papel:r.uid}})));
+    pie.append(boton('ca-liso', 'En Monday', () => manos.monday(r.tablero.id, r.cuota.id)), boton('ca-liso', 'No es de este', () => manos.manda({n:manos.n, pago:{quita:r.uid}})));
+  }
+  li.append(pie);
+  return li;
+}
+function registrados(f, manos){
+  const d = f.pagos || {lista:[], mas:0, sueltos:[]}, ul = crea('ul'), otros = crea('ul'), m = {...manos, n:f.n};
+  if(d.danado) return [crea('p', 'callado cae', 'El archivo con los pagos registrados está dañado. Mira Ajustes, «Versión y copia de seguridad».')];
+  if(f.solo_monday || !d.lista.length && !d.sueltos.length) return [];
+  ul.append(...(d.lista.length ? d.lista.map(r => uno(r, 0, m)) : [crea('li', 'vacio', 'Ninguno todavía.')]));
+  if(d.mas) ul.append(crea('li', 'vacio', 'y ' + d.mas + ' más: pregúntale a LIV por fechas.'));
+  otros.append(...d.sueltos.map(r => uno(r, f.n, m)));
+  return [crea('h5', '', 'Pagos registrados desde LIV'), ul, ...(d.sueltos.length ? [crea('h5', '', 'Sin proyecto: ¿alguno es de este?'), otros] : [])];
 }
 
 /* ---------- los ajustes ---------- */
@@ -185,5 +227,5 @@ async function ajustes(manos){
   try{ d = await manos.pide({}); }catch(e){ dice = llano(e); }
   dibuja();
 }
-return Object.freeze({tarjeta, ajustes});
+return Object.freeze({tarjeta, registrados, ajustes});
 })();
