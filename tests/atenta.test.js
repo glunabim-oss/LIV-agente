@@ -16,9 +16,9 @@ function nodo(tag){
 }
 const todos=(e,tag)=>[...(e.tag===tag?[e]:[]),...e.hijos.flatMap(h=>todos(h,tag))];
 
-async function monta({contesta=()=>({llama:false}),libre=true,abre}={}){
+async function monta({contesta=()=>({llama:false}),libre=true,abre,reloj=performance}={}){
   const m={pedido:[],llamadas:0,cambios:[],pistas:0,abiertos:0,nodo:null,libre};
-  const caja={console,setTimeout,clearTimeout,clearInterval,setInterval:(...a)=>setInterval(...a).unref(),performance,navigator:{},LIV_LATE_ATENTA:5,LIV_REINTENTA:20,
+  const caja={console,setTimeout,clearTimeout,clearInterval,setInterval:(...a)=>setInterval(...a).unref(),performance:reloj,navigator:{},LIV_LATE_ATENTA:5,LIV_REINTENTA:20,
     document:{createElement:nodo},
     Blob:class{constructor(t){this.trozos=t}},
     LivSonido:{contexto:c=>c,abre:abre||(async mas=>{m.pide=mas;m.abiertos++;const p={stop(){m.pistas++}};m.pista=p;return {getTracks:()=>[p]}})},
@@ -87,13 +87,18 @@ test('Con la conversación abierta o grabando una reunión, suelta el micrófono
   m.fin();
 });
 test('Sin permiso o sin micrófono lo dice y vuelve a probar más tarde, sin insistir',async()=>{
-  let veces=0;
-  const m=await monta({abre:async()=>{veces++;throw Object.assign(Error('x'),{name:'NotAllowedError'})}});
-  m.A.pon(true);await espera(12);
+  // El reloj lo mueve la prueba: en un PC cargado, unos milisegundos de espera pueden ser muchos más.
+  let veces=0, ahora=1000;
+  const m=await monta({reloj:{now:()=>ahora},abre:async()=>{veces++;throw Object.assign(Error('x'),{name:'NotAllowedError'})}});
+  m.A.pon(true);await espera(40);
   assert.equal(veces,1);
   assert.equal(m.cambios.at(-1),'sin permiso');
+  ahora+=19;await espera(40);
+  assert.equal(veces,1,'insiste antes de tiempo');
+  ahora+=1;
+  for(let i=0;i<200&&veces<2;i++)await espera();
   await espera(40);
-  assert.ok(veces>1&&veces<5,String(veces));
+  assert.equal(veces,2,'una vez por cada espera');
   m.fin();
 });
 test('Si LIV no contesta sigue atenta; si lo que falta es suyo, se apaga y lo cuenta',async()=>{
