@@ -82,11 +82,11 @@ Filename: "{app}\LIV.exe"; WorkingDir: "{app}"; Description: "Abrir LIV"; Flags:
 Type: filesandordirs; Name: "{app}"
 
 [Code]
-function CreateFileW(Nombre: String; Acceso, Comparte: DWORD; Seguridad: Integer; Como, Marcas: DWORD; Plantilla: Integer): THandle;
+function CreateFileW(Nombre: String; Acceso, Comparte: DWORD; Seguridad: Integer; Como, Marcas: DWORD; Plantilla: Integer): Longint;
   external 'CreateFileW@kernel32.dll stdcall';
-function LockFile(F: THandle; Desde, DesdeAlto, Largo, LargoAlto: DWORD): BOOL;
+function LockFile(F: Longint; Desde, DesdeAlto, Largo, LargoAlto: DWORD): BOOL;
   external 'LockFile@kernel32.dll stdcall';
-function CloseHandle(F: THandle): BOOL;
+function CloseHandle(F: Longint): BOOL;
   external 'CloseHandle@kernel32.dll stdcall';
 
 { Donde guarda LIV lo suyo: la misma cuenta que instalar\casa.cmd. }
@@ -100,13 +100,13 @@ end;
 { LIV abierta tiene cogido el primer byte de un archivo (nucleo\unica.py), venga del ZIP o del instalador. }
 function EstaAbierta: Boolean;
 var
-  F: THandle;
+  F: Longint;
 begin
   Result := False;
   if not FileExists(Casa('') + '\agente\abierta.lock') then
     exit;
   F := CreateFileW(Casa('') + '\agente\abierta.lock', $C0000000, 3, 0, 3, 0, 0);
-  if F = INVALID_HANDLE_VALUE then
+  if F = -1 then
     exit;
   Result := not LockFile(F, 0, 0, 1, 0);
   CloseHandle(F);
@@ -142,7 +142,7 @@ end;
 { LIV.exe acaba un momento despues que LIV: hasta entonces Windows no deja cambiarlo. }
 procedure EsperaPrograma;
 var
-  F: THandle;
+  F: Longint;
   Vez: Integer;
 begin
   for Vez := 1 to 60 do
@@ -150,7 +150,7 @@ begin
     if not FileExists(ExpandConstant('{app}\LIV.exe')) then
       exit;
     F := CreateFileW(ExpandConstant('{app}\LIV.exe'), $C0000000, 0, 0, 3, 0, 0);
-    if F <> INVALID_HANDLE_VALUE then
+    if F <> -1 then
     begin
       CloseHandle(F);
       exit;
