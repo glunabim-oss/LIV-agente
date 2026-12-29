@@ -1648,6 +1648,39 @@ const ALLI={id:'1',tablero:'201',en:'Master Proyectos',estado:'En curso',grupo:'
 const DE_MONDAY=FILA('m1','Torre Sur',{fase:'Cálculo',avance:{pct:56,de:'5 de 9 tareas terminadas'},ciudad:'Talca'});
 const FICHA_M=FICHA(DE_MONDAY,{alli:ALLI,solo_monday:true,entrega_alli:'',reuniones:[]});
 
+test('La ficha dice cuál es en Monday y por qué, y un clic lo confirma o lo niega',async()=>{
+  const suya={...ALLI},base={como:'nombre',dice:'Se llaman igual, pero no lo has confirmado.',m:'1',nombre:'Torre Sur',perdido:'',pueden:[]};
+  let e=base;
+  const fila=FILA(7,'Torre Sur'),v=abre(()=>OBRAS([fila],FICHA(fila,{alli:e.m?suya:null,enlace:e})),()=>null,{proyecto:c=>{
+    e=c.enlaza?{...base,como:'confirmado',dice:'Lo confirmaste tú.'}:{como:'',dice:'',m:'',nombre:'',perdido:'',pueden:[{id:'1',nombre:'<i>Torre</i>',codigo:'P-1'},{id:'2',nombre:'Nave',codigo:''}]};
+    return OBRAS([fila],FICHA(fila,{alli:e.m?suya:null,enlace:e}))}});
+  v.E.pon('proyectos');await v.espera();
+  const caja=()=>v.ids.caAvance.children.find(k=>String(k.className).startsWith('ca-enlace')),hacer=()=>caja().children[1].children;
+  assert.equal(caja().className,'ca-enlace ca-duda');
+  assert.deepEqual([caja().children[0].textContent,...hacer().map(b=>b.textContent)],['Se llaman igual, pero no lo has confirmado.','Sí, es este','No es este']);
+  await hacer()[0].onclick();await v.espera();
+  assert.deepEqual(v.hecho.filter(h=>h[0]==='proyecto').at(-1),['proyecto',{n:7,enlaza:'1'}]);
+  assert.deepEqual([caja().className,...hacer().map(b=>b.textContent)],['ca-enlace','No es este']);
+  await hacer()[0].onclick();await v.espera();
+  assert.deepEqual(v.hecho.filter(h=>h[0]==='proyecto').at(-1),['proyecto',{n:7,suelta:true}]);
+  const [cual,pon]=hacer();
+  assert.deepEqual(cual.children.map(o=>o.textContent),['Elegir en Monday…','P-1 · <i>Torre</i>','Nave']);
+  assert.equal(pon.disabled,true);
+  cual.value='2';cual.onchange();assert.equal(pon.disabled,false);
+  await pon.onclick();await v.espera();
+  assert.deepEqual(v.hecho.filter(h=>h[0]==='proyecto').at(-1),['proyecto',{n:7,enlaza:'2'}]);
+});
+
+test('En «Actividad» salen sus correos y lo que LIV ha cambiado, como texto',async()=>{
+  const fila=FILA(7,'Torre Sur'),v=abre(d=>d.cual==='proyectos'?OBRAS([fila],FICHA(fila,{correos:[{n:4,carpeta:'INBOX',asunto:'<b>Dudas</b>',quien:'Luis Ortega',cuando:'ayer'}],
+    cambios:[{id:'x',donde:'Planta.dwg',que:'Centrar el plano',cuando:'Hoy, 10:00',dice:'Hecho y comprobado.',color:'bien'}]})):null);
+  v.E.pon('proyectos');await v.espera();
+  assert.equal(v.ids.caCorreos.children[0].textContent,'<b>Dudas</b>Luis Ortega · ayer');
+  assert.deepEqual([v.ids.caCambios.children[0].className,v.ids.caCambios.children[0].textContent],['ca-cambio bien','Centrar el planoPlanta.dwg · Hoy, 10:00Hecho y comprobado.']);
+  v.ids.caCorreos.children[0].children[0].onclick();await v.espera();
+  assert.deepEqual(v.pedido.at(-1),{cual:'correo',abre:4,carpeta:'INBOX'});
+});
+
 test('Uno que solo está en Monday se ve con su avance, sus etapas y sus tareas, y se trae con un clic',async()=>{
   const v=abre(()=>OBRAS([DE_MONDAY],FICHA_M,{origen:'Master Proyectos'}),()=>null,{proyecto:()=>OBRAS([{...DE_MONDAY,n:7}],{...FICHA_M,n:7,solo_monday:false},{vez:1})});
   v.E.pon('proyectos');await v.espera();

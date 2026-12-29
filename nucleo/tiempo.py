@@ -279,7 +279,7 @@ class _Estado:
 ESTADO, CERROJO = _Estado(), threading.Lock()
 
 
-def _trae(donde: dict) -> None:
+def _trae(donde: dict, e: _Estado) -> None:
     lectura, fallo, espera = None, "", REINTENTA
     try:
         lectura = de_pronostico(pronostico(donde["lat"], donde["lon"]))
@@ -290,14 +290,14 @@ def _trae(donde: dict) -> None:
     except Exception:                                 # noqa: BLE001 - un panel no tumba nada
         fallo = "No he podido leer el tiempo."
     with CERROJO:
-        ESTADO.hilo = None
-        if ESTADO.para != donde:                      # cambio la ciudad mientras se preguntaba
+        e.hilo = None
+        if e.para != donde:                           # cambio la ciudad mientras se preguntaba
             return
-        ESTADO.espera = espera
+        e.espera = espera
         if lectura is None:
-            ESTADO.fallo = fallo
+            e.fallo = fallo
         else:
-            ESTADO.lectura, ESTADO.cuando, ESTADO.fallo = lectura, time.time(), ""
+            e.lectura, e.cuando, e.fallo = lectura, time.time(), ""
 
 
 def visto() -> dict | None:
@@ -317,7 +317,7 @@ def visto() -> dict | None:
         toca = e.intento is None or time.monotonic() - e.intento >= e.espera
         if not fresca and e.hilo is None and toca:
             e.intento = time.monotonic()
-            e.hilo = threading.Thread(target=_trae, args=(donde,), daemon=True, name="liv-tiempo")
+            e.hilo = threading.Thread(target=_trae, args=(donde, e), daemon=True, name="liv-tiempo")
             e.hilo.start()
         out = {"lugar": donde["nombre"]}
         if e.lectura is not None and 0 <= ahora - e.cuando < CADUCA:
@@ -353,7 +353,7 @@ def _al_dia(donde: dict) -> tuple[dict, float]:
         if pido:
             e.intento, e.hilo = time.monotonic(), threading.current_thread()
     if pido:
-        _trae(donde)                                  # aqui mismo: quien pregunta espera la respuesta
+        _trae(donde, e)                               # aqui mismo: quien pregunta espera la respuesta
     elif not fresca and hilo is not None:
         hilo.join(PLAZO + 2)                          # el panel ya lo estaba pidiendo
     with CERROJO:

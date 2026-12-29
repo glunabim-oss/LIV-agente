@@ -299,6 +299,34 @@ function su_hilo(abierto){
   if(!este || !este.hilo) return {este, otros:[]};
   return {este, otros:todos.filter(c => c.hilo === este.hilo && c !== este).sort((a, b) => (b.momento || 0) - (a.momento || 0))};
 }
+// De que proyecto es el correo abierto, y como se sabe. Si no es ese, se elige: vale para toda la conversacion.
+function su_proyecto(v, abierto){
+  const p = crea('p', 'quien co-de'), suyo = v.proyecto, cual = crea('select');
+  p.append(crea('b', '', 'Proyecto '));
+  if(suyo){
+    const va = boton('ca-liso', suyo.nombre);
+    va.title = 'Ver el proyecto';
+    va.onclick = () => abre_entrega({n:suyo.id});
+    p.append(va);
+    if(suyo.dice) p.append(crea('span', 'callado', suyo.dice));
+  }
+  if(!(v.obras || []).length) return p;
+  const uno = (valor, texto) => { const o = crea('option', '', texto); o.value = valor; return o; };
+  cual.setAttribute('aria-label', 'De qué proyecto es esta conversación');
+  cual.append(uno('', suyo ? 'Cambiar…' : 'Elegir…'), ...(suyo ? [uno('0', 'De ninguno')] : []), ...v.obras.filter(o => !suyo || o.id !== suyo.id).map(o => uno(String(o.id), o.nombre)));
+  cual.value = '';
+  cual.onchange = async () => {
+    if(!cual.value) return;
+    try{
+      const d = await manos.proyecto({correo:abierto.n, carpeta:abierto.carpeta, n:Number(cual.value)});
+      if(buzon.vista && buzon.vista.abierto && buzon.vista.abierto.n === abierto.n) buzon.vista = {...buzon.vista, proyecto:d.proyecto};
+      buzon.dice = ''; buzon.cae = false;
+    }catch(e){ buzon.dice = en_llano(e, 'No he podido guardarlo.'); buzon.cae = true; }
+    pinta_correo();
+  };
+  p.append(cual);
+  return p;
+}
 async function trae_correo(pide){
   const pedido = ++buzon.pedido;
   buzon.quiere = pide.sitio || '';
@@ -436,13 +464,7 @@ function pinta_correo(){
   cabeza.append(titulo, quien);
   if(abierto.para){ const para = crea('p', 'quien'); para.append(crea('b', '', 'Para '), abierto.para); cabeza.append(para); }
   cabeza.append(crea('p', 'quien', mayuscula(abierto.fecha) + ' · n.º ' + abierto.n + ' de «' + abierto.carpeta + '»'));
-  if(v.proyecto){
-    const p = crea('p', 'quien'), va = boton('ca-liso', v.proyecto.nombre);
-    va.title = 'Ver el proyecto';
-    va.onclick = () => abre_entrega({n:v.proyecto.id});
-    p.append(crea('b', '', 'Proyecto '), va);
-    cabeza.append(p);
-  }
+  if(v.proyecto || (v.obras || []).length) cabeza.append(su_proyecto(v, abierto));
   const partes = sale ? [sale, cabeza] : [cabeza];
   if(otros.length){
     // El resto de la conversacion, plegado: cada uno se abre con un clic.
@@ -1445,7 +1467,7 @@ function arranca(m){
   $('obraVuelve').onclick = () => { obras.entera = false; obras.dice = ''; cierra_carpetas(); pinta_proyectos(); };
   $('obraAbre').onclick = async () => { await abre_obra(); if(obras.carpetasDice) hoja_obra('archivos'); };
   $('caTraelo').onclick = () => { const f = la_obra(); if(f && f.solo_monday) manda_proyecto({trae:f.n}); };
-  LivCartera.arranca({elige:elige_obra, entra:entra_obra, abre:async () => { await abre_obra(); pinta_proyectos(); }, dinero:trae_dinero, tarea:t => fila_obra(t),
+  LivCartera.arranca({manda:manda_proyecto, correo:m => { pon('correo'); trae_correo({abre:m.n, carpeta:m.carpeta}); }, elige:elige_obra, entra:entra_obra, abre:async () => { await abre_obra(); pinta_proyectos(); }, dinero:trae_dinero, tarea:t => fila_obra(t),
     monday:(tablero, tarea) => { pon('monday'); LivMonday.mira(tablero, tarea, true); }, reunion:id => { pon('reuniones'); LivReuniones.elige(id); }});
   $('obraForma').onsubmit = guarda_obra;
   $('obraCancela').onclick = () => { if(obras.nueva) obras.entera = false; obras.nueva = false; obras.forma = false; obras.dice = ''; obras.borra = ''; pinta_proyectos(); };

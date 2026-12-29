@@ -1298,7 +1298,7 @@ Qué es de un proyecto:
 
 Se ven en la pestaña «Proyectos», en tres listas: en desarrollo, congelados
 y terminados. Salen juntos los de este PC y los de tu Monday; el que está en
-los dos sitios (con el mismo código o el mismo nombre) sale una vez. De cada
+los dos sitios sale una vez (cómo lo sabe LIV, más abajo). De cada
 uno: su fase, su avance y su entrega, y lo pendiente o vencido. Un clic lo
 enseña al lado; «Ver proyecto», o un segundo clic, abre su ficha:
 - Resumen: el avance, las etapas de su tablero de Monday (las hechas, la de
@@ -1311,12 +1311,32 @@ enseña al lado; «Ver proyecto», o un segundo clic, abre su ficha:
 - Finanzas: sus renglones en tus tableros de Finanzas de Monday, tal como
   están: LIV no suma ni calcula. Se miran al abrir esta hoja. Qué tableros
   son de Finanzas lo dice tu guía («Área: Finanzas»).
-- Actividad: la bitácora. Una nota se quita con dos clics.
+- Actividad: la bitácora (una nota se quita con dos clics), sus correos y lo
+  que LIV ha cambiado en sus planos y en sus tareas de Monday.
 Uno que solo está en Monday se ve igual; «Traerlo a LIV» lo apunta también
 en este PC, para ponerle tareas, notas, gente y carpeta. En Monday no cambia
 nada. El avance es el de su columna de avance; si no la tiene, las tareas
 terminadas de su tablero; y si no se sabe, no se pone. Nada de eso pasa por
 Claude ni gasta créditos; «Que me lo cuente LIV» sí.
+
+CADA PROYECTO, UNO SOLO. LIV junta lo de un proyecto aunque esté en sitios
+distintos, y te dice por qué lo sabe:
+- CON MONDAY, en «Resumen»: «lo confirmaste tú» manda sobre todo y sigue
+  valiendo si luego cambia el nombre o el código; «tienen el mismo código» vale
+  sin preguntar; «se llaman igual» es solo un parecido: te lo enseña, y LIV no
+  cuenta con él para cambiar nada allí hasta que pulses «Sí, es este».
+  . «No es este» los separa, y no vuelve a proponerlo solo.
+  . Si no sabe cuál es, lo eliges en la lista; los más parecidos, primero.
+  . Dos que se llaman igual con códigos distintos son dos proyectos.
+  . Enlazar o separar no cambia nada en Monday.
+- CON UN CORREO: al abrirlo pone su proyecto y por qué (lo dijiste tú, lo nombra
+  el asunto, o es el único en marcha de quien escribe). Si no es ese, elígelo
+  ahí mismo: vale para toda la conversación, también para lo que llegue. En la
+  ficha salen los que dijiste tú y los que lo nombran entre los últimos
+  recibidos; para los demás, «Buscar sus correos con LIV».
+- CON UN PLANO: es del proyecto en cuya carpeta está. Sin carpeta puesta, no
+  se sabe.
+Lo que tú dices se guarda en este PC. En el otro PC hay que decirlo otra vez.
 
 Lo que conviene saber:
 - La carpeta tiene que estar dentro de tu carpeta de usuario (Documentos,
@@ -1362,8 +1382,8 @@ está claro qué tablero es, lo eliges al pie del panel; ahí mismo se actualiza
 se cambia o se deja de traer. Se vuelven a mirar solos al abrir el panel, como
 mucho una vez por hora (cada seis con el plan gratis de Monday). Mirarlos no
 pasa por Claude ni cambia nada en Monday.
-- Un proyecto que está en LIV y en Monday (mismo código o mismo nombre)
-  tiene una sola nota, con lo de los dos.
+- Un proyecto que está en LIV y en Monday tiene una sola nota, con lo de los
+  dos. Cuál es cuál se ve y se cambia en su ficha, en «Resumen».
 - No se copian correos ni teléfonos. Las demás columnas sí, y ahí puede
   haber importes: tenlo en cuenta si compartes tu carpeta Documentos.
 - Si sale de ese tablero o desconectas Monday, su nota se va a .trash; si

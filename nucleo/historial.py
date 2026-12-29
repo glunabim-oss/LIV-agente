@@ -11,7 +11,7 @@ import json
 import re
 from datetime import datetime
 
-from . import almacen, autocad, copia_plano, operaciones as op, programas, sitios, vista_plano
+from . import almacen, autocad, copia_plano, operaciones as op, programas, proyectos, sitios, vista_plano
 from .errores import Fallo
 
 CUANTAS = 8
@@ -188,12 +188,14 @@ def _color(o: op.Operacion) -> str:
 
 
 def _obras(planos: list[dict]) -> None:
-    """De que obra es cada plano: su carpeta «ID-…»; si no la hay, la que lo distingue de otro con el mismo nombre."""
+    """De que obra es cada plano: el proyecto que tiene esa carpeta; si no, su carpeta «ID-…»; si no la hay, la que lo distingue de otro con el mismo nombre."""
+    suyos = proyectos._todo()["proyectos"]
     partes = {p["clave"]: [x for x in re.split(r"[\\/]", p["carpeta"]) if x] for p in planos}
     for p in planos:
         suyas = partes[p["clave"]][::-1]
         otras = [partes[q["clave"]] for q in planos if q is not p and q["nombre"].lower() == p["nombre"].lower() and q["carpeta"]]
-        p["obra"] = next((x for x in suyas if re.match(r"ID-", x, re.I)), "") or next((x for x in suyas if otras and all(x not in o for o in otras)), "") \
+        de = proyectos.de_ruta(p["carpeta"], suyos)
+        p["obra"] = de["nombre"] if de else next((x for x in suyas if re.match(r"ID-", x, re.I)), "") or next((x for x in suyas if otras and all(x not in o for o in otras)), "") \
             or (suyas[0] if suyas else "Carpeta sin apuntar")
 
 
@@ -239,6 +241,28 @@ def de_monday(cuantos: int = 40) -> list[dict]:
         return []
     return [{"id": f.op.id, "que": f.tarjeta.get("que") or "Un cambio", "tarea": f.tarjeta.get("dibujo") or "", "tablero": f.tarjeta.get("tablero") or "", "cuando": _dia(f.op.creada),
              "puntos": [str(p) for p in f.tarjeta.get("puntos") or []], "dice": como_quedo(f.op), "color": _color(f.op), "mano": bool(f.tarjeta.get("mano"))} for f in filas]
+
+
+def de_proyecto(n: int, lista: list[dict], tarea: str = "", tablero: str = "", cuantos: int = 12) -> list[dict]:
+    """Lo ultimo que LIV ha cambiado de un proyecto: los planos que estan en su carpeta, y en Monday su tarea o las de su tablero."""
+    try:
+        filas = almacen.lista(400)
+    except Fallo:
+        return []
+    alli, out = {f"monday::{tarea}"} if tarea else set(), []
+    if tablero:
+        alli |= {f"tablero::{tablero}", sitios.todo_el_tablero(tablero), sitios.ENTERO + sitios.todo_el_tablero(tablero)}
+    for f in filas:
+        if sitios.de(f.op.destino).id in sitios.MONDAY:
+            suyo = bool(alli & set(almacen.recursos(f.op))) and f.tarjeta.get("tablero") != sitios.PRUEBA
+        else:
+            de = proyectos.de_ruta(f.tarjeta.get("archivo"), lista) if n and f.tarjeta.get("archivo") else None
+            suyo = bool(de) and de["id"] == n
+        if suyo:
+            out.append({"id": f.op.id, "donde": str(f.tarjeta.get("dibujo") or "sin nombre"), "que": f.tarjeta.get("que") or "Un cambio", "cuando": _dia(f.op.creada), "dice": como_quedo(f.op), "color": _color(f.op)})
+            if len(out) == cuantos:
+                break
+    return out
 
 
 def breve(cuantos: int = 5, programa: str = "") -> dict:

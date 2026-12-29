@@ -56,7 +56,7 @@ def datos(dato: dict) -> dict:
         return {"cuenta": cuenta, **visto, "remitente": contactos.remitente(visto.get("abierto")),
                 "pago": cobros.del_abierto(visto.get("abierto")), "pagos": cobros.pendientes(),
                 "pedido": pedidos.del_abierto(visto.get("abierto")), "pedidos": pedidos.pendientes(),
-                "gente": contactos.para_escribir(), "proyecto": despacho.del_abierto(visto.get("abierto")), "proyectos": despacho.lista()}
+                "gente": contactos.para_escribir(), "proyecto": despacho.del_abierto(visto.get("abierto")), "proyectos": despacho.lista(), "obras": despacho.elegibles()}
     if cual == "contactos":
         return gente.panel()
     if cual == "proyectos":

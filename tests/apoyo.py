@@ -78,7 +78,7 @@ def casa_de_prueba(caso):
                           ("AGENDA", raiz / "agenda.json"),
                           ("TAREAS", raiz / "tareas.json"),
                           ("CONTACTOS", raiz / "contactos.json"),
-                          ("PROYECTOS", raiz / "proyectos.json"),
+                          ("PROYECTOS", raiz / "proyectos.json"), ("VINCULOS", raiz / "vinculos.json"),
                           ("REUNIONES", raiz / "reuniones.json"), ("SALA", raiz / "reuniones"),
                           ("PERSONALIDAD", raiz / "personalidad.txt"), ("HABILIDADES", raiz / "habilidades"),
                           ("MCP", raiz / "mcp.json"), ("CONEXIONES", raiz / "conexiones.json"),

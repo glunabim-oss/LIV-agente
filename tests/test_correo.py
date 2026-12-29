@@ -1062,8 +1062,7 @@ class VentanaTests(Caso):
             self.assertEqual(lanza.call_count, 1)
 
 
-class DespachoTests(Caso):
-    """Las conversaciones, lo que espera respuesta, reenviar, y el correo con la carpeta de su proyecto."""
+class ConObras(Caso):
     LUIS = ("Luis Ortega", "luis@acme.test")
 
     def setUp(self):
@@ -1084,6 +1083,11 @@ class DespachoTests(Caso):
     def llega(self, asunto, de=LUIS, texto="Hola", para=("Ana", "ana@prueba.test"), carpeta="INBOX", hace=1.0, adjuntos=(), **senas):
         return self.buzon.pon(B.correo(de, asunto, texto, para=para, adjuntos=adjuntos,
                                        cabeceras={k.replace("_", "-"): v for k, v in senas.items()}), carpeta, hace_horas=hace)
+
+
+class DespachoTests(ConObras):
+    """Las conversaciones, lo que espera respuesta, reenviar, y el correo con la carpeta de su proyecto."""
+    LUIS = ConObras.LUIS
 
     def test_messages_of_one_conversation_share_a_thread_even_across_folders(self):
         self.llega("Planos", hace=5, Message_ID="<1@acme.test>")
@@ -1126,7 +1130,7 @@ class DespachoTests(Caso):
     def test_the_project_is_the_one_named_or_the_only_one_of_who_writes(self):
         d = self.panel(abre=self.llega("Dudas de la enfriadora"))
         self.assertEqual((d["proyecto"]["nombre"], d["proyectos"]), ("Hospital de Talca", [{"id": 1, "nombre": "Hospital de Talca"}]))
-        self.assertEqual(self.panel(abre=self.llega("Nave Hidrotec: plazos"))["proyecto"], {"id": 2, "nombre": "Nave Hidrotec", "carpeta": False})
+        self.assertEqual(self.panel(abre=self.llega("Nave Hidrotec: plazos"))["proyecto"], {"id": 2, "nombre": "Nave Hidrotec", "carpeta": False, "como": "asunto", "dice": "Lo nombra el asunto."})
         self.assertIsNone(self.panel(abre=self.llega("Hola", ("Otro", "otro@fuera.test")))["proyecto"])
 
     def test_an_attachment_is_kept_in_the_project_folder_without_overwriting(self):

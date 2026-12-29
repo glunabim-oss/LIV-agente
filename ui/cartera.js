@@ -7,6 +7,8 @@
      LivCartera.previa(f, o)     al lado, el elegido
      LivCartera.ficha(f, o)      las hojas de la ficha que no pinta escenas.js
 
+     manos.manda(cuerpo) guarda un clic del proyecto; manos.correo(m) abre un correo.
+
    No decide nada: lo que no se sabe de un proyecto (su fase, su avance) se deja vacio. Los nombres los escriben otros:
    van solo como texto. */
 const LivCartera = (() => {
@@ -109,6 +111,36 @@ function previa(f, o){
 }
 
 /* ---------- su ficha: lo que viene de Monday ---------- */
+// Cual es en Monday y por que se sabe. Lo que solo se parece se dice, y lo confirma o lo niega la persona.
+function enlace(f){
+  const e = f.enlace;
+  if(!e) return [];
+  const caja = crea('div', 'ca-enlace' + (e.como === 'nombre' || e.perdido ? ' ca-duda' : '')), hacer = crea('div', 'ca-si');
+  const no = boton('ca-liso', 'No es este', () => manos.manda({n:f.n, suelta:true}));
+  if(e.m){
+    caja.append(crea('p', '', (e.nombre !== f.nombre ? 'Allí se llama «' + e.nombre + '». ' : '') + e.dice));
+    if(e.como === 'nombre') hacer.append(boton('ca-liso', 'Sí, es este', () => manos.manda({n:f.n, enlaza:e.m})));
+    hacer.append(no);
+    caja.append(hacer);
+    return [caja];
+  }
+  if(e.perdido){
+    no.textContent = 'Olvidarlo';
+    caja.append(crea('p', '', 'El que confirmaste, «' + e.perdido + '», ya no está en el tablero que junta tus proyectos.'));
+    hacer.append(no);
+  } else caja.append(crea('p', '', 'No sé cuál es en Monday. Si está allí, elígelo.'));
+  if(e.pueden.length){
+    const cual = crea('select'), pon = boton('ca-liso', 'Es este', () => { if(cual.value) manos.manda({n:f.n, enlaza:cual.value}); });
+    cual.setAttribute('aria-label', 'Cuál es este proyecto en Monday');
+    cual.append(...[{id:'', nombre:'Elegir en Monday…', codigo:''}, ...e.pueden].map(m => { const o = crea('option', '', [m.codigo, m.nombre].filter(Boolean).join(' · ')); o.value = m.id; return o; }));
+    cual.value = '';
+    pon.disabled = true;
+    cual.onchange = () => { pon.disabled = !cual.value; };
+    hacer.append(cual, pon);
+  }
+  caja.append(hacer);
+  return [caja];
+}
 function resumen(f){
   const caja = [], a = f.alli;
   if(f.avance){
@@ -135,8 +167,8 @@ function resumen(f){
     const arriba = crea('div', 'ca-lleva');
     arriba.append(crea('h5', '', 'En Monday'));
     if(a.tablero) arriba.append(boton('ca-liso', 'Abrir su renglón', () => manos.monday(a.tablero, a.id)));
-    caja.push(arriba, dl);
-  }
+    caja.push(arriba, ...enlace(f), dl);
+  } else if(f.enlace) caja.push(crea('h5', '', 'En Monday'), ...enlace(f));
   if(!caja.length) caja.push(crea('p', 'callado', 'De este proyecto sé lo que se apunta en este PC. Si está en Monday con el mismo código o el mismo nombre, aquí salen su avance y sus etapas.'));
   $('caAvance').replaceChildren(...caja);
   const van = pendientes(f, 5), nota = (f.bitacora || [])[0];
@@ -160,6 +192,20 @@ function reunidas(f){
     li.append(b);
     return li;
   }) : [crea('li', 'vacio', 'Ninguna grabada. Al grabar una, elige este proyecto y saldrá aquí.')]));
+}
+function actividad(f){
+  const correos = f.correos || [], cambios = f.cambios || [];
+  $('caCorreos').replaceChildren(...(correos.length ? correos.map(m => {
+    const li = crea('li', 'ca-alli'), b = boton('', undefined, () => manos.correo(m));
+    b.append(crea('b', '', m.asunto), crea('span', '', [m.quien, m.cuando].filter(Boolean).join(' · ')));
+    li.append(b);
+    return li;
+  }) : [crea('li', 'vacio', f.solo_monday ? 'Tráelo a LIV para juntarle sus correos.' : 'Ninguno a la vista. Salen los últimos que lo nombran y los que digas tú: abre uno y elige su proyecto.')]));
+  $('caCambios').replaceChildren(...(cambios.length ? cambios.map(c => {
+    const li = crea('li', 'ca-cambio ' + c.color);
+    li.append(crea('b', '', c.que), crea('span', '', [c.donde, c.cuando].filter(Boolean).join(' · ')), crea('span', 'ca-quedo', c.dice));
+    return li;
+  }) : [crea('li', 'vacio', 'Nada todavía en los planos de su carpeta ni en sus tareas de Monday.')]));
 }
 // 4500000 se lee 4.500.000. Lo que no es un numero pelado se deja como viene.
 const con_puntos = t => /^-?\d+(\.\d+)?$/.test(t) ? t.replace('.', ',').replace(/\d+/, n => n.replace(/\B(?=(\d{3})+$)/g, '.')) : t;
@@ -199,7 +245,7 @@ function ficha(f, o){
   $('obraAbre').hidden = !(f.carpeta && f.carpeta_vale);
   $('caOtra').textContent = f.entrega_alli ? 'En Monday pone otra fecha: ' + f.entrega_alli + '.' : '';
   $('caOtra').hidden = !f.entrega_alli;
-  resumen(f); en_monday(f); reunidas(f); dinero(f, o);
+  resumen(f); en_monday(f); reunidas(f); actividad(f); dinero(f, o);
 }
 function arranca(m){ manos = m; }
 return Object.freeze({arranca, lista, previa, ficha, LISTAS, _:{con_puntos}});

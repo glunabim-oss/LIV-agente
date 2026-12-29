@@ -28,7 +28,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import agenda, archivos, contactos, lugar, monday, monday_proyectos, pc, proyectos, reuniones, tareas
+from . import agenda, archivos, contactos, lugar, monday, monday_proyectos, pc, proyectos, reuniones, tareas, vinculos
 from .errores import Fallo
 
 CLASES = {"proyecto": "Proyectos", "cliente": "Clientes", "equipo": "Equipos", "tema": "Temas"}
@@ -313,7 +313,7 @@ def _sello_datos() -> tuple:
             return st.st_mtime_ns, st.st_size
         except OSError:
             return None
-    return tuple(map(de, (lugar.PROYECTOS, lugar.TAREAS, lugar.CONTACTOS, lugar.REUNIONES, lugar.MONDAY_PROYECTOS))) + (str(carpeta()),)
+    return tuple(map(de, (lugar.PROYECTOS, lugar.TAREAS, lugar.CONTACTOS, lugar.REUNIONES, lugar.MONDAY_PROYECTOS, lugar.VINCULOS))) + (str(carpeta()),)
 
 
 def _renombra(nota: Nota, nuevo: str, notas: list[Nota]) -> list[Nota]:
@@ -337,18 +337,6 @@ def _renombra(nota: Nota, nuevo: str, notas: list[Nota]) -> list[Nota]:
     return _mira()
 
 
-def _obras() -> list[dict]:
-    """Los proyectos de LIV y los de Monday, juntos: el que esta en los dos (mismo codigo o mismo nombre) es uno solo."""
-    de_alli = {m["id"]: m for m in monday_proyectos.lista()}
-    salen = []
-    for p in proyectos._todo()["proyectos"]:
-        codigo, nombre = agenda._plano(p["codigo"]), agenda._plano(p["nombre"])
-        son = [m for m in de_alli.values() if codigo and agenda._plano(m["codigo"]) == codigo] or [m for m in de_alli.values() if agenda._plano(m["nombre"]) == nombre]
-        m = de_alli.pop(son[0]["id"]) if len(son) == 1 else None
-        salen.append({"p": p, "m": m, "nombre": p["nombre"], "cliente": p["cliente"] or (m["cliente"] if m else ""), "codigo": p["codigo"] or (m["codigo"] if m else "")})
-    return salen + [{"p": None, "m": m, "nombre": m["nombre"], "cliente": m["cliente"], "codigo": m["codigo"]} for m in de_alli.values()]
-
-
 def _su_nota(o: dict, notas: list[Nota], cogidas: set) -> Nota | None:
     """La nota de un proyecto: la que lleva su numero; si no, la que lleva su fila de Monday, sea del PC que sea (en los
     dos es la misma); si no, una con su nombre que no sea de otro."""
@@ -362,7 +350,7 @@ def al_dia() -> None:
     """Rehacer la parte de LIV de cada nota con lo que LIV lleva ahora. Solo se escribe lo que cambia."""
     with CERROJO:
         sello, base = _sello_datos(), carpeta()
-        obras = _obras()
+        obras = vinculos.obras()
         if not obras and not base.is_dir():
             _SELLO[0] = sello
             return
@@ -753,7 +741,7 @@ def _tareas_de(p: dict | None, m: dict | None, reparto: dict) -> list[dict]:
 def _a_la_vista(notas: list[Nota]) -> tuple[list[dict], dict]:
     """Los proyectos como los ensena la ventana: de quien son, como van y que llevan. Y de cada nota, su proyecto entero."""
     hoy, cogidas, salen, enteros = dt.date.today().isoformat(), set(), [], {}
-    obras = _obras()
+    obras = vinculos.obras()
     de_aqui = [o["p"] for o in obras if o["p"]]
     reparto = proyectos._reparto(de_aqui) if de_aqui else {}
     for o in obras:

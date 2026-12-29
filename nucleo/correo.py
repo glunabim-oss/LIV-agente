@@ -1412,6 +1412,7 @@ def lee(numero, carpeta="") -> str:
         "rico": hoja["rico"]["trozos"] if hoja["rico"] else None,
         "rico_cortado": bool(hoja["rico"]) and hoja["rico"]["cortado"],
         "remotas": len(hoja["rico"]["remotas"]) if hoja["rico"] else 0,
+        "hilo": _hilo(mensaje, {})["hilo"],        # de que conversacion es, para recordar su proyecto
         "responde": _responde(mensaje)})
     lineas.append("")
     if texto:

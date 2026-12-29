@@ -9,9 +9,10 @@ import threading
 import time
 from pathlib import Path
 
-from . import archivos, contactos, correo, pc, proyectos
+from . import archivos, contactos, correo, pc, proyectos, vinculos
 from .errores import Fallo
 
+POR = {"elegido": "Lo dijiste tú.", "asunto": "Lo nombra el asunto.", "gente": "Es el único en marcha de quien escribe."}
 RECIBIDOS = "Recibidos por correo"               # donde quedan, en la carpeta del proyecto, los adjuntos que se guardan en el
 HALLA = 20                                       # archivos que se ensenan al buscar en la carpeta
 VALE = 45.0                                      # segundos que vale lo mirado de una carpeta
@@ -40,11 +41,8 @@ def lista() -> list[dict]:
     return [{"id": p["id"], "nombre": p["nombre"]} for p in sorted(vivos, key=lambda p: pc.plano(p["nombre"]))]
 
 
-def _suyo(texto, direcciones=()) -> int:
-    """El proyecto del que va un correo: el que nombra su asunto o, si no, el unico en marcha de quien escribe."""
-    n = proyectos.de_texto(texto)
-    if n or not direcciones:
-        return n
+def _de_gente(direcciones) -> int:
+    """El unico proyecto en marcha de quien escribe. Con varios, ninguno."""
     dichas = {str(d).lower() for d in direcciones if d}
     gente = {c["id"] for c in contactos._todo()["contactos"] if str(c["correo"]).lower() in dichas}
     son = [p["id"] for p in proyectos._todo()["proyectos"] if p["estado"] == "activo" and gente & set(p["gente"])]
@@ -55,9 +53,23 @@ def del_abierto(abierto) -> dict | None:
     if not abierto:
         return None
     escribe = contactos.remitente(abierto) or {}
-    n = _suyo(abierto.get("asunto"), [escribe.get("correo")])
+    n, como = vinculos.de_correo(abierto.get("hilo") or "", abierto.get("asunto"), lambda: _de_gente([escribe.get("correo")]))
     p = next((x for x in proyectos._todo()["proyectos"] if x["id"] == n), None)
-    return {"id": p["id"], "nombre": p["nombre"], "carpeta": bool(p["carpeta"])} if p else None
+    return {"id": p["id"], "nombre": p["nombre"], "carpeta": bool(p["carpeta"]), "como": como, "dice": POR[como]} if p else None
+
+
+def elegibles() -> list[dict]:
+    """Los proyectos sin cerrar, para decir de cual es un correo."""
+    return [{"id": p["id"], "nombre": p["nombre"]} for p in sorted(proyectos._todo()["proyectos"], key=lambda p: pc.plano(p["nombre"])) if p["estado"] != "cerrado"]
+
+
+def es_de(dato: dict) -> dict:
+    """La persona dice de que proyecto es el correo que tiene abierto. Vale para toda su conversacion."""
+    abierto = correo.visto().get("abierto")
+    if not abierto or str(abierto["n"]) != str(dato.get("correo")) or abierto["carpeta"] != str(dato.get("carpeta") or ""):
+        raise Fallo("Ese correo ya no es el que está abierto. Ábrelo otra vez.", "CORREO_OTRO", 409)
+    vinculos.pon_correo(abierto, dato.get("n"))
+    return {"proyecto": del_abierto(abierto)}
 
 
 # ───── Los archivos de su carpeta ───────────────────────────────
@@ -142,7 +154,10 @@ def antes(dato: dict) -> dict:
     hay = lista()
     if dato.get("proyecto") is None:
         direcciones = re.findall(r"[\w.+-]+@[\w.-]+", str(dato.get("para") or ""))[:20]
-        n = _suyo(asunto, direcciones)
+        # Si se contesta al correo abierto, manda lo que se sabe de su conversacion.
+        abierto = correo.visto().get("abierto") or {}
+        hilo = abierto.get("hilo") if dato.get("responde_a") and str(dato["responde_a"]) == str(abierto.get("n")) and str(dato.get("carpeta") or "") == abierto.get("carpeta") else ""
+        n = vinculos.de_correo(hilo or "", asunto, lambda: _de_gente(direcciones))[0]
     else:
         n = proyectos._solo_numero(dato["proyecto"]) if dato["proyecto"] else 0
     n = n if any(p["id"] == n for p in hay) else 0

@@ -253,6 +253,6 @@ const LivCarta = (() => {
       document.execCommand('insertText', false, datos.getData('text/plain'));
     };
   }
-  const escrito = () => ({para:campo('rPara') + ', ' + campo('rCc'), asunto:campo('rAsunto'), texto:texto()});
+  const escrito = () => ({para:campo('rPara') + ', ' + campo('rCc'), asunto:campo('rAsunto'), texto:texto(), ...(hilo || {})});
   return {pinta, arranca, abre, abierta, a_medias, cierra, escrito, dice, gente:lista => { contactos = Array.isArray(lista) ? lista : []; }};
 })();

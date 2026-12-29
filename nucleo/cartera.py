@@ -10,7 +10,7 @@ from __future__ import annotations
 import datetime as dt
 import re
 
-from . import agenda, cuaderno, monday, monday_api, monday_areas, monday_proyectos, monday_tablero, pc, proyectos, reuniones, tareas
+from . import agenda, correo, monday, monday_api, monday_areas, monday_proyectos, monday_tablero, pc, proyectos, reuniones, tareas, vinculos
 from .errores import Fallo
 
 CONGELADO = re.compile(r"congelad|en pausa|pausad|suspendid|paralizad|stand.?by", re.I)
@@ -101,7 +101,7 @@ def _reuniones(n: int, hoy: dt.date) -> list[dict]:
 def viste(base: dict, elegido=None, ahora: dt.datetime | None = None) -> dict:
     """El panel de proyectos, con los de Monday dentro. `elegido`: «m123», uno que solo esta alli."""
     ahora = ahora or dt.datetime.now()
-    hoy, obras = ahora.date(), cuaderno._obras()
+    hoy, obras = ahora.date(), vinculos.obras()
     reparto = proyectos._reparto([o["p"] for o in obras if o["p"]])
     obras.sort(key=lambda o: proyectos._orden(_como_uno(o)))
     por = {_clave(o): o for o in obras}
@@ -112,7 +112,8 @@ def viste(base: dict, elegido=None, ahora: dt.datetime | None = None) -> dict:
         ficha = proyectos._ficha_vista(uno, [], ahora)
     if ficha and o:
         ficha = {**ficha, **_fila(o, reparto.get(o["p"]["id"], []) if o["p"] else [], hoy), "solo_monday": o["p"] is None,
-                 "alli": _alli(o["m"], hoy) if o["m"] else None, "reuniones": _reuniones(o["p"]["id"] if o["p"] else 0, hoy)}
+                 "alli": _alli(o["m"], hoy) if o["m"] else None, "reuniones": _reuniones(o["p"]["id"] if o["p"] else 0, hoy),
+                 "enlace": vinculos.enlace(o, obras), "correos": vinculos.correos(o, obras, correo.visto().get("lista")), "cambios": vinculos.cambios(o, obras)}
         ficha["entrega_larga"] = agenda.fecha_larga(dt.date.fromisoformat(ficha["entrega"])) if ficha["entrega"] else ""
         otra = o["m"]["dia"] if o["p"] and o["m"] else ""
         ficha["entrega_alli"] = agenda.fecha_larga(dt.date.fromisoformat(otra)) if otra and otra != ficha["entrega"] else ""
@@ -130,12 +131,17 @@ def panel(elegido=None, visto=None, ahora: dt.datetime | None = None) -> dict:
 def desde_ventana(dato: dict) -> dict:
     """Un clic en la cartera. Traer uno de Monday es apuntarlo tambien aqui, para ponerle tareas, notas y carpeta."""
     if dato.get("trae") is not None:
-        o = next((o for o in cuaderno._obras() if _clave(o) == dato["trae"]), None)
+        o = next((o for o in vinculos.obras() if _clave(o) == dato["trae"]), None)
         if o is None or o["p"]:
             raise Fallo("Ese proyecto ya no está en lo que sé de Monday.", "PROYECTO_NADA", 404)
         nombre = o["nombre"] if len(o["nombre"]) <= proyectos.NOMBRE else o["nombre"][:proyectos.NOMBRE - 1].rstrip() + "…"
         proyectos.pon(nombre, o["cliente"][:proyectos.CLIENTE], o["codigo"][:proyectos.CODIGO])
+        vinculos.enlaza(proyectos._ULTIMO["n"], o["m"]["id"])                 # lo trae la persona: no hay nada que adivinar
         return panel(proyectos._ULTIMO["n"], proyectos._ULTIMO["vez"])
+    if dato.get("enlaza") is not None or dato.get("suelta"):
+        n = proyectos._solo_numero(dato.get("n"))
+        vinculos.suelta(n) if dato.get("suelta") else vinculos.enlaza(n, dato["enlaza"])
+        return panel(n, proyectos._ULTIMO["vez"])
     return viste(proyectos.desde_ventana(dato))
 
 
@@ -159,7 +165,7 @@ def _busca_en(t: dict, dichos: list[str]) -> list[dict]:
 
 def finanzas(clave) -> dict:
     """Lo del proyecto en los tableros de Finanzas. Se lee de Monday tal como esta: aqui no se suma ni se deduce nada."""
-    o = next((o for o in cuaderno._obras() if str(_clave(o)) == str(clave)), None)
+    o = next((o for o in vinculos.obras() if str(_clave(o)) == str(clave)), None)
     if o is None:
         raise Fallo("Ese proyecto ya no está.", "PROYECTO_NADA", 404)
     if not monday.conectado():

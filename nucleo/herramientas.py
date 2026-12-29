@@ -19,7 +19,7 @@ from .errores import Fallo
 from .propuesta import Propuesta
 from . import (agenda, archivos, avisos, consumo, contactos, control_cad, cobros, correo, cuaderno, diario, edita, encargos, entrega, habilidades, historial, informes, iniciativa, manejo, memoria, paginas, pantallas, pc, pedidos, personalidad,
                monday, monday_agentes, monday_tablero, plano, programas, proyectos, repartir, reuniones, rutinas,
-               tablero, taller, tareas, tiempo, vista, whatsapp)
+               tablero, taller, tareas, tiempo, vista, whatsapp, vinculos)
 
 
 @dataclass(frozen=True)
@@ -823,7 +823,7 @@ CATALOGO = (
         "nombre en `proyecto`, y sus citas, con apuntar_cita nombrándolo en el título.",
         {"proyecto": {**TEXTO, "description": "Opcional. El nombre, el código o el n.º del proyecto, para ver su ficha."},
          "cerrados": {"type": "boolean", "description": "true para que la lista traiga también los cerrados."}},
-        lambda a: proyectos.dice(a.get("proyecto"), a.get("cerrados")) + (cuaderno.junto(a["proyecto"]) if a.get("proyecto") else ""),
+        lambda a: proyectos.dice(a.get("proyecto"), a.get("cerrados")) + (vinculos.dice(a["proyecto"]) + cuaderno.junto(a["proyecto"]) if a.get("proyecto") else ""),
         lambda a: "proyectos" + (" · " + _corta(a.get("proyecto"), 40) if a.get("proyecto") else ""), sale=True),
     Herramienta(
         "apuntar_proyecto",

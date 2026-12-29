@@ -300,12 +300,12 @@ def para_tarea(dicho, estricto: bool = True):
     return nombre
 
 
-def de_texto(texto) -> int:
+def de_texto(texto, lista: list[dict] | None = None) -> int:
     """El numero del proyecto que nombra un texto (el titulo de una reunion), por su nombre o por su
     codigo. 0 si no nombra ninguno, o si nombra varios que siguen abiertos: no se adivina."""
     dichas = _palabras(texto)
     son = []
-    for p in _todo()["proyectos"]:
+    for p in _todo()["proyectos"] if lista is None else lista:
         todas = _palabras(p["nombre"])
         clave = [w for w in todas if w not in _RELLENO]
         nombrado = (_seguidas(clave, [w for w in dichas if w not in _RELLENO]) if clave else _seguidas(todas, dichas))
@@ -314,6 +314,17 @@ def de_texto(texto) -> int:
     vivos = [p for p in son if p["estado"] != "cerrado"]
     son = vivos if vivos else son
     return son[0]["id"] if len(son) == 1 else 0
+
+
+def de_ruta(ruta, lista: list[dict]) -> dict | None:
+    """El proyecto en cuya carpeta esta un archivo. Si una carpeta esta dentro de otra, el de la mas honda."""
+    llana = lambda r: "/".join(x for x in re.split(r"[\\/]+", str(r or "")) if x).lower()        # noqa: E731
+    suya, mejor, hondo = llana(ruta) + "/", None, 0
+    for p in lista:
+        carpeta = llana(p["carpeta"])
+        if carpeta and suya.startswith(carpeta + "/") and len(carpeta) > hondo:
+            mejor, hondo = p, len(carpeta)
+    return mejor
 
 
 def _choca(todo: dict, nombre: str, codigo: str, salvo: dict | None = None) -> None:
@@ -969,9 +980,9 @@ def titulos() -> dict[str, str]:
 
 def entregas(desde: str, hasta: str = "9999") -> list[dict]:
     """Las entregas de los proyectos en marcha entre dos dias: los de LIV y los de Monday, cada proyecto una vez."""
-    from . import cuaderno, monday_proyectos
+    from . import monday_proyectos, vinculos
     salen, alli = [], (monday_proyectos._todo().get("de") or {}).get("id") or ""
-    for o in cuaderno._obras():
+    for o in vinculos.obras():
         p, m = o["p"], o["m"]
         if p and p["estado"] != "activo" or not p and m["hecho"]:
             continue

@@ -843,7 +843,8 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
         elif ruta == "proyecto":
             # Un clic en el panel de proyectos: apuntar uno, cambiar sus datos, su gente o su carpeta, darle
             # una tarea o una nota, o borrarlo. No pasa por Claude.
-            self._responde(_json(cartera.desde_ventana(dato)))
+            # Con `correo`, de que proyecto es el que esta abierto.
+            self._responde(_json(despacho.es_de(dato) if dato.get("correo") else cartera.desde_ventana(dato)))
         elif ruta == "cuaderno":
             # Un clic en el cuaderno: apuntar, escribir en una nota, quitarla o abrirla en este PC. No pasa por Claude.
             self._responde(_json(cuaderno.desde_ventana(dato)))
