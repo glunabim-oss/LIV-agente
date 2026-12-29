@@ -1,7 +1,10 @@
-"""Lo que consta de un encargo aparte, o de una rutina: un archivo por cada uno, mientras no se le ha contado a la persona.
+"""Lo que consta de un encargo aparte, o de una rutina: un archivo por cada uno, hasta que la ventana confirma que lo ha contado.
 
 Como en los chats (hoja.py): lo encargado se escribe antes de empezar; lo que se va a cambiar, antes de cambiarlo; y como acabo,
 antes de decirlo. Si LIV se cierra en medio, al abrirla se cuenta lo que consta. No se vuelve a hacer solo.
+
+Un intento que fallo no prueba que no cambiara nada: se cuenta como que puede haber quedado a medias, menos cuando la herramienta
+asegura que no llego a tocar nada (`intacto`).
 """
 from __future__ import annotations
 
@@ -43,31 +46,43 @@ def va(cual: str, ve: str) -> None:
         raise Fallo(sesion.NO_LO_HAGO, "ENCARGO_DISCO", 500) from None
 
 
-def hizo(cual: str, ve: str, bien: bool) -> None:
+def hizo(cual: str, ve: str, bien: bool, intacto: bool = False) -> None:
     try:
-        _suma(cual, {"hizo": str(ve)[:400], "ok": bool(bien)})
+        _suma(cual, {"hizo": str(ve)[:400], "ok": bool(bien), **({"intacto": True} if intacto and not bien else {})})
     except OSError:
         pass                                       # consta que iba a hacerlo: se dira que puede estar hecho
 
 
-def acaba(cual: str, como: str, dice: str, usd: float, maqueta: str = "") -> bool:
+def acaba(cual: str, como: str, dice: str, usd: float, maqueta: str = "", ojo: str = "") -> bool:
+    """`ojo`: lo que pudo quedar a medias, para que se vea aunque del resto solo se diga lo corto."""
     try:
-        _suma(cual, {"fin": como, "dice": dice, "usd": round(usd, 5), **({"maqueta": maqueta} if maqueta else {})})
+        _suma(cual, {"fin": como, "dice": dice, "usd": round(usd, 5), **({"maqueta": maqueta} if maqueta else {}), **({"ojo": ojo} if ojo else {})})
         return True
     except OSError:
         return False
 
 
 def quita(cual: str) -> None:
-    """Ya se le ha contado a la persona."""
+    """La ventana ha confirmado que se lo ha contado a la persona."""
     try:
         lugar.insiste(lambda: _ruta(cual).unlink(missing_ok=True))
     except OSError:
-        pass                                       # se contara otra vez al abrir LIV
+        try:
+            _suma(cual, {"contado": True})         # si no se deja borrar, que al menos no se cuente dos veces
+        except OSError:
+            pass
+
+
+def balance(hechos=(), dudas=(), iba=()) -> list[str]:
+    """Que hay que mirar de lo que se dejo a medias: lo que consta, lo que fallo sin saber que dejo, y lo que no ha dicho como fue."""
+    lista = lambda cuales: "», «".join(dict.fromkeys(list(cuales)[-6:]))       # noqa: E731
+    return (["Consta que hizo: " + "; ".join(list(hechos)[-6:]) + "."] if hechos else []) \
+        + ([f"Intentó «{lista(dudas)}» y dio error: puede haber quedado algo a medias."] if dudas else []) \
+        + ([f"Iba a hacer «{lista(iba)}»: puede estar hecho, o a medias."] if iba else [])
 
 
 def _segun(crudo: str) -> dict | None:
-    todo, iba, hechos = None, [], []
+    todo, iba, hechos, dudas = None, [], [], []
     fin = None
     for linea in crudo.splitlines():
         try:
@@ -85,21 +100,26 @@ def _segun(crudo: str) -> dict | None:
                 iba.remove(d["hizo"])
             if d.get("ok"):
                 hechos.append(str(d["hizo"]))
+            elif d.get("intacto") is not True:
+                dudas.append(str(d["hizo"]))
+        elif d.get("contado"):
+            return None
         elif d.get("fin"):
             fin = d
     if todo is None:
         return None
     if fin is not None:
         dice = str(fin.get("dice") or "") + (" El dibujo no se guardó al cerrarse LIV: si lo quieres, pídemelo otra vez." if todo["dibuja"] and fin["fin"] == "hecho" and not fin.get("maqueta") else "")
-        return {**todo, "como": str(fin["fin"]), "dice": dice, "usd": float(fin.get("usd") or 0.0), "hechos": hechos, "maqueta": str(fin.get("maqueta") or "")}
-    dice = [CORTADO.format(todo["titulo"])] + (["Consta que hizo: " + "; ".join(hechos[-6:]) + "."] if hechos else []) \
-        + (["Iba a hacer «" + "», «".join(iba[-6:]) + "»: puede estar hecho, o a medias."] if iba else [] if hechos else ["No llegó a cambiar nada."]) \
+        return {**todo, "como": str(fin["fin"]), "dice": dice, "usd": float(fin.get("usd") or 0.0), "hechos": hechos, "maqueta": str(fin.get("maqueta") or ""),
+                "ojo": str(fin.get("ojo") or "")}
+    dice = [CORTADO.format(todo["titulo"])] + (balance(hechos, dudas, iba) or ["No llegó a cambiar nada."]) \
         + ["Si todavía lo quieres, pídemelo otra vez."]
-    return {**todo, "como": "cortado", "dice": " ".join(dice), "usd": 0.0, "hechos": hechos, "maqueta": ""}
+    return {**todo, "como": "cortado", "dice": " ".join(dice), "usd": 0.0, "hechos": hechos, "maqueta": "",
+            "ojo": " ".join(balance((), dudas, iba))}
 
 
 def quedaron() -> list[dict]:
-    """Los que no se le habian contado a la persona cuando se cerro LIV, en su orden."""
+    """Los que no consta que se le contaran a la persona cuando se cerro LIV, en su orden."""
     sale = []
     try:
         rutas = list(lugar.ENCARGOS.glob("e_*.jsonl"))

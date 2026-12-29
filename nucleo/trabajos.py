@@ -150,11 +150,14 @@ def toca(chat: str, usd: float = 0.0) -> None:
             _cambia(chat, tocado=int(time.time()), usd=round(float(fila(chat).get("usd") or 0.0) + usd, 5))
 
 
-def llega(chat: str, eventos: list, usd: float = 0.0) -> None:
-    """Algo que acaba fuera de un turno: un modelo encargado aparte. `usd`: lo que ha costado."""
-    hoja.suma(chat, {"turno": "tu_" + uuid.uuid4().hex, "dicho": "", "ev": hoja.resume(eventos)})
+def llega(chat: str, eventos: list, usd: float = 0.0, cual: str = "") -> None:
+    """Algo que acaba fuera de un turno: un modelo encargado aparte. `usd`: lo que ha costado. `cual`: si se dice, solo se apunta
+    una vez, aunque LIV se cierre y lo vuelva a contar."""
+    turno = "tu_" + (cual or uuid.uuid4().hex)
+    if cual and turno in hoja.lee(chat)[0]:
+        return
+    hoja.suma(chat, {"turno": turno, "dicho": "", "ev": hoja.resume(eventos)})
     toca(chat, usd)
-
 
 
 

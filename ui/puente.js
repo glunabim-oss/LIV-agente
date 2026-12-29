@@ -1547,20 +1547,7 @@ async function late(){
     if(!ocupada())anuncia(x.texto);
     vigila();
   }
-  for(const e of d.encargos||[]){
-    const suya=e.origen==='rutina';
-    if(e.chat){acabaEncargo(e);continue}
-    di((suya?'rutina · ':'encargo · ')+e.titulo+(e.como==='hecho'?'':' · '+(COMO_ACABO[e.como]||'a medias')),'hace');
-    const corto=e.corto||e.dice;
-    di(suya?e.dice:corto,'dice');
-    if(e.maqueta)ensenaMaqueta(e.maqueta);
-    else if(!suya&&e.dice.length>corto.length+3)di('el detalle está en «Archivos»','hace');
-    // Una rutina que sale bien no se anuncia: se dice lo que tenía que decir.
-    const dicho=suya?(e.como==='hecho'?e.dice:'No he podido terminar la rutina '+e.titulo+'. '+e.dice)
-      :(ACABO[e.como]||ACABO.hecho)(e.titulo)+corto;
-    if(!ocupada())anuncia(dicho);
-    vigila();
-  }
+  llegan(d.encargos||[]);
   $('hayVersion').hidden=!d.version_nueva;
   cuentaDanados(d.danados||[]);
   // LIV ha pedido grabar una reunión, o cerrar la que se graba: el micrófono lo tiene esta ventana.
@@ -1569,12 +1556,41 @@ async function late(){
   else if(d.llamada&&oreja)callaYa();                // con la conversación abierta, la tecla de llamada la calla
 }
 
+// Los encargos que han acabado. LIV no los da por contados hasta que esta ventana lo confirma: si algo se corta por el camino, vuelven
+// a llegar con el mismo número, y entonces solo se confirman.
+const oidos=new Set();
+function llegan(lista){
+  const ids=[];
+  for(const e of lista){
+    if(!e.id||!oidos.has(e.id)){
+      // Si no se puede pintar como toca, que al menos se lea.
+      try{if(e.chat)acabaEncargo(e);else cuentaEncargo(e)}catch(x){aviso('«'+e.titulo+'»: '+(e.corto||e.dice),true)}
+    }
+    if(e.id){oidos.add(e.id);ids.push(e.id)}
+  }
+  if(ids.length)dame('encargo_oido',{ids}).catch(()=>{});     // sin confirmar, LIV lo vuelve a dar
+}
+function cuentaEncargo(e){
+  const suya=e.origen==='rutina';
+  di((suya?'rutina · ':'encargo · ')+e.titulo+(e.como==='hecho'?'':' · '+(COMO_ACABO[e.como]||'a medias')),'hace');
+  const corto=e.corto||e.dice;
+  di(suya?e.dice:corto,'dice');
+  if(e.ojo)di(e.ojo,'hace').classList.add('falla');          // lo que pudo quedar a medias se ve siempre; en voz alta, solo lo corto
+  if(e.maqueta)ensenaMaqueta(e.maqueta);
+  else if(!suya&&!e.ojo&&e.dice.length>corto.length+3)di('el detalle está en «Archivos»','hace');
+  // Una rutina que sale bien no se anuncia: se dice lo que tenía que decir.
+  const dicho=suya?(e.como==='hecho'?e.dice:'No he podido terminar la rutina '+e.titulo+'. '+e.dice)
+    :(ACABO[e.como]||ACABO.hecho)(e.titulo)+corto;
+  if(!ocupada())anuncia(dicho);
+  vigila();
+}
+
 // Un modelo encargado desde un chat: lo que cuenta queda en ese chat, y si no lo tienes delante, se avisa.
 function acabaEncargo(e){
   const abierto=LivTrabajos.abierto()===e.chat, corto=e.corto||e.dice;
   LivTrabajos.trae();
   if(abierto){
-    for(const [texto,clase] of [['encargo · '+e.titulo+(e.como==='hecho'?'':' · '+(COMO_ACABO[e.como]||'a medias')),'hace'],[corto,'dice']]){
+    for(const [texto,clase] of [['encargo · '+e.titulo+(e.como==='hecho'?'':' · '+(COMO_ACABO[e.como]||'a medias')),'hace'],[corto,'dice'],...(e.ojo?[[e.ojo,'hace falla']]:[])]){
       const p=document.createElement(clase==='dice'?'div':'p');
       p.className=clase;
       if(clase==='dice')LivFormato.pinta(p,texto);else p.textContent=texto;
@@ -1583,7 +1599,7 @@ function acabaEncargo(e){
     miraHilos();$('hablado').scrollTop=$('hablado').scrollHeight;
   }
   if(e.maqueta)ensenaMaqueta(e.maqueta);
-  else if(!seVe(e.chat))aviso('«'+LivTrabajos.titulo(e.chat)+'»: '+corto,true,[{texto:'Ver',hace:()=>{aviso();verHilo(e.chat)}}],true);
+  else if(!seVe(e.chat))aviso('«'+LivTrabajos.titulo(e.chat)+'»: '+corto+(e.ojo?' '+e.ojo:''),true,[{texto:'Ver',hace:()=>{aviso();verHilo(e.chat)}}],true);
   if(!ocupada())anuncia((ACABO[e.como]||ACABO.hecho)(e.titulo)+corto);
   vigila();
 }

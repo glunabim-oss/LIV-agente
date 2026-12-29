@@ -554,7 +554,7 @@ class PanelesTests(Caso):
             time.sleep(0.01)
         self.assertEqual((visto[0]["n"], visto[0]["titulo"], visto[0]["como"]), (1, "Resumir informes", "hecho"))
         codigo, pulso = self.dice("pulso")
-        self.assertEqual(pulso["encargos"], [{"n": 1, "titulo": "Resumir informes", "como": "hecho",
+        self.assertEqual(pulso["encargos"], [{"id": encargos.TODOS[0].id, "n": 1, "titulo": "Resumir informes", "como": "hecho",
                                               "dice": "Resumen hecho: está en Documentos, LIV.",
                                               "corto": "Resumen hecho: está en Documentos, LIV.", "origen": "", "chat": "", "gasto": mock.ANY}])
         self.assertEqual(self.dice("pulso")[1]["encargos"], [], "se anuncia una sola vez")

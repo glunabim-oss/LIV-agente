@@ -707,6 +707,30 @@ test('Un encargo que acaba se ve y se dice en voz alta, y si falló lo dice',asy
   assert.equal(dichos.length,2,'no lo repite');
 });
 
+test('Un encargo se confirma al enseñarlo; si vuelve a llegar, se confirma otra vez y no se repite',async()=>{
+  const dichos=[], uno={id:'e_1',n:1,titulo:'Resumir',como:'hecho',dice:'Resumen hecho.'};
+  let falla=true;
+  const v=await abre({pulso:()=>({llamada:false,avisos:[],encargos:[uno]}),encargo_oido:()=>{if(falla)throw new Error('se cortó');return {vale:true}},di:c=>{dichos.push(c.texto);return wav()}});
+  const late=v.relojes.find(([,ms])=>ms===1500)[0];
+  await late();await espera(20);
+  falla=false;
+  await late();await espera(20);
+  assert.deepEqual(v.llamo('encargo_oido').map(c=>c[1]),[{ids:['e_1']},{ids:['e_1']}]);
+  assert.deepEqual([dichos,v.lineas().length],[['Resumen hecho.'],2]);
+});
+test('Lo que un encargo pudo dejar a medias se ve siempre, y no alarga lo que se oye',async()=>{
+  const dichos=[], ojo='Intentó «escribir a.docx» y dio error: puede haber quedado algo a medias.';
+  const v=await abre({pulso:()=>({llamada:false,avisos:[],encargos:[{id:'e_2',n:1,titulo:'Resumir',como:'fallo',corto:'No hay conexión.',dice:'No hay conexión. '+ojo,ojo}]}),di:c=>{dichos.push(c.texto);return wav()}});
+  await v.relojes.find(([,ms])=>ms===1500)[0]();await espera(20);
+  assert.deepEqual(v.lineas().map(([,t])=>t),['encargo · Resumir · falló','No hay conexión.',ojo]);
+  assert.deepEqual(dichos,['No he podido con «Resumir». No hay conexión.']);
+});
+test('Sin nada que contar no se confirma nada',async()=>{
+  const v=await abre({pulso:()=>({llamada:false,avisos:[],encargos:[]})});
+  await v.relojes.find(([,ms])=>ms===1500)[0]();await espera(10);
+  assert.equal(v.llamo('encargo_oido').length,0);
+});
+
 test('De un encargo se dice y se escribe solo lo corto; lo demás se lee en Archivos',async()=>{
   const dichos=[], acabados=[{n:1,titulo:'Carpetas',como:'fallo',corto:'No tengo con qué crear proyectos.',
                               dice:'No tengo con qué crear proyectos. He encontrado ID-0131, ID-0142 e ID-0159, y la lista salió cortada.'}];

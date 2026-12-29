@@ -1709,6 +1709,9 @@ Si cierras LIV a mitad de un encargo, o se va la luz, no lo repite sola: al
 abrirla te dice cuál se cortó, qué consta que hizo y si iba a cambiar algo que
 pudo quedar a medias. Si había acabado y no llegó a contártelo, te lo cuenta. Lo
 mismo con las rutinas. Un encargo no empieza si no se puede guardar en el disco.
+Y si algo que intentó cambiar dio error, te lo dice aparte: un error no prueba
+que no cambiara nada, así que míralo. Solo dice «no llegó a cambiar nada»
+cuando consta.
 
 USAR TU PC
 ----------

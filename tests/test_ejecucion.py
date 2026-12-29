@@ -11,8 +11,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from nucleo import agente, encargos, herramientas, hilo, hoja_encargo, lugar, registro
-from nucleo.errores import Fallo
+from nucleo import agente, archivos, encargos, herramientas, hilo, hoja_encargo, lugar, registro, trabajos
+from nucleo.errores import Fallo, sin_tocar
 from tests.apoyo import Red, casa_de_prueba, respuesta
 from tests.test_servidor import Caso as ConVentana
 
@@ -148,6 +148,11 @@ class EncargoTests(unittest.TestCase):
         encargos.recupera()
         return encargos.acabados()
 
+    def entrega(self):
+        """La ventana confirma todo lo que ha llegado, y ya consta en la conversacion."""
+        encargos.apuntados(encargos.sin_apuntar())
+        encargos.oido([e.id for e in encargos.TODOS])
+
     ESCRIBE = staticmethod(lambda: respuesta([U(1, "escribir_archivo", {})], "tool_use"))
 
     def test_each_step_is_on_disk_before_the_next(self):
@@ -159,6 +164,8 @@ class EncargoTests(unittest.TestCase):
                          "al ir a escribir el archivo ya constaba el encargo y lo que iba a hacer")
         self.assertEqual(self.lineas()[2:], [{"hizo": "escribir resumen.docx", "ok": True}, {"fin": "hecho", "dice": "Resumen hecho.", "usd": mock.ANY}])
         self.assertEqual(len(encargos.acabados()), 1)
+        self.assertEqual(len(self.lineas()), 4, "darlo no es que haya llegado")
+        self.entrega()
         self.assertEqual(list(lugar.ENCARGOS.iterdir()), [], "contado, ya no hace falta")
         self.assertEqual(self.otra_liv(), [])
         self.assertRegex(registro.ultimos(1)[0]["turno"], "^e_[0-9a-f]{12}$")
@@ -186,7 +193,13 @@ class EncargoTests(unittest.TestCase):
 
     def a_medias(self, origen=""):
         entro, sigue = threading.Event(), threading.Event()
-        self.addCleanup(sigue.set)
+
+        def suelta():
+            sigue.set()
+            for t in threading.enumerate():        # que no siga escribiendo en la carpeta de la prueba siguiente
+                if t.name.startswith("liv-encargo-"):
+                    t.join(5)
+        self.addCleanup(suelta)
         self.monta(self.ESCRIBE(), respuesta([T("Hecho.")]), hace=lambda a: (entro.set(), sigue.wait(10)) and "escrito")
         encargos.encarga(self.PIDE, "Resumir", origen)
         self.assertTrue(entro.wait(5))
@@ -201,6 +214,7 @@ class EncargoTests(unittest.TestCase):
                 self.assertEqual((cuenta["titulo"], cuenta["como"], cuenta["origen"], cuenta["corto"]), ("Resumir", "cortado", origen, "LIV se cerró a mitad de «Resumir»."))
                 self.assertIn("Iba a hacer «escribir resumen.docx»: puede estar hecho, o a medias.", cuenta["dice"])
                 self.assertEqual(len(self.red.pedidos), pedidos, "no se vuelve a hacer solo")
+                self.entrega()
                 self.assertEqual(self.otra_liv(), [], "se cuenta una vez")
 
     def test_closing_liv_is_not_the_person_stopping_it(self):
@@ -209,7 +223,9 @@ class EncargoTests(unittest.TestCase):
             para()
             sigue.set()
             self.assertEqual(self.acaba().como, "parado")
+            self.assertEqual(encargos.acabados(), [], "un latido mientras se cierra no lo da por contado")
             self.assertEqual([c["como"] for c in self.otra_liv()], sale)
+            self.entrega()
 
     def test_finished_but_not_told_is_told_on_opening(self):
         self.monta(respuesta([T("Resumen hecho: está en Documentos.")]))
@@ -217,6 +233,130 @@ class EncargoTests(unittest.TestCase):
         self.acaba()
         [cuenta] = self.otra_liv()
         self.assertEqual((cuenta["como"], cuenta["dice"], cuenta["gasto"] > 0), ("hecho", "Resumen hecho: está en Documentos.", True))
+
+    def test_a_result_lost_on_the_way_comes_again_with_the_same_id_until_confirmed(self):
+        self.monta(respuesta([T("Resumen hecho.")]))
+        encargos.encarga(self.PIDE, "Resumir")
+        self.acaba()
+        [primero] = encargos.acabados(100.0)
+        self.assertEqual(encargos.acabados(101.0), [], "se le da un momento para confirmar")
+        [otra] = encargos.acabados(100.0 + encargos.OTRA_VEZ)
+        self.assertEqual(otra, primero)
+        [despues] = self.otra_liv()                                  # y si LIV se cierra sin que nadie lo confirme, tambien
+        self.assertEqual((despues["id"], despues["dice"]), (primero["id"], "Resumen hecho."))
+        for raro in (None, "x", [None, 3, "e_nada"], {"ids": 1}):
+            encargos.oido(raro)
+        self.assertFalse(encargos.TODOS[-1].contado)
+        encargos.oido([primero["id"]])
+        self.assertEqual(encargos.acabados(1e6), [], "visto, no vuelve a salir")
+        self.assertEqual(len(list(lugar.ENCARGOS.iterdir())), 1, "pero hasta que conste en su conversacion no se retira la hoja")
+        encargos.apuntados(encargos.sin_apuntar())
+        self.assertEqual(list(lugar.ENCARGOS.iterdir()), [])
+
+    def test_a_full_disk_at_the_end_is_tried_again(self):
+        """No se podia guardar como acabo, y se daba por guardado: al abrir LIV salia «cortado»."""
+        self.monta(respuesta([T("Resumen hecho.")]))
+        de_verdad, lleno = lugar.suma, [True]
+
+        def suma(ruta, dato, firme=False):
+            if "fin" in dato and lleno[0]:
+                raise OSError("no queda sitio")
+            de_verdad(ruta, dato, firme)
+        with mock.patch.object(lugar, "suma", suma):
+            encargos.encarga(self.PIDE, "Resumir")
+            self.acaba()
+            self.assertEqual(encargos.acabados()[0]["dice"], "Resumen hecho.", "la persona no espera a que haya sitio")
+            self.assertEqual([list(x)[0] for x in self.lineas()], ["titulo"])
+            lleno[0] = False
+            encargos.cierra()                                        # sin confirmar, y LIV se cierra
+        self.assertEqual(self.otra_liv()[0]["como"], "hecho")
+
+    def test_a_sheet_that_cannot_be_deleted_is_not_told_twice(self):
+        self.monta(respuesta([T("Hecho.")]))
+        encargos.encarga(self.PIDE, "Resumir")
+        self.acaba()
+        with mock.patch.object(Path, "unlink", side_effect=PermissionError), mock.patch.object(lugar, "insiste", lambda hace: hace()):
+            self.entrega()
+        self.assertEqual(len(list(lugar.ENCARGOS.iterdir())), 1)
+        self.assertEqual(self.otra_liv(), [])
+
+    def test_a_failed_attempt_does_not_prove_nothing_changed(self):
+        q = lambda *lineas: hoja_encargo._segun("\n".join(json.dumps(x) for x in ({"titulo": "Uno"}, {"va": "escribir a.docx"}, *lineas)))["dice"]       # noqa: E731
+        self.assertIn("Intentó «escribir a.docx» y dio error: puede haber quedado algo a medias.", q({"hizo": "escribir a.docx", "ok": False}))
+        self.assertNotIn("No llegó a cambiar nada", q({"hizo": "escribir a.docx", "ok": False}))
+        self.assertIn("No llegó a cambiar nada.", q({"hizo": "escribir a.docx", "ok": False, "intacto": True}), "la herramienta asegura que no toco nada")
+        todo = q({"hizo": "escribir a.docx", "ok": True}, {"va": "b"}, {"hizo": "b", "ok": False}, {"va": "c"})
+        self.assertIn("Consta que hizo: escribir a.docx. Intentó «b» y dio error: puede haber quedado algo a medias. Iba a hacer «c»: puede estar hecho, o a medias.", todo)
+
+    def test_what_the_tool_says_reaches_the_sheet(self):
+        def rompe(a):
+            raise Fallo("Se ha cortado.", "ESCRIBE_FALLO", 502)
+
+        def no_vale(a):
+            with sin_tocar():
+                raise Fallo("Falta el nombre.", "ESCRIBE_NOMBRE", 400)
+        for hace, intacto in ((rompe, None), (no_vale, True)):
+            self.monta(self.ESCRIBE(), respuesta([T("No he podido.")]), hace=hace)
+            encargos.encarga(self.PIDE, "Resumir")
+            self.acaba()
+            hizo = self.lineas()[2]
+            self.assertEqual((hizo["ok"], hizo.get("intacto")), (False, intacto))
+            self.entrega()
+
+    def test_what_may_be_half_done_goes_apart_so_it_is_always_seen(self):
+        def rompe(a):
+            raise Fallo("Se ha cortado.", "ESCRIBE_FALLO", 502)
+        self.monta(self.ESCRIBE(), hace=rompe)                       # y luego Claude ya no contesta
+        encargos.encarga(self.PIDE, "Resumir")
+        self.assertEqual(self.acaba().como, "fallo")
+        ojo = "Intentó «escribir resumen.docx» y dio error: puede haber quedado algo a medias."
+        [aqui] = encargos.acabados()
+        [al_abrir] = self.otra_liv()
+        self.assertEqual((aqui["ojo"], al_abrir["ojo"]), (ojo, ojo))
+        self.entrega()
+        self.a_medias()
+        [cuenta] = self.otra_liv()
+        self.assertEqual(cuenta["ojo"], "Iba a hacer «escribir resumen.docx»: puede estar hecho, o a medias.")
+
+    def test_stopping_it_right_after_an_action_does_not_lose_it(self):
+        """Se paraba mientras escribia: lo hecho no se apuntaba, y decia «No llegué a hacer nada»."""
+        for falla, dice in ((False, "Hasta ahí llegué a: escribir resumen.docx."), (True, "Intentó «escribir resumen.docx» y dio error")):
+            entro, sigue = threading.Event(), threading.Event()
+
+            def hace(a):
+                entro.set()
+                sigue.wait(10)
+                if falla:
+                    raise Fallo("Se ha cortado.", "ESCRIBE_FALLO", 502)
+                return "escrito"
+            self.monta(self.ESCRIBE(), respuesta([T("Hecho.")]), hace=hace)
+            encargos.encarga(self.PIDE, "Resumir")
+            self.assertTrue(entro.wait(5))
+            encargos.para(encargos.TODOS[-1].numero)
+            sigue.set()
+            e = self.acaba()
+            self.assertEqual(e.como, "parado")
+            self.assertIn(dice, e.dice)
+            self.assertNotIn("No llegué a hacer nada", e.dice)
+            self.assertEqual(self.lineas()[2]["ok"], not falla)
+            self.assertEqual(encargos.acabados(), [], "quien lo paró ya lo sabe")
+            self.assertEqual(list(lugar.ENCARGOS.iterdir()), [])
+
+    def test_half_a_file_is_not_left_behind(self):
+        casa = Path(lugar.ENCARGOS).parent / "Documentos"
+        with mock.patch.object(archivos.pc, "carpeta", return_value=casa):
+            with mock.patch.object(Path, "open", side_effect=PermissionError), self.assertRaises(Fallo) as mal:
+                archivos.deja("nota.txt", "hola")
+            self.assertEqual((mal.exception.code, mal.exception.intacto), ("ESCRIBE_FALLO", True), "ni siquiera ha empezado")
+            abierto = mock.MagicMock()
+            abierto.__enter__.return_value.write.side_effect = OSError("no queda sitio")
+            with mock.patch.object(Path, "open", return_value=abierto), mock.patch.object(Path, "unlink", side_effect=PermissionError), self.assertRaises(Fallo) as mal:
+                archivos.deja("nota.txt", "hola")
+            self.assertFalse(getattr(mal.exception, "intacto", False), "si no se puede quitar, ha quedado medio archivo y se dice")
+            with self.assertRaises(Fallo) as mal:
+                archivos.deja("  ", "hola")
+            self.assertTrue(mal.exception.intacto)
+            self.assertTrue(archivos.deja("nota.txt", "hola")[0].is_file())
 
     def test_nothing_changed_is_said_as_such_and_a_broken_file_stops_nothing(self):
         encargos_ = {"e_" + "a" * 12: '{"titulo": "Uno", "encargo": "x", "t": 2}\n{"va": "a', "e_" + "b" * 12: "\0\0", "otra": "{}"}
@@ -236,9 +376,36 @@ class VentanaTests(ConVentana):
         hoja_encargo.empieza("e_" + "c" * 12, "Parte de obra", "haz el parte", "", "")
         self.abre()
         [cuenta] = self.dice("pulso")[1]["encargos"]
-        self.assertEqual((cuenta["titulo"], cuenta["como"]), ("Parte de obra", "cortado"))
+        self.assertNotIn("ojo", cuenta, "no iba a cambiar nada")
+        self.assertEqual((cuenta["id"], cuenta["titulo"], cuenta["como"]), ("e_" + "c" * 12, "Parte de obra", "cortado"))
         self.assertEqual(self.dice("pulso")[1]["encargos"], [])
+        self.assertEqual(len(list(lugar.ENCARGOS.iterdir())), 1, "la ventana aun no ha dicho que lo ha ensenado")
+        self.assertEqual(self.dice("encargo_oido", {"ids": [cuenta["id"]]}), (200, {"vale": True}))
+        self.assertEqual(list(lugar.ENCARGOS.iterdir()), [])
         self.assertEqual(self.dice("tablero")[1]["encargos"][0]["como"], "cortado")
+
+    def test_it_is_written_in_its_chat_once_whatever_happens(self):
+        """El disco falla al escribirlo en el chat; luego la respuesta se pierde; luego LIV se cierra. En el chat, una vez."""
+        self.abre()
+        chat = trabajos.nuevo("modela una caldera")["id"]
+        cual = "e_" + "d" * 12
+        hoja_encargo.empieza(cual, "Caldera", "modela una caldera", "", chat)
+        hoja_encargo.acaba(cual, "hecho", "La caldera está lista.", 0.4)
+        encargos.recupera()
+        en_el_chat = lambda: sum(len(t["eventos"]) for t in self.dice("trabajo_abre", {"id": chat})[1]["turnos"])       # noqa: E731
+        with mock.patch.object(trabajos.hoja, "suma", side_effect=OSError("no queda sitio")):
+            [cuenta] = self.dice("pulso")[1]["encargos"]
+        self.dice("encargo_oido", {"ids": [cuenta["id"]]})
+        self.assertEqual((en_el_chat(), len(list(lugar.ENCARGOS.iterdir()))), (0, 1), "vista, pero falta en su chat: la hoja sigue")
+        self.dice("pulso")
+        self.assertEqual((en_el_chat(), list(lugar.ENCARGOS.iterdir())), (2, []))
+        # Otra que se escribio en el chat y se cerro LIV antes de confirmarse.
+        hoja_encargo.empieza(cual, "Caldera", "modela una caldera", "", chat)
+        hoja_encargo.acaba(cual, "hecho", "La caldera está lista.", 0.4)
+        encargos.TODOS.clear()
+        encargos.recupera()
+        self.assertEqual([e["id"] for e in self.dice("pulso")[1]["encargos"]], [cual])
+        self.assertEqual((en_el_chat(), trabajos.fila(chat)["usd"]), (2, 0.4), "ni se repite ni se cobra dos veces")
 
 
 if __name__ == "__main__":

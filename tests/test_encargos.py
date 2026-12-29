@@ -51,9 +51,9 @@ class HacerTests(Caso):
         self.assertEqual((hecho["como"], hecho["pasos"], hecho["titulo"]), ("hecho", 1, "Resumir informes"))
         self.assertEqual(hecho["dice"], "He resumido tres informes; el resumen está en Documentos, LIV.")
         self.assertGreater(hecho["usd"], 0)
-        self.assertEqual(encargos.acabados(), [{"n": 1, "titulo": "Resumir informes", "como": "hecho", "dice": hecho["dice"],
+        self.assertEqual(encargos.acabados(), [{"id": encargos.TODOS[0].id, "n": 1, "titulo": "Resumir informes", "como": "hecho", "dice": hecho["dice"],
                                                 "corto": hecho["dice"], "origen": "", "chat": "", "gasto": hecho["usd"]}])
-        self.assertEqual(encargos.acabados(), [], "se cuenta una sola vez")
+        self.assertEqual(encargos.acabados(), [], "no se da otra vez mientras se espera a que la ventana lo confirme")
         # Quien lo hace no ha oído la conversación: recibe el encargo entero, y sabe que está solo.
         pregunta = self.red.pedidos[0]["messages"][0]["content"][0]["text"]
         self.assertIn("ENCARGO APARTE", pregunta)
@@ -61,6 +61,16 @@ class HacerTests(Caso):
         self.assertEqual(self.principal.mensajes, [], "la conversación con la persona no se ha tocado")
         self.assertEqual(registro.ultimos(1)[0]["encargo"], "Resumir informes")
         self.assertAlmostEqual(nube.gasto()["usd"], hecho["usd"], places=3)
+
+    def test_the_ones_not_delivered_are_never_forgotten(self):
+        self.monta(*(respuesta([T(f"Hecho {n}.")]) for n in range(encargos.GUARDA + 4)))
+        for n in range(encargos.GUARDA + 4):
+            encargos.encarga(PIDE["encargo"], f"Uno {n}")
+            self.acaba(n + 1)
+            if n < 2:                              # solo dos se han confirmado
+                encargos.apuntados(encargos.sin_apuntar())
+                encargos.oido([encargos.TODOS[-1].id])
+        self.assertEqual([e.titulo for e in encargos.TODOS], [f"Uno {n}" for n in range(2, encargos.GUARDA + 4)])
 
     def test_it_is_written_down_and_charged_before_it_shows_as_finished(self):
         # Quien ve un encargo acabado ya lo encuentra en el registro y cobrado. Si se diera por acabado antes,

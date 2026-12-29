@@ -28,6 +28,7 @@ from .errores import Fallo
 A_LA_VEZ = 2               # encargos en marcha a la vez
 PASOS = 30                 # vueltas de herramientas por encargo, como mucho
 TOPE = 1.00                # dolares por encargo, si la persona no ha dicho otro
+OTRA_VEZ = 6                               # segundos sin confirmar, y se vuelve a dar a la ventana
 GUARDA = 12                # encargos de los que se acuerda la sesion
 LARGO = 4000               # letras de un encargo
 PUEDE = ("buscar_archivos", "leer_archivo", "mirar_archivo", "escribir_archivo", "habilidad", "tiempo_que_hace",
@@ -64,8 +65,14 @@ class Encargo:
         self.nota = ""
         self.para = threading.Event()
         self.se_cierra = False             # lo para LIV al cerrarse, no la persona: se cuenta al abrirla
-        self.contado = False               # si ya se le ha dicho a la persona que acabo
+        # Acabar, guardarlo y contarlo son tres cosas: ninguna se da por hecha porque lo este la anterior.
+        self.fin: tuple = ()               # como acabo, si aun no se ha podido escribir en el disco
+        self.apuntado = False              # si ya consta en su conversacion
+        self.ofrecido = 0.0                # cuando se le dio a la ventana por ultima vez
+        self.visto = False                 # la ventana ha confirmado que lo ha ensenado
+        self.contado = False               # visto y apuntado: ya no hace falta su hoja
         self.chat = "" if origen else hilo.en()      # el chat de «Trabajar» que lo encargo
+        self.ojo = ""                      # lo que pudo quedar a medias
         self.maqueta = ""                  # lo que ha dibujado, si era modelar (maquetas.py)
 
 
@@ -81,7 +88,7 @@ def conecta(principal) -> None:
 
 
 def recupera() -> None:
-    """Al abrir LIV: los que no se le habian contado a la persona. Los que se cortaron, dicho lo que consta. No se empieza ninguno."""
+    """Al abrir LIV: los que no consta que se le contaran a la persona. Los que se cortaron, dicho lo que consta. No se empieza ninguno."""
     quedan = hoja_encargo.quedaron()
     with CERROJO:
         ya = {e.id for e in TODOS}
@@ -91,6 +98,7 @@ def recupera() -> None:
             _NUMERO[0] += 1
             e = Encargo(_NUMERO[0], q["titulo"], q["encargo"], TOPE, q["origen"])
             e.id, e.chat, e.como, e.dice, e.usd, e.hechos, e.maqueta = q["id"], q["chat"], q["como"], q["dice"], q["usd"], q["hechos"], q["maqueta"]
+            e.ojo = q["ojo"]
             e.pasos, e.empezo, e.acabo = len(q["hechos"]), q["empezo"], q["empezo"] or time.time()
             TODOS.append(e)
 
@@ -143,15 +151,16 @@ def piensa(pregunta: str) -> str:
 
 def _corre(e: Encargo, obrero) -> None:
     van: list[str] = []                        # lo que ha dicho que va a cambiar y aun no ha dicho como fue
+    dudas: list[str] = []                      # lo que intento cambiar y dio error, sin que conste que no toco nada
 
     def apunta(ve: str) -> None:
         hoja_encargo.va(e.id, ve)
         van.append(ve)
 
     def emite(ev):
-        if e.para.is_set():
-            raise Fallo("Parado.", "ENCARGO_PARADO", 409)
         que = ev.get("t")
+        if e.para.is_set() and que != "accion":    # lo que acaba de hacer se apunta aunque se haya parado
+            raise Fallo("Parado.", "ENCARGO_PARADO", 409)
         if que == "accion":
             with CERROJO:
                 e.pasos += 1
@@ -161,8 +170,12 @@ def _corre(e: Encargo, obrero) -> None:
                 iba = ev.get("ve") in van
                 if iba:
                     van.remove(ev["ve"])
+                    if not ev.get("ok") and not ev.get("intacto"):
+                        dudas.append(ev["ve"])
             if iba:
-                hoja_encargo.hizo(e.id, ev["ve"], ev.get("ok"))
+                hoja_encargo.hizo(e.id, ev["ve"], ev.get("ok"), ev.get("intacto") is True)
+            if e.para.is_set():
+                raise Fallo("Parado.", "ENCARGO_PARADO", 409)
         elif que == "sigue":
             with CERROJO:
                 e.usd = max(e.usd, float(ev.get("usd") or 0.0))
@@ -182,17 +195,20 @@ def _corre(e: Encargo, obrero) -> None:
         if e.nota:                             # se quedo sin pasos, o se corto la respuesta
             como, dice = "medias", (dice + " " + e.nota).strip()
     except Fallo as exc:
-        hecho = ("Hasta ahí llegué a: " + "; ".join(e.hechos[-6:]) + ".") if e.hechos else "No llegué a hacer nada."
+        queda = hoja_encargo.balance((), dudas, van)
+        e.ojo = " ".join(queda)
+        hecho = " ".join((["Hasta ahí llegué a: " + "; ".join(e.hechos[-6:]) + "."] if e.hechos else [] if queda else ["No llegué a hacer nada."]) + queda)
         if exc.code == "ENCARGO_PARADO":
             como, dice = "parado", "Lo has parado. " + hecho
         elif exc.code == "ENCARGO_TOPE":
             como, dice = "tope", ("He parado al llegar al tope de gasto "
                                   f"({e.tope:.2f} dólares). " + hecho)
         else:
-            como, dice = "fallo", str(exc)
+            como, dice = "fallo", " ".join([str(exc), *queda])
     except Exception as exc:                   # noqa: BLE001 - un encargo no tumba nada
         with hilo.ejecuta(e.id, None, e.chat):
-            como, dice = "fallo", averias.frase(exc, "encargo")
+            e.ojo = " ".join(hoja_encargo.balance((), dudas, van))
+            como, dice = "fallo", " ".join([averias.frase(exc, "encargo"), e.ojo]).strip()
     acabo = time.time()
     with CERROJO:
         e.usd = max(e.usd, float(getattr(obrero, "gastado", 0.0) or 0.0))
@@ -208,7 +224,8 @@ def _corre(e: Encargo, obrero) -> None:
     registro.apunta({"encargo": e.titulo, "turno": e.id, **({"chat": e.chat} if e.chat else {}), "fin": como, "pasos": e.pasos, "usd": round(e.usd, 5),
                      "segundos": round(acabo - e.empezo, 1), **({"tropiezos": t} if (t := getattr(obrero, "tropiezos", None)) else {})})
     if not (e.se_cierra and como == "parado"):
-        hoja_encargo.acaba(e.id, como, dice[:6000], e.usd, e.maqueta)
+        e.fin = (como, dice[:6000], e.usd, e.maqueta, e.ojo)
+        _guarda(e)
     if e.al_acabar:
         try:
             e.al_acabar(e)
@@ -216,6 +233,13 @@ def _corre(e: Encargo, obrero) -> None:
             pass
     with CERROJO:
         e.como, e.dice, e.acabo = como, dice[:6000], acabo
+
+
+def _guarda(e: Encargo) -> None:
+    """Como acabo, al disco. Si no se puede, se queda pendiente y se vuelve a intentar con cada latido y al cerrar LIV."""
+    fin = e.fin
+    if fin and hoja_encargo.acaba(e.id, *fin):
+        e.fin = ()
 
 
 def modelar(que: str, titulo: str = "", base: str = "", sustituye=None) -> str:
@@ -262,8 +286,8 @@ def encarga(encargo: str, titulo: str = "", origen: str = "", al_acabar=None, to
         _NUMERO[0] += 1
         e = Encargo(_NUMERO[0], titulo, encargo, tope_ or tope(), origen, al_acabar)
         TODOS.append(e)
-        acabados = [x for x in TODOS if x.como != "marcha"]
-        for viejo in acabados[:max(0, len(TODOS) - GUARDA)]:
+        contados = [x for x in TODOS if x.contado]      # el que no se ha entregado no se olvida
+        for viejo in contados[:max(0, len(TODOS) - GUARDA)]:
             TODOS.remove(viejo)
     try:
         obrero = hace(principal, e) if hace else _obrero(principal)
@@ -328,6 +352,9 @@ def cierra() -> None:
         for e in TODOS:
             e.se_cierra = e.se_cierra or e.como == "marcha" and not e.para.is_set()
             e.para.set()
+        quedan = [e for e in TODOS if e.fin and not e.contado]
+    for e in quedan:
+        _guarda(e)
 
 
 def corto(dice: str) -> str:
@@ -344,18 +371,58 @@ def vistos() -> list[dict]:
                  "dice": e.dice[:900], "origen": e.origen, "chat": e.chat} for e in reversed(TODOS)]
 
 
-def acabados() -> list[dict]:
-    """Los que han terminado y aun no se han contado. Se devuelven UNA vez."""
-    out, contados = [], []
+def acabados(ahora: float | None = None) -> list[dict]:
+    """Los que han terminado y la ventana no ha confirmado. Si la respuesta se pierde por el camino, vuelven a salir pasado un
+    momento, con el mismo `id`: por el sabe la ventana que ya lo ha ensenado."""
+    ahora, out, de_vuelta = time.monotonic() if ahora is None else ahora, [], []
     with CERROJO:
-        for e in TODOS:
-            if e.como != "marcha" and not e.contado:
-                e.contado = True
-                contados.append(e.id)
-                if e.como != "parado":         # el que lo paro ya lo sabe
-                    out.append({"n": e.numero, "titulo": e.titulo, "como": e.como, "dice": e.dice[:900],
-                                "corto": corto(e.dice), "origen": e.origen, "chat": e.chat, "gasto": round(e.usd, 5),
-                                **_lo_dibujado(e)})
-    for cual in contados:
-        hoja_encargo.quita(cual)
+        listos = [e for e in TODOS if e.como != "marcha" and not e.contado]
+    for e in listos:
+        if e.fin:
+            _guarda(e)
+        if e.como == "parado":                 # quien lo paro ya lo sabe; si lo paro LIV al cerrarse, se cuenta al abrirla
+            if not e.se_cierra:
+                e.visto = e.apuntado = True
+                de_vuelta.append(e)
+            continue
+        with CERROJO:
+            if e.visto or e.ofrecido and ahora - e.ofrecido < OTRA_VEZ:
+                continue
+            e.ofrecido = ahora
+        out.append({"id": e.id, "n": e.numero, "titulo": e.titulo, "como": e.como, "dice": e.dice[:900],
+                    "corto": corto(e.dice), "origen": e.origen, "chat": e.chat, "gasto": round(e.usd, 5),
+                    **({"ojo": e.ojo} if e.ojo else {}), **_lo_dibujado(e)})
+    _retira(de_vuelta)
     return out
+
+
+def oido(cuales) -> None:
+    """La ventana confirma los que ha ensenado. Uno que no conozca no es un error: ya estaba confirmado."""
+    cuales = {str(x) for x in cuales[:100]} if isinstance(cuales, list) else set()
+    with CERROJO:
+        suyos = [e for e in TODOS if e.id in cuales and e.como != "marcha" and not e.contado]
+        for e in suyos:
+            e.visto = True
+    _retira(suyos)
+
+
+def sin_apuntar() -> list[Encargo]:
+    """Los acabados que aun no constan en su conversacion. Se apunta una vez, se entreguen las que se entreguen."""
+    with CERROJO:
+        return [e for e in TODOS if e.como not in ("marcha", "parado") and not e.apuntado]
+
+
+def apuntados(suyos: list[Encargo]) -> None:
+    for e in suyos:
+        e.apuntado = True
+    _retira(suyos)
+
+
+def _retira(suyos: list[Encargo]) -> None:
+    """Visto y apuntado: su hoja ya no hace falta."""
+    with CERROJO:
+        suyos = [e for e in suyos if e.visto and e.apuntado and not e.contado]
+        for e in suyos:
+            e.contado = True
+    for e in suyos:
+        hoja_encargo.quita(e.id)

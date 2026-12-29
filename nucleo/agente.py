@@ -784,7 +784,8 @@ class Agente:
             salida = mano.hace(args)
         except Fallo as exc:
             self._tropieza(mano, args, exc.code)
-            emite(caja.con_tema({"t": "accion", "ve": ve, "ok": False, "dice": getattr(exc, "claro", "") or str(exc), "sale": mano.sale}, mano))
+            emite(caja.con_tema({"t": "accion", "ve": ve, "ok": False, "dice": getattr(exc, "claro", "") or str(exc), "sale": mano.sale,
+                                 **({"intacto": True} if getattr(exc, "intacto", False) else {})}, mano))
             if mano.falla_ajeno(args, exc):
                 self.ajeno = True
                 return caja.DE_FUERA + str(exc), True

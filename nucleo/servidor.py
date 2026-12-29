@@ -252,6 +252,7 @@ class Liv(Coordinador):
         self.audios: dict[int, bytes] = {}
         self.cuenta = 0
         self.cerrojo = threading.Lock()
+        self._contando = threading.Lock()          # dos latidos a la vez no apuntan dos veces lo mismo
         self.llamada = threading.Event()
         self.pulso = 0.0
         self.reinicia = False                      # si al cerrar hay que volver a abrir
@@ -260,6 +261,25 @@ class Liv(Coordinador):
         # Los encargos aparte trabajan con la clave, el modelo y los conectores de este agente.
         encargos.conecta(self.agente)
         encargos.recupera()                        # los que se cortaron al cerrarse LIV: se cuentan con el primer latido
+
+    def apunta_encargos(self) -> None:
+        """Los encargos que han acabado, en la conversacion que los pidio: una vez cada uno. El que no se pueda escribir se queda
+        para el latido siguiente, y su hoja no se retira hasta entonces."""
+        with self._contando:
+            for e in encargos.sin_apuntar():
+                suyo = e.chat if trabajos.hay(e.chat) else ""
+                bien = e.como == "hecho"
+                try:
+                    if suyo:
+                        trabajos.llega(suyo, [{"t": "accion", "ve": f"encargo · {e.titulo}", "ok": bien, **({} if bien else {"dice": encargos.COMO[e.como]})},
+                                              {"t": "texto", "d": encargos.corto(e.dice) or e.dice}, *([{"t": "nota", "d": e.ojo}] if e.ojo else [])], round(e.usd, 5), e.id)
+                except OSError:
+                    continue
+                except Fallo:                      # la hoja del chat no se puede leer: la ventana lo ensena igual
+                    pass
+                que = f"La rutina «{e.titulo}» ha saltado" if e.origen == "rutina" else f"El encargo {e.numero} «{e.titulo}» ha acabado"
+                self.agente(suyo).anota(f"[{que} ({encargos.COMO[e.como]}) y LIV ya se lo ha dicho: {e.dice[:340]}]")
+                encargos.apuntados([e])
 
     def guarda(self, audio: bytes) -> int:
         with self.cerrojo:
@@ -678,18 +698,8 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
                 a.agente("").anota(novedad.pop("nota", "") or f"[LIV le ha dicho por su cuenta: {novedad['texto']}]")
             hechos = encargos.acabados()
             for hecho in hechos:
-                que = (f"La rutina «{hecho['titulo']}» ha saltado" if hecho.get("origen") == "rutina"
-                       else f"El encargo {hecho['n']} «{hecho['titulo']}» ha acabado")
-                suyo = hecho["chat"] = hecho.get("chat") if trabajos.hay(hecho.get("chat")) else ""
-                a.agente(suyo).anota(f"[{que} ({encargos.COMO[hecho['como']]}) y LIV ya se lo ha dicho: "
-                                     f"{hecho['dice'][:340]}]")
-                if suyo:
-                    try:
-                        trabajos.llega(suyo, [{"t": "accion", "ve": f"encargo · {hecho['titulo']}", "ok": hecho["como"] == "hecho",
-                                               **({} if hecho["como"] == "hecho" else {"dice": encargos.COMO[hecho["como"]]})},
-                                              {"t": "texto", "d": hecho["corto"] or hecho["dice"]}], hecho["gasto"])
-                    except (OSError, Fallo):       # la ventana lo ensena igual; al reabrir el chat no saldria
-                        pass
+                hecho["chat"] = hecho["chat"] if trabajos.hay(hecho["chat"]) else ""
+            a.apunta_encargos()
             faltaba = bool(a.retoma.sin_guardar())
             self._responde(_json({"llamada": llamada, "guardado": a.retoma.por_registrar() and faltaba, "solas": a.solas(), "marchan": sorted(a.en_marcha()), "esperan": [t["n"] for t in a.tarjetas()], "avisos": tocan, "encargos": hechos, "novedades": novedades,
                                   # Si LIV ha pedido grabar una reunion: el microfono lo tiene la ventana.
@@ -895,6 +905,10 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
                 raise Fallo("Falta el audio.", "REUNION_TROZO", 400)
             self._responde(_json(reuniones.trozo(reuniones._solo_numero(self.headers.get("X-Reunion")),
                                                  self.headers.get("X-Parte"), cuerpo)))
+        elif ruta == "encargo_oido":
+            # La ventana ha ensenado como acabaron: hasta aqui su hoja sigue en el disco.
+            encargos.oido(dato.get("ids"))
+            self._responde(_json({"vale": True}))
         elif ruta == "encargo_para":
             encargos.para(dato.get("n"))
             self._responde(_json(tablero.vivo()))

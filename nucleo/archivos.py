@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 
 from . import documentos, pc, redacta
-from .errores import Fallo
+from .errores import Fallo, sin_tocar
 
 TEXTO = {".txt", ".md", ".csv", ".json", ".log", ".ini", ".xml", ".html", ".htm",
          ".py", ".js", ".ts", ".css", ".bat", ".cmd", ".ps1", ".yaml", ".yml",
@@ -254,28 +254,38 @@ def deja(nombre: str, contenido: str, al_tocar=None) -> tuple[Path, str]:
     nombre. Nunca pisa uno que exista. Devuelve donde ha quedado y lo que haya que contar de el."""
     limpio = re.sub(r'[\\/:*?"<>|\r\n\t]', " ", str(nombre or "")).strip(" .")[:80]
     if not limpio:
-        raise Fallo("Hace falta un nombre para el archivo.", "ESCRIBE_NOMBRE", 400)
+        with sin_tocar():
+            raise Fallo("Hace falta un nombre para el archivo.", "ESCRIBE_NOMBRE", 400)
     clase = Path(limpio).suffix.lower()
     if clase not in (".txt", ".md", ".csv", ".docx", ".xlsx"):
         limpio, clase = limpio + ".txt", ".txt"
     nota = ""
-    if clase == ".docx":                              # antes de tocar el disco: si no vale, no deja nada
-        datos = redacta.word(contenido)
-    elif clase == ".xlsx":
-        datos, nota = redacta.excel(contenido)
-    else:
-        datos = str(contenido or "").encode("utf-8")
-    base = (pc.carpeta("documentos") or casa()) / "LIV"
+    with sin_tocar():                                 # antes de tocar el disco: si no vale, no deja nada
+        if clase == ".docx":
+            datos = redacta.word(contenido)
+        elif clase == ".xlsx":
+            datos, nota = redacta.excel(contenido)
+        else:
+            datos = str(contenido or "").encode("utf-8")
+    base, empezado = (pc.carpeta("documentos") or casa()) / "LIV", None
     try:
         base.mkdir(parents=True, exist_ok=True)
         destino, n = base / limpio, 1
         while destino.exists():
             n += 1
             destino = base / f"{Path(limpio).stem}-{n}{Path(limpio).suffix}"
-        destino.write_bytes(datos)
+        with destino.open("xb") as f:                 # nunca encima de uno que acabe de aparecer
+            empezado = destino
+            f.write(datos)
     except OSError as exc:
-        raise Fallo(f"No se ha podido escribir ({type(exc).__name__}).",
-                    "ESCRIBE_FALLO", 502) from exc
+        fallo = Fallo(f"No se ha podido escribir ({type(exc).__name__}).", "ESCRIBE_FALLO", 502)
+        try:
+            if empezado:
+                empezado.unlink(missing_ok=True)      # medio archivo no se deja
+            fallo.intacto = True
+        except OSError:
+            pass                                      # ha quedado a medias, y asi se cuenta
+        raise fallo from exc
     if al_tocar:
         al_tocar(destino, "escrito")
     return destino, nota
