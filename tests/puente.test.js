@@ -94,7 +94,7 @@ async function abre(rutas={},{llave='#llave',estado={},prepara=()=>{}}={}){
         caja.graba={id:1,titulo:o.titulo||'Reunión',segundos:0};caja.grabacion.cambia(caja.graba);return {id:1}},
       termina:async p=>{pedidas.push(['termina',p]);caja.graba=null;caja.grabacion.cambia(null);caja.grabacion.fin({id:1,guardada:true,porque:'',faltan:0})},
       descarta:async()=>{pedidas.push(['descarta'])},trae:async(a,p)=>{pedidas.push(['trae',a.name,p])}},
-    LivAntes:{arranca(){},abre(){},mira(){},cierra(){}},
+    LivAntes:{arranca(){},abre(){},mira(){},cierra(){},elegido:()=>({})},
     LivCielo:{arranca:m=>{caja.cielo=m}},
     LivReuniones:new Proxy({},{get:(_,cual)=>(...datos)=>{reuniones.push([cual,...datos])}}),
     // El sitio de trabajo, fingido: `caja.fotos` son las imágenes puestas para mandarle.

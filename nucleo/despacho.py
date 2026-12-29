@@ -9,15 +9,14 @@ import threading
 import time
 from pathlib import Path
 
-from . import archivos, contactos, correo, pc, proyectos, vinculos
+from . import archivos, contactos, correo, entregado, pc, proyectos, vinculos
 from .errores import Fallo
+from .numera import mayor as _mayor, revision
 
 POR = {"elegido": "Lo dijiste tú.", "asunto": "Lo nombra el asunto.", "gente": "Es el único en marcha de quien escribe."}
-RECIBIDOS = "Recibidos por correo"               # donde quedan, en la carpeta del proyecto, los adjuntos que se guardan en el
+RECIBIDOS = entregado.RECIBIDOS                  # donde quedan, en la carpeta del proyecto, los adjuntos que se guardan en el
 HALLA = 20                                       # archivos que se ensenan al buscar en la carpeta
 VALE = 45.0                                      # segundos que vale lo mirado de una carpeta
-# «Memoria_Rev02», «Plano-RevB», «C-101 R01». Una R suelta solo cuenta con numero: «Sector» no es la revision «tor».
-REVISION = re.compile(r"(?i)^(.+?)[ _.\-(]+(?:rev(?:isi[oó]n)?[ _.-]*(\d{1,3}|[a-y])|r[ _.-]?(\d{1,3}))\)?$")
 DICHA = re.compile(r"(?i)\b(?:rev(?:isi[oó]n)?\.?[ _-]*0*(\d{1,3}|[a-y])|r0*(\d{1,3}))\b")
 ADJUNTA = re.compile(r"(?i)\b(adjunt[oae]\w*|anex[oa]s?)\b")
 _VISTO: dict = {}
@@ -47,6 +46,36 @@ def _de_gente(direcciones) -> int:
     gente = {c["id"] for c in contactos._todo()["contactos"] if str(c["correo"]).lower() in dichas}
     son = [p["id"] for p in proyectos._todo()["proyectos"] if p["estado"] == "activo" and gente & set(p["gente"])]
     return son[0] if len(son) == 1 else 0
+
+
+def obra_de(hilo: str, asunto, direcciones, rutas=(), elegido=None) -> tuple[int | None, str]:
+    """De que proyecto es un correo que se manda: el que elige la persona, el que dijo de esa conversacion, el de la carpeta de la
+    que salen los archivos, el que nombra el asunto o el unico de esa gente. None: no se sabe; 0: ha dicho que de ninguno."""
+    if elegido is not None:
+        return proyectos._solo_numero(elegido) if elegido else 0, "elegido"
+    n, como = vinculos.de_correo(hilo or "", asunto)
+    if como == "elegido":
+        return n, como
+    son = {p["id"] for r in rutas if r and (p := proyectos.de_ruta(r, proyectos._todo()["proyectos"]))}
+    if len(son) == 1:
+        return son.pop(), "carpeta"
+    n = n or _de_gente(direcciones)
+    return n or None, como or ("gente" if n else "")
+
+
+def donde_esta(n: int, d: dict) -> dict:
+    """Un documento que la persona solto en la ventana, con el sitio que tiene en la carpeta de su proyecto si alli esta el mismo."""
+    try:
+        p, base = _con_carpeta(n)
+        for a in _todos(p, base):
+            if a["nombre"].lower() == d["nombre"].lower():
+                real = archivos._dentro(base / a["rel"])
+                ve = real.stat()
+                if ve.st_size == d["pesa"] and not pc.sin_bajar(real) and entregado.huella(real.read_bytes()) == d["huella"]:
+                    return {**d, "ruta": str(real), "tocado": ve.st_mtime}
+    except (Fallo, OSError):
+        pass
+    return d
 
 
 def del_abierto(abierto) -> dict | None:
@@ -120,7 +149,7 @@ def adjunta(real: Path) -> dict:
         datos = real.read_bytes()
     except OSError as exc:
         raise Fallo(f"No puedo leer «{real.name}» ({type(exc).__name__}).", "ADJUNTO_DISCO", 502) from exc
-    return correo.adjunta(real.name, datos)
+    return correo.adjunta(real.name, datos, real)
 
 
 def guarda(numero_correo, carpeta, adjunto, proyecto, al_tocar=None) -> dict:
@@ -133,33 +162,21 @@ def guarda(numero_correo, carpeta, adjunto, proyecto, al_tocar=None) -> dict:
 
 # ───── Antes de enviar ──────────────────────────────────────────
 
-def revision(nombre: str) -> tuple[str, str]:
-    """El documento y su revision, segun el nombre del archivo: («memoria», «2»). Sin revision, vacia."""
-    m = REVISION.match(Path(nombre).stem)
-    if not m:
-        return pc.plano(Path(nombre).stem), ""
-    dicha = m[2] or m[3]
-    return " ".join(re.split(r"[ _.-]+", pc.plano(m[1]))).strip(), dicha.lstrip("0") or "0" if dicha.isdigit() else dicha.upper()
-
-
-def _mayor(a: str, b: str) -> bool:
-    """Si la revision `a` va despues de la `b`. Un numero y una letra no se comparan."""
-    return a.isdigit() == b.isdigit() and ((int(a) > int(b)) if a.isdigit() else a > b)
-
-
 def antes(dato: dict) -> dict:
     """Lo que conviene mirar antes de enviar lo que hay escrito. Sale de los nombres de los archivos, y asi se dice."""
     asunto, texto = str(dato.get("asunto") or "")[:300], str(dato.get("texto") or "")[:20_000]
-    puestos = [a["nombre"] for a in correo.bandeja()["archivos"]]
+    bandeja = correo.puestos()
+    puestos = [a["nombre"] for a in bandeja]
     hay = lista()
+    direcciones = re.findall(r"[\w.+-]+@[\w.-]+", str(dato.get("para") or ""))[:20]
     if dato.get("proyecto") is None:
-        direcciones = re.findall(r"[\w.+-]+@[\w.-]+", str(dato.get("para") or ""))[:20]
         # Si se contesta al correo abierto, manda lo que se sabe de su conversacion.
         abierto = correo.visto().get("abierto") or {}
         hilo = abierto.get("hilo") if dato.get("responde_a") and str(dato["responde_a"]) == str(abierto.get("n")) and str(dato.get("carpeta") or "") == abierto.get("carpeta") else ""
-        n = vinculos.de_correo(hilo or "", asunto, lambda: _de_gente(direcciones))[0]
+        n = obra_de(hilo or "", asunto, direcciones, [a["ruta"] for a in bandeja])[0] or 0
     else:
         n = proyectos._solo_numero(dato["proyecto"]) if dato["proyecto"] else 0
+    tienen = entregado.contra(bandeja, [entregado.persona("", d) for d in direcciones], n)
     n = n if any(p["id"] == n for p in hay) else 0
     suyos, avisos, carpeta = [], [], ""
     if n:
@@ -189,5 +206,6 @@ def antes(dato: dict) -> dict:
                     ultima = a
             avisos.append({"que": "Hay una más nueva", "dice": f"En la carpeta está «{ultima['nombre']}», y vas a enviar «{nombre}».",
                            "rel": ultima["rel"], "nombre": ultima["nombre"], "en_vez_de": nombre})
-    return {"proyecto": n, "carpeta": carpeta, "proyectos": hay, "avisos": avisos[:6], "adjuntos": len(puestos),
+    avisos = [{"que": a["que"], "dice": a["dice"]} for a in tienen if a["ojo"]] + avisos
+    return {"proyecto": n, "carpeta": carpeta, "proyectos": hay, "avisos": avisos[:6], "tienen": [{"que": a["que"], "dice": a["dice"]} for a in tienen if not a["ojo"]], "adjuntos": len(puestos),
             "con_revision": len(con_rev)}

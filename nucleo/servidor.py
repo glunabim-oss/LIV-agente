@@ -73,6 +73,7 @@ ARCHIVOS = {
     "/marco.js": ("marco.js", "text/javascript"),          # el buscador, la frase de su columna y las pestanas
     "/elige.js": ("elige.js", "text/javascript"),          # que tablero de Monday, y cuales se ocultan
     "/cartera.js": ("cartera.js", "text/javascript"),      # los proyectos, en lista y uno entero
+    "/entregado.js": ("entregado.js", "text/javascript"),  # y lo que se ha entregado de cada uno
     "/antes.js": ("antes.js", "text/javascript"),          # lo que conviene mirar antes de enviar un correo
     "/gente.js": ("gente.js", "text/javascript"),          # los contactos, en lista y uno entero
     "/semana.js": ("semana.js", "text/javascript"),        # la agenda por horas

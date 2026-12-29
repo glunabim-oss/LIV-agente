@@ -260,7 +260,7 @@ function ficha(f, o){
   $('obraAbre').hidden = !(f.carpeta && f.carpeta_vale);
   $('caOtra').textContent = f.entrega_alli ? 'En Monday pone otra fecha: ' + f.entrega_alli + '.' : '';
   $('caOtra').hidden = !f.entrega_alli;
-  resumen(f); en_monday(f); acordado(f); reunidas(f); actividad(f); dinero(f, o);
+  resumen(f); en_monday(f); acordado(f); reunidas(f); actividad(f); dinero(f, o); LivEntregado.pinta(f);
 }
 function arranca(m){ manos = m; }
 return Object.freeze({arranca, lista, previa, ficha, LISTAS, _:{con_puntos}});

@@ -327,7 +327,7 @@ def _desaloja(con, quiere: tuple[str, ...]) -> None:
 
 def nueva(pasos: list[op.Operacion], tarjeta: dict) -> None:
     """Una operacion que empieza, con los pasos que ya ha dado: si nadie mas esta en ese dibujo. De paso se quita lo
-    cerrado hace mas de un año."""
+    cerrado hace mas de un año, salvo lo que es una entrega: eso no caduca."""
     o = pasos[-1]
 
     def trabajo(con):
@@ -335,7 +335,7 @@ def nueva(pasos: list[op.Operacion], tarjeta: dict) -> None:
             sin_revisar()                         # aqui dentro: abrir la base puede haber dejado la marca
             _desaloja(con, recursos(o))
         corte = (datetime.now(timezone.utc) - timedelta(days=DIAS)).isoformat(timespec="milliseconds").replace("+00:00", "Z")
-        con.execute("DELETE FROM operaciones WHERE cerrada <> '' AND cerrada < ?", (corte,))
+        con.execute("DELETE FROM operaciones WHERE cerrada <> '' AND cerrada < ? AND tarjeta NOT LIKE ?", (corte, '%"entrega": "%'))
         con.execute("INSERT INTO operaciones VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     (o.id, o.destino, o.accion, o.huella, o.estado, o.creada, "" if o.abierta else op.ahora(), ARRANQUE, VERSION, _escribe(o),
                      json.dumps(tarjeta, ensure_ascii=False)))

@@ -862,7 +862,9 @@ Lo que hace y lo que no:
   te lo avisa arriba, con la fecha.
 - «¿Salió el correo de las mediciones?»: LIV te dice qué ha enviado y cómo
   quedó. Guarda un año el asunto y a cuántas personas iba, no el texto ni las
-  direcciones. En la ficha de cada proyecto, "Actividad", salen los suyos.
+  direcciones. Si llevaba documentos, qué documentos y a quién quedan aparte, en
+  «Archivos» de su proyecto, y eso no caduca. En la ficha de cada proyecto,
+  "Actividad", salen los suyos.
 - Los adjuntos se guardan en Documentos\LIV\Adjuntos, sin pisar nada. Los
   que pueden ejecutar algo (.exe, .bat, .js, .lnk, .html...) ni los guarda
   ni los abre.
@@ -1320,7 +1322,7 @@ enseña al lado; «Ver proyecto», o un segundo clic, abre su ficha:
 - Tareas: las de este PC, con su casilla, y las de su tablero de Monday; un
   clic en una de estas la abre allí.
 - Archivos: su carpeta y lo último tocado en ella. «Elegir carpeta» te deja
-  andar por las tuyas hasta dar con la suya.
+  andar por las tuyas hasta dar con la suya. Al lado, lo entregado (más abajo).
 - Reuniones: las próximas citas que lo nombran y las que has grabado.
 - Finanzas: sus renglones en tus tableros de Finanzas de Monday, tal como
   están: LIV no suma ni calcula. Se miran al abrir esta hoja. Qué tableros
@@ -1351,6 +1353,26 @@ distintos, y te dice por qué lo sabe:
 - CON UN PLANO: es del proyecto en cuya carpeta está. Sin carpeta puesta, no
   se sabe.
 Lo que tú dices se guarda en este PC. En el otro PC hay que decirlo otra vez.
+
+LO ENTREGADO. En la ficha, «Archivos» dice qué documentos has entregado, a
+quién, cuándo y por dónde. Lo que envías por correo desde LIV se apunta solo; lo
+que entregas por otro lado, con «Apuntar una entrega hecha por otro lado» o
+diciéndoselo: «le pasé la R02 de la memoria a Luis por WhatsApp».
+- Si en su carpeta aparece una revisión más nueva, dice quién se ha quedado con
+  la vieja. «Escribir el correo con la nueva» lo abre con ella adjunta y solo
+  para esa gente; lo envías tú.
+- Si el archivo cambia sin subirle la revisión, también lo dice.
+- Antes de enviar te avisa si es más antiguo que el que ya tienen, o si lleva la
+  misma revisión que otro que no es igual. Si sustituye a uno, dice a cuál.
+- Una corrección es otra entrega: lo que ya salió no se cambia ni se borra. Solo
+  se quita lo que apuntaste a mano.
+- «¿Qué le mandé a Luis del hospital?» «¿Quién tiene la revisión 1?»
+- En tu resumen del día sale cada revisión nueva que alguien no tiene, una vez.
+  Se apaga en Ajustes, «Resumen y avisos».
+- La revisión la saca del nombre del archivo: C-101_R02, Memoria Rev03,
+  Plano-RevB. Un PDF y su DWG son dos documentos.
+- Se cuenta desde esta versión: lo que mandaste antes no está. Lo de otro
+  programa de correo, tampoco. Que no conste no prueba que no lo entregaras.
 
 Lo que conviene saber:
 - La carpeta tiene que estar dentro de tu carpeta de usuario (Documentos,
@@ -2068,7 +2090,8 @@ GELA\LIV tu carpeta es GELA\ALPHA: mira el apartado siguiente.)
 
 En %LOCALAPPDATA%\GELA\LIV\agente: la clave, lo que recuerda de ti, los
 avisos, tu agenda (agenda.json), tus tareas (tareas.json), tus contactos
-(contactos.json), tus proyectos con su bitácora (proyectos.json), tus
+(contactos.json), tus proyectos con su bitácora (proyectos.json), lo que has
+entregado y a quién (entregado.json), tus
 reuniones (reuniones.json y la carpeta reuniones, con el audio y el texto de
 cada una), las rutinas, su carácter, tus habilidades y tus conectores. También
 la cuenta de correo (correo.json), con su contraseña cifrada por Windows para

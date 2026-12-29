@@ -49,6 +49,7 @@ PROYECTOS = AGENTE / "proyectos.json"     # sus proyectos: cliente, entrega, gen
 VINCULOS = AGENTE / "vinculos.json"       # cual es cada proyecto en Monday y en el correo, segun la persona
 REUNIONES = AGENTE / "reuniones.json"     # sus reuniones: cuando fueron, de que proyecto y su acta
 ACUERDOS = AGENTE / "acuerdos.json"       # de cada acta, que puntos ha aprobado la persona y que tarea salio de cada uno
+ENTREGADO = AGENTE / "entregado.json"     # que documentos ha entregado, en que revision, a quien y cuando
 SALA = AGENTE / "reuniones"               # y la carpeta con su audio y lo que se dijo
 REVISIONES = AGENTE / "revisiones.json"   # las copias de Word y Excel que ha hecho LIV, y su huella
 PERSONALIDAD = AGENTE / "personalidad.txt"
@@ -96,7 +97,7 @@ _SIN_LEER: set[Path] = set()       # lo que esta en el disco pero no se dejo lee
 # SIGUE: se rehace solo o se vuelve a poner. El roto se aparta y LIV continua, avisando.
 # En los dos casos se conserva el original en DANADOS, con su fecha. Aqui va como se le llama a cada uno en pantalla.
 SUYO = {"MEMORIA": "lo que recuerdo de ti", "AVISOS": "tus avisos", "RUTINAS": "tus rutinas", "AGENDA": "tu agenda",
-        "TAREAS": "tus tareas", "CONTACTOS": "tus contactos", "PROYECTOS": "tus proyectos", "VINCULOS": "los enlaces de tus proyectos", "REUNIONES": "tus reuniones y sus actas", "ACUERDOS": "lo que has aprobado de tus actas",
+        "TAREAS": "tus tareas", "CONTACTOS": "tus contactos", "PROYECTOS": "tus proyectos", "VINCULOS": "los enlaces de tus proyectos", "REUNIONES": "tus reuniones y sus actas", "ACUERDOS": "lo que has aprobado de tus actas", "ENTREGADO": "lo que has entregado",
         "FIRMA": "la firma de tus correos", "COBROS": "los pagos", "PEDIDOS": "lo que piden por correo", "MONDAY": "tus notas sobre Monday",
         "MONDAY_GUIA": "tu guía de Monday", "MONDAY_AGENTES": "los encargos de Monday", "TRABAJOS": "tus carpetas y chats de «Trabajar»"}
 SIGUE = {"AJUSTES": "tus ajustes", "GASTO": "la cuenta de lo gastado", "CORREO": "tu cuenta de correo", "CONEXIONES": "los programas conectados",

@@ -97,7 +97,7 @@ function paso(ev){
   if(tema === 'agenda') al_dia(ev.dia);          // el calendario, en el dia de lo que se acaba de tocar
   const del_correo = tema === 'correo' && ev.correo && typeof ev.correo === 'object' ? ev.correo : null;
   // Si LIV toca un proyecto, se ensena ese: lo que se estuviera escribiendo en el formulario se deja.
-  if(tema === 'proyectos'){ obras.nueva = false; obras.forma = false; if(ev.proyecto_n){ obras.elegido = ev.proyecto_n; obras.entera = true; } }
+  if(tema === 'proyectos'){ obras.nueva = false; obras.forma = false; if(ev.proyecto_n){ obras.elegido = ev.proyecto_n; obras.entera = true; if(ev.hoja) obras.hoja = ev.hoja; } }
   if(tema === 'conexiones') LivConexiones.mira(ev.programa || ev.ve);          // y de los programas, el que acaba de usar
   if(tema === 'monday' && ev.tablero) LivMonday.mira(ev.tablero, ev.tarea_de_monday);   // el tablero que acaba de tocar, y la tarea
   if(del_correo){ if(tema !== escena) pon(tema, true); trae_correo(del_correo); }
@@ -1469,6 +1469,16 @@ function arranca(m){
   $('caTraelo').onclick = () => { const f = la_obra(); if(f && f.solo_monday) manda_proyecto({trae:f.n}); };
   LivCartera.arranca({manda:manda_proyecto, correo:m => { pon('correo'); trae_correo({abre:m.n, carpeta:m.carpeta}); }, elige:elige_obra, entra:entra_obra, abre:async () => { await abre_obra(); pinta_proyectos(); }, dinero:trae_dinero, tarea:t => fila_obra(t),
     monday:(tablero, tarea) => { pon('monday'); LivMonday.mira(tablero, tarea, true); }, reunion:id => { pon('reuniones'); LivReuniones.elige(id); }});
+  LivEntregado.arranca({manda:manda_proyecto, halla:(n, halla) => manos.antes({proyecto:n, halla}), gente:() => ((obras.vista && obras.vista.contactos) || []).map(c => c.nombre),
+    // El correo con la revision nueva: se abre escrito a medias, con el archivo puesto. Lo envia la persona.
+    escribe:async (o, n, rel) => {
+      if(!LivCarta.a_medias()){
+        try{ await manos.antes({proyecto:n, pon:rel}); await manos.lleva(); }
+        catch(e){ obras.dice = en_llano(e, 'No he podido adjuntarlo.'); pinta_obra(); return; }
+      }
+      pon('correo');
+      escribe_correo(o);
+    }});
   $('obraForma').onsubmit = guarda_obra;
   $('obraCancela').onclick = () => { if(obras.nueva) obras.entera = false; obras.nueva = false; obras.forma = false; obras.dice = ''; obras.borra = ''; pinta_proyectos(); };
   $('obraBorra').onclick = () => { const f = la_obra(); if(f) dos_clics('obra', () => manda_proyecto({n:f.n, quita:true}, true)); };

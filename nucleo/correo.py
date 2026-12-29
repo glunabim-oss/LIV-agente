@@ -1633,8 +1633,14 @@ def nota_bandeja() -> str:
             "enviar_correo o guardar_borrador: no los pongas en `adjuntos`.]")
 
 
-def adjunta(nombre, datos: bytes) -> dict:
-    """Poner un archivo para el proximo correo que se envie o se deje en borradores."""
+def puestos() -> list[dict]:
+    """Lo de la bandeja con su huella y, si se cogio de este PC, de donde: para saber si es lo que ya tienen."""
+    with _CERROJO:
+        return [{k: a[k] for k in ("nombre", "huella", "ruta")} for a in _BANDEJA]
+
+
+def adjunta(nombre, datos: bytes, ruta="") -> dict:
+    """Poner un archivo para el proximo correo que se envie o se deje en borradores. `ruta`: donde esta, si se sabe."""
     _la_cuenta()
     nombre, datos = _nombre_limpio(nombre), bytes(datos or b"")
     if not datos:
@@ -1653,7 +1659,7 @@ def adjunta(nombre, datos: bytes) -> dict:
                 n += 1
                 puesto = f"{Path(nombre).stem}-{n}{Path(nombre).suffix}"
             _ORDEN[0] += 1
-            _BANDEJA.append({"n": _ORDEN[0], "nombre": puesto, "datos": datos})
+            _BANDEJA.append({"n": _ORDEN[0], "nombre": puesto, "datos": datos, "ruta": str(ruta or ""), "huella": hashlib.sha256(datos).hexdigest()})
     return bandeja()
 
 
@@ -2134,6 +2140,8 @@ def escribe(dato: dict) -> dict:
         if borra:
             dice = f"Borrador guardado en «{_copia(listo, _monta(listo), 'borradores', '(\\Draft \\Seen)')}»."
         else:
+            if dato.get("proyecto") is not None:           # el que ha elegido al lado, en «Antes de enviar»
+                listo["proyecto"] = dato["proyecto"]
             dice = _sale(listo, _monta(listo), mano=True)
     except Fallo as exc:
         llano = getattr(exc, "claro", "") or re.split(r" Si no (?:la )?sabes", str(exc))[0]

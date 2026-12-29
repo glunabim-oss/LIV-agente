@@ -17,7 +17,7 @@ from typing import Callable
 
 from .errores import Fallo
 from .propuesta import Propuesta
-from . import (agenda, archivos, avisos, consumo, contactos, control_cad, cobros, correo, cuaderno, diario, edita, ejecuta_correo, encargos, entrega, habilidades, historial, informes, iniciativa, manejo, memoria, paginas, pantallas, pc, pedidos, personalidad,
+from . import (agenda, archivos, avisos, consumo, contactos, control_cad, cobros, correo, cuaderno, diario, edita, ejecuta_correo, encargos, entrega, entregado, habilidades, historial, informes, iniciativa, manejo, memoria, paginas, pantallas, pc, pedidos, personalidad,
                monday, monday_agentes, monday_tablero, plano, programas, proyectos, repartir, reuniones, rutinas,
                tablero, taller, tareas, tiempo, vista, whatsapp, vinculos)
 
@@ -87,7 +87,7 @@ class Herramienta:
 # herramienta nueva que nadie ponga aqui cuenta como que cambia. De las tres ultimas, lo que cambia algo espera siempre un clic.
 MIRAN = frozenset({"equipo", "ver_pantalla", "buscar_archivos", "leer_archivo", "mirar_archivo", "avisos_puestos", "habilidad", "tiempo_que_hace", "pensar_a_fondo",
                    "lo_hablado", "correo", "leer_correo", "agenda", "tareas", "contactos", "proyectos", "reuniones", "programas", "leer_chat", "leer_pagina", "mirar_web",
-                   "moverse", "mostrar", "monday", "consumo", "cuaderno", "usar_programa", "plano_autocad", "cambios_en_planos"})
+                   "moverse", "mostrar", "monday", "consumo", "cuaderno", "usar_programa", "plano_autocad", "cambios_en_planos", "entregas"})
 
 
 def _leido(ruta, que: str) -> None:
@@ -1401,6 +1401,27 @@ CATALOGO = (
          "aunque_falten": {"type": "boolean", "description": "Para pdf: true solo si la persona ya sabe qué falta por confirmar y lo quiere igual."}},
         lambda a, visto=None: entrega.usa(visto, tablero.anota_archivo) if visto else informes.usa(a, tablero.anota_archivo),
         informes.ve, ("que",), pregunta=lambda a: a.get("que") == "archiva", propone=entrega.propone),
+    Herramienta(
+        "entregas",
+        "Qué documentos ha entregado la persona: cuál y en qué revisión, a quién, cuándo y por dónde, y si después ha salido una más nueva. Úsala para «¿qué le mandé "
+        "a Luis del hospital?» o «¿quién tiene la revisión 1?». Se apunta solo lo que sale por correo desde aquí; lo demás, si ella lo dijo. Que algo no conste no "
+        "prueba que no se entregara: dilo así.",
+        {"proyecto": {**TEXTO, "description": "Opcional. El nombre, el código o el n.º del proyecto."},
+         "quien": {**TEXTO, "description": "Opcional. A quién: su nombre o su correo."},
+         "documento": {**TEXTO, "description": "Opcional. Palabras del nombre del archivo."}},
+        lambda a: entregado.dice(a.get("proyecto"), a.get("quien"), a.get("documento")),
+        lambda a: "lo entregado" + (" · " + _corta(a.get("proyecto") or a.get("quien") or a.get("documento"), 40) if a.get("proyecto") or a.get("quien") or a.get("documento") else ""), sale=True),
+    Herramienta(
+        "apuntar_entrega",
+        "Apunta que la persona ya ha entregado documentos por un sitio que no es el correo de aquí («le pasé la R02 de la memoria a Luis por WhatsApp»). Solo si te dice "
+        "que ya lo hizo. Lo que sale con enviar_correo se apunta solo: no lo repitas. No envía nada.",
+        {"proyecto": {**TEXTO, "description": "El nombre, el código o el n.º del proyecto."},
+         "documentos": {"type": "array", "items": TEXTO, "description": "Los archivos, con el nombre que tienen en su carpeta si lo sabes."},
+         "quien": {"type": "array", "items": TEXTO, "description": "A quiénes."},
+         "como": {**TEXTO, "enum": ["whatsapp", "mano", "enlace", "portal", "correo", "otro"], "description": "Por dónde. correo: desde otro programa."},
+         "dia": {**TEXTO, "description": "Opcional. Hoy si no lo dice; «ayer», «el lunes» o una fecha."}},
+        lambda a: entregado.apunta(a.get("proyecto"), a.get("documentos"), a.get("quien"), str(a.get("como") or ""), str(a.get("dia") or "")),
+        lambda a: "apuntar entrega" + (" · " + _corta(a.get("proyecto"), 40) if a.get("proyecto") else ""), ("proyecto", "documentos", "quien"), recela=lambda _a: True),
 )
 
 # La busqueda en internet la hace Anthropic en sus servidores: aqui solo se pide.
@@ -1418,7 +1439,7 @@ TEMAS = {
                "tareas", "apuntar_tarea", "cambiar_tarea", "borrar_tarea"),
     "correo": ("correo", "leer_correo", "guardar_adjunto", "enviar_correo", "guardar_borrador", "registrar_pago", "pedido_de_correo"),
     "contactos": ("contactos", "apuntar_contacto", "cambiar_contacto", "borrar_contacto"),
-    "proyectos": ("proyectos", "proyectos_de_carpetas", "apuntar_proyecto", "cambiar_proyecto", "anotar_proyecto", "borrar_proyecto"),
+    "proyectos": ("proyectos", "proyectos_de_carpetas", "apuntar_proyecto", "cambiar_proyecto", "anotar_proyecto", "borrar_proyecto", "entregas", "apuntar_entrega"),
     "reuniones": ("reuniones", "grabar_reunion", "reunion_de_archivo", "usar_acta"),
     "conexiones": ("programas", "usar_programa"),
     "monday": ("monday", "monday_anotar", "monday_agente", "monday_responder", "monday_subir"),
@@ -1460,7 +1481,7 @@ apuntar_cita cambiar_cita borrar_cita cita_a_calendario enviar_cita apuntar_tare
 apuntar_contacto cambiar_contacto borrar_contacto apuntar_proyecto cambiar_proyecto anotar_proyecto borrar_proyecto
 proyectos_de_carpetas grabar_reunion reunion_de_archivo usar_acta editar_word editar_excel pdf_de_revision
 archivar_entregable preparar_whatsapp moverse mostrar borrar_lo_hablado monday_anotar monday_subir apuntar_cuaderno
-usar_el_pc modelar_aparte colocar_ventana repartir informe""".split())
+usar_el_pc modelar_aparte colocar_ventana repartir informe apuntar_entrega""".split())
 # Las que dejan una lista en su panel: leersela en alto es repetir lo que tiene delante.
 A_LA_VISTA = frozenset("agenda tareas proyectos contactos correo buscar_archivos programas avisos_puestos rutinas encargos monday".split())
 # Un paso dentro de un programa (SketchUp, Revit, Monday): se trabaja con varios seguidos, y contarlos no hace falta.

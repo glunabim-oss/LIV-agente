@@ -5,6 +5,7 @@
      LivAntes.arranca(manos)   una vez. manos = {antes(cuerpo), puesto(), quita(nombre), escrito()}
      LivAntes.abre(original)   con la hoja recien abierta. original = {asunto, de, texto} del correo al que se contesta, o nada
      LivAntes.mira(ya)         algo ha cambiado en la hoja o en los adjuntos: se vuelve a mirar, sin prisa
+     LivAntes.elegido()        {proyecto} si la persona lo ha elegido aqui; si no, nada: lo que se dedujo no es lo que dijo ella
      LivAntes.cierra()
 
    Mira solo en este PC y no gasta. Un aviso no impide enviar. Los nombres los escriben otros: van como texto. */
@@ -51,6 +52,8 @@ function pinta(){
     }
     return caja;
   });
+  // Lo que ya tiene esa gente de lo que va: no es un error, es para saberlo.
+  for(const t of d.tienen || []){ const p = crea('p', 'an-sabe'); p.append(crea('b', '', t.que + '. '), t.dice); filas.push(p); }
   if(!filas.length && d.adjuntos) filas.push(crea('p', d.con_revision ? 'an-bien' : 'callado', d.con_revision ? 'Las revisiones de los adjuntos cuadran, según sus nombres.' : 'Los adjuntos no dicen su revisión en el nombre.'));
   $('aAvisos').replaceChildren(...filas);
   $('aArchivos').hidden = !d.carpeta;
@@ -99,5 +102,5 @@ function arranca(m){
   let espera = 0;
   $('aBusca').oninput = () => { clearTimeout(espera); espera = setTimeout(halla, 250); };
 }
-return Object.freeze({arranca, abre, mira, cierra});
+return Object.freeze({arranca, abre, mira, cierra, elegido:() => elegido === null ? {} : {proyecto:elegido}});
 })();

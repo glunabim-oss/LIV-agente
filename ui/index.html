@@ -40,6 +40,7 @@
 <script defer src="/monday.js"></script>
 <script defer src="/semana.js"></script>
 <script defer src="/cartera.js"></script>
+<script defer src="/entregado.js"></script>
 <script defer src="/gente.js"></script>
 <script defer src="/antes.js"></script>
 <script defer src="/archivos.js"></script>
@@ -394,7 +395,8 @@
                 <ul id="caAlli"></ul>
               </section>
             </div>
-            <div class="ca-hoja" id="caArchivos" hidden>
+            <div class="ca-hoja ca-dos" id="caArchivos" hidden>
+              <section aria-label="La carpeta del proyecto">
               <h5>Su carpeta <i id="obraCarpetaDonde"></i></h5>
               <p class="callado" id="obraCarpetaDice" hidden></p>
               <ul class="obra-archivos" id="obraArchivos"></ul>
@@ -413,6 +415,34 @@
                 <button type="button" class="mas" id="obraEligeCierra">Cancelar</button>
               </div>
             </div>
+              </section>
+              <!-- Lo entregado: lo pinta entregado.js. -->
+              <section aria-label="Documentos entregados">
+                <h5>Entregado <i id="caEntregadoCuenta"></i></h5>
+                <div id="entregaPie">
+                  <button type="button" class="ca-liso" id="entregaNueva" title="Por WhatsApp, en mano, con un enlace… Lo que sale por correo desde LIV se apunta solo.">Apuntar una entrega hecha por otro lado</button>
+                  <form class="eg-forma" id="entregaForma" aria-label="Apuntar una entrega" hidden>
+                    <label>Documento<input type="text" id="egDoc" list="egDocs" maxlength="300" autocomplete="off" required placeholder="Un archivo de su carpeta"></label>
+                    <datalist id="egDocs"></datalist>
+                    <label>A quién<input type="text" id="egQuien" list="egGente" maxlength="200" autocomplete="off" required placeholder="Luis Ortega"></label>
+                    <datalist id="egGente"></datalist>
+                    <label>Por dónde<select id="egComo">
+                      <option value="whatsapp">WhatsApp</option>
+                      <option value="mano">En mano</option>
+                      <option value="enlace">Un enlace</option>
+                      <option value="portal">Un portal</option>
+                      <option value="correo">Correo, desde otro programa</option>
+                      <option value="otro">Otro</option>
+                    </select></label>
+                    <label>Día<input type="date" id="egDia"></label>
+                    <div class="obra-botones">
+                      <button type="submit" class="mas">Apuntar</button>
+                      <button type="button" class="mas" id="entregaCancela">Cancelar</button>
+                    </div>
+                  </form>
+                </div>
+                <ul id="caEntregado"></ul>
+              </section>
             </div>
             <div class="ca-hoja ca-dos" id="caReuniones" hidden>
               <section class="citas" aria-label="Próximas citas del proyecto">

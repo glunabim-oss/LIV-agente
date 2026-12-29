@@ -109,7 +109,7 @@ function abre(contesta=()=>null,guarda=()=>null,piezas={}){
     setTimeout:(fn,ms)=>relojes.push({fn,ms}),clearTimeout:n=>{if(relojes[n-1])relojes[n-1].fn=null},
   };
   vm.createContext(caja);
-  vm.runInContext(ui('cartera.js')+'\n'+ui('gente.js')+ui('antes.js')+ui('equipo.js')+ui('archivos.js')+'\n'+ui('reuniones.js')+'\n'+ui('cuaderno.js')+'\n'+ui('conexiones.js')+'\n'+ui('elige.js')+ui('tablon.js')+'\n'+ui('sistema.js')+'\n'+ui('cambios.js')+'\n'+ui('monday.js')+'\n'+ui('carta.js')+'\n'+ui('semana.js')+'\n'+ui('marco.js')+'\n'+ui('escenas.js')+'\nthis.E=LivEscenas;this.R=LivReuniones;',caja);
+  vm.runInContext(ui('entregado.js')+ui('cartera.js')+'\n'+ui('gente.js')+ui('antes.js')+ui('equipo.js')+ui('archivos.js')+'\n'+ui('reuniones.js')+'\n'+ui('cuaderno.js')+'\n'+ui('conexiones.js')+'\n'+ui('elige.js')+ui('tablon.js')+'\n'+ui('sistema.js')+'\n'+ui('cambios.js')+'\n'+ui('monday.js')+'\n'+ui('carta.js')+'\n'+ui('semana.js')+'\n'+ui('marco.js')+'\n'+ui('escenas.js')+'\nthis.E=LivEscenas;this.R=LivReuniones;',caja);
   vm.runInContext('this.LivEquipo=LivEquipo',caja);
   const E=caja.E;
   E.arranca(manos);
@@ -1192,6 +1192,45 @@ const filas=lista=>lista.children.map(li=>li.children.map(k=>k.textContent));
 // De cada proyecto de la lista: [su nombre y los renglones de debajo], la fase, el avance y para cuándo es.
 const listaObras=v=>v.ids.obras.children.map(li=>[li.children[0].children.map(k=>k.textContent),...li.children.slice(1).map(k=>k.textContent)]);
 const hojas=v=>Object.fromEntries(['caResumen','caTareas','caArchivos','caReuniones','caFinanzas','caActividad'].map(id=>[id,!v.ids[id].hidden]));
+
+const DOC=(nombre,marca='',dice='',manda=null)=>({nombre,marca,dice,manda});
+const ENTREGA=(uid,docs,mas={})=>({uid,dia:'hoy',quien:'Luis Ortega',todos:'Luis Ortega',como:'por correo',asunto:'Planos',mano:false,duda:false,docs,...mas});
+const conEntregas=(lista,mas={})=>FICHA(HOSPITAL,{carpeta:OBRA,carpeta_vale:true,entregado:{lista,mas:0,atras:lista.length,danado:false,...mas}});
+const entregas=async(lista,mas)=>{const v=abre(p=>p.cual==='proyectos'?OBRAS([HOSPITAL],conEntregas(lista,mas)):null);v.E.pon('proyectos');await v.espera();return v};
+const enUna=li=>{const hay=[];const mira=e=>{for(const k of e.children||[]){hay.push(k);mira(k)}};mira(li);return hay};
+
+test('La hoja Archivos dice a quién se entregó cada documento y quién se ha quedado atrás, siempre como texto',async()=>{
+  const v=await entregas([ENTREGA('a',[DOC('C-101_R02.pdf','vieja','En su carpeta ya está la revisión 3.',{rel:'Planos/C-101_R03.pdf',nombre:'C-101_R03.pdf',para:'luis@hidrotec.test'})]),
+    ENTREGA('b',[DOC('<b>raro</b>.pdf')],{mano:true,como:'por WhatsApp',dia:'ayer'}),ENTREGA('c',[DOC('Memoria.pdf')],{duda:true})],{atras:1,mas:4});
+  const [a,b,c,mas]=v.ids.caEntregado.children;
+  assert.equal(v.ids.caEntregadoCuenta.textContent,'una por poner al día');
+  assert.match(a.textContent,/Luis Ortega.*hoy, por correo.*C-101_R02\.pdf.*revisión 3.*Escribir el correo con la nueva/);
+  assert.match(b.textContent,/ayer, por WhatsApp \(lo dijiste tú\).*<b>raro<\/b>\.pdf.*Quitar/);
+  assert.match(c.textContent,/No se sabe si este correo salió/);
+  assert.doesNotMatch(a.textContent+c.textContent,/Quitar/,'lo que salió por correo no se quita');
+  assert.match(mas.textContent,/y 4 más/);
+});
+
+test('Quitar una entrega apuntada a mano pide dos clics',async()=>{
+  const v=await entregas([ENTREGA('b',[DOC('x.pdf')],{mano:true})]);
+  const quita=enUna(v.ids.caEntregado.children[0]).find(k=>k.textContent==='Quitar');
+  quita.onclick();
+  assert.equal(quita.textContent,'¿Quitarla?');
+  assert.deepEqual(v.hecho.filter(h=>h[0]==='proyecto'),[]);
+  quita.onclick();await v.espera();
+  assert.deepEqual(v.hecho.filter(h=>h[0]==='proyecto').map(h=>h[1]),[{n:HOSPITAL.n,entrega:{quita:'b'}}]);
+});
+
+test('Una entrega hecha por otro lado se apunta desde la ficha, y al cambiar de proyecto el formulario se cierra',async()=>{
+  const v=await entregas([]);
+  assert.match(v.ids.caEntregado.textContent,/se apunta solo/);
+  v.ids.entregaNueva.onclick();
+  assert.deepEqual([v.ids.entregaForma.hidden,v.ids.egGente.children.length>0,v.ids.egDia.value.length],[false,true,10]);
+  Object.assign(v.ids.egDoc,{value:'Planos/C-101_R02.pdf'});v.ids.egQuien.value='Luis Ortega';v.ids.egComo.value='whatsapp';v.ids.egDia.value='2026-12-28';
+  await v.ids.entregaForma.onsubmit({preventDefault(){}});
+  assert.deepEqual(v.hecho.filter(h=>h[0]==='proyecto').map(h=>h[1]),[{n:HOSPITAL.n,entrega:{documento:'Planos/C-101_R02.pdf',quien:'Luis Ortega',como:'whatsapp',dia:'2026-12-28'}}]);
+  assert.equal(v.ids.entregaForma.hidden,true);
+});
 
 test('El panel de proyectos pide la lista al abrirse y la pinta con lo que le falta a cada uno y la ficha del elegido',async()=>{
   const ficha=FICHA(HOSPITAL,{

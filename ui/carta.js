@@ -206,7 +206,7 @@ const LivCarta = (() => {
     dice(borrador ? 'Guardando el borrador…' : 'Enviando…');
     ocupa(true);
     const dato = {para:campo('rPara').replace(/[,;\s]+$/, ''), cc:campo('rCc').replace(/[,;\s]+$/, ''), asunto:campo('rAsunto'),
-                  texto:texto(), ...(rico() ? {rico:rico()} : {}), ...(borrador ? {borrador:true} : {}), ...(hilo ? {...hilo, cita:!!$('rCita').checked} : {}), ...(reenvia || {})};
+                  texto:texto(), ...(rico() ? {rico:rico()} : {}), ...(borrador ? {borrador:true} : {}), ...LivAntes.elegido(), ...(hilo ? {...hilo, cita:!!$('rCita').checked} : {}), ...(reenvia || {})};
     let hecho;
     try{ hecho = await manos.envia(dato); }
     catch(e){ ocupa(false); dice(String((e && e.message) || 'No ha salido.').replace(/\s*\[[A-Z][A-Z0-9_]+\]$/, ''), true); return; }

@@ -10,7 +10,7 @@ from __future__ import annotations
 import datetime as dt
 import re
 
-from . import agenda, correo, monday, monday_api, monday_areas, monday_proyectos, monday_tablero, pc, proyectos, reuniones, tareas, vinculos
+from . import agenda, correo, entregado, monday, monday_api, monday_areas, monday_proyectos, monday_tablero, pc, proyectos, reuniones, tareas, vinculos
 from .errores import Fallo
 
 CONGELADO = re.compile(r"congelad|en pausa|pausad|suspendid|paralizad|stand.?by", re.I)
@@ -114,6 +114,7 @@ def viste(base: dict, elegido=None, ahora: dt.datetime | None = None) -> dict:
         ficha = {**ficha, **_fila(o, reparto.get(o["p"]["id"], []) if o["p"] else [], hoy), "solo_monday": o["p"] is None,
                  "alli": _alli(o["m"], hoy) if o["m"] else None, "reuniones": _reuniones(o["p"]["id"] if o["p"] else 0, hoy),
                  "acordado": reuniones.de_proyecto(o["p"]["id"] if o["p"] else 0, hoy),
+                 "entregado": entregado.vista(o["p"], hoy),
                  "enlace": vinculos.enlace(o, obras), "correos": vinculos.correos(o, obras, correo.visto().get("lista")), "cambios": vinculos.cambios(o, obras)}
         ficha["entrega_larga"] = agenda.fecha_larga(dt.date.fromisoformat(ficha["entrega"])) if ficha["entrega"] else ""
         otra = o["m"]["dia"] if o["p"] and o["m"] else ""
@@ -139,6 +140,9 @@ def desde_ventana(dato: dict) -> dict:
         proyectos.pon(nombre, o["cliente"][:proyectos.CLIENTE], o["codigo"][:proyectos.CODIGO])
         vinculos.enlaza(proyectos._ULTIMO["n"], o["m"]["id"])                 # lo trae la persona: no hay nada que adivinar
         return panel(proyectos._ULTIMO["n"], proyectos._ULTIMO["vez"])
+    if dato.get("entrega"):
+        entregado.desde_ventana({**dato["entrega"], "n": dato.get("n")} if isinstance(dato["entrega"], dict) else {})
+        return panel(proyectos._solo_numero(dato.get("n")), proyectos._ULTIMO["vez"])
     if dato.get("enlaza") is not None or dato.get("suelta"):
         n = proyectos._solo_numero(dato.get("n"))
         vinculos.suelta(n) if dato.get("suelta") else vinculos.enlaza(n, dato["enlaza"])

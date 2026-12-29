@@ -32,7 +32,7 @@ function abre(envia=async()=>({dice:'Enviado.'})){
   const caja={document:{getElementById:id=>ids[id],createElement:t=>new El(t),createTextNode:t=>Object.assign(new El('#text'),{_texto:t})},
               setTimeout:()=>1,clearTimeout(){},Object,String,Number,Array,Math};
   vm.createContext(caja);
-  caja.LivAntes={abre:o=>hecho.push(['antes',o?plano(o):null]),mira(){},cierra(){}};
+  caja.LivAntes={abre:o=>hecho.push(['antes',o?plano(o):null]),mira(){},cierra(){},elegido:()=>caja.elige||{}};
   vm.runInContext(ui('carta.js')+'\nthis.C=LivCarta;',caja);
   caja.C.arranca({envia:async d=>{hecho.push(['envia',plano(d)]);return envia(d)},pon:()=>hecho.push(['pon']),cierra:()=>hecho.push(['cierra']),hecho:(t,b)=>hecho.push(['hecho',t,!!b])});
   return {C:caja.C,ids,hecho,manda:()=>ids.redacta.onsubmit({preventDefault(){}})};

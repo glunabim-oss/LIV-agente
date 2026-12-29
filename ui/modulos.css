@@ -326,10 +326,29 @@ summary.icono::-webkit-details-marker{display:none}
 .ca-hoja{flex:1;min-height:0;overflow-y:auto;padding-right:6px;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
 .ca-hoja h5:first-child{margin-top:4px}
 .ca-hoja>ul,.ca-hoja>.busca{max-width:860px}
-.ca-hoja .obra-archivos{max-height:none;overflow:visible}
+.ca-hoja .obra-archivos{max-height:none;margin-right:-6px;overflow:visible}
 .ca-dos{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:36px;align-items:start}
 .ca-dos>section{min-width:0}
 .ca-dos>section[hidden]{display:none}
+/* Lo entregado de un proyecto: a quien, y cada documento con lo que le pasa hoy. */
+.panel li.eg-una{display:block;padding:10px 0}
+.eg-una p{margin:0}
+.eg-quien{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}
+.panel .eg-quien b{font-size:14px;font-weight:600;white-space:normal;color:var(--texto)}
+.eg-quien span{font-size:12.5px;color:var(--apagado)}
+.eg-doc{display:flex;flex-direction:column;align-items:flex-start;padding:4px 0 0 12px}
+.panel .eg-doc b{max-width:100%;font-size:13.5px;font-weight:500;white-space:normal;overflow-wrap:anywhere;color:var(--suave)}
+.eg-doc span{font-size:12.5px;color:var(--apagado)}
+.eg-doc.eg-atras,.eg-atras span{color:var(--aviso-hondo)}
+.ca-hoja p.eg-doc.eg-atras{font-size:12.5px;color:var(--aviso-hondo)}
+.panel .eg-pasada b{color:var(--apagado)}
+.eg-una .ca-liso{padding:2px 0 0;font-size:12.5px}
+.eg-forma{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;margin:6px 0 14px}
+.eg-forma[hidden]{display:none}
+.eg-forma label{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:12.5px;color:var(--rotulo)}
+.eg-forma label:first-child,.eg-forma .obra-botones{grid-column:1/-1}
+.eg-forma input,.eg-forma select{width:100%;min-width:0;padding:8px 10px;border:1px solid var(--borde);border-radius:8px;background:#fff;font:inherit;font-size:14px;color:var(--texto)}
+.an-sabe{font-size:13px;line-height:1.5;color:var(--suave);overflow-wrap:anywhere}
 .ca-lleva{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-top:20px}
 .ca-lleva:first-child{margin-top:4px}
 .ca-lleva h5{margin:0 0 6px}

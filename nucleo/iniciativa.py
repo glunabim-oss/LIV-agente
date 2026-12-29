@@ -16,10 +16,11 @@ import re
 import threading
 import time
 
-from . import agenda, correo, lugar, monday, pc, proyectos, reuniones, rutinas, tareas, tiempo
+from . import agenda, correo, entregado, lugar, monday, pc, proyectos, reuniones, rutinas, tareas, tiempo
 from .errores import Fallo
 
 TIPOS = {"tarea": "Tareas tuyas que vencen", "entrega": "Proyectos a punto de entregar", "parado": "Proyectos sin movimiento",
+         "revision": "Revisiones nuevas sin mandar a quien tiene la anterior",
          "monday": "Tareas de Monday que se pasan de fecha", "monday_sin": "Tareas de Monday que vencen y no lleva nadie",
          "monday_fallan": "Automatizaciones de Monday que fallan"}
 FABRICA = {"resumen": True, "avisos": True, "hora": "08:00", "hasta": "19:00", "dias": [0, 1, 2, 3, 4], "tope": 3, "callados": [], "pausa": ""}
@@ -29,6 +30,7 @@ JUNTOS = 3                      # cosas en un mismo aviso
 A_LA_VISTA = 4                  # renglones de «Ojo con» en el resumen
 IMPORTA, IMPORTA_SIN_RESUMEN = 50, 40
 SIGUE_SIN = 15                  # la hora en que una tarea de hoy sin hacer vuelve a contar
+ASENTADA = 86400                # segundos sin tocar una revision nueva para avisar de ella: antes, se esta haciendo
 PARADO = 10                     # dias sin apuntes ni tareas
 FRESCO = 2 * 3600               # lo de Monday, si es mas viejo, se vuelve a mirar antes
 ESPERA = 90                     # segundos que se espera a Monday
@@ -188,6 +190,14 @@ def _de_proyectos(ahora: dt.datetime) -> list[dict]:
     return out
 
 
+def _de_entregado(ahora: dt.datetime) -> list[dict]:
+    """Quien se ha quedado con una revision que ya no es la ultima. Cada revision nueva se dice una vez."""
+    return [{"tipo": "revision", "clave": f"rev:{a['n']}:{a['rel']}"[:300], "peso": 52, "avisa": ahora.timestamp() - a["tocado"] > ASENTADA,
+             "va": {"tema": "proyectos", "proyecto_n": a["n"], "hoja": "archivos"},
+             "texto": f"En {_entre_comillas(a['proyecto'], 50)} ya está {_entre_comillas(a['nombre'], 60)} y {a['quien']} {'tienen' if a['varios'] else 'tiene'} la revisión {a['tiene']}"}
+            for a in entregado.atrasadas(ahora)]
+
+
 def _de_monday(ahora: dt.datetime) -> tuple[list[dict], dict]:
     """Lo de los tableros que se siguen, y las cuentas. Con lo mirado hace mas de un dia no se dice nada."""
     e = monday._estado() if monday.conectado() else {}
@@ -222,7 +232,7 @@ def _de_monday(ahora: dt.datetime) -> tuple[list[dict], dict]:
 def _asuntos(ahora: dt.datetime) -> tuple[list[dict], dict]:
     """Todo lo que podria decirse, lo mas importante primero, y las cuentas de Monday. Una pieza que falla no calla a las demas."""
     out, cuentas = [], {}
-    for mira in (_de_tareas, _de_proyectos, _de_monday):
+    for mira in (_de_tareas, _de_proyectos, _de_entregado, _de_monday):
         try:
             got = mira(ahora)
         except Exception:                          # noqa: BLE001 - un dato roto en un sitio no apaga la iniciativa

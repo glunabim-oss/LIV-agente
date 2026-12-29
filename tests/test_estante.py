@@ -240,8 +240,8 @@ class LlevarTests(Caso):
         self.falla("ARCHIVO_YA", hace="copia", id=self.id("CL-03_Rev01.pdf"), proyecto=self.obra_n)
 
     def test_it_is_put_ready_for_the_next_mail_and_not_sent(self):
-        with mock.patch.object(correo, "adjunta", side_effect=lambda nombre, datos: {"archivos": [nombre, len(datos)]}) as pon:
-            self.assertEqual(estante.desde_ventana({"hace": "correo", "id": self.id("Despiece.png")}), {"archivos": ["Despiece.png", len(PNG)]})
+        with mock.patch.object(correo, "adjunta", side_effect=lambda nombre, datos, ruta="": {"archivos": [nombre, len(datos), Path(ruta).name]}) as pon:
+            self.assertEqual(estante.desde_ventana({"hace": "correo", "id": self.id("Despiece.png")}), {"archivos": ["Despiece.png", len(PNG), "Despiece.png"]})
         self.assertEqual(pon.call_count, 1)
 
     def test_monday_first_shows_the_plan_and_only_uploads_with_the_second_click(self):

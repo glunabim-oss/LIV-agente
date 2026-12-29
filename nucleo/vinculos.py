@@ -75,6 +75,17 @@ def _de_marca(todo: dict, uid: str, lista: list[dict]) -> dict | None:
     return next((p for p in lista if r and p["id"] == r["n"] and p["creado"] == r["creado"]), None)
 
 
+def marca(n) -> str:
+    """La marca de un proyecto de este PC, para que otra cosa lo recuerde aunque cambie de nombre. Se le pone si no la tenia."""
+    with CERROJO:
+        todo, p = _todo(), proyectos.uno(n)
+        uid, r = _suyo(todo, p)
+        if not uid:
+            uid, r = _marca(todo, p)
+            _guarda(todo)
+        return uid
+
+
 # ───── Con Monday ─────
 
 def _codigo(x: dict) -> tuple:
