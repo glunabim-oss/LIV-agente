@@ -163,18 +163,27 @@ class PaginaTests(unittest.TestCase):
     def test_the_window_wears_the_brand(self):
         # La cabecera lleva el logo de GELA Engineering Lab, con su nombre para quien no ve la imagen.
         pagina = (UI / "index.html").read_text(encoding="utf-8")
-        self.assertRegex(pagina, r'<button type="button" class="marca" data-escena="ella"[^>]*><img src="/gela\.svg" alt="GELA Engineering Lab"[^>]*><b>LIV</b></button>')
+        self.assertRegex(pagina, r'<button type="button" class="marca" data-escena="ella"[^>]*><img src="/gela\.svg" alt="GELA Engineering Lab"[^>]*><b><img src="/nombre-liv\.svg" alt="LIV"[^>]*></b></button>')
         hoja = (UI / "cara.css").read_text(encoding="utf-8")
         self.assertIn("url(/plano.svg)", hoja)
+        # El nombre es un dibujo con su propia letra: nada de fuera, y ningun relleno que no sea el suyo.
+        nombre = (UI / "nombre-liv.svg").read_text(encoding="utf-8")
+        self.assertTrue(nombre.startswith("<svg "))
+        self.assertEqual(nombre.count("url("), nombre.count("url(#azul)"))
+        for prohibido in ("<script", "href=", "<image", "<foreignObject", "<text", "onload"):
+            self.assertNotIn(prohibido, nombre)
         # Los dos colores del logo, tal cual: en el logo, en el icono y, el cian, en la hoja.
         logo = (UI / "gela.svg").read_text(encoding="utf-8")
-        icono = (UI / "liv.svg").read_text(encoding="utf-8")
+        icono = (UI / "icono-liv.svg").read_text(encoding="utf-8")
+        self.assertIn('<link rel="icon" href="/icono-liv.svg">', pagina)
+        # Con otra direccion que el de antes: el navegador guarda el icono por su direccion.
+        self.assertFalse((UI / "liv.svg").exists())
         for dibujo in (logo, icono):
             self.assertIn('"#002047"', dibujo)
             self.assertIn('"#03b3fe"', dibujo)
         self.assertIn("--acento-claro:#03b3fe;", hoja)
         # Un dibujo es una imagen, no una pagina: sin guiones, sin nada de fuera.
-        for nombre in ("gela.svg", "liv.svg", "plano.svg"):
+        for nombre in ("gela.svg", "icono-liv.svg", "plano.svg"):
             dibujo = (UI / nombre).read_text(encoding="utf-8")
             self.assertTrue(dibujo.startswith("<svg "), nombre)
             for prohibido in ("<script", "href=", "http://www.w3.org/1999/xlink", "url(", "<image", "<foreignObject", "onload"):
@@ -218,9 +227,13 @@ class PaginaTests(unittest.TestCase):
         pagina = (UI / "index.html").read_text(encoding="utf-8")
         nav = pagina[pagina.index('<nav class="temas"'):]
         nav = nav[:nav.index("</nav>")]
-        self.assertEqual(re.findall(r'data-escena="(\w+)" aria-pressed="false"><svg class="dib".*?</svg><span>([^<]+)</span>', nav),
+        self.assertEqual(re.findall(r'data-escena="(\w+)" aria-pressed="false"><svg class="dib dos".*?</svg><span>([^<]+)</span>', nav),
                          [("ella", "LIV"), ("charla", "Trabajar"), ("monday", "Monday"), ("agenda", "Agenda"), ("proyectos", "Proyectos"), ("reuniones", "Reuniones"),
                           ("correo", "Correo"), ("contactos", "Contactos"), ("archivos", "Archivos"), ("pc", "Tu PC")])
+        # Cada dibujo, en sus dos tonos: la masa y el detalle.
+        for dibujo in re.findall(r"<svg.*?</svg>", nav):
+            self.assertRegex(dibujo, r'class="s"')
+            self.assertRegex(dibujo, r'class="f"')
         # Lo que no tiene pestaña se alcanza por otro sitio.
         for fuera in ("cuaderno", "conexiones"):
             self.assertRegex(pagina.replace(nav, ""), rf'<button[^>]*data-escena="{fuera}"')

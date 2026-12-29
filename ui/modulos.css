@@ -659,7 +659,7 @@ summary.icono::-webkit-details-marker{display:none}
 @media (max-width:1279px){.ca-dos{grid-template-columns:minmax(0,1fr);gap:8px}.obra-cabeza{flex-wrap:wrap}}
 @media (max-width:719px){.ca-titulos{display:none}.panel li.ca-fila{grid-template-columns:minmax(0,1fr) auto}.ca-fase,li.ca-fila .ca-avance{display:none}}
 @media (max-width:1279px){.reloj #fecha{display:none}}
-@media (max-width:899px){.buscador{position:relative;left:auto;transform:none;width:auto;flex:1 1 120px}}
+@media (max-width:899px){.buscador{position:relative;left:auto;transform:none;width:auto;flex:1 1 120px;min-width:0}}
 @media (max-width:719px){.temas{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;scrollbar-width:none}.temas button{flex:none}.reloj{display:none}}
 @media (max-width:719px){.sem{overflow-x:auto}.sem-cab,.sem-todo,.sem-horas{min-width:620px}}
 @media (max-width:1279px){.vivo .fila span{width:160px}.pc-sonido .aparato{grid-template-columns:160px minmax(0,1fr) auto}.pc-teclas>span{width:160px}}

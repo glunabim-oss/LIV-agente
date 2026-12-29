@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 97.43 40" role="img" aria-label="LIV">
+  <title>LIV</title>
+  <defs><linearGradient id="azul" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="97.43" y2="0"><stop offset="0" stop-color="#0a3fd0"/><stop offset="1" stop-color="#0a9bff"/></linearGradient></defs>
+  <path fill="url(#azul)" d="M0 0H6.14V32.34H24.93V38.22H0ZM41.47 0H47.61V38.22H41.47ZM70.5 0 82.52 29.92 79 29.24 90.24 0H97.43L80.31 40L63.2 0Z"/>
+</svg>
