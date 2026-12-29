@@ -1262,6 +1262,7 @@ puesta, y «Editar» cambia sus datos o la borra, con dos clics.
 empresa), sus últimos correos, sus citas, las reuniones en que estuvo, lo
 que el acta dice que quedó en hacer, y tus notas sobre ella. Una cita o una
 reunión sale si dice su nombre completo: con solo «Luis» podría ser otro.
+Lo del acta que aún no has aprobado lleva «por revisar».
 Los correos son los de la última vez que se miró tu bandeja. En el
 panel del correo, un correo abierto trae «Guardar contacto» si quien lo
 escribe no está, y «Ver su ficha» si está. Nada de eso pasa por Claude ni
@@ -1455,16 +1456,34 @@ seguir con otra cosa. Entonces tienes:
   actas de antes no traen los minutos: «Rehacer el acta» los pone.)
 - CORREGIRLA: un clic en el resumen, en un acuerdo o en un pendiente lo abre
   para cambiarlo; vacío, se quita. A cada pendiente le pones su fecha.
-- «Aprobar acta», cuando la das por buena. Si luego la cambias, vuelve a
-  estar en revisión, y el Word se hace de nuevo.
-- «A tareas»: los pendientes pasan a tu lista, uno a uno o todos, con su
-  fecha y su proyecto.
-- «Guardar en Word»: el acta en Documentos\LIV.
+- APROBARLA PUNTO POR PUNTO. El acta la escribe una máquina: hasta que lo
+  apruebas, nada cuenta. «Aprobar», al lado de cada uno. Un acuerdo aprobado
+  sale en la ficha de su proyecto, en «Reuniones»; un pendiente aprobado pasa
+  además a tus tareas, con su proyecto, su responsable y su fecha. «Aprobar
+  acta» aprueba de una vez todo lo que queda.
+- «Guardar en Word»: el acta en Documentos\LIV. Si aún no la has aprobado,
+  el Word pone que es un borrador.
 - «Preparar correo»: deja el Word puesto para adjuntar y el correo empezado.
   A quién va lo dices tú, y no sale sin tu permiso.
-- «A la bitácora»: los acuerdos, en la bitácora del proyecto.
-También hablando: «¿qué quedamos en la reunión del martes?», «pasa los
-pendientes de la reunión a mis tareas», «guárdame el acta en Word».
+- «A la bitácora»: los acuerdos aprobados, en la bitácora del proyecto.
+También hablando: «¿qué quedamos en la reunión del martes?», «aprueba lo de
+Luis», «pasa los pendientes de la reunión a mis tareas», «guárdame el acta en
+Word». Para aprobar te enseña cuáles son y espera tu clic.
+
+SI ALGO CAMBIA DESPUÉS DE APROBARLO:
+- Corriges un punto: vuelve a estar por revisar, y dice qué ponía cuando lo
+  aprobaste. Al aprobarlo cambia su tarea; no crea otra. Los demás siguen
+  aprobados.
+- Habías cambiado tú esa tarea: no la piso. Te enseño las dos fechas (o los
+  dos textos) y eliges: «Vale el acta» o «Vale mi tarea».
+- Quitas un punto del acta: su tarea no se borra sola. Sale en «Por decidir»,
+  con «Quitar su tarea» y «Dejar la tarea». Si ya está hecha o la cambiaste
+  tú, se queda.
+- Rehaces el acta: lo que dice lo mismo sigue aprobado. Lo que se parece te
+  lo enseño como el mismo, para que lo apruebes o digas «No es el mismo». Y
+  lo aprobado que el acta nueva no trae sale en «Por decidir».
+- Le diste a «Aprobado» sin querer: otro clic lo deja por revisar.
+Las tareas que borras no vuelven solas: en su punto, «Apuntarla otra vez».
 
 SI YA TIENES EL AUDIO (del móvil, de una llamada), «Importar audio…» lo
 trae.

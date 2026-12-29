@@ -10,7 +10,7 @@ en el codigo por su cuenta (nucleo/lee_codigo.py), con su nombre cada cosa.
 """
 from __future__ import annotations
 
-from . import control_cad, entrega, lee_codigo, maquetas, orden_cad, orden_revit, plano, programas
+from . import control_cad, entrega, lee_codigo, maquetas, orden_cad, orden_revit, plano, programas, reuniones
 from .orden_cad import corto as _corto, hace as _hace
 from .propuesta import Propuesta
 
@@ -80,6 +80,8 @@ def claro(herramienta: str, args: dict, propuesta: Propuesta | None = None) -> d
             sale = control_cad.claro(propuesta)
         elif herramienta == "informe":
             sale = entrega.claro(propuesta)
+        elif herramienta == "usar_acta":
+            sale = reuniones.claro(propuesta)
         elif herramienta == "ejecutar":
             sale = {"que": _corto(args.get("para_que")) or "Ejecutar una orden", "donde": "Tu PC, con una orden de Windows", "puntos": [], "vuelta": "", "si": "Sí, ejecutar",
                     "ojo": ["Es una orden libre: puede cambiar cosas de tu PC. La tienes entera en los detalles."], "abre": True}

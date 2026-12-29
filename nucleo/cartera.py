@@ -113,6 +113,7 @@ def viste(base: dict, elegido=None, ahora: dt.datetime | None = None) -> dict:
     if ficha and o:
         ficha = {**ficha, **_fila(o, reparto.get(o["p"]["id"], []) if o["p"] else [], hoy), "solo_monday": o["p"] is None,
                  "alli": _alli(o["m"], hoy) if o["m"] else None, "reuniones": _reuniones(o["p"]["id"] if o["p"] else 0, hoy),
+                 "acordado": reuniones.de_proyecto(o["p"]["id"] if o["p"] else 0, hoy),
                  "enlace": vinculos.enlace(o, obras), "correos": vinculos.correos(o, obras, correo.visto().get("lista")), "cambios": vinculos.cambios(o, obras)}
         ficha["entrega_larga"] = agenda.fecha_larga(dt.date.fromisoformat(ficha["entrega"])) if ficha["entrega"] else ""
         otra = o["m"]["dia"] if o["p"] and o["m"] else ""

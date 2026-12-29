@@ -27,8 +27,9 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from . import agenda, archivos, averias, correo, encargos, hilo, lugar, nube, pc, proyectos, redacta, registro, tareas, vozpro
+from . import acuerdos, agenda, archivos, averias, correo, encargos, hilo, lugar, nube, pc, proyectos, redacta, registro, tareas, vozpro
 from .errores import Fallo
+from .propuesta import Propuesta
 
 CERROJO = threading.RLock()
 TOPE = 200                    # reuniones que se guardan
@@ -1013,15 +1014,21 @@ def _acta_dicha(r: dict) -> str:
     if acta["temas"]:
         lineas.append("Temas:")
         lineas += [f"- {t['tema']}: {t['dicho']}" for t in acta["temas"]]
+    puntos = _puntos(r)[1]["puntos"]
+    como = lambda p: " · aprobado" if p["estado"] == "aprobado" else " · por revisar"          # noqa: E731
+    faltan = sum(1 for p in puntos if p["estado"] == "revisar")
+    if puntos:
+        lineas.append("La persona ha aprobado todos los puntos." if not faltan else
+                      f"La persona ha aprobado {len(puntos) - faltan} de {len(puntos)} puntos: los que ponen «por revisar» los ha escrito la máquina y aún no cuentan.")
     if acta["acuerdos"]:
         lineas.append("Acuerdos:")
-        lineas += [f"- {a}" for a in acta["acuerdos"]]
+        lineas += [f"- {p['que']}{como(p)}" for p in puntos if p["clase"] == "acuerdo"]
     if acta["pendientes"]:
         lineas.append("Pendientes:")
-        for p in acta["pendientes"]:
-            cuando = f" · para el {agenda.fecha_larga(dt.date.fromisoformat(p['cuando']))}" if p["cuando"] else ""
-            lineas.append(f"- {p['que']}" + (f" · {p['quien']}" if p["quien"] else "") + cuando
-                          + (" · ya apuntado como tarea" if p["tarea"] else ""))
+        for p in puntos:
+            if p["clase"] == "pendiente":
+                cuando = f" · para el {agenda.fecha_larga(dt.date.fromisoformat(p['cuando']))}" if p["cuando"] else ""
+                lineas.append(f"- {p['que']}" + (f" · {p['quien']}" if p["quien"] else "") + cuando + como(p) + (" · en sus tareas" if p["tarea"] else ""))
     if acta["dudas"]:
         lineas.append("Por confirmar:")
         lineas += [f"- {d}" for d in acta["dudas"]]
@@ -1092,7 +1099,27 @@ def cambia(n: int, titulo=None, proyecto=None) -> dict:
     if proyecto is not None:
         campos["proyecto"] = _cual_proyecto(proyecto, True)
         campos["hechas"] = {"bitacora": False, "word": ""}
-    return _cambia(n, **campos) if campos else _una(_todo(), n)
+    if not campos:
+        return _una(_todo(), n)
+    with CERROJO:
+        antes = _una(_todo(), n)
+        hecha = _cambia(n, **campos)
+        if proyecto is not None and hecha["proyecto"] != antes["proyecto"] and hecha["acta"]:
+            _muda(hecha, _nombre_proyecto(antes))
+    return hecha
+
+
+def _muda(r: dict, antes: str) -> None:
+    """La reunion es de otro proyecto: las tareas que salieron de ella van con el, menos las que la persona movio."""
+    cuentas, reg = _puntos(r)
+    nombre = _nombre_proyecto(r)
+    for p in reg["puntos"]:
+        t = acuerdos.tarea_de(p)
+        if t and not t["hecha"] and t["proyecto"] == p["tarea"]["es"]["proyecto"] and agenda._plano(t["proyecto"]) == agenda._plano(antes):
+            tareas.cambia(t["id"], proyecto=nombre)
+            p["tarea"]["es"] = acuerdos._foto(tareas.una(t["id"]))
+        p["anotado"] = False
+    acuerdos.guarda(cuentas)
 
 
 def _borra_archivos(r: dict, solo_audio: bool = False) -> None:
@@ -1115,6 +1142,12 @@ def quita(n: int) -> dict:
         _GRABA.pop(n, None)
         todo["reuniones"].remove(r)
         _guarda(todo)
+        cuentas = acuerdos.todo()
+        if cuentas["reuniones"].pop(str(n), None):
+            try:
+                acuerdos.guarda(cuentas)
+            except Fallo:
+                pass                             # sin su reunion no lo usa nadie: el numero no se repite
         _borra_archivos(r)
         if _ULTIMA["n"] == n:
             _ULTIMA["n"] = None
@@ -1137,64 +1170,161 @@ def quita_audio(n: int) -> dict:
     return {"sin_audio": True}
 
 
-def _tarea_de(p: dict) -> str:
-    """Un pendiente dicho como tarea: lo que hay que hacer y, si es de otro, de quien."""
-    de_otro = p["quien"] and agenda._plano(p["quien"]) not in ("tu", "yo", "nosotros", "todos")
-    return (p["que"] + (f" ({p['quien']})" if de_otro else ""))[:tareas.TEXTO]
+# ───── Punto por punto: revisar, aprobar, y a las tareas ─────────────────
+def _puntos(r: dict, guarda: bool = False) -> tuple[dict, dict]:
+    """Lo que se sabe de cada punto del acta, en su orden. Con `guarda`, si ha habido que emparejarlos se deja escrito."""
+    with CERROJO:
+        cuentas = acuerdos.todo()
+        reg, cambio = acuerdos.al_dia(cuentas, r)
+        if cambio and guarda:
+            acuerdos.guarda(cuentas)
+    return cuentas, reg
 
 
-def a_tareas(n: int, cuales=None, ahora: dt.datetime | None = None) -> dict:
-    """Apuntar como tareas los pendientes del acta (los que se digan, o todos los que falten)."""
+def _version(r: dict, reg: dict) -> str:
+    acta = r["acta"]
+    return acuerdos.sena(acta["resumen"], acta["temas"], acta["asistentes"], [acuerdos.de_punto(p) for p in reg["puntos"]])
+
+
+def _con_acta(n: int) -> tuple[dict, dict]:
+    todo = _todo()
+    r = _una(todo, n)
+    if not r["acta"]:
+        raise Fallo("Esa reunión todavía no tiene acta.", "REUNION_SIN_ACTA", 409)
+    return todo, r
+
+
+CAMBIADA = "El acta ha cambiado desde que la estabas viendo. Mírala otra vez y apruébala."
+
+
+def aprueba(n: int, si: bool = True, sena=None, cuales: dict | None = None, manda: str = "", ahora: dt.datetime | None = None) -> dict:
+    """La persona da por buena el acta, o solo algunos puntos (`cuales`: la marca de cada uno y lo que se veia de el).
+
+    Lo aprobado cuenta desde entonces: un pendiente pasa a las tareas con su proyecto, su responsable y su fecha. Se aprueba
+    lo que se estaba viendo: si ha cambiado, no. Y si la persona habia cambiado esa tarea, decide ella que vale."""
     ahora = ahora or dt.datetime.now()
     with CERROJO:
-        todo = _todo()
-        r = _una(todo, n)
-        if not r["acta"]:
-            raise Fallo("Esa reunión todavía no tiene acta.", "REUNION_SIN_ACTA", 409)
-        pendientes = r["acta"]["pendientes"]
-        if cuales is None:
-            elegidos = [i for i, p in enumerate(pendientes) if not p["tarea"]]
-        else:
-            if not isinstance(cuales, list) or any(isinstance(i, bool) or not isinstance(i, int) for i in cuales):
-                raise Fallo("Falta decir qué pendientes.", "REUNION_CUALES", 400)
-            elegidos = [i for i in dict.fromkeys(cuales) if 0 <= i < len(pendientes) and not pendientes[i]["tarea"]]
-        nombre, apuntadas = _nombre_proyecto(r) or None, 0
-        for i in elegidos:
-            p = pendientes[i]
-            try:
-                tareas.pon(_tarea_de(p), p["cuando"] or None, nombre, ahora)
-            except Fallo as exc:
-                if exc.code == "TAREAS_LLENO":
-                    raise
-                tareas.pon(_tarea_de(p), None, nombre, ahora)      # una fecha que ya no vale no impide apuntarla
-            p["tarea"] = True
-            apuntadas += 1
-        if apuntadas:
+        todo, r = _con_acta(n)
+        if not si:
+            r["aprobada"], r["hechas"]["word"] = False, ""
             _guarda(todo)
-    return {"apuntadas": apuntadas}
-
-
-def aprueba(n: int, si: bool = True) -> None:
-    """La persona da el acta por buena (o deja de darla)."""
-    with CERROJO:
-        todo = _todo()
-        r = _una(todo, n)
-        if not r["acta"]:
-            raise Fallo("Esa reunión todavía no tiene acta.", "REUNION_SIN_ACTA", 409)
-        r["aprobada"] = si
+            return {"aprobados": 0, "nuevas": 0, "cambiadas": 0, "chocan": 0}
+        cuentas, reg = _puntos(r, True)
+        if cuales is None:
+            if sena is not None and sena != _version(r, reg):
+                raise Fallo(CAMBIADA, "ACUERDO_CAMBIADO", 409)
+            elegidos = [p for p in reg["puntos"] if p["estado"] == "revisar"]
+        else:
+            suyos = {p["uid"]: p for p in reg["puntos"]}
+            if any(u not in suyos or (s is not None and s != acuerdos.de_punto(suyos[u])) for u, s in cuales.items()):
+                raise Fallo(CAMBIADA, "ACUERDO_CAMBIADO", 409)
+            elegidos = [p for p in reg["puntos"] if p["uid"] in cuales and p["estado"] == "revisar"]
+        va, nombre, mal = [], _nombre_proyecto(r) or None, None
+        for p in elegidos:
+            try:
+                va.append(acuerdos.aprueba(p, nombre, ahora, manda if cuales is not None else ""))
+            except Fallo as exc:
+                mal = exc                        # lo que ya se ha apuntado queda dicho; lo demas sigue por revisar
+                break
+        acuerdos.guarda(cuentas)
+        for clase, punto in zip(("acuerdo", "pendiente"), ("acuerdos", "pendientes")):
+            for i, p in enumerate(x for x in reg["puntos"] if x["clase"] == clase):
+                if punto == "pendientes":
+                    r["acta"]["pendientes"][i]["tarea"] = p["tarea"] is not None
+        if cuales is None and mal is None and "choque" not in va:
+            r["aprobada"] = True
+        r["hechas"].update(word="", bitacora=False)
         _guarda(todo)
+    if mal:
+        raise mal
+    return {"aprobados": sum(1 for x in va if x != "choque"), "nuevas": va.count("nueva"), "cambiadas": va.count("cambia") + (va.count("choque") if manda else 0),
+            "chocan": 0 if manda else va.count("choque")}
+
+
+def punto(n: int, uid, hace: str, sena=None, ahora: dt.datetime | None = None) -> dict:
+    """Lo que la persona decide sobre un punto del acta, con un clic en el."""
+    ahora = ahora or dt.datetime.now()
+    if hace in ("aprueba", "acta", "tarea"):
+        return aprueba(n, cuales={str(uid): sena}, manda="" if hace == "aprueba" else hace, ahora=ahora)
+    with CERROJO:
+        todo, r = _con_acta(n)
+        cuentas, reg = _puntos(r, True)
+        suelto = next((p for p in reg["sueltos"] if p["uid"] == uid), None)
+        p = next((p for p in reg["puntos"] if p["uid"] == uid), None)
+        if hace in ("deja", "quita_tarea", "vuelve"):
+            if suelto is None:
+                raise Fallo("Eso ya está decidido.", "ACUERDO_NADA", 404)
+            reg["sueltos"].remove(suelto)
+            t = acuerdos.tarea_de(suelto)
+            if hace == "quita_tarea" and t:
+                if t["hecha"] or acuerdos.cambiada(suelto, t):
+                    raise Fallo("Esa tarea ya está hecha o la cambiaste tú: se queda. Si no la quieres, bórrala en la Agenda.", "ACUERDO_TAREA_TUYA", 409)
+                tareas.quita(t["id"])
+            elif hace == "vuelve":
+                clase, acta = suelto["clase"], r["acta"]
+                if clase == "acuerdo":
+                    acta["acuerdos"].append(suelto["que"])
+                    acta["minutos"].append(-1)
+                    sitio = sum(1 for x in reg["puntos"] if x["clase"] == "acuerdo")
+                else:
+                    acta["pendientes"].append({"que": suelto["que"], "quien": suelto["quien"], "cuando": suelto["cuando"], "tarea": suelto["tarea"] is not None, "minuto": -1})
+                    sitio = len(reg["puntos"])
+                reg["puntos"].insert(sitio, {**suelto, "estado": "aprobado" if suelto["ok"] else "revisar", "parece": False})
+                r["aprobada"] = r["aprobada"] and bool(suelto["ok"])
+        elif p is None:
+            raise Fallo(CAMBIADA, "ACUERDO_CAMBIADO", 409)
+        elif hace == "revisa":
+            p["estado"], r["aprobada"] = "revisar", False
+        elif hace == "distinto":
+            acuerdos.distinto(reg, p)
+        elif hace == "otra":
+            acuerdos.otra_vez(p, _nombre_proyecto(r) or None, ahora)
+        else:
+            raise Fallo("Con un punto del acta se puede: aprobarlo, volver a revisarlo o decidir qué pasa con su tarea.", "ACUERDO_QUE", 400)
+        acuerdos.guarda(cuentas)
+        r["hechas"]["word"] = ""
+        _guarda(todo)
+    return {}
+
+
+def de_proyecto(n: int, hoy: dt.date) -> list[dict]:
+    """Lo que se ha acordado en un proyecto y la persona ha aprobado: de quien es, para cuando, y como va su tarea."""
+    salen = []
+    for r in sorted((r for r in _todo()["reuniones"] if n and r["proyecto"] == n and r["acta"]), key=lambda r: (r["cuando"], r["id"]), reverse=True):
+        for p in _puntos(r)[1]["puntos"]:
+            if p["estado"] == "aprobado":
+                como, t = acuerdos.vista(p, hoy)["como"], acuerdos.tarea_de(p)
+                para = t["para"] if t else p["cuando"]            # si la persona le cambio la fecha a su tarea, vale la suya
+                salen.append({"que": p["que"], "quien": p["quien"], "dia": acuerdos._dia(para, hoy) if para else "", "clase": p["clase"], "como": como,
+                              "tarde": bool(para) and para < hoy.isoformat() and como in ("va", "antes"), "reunion": r["id"], "en": r["titulo"], "del": _dia_corto(r, hoy)})
+    return salen
+
+
+def acordado(cual) -> str:
+    """Para Claude, al pie de la ficha de un proyecto: lo que la persona ha aprobado de sus reuniones."""
+    try:
+        suyo = proyectos._halla(proyectos._todo(), cual)["id"]
+    except Fallo:
+        return ""
+    hay = de_proyecto(suyo, dt.date.today())
+    if not hay:
+        return ""
+    como = {"hecha": "hecho", "va": "en sus tareas", "antes": "en sus tareas"}
+    lineas = ["- " + " · ".join(x for x in (a["que"], a["quien"], a["dia"], como.get(a["como"], ""), f"reunión n.º {a['reunion']}") if x) for a in hay[:12]]
+    return "\nAcordado en sus reuniones, aprobado por la persona:\n" + "\n".join(lineas) + (f"\n… y {len(hay) - 12} más, en sus actas." if len(hay) > 12 else "")
 
 
 def corrige(n: int, dato: dict) -> None:
     """Un arreglo de la persona en el acta: el resumen, un acuerdo, o que, quien y para cuando de un pendiente. Dejar
-    vacio un acuerdo o un pendiente lo quita. Corregida, vuelve a estar por aprobar, y el Word de antes ya no vale."""
+    vacio un acuerdo o un pendiente lo quita. Lo corregido vuelve a estar por aprobar, y el Word de antes ya no vale."""
     parte, i = str(dato.get("parte") or ""), dato.get("i")
     with CERROJO:
-        todo = _todo()
-        r = _una(todo, n)
-        if not r["acta"]:
-            raise Fallo("Esa reunión todavía no tiene acta.", "REUNION_SIN_ACTA", 409)
+        todo, r = _con_acta(n)
         acta = r["acta"]
+        cuentas, reg = _puntos(r, True)
+        suyos = [p for p in reg["puntos"] if acuerdos.CLASES[p["clase"]] == parte]
+        if dato.get("uid"):                      # por su marca: la posicion ha podido cambiar mientras se escribia
+            i = next((j for j, p in enumerate(suyos) if p["uid"] == dato["uid"]), -1)
         if parte == "resumen":
             acta["resumen"] = _limpio(dato.get("texto"), 1800)
             if not acta["resumen"]:
@@ -1202,12 +1332,12 @@ def corrige(n: int, dato: dict) -> None:
         elif parte in ("acuerdos", "pendientes"):
             if isinstance(i, bool) or not isinstance(i, int) or not 0 <= i < len(acta[parte]):
                 raise Fallo("Eso ya no está en el acta.", "REUNION_ARREGLO", 404)
+            fuera = "texto" in dato and not _limpio(dato["texto"], 400)
             if parte == "acuerdos":
-                dicho = _limpio(dato.get("texto"), 400)
-                if dicho:
-                    acta["acuerdos"][i] = dicho
-                else:
+                if fuera:
                     del acta["acuerdos"][i], acta["minutos"][i]
+                else:
+                    acta["acuerdos"][i] = _limpio(dato.get("texto"), 400) or acta["acuerdos"][i]
             else:
                 p = acta["pendientes"][i]
                 if "cuando" in dato:
@@ -1219,8 +1349,14 @@ def corrige(n: int, dato: dict) -> None:
                     p["quien"] = _limpio(dato["quien"], 60)
                 if "texto" in dato:
                     p["que"] = _limpio(dato["texto"], tareas.TEXTO - 70)
-                    if not p["que"]:
-                        del acta["pendientes"][i]
+                if fuera:
+                    del acta["pendientes"][i]
+            if fuera:
+                acuerdos.quita(reg, suyos[i])
+            else:
+                dicho = acta["acuerdos"][i] if parte == "acuerdos" else acta["pendientes"][i]
+                acuerdos._cambia(suyos[i], {"que": dicho, "quien": "", "cuando": ""} if parte == "acuerdos" else {k: dicho[k] for k in ("que", "quien", "cuando")})
+            acuerdos.guarda(cuentas)
         else:
             raise Fallo("No sé qué parte del acta cambiar.", "REUNION_ARREGLO", 400)
         r["aprobada"], r["hechas"]["word"] = False, ""
@@ -1266,23 +1402,35 @@ def proximas(ahora: dt.datetime) -> list[dict]:
 
 
 def a_bitacora(n: int, ahora: dt.datetime | None = None) -> dict:
-    """Dejar en la bitacora del proyecto lo que se acordo en la reunion."""
+    """Dejar en la bitacora del proyecto los acuerdos aprobados de la reunion que aun no estan en ella."""
     with CERROJO:
-        todo = _todo()
-        r = _una(todo, n)
-        if not r["acta"]:
-            raise Fallo("Esa reunión todavía no tiene acta.", "REUNION_SIN_ACTA", 409)
+        todo, r = _con_acta(n)
         p = _proyecto(r)
         if p is None:
             raise Fallo("Esa reunión no es de ningún proyecto: dile antes de cuál.", "REUNION_SIN_PROYECTO", 409)
-        if r["hechas"]["bitacora"]:
-            return {"anotada": True}
-        acta = r["acta"]
-        dicho = ("Acuerdos: " + " · ".join(acta["acuerdos"])) if acta["acuerdos"] else acta["resumen"]
+        cuentas, reg = _puntos(r, True)
+        faltan = _por_anotar(r, reg)
+        if not faltan:
+            if any(x["anotado"] for x in reg["puntos"]) or r["hechas"]["bitacora"]:
+                return {"anotada": True}
+            raise Fallo("Todavía no has aprobado ningún acuerdo de esa reunión: aprueba antes los que valgan.", "ACUERDO_SIN_APROBAR", 409)
+        dicho = "Acuerdos: " + " · ".join(x["que"] for x in faltan) if faltan[0] is not None else r["acta"]["resumen"]
         proyectos.anota(p["id"], (f"Reunión «{r['titulo']}». " + dicho)[:proyectos.APUNTE], ahora)
+        for x in faltan:
+            if x is not None:
+                x["anotado"] = True
+        acuerdos.guarda(cuentas)
         r["hechas"]["bitacora"] = True
         _guarda(todo)
     return {"anotada": True}
+
+
+def _por_anotar(r: dict, reg: dict) -> list:
+    """Los acuerdos aprobados que faltan en la bitacora. En un acta sin acuerdos, su resumen ([None]), cuando se aprueba."""
+    son = [x for x in reg["puntos"] if x["clase"] == "acuerdo"]
+    if not son:
+        return [None] if r["aprobada"] and r["acta"]["resumen"] and not r["hechas"]["bitacora"] else []
+    return [x for x in son if x["estado"] == "aprobado" and not x["anotado"]]
 
 
 def _documento(r: dict) -> str:
@@ -1292,6 +1440,9 @@ def _documento(r: dict) -> str:
               f"**Fecha:** {_dia_largo(r)}" + (f" · **Duración:** {_dura(r['dura'])}" if r["dura"] else "")]
     if p:
         lineas.append(f"**Proyecto:** {p['nombre']}" + (f" ({p['cliente']})" if p["cliente"] else ""))
+    if not r["aprobada"]:
+        faltan = sum(1 for x in _puntos(r)[1]["puntos"] if x["estado"] == "revisar")
+        lineas.append("**Estado:** borrador, sin aprobar" + (f". Por revisar: {faltan} de {len(acta['acuerdos']) + len(acta['pendientes'])} puntos" if faltan else ""))
     if acta["asistentes"]:
         lineas.append("**Asistentes:** " + ", ".join(acta["asistentes"]))
     if acta["resumen"]:
@@ -1341,20 +1492,72 @@ def a_word(n: int, al_tocar=None) -> dict:
     return {"word": str(destino), "nombre": destino.name}
 
 
-def usa(cual, que, al_tocar=None) -> str:
+def _elige_puntos(r: dict, reg: dict, dicho) -> list[dict]:
+    """Los puntos por revisar que nombra la persona, por unas palabras de lo que dicen; sin palabras, todos."""
+    quedan = [p for p in reg["puntos"] if p["estado"] == "revisar"]
+    palabras = agenda._plano(dicho).split()
+    if not palabras:
+        return quedan
+    son = [p for p in quedan if all(x in agenda._plano(p["que"] + " " + p["quien"]) for x in palabras)]
+    if not son:
+        raise Fallo(f"Ningún punto por revisar de «{r['titulo']}» dice «{_limpio(dicho, 60)}».", "ACUERDO_NADA", 404)
+    return son
+
+
+def propone(args: dict) -> Propuesta:
+    """La tarjeta de `usar_acta`: que puntos se aprueban y que tareas salen de ellos. El clic es sobre esos."""
+    r, que = _halla(_todo(), args.get("reunion")), args.get("que")
+    if que != "aprobar":
+        return Propuesta.de({"bitacora": "Anotar en la bitácora los acuerdos aprobados de", "word": "Guardar en Word el acta de"}.get(que, "Usar el acta de") + f" «{r['titulo']}»", n=r["id"])
+    r = _con_acta(r["id"])[1]
+    reg = _puntos(r, True)[1]
+    son = _elige_puntos(r, reg, args.get("punto"))
+    choca = [p for p in son if acuerdos.hara(p) == "choque"]
+    van = [p for p in son if p not in choca]
+    if not van:
+        raise Fallo("En esos puntos la tarea la cambió la persona: qué vale lo decide ella en la pestaña Reuniones." if choca else
+                    "No queda ningún punto por aprobar en esa acta.", "ACUERDO_NADA", 409)
+    hoy, dichos = dt.date.today(), []
+    for p in van:
+        hara = {"nueva": "tarea nueva", "cambia": "cambia su tarea"}.get(acuerdos.hara(p), "")
+        dichos.append(" · ".join(x for x in (p["que"], p["quien"], acuerdos._dia(p["cuando"], hoy) if p["cuando"] else "", hara) if x))
+    entera = not args.get("punto") and not choca
+    _toca(r["id"])                               # el acta, entera, al lado de la tarjeta: es lo que se aprueba
+    return Propuesta.de(f"Aprobar en «{r['titulo']}»" + (f", de {_nombre_proyecto(r)}" if _nombre_proyecto(r) else "") + ":\n" + "\n".join("- " + d for d in dichos),
+                        n=r["id"], titulo=r["titulo"], proyecto=_nombre_proyecto(r), dichos=dichos, tareas=sum(1 for p in van if acuerdos.hara(p) in ("nueva", "cambia")),
+                        cuales={p["uid"]: acuerdos.de_punto(p) for p in van}, entera=_version(r, reg) if entera else "", chocan=len(choca))
+
+
+def claro(propuesta: Propuesta) -> dict:
+    d = propuesta.datos
+    if "cuales" not in d:
+        return {}
+    n, t = len(d["dichos"]), d["tareas"]
+    return {"que": f"Aprobar {n} punto{'s' if n != 1 else ''} del acta de «{d['titulo']}»", "donde": "Tus reuniones" + (f" · {d['proyecto']}" if d["proyecto"] else ""), "puntos": d["dichos"],
+            "ojo": ([f"Pone o cambia {t} tarea{'s' if t != 1 else ''} en tu agenda."] if t else []) + (["Hay puntos cuya tarea cambiaste tú: esos no se tocan, los decides en la pestaña Reuniones."] if d["chocan"] else []),
+            "vuelta": "Un punto aprobado se puede volver a revisar en la pestaña Reuniones.", "si": "Sí, aprobar"}
+
+
+def usa(args: dict, propuesta: Propuesta | None = None, al_tocar=None) -> str:
     """Lo que LIV puede hacer con un acta cuando se lo piden: lo mismo que los botones de la ventana."""
-    r = _halla(_todo(), cual)
+    que = args.get("que")
+    if que == "aprobar":
+        if propuesta is None:
+            raise Fallo("Un acta la aprueba la persona, con su clic.", "ACUERDO_PERMISO", 403)
+        d = propuesta.datos
+        hecho = aprueba(d["n"], sena=d["entera"]) if d["entera"] else aprueba(d["n"], cuales=d["cuales"])
+        _toca(d["n"])
+        partes = [f"{hecho['aprobados']} punto" + ("s" if hecho["aprobados"] != 1 else "") + f" de «{d['titulo']}» aprobado" + ("s" if hecho["aprobados"] != 1 else "")]
+        partes += [f"{k} tarea{'s' if k != 1 else ''} {dicho}{'s' if k != 1 else ''}" for k, dicho in ((hecho["nuevas"], "apuntada"), (hecho["cambiadas"], "cambiada")) if k]
+        return ", ".join(partes) + "."
+    r = _halla(_todo(), args.get("reunion"))
     _toca(r["id"])
-    if que == "tareas":
-        cuantas = a_tareas(r["id"])["apuntadas"]
-        return (f"Apuntadas {cuantas} tareas de «{r['titulo']}»." if cuantas else
-                "No había pendientes por apuntar: o el acta no trae ninguno, o ya estaban apuntados.")
     if que == "bitacora":
         a_bitacora(r["id"])
         return f"Apuntado en la bitácora de «{_nombre_proyecto(r)}»."
     if que == "word":
-        return f"El acta está guardada en {a_word(r['id'], al_tocar)['word']}."
-    raise Fallo("Con un acta se puede: apuntar sus pendientes, anotarla en la bitácora o guardarla en Word.",
+        return f"El acta está guardada en {a_word(r['id'], al_tocar)['word']}." + ("" if r["aprobada"] else " Pone que es un borrador: aún no está aprobada.")
+    raise Fallo("Con un acta se puede: aprobar sus puntos, anotar los aprobados en la bitácora o guardarla en Word.",
                 "REUNION_QUE", 400)
 
 
@@ -1410,6 +1613,14 @@ def _ficha(r: dict, hoy: dt.date) -> dict:
             {**p, "dia": (f"{agenda.DIAS[d.weekday()][:3]} {d.day} {agenda.MESES[d.month - 1][:3]}"
                           + (f" {d.year}" if d.year != hoy.year else "")) if p["cuando"] else ""}
             for p in acta["pendientes"] for d in [dt.date.fromisoformat(p["cuando"]) if p["cuando"] else hoy]]}
+        try:
+            reg = _puntos(r, True)[1]
+        except Fallo as exc:                     # sin poder guardarlo no hay marca que valga: el acta se ve, pero no se aprueba
+            acta.update(puntos=None, sueltos=[], sena="", no_guarda=str(exc))
+            reg = {"puntos": []}
+        else:
+            acta.update(puntos={lista: [acuerdos.vista(p, hoy) for p in reg["puntos"] if p["clase"] == clase] for clase, lista in acuerdos.CLASES.items()},
+                        sueltos=[acuerdos.vista_suelto(p, hoy) for p in reg["sueltos"]], sena=_version(r, reg))
     word = r["hechas"]["word"]
     return {**_fila(r, hoy), "n_proyecto": r["proyecto"] if _proyecto(r) else 0, "origen": r["origen"],
             "largo": _dia_largo(r), "acta": acta, "texto": r["texto"], "hablantes": r["hablantes"],
@@ -1420,7 +1631,8 @@ def _ficha(r: dict, hoy: dt.date) -> dict:
             "segundos": r["dura"], "carpeta": bool((_proyecto(r) or {}).get("carpeta")),
             "gente": _de_contactos(acta["asistentes"] if acta else []),
             "gasto": {"usd": r["gasto"]["usd"], "creditos": r["gasto"]["creditos"]},
-            "bitacora": r["hechas"]["bitacora"], "word": Path(word).name if word and Path(word).is_file() else "",
+            "bitacora": bool(acta) and not _por_anotar(r, reg) and (r["hechas"]["bitacora"] or any(p["anotado"] for p in reg["puntos"])),
+            "por_anotar": len(_por_anotar(r, reg)) if acta else 0, "word": Path(word).name if word and Path(word).is_file() else "",
             "en_ello": r["id"] in _EN_ELLO}
 
 
@@ -1497,9 +1709,9 @@ def desde_ventana(dato: dict, al_tocar=None) -> dict:
     elif "motor" in dato:
         elige_motor(dato.get("motor"))
         elegida = dato.get("elige") if isinstance(dato.get("elige"), int) else None
-    elif "tareas" in dato:
-        elegida = n("tareas")
-        hecho = a_tareas(elegida, dato.get("cuales"))
+    elif "punto" in dato:
+        elegida = n("punto")
+        hecho = punto(elegida, dato.get("uid"), str(dato.get("hace") or ""), dato.get("sena"))
         return {**ve(elegida), "id": elegida, **hecho}
     elif "bitacora" in dato:
         elegida = n("bitacora")
@@ -1524,7 +1736,8 @@ def desde_ventana(dato: dict, al_tocar=None) -> dict:
         abre_audio(elegida)
     elif "aprueba" in dato:
         elegida = n("aprueba")
-        aprueba(elegida, dato.get("si") is not False)
+        hecho = aprueba(elegida, dato.get("si") is not False, dato.get("sena"))
+        return {**ve(elegida), "id": elegida, **hecho}
     elif "elige" in dato:
         elegida = n("elige")
     return {**ve(elegida), "id": elegida}

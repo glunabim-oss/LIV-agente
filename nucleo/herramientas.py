@@ -823,7 +823,7 @@ CATALOGO = (
         "nombre en `proyecto`, y sus citas, con apuntar_cita nombrándolo en el título.",
         {"proyecto": {**TEXTO, "description": "Opcional. El nombre, el código o el n.º del proyecto, para ver su ficha."},
          "cerrados": {"type": "boolean", "description": "true para que la lista traiga también los cerrados."}},
-        lambda a: proyectos.dice(a.get("proyecto"), a.get("cerrados")) + (vinculos.dice(a["proyecto"]) + cuaderno.junto(a["proyecto"]) if a.get("proyecto") else ""),
+        lambda a: proyectos.dice(a.get("proyecto"), a.get("cerrados")) + (vinculos.dice(a["proyecto"]) + reuniones.acordado(a["proyecto"]) + cuaderno.junto(a["proyecto"]) if a.get("proyecto") else ""),
         lambda a: "proyectos" + (" · " + _corta(a.get("proyecto"), 40) if a.get("proyecto") else ""), sale=True),
     Herramienta(
         "apuntar_proyecto",
@@ -929,16 +929,20 @@ CATALOGO = (
         recela=lambda a: True),
     Herramienta(
         "usar_acta",
-        "Hace algo con el acta de una reunión cuando la persona lo pide: apuntar todos sus pendientes "
-        "como tareas («tareas»), dejar sus acuerdos en la bitácora del proyecto («bitacora») o "
-        "guardarla en un Word y abrirlo («word»). Para enviarla por correo, dile que pulse «Preparar "
+        "Hace algo con el acta de una reunión cuando la persona lo pide: aprobar sus puntos («aprobar»; "
+        "los pendientes aprobados pasan a sus tareas, con su proyecto, su responsable y su fecha, así "
+        "que es también lo que toca si pide «pasa los pendientes a mis tareas»; la tarjeta enseña cuáles "
+        "y espera su clic), dejar los acuerdos aprobados en la bitácora del proyecto («bitacora») o "
+        "guardarla en un Word y abrirlo («word»). Lo que no está aprobado aún no cuenta. Para enviarla por correo, dile que pulse «Preparar "
         "correo» en la pestaña Reuniones: eso la deja puesta para adjuntar, y tú escribes el correo.",
         {"reunion": {**TEXTO, "description": "Cuál: palabras de su título, o su n.º. Vacío es la última."},
-         "que": {"type": "string", "enum": ["tareas", "bitacora", "word"], "description": "Qué hacer con el acta."}},
-        lambda a: reuniones.usa(a.get("reunion"), a.get("que"), tablero.anota_archivo),
-        lambda a: {"tareas": "pendientes del acta a tareas", "bitacora": "acta a la bitácora",
+         "que": {"type": "string", "enum": ["aprobar", "bitacora", "word"], "description": "Qué hacer con el acta."},
+         "punto": {**TEXTO, "description": "Opcional, para aprobar solo algunos: unas palabras de ese acuerdo, o quién lo hace. Vacío son todos los que quedan."}},
+        lambda a, visto=None: reuniones.usa(a, visto, tablero.anota_archivo),
+        lambda a: {"aprobar": "aprobar acta", "bitacora": "acta a la bitácora",
                    "word": "acta en Word"}.get(a.get("que"), "acta")
-        + (" · " + _corta(a.get("reunion"), 40) if a.get("reunion") else ""), ("que",), recela=lambda a: True),
+        + (" · " + _corta(a.get("reunion"), 40) if a.get("reunion") else ""), ("que",), recela=lambda a: True,
+        pregunta=lambda a: a.get("que") == "aprobar", propone=reuniones.propone),
     Herramienta(
         "programas",
         "Dice qué programas de la persona están conectados a LIV y qué se puede hacer en cada uno: "

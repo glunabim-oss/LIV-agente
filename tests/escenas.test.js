@@ -1700,6 +1700,20 @@ test('Uno que solo está en Monday se ve con su avance, sus etapas y sus tareas,
   assert.deepEqual([v.ids.caTrae.hidden,v.ids.obraTareaNueva.hidden,v.ids.obraEdita.hidden],[true,false,false]);
 });
 
+test('En la ficha de un proyecto sale lo acordado y aprobado en sus reuniones, y un clic abre su acta',async()=>{
+  const malo='<img src=x>', acordado=[{que:'Mandar planos',quien:'Luis Ortega',dia:'vie 8 ene',clase:'pendiente',como:'va',tarde:true,reunion:3,en:'Obra',del:'mar 22 dic'},
+    {que:malo,quien:'',dia:'',clase:'acuerdo',como:'',tarde:false,reunion:3,en:'Obra',del:'mar 22 dic'}];
+  let trae=acordado;
+  const v=abre(()=>OBRAS([HOSPITAL],FICHA(HOSPITAL,{acordado:trae})));
+  v.E.pon('proyectos');await v.espera();
+  assert.deepEqual(v.ids.caAcordado.children.map(li=>li.textContent),['Mandar planosLuis Ortega · vie 8 ene · vencidaObra · mar 22 dic',malo+'Obra · mar 22 dic']);
+  assert.deepEqual([v.ids.caAcordadoCuenta.textContent,v.ids.caAcordado.children[0].children[0].children[1].className],['2','tarde']);
+  v.ids.caAcordado.children[0].children[0].onclick();await v.espera();
+  assert.equal(v.E.cual(),'reuniones');
+  trae=[];v.E.pon('proyectos');await v.espera();
+  assert.match(v.ids.caAcordado.textContent,/^Nada todavía/);
+});
+
 test('Las finanzas se piden al abrir su hoja y no antes, se dicen tal como vienen, y no se quedan las de otro',async()=>{
   const F={falta:'',sin_nada:[],mal:['Caja'],buscado:['P-1'],tableros:[{id:'9',n:'Pagos',filas:[{id:'71',nombre:'Anticipo',estados:[{n:'Estado',t:'Pagado',color:'#00c875'}],cifras:[['Monto Bruto','5355000'],['Nota','12,5 %']]}]}]};
   let mal=null;

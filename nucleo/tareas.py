@@ -424,9 +424,19 @@ def _halla(todo: dict, numero=None, busca=None) -> dict:
 
 
 # ───── Lo que hace LIV ─────────────────────────────────────────────────
+def una(numero: int) -> dict | None:
+    """Una tarea por su numero, tal como esta, o None si ya no esta."""
+    return next((t for t in _todo()["tareas"] if t["id"] == numero), None)
+
+
 def pon(texto, para=None, proyecto=None, ahora: dt.datetime | None = None, mano: bool = False, **suyo) -> str:
+    """Apuntar una tarea y decirlo."""
+    return apunta(texto, para, proyecto, ahora, mano, **suyo)[0]
+
+
+def apunta(texto, para=None, proyecto=None, ahora: dt.datetime | None = None, mano: bool = False, **suyo) -> tuple[str, dict]:
     """Apuntar una tarea. En `suyo`: hora, aviso, mensaje, prioridad, repite y nota. Con hora y sin decir nada del
-    recordatorio, avisa a su hora. `mano`: la ha escrito la persona en la ventana."""
+    recordatorio, avisa a su hora. `mano`: la ha escrito la persona en la ventana. Devuelve lo que se dice y la tarea."""
     ahora = ahora or dt.datetime.now()
     dicho = agenda._texto(texto, TEXTO)
     if not dicho:
@@ -448,13 +458,13 @@ def pon(texto, para=None, proyecto=None, ahora: dt.datetime | None = None, mano:
                       and (not nueva["para"] or (t["para"], t["hora"]) == (nueva["para"], nueva["hora"]))), None)
         if igual is not None:
             vista.dia(igual["para"])
-            return "Esa tarea ya estaba apuntada: " + describe(igual, ahora.date()) + "."
+            return "Esa tarea ya estaba apuntada: " + describe(igual, ahora.date()) + ".", dict(igual)
         nueva["id"] = todo["siguiente"]
         todo["tareas"].append(nueva)
         todo["siguiente"] += 1
         _guarda(todo)
     vista.dia(nueva["para"])
-    return "Tarea apuntada, " + describe(nueva, ahora.date()) + "."
+    return "Tarea apuntada, " + describe(nueva, ahora.date()) + ".", dict(nueva)
 
 
 def cambia(numero=None, busca=None, texto=None, para=None, proyecto=None, hecha=None,

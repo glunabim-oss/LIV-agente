@@ -9,7 +9,7 @@ from __future__ import annotations
 import datetime as dt
 import time
 
-from . import agenda, contactos, proyectos, reuniones, tareas
+from . import acuerdos, agenda, contactos, proyectos, reuniones, tareas
 
 DIAS = 90                       # citas que se miran hacia delante
 DE_CADA = 12
@@ -37,8 +37,10 @@ def _reunidas(hoy: dt.date) -> list[tuple[list[list[str]], list[tuple[list[str],
     for r in sorted(reuniones._todo()["reuniones"], key=lambda r: (r["cuando"], r["id"]), reverse=True):
         acta = r["acta"] or {}
         fila = {**reuniones._fila(r, hoy), "momento": r["cuando"]}
+        como = [acuerdos.vista(p, hoy) for p in reuniones._puntos(r)[1]["puntos"] if p["clase"] == "pendiente"] if acta else []
         quedo = [(contactos._palabras(p["quien"]), {"que": p["que"], "dia": p["cuando"], "plazo": tareas._corto(p["cuando"], hoy) if p["cuando"] else "",
-                                                   "en": r["titulo"], "reunion": r["id"]}) for p in acta.get("pendientes") or []]
+                                                   "en": r["titulo"], "reunion": r["id"], "revisar": v["estado"] == "revisar", "hecha": v["como"] == "hecha"})
+                 for p, v in zip(acta.get("pendientes") or [], como)]
         salen.append(([contactos._palabras(r["titulo"])] + [contactos._palabras(a) for a in acta.get("asistentes") or []] + [q for q, _ in quedo], quedo, fila))
     return salen
 
@@ -59,7 +61,7 @@ def viste(base: dict, ahora: dt.datetime | None = None) -> dict:
                                     for p in obras if c["n"] in p["gente"] or de_su_empresa and contactos._palabras(p["cliente"]) == de_su_empresa][:DE_CADA],
                       "citas": [d for dichas, d in citas if _nombra(suyas, dichas)][:DE_CADA],
                       "reuniones": [f for _, _, f in mias][:DE_CADA],
-                      "quedo": [q for _, quedo, _ in mias for quien, q in quedo if _nombra(suyas, quien) and (not q["dia"] or q["dia"] >= hoy.isoformat())][:DE_CADA],
+                      "quedo": [q for _, quedo, _ in mias for quien, q in quedo if _nombra(suyas, quien) and not q["hecha"] and (not q["dia"] or q["dia"] >= hoy.isoformat())][:DE_CADA],
                       "apuntes": [{"k": a["id"], "texto": a["texto"], "momento": a["cuando"], "cuando": proyectos._cuando_nota(a["cuando"], hoy)} for a in apuntes]})
     return {**base, "contactos": salen, "ahora": time.time()}
 

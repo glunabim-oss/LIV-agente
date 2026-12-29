@@ -30,9 +30,11 @@ class El{
 }
 
 const FILA=(id,mas={})=>({id,titulo:'Obra '+id,cuando:'ayer, 10:00',dura:'42 min',proyecto:'',estado:'lista',dicho:'con su acta',fallo:false,avance:null,...mas});
+const PUNTO=(uid,mas={})=>({uid,sena:'s-'+uid,estado:'revisar',antes:'',parece:false,como:'',hara:'',choca:[],...mas});
 const ACTA=(mas={})=>({resumen:'Se revisa la planta 2.',asistentes:['Ana Ruiz','Luis Ortega'],temas:[{tema:'UTA-01',dicho:'Pasa a la sala 2.03.'}],
   acuerdos:['Rehacer el trazado de la planta 2.'],dudas:['La fecha de la prueba.'],
-  pendientes:[{que:'Mandar los planos',quien:'Ana Ruiz',cuando:'2026-12-30',dia:'el miércoles',tarea:false},{que:'Pedir oferta',quien:'',cuando:'',dia:'',tarea:false}],...mas});
+  pendientes:[{que:'Mandar los planos',quien:'Ana Ruiz',cuando:'2026-12-30',dia:'el miércoles',tarea:false},{que:'Pedir oferta',quien:'',cuando:'',dia:'',tarea:false}],
+  sena:'v1',sueltos:[],puntos:{acuerdos:[PUNTO('a')],pendientes:[PUNTO('b',{hara:'nueva'}),PUNTO('c',{hara:'nueva'})]},...mas});
 const FICHA=(mas={})=>({...FILA(1),n_proyecto:0,origen:'grabada',largo:'viernes 25 de diciembre, 10:00',acta:ACTA(),texto:true,hablantes:2,a_medias:false,cortada:false,
   aviso:'',motor:'el oído de este PC',audio:{hay:true,pesa:'9,8 MB',fuera:false},gasto:{usd:0.031,creditos:0},bitacora:false,word:'',en_ello:false,...mas});
 const MOTORES=(mas={})=>({pc:{listo:true,oido:'medium',donde:'cuda'},elevenlabs:{listo:false},elegido:'pc',...mas});
@@ -81,13 +83,14 @@ test('Se ve la lista y, de la elegida, su acta: de qué se habló, qué se acord
   assert.match(v.ids.jActaUno.textContent,/Se revisa la planta 2\..*Ana Ruiz, Luis Ortega.*UTA-01Pasa a la sala 2\.03\./);
   assert.match(v.ids.jActaOtro.textContent,/Rehacer el trazado.*Mandar los planosAna Ruiz.*La fecha de la prueba/);
   assert.equal(v.ids.jPie.textContent,'Pasada a texto con el oído de este PC · el acta ha costado 0,03 $');
-  assert.deepEqual(v.botones(),['Aprobar acta','Los 2 pendientes, a tareas','Guardar en Word','Preparar correo','Que me lo cuente LIV']);
+  assert.deepEqual(v.botones(),['Aprobar acta y apuntar 2 tareas','Guardar en Word','Preparar correo','Que me lo cuente LIV']);
 });
 
 test('Lo que se dijo en la reunión es de otra gente: entra como texto, nunca como página',async()=>{
   const malo='<img src=x onerror=alert(1)>';
   const v=await abre(PANEL({reuniones:[FILA(1,{titulo:malo})],ficha:FICHA({titulo:malo,acta:ACTA({resumen:malo,acuerdos:[malo],temas:[{tema:malo,dicho:malo}],
-    pendientes:[{que:malo,quien:malo,cuando:'',dia:'',tarea:false}],dudas:[malo]})})}),
+    pendientes:[{que:malo,quien:malo,cuando:'',dia:'',tarea:false}],dudas:[malo],puntos:{acuerdos:[PUNTO('a',{antes:malo})],pendientes:[PUNTO('b',{choca:[{que:'Qué hacer',tuya:malo,acta:malo}]})]},
+    sueltos:[{uid:'d',clase:'acuerdo',que:malo,motivo:'rehecha',como:''}]})})}),
     {contesta:async()=>({id:1,texto:'[00:00:05] '+malo})});
   v.ids.jVerDicho.onclick();
   await v.espera();await v.espera();
@@ -106,19 +109,60 @@ test('Un clic en otra la pide por su número, y la elegida se marca',async()=>{
   assert.equal(v.R._.v.elegida,1);
 });
 
-test('Los pendientes pasan a tareas todos o de uno en uno, y el que ya está no se repite',async()=>{
-  const acta=ACTA();acta.pendientes[1].tarea=true;
-  const v=await abre(PANEL({ficha:FICHA({acta})}));
-  assert.equal(v.botones()[1],'El pendiente, a tareas');
-  const filas=v.ids.jActaOtro.children.find(k=>k.tag==='ul'&&/planos/.test(k.textContent)).children;
-  assert.deepEqual([filas[0].children[1].disabled,filas[1].children[1].disabled,filas[1].children[1].textContent],[false,true,'en tus tareas']);
-  await filas[0].children[1].onclick();
-  await v.boton('El pendiente').onclick();
-  assert.deepEqual(v.mandado(),[{tareas:1,cuales:[0]},{tareas:1}]);
+const fila=(v,texto)=>v.ids.jActaOtro.children.filter(k=>k.tag==='ul').flatMap(k=>k.children).find(li=>li.textContent.includes(texto));
+const botones_de=x=>x.children.flatMap(k=>k.tag==='button'?[k]:botones_de(k));
+const dale=(v,texto,rotulo)=>botones_de(fila(v,texto)).find(b=>b.textContent===rotulo).onclick();
+
+test('Cada punto se aprueba por separado, con la versión que se estaba viendo',async()=>{
+  const v=await abre(PANEL({ficha:FICHA({proyecto:'Hospital de Talca',acta:ACTA({puntos:{acuerdos:[PUNTO('a')],pendientes:[PUNTO('b',{estado:'aprobado',como:'va'}),PUNTO('c',{hara:'nueva'})]}})})}));
+  assert.equal(v.ids.jEstado.textContent,'1 de 3 aprobados');
+  assert.equal(v.botones()[0],'Aprobar acta y apuntar 1 tarea');
+  assert.deepEqual(['Rehacer','planos','oferta'].map(t=>botones_de(fila(v,t)).map(b=>b.textContent)),[['Aprobar'],['En tus tareas'],['Aprobar']]);
+  assert.equal(botones_de(fila(v,'oferta'))[0].title,'Pasa a tus tareas, en Hospital de Talca');
+  await dale(v,'oferta','Aprobar');
+  await dale(v,'planos','En tus tareas');
+  await v.boton('Aprobar acta').onclick();
+  assert.deepEqual(v.mandado(),[{punto:1,uid:'c',sena:'s-c',hace:'aprueba'},{punto:1,uid:'b',sena:'s-b',hace:'revisa'},{aprueba:1,sena:'v1'}]);
+});
+
+test('Lo que cambió se dice, y si la tarea la cambió la persona decide ella qué vale',async()=>{
+  const choca=[{que:'Para cuándo',tuya:'mié 20 ene',acta:'vie 8 ene'}];
+  const v=await abre(PANEL({ficha:FICHA({acta:ACTA({puntos:{acuerdos:[PUNTO('a',{parece:true,antes:'«Rehacer la planta 2»'})],
+    pendientes:[PUNTO('b',{hara:'choque',choca,antes:'mar 5 ene'}),PUNTO('c',{estado:'aprobado',como:'fuera'})]}})})}));
+  assert.match(fila(v,'planos').textContent,/Lo que aprobaste decía: mar 5 ene.*en tu tarea pusiste «mié 20 ene»; el acta dice «vie 8 ene»/);
+  assert.deepEqual(botones_de(fila(v,'planos')).map(b=>b.textContent),['Vale el acta','Vale mi tarea']);
+  await dale(v,'planos','Vale mi tarea');
+  await dale(v,'Rehacer','No es el mismo');
+  await dale(v,'oferta','Apuntarla otra vez');
+  assert.deepEqual(v.mandado().map(d=>[d.uid,d.hace]),[['b','tarea'],['a','distinto'],['c','otra']]);
+});
+
+test('Lo aprobado que ya no está en el acta no desaparece: se pregunta qué hacer',async()=>{
+  const v=await abre(PANEL({ficha:FICHA({acta:ACTA({sueltos:[{uid:'d',clase:'pendiente',que:'Llamar a Hidrotec',motivo:'rehecha',como:'va'},{uid:'e',clase:'pendiente',que:'Medir la sala',motivo:'quitado',como:'tuya'}]})})}));
+  assert.deepEqual(['Hidrotec','Medir'].map(t=>botones_de(fila(v,t)).map(b=>b.textContent)),[['Volver a ponerlo','Quitar su tarea','Dejar la tarea'],['Entendido']]);
+  assert.match(fila(v,'Medir').textContent,/Lo quitaste del acta\. Su tarea la cambiaste tú: se queda\./);
+  await dale(v,'Hidrotec','Quitar su tarea');
+  assert.deepEqual(v.mandado(),[{punto:1,uid:'d',hace:'quita_tarea'}]);
+});
+
+test('Si el acta cambió mientras tanto se dice y se vuelve a traer; si algo queda por decidir, también',async()=>{
+  let sale=Error('El acta ha cambiado desde que la estabas viendo. [ACUERDO_CAMBIADO]');
+  const v=await abre(PANEL(),{contesta:async()=>sale});
+  const antes=v.pedido.length;
+  await v.boton('Aprobar acta').onclick();await v.espera();
+  assert.equal(v.ids.jDice.textContent,'El acta ha cambiado desde que la estabas viendo.');
+  assert.equal(v.pedido.length,antes+1);
+  sale={...PANEL(),chocan:1};
+  await v.boton('Aprobar acta').onclick();
+  assert.match(v.ids.jDice.textContent,/^Queda un punto por decidir/);
+  sale=PANEL({ficha:FICHA({acta:ACTA({puntos:null,no_guarda:'Está dañado.'})})});
+  await v.boton('Guardar en Word').onclick();
+  assert.deepEqual([v.boton('Aprobar'),botones_de(fila(v,'planos'))],[undefined,[]]);
+  assert.match(v.ids.jActaOtro.textContent,/Está dañado\./);
 });
 
 test('Cada botón pide lo suyo, y el correo y LIV van por su camino',async()=>{
-  const v=await abre(PANEL({ficha:FICHA({n_proyecto:4,proyecto:'Hospital de Talca'})}));
+  const v=await abre(PANEL({ficha:FICHA({n_proyecto:4,proyecto:'Hospital de Talca',por_anotar:1})}));
   await v.boton('Guardar en Word').onclick();
   await v.boton('A la bitácora').onclick();
   await v.boton('Abrir el audio').onclick();
@@ -281,7 +325,7 @@ test('Una cita de la agenda se deja preparada con un clic: su título, su proyec
 test('La grabación se trae al darle a oír y no antes; el minuto de un acuerdo la lleva a su sitio',async()=>{
   const v=await abre(PANEL({ficha:CON_AUDIO()}));
   assert.deepEqual([v.ids.jOye.hidden,v.ids.jTotal.textContent,v.hecho],[false,'42:00',[]]);
-  const m=v.ids.jActaOtro.children[1].children[0].children[1];
+  const m=v.ids.jActaOtro.children[1].children[0].children[0].children[1].children[0];
   assert.equal(m.textContent,'12:34');
   await m.onclick();
   assert.deepEqual([v.hecho,v.audios[0].currentTime,v.audios[0].paused,v.ids.jPunto.textContent],[[['trae',1]],754,false,'12:34']);
@@ -299,7 +343,7 @@ test('La grabación se trae al darle a oír y no antes; el minuto de un acuerdo 
 test('El acta se corrige con un clic y se aprueba; Esc no guarda, y lo que se está escribiendo no se pisa',async()=>{
   const v=await abre(PANEL({ficha:CON_AUDIO()}));
   assert.equal(v.ids.jEstado.textContent,'Acta en revisión');
-  const acuerdo=()=>v.ids.jActaOtro.children[1].children[0].children[0];
+  const acuerdo=()=>v.ids.jActaOtro.children[1].children[0].children[0].children[0];
   acuerdo().onclick();
   let campo=acuerdo();
   assert.deepEqual([campo.tag,campo.value],['textarea','Rehacer el trazado de la planta 2.']);
@@ -311,13 +355,19 @@ test('El acta se corrige con un clic y se aprueba; Esc no guarda, y lo que se es
   acuerdo().onclick();campo=acuerdo();campo.value=' Rehacer el trazado entero. ';
   campo.onkeydown({key:'Enter',preventDefault(){}});campo.onblur();
   await v.espera();
-  assert.deepEqual(v.mandado(),[{corrige:1,parte:'acuerdos',i:0,texto:'Rehacer el trazado entero.'}],'una vez, no dos');
-  const pende=v.ids.jActaOtro.children.find(k=>k.tag==='ul'&&/oferta/.test(k.textContent)).children[1], fecha=pende.children[0].children[1].children[0];
+  assert.deepEqual(v.mandado(),[{corrige:1,parte:'acuerdos',i:0,uid:'a',texto:'Rehacer el trazado entero.'}],'una vez, no dos');
+  const pende=v.ids.jActaOtro.children.find(k=>k.tag==='ul'&&/oferta/.test(k.textContent)).children[1], [quien,fecha]=pende.children[0].children[1].children;
   assert.deepEqual([fecha.type,fecha.title,fecha.className],['date','Definir fecha','ju-cuando ju-falta']);
+  assert.equal(quien.textContent,'Quién lo hace');
   fecha.value='2027-01-08';await fecha.onchange();
-  assert.deepEqual(v.mandado().at(-1),{corrige:1,parte:'pendientes',i:1,cuando:'2027-01-08'});
+  assert.deepEqual(v.mandado().at(-1),{corrige:1,parte:'pendientes',i:1,uid:'c',cuando:'2027-01-08'});
+  quien.onclick();
+  const nombre=v.ids.jActaOtro.children.find(k=>k.tag==='ul'&&/planos/.test(k.textContent)).children[1].children[0].children[1].children[0];
+  nombre.value='Marta Gil';nombre.onkeydown({key:'Enter',preventDefault(){}});
+  await v.espera();
+  assert.deepEqual(v.mandado().at(-1),{corrige:1,parte:'pendientes',i:1,uid:'c',quien:'Marta Gil'});
   await v.boton('Aprobar acta').onclick();
-  assert.deepEqual(v.mandado().at(-1),{aprueba:1});
+  assert.deepEqual(v.mandado().at(-1),{aprueba:1,sena:'v1'});
   v.pon(PANEL({reuniones:[FILA(1,{aprobada:true})],ficha:CON_AUDIO({aprobada:true})}));await v.R.trae();
   assert.deepEqual([v.ids.jEstado.textContent,v.boton('Aprobar'),v.lista()[0]],['Acta aprobada',undefined,'Obra 1ayer, 10:00 · 42 minAprobada']);
   // Quien está en los contactos lleva a su ficha; la carpeta es la del proyecto.

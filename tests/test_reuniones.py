@@ -525,18 +525,16 @@ class UseTests(Base):
     def test_the_pending_things_become_tasks_of_the_project_once(self):
         with mock.patch.object(tareas.dt, "datetime", wraps=dt.datetime) as reloj:
             reloj.now.return_value = AHORA
-            d = self.pide(tareas=self.n, cuales=[0])
-            self.assertEqual(d["apuntadas"], 1)
-            self.assertEqual([p["tarea"] for p in d["ficha"]["acta"]["pendientes"]], [True, False])
-            self.assertEqual(self.pide(tareas=self.n)["apuntadas"], 1, "solo la que faltaba")
-            self.assertEqual(self.pide(tareas=self.n)["apuntadas"], 0)
+            d = self.pide(aprueba=self.n)
+            self.assertEqual((d["nuevas"], [p["tarea"] for p in d["ficha"]["acta"]["pendientes"]]), (2, [True, True]))
+            self.assertEqual(self.pide(aprueba=self.n)["nuevas"], 0)
         dichas = [(t["nota"], t["para"], t["proyecto"]) for t in tareas._todo()["tareas"]]
         self.assertEqual({t["texto"] for t in tareas._todo()["tareas"]}, {"P-14 Hospital de Talca"})
         self.assertEqual(dichas, [("Mandar los planos de cubierta (Luis)", "2026-12-25", "Hospital de Talca"),
                                   ("Pedir la grúa", "", "Hospital de Talca")])
-        self.falla("REUNION_CUALES", self.pide, tareas=self.n, cuales="todas")
 
     def test_the_agreements_go_to_the_project_log_once(self):
+        self.pide(aprueba=self.n)
         self.assertTrue(self.pide(bitacora=self.n)["ficha"]["bitacora"])
         self.pide(bitacora=self.n)
         notas = [a["texto"] for a in proyectos._todo()["proyectos"][0]["bitacora"]]
@@ -585,12 +583,13 @@ class UseTests(Base):
         self.assertEqual(self.abiertos, [str(lugar.SALA / "r1.webm")])
 
     def test_deleting_it_takes_its_files_and_leaves_the_tasks(self):
-        self.pide(tareas=self.n)
+        self.pide(aprueba=self.n)
         d = self.pide(quita=self.n)
         self.assertEqual((d["reuniones"], d["ficha"], list(lugar.SALA.iterdir())), ([], None, []))
         self.assertEqual(len(tareas._todo()["tareas"]), 2)
 
     def test_a_new_minutes_forgets_what_was_done_with_the_old_one(self):
+        self.pide(aprueba=self.n)
         self.pide(bitacora=self.n)
         self.claude(*acta(acuerdos=["Otro acuerdo."]))
         self.pide(redacta=self.n)
@@ -700,11 +699,11 @@ class ToolTests(Base):
         for nombre in ("grabar_reunion", "reunion_de_archivo", "usar_acta"):
             self.assertTrue(self.manos[nombre].recela({}), nombre)
         self.claude(respuesta([U(1, "reuniones", {"reunion": "1"})], "tool_use"),
-                    respuesta([U(2, "usar_acta", {"que": "tareas"})], "tool_use"), respuesta([T("Lo tienes en pantalla.")]))
+                    respuesta([U(2, "usar_acta", {"que": "word"})], "tool_use"), respuesta([T("Lo tienes en pantalla.")]))
         vistos = []
         self.principal.turno("¿qué quedamos?", vistos.append)
         self.assertEqual([v["t"] for v in vistos if v["t"] in ("accion", "permiso")], ["accion", "permiso"])
-        self.assertEqual(tareas._todo()["tareas"], [])
+        self.assertEqual(self.abiertos, [])
 
     def test_a_background_job_never_sees_the_meetings(self):
         for nombre in ("reuniones", "grabar_reunion", "reunion_de_archivo", "usar_acta"):
@@ -728,9 +727,9 @@ class ToolTests(Base):
     def test_using_the_minutes_by_voice(self):
         self.hospital()
         self.con_acta()
-        usa = self.manos["usar_acta"].hace
-        self.assertIn("Apuntadas 2 tareas", usa({"que": "tareas"}))
-        self.assertIn("ya estaban apuntados", usa({"que": "tareas"}))
+        mano = self.manos["usar_acta"]
+        usa = mano.hace
+        self.assertIn("2 tareas apuntadas", usa({"que": "aprobar"}, mano.propone({"que": "aprobar"})))
         self.assertIn("bitácora de «Hospital de Talca»", usa({"que": "bitacora", "reunion": "clima"}))
         self.assertIn("Acta - Coordinación", usa({"que": "word"}))
         self.falla("REUNION_QUE", usa, {"que": "borrar"})

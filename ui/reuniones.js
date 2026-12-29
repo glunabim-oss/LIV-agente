@@ -77,12 +77,14 @@ async function manda(cuerpo){
   v.dice = ''; v.borra = ''; v.mandando = true;
   try{
     const d = await manos.reunion(cuerpo);
+    if(d && d.chocan) v.dice = 'Queda ' + (d.chocan === 1 ? 'un punto' : d.chocan + ' puntos') + ' por decidir: su tarea la cambiaste tú. Di en cada uno qué vale.';
     if(pedido === v.pedido) toma(d); else trae();
     manos.refresca();
     return d;
   }catch(e){
     v.dice = en_llano(e, 'No se ha podido.');
     pinta_ficha();
+    if(/\[ACUERDO_/.test(String(e && e.message))) trae();       // lo que se veia ya no es lo que hay
     return null;
   }finally{ v.mandando = false; }
 }
@@ -307,10 +309,10 @@ function pinta_lista(){
 const parte = (titulo, cuenta) => { const h = crea('h5', '', titulo + ' '); h.append(crea('i', '', cuenta || '')); return h; };
 const lista_de = (cosas, clase) => { const ul = crea('ul', clase || ''); ul.append(...cosas); return ul; };
 // Lo que ha escrito Claude se puede corregir: un clic lo abre para cambiarlo; Intro lo guarda y Esc lo deja.
-function corregible(clase, texto, donde, tag = 'span'){
-  const llave = donde.parte + (donde.i === undefined ? '' : donde.i);
+function corregible(clase, texto, {campo:cual = 'texto', ...donde}, tag = 'span', falta = ''){
+  const llave = donde.parte + (donde.i === undefined ? '' : donde.i) + (cual === 'texto' ? '' : cual);
   if(v.arregla !== llave){
-    const e = crea(tag, clase + ' ju-arregla', texto);
+    const e = crea(tag, clase + ' ju-arregla' + (texto ? '' : ' ju-falta'), texto || falta);
     e.tabIndex = 0;
     e.title = 'Clic: corregirlo';
     e.onclick = () => { v.arregla = llave; pinta_ficha(); };
@@ -323,10 +325,10 @@ function corregible(clase, texto, donde, tag = 'span'){
     if(hecho) return;
     hecho = true; v.arregla = '';
     const dicho = String(campo.value || '').trim();
-    if(dicho === texto) pinta_ficha(); else manda({corrige:la().id, ...donde, texto:dicho});
+    if(dicho === texto) pinta_ficha(); else manda({corrige:la().id, ...donde, [cual]:dicho});
   };
   campo.value = texto;
-  campo.setAttribute('aria-label', 'Corregir. Vacío, se quita del acta.');
+  campo.setAttribute('aria-label', falta || 'Corregir. Vacío, se quita del acta.');
   campo.onblur = guarda;
   campo.onkeydown = t => {
     if(t.key === 'Escape'){ t.stopPropagation(); hecho = true; v.arregla = ''; pinta_ficha(); }
@@ -334,6 +336,53 @@ function corregible(clase, texto, donde, tag = 'span'){
   };
   setTimeout(() => campo.focus(), 0);
   return campo;
+}
+// Un punto del acta: que dice, de quien y para cuando, y que ha decidido la persona sobre el. Se aprueba lo que se esta
+// viendo: la marca de la version (`sena`) va con el clic, y si el punto ha cambiado, el PC no lo da por bueno.
+function fila_punto(p, dicho, detalles, tarea){
+  const li = crea('li', 'junta-pende' + (p.como === 'hecha' ? ' hecha' : '')), datos = crea('div', 'de'), debajo = crea('em', 'ju-debajo');
+  const decide = (hace, texto, titulo, clase = 'mas') => {
+    const b = boton(clase, texto);
+    if(titulo) b.title = titulo;
+    b.onclick = () => manda({punto:la().id, uid:p.uid, sena:p.sena, hace});
+    return b;
+  };
+  const avisa = (clase, texto, ...botones) => { const e = crea('em', 'ju-aviso ' + clase, texto); e.append(...botones); datos.append(e); };
+  debajo.append(...detalles.filter(Boolean));
+  datos.append(dicho);
+  if(debajo.children.length) datos.append(debajo);
+  li.append(datos);
+  if(!p.uid) return li;
+  if(p.estado !== 'aprobado'){
+    if(p.parece) avisa('', 'Aprobaste algo parecido: ' + (p.antes || 'lo mismo, dicho de otra manera') + '. ', decide('distinto', 'No es el mismo', 'Este es otro punto; el de antes queda aparte, para que decidas', 'ca-liso'));
+    else if(p.antes) avisa('', 'Lo que aprobaste decía: ' + p.antes);
+    for(const c of p.choca || []) avisa('ojo', c.que + ': en tu tarea pusiste «' + c.tuya + '»; el acta dice «' + c.acta + '»');
+    if((p.choca || []).length){
+      avisa('ojo', '', decide('acta', 'Vale el acta', 'Aprobar, y poner en tu tarea lo que dice el acta', 'ca-liso'), decide('tarea', 'Vale mi tarea', 'Aprobar, y dejar tu tarea como la pusiste', 'ca-liso'));
+      return li;
+    }
+    if(p.hara === 'cambia') avisa('', 'Al aprobarlo cambia también su tarea.');
+    else if(p.como === 'hecha') avisa('', 'Su tarea ya está hecha: no se toca.');
+    li.append(decide('aprueba', 'Aprobar', p.hara === 'nueva' ? 'Pasa a tus tareas' + (la().proyecto ? ', en ' + la().proyecto : '') : 'Lo das por bueno', 'mas ju-dale'));
+    return li;
+  }
+  const como = {va:'En tus tareas', antes:'En tus tareas', hecha:'Tarea hecha'}[p.como];
+  if(p.como === 'fuera') avisa('', 'Su tarea ya no está. ', decide('otra', 'Apuntarla otra vez', 'Vuelve a tus tareas', 'ca-liso'));
+  li.append(decide('revisa', tarea && como || 'Aprobado', 'Aprobado. Un clic lo deja otra vez por revisar; su tarea no se toca', 'mas ju-vale'));
+  return li;
+}
+// Algo aprobado que ya no esta en el acta. No se borra ni se deshace nada solo: se dice, y decide la persona.
+function suelto(p){
+  const li = crea('li', 'junta-pende ju-suelto'), datos = crea('div', 'de'), hace = crea('em', 'ju-debajo');
+  const b = (que, texto, titulo) => { const x = boton('ca-liso', texto); x.title = titulo; x.onclick = () => manda({punto:la().id, uid:p.uid, hace:que}); hace.append(x); };
+  datos.append(crea('span', '', p.que), crea('em', 'ju-aviso', (p.motivo === 'rehecha' ? 'Lo habías aprobado y el acta nueva no lo trae.' : 'Lo quitaste del acta.')
+    + ({va:' Su tarea sigue en tu lista.', tuya:' Su tarea la cambiaste tú: se queda.', hecha:' Su tarea ya está hecha: se queda.'}[p.como] || '')));
+  if(p.motivo === 'rehecha') b('vuelve', 'Volver a ponerlo', 'Vuelve al acta como lo aprobaste');
+  if(p.como === 'va') b('quita_tarea', 'Quitar su tarea', 'Se borra de tus tareas');
+  b('deja', p.como === 'va' ? 'Dejar la tarea' : p.como ? 'Entendido' : 'Dejarlo fuera', 'No cambia nada más');
+  datos.append(hace);
+  li.append(datos);
+  return li;
 }
 function pinta_acta(a){
   if(v.arregla && $('jActaUno').children.length && v.arreglando === v.arregla) return;      // lo que se esta escribiendo no se pisa
@@ -357,33 +406,27 @@ function pinta_acta(a){
     li.append(crea('b', '', t.tema), crea('span', '', t.dicho));
     return li;
   })));
-  otro.push(parte('Acuerdos', a.acuerdos.length ? String(a.acuerdos.length) : ''),
-    lista_de(a.acuerdos.length ? a.acuerdos.map((x, i) => {
-      const li = crea('li', 'junta-punto ju-con'), m = minuto(minutos[i]);
-      li.append(corregible('', x, {parte:'acuerdos', i}));
-      if(m) li.append(m);
-      return li;
-    }) : [crea('li', 'vacio', 'No quedó nada acordado.')]));
-  otro.push(parte('Pendientes', a.pendientes.length ? String(a.pendientes.length) : ''),
+  const puntos = a.puntos || {}, cuenta = son => {
+    const listos = son.filter(p => p.estado === 'aprobado').length;
+    return son.length ? listos && listos < son.length ? listos + ' de ' + son.length + ' aprobados' : String(son.length) : '';
+  };
+  const suyos = (clase, n) => puntos[clase] || Array.from({length:n}, () => ({}));
+  const acuerdos = suyos('acuerdos', a.acuerdos.length), pendientes = suyos('pendientes', a.pendientes.length);
+  if((a.sueltos || []).length) otro.push(parte('Por decidir', String(a.sueltos.length)), lista_de(a.sueltos.map(suelto)));
+  otro.push(parte('Acuerdos', cuenta(acuerdos)),
+    lista_de(a.acuerdos.length ? a.acuerdos.map((x, i) => fila_punto(acuerdos[i], corregible('', x, {parte:'acuerdos', i, uid:acuerdos[i].uid}), [minuto(minutos[i])]))
+      : [crea('li', 'vacio', 'No quedó nada acordado.')]));
+  otro.push(parte('Pendientes', cuenta(pendientes)),
     lista_de(a.pendientes.length ? a.pendientes.map((p, i) => {
-      const li = crea('li', 'junta-pende' + (p.tarea ? ' hecha' : '')), datos = crea('div', 'de');
-      datos.append(corregible('', p.que, {parte:'pendientes', i}));
-      const debajo = crea('em', 'ju-debajo'), cuando = crea('input', 'ju-cuando' + (p.cuando ? '' : ' ju-falta')), m = minuto(p.minuto);
+      const uid = pendientes[i].uid, cuando = crea('input', 'ju-cuando' + (p.cuando ? '' : ' ju-falta'));
       cuando.type = 'date'; cuando.value = p.cuando || '';
       cuando.setAttribute('aria-label', 'Para cuándo: ' + p.que);
       cuando.title = p.cuando ? 'Para cuándo' : 'Definir fecha';
-      cuando.onchange = () => manda({corrige:la().id, parte:'pendientes', i, cuando:cuando.value});
-      if(p.quien) debajo.append(crea('span', '', p.quien));
-      debajo.append(p.tarea ? crea('span', '', p.dia || '') : cuando);
-      if(m) debajo.append(m);
-      datos.append(debajo);
-      const b = boton('mas', p.tarea ? 'en tus tareas' : 'a tareas');
-      b.disabled = p.tarea;
-      if(!p.tarea) b.setAttribute('aria-label', 'Apuntar como tarea: ' + p.que);
-      b.onclick = () => manda({tareas:la().id, cuales:[i]});
-      li.append(datos, b);
-      return li;
+      cuando.onchange = () => manda({corrige:la().id, parte:'pendientes', i, uid, cuando:cuando.value});
+      const quien = corregible('ju-quien', p.quien, {parte:'pendientes', i, uid, campo:'quien'}, 'span', 'Quién lo hace');
+      return fila_punto(pendientes[i], corregible('', p.que, {parte:'pendientes', i, uid}), [quien, cuando, minuto(p.minuto)], true);
     }) : [crea('li', 'vacio', 'Nadie quedó en hacer nada.')]));
+  if(a.no_guarda) otro.push(crea('p', 'callado cae', a.no_guarda));
   if(a.dudas.length) otro.push(parte('Por confirmar'), lista_de(a.dudas.map(x => crea('li', 'junta-punto duda', x))));
   $('jActaUno').replaceChildren(...uno);
   $('jActaOtro').replaceChildren(...otro);
@@ -411,6 +454,10 @@ async function pinta_dicho(f){
   $('jDichoCuenta').textContent = palabras.length ? son.length + ' de ' + lineas.length : cuantas(lineas.length, 'frase', 'frases');
   $('jDichoLineas').replaceChildren(...(filas.length ? filas : [crea('li', 'vacio', lineas.length ? 'No se dijo nada con eso.' : 'No hay nada escrito.')]));
 }
+function como_va_el_acta(a){
+  const son = a && a.puntos ? [...a.puntos.acuerdos, ...a.puntos.pendientes] : [], listos = son.filter(p => p.estado === 'aprobado').length;
+  return listos ? listos + ' de ' + son.length + ' aprobados' : 'Acta en revisión';
+}
 function pinta_ficha(){
   const f = la(), d = v.vista;
   $('jNada').hidden = !!f && !v.guia;
@@ -427,7 +474,7 @@ function pinta_ficha(){
   $('jCabeza').hidden = v.forma;
   $('jNombre').textContent = f.titulo;
   $('jDe').textContent = [f.largo, f.dura, f.proyecto].filter(Boolean).join(' · ');
-  $('jEstado').textContent = f.estado !== 'lista' ? f.dicho.charAt(0).toUpperCase() + f.dicho.slice(1) : f.aprobada ? 'Acta aprobada' : 'Acta en revisión';
+  $('jEstado').textContent = f.estado !== 'lista' ? f.dicho.charAt(0).toUpperCase() + f.dicho.slice(1) : f.aprobada ? 'Acta aprobada' : como_va_el_acta(f.acta);
   $('jCarpeta').hidden = !f.carpeta;
   $('jEstado').dataset.estado = f.estado === 'lista' ? f.aprobada ? 'activo' : 'pausa' : f.fallo ? 'pausa' : 'cerrado';
   // Lo que ha pasado con ella, si algo no ha ido bien; y lo que acaba de fallar aqui.
@@ -462,19 +509,18 @@ function pinta_ficha(){
     : !f.audio.hay ? 'El audio de esta reunión ya no está.'
     : d.motores.elegido ? 'Aún no está pasada a texto.' : 'Está grabada. Cuando haya con qué pasarla a texto, te levanto el acta.';
   // Los botones: el que toca ahora, lleno.
-  const quedan = f.acta ? f.acta.pendientes.filter(p => !p.tarea).length : 0;
+  const nuevas = f.acta && f.acta.puntos ? f.acta.puntos.pendientes.filter(p => p.hara === 'nueva').length : 0;
   const b = [];
   const pon = (texto, hace, lleno, titulo) => { const x = boton(lleno ? 'lleno' : '', texto); x.onclick = hace; if(titulo) x.title = titulo; b.push(x); };
   if(!trabaja && !graba_){
     if(!f.texto && f.audio.hay && d.motores.elegido) pon('Pasar a texto y levantar el acta', () => manda({transcribe:f.id}), true);
     if(f.texto && !f.acta && d.claude) pon('Levantar el acta', () => manda({redacta:f.id}), true);
     if(f.acta){
-      if(!f.aprobada) pon('Aprobar acta', () => manda({aprueba:f.id}), true, 'La das por buena. Si luego la corriges, vuelve a estar en revisión');
-      if(quedan) pon(quedan === 1 ? 'El pendiente, a tareas' : 'Los ' + quedan + ' pendientes, a tareas', () => manda({tareas:f.id}), f.aprobada,
-                     'Se apuntan en tus tareas' + (f.proyecto ? ', en ' + f.proyecto : ''));
-      pon('Guardar en Word', () => manda({word:f.id}), f.aprobada && !quedan, 'En Documentos, LIV');
+      if(!f.aprobada && f.acta.puntos) pon('Aprobar acta' + (nuevas ? ' y apuntar ' + cuantas(nuevas, 'tarea', 'tareas') : ''), () => manda({aprueba:f.id, sena:f.acta.sena}), true,
+                     'Aprueba de una vez todo lo que queda por revisar' + (nuevas ? '; los pendientes pasan a tus tareas' + (f.proyecto ? ', en ' + f.proyecto : '') : '') + '. Lo que luego corrijas vuelve a estar por revisar');
+      pon('Guardar en Word', () => manda({word:f.id}), f.aprobada, f.aprobada ? 'En Documentos, LIV' : 'En Documentos, LIV. Pondrá que es un borrador, sin aprobar');
       if(d.correo) pon('Preparar correo', () => manos.actaCorreo(f.id, f.titulo).catch(e => { v.dice = en_llano(e, 'No se ha podido.'); pinta_ficha(); }), false, 'Deja el Word puesto para adjuntar; tú dices a quién');
-      if(f.n_proyecto && !f.bitacora) pon('A la bitácora', () => manda({bitacora:f.id}), false, 'Los acuerdos, en la bitácora de ' + f.proyecto);
+      if(f.n_proyecto && f.por_anotar) pon('A la bitácora', () => manda({bitacora:f.id}), false, 'Los acuerdos aprobados, en la bitácora de ' + f.proyecto);
       pon('Que me lo cuente LIV', () => manos.di('¿Qué quedamos en la reunión n.º ' + f.id + '?'));
     }
   }
@@ -484,7 +530,7 @@ function pinta_ficha(){
   if(!graba_){
     mas('Cambiar título o proyecto', () => { v.forma = true; $('jFTitulo').value = f.titulo; $('jFProyecto').value = String(f.n_proyecto || 0); pinta_ficha(); $('jFTitulo').focus(); });
     if(f.audio.hay) mas('Abrir el audio', () => manda({oye:f.id}));
-    if(!trabaja && f.acta && d.claude) mas(v.borra === 'acta' ? '¿Rehacer el acta? Se pierde esta' : 'Rehacer el acta', () => dos_clics('acta', () => manda({redacta:f.id})));
+    if(!trabaja && f.acta && d.claude) mas(v.borra === 'acta' ? '¿Rehacer el acta? Lo aprobado se compara con la nueva' : 'Rehacer el acta', () => dos_clics('acta', () => manda({redacta:f.id})));
     if(!trabaja && f.texto && f.audio.hay && d.motores.elegido) mas(v.borra === 'texto' ? '¿Volver a pasarla a texto?' : 'Volver a pasar a texto', () => dos_clics('texto', () => manda({transcribe:f.id})));
     if(!trabaja && f.texto && f.audio.hay && !f.audio.fuera) mas(v.borra === 'audio' ? '¿Borrar el audio?' : 'Borrar el audio' + (f.audio.pesa ? ' · ' + f.audio.pesa : ''), () => dos_clics('audio', () => manda({quita_audio:f.id})));
     mas(v.borra === 'todo' ? '¿Borrar la reunión entera?' : 'Borrar la reunión', () => dos_clics('todo', () => manda({quita:f.id})));

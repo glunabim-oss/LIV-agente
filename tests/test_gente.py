@@ -2,7 +2,7 @@
 import datetime as dt
 import unittest
 
-from nucleo import agenda, contactos, gente, lugar, proyectos
+from nucleo import agenda, contactos, gente, lugar, proyectos, reuniones, tareas
 from nucleo.errores import Fallo
 from tests.apoyo import casa_de_prueba
 
@@ -39,7 +39,11 @@ class GenteTests(unittest.TestCase):
             {"que": "Mandar las fichas", "quien": "Luis Ortega", "cuando": "2026-12-30"}, {"que": "Lo de antes", "quien": "Luis Ortega", "cuando": "2026-11-01"}, {"que": "Pagar", "quien": "Luis Pérez", "cuando": ""}]}
         lugar.guarda(lugar.REUNIONES, {"siguiente": 3, "reuniones": [{"id": 1, "titulo": "Obra", "cuando": 1798000000, "dura": 60, "audio": "", "estado": "lista", "acta": acta}, {"id": 2, "titulo": "Otra", "cuando": 1798000001, "dura": 1, "audio": ""}]})
         self.assertEqual(([r["titulo"] for r in self.ve()["reuniones"]], [q["que"] for q in self.ve()["quedo"]]), (["Obra"], ["Mandar las fichas"]), "lo que ya pasó de fecha no se da por pendiente")
-        self.assertEqual([(q["que"], q["en"], q["reunion"]) for q in self.ve(2)["quedo"]], [("Pagar", "Obra", 1)])
+        self.assertEqual([(q["que"], q["en"], q["reunion"], q["revisar"]) for q in self.ve(2)["quedo"]], [("Pagar", "Obra", 1, True)])
+        reuniones.aprueba(1)
+        self.assertFalse(self.ve(2)["quedo"][0]["revisar"])
+        tareas.cambia(busca="Pagar", hecha=True)
+        self.assertEqual(self.ve(2)["quedo"], [], "lo que ya está hecho no se debe")
 
     def test_favourites_and_notes_are_kept_and_survive_an_edit(self):
         gente.desde_ventana({"n": 1, "favorito": True})

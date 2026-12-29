@@ -184,6 +184,21 @@ function en_monday(f){
   if(hay.length && a.mide && quedan > hay.length) filas.push(crea('li', 'vacio', 'y ' + (quedan - hay.length) + ' más en su tablero'));
   $('caAlli').replaceChildren(...(filas.length ? filas : [crea('li', 'vacio', a.total ? 'Todo terminado.' : 'No encuentro un tablero suyo en Monday que lleve su código o su nombre.')]));
 }
+// Lo que se acordo en sus reuniones y la persona ha aprobado: de quien es, para cuando y como va. Un clic abre su acta.
+function acordado(f){
+  const hay = f.acordado || [], COMO = {va:'en tus tareas', antes:'en tus tareas', hecha:'hecha'};
+  $('caAcordadoCuenta').textContent = hay.length ? String(hay.length) : '';
+  $('caAcordado').replaceChildren(...(hay.length ? hay.map(x => {
+    const li = crea('li', 'ca-alli'), b = boton('', undefined, () => manos.reunion(x.reunion));
+    b.title = 'Abrir el acta de «' + x.en + '»';
+    b.append(crea('b', '', x.que));
+    const quien = [x.quien, x.dia, x.tarde ? 'vencida' : COMO[x.como]].filter(Boolean).join(' · ');
+    if(quien) b.append(crea('span', x.tarde ? 'tarde' : '', quien));
+    b.append(crea('span', '', x.en + ' · ' + x.del));
+    li.append(b);
+    return li;
+  }) : [crea('li', 'vacio', 'Nada todavía. Aquí sale lo que apruebas en el acta de cada reunión.')]));
+}
 function reunidas(f){
   const hay = f.reuniones || [];
   $('caReunidas').replaceChildren(...(hay.length ? hay.map(r => {
@@ -245,7 +260,7 @@ function ficha(f, o){
   $('obraAbre').hidden = !(f.carpeta && f.carpeta_vale);
   $('caOtra').textContent = f.entrega_alli ? 'En Monday pone otra fecha: ' + f.entrega_alli + '.' : '';
   $('caOtra').hidden = !f.entrega_alli;
-  resumen(f); en_monday(f); reunidas(f); actividad(f); dinero(f, o);
+  resumen(f); en_monday(f); acordado(f); reunidas(f); actividad(f); dinero(f, o);
 }
 function arranca(m){ manos = m; }
 return Object.freeze({arranca, lista, previa, ficha, LISTAS, _:{con_puntos}});
