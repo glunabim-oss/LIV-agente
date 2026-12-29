@@ -69,6 +69,11 @@ test('En la tablet y en el celular ofrece instalarse; en un iPad avisa de hacerl
   const dentro=await abre(()=>({}),{app:true});
   assert.equal(dentro.$('comoApp').textContent,'','dentro de la app ya no lo ofrece');
 });
+test('Una tablet que se presenta como un ordenador también se llama Tablet y se le explica',async()=>{
+  const v=await abre(()=>({}),{agente:'Mozilla/5.0 (X11; Linux x86_64) Chrome/140.0.0.0 Safari/537.36'});
+  assert.equal(v.$('nombre').value,'Tablet');
+  assert.equal(v.$('app').hidden,false);
+});
 test('Si el navegador deja, se instala con un botón',async()=>{
   const v=await abre(()=>({}));
   let pide=0;

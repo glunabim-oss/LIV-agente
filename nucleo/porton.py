@@ -33,7 +33,8 @@ ENTRADA = {"/": ("entrada.html", "text/html"), "/entrada.js": ("entrada.js", "te
            **{r: ARCHIVOS[r] for r in ("/icono-liv.svg", "/nombre-liv.svg", "/gela.svg", "/selawik-400.woff2", "/selawik-600.woff2", "/selawik-700.woff2")}}
 # La misma cabecera que la entrada: si se instala como app estando ya dentro, que tambien sea LIV entera y no una pestana suelta.
 DE_APP = (b'<link rel="icon" href="/icono-liv.svg">', b'<link rel="icon" href="/icono-liv.svg"><link rel="apple-touch-icon" href="/icono-liv.png">'
-          b'<link rel="manifest" href="/liv.webmanifest">')
+          b'<link rel="manifest" href="/liv.webmanifest"><meta name="mobile-web-app-capable" content="yes">'
+          b'<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="LIV">')
 SOLAS = ("pulso", "estado", "tablero", "sesion", "oido", "trabajos", "taller", "voz_consumo")      # lo que la ventana pide sin que nadie toque nada
 CABE_ENTRADA, CABE_GEMELA = 4096, 16 * 1024 * 1024
 

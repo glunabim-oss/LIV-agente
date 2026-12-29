@@ -85,6 +85,9 @@ def alta(dicho, nombre, clase: str, pin: str = "") -> tuple[dict, str]:
     with _CERROJO:
         todo = _todo()
         suyo = next((c for c in todo["codigos"] if c["clase"] == clase and hmac.compare_digest(c["huella"], sena)), None)
+        if suyo is None and any(hmac.compare_digest(c["huella"], sena) for c in todo["codigos"]):      # es bueno, pero para la otra puerta
+            raise Fallo("Ese código es para LIV en tu PC, no para esta página. Ábrela en el PC y ponlo en Ajustes, «Nube y tablet»." if clase == "ventana"
+                        else "Ese código es para una tablet o un teléfono: ponlo allí. Para enlazar LIV en el PC, pide otro en el servidor con: liv codigo pc", "CODIGO_OTRO", 403)
         if suyo is None:
             raise Fallo("Ese código no vale: puede haber caducado o haberse usado ya. Pide otro.", "CODIGO_NO", 403)
         if len(todo["aparatos"]) >= TOPE:

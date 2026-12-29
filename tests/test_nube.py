@@ -19,7 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
-from nucleo import aparatos, cofre, control, en_nube, enlace, gemela, herramientas, lugar, memoria, mezcla, nube, proyectos, sitios, tareas
+from nucleo import aparatos, cofre, control, en_nube, enlace, gemela, herramientas, lugar, memoria, mezcla, nube, porton, proyectos, sitios, tareas
 from nucleo.errores import Fallo
 from tests.apoyo import casa_de_prueba
 
@@ -115,6 +115,9 @@ class EntrarTests(Casa):
         self.assertEqual(estado, 200)
         self.assertNotIn(b"puente.js", pagina)
         manifiesto = n.pide("/liv.webmanifest", metodo="GET")[1]
+        for pagina in ((RAIZ / "ui" / "entrada.html").read_bytes(), porton.DE_APP[1]):       # sin la barra del navegador, aunque quede como acceso directo
+            for lleva in (b'rel="manifest"', b'name="mobile-web-app-capable" content="yes"', b'name="apple-mobile-web-app-capable" content="yes"'):
+                self.assertIn(lleva, pagina)
         for icono in manifiesto["icons"]:             # sin ellos la tablet no deja instalarla como app
             self.assertEqual(n.pide(icono["src"], metodo="GET")[0], 200, icono["src"])
         for ruta in ("/liv", "/puente.js", "/index.html", "/liv_nube.py", "/../nucleo/lugar.py"):
@@ -366,6 +369,15 @@ class SinRedTests(unittest.TestCase):
         self.assertEqual(len(en_nube.quedan(herramientas.CATALOGO)), len(herramientas.CATALOGO), "en el PC no cambia nada")
         with mock.patch.object(lugar, "nube", lambda: True):
             self.assertEqual({h.nombre for h in en_nube.quedan(herramientas.CATALOGO)}, set(en_nube.HERRAMIENTAS))
+
+    def test_a_good_code_at_the_wrong_door_says_where_it_goes(self):
+        for clase, otra, dice in (("pc", "ventana", "LIV en tu PC"), ("ventana", "pc", "tablet")):
+            dado = aparatos.codigo(clase)["codigo"]
+            with self.assertRaises(Fallo) as f:
+                aparatos.alta(dado, "x", otra, "482915")
+            self.assertEqual(f.exception.code, "CODIGO_OTRO")
+            self.assertIn(dice, str(f.exception))
+            aparatos.alta(dado, "x", clase, "482915")       # no se ha gastado: en su sitio vale
 
     def test_numbers_of_each_place_never_meet(self):
         self.addCleanup(lugar.hueco, None)

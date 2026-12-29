@@ -18,7 +18,8 @@ function pasa(clave){
   location.replace('/liv');
 }
 const comoSeLlama = () => /iPad/.test(navigator.userAgent) || /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1 ? 'iPad'
-  : /iPhone/.test(navigator.userAgent) ? 'iPhone' : /Android/.test(navigator.userAgent) ? (/Mobile/.test(navigator.userAgent) ? 'Teléfono' : 'Tablet') : 'Navegador';
+  : /iPhone/.test(navigator.userAgent) ? 'iPhone' : /Android/.test(navigator.userAgent) ? (/Mobile/.test(navigator.userAgent) ? 'Teléfono' : 'Tablet')
+  : /X11; Linux/.test(navigator.userAgent) && navigator.maxTouchPoints > 0 ? 'Tablet' : 'Navegador';      // en una tablet, Chrome puede presentarse como un ordenador
 function pinta(nueva, nombre){
   alta = nueva;
   $('titulo').textContent = nueva ? 'Dar de alta este aparato' : 'Hola de nuevo';
@@ -55,8 +56,8 @@ function ofrece(){
   if(enApp() || cual === 'Navegador') return;
   // En iPhone y iPad la app no comparte nada con Safari: lo que se diera de alta antes habria que repetirlo.
   $('comoApp').textContent = cual === 'iPad' || cual === 'iPhone'
-    ? 'Hazlo antes de poner el código: en Safari, pulsa Compartir y «Añadir a pantalla de inicio». Luego abre LIV desde su icono y pon ahí el código.'
-    : 'Abre el menú del navegador (⋮) y pulsa «Instalar app» o «Añadir a pantalla de inicio». Luego ábrela desde su icono.';
+    ? 'Hazlo antes de poner el código: en Safari, pulsa Compartir y «Añadir a pantalla de inicio» (si te pregunta, deja encendido «Abrir como app web»). Luego abre LIV desde su icono y pon ahí el código.'
+    : 'Abre el menú del navegador (⋮) y pulsa «Instalar app» o «Añadir a pantalla de inicio». Si te da a elegir, «Instalar», no «Crear acceso directo»: ese se abre con la barra del navegador. Luego ábrela desde su icono.';
   $('app').hidden = false;
 }
 let puesta = null;                                // lo que da el navegador cuando se deja instalar con un boton

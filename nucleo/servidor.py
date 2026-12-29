@@ -81,6 +81,7 @@ ARCHIVOS = {
     "/semana.js": ("semana.js", "text/javascript"),        # la agenda por horas
     "/modulos.css": ("modulos.css", "text/css; charset=utf-8"),
     "/tinta.js": ("tinta.js", "text/javascript"),          # y como tinta de luz, para quien no la quiere ver como persona
+    "/pantalla.js": ("pantalla.js", "text/javascript"),    # quitar la barra del navegador en tablet y celular
     "/clip-espera.webm": ("clip-espera.webm", "video/webm"), "/clip-oye.webm": ("clip-oye.webm", "video/webm"),
     "/clip-piensa.webm": ("clip-piensa.webm", "video/webm"), "/clip-habla.webm": ("clip-habla.webm", "video/webm"),
     "/clip-espera2.webm": ("clip-espera2.webm", "video/webm"), "/clip-habla2.webm": ("clip-habla2.webm", "video/webm"),
