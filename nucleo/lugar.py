@@ -68,6 +68,7 @@ TRABAJOS = AGENTE / "trabajos.json"       # las carpetas y los chats de «Trabaj
 INFORMES = AGENTE / "informes"            # el borrador del informe que lleva cada chat, y sus versiones
 CHATS = AGENTE / "chats"                  # y lo hablado y hecho en cada uno, un archivo por chat
 COLA = AGENTE / "en-cola"                 # los trabajos repartidos que aun no han empezado, un archivo por cada uno
+MAQUETAS = AGENTE / "maquetas"            # los modelos que ha preparado en cada chat, esten puestos en SketchUp o no
 PROGRAMAS = AGENTE / "programas"          # los conectores que instala LIV, cada uno en su carpeta
 CAPTURAS = AGENTE / "capturas"
 ENCARGOS = AGENTE / "encargos"            # los encargos aparte y las rutinas que aun no se han contado, un archivo por cada uno

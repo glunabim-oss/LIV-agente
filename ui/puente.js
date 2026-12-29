@@ -234,9 +234,9 @@ function repite(id,x){
       for(const ev of t.eventos)pasa(ev);
     });
   }finally{repaso=antes;['lee','mucha'].forEach((c,i)=>cuerpo.toggle(c,como[i]))}
-  for(const e of x.dibujos||[])if(!quitados.has(e.n))ensenaDibujo(e,true);
+  for(const m of x.maquetas||[])ensenaMaqueta(m,true);
 }
-const quitados=new Set();                              // los dibujos que ya has dado por vistos
+const quitados=new Set();                              // los modelos que ya has quitado de delante
 // Lo de otras pestañas: se abre en «Trabajar», en su sitio de la lista.
 async function verOtras(){LivTrabajos.otras(true);await LivTrabajos.abre('otras');LivEscenas.pon('charla')}
 async function verHilo(hilo){
@@ -655,18 +655,25 @@ async function pedidoDeCorreo(datos){
   try{ensenaPedido(await dame('pedidos',datos))}
   catch(e){aviso(sinCodigo(e),true)}
 }
-// Un modelado que ha acabado: el dibujo, en la conversación. Ponerlo en SketchUp es su clic.
-function ensenaDibujo(e,callado=false){
-  const suyo=e.chat||'trabajo';
-  const pieza=LivGasto.dibujo(e,{foto:async n=>URL.createObjectURL(await(await pide('encargo_imagen',{n})).blob()),pon:n=>dame('encargo_pon',{n}),
-    quita:()=>{quitados.add(e.n);pieza.remove();aviso();miraHilos()},
-    cambia:async texto=>{await verHilo(suyo);LivEscenas.escribir(true);$('dicho').value=texto;$('dicho').focus()}});
-  // Si su chat no está abierto, el dibujo saldrá al abrirlo.
+// Un modelo que LIV ha preparado: su vista previa, en la conversación, para girarlo. Ponerlo en SketchUp es su clic.
+const manosDe=id=>({malla:()=>dame('maqueta',{id,hace:'malla'}),imagen:async()=>URL.createObjectURL(await(await pide('maqueta_imagen',{id})).blob()),lee:()=>dame('maqueta',{id,hace:'lee'})});
+const laMaqueta=id=>[...$('hablado').children,...$('fondo').children].find(k=>k.deMaqueta===id);
+function ensenaMaqueta(m,callado=false){
+  const suyo=m.chat||'trabajo';
+  if(quitados.has(m.id))return;
+  const antes=laMaqueta(m.id);
+  if(antes)antes.remove();
+  const pieza=LivMaqueta.tarjeta(m,{...manosDe(m.id),pon:otra=>dame('maqueta',{id:m.id,hace:'pon',otra_vez:otra}),esta:()=>dame('maqueta',{id:m.id,hace:'esta'}),
+    quita:async()=>{await dame('maqueta',{id:m.id,hace:'cierra'});quitados.add(m.id);pieza.remove();aviso();miraHilos();LivAhora.pinta()},
+    cambia:async texto=>{await verHilo(suyo);LivEscenas.escribir(true);$('dicho').value=texto;$('dicho').focus()},
+    puesta:()=>LivTaller.mira(true),pintada:()=>LivAhora.pinta()});
+  pieza.deMaqueta=m.id;
+  // Si su chat no está abierto, saldrá al abrirlo.
   if(sitioDe(suyo)===$('hablado'))$('hablado').append(deHilo(pieza,suyo));
   if(callado)return;
   miraHilos();
   if(!seVe(suyo)){
-    aviso('El modelo de «'+e.boceto.nombre+'» está listo.',true,[{texto:'Ver en «Trabajar»',hace:()=>{aviso();verHilo(suyo)}}]);
+    aviso('El modelo de «'+m.nombre+'» está listo.',true,[{texto:'Ver en «Trabajar»',hace:()=>{aviso();verHilo(suyo)}}]);
     avisoDe='trabajo';
   }
 }
@@ -910,6 +917,7 @@ function pasa(ev){
     case 'con': if(repaso)conImagenes(ev.d); break;
     case 'permiso': if(!repaso){if(!lejos()){LivTablero.paso({ve:ev.ve,espera:true});LivEscenas.paso(ev);LivInforme.ve('chat')}LivPermisos.pon({...ev,hilo:esChat(T.hilo)?T.hilo:''})} T.parrafo=null; break;
     case 'retira': LivPermisos.quita(ev.n); break;      // hay otra tarjeta en su lugar
+    case 'maqueta': if(!laMaqueta(ev.maqueta.id))ensenaMaqueta(ev.maqueta,true);T.parrafo=null;break;
     case 'operacion': if(!repaso)LivPermisos.aclara(ev.operacion); T.parrafo=null; break;
     // Has dicho que pare: lo que esperaba tu permiso de eso ya no vale.
     case 'parado':
@@ -950,6 +958,7 @@ LivVoces.conecta({...presta,ocupada,viva:()=>viva,abriendo:()=>abriendo,pon,lect
   despierta,suena,diEnAlto,suenaCon,vocesWin:()=>vocesWin,vocesEnEspanol,mejorVoz,etiqueta,
   consumoVoz,consumoDicho,consumoFallo:()=>consumoFallo,instalando,sigueInstalacion,ponVoz,esperaVoz});
 LivPermisos.conecta({
+  maqueta:id=>LivMaqueta.visor(manosDe(id),'el modelo'),
   tira:(caja,como)=>LivAdjuntos.tira(caja,como),subiendo:()=>LivAdjuntos.subiendo(),ocupada:hilo=>ocupada(hilo||''),cerrada:()=>cerrada,aviso:t=>aviso(t),miraHilos:()=>{miraHilos();LivAhora.pinta()},sinCodigo:e=>sinCodigo(e),
   // Lo que siga a un clic es de la conversación que lo pidió, se mire lo que se mire.
   decide:(cuerpo,hilo)=>turno('permiso',cuerpo,false,{hilo:hilo||(LivEscenas.cual()==='ella'?'liv':'trabajo')}),
@@ -1542,7 +1551,7 @@ async function late(){
     di((suya?'rutina · ':'encargo · ')+e.titulo+(e.como==='hecho'?'':' · '+(COMO_ACABO[e.como]||'a medias')),'hace');
     const corto=e.corto||e.dice;
     di(suya?e.dice:corto,'dice');
-    if(e.boceto)ensenaDibujo(e);
+    if(e.maqueta)ensenaMaqueta(e.maqueta);
     else if(!suya&&e.dice.length>corto.length+3)di('el detalle está en «Archivos»','hace');
     // Una rutina que sale bien no se anuncia: se dice lo que tenía que decir.
     const dicho=suya?(e.como==='hecho'?e.dice:'No he podido terminar la rutina '+e.titulo+'. '+e.dice)
@@ -1571,7 +1580,7 @@ function acabaEncargo(e){
     }
     miraHilos();$('hablado').scrollTop=$('hablado').scrollHeight;
   }
-  if(e.boceto)ensenaDibujo(e);
+  if(e.maqueta)ensenaMaqueta(e.maqueta);
   else if(!seVe(e.chat))aviso('«'+LivTrabajos.titulo(e.chat)+'»: '+corto,true,[{texto:'Ver',hace:()=>{aviso();verHilo(e.chat)}}],true);
   if(!ocupada())anuncia((ACABO[e.como]||ACABO.hecho)(e.titulo)+corto);
   vigila();
@@ -1767,6 +1776,7 @@ async function arranca(){
     pide:cuerpo=>dame('taller',esChat(LivTrabajos.abierto())?{...cuerpo,chat:LivTrabajos.abierto()}:cuerpo),
     sube:async(imagen,nombre)=>(await pide('taller_imagen',imagen,'application/octet-stream',{'X-Nombre':encodeURIComponent(nombre)})).json(),
     quita:n=>dame('taller_imagen',{quita:n}),
+    mira:()=>dame('sketchup_mira',{chat:esChat(LivTrabajos.abierto())?LivTrabajos.abierto():''}),
     // Las capturas de un pago, con lo que haya escrito de él: su tarjeta sale donde está ella.
     paga:async()=>{
       await LivTaller.listas();

@@ -3097,8 +3097,8 @@ function enEscena(){
   return e;
 }
 test('Lo de trabajo no sale en la pantalla de LIV: un modelo listo se avisa ahí y se ve en «Trabajar»',async()=>{
-  const e=enEscena(), v=e.v=await abre({},{prepara:caja=>{e.pon(caja);caja.LivGasto={dibujo:()=>new El('section'),ajustes(){}}}});
-  vm.runInContext("ensenaDibujo({n:3,usd:1,boceto:{boceto:'b3',nombre:'Caldera',medidas:'500 × 560 × 823',vale:true,revisado:true,pegas:[]}})",v.caja);
+  const e=enEscena(), v=e.v=await abre({},{prepara:caja=>{e.pon(caja);caja.LivMaqueta={tarjeta:()=>new El('section'),visor:()=>new El('div')}}});
+  vm.runInContext("ensenaMaqueta({id:'m_1',chat:'',nombre:'Caldera'})",v.caja);
   const hablando=()=>v.caja.document.body.classList.contains('hablando');
   assert.equal(hablando(),false,'su pantalla no cambia');
   assert.match(v.ids.aviso.textContent,/El modelo de «Caldera» está listo\. Ver en «Trabajar»/);
@@ -3163,7 +3163,7 @@ test('Al recargar a mitad de un trabajo, sigue viéndose hasta el final, en «Tr
   const eventos=numera('tu_1',[{t:'accion',ve:'mirar el plano',ok:true,trabaja:true},{t:'texto',d:'Voy por '},{t:'texto',d:'la mitad'},{t:'texto',d:' y ya.'},FIN]);
   let vez=0;
   let suelta;const acaba=new Promise(r=>{suelta=r});
-  const v=await abre({trabajo_abre:c=>({id:c.id,antes:0,turnos:[],dibujos:[]}),trabajos:()=>({carpetas:[],chats:[CHAT],proyectos:[]}),sesion:async c=>{vez++;if(vez>1)await acaba;return vez===1?{turno:{id:'tu_1',dicho:'limpia el plano',hilo:CHAT.id,marcha:true,eventos:eventos.slice(0,3)},permisos:[],abiertas:[]}
+  const v=await abre({trabajo_abre:c=>({id:c.id,antes:0,turnos:[],maquetas:[]}),trabajos:()=>({carpetas:[],chats:[CHAT],proyectos:[]}),sesion:async c=>{vez++;if(vez>1)await acaba;return vez===1?{turno:{id:'tu_1',dicho:'limpia el plano',hilo:CHAT.id,marcha:true,eventos:eventos.slice(0,3)},permisos:[],abiertas:[]}
     :{turno:{id:'tu_1',marcha:false,eventos:eventos.filter(e=>e.sec>c.sec)},permisos:[]}}});
   for(let i=0;i<200&&!v.ver().ocupada;i++)await new Promise(r=>setTimeout(r,5));
   assert.deepEqual([v.ver().ocupada,v.ver().etapa],[true,'pensando'],'parece libre y está trabajando');
@@ -3181,7 +3181,7 @@ const respira=(n=12)=>new Promise(r=>setTimeout(r,n));
 // Dos chats y ella, cada turno abierto hasta que la prueba lo suelta; y a quién se le ha mandado cada cosa.
 async function varios(mas={}){
   const abiertos={}, idos=[], pedidos=[];
-  const v=await abre({trabajos:()=>({carpetas:[],chats:[CHAT,OTRO],proyectos:[]}),trabajo_abre:c=>{pedidos.push(c.id);return {id:c.id,antes:0,turnos:[],dibujos:[]}},
+  const v=await abre({trabajos:()=>({carpetas:[],chats:[CHAT,OTRO],proyectos:[]}),trabajo_abre:c=>{pedidos.push(c.id);return {id:c.id,antes:0,turnos:[],maquetas:[]}},
     turno:(c,h)=>new Promise(r=>{const de=(h||v_cab()).hilo;idos.push([de,c.texto]);abiertos[de]=eventos=>r(eventos)}),mientras:c=>{idos.push(['mientras '+c.chat,c.texto]);return {cogida:true}},
     para:()=>({parada:true}),...mas});
   function v_cab(){const c=v.cabeceras.filter(x=>x[0]==='turno').at(-1);return {hilo:c&&c[1]['X-Hilo']}}
@@ -3248,8 +3248,8 @@ test('Al recargar con dos trabajando, se siguen los dos; y el que no se abre tra
   const linea=(id,d)=>numera(id,[{t:'texto',d}]);
   const sigue={tu_1:[{t:'texto',d:' Uno.',turno:'tu_1',sec:2},{...FIN,turno:'tu_1',sec:3}],tu_2:[{t:'texto',d:' Dos.',turno:'tu_2',sec:2},{...FIN,turno:'tu_2',sec:3}]};
   let suelta;const puerta=new Promise(r=>{suelta=r});
-  const guardado={id:DOS,antes:0,turnos:[{dicho:'lo de ayer',eventos:[{t:'texto',d:'Era esto.'}]}],dibujos:[]};
-  const v=await abre({trabajos:()=>({carpetas:[],chats:[CHAT,OTRO],proyectos:[]}),trabajo_abre:c=>c.id===DOS?guardado:{id:c.id,antes:0,turnos:[],dibujos:[]},
+  const guardado={id:DOS,antes:0,turnos:[{dicho:'lo de ayer',eventos:[{t:'texto',d:'Era esto.'}]}],maquetas:[]};
+  const v=await abre({trabajos:()=>({carpetas:[],chats:[CHAT,OTRO],proyectos:[]}),trabajo_abre:c=>c.id===DOS?guardado:{id:c.id,antes:0,turnos:[],maquetas:[]},
     sesion:async c=>{if(!c.turno)return {turno:{id:'tu_1',dicho:'limpia',hilo:CHAT.id,marcha:true,eventos:linea('tu_1','Voy.')},
       turnos:[{id:'tu_2',dicho:'resume',hilo:DOS,marcha:true,eventos:linea('tu_2','Leo.')}],permisos:[],abiertas:[]};
       await puerta;return {turno:{id:c.turno,marcha:false,eventos:sigue[c.turno]},permisos:[]}}});
@@ -3267,7 +3267,7 @@ test('Al recargar con dos trabajando, se siguen los dos; y el que no se abre tra
 test('Lo que LIV reparte se sigue solo: sale en su chat, se cuenta en la pestaña y avisa al acabar',async()=>{
   let solas=[], suelta;const puerta=new Promise(r=>{suelta=r}), pestana={dataset:{escena:'charla'}};
   const v=await abre({trabajos:()=>({carpetas:[],chats:[CHAT,OTRO],proyectos:[]}),pulso:()=>({llamada:false,avisos:[],solas}),
-    trabajo_abre:c=>({id:c.id,antes:0,turnos:[],dibujos:[]}),
+    trabajo_abre:c=>({id:c.id,antes:0,turnos:[],maquetas:[]}),
     turno:()=>{solas=[{hilo:CHAT.id,turno:'tu_1',dicho:'limpia el plano'},{hilo:DOS,turno:'tu_2',dicho:'resume'}];return [{t:'accion',ve:'repartir · 2 trabajos',ok:true,reparte:true,breve:true},{t:'texto',d:'Dos en marcha.'},FIN]},
     sesion:async c=>{if(!c.turno)return {turno:null,permisos:[]};
       if(c.turno==='tu_2')await puerta;
@@ -3311,7 +3311,7 @@ test('Un chat en cola que se está mirando pasa a trabajar delante de ti',async(
   let solas=[], suelta;const puerta=new Promise(r=>{suelta=r}), nota={t:'nota',d:'En cola: empieza solo'};
   let hay=[{dicho:'resume',eventos:[nota]}];
   const v=await abre({trabajos:()=>({carpetas:[],chats:[{...OTRO,como:'cola'}],proyectos:[]}),pulso:()=>({llamada:false,avisos:[],solas}),
-    trabajo_abre:c=>({id:c.id,antes:0,turnos:hay,dibujos:[]}),
+    trabajo_abre:c=>({id:c.id,antes:0,turnos:hay,maquetas:[]}),
     sesion:async c=>{if(!c.turno)return {turno:null,permisos:[]};await puerta;return {turno:{id:'tu_2',marcha:false,eventos:numera('tu_2',[{t:'texto',d:'Hecho.'},FIN])},permisos:[]}}});
   v.caja.escena='charla';await vm.runInContext('LivTrabajos.abre("'+DOS+'")',v.caja);v.manos().llega('charla');
   const visto=()=>v.ids.hablado.children.filter(k=>k.hilo===DOS).map(k=>k.textContent);
@@ -3330,7 +3330,7 @@ test('Un trabajo que acaba mientras se abre su chat no se dibuja dos veces',asyn
   let suelta, solas=[];const puerta=new Promise(r=>{suelta=r});
   const v=await abre({trabajos:()=>({carpetas:[],chats:[{...OTRO,como:'cola'}],proyectos:[]}),pulso:()=>({llamada:false,avisos:[],solas}),
     // cuando contesta, el turno ya consta acabado en su hoja; pero la ventana aún lo está contando
-    trabajo_abre:c=>({id:c.id,antes:0,dibujos:[],turnos:solas.length?[{turno:'tu_1',dicho:'antes',eventos:[{t:'texto',d:'De antes.'}]},{turno:'tu_2',dicho:'resume',eventos:[{t:'texto',d:'Hecho.'}]}]:[]}),
+    trabajo_abre:c=>({id:c.id,antes:0,maquetas:[],turnos:solas.length?[{turno:'tu_1',dicho:'antes',eventos:[{t:'texto',d:'De antes.'}]},{turno:'tu_2',dicho:'resume',eventos:[{t:'texto',d:'Hecho.'}]}]:[]}),
     sesion:async c=>{if(!c.turno)return {turno:null,permisos:[]};await puerta;return {turno:{id:'tu_2',marcha:false,eventos:numera('tu_2',[{t:'texto',d:'Hecho.'},FIN])},permisos:[]}}});
   v.caja.escena='charla';await vm.runInContext('LivTrabajos.abre("'+DOS+'")',v.caja);v.manos().llega('charla');
   solas=[{hilo:DOS,turno:'tu_2',dicho:'resume'}];
@@ -3342,7 +3342,7 @@ test('Un trabajo que acaba mientras se abre su chat no se dibuja dos veces',asyn
 
 test('Un trabajo que empieza y acaba entre dos latidos deja igual su tarjeta, y no se queda en «trabajando»',async()=>{
   let permisos=[], como='marcha', esperan=[], marchan=[DOS], veces=0;
-  const v=await abre({trabajos:()=>{veces++;return {carpetas:[],chats:[{...OTRO,como}],proyectos:[]}},trabajo_abre:c=>({id:c.id,antes:0,turnos:[],dibujos:[]}),
+  const v=await abre({trabajos:()=>{veces++;return {carpetas:[],chats:[{...OTRO,como}],proyectos:[]}},trabajo_abre:c=>({id:c.id,antes:0,turnos:[],maquetas:[]}),
     pulso:()=>({llamada:false,avisos:[],solas:[],marchan,esperan}),sesion:()=>({turno:null,permisos})});
   v.caja.escena='charla';await vm.runInContext('LivTrabajos.abre("'+DOS+'")',v.caja);v.manos().llega('charla');await respira(10);
   const late=v.relojes.find(([,ms])=>ms===1500)[0], tarjetas=()=>v.ids.hablado.children.filter(k=>/^permiso/.test(k.className));
@@ -3358,7 +3358,7 @@ test('Un trabajo que empieza y acaba entre dos latidos deja igual su tarjeta, y 
 });
 
 test('Un chat que se queda esperando tu clic lo dice aunque estés en otro panel, y lleva hasta él',async()=>{
-  const v=await abre({trabajos:()=>({carpetas:[],chats:[CHAT],proyectos:[]}),trabajo_abre:c=>({id:c.id,antes:0,turnos:[],dibujos:[]}),
+  const v=await abre({trabajos:()=>({carpetas:[],chats:[CHAT],proyectos:[]}),trabajo_abre:c=>({id:c.id,antes:0,turnos:[],maquetas:[]}),
     turno:()=>[{t:'permiso',n:3,ve:'limpiar',detalle:'x'},{t:'texto',d:'Lo tienes para aprobar.'},FIN]});
   v.caja.escena='charla';
   await vm.runInNewContext('LivTrabajos.abre("'+CHAT.id+'")',v.caja);
@@ -3474,7 +3474,7 @@ test('Al abrir LIV se pregunta por lo que quedó sin empezar, y nada empieza has
 test('Escribir en un chat que esperaba quita la línea que decía que no había empezado',async()=>{
   const [uno]=EN_COLA(1);
   const v=await abre({trabajos:()=>({carpetas:[],chats:[uno],proyectos:[]}),
-    trabajo_abre:c=>({id:c.id,antes:0,dibujos:[],turnos:[{dicho:'trabajo 0',eventos:[{t:'nota',d:'Estaba en cola y no llegó a empezar.'}]}]}),
+    trabajo_abre:c=>({id:c.id,antes:0,maquetas:[],turnos:[{dicho:'trabajo 0',eventos:[{t:'nota',d:'Estaba en cola y no llegó a empezar.'}]}]}),
     turno:()=>[{t:'texto',d:'Hecho.'},FIN]});
   v.caja.escena='charla';
   await vm.runInNewContext('LivTrabajos.abre("'+uno.id+'")',v.caja);
@@ -3484,7 +3484,7 @@ test('Escribir en un chat que esperaba quita la línea que decía que no había 
 });
 test('Lo que se cortó a medias se nombra aparte, y si no hay nada más, no se ofrece empezarlo de golpe',async()=>{
   const [uno]=EN_COLA(1).map(c=>({...c,como:'cortada'}));
-  const v=await abre({trabajos:()=>({carpetas:[],chats:[uno],proyectos:[]}),trabajo_abre:c=>({id:c.id,antes:0,turnos:[],dibujos:[]}),
+  const v=await abre({trabajos:()=>({carpetas:[],chats:[uno],proyectos:[]}),trabajo_abre:c=>({id:c.id,antes:0,turnos:[],maquetas:[]}),
     sesion:()=>({turno:null,permisos:[],abiertas:[],quedan:[],cortados:[{hilo:uno.id,titulo:uno.titulo}]})});
   assert.match(v.ids.aviso.textContent,/No llegó a acabar «Trabajo 0»: mira cómo quedó\./);
   assert.deepEqual(v.ids.aviso.children.filter(k=>k.tag==='button').map(k=>k.textContent),['Ver']);
@@ -3505,7 +3505,7 @@ test('Un código de LIV se pregunta en palabras: qué cambia, qué no y lo leíd
 
 test('«Sesión actual» sabe los pasos del chat, lo que lleva el turno y lo que costó lo último',async()=>{
   let sigue;const llega=new Promise(r=>{sigue=r});
-  const v=await abre({trabajos:()=>({carpetas:[],chats:[CHAT],proyectos:[]}),trabajo_abre:c=>({id:c.id,antes:0,turnos:[],dibujos:[]}),
+  const v=await abre({trabajos:()=>({carpetas:[],chats:[CHAT],proyectos:[]}),trabajo_abre:c=>({id:c.id,antes:0,turnos:[],maquetas:[]}),
     turno:async()=>{await llega;return [{t:'accion',ve:'AutoCAD · leer las capas',ok:true},{t:'sigue',usd:.03,paso:1},{t:'texto',d:'Hecho.'},{t:'fin',usd:.05,tarea:.06,mes:1,con:'Opus'}]}});
   v.caja.escena='charla';
   await vm.runInContext('LivTrabajos.abre("'+CHAT.id+'")',v.caja);
@@ -3521,7 +3521,7 @@ test('«Sesión actual» sabe los pasos del chat, lo que lleva el turno y lo que
 
 test('Al acabar un cambio en un plano, su antes y su después van debajo, en su chat; y en la tarjeta, antes de aprobar',async()=>{
   const v=await abre({trabajos:()=>({carpetas:[],chats:[CHAT],proyectos:[]}),plano_visto:c=>({visto:c.cual}),
-    trabajo_abre:c=>({id:c.id,antes:0,dibujos:[],turnos:[{dicho:'limpia',eventos:[{t:'accion',ve:'AutoCAD · limpiar',ok:true,plano:'pv_viejod'},{t:'fin'}]}]}),
+    trabajo_abre:c=>({id:c.id,antes:0,maquetas:[],turnos:[{dicho:'limpia',eventos:[{t:'accion',ve:'AutoCAD · limpiar',ok:true,plano:'pv_viejod'},{t:'fin'}]}]}),
     turno:()=>[{t:'permiso',n:1,ve:'AutoCAD · limpiar',claro:{que:'limpiar el plano',puntos:['Borra 3'],dibujo:'pv_nuevo'}},{t:'accion',ve:'AutoCAD · otra',ok:false,dice:'falló',plano:'pv_nuevod'},{t:'fin'}]});
   v.caja.escena='charla';
   await vm.runInContext('LivTrabajos.abre("'+CHAT.id+'")',v.caja);

@@ -28,7 +28,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import archivos, boceto3d, formas3d, pc
+from . import archivos, boceto3d, formas3d, malla3d, pc
 from .formas3d import CARAS, EJES, volumen
 from .errores import Fallo
 
@@ -799,6 +799,33 @@ def _pinta(dato: dict, quiere: list[str], solo=None) -> bytes:
     return boceto3d.png([boceto3d.pinta(_colores(dibuja), v) for v in quiere])
 
 
+def pinta(nombre, piezas, vistas) -> bytes:
+    """Las piezas de un equipo, dibujadas desde ahi."""
+    return _pinta(equipo(nombre, piezas), _quiere(vistas))
+
+
+def malla(nombre, piezas) -> dict:
+    """Las piezas de un equipo como triangulos, para girarlo en la ventana: la misma geometria que va a SketchUp."""
+    dato = equipo(nombre, piezas)
+    return malla3d.haz(_colores(dato["piezas"]), dato["caja"])
+
+
+def repon(cual, dato: dict, buzon: Path) -> None:
+    """El papel de un boceto, si ya se habia limpiado: para poner uno de hace dias."""
+    if not re.fullmatch(r"b\d{1,15}", str(cual)):
+        raise Fallo("Un boceto se dice por su número, como «b12».", "SKETCHUP_BOCETO", 400)
+    ruta = buzon / f"boceto-{cual}.json"
+    if not ruta.is_file():
+        _apunta(ruta, {k: dato.get(k) or "" for k in ("nombre", "piezas", "descripcion")})
+
+
+def _apunta(ruta: Path, dato: dict) -> None:
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    provisional = ruta.with_suffix(".tmp")
+    provisional.write_text(json.dumps(dato, ensure_ascii=False), encoding="utf-8")
+    os.replace(provisional, ruta)
+
+
 def dibujo(cual, vistas, solo=None, buzon: Path | None = None) -> bytes:
     """Un boceto que ya esta, visto desde donde se diga."""
     suyo = _lee_boceto(cual, buzon)
@@ -814,8 +841,10 @@ def resumen(cual, buzon: Path | None = None) -> dict:
 
 def boceto(nombre=None, piezas=None, base=None, quita=None, vistas=None, solo=None, descripcion=None, buzon=None) -> tuple[dict, bytes]:
     """Apuntarlo y dibujarlo. Con `base`, las piezas son las que cambian o se anaden: se reconocen por su nombre."""
+    vienen = []                                   # los bocetos de los que sale este: el nuevo ocupa su sitio
     if base:
         antes = _lee_boceto(base, buzon)
+        vienen = [*(antes.get("de") or []), str(base)][-60:]
         nuevas = piezas or []
         if not isinstance(nuevas, list) or any(not isinstance(p, dict) or not p.get("nombre") for p in nuevas):
             raise Fallo("Al cambiar un boceto, cada pieza lleva el `nombre` de la que cambia, o uno nuevo si se añade.", "SKETCHUP_BOCETO", 400)
@@ -839,11 +868,8 @@ def boceto(nombre=None, piezas=None, base=None, quita=None, vistas=None, solo=No
     imagen = _pinta(dato, quiere, solo)
     buzon = buzon or _buzon()
     cual = f"b{int(time.time() * 1000)}{next(_NUMERO) % 10}"
-    buzon.mkdir(parents=True, exist_ok=True)
-    provisional = buzon / f"boceto-{cual}.tmp"
-    provisional.write_text(json.dumps({"nombre": dato["nombre"], "piezas": [{**p, "nombre": n} for p, n in zip(piezas, nombres)],
-                                       "descripcion": dato.get("descripcion", "")}, ensure_ascii=False), encoding="utf-8")
-    os.replace(provisional, buzon / f"boceto-{cual}.json")
+    _apunta(buzon / f"boceto-{cual}.json", {"nombre": dato["nombre"], "piezas": [{**p, "nombre": n} for p, n in zip(piezas, nombres)],
+                                            "descripcion": dato.get("descripcion", ""), "de": vienen})
     return {"boceto": cual, "medidas_mm": _medidas(dato["caja"]), "piezas": nombres, "vistas": quiere,
             "ahora": "Compáralo con las fotos y el plano. Si algo no se parece, corrígelo con `base` y solo las piezas que cambian. "
                      "Cuando esté bien, crear_equipo con este `boceto`."}, imagen

@@ -50,9 +50,9 @@ def hizo(cual: str, ve: str, bien: bool) -> None:
         pass                                       # consta que iba a hacerlo: se dira que puede estar hecho
 
 
-def acaba(cual: str, como: str, dice: str, usd: float) -> bool:
+def acaba(cual: str, como: str, dice: str, usd: float, maqueta: str = "") -> bool:
     try:
-        _suma(cual, {"fin": como, "dice": dice, "usd": round(usd, 5)})
+        _suma(cual, {"fin": como, "dice": dice, "usd": round(usd, 5), **({"maqueta": maqueta} if maqueta else {})})
         return True
     except OSError:
         return False
@@ -90,12 +90,12 @@ def _segun(crudo: str) -> dict | None:
     if todo is None:
         return None
     if fin is not None:
-        dice = str(fin.get("dice") or "") + (" El dibujo no se guardó al cerrarse LIV: si lo quieres, pídemelo otra vez." if todo["dibuja"] and fin["fin"] == "hecho" else "")
-        return {**todo, "como": str(fin["fin"]), "dice": dice, "usd": float(fin.get("usd") or 0.0), "hechos": hechos}
+        dice = str(fin.get("dice") or "") + (" El dibujo no se guardó al cerrarse LIV: si lo quieres, pídemelo otra vez." if todo["dibuja"] and fin["fin"] == "hecho" and not fin.get("maqueta") else "")
+        return {**todo, "como": str(fin["fin"]), "dice": dice, "usd": float(fin.get("usd") or 0.0), "hechos": hechos, "maqueta": str(fin.get("maqueta") or "")}
     dice = [CORTADO.format(todo["titulo"])] + (["Consta que hizo: " + "; ".join(hechos[-6:]) + "."] if hechos else []) \
         + (["Iba a hacer «" + "», «".join(iba[-6:]) + "»: puede estar hecho, o a medias."] if iba else [] if hechos else ["No llegó a cambiar nada."]) \
         + ["Si todavía lo quieres, pídemelo otra vez."]
-    return {**todo, "como": "cortado", "dice": " ".join(dice), "usd": 0.0, "hechos": hechos}
+    return {**todo, "como": "cortado", "dice": " ".join(dice), "usd": 0.0, "hechos": hechos, "maqueta": ""}
 
 
 def quedaron() -> list[dict]:

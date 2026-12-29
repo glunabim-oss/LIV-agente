@@ -5,7 +5,7 @@ pidio, las fotos y el dibujo, que es como lo va a mirar la persona. Si lo ve pob
 arreglar.
 
 Ninguno de los dos puede tocar el modelo de SketchUp: lo que hacen es un boceto. Ponerlo lo decide la persona, con su
-clic (encargos.pon_boceto).
+clic (maquetas.pon).
 """
 from __future__ import annotations
 
@@ -74,7 +74,7 @@ class Pareja:
         self.modelo = nube.CAPAZ if principal.elegido == nube.RAPIDO else principal.fondo    # con el rapido salen cajas
         self.vistas: list[dict] = []              # las fotos que ha visto quien dibuja
         self.ultimo: dict | None = None           # el boceto que vale
-        self.boceto: dict | None = None           # lo que se entrega, con su imagen y lo que ha dicho quien revisa
+        self.boceto: dict | None = None           # lo que se entrega, con lo que ha dicho quien revisa
         self.dicho: dict | None = None            # el veredicto
         self.agentes: list = []
 
@@ -206,7 +206,7 @@ class Pareja:
             corte = "He parado al llegar al tope de gasto. " if exc.code in ("ENCARGO_TOPE", nube.TOPE_CODIGO) else f"Se ha cortado a medias: {exc} "
         self.boceto = {"boceto": self.ultimo["boceto"], "nombre": sketchup_mcp.resumen(self.ultimo["boceto"], _buzon())["nombre"], "medidas": self._medidas(),
                        "revisado": revisado and not corte, "vale": bool(self.dicho and self.dicho["vale"]) and not corte, "pegas": pegas,
-                       "sustituye": self.sustituye, "imagen": self.dibuja()}
+                       "sustituye": self.sustituye}
         if corte:
             emite({"t": "nota", "d": corte + "El boceto se puede ver, pero no está terminado de revisar."})
         elif not revisado:

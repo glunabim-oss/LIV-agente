@@ -1486,11 +1486,27 @@ SketchUp, qué puedes pedirle:
   válvula, una rejilla, un mueble. Busca la ficha del fabricante, mira su
   plano y sus fotos, hace un boceto, lo compara y lo corrige, sin que tu modelo
   cambie. Con SketchUp elegido en «Trabajar» ves cómo va quedando; en
-  «Archivos», por dónde va, y ahí lo puedes parar. Cuando está, sale
-  el dibujo con lo que opina quien lo revisa: pulsas «Ponerlo en SketchUp» y
-  queda como un componente con su nombre, en milímetros. La ficha en la que
-  se basa te la deja en Documentos. Si no la encuentra, mándale tú el PDF o
-  unas fotos.
+  «Archivos», por dónde va, y ahí lo puedes parar. Cuando está, sale el
+  modelo en su chat, con lo que opina quien lo revisa: pulsas «Ponerlo en
+  SketchUp» y queda como un componente con su nombre, en milímetros. La ficha en
+  la que se basa te la deja en Documentos. Si no la encuentra, mándale tú el
+  PDF o unas fotos.
+- El modelo lo ves en 3D antes de ponerlo, sin salir de «Trabajar»: arrastra
+  para girarlo, usa «Frente», «Lado» y «Arriba» para verlo recto, y «Ver
+  grande» para tenerlo a pantalla entera. «Medidas» pone el ancho, el fondo y
+  el alto. Para acercarte: + y -, o la rueda después de pulsar el dibujo.
+- Pulsa una pieza y te dice cuál es; con «Cambiarla» le dices a LIV qué le
+  tiene que hacer.
+- Cuando LIV te pide permiso para poner un equipo, el modelo sale en la misma
+  tarjeta: apruebas lo que estás viendo.
+- Lo que no has puesto se queda en su chat aunque cierres SketchUp o LIV, y en
+  «Sesión actual» sale como pendiente. Se guardan los seis últimos de cada
+  chat.
+- Si SketchUp deja de contestar justo al ponerlo, LIV no sabe si ha llegado y
+  no lo repite sola: míralo y dile «Ya está puesto» o «No está: ponerlo».
+- «Ver mi SketchUp ahora», en «Sesión actual», trae una foto de lo que tienes
+  abierto, tal como lo tienes puesto. No gasta nada de Claude. Es una foto:
+  lo que se gira es lo que prepara LIV, no tu archivo entero.
 - Lo hacen entre dos, aparte: uno busca y dibuja, y otro, que no le ha visto
   trabajar, lo compara con las fotos y las medidas y se lo devuelve si está
   pobre. Mientras, sigues hablando con LIV de otra cosa.

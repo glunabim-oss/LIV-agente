@@ -9,7 +9,7 @@ import queue
 import threading
 import time
 
-from . import averias, habla, hilo, lugar, hoja, nube, registro, sesion, trabajos_vista
+from . import averias, habla, hilo, lugar, hoja, maquetas, nube, registro, sesion, trabajos_vista
 from .errores import Fallo
 
 
@@ -82,6 +82,9 @@ class Cuenta:
         finally:
             for x in a.por_aclarar():
                 self._linea({"t": "operacion", "operacion": x})
+            suya = maquetas.del_turno(v.chat) if v.chat else None      # lo que ha dibujado y no esta puesto, para verlo
+            if suya:
+                self._linea({"t": "maqueta", "maqueta": suya})
             espera = a.queda_esperando(v)          # acabar el turno no es acabar lo que se pidio
             if v.chat and not a.registra(v, v.sesion.turno("")["eventos"] + [{"t": "fin", **fin}], espera):
                 self._linea({"t": "nota", "d": trabajos_vista.SIN_REGISTRAR})

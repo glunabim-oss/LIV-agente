@@ -10,7 +10,7 @@ import time
 import unittest
 from unittest import mock
 
-from nucleo import abre_sketchup, agente, encargos, herramientas, llaves, lugar, nube, paginas, programas, taller
+from nucleo import abre_sketchup, agente, encargos, herramientas, llaves, lugar, maquetas, nube, paginas, programas, taller
 from nucleo.errores import Fallo
 from nucleo import mesa
 from tests.apoyo import Red, casa_de_prueba, respuesta
@@ -50,7 +50,8 @@ class Caso(unittest.TestCase):
         while time.monotonic() < tope:
             visto = encargos.vistos()
             if visto and visto[0]["como"] != "marcha":
-                return visto[0]
+                e = encargos.TODOS[-1]
+                return {**visto[0], **({"maqueta": maquetas.lee(e.maqueta)} if e.maqueta else {})}
             time.sleep(0.01)
         self.fail(f"no ha acabado: {encargos.vistos()}")
 
@@ -77,9 +78,9 @@ class PedirTests(Caso):
                 yo, {**a, "base": yo.ultimo["boceto"]} if a.get("base") else a)):
             self.assertIn("no lo pongas tú", mano.hace({"que": "La caldera mural del plano, con detalle", "titulo": "Caldera"}))
             hecho = self.acaba()
-        self.assertEqual((hecho["como"], hecho["boceto"]["vale"], hecho["boceto"]["revisado"], hecho["boceto"]["pegas"]), ("hecho", True, True, []))
+        self.assertEqual((hecho["como"], hecho["maqueta"]["vale"], hecho["maqueta"]["revisado"], hecho["maqueta"]["pegas"]), ("hecho", True, True, []))
         self.assertIn("con su mando", hecho["dice"])
-        self.assertEqual(hecho["boceto"]["medidas"], "450 × 365 × 763")
+        self.assertEqual(hecho["maqueta"]["medidas"], "450 × 365 × 763")
         p = self.red.pedidos
         self.assertEqual(len(p), 8)
         # Quien revisa no sabe lo que dijo quien dibuja: le llega lo que se pidio y el dibujo.
@@ -124,9 +125,9 @@ class PedirTests(Caso):
         mano = self.monta(self.boceta(1, nombre="Caldera", piezas=[CAJA]), respuesta([T("Hecha.")]), self.dicta(2, True), respuesta([T("Listo.")]),
                           respuesta([T("Ya estaba bien.")]), self.dicta(3, True), respuesta([T("Listo.")]))
         mano.hace({"que": "Una caldera mural", "titulo": "Caldera"})
-        cual = self.acaba()["boceto"]["boceto"]
+        cual = self.acaba()["maqueta"]["boceto"]
         mano.hace({"que": "Lo mismo, más ancho", "titulo": "Caldera ancha", "boceto": cual})
-        self.assertEqual(self.acaba()["boceto"]["boceto"], cual)
+        self.assertEqual(self.acaba()["maqueta"]["boceto"], cual)
         self.assertIn(f"el {cual}: parte de él", self.dicho(self.red.pedidos[4], 0)[0])
 
     def test_it_can_take_the_place_of_one_already_in_the_model(self):
@@ -134,9 +135,9 @@ class PedirTests(Caso):
         with self.assertRaises(Fallo):
             mano.hace({"que": "Una caja de registro sencilla", "titulo": "Caja", "sustituye": "el de antes"})
         mano.hace({"que": "Una caja de registro sencilla", "titulo": "Caja", "sustituye": 412})
-        n = self.acaba()["n"]
+        cual = self.acaba()["maqueta"]["id"]
         with self.sketchup(nuevo=False) as prepara, mock.patch.object(programas, "usa", return_value="{}") as usa:
-            encargos.pon_boceto(n)
+            maquetas.pon(cual)
         prepara.assert_called_once_with("Caja", True)
         self.assertEqual(usa.call_args.args[0]["datos"]["sustituye"], 412)
 
@@ -155,7 +156,7 @@ class AcabarTests(Caso):
         mano = self.monta(caro, respuesta([T("No debería llegar.")]))
         mano.hace({"que": "Una caldera mural", "titulo": "Caldera"})
         hecho = self.acaba()
-        self.assertEqual((hecho["como"], hecho["boceto"]["vale"], hecho["boceto"]["revisado"]), ("medias", False, False))
+        self.assertEqual((hecho["como"], hecho["maqueta"]["vale"], hecho["maqueta"]["revisado"]), ("medias", False, False))
         self.assertIn("tope de gasto", hecho["dice"])
         self.assertEqual(len(self.red.pedidos), 1)
 
@@ -163,14 +164,14 @@ class AcabarTests(Caso):
         mano = self.monta(respuesta([U(1, "boceto", {"nombre": "Caldera", "piezas": [CAJA]})], "tool_use"), 400)
         mano.hace({"que": "Una caldera mural", "titulo": "Caldera"})
         hecho = self.acaba()
-        self.assertEqual((hecho["como"], hecho["boceto"]["vale"], hecho["boceto"]["revisado"]), ("medias", False, False))
+        self.assertEqual((hecho["como"], hecho["maqueta"]["vale"], hecho["maqueta"]["revisado"]), ("medias", False, False))
         self.assertIn("Se ha cortado a medias", hecho["dice"])
 
     def test_without_a_drawing_it_says_it_could_not(self):
         mano = self.monta(respuesta([T("No encuentro ese modelo.")]))
         mano.hace({"que": "El equipo XYZ que no existe", "titulo": "XYZ"})
         hecho = self.acaba()
-        self.assertEqual((hecho["como"], "boceto" in hecho), ("fallo", False))
+        self.assertEqual((hecho["como"], "maqueta" in hecho), ("fallo", False))
         self.assertIn("No encuentro ese modelo", hecho["dice"])
 
     def test_what_still_looks_wrong_is_told(self):
@@ -178,22 +179,23 @@ class AcabarTests(Caso):
                           *[r for n in (2, 4, 6) for r in (self.dicta(n, False, "El frontal es plano"), respuesta([T("Listo.")]), respuesta([T("Corregida.")]))][:-1])
         mano.hace({"que": "Una caldera mural", "titulo": "Caldera"})
         hecho = self.acaba()
-        self.assertEqual((hecho["como"], hecho["boceto"]["pegas"], hecho["boceto"]["vale"]), ("medias", ["El frontal es plano"], False))
+        self.assertEqual((hecho["como"], hecho["maqueta"]["pegas"], hecho["maqueta"]["vale"]), ("medias", ["El frontal es plano"], False))
         self.assertIn("aún le ve pegas", hecho["dice"])
 
     def test_the_click_puts_exactly_that_sketch(self):
         mano = self.monta(self.boceta(1, nombre="Caja", piezas=[CAJA]), respuesta([T("Hecha.")]), self.dicta(2, True), respuesta([T("Listo.")]))
         mano.hace({"que": "Una caja de registro sencilla", "titulo": "Caja"})
-        n, cual = (lambda e: (e["n"], e["boceto"]["boceto"]))(self.acaba())
-        self.assertTrue(encargos.imagen(n).startswith(b"\x89PNG"))
-        with self.sketchup(nuevo=False), mock.patch.object(programas, "usa", return_value="{}") as usa:
-            self.assertEqual(encargos.pon_boceto(n), {"puesto": "Caja", "modelo": "Casa", "nuevo": False, "abiertas": ""})
-        usa.assert_called_once_with({"programa": "sketchup", "herramienta": "crear_equipo", "datos": {"boceto": cual, "ventana": 7}})
+        m = self.acaba()["maqueta"]
+        self.assertTrue(maquetas.imagen(m["id"]).startswith(b"\x89PNG"))
         with self.assertRaises(Fallo) as fallo:               # sin conectar no se abre nada: se dice donde se conecta
-            encargos.pon_boceto(n)
+            maquetas.pon(m["id"])
         self.assertIn("«Conexiones»", str(fallo.exception))
+        with self.sketchup(nuevo=False), mock.patch.object(programas, "usa", return_value="{}") as usa:
+            puesta = maquetas.pon(m["id"])
+        self.assertEqual((puesta["como"], puesta["modelo"], puesta["nuevo"], puesta["abiertas"]), ("puesta", "Casa", False, ""))
+        usa.assert_called_once_with({"programa": "sketchup", "herramienta": "crear_equipo", "datos": {"boceto": m["boceto"], "ventana": 7}})
         aviso = encargos.acabados()[0]
-        self.assertNotIn("imagen", aviso["boceto"], "la imagen va por su ruta")
+        self.assertNotIn("piezas", aviso["maqueta"], "la geometría va por su ruta")
         json.dumps(aviso)
         self.assertEqual(programas._VISTA["accion"], "boceto", "se ha visto cómo iba quedando")
 

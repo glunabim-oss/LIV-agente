@@ -12,7 +12,7 @@ from importlib.util import find_spec
 from unittest import mock
 
 from nucleo import abre_sketchup as abre
-from nucleo import encargos, enlaces, llaves, programas
+from nucleo import enlaces, llaves, maquetas, programas
 from nucleo import sketchup_mcp as su
 from tests.test_sketchup import DOBLE, ConSketchup
 
@@ -116,9 +116,11 @@ class ElBotonTests(Abrir):
             time.sleep(0.05)
         visto = programas.usa({"programa": "SketchUp", "herramienta": "boceto", "datos": {"nombre": "Caldera", "piezas": CAJA}})
         cual = re.search(r'"boceto": "(b\d+)"', " ".join(b["text"] for b in visto if b["type"] == "text")).group(1)
-        e = mock.Mock(boceto={"boceto": cual, "nombre": "Caldera"})
-        with mock.patch.object(encargos, "_busca", return_value=e), mock.patch.object(abre, "_lanza", self.lanza):
-            self.assertEqual(encargos.pon_boceto(1), {"puesto": "Caldera", "modelo": "Caldera", "nuevo": True, "abiertas": ""})
+        m = maquetas.guarda("t_0123456789ab", cual)
+        (programas._buzon_su() / f"boceto-{cual}.json").unlink()      # hace dias que se dibujo, y los papeles se limpian solos
+        with mock.patch.object(abre, "_lanza", self.lanza):
+            puesta_ = maquetas.pon(m["id"])
+        self.assertEqual((puesta_["como"], puesta_["modelo"], puesta_["nuevo"], puesta_["abiertas"]), ("puesta", "Caldera", True, ""))
         puesta = next(o for o in su.mirar()["objetos"] if o["nombre"] == "Caldera" or "Caldera" in str(o))
         self.assertEqual((puesta["medidas_mm"], puesta["en_mm"]), ([450, 350, 800], [1500, 0, 0]), "al lado de la figura de la plantilla")
 

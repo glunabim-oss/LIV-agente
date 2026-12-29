@@ -19,7 +19,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import (VERSION, actualiza, agenda, averias, avisos, cartera, conectores, control_cad, copia, copia_plano, cobros, correo, cuaderno, despacho, diario, ejecuta_cad, encargos, entrega, escenas, estante, fluida, gente, habilidades, historial, informes, iniciativa, instala, lugar, maquina, monday, monday_agentes, monday_guia, monday_proyectos, monday_tablero, nube, oye, pc, pedidos, procesos, programas, proyectos, reuniones, rutinas, tareas,
+from . import (VERSION, actualiza, agenda, averias, avisos, cartera, conectores, control_cad, copia, copia_plano, cobros, correo, cuaderno, despacho, diario, ejecuta_cad, encargos, entrega, escenas, estante, fluida, gente, habilidades, historial, informes, iniciativa, instala, lugar, maquetas, maquina, monday, monday_agentes, monday_guia, monday_proyectos, monday_tablero, nube, oye, pc, pedidos, procesos, programas, proyectos, reuniones, rutinas, tareas,
                tablero, taller,
                tecla, tiempo, vozpro, vista_plano)
 from .coordinador import Coordinador
@@ -35,7 +35,7 @@ ARCHIVOS = {
     "/escenas.js": ("escenas.js", "text/javascript"), "/tareas.js": ("tareas.js", "text/javascript"),
     "/carta.js": ("carta.js", "text/javascript"), "/programa.js": ("programa.js", "text/javascript"),
     "/parte.js": ("parte.js", "text/javascript"), "/atenta.js": ("atenta.js", "text/javascript"),
-    "/gasto.js": ("gasto.js", "text/javascript"), "/cielo.js": ("cielo.js", "text/javascript"), "/cobro.js": ("cobro.js", "text/javascript"), "/pedido.js": ("pedido.js", "text/javascript"),
+    "/gasto.js": ("gasto.js", "text/javascript"), "/maqueta.js": ("maqueta.js", "text/javascript"), "/cielo.js": ("cielo.js", "text/javascript"), "/cobro.js": ("cobro.js", "text/javascript"), "/pedido.js": ("pedido.js", "text/javascript"),
     # Las reuniones: grabarlas con el microfono de la ventana, y su panel.
     "/graba.js": ("graba.js", "text/javascript"), "/reuniones.js": ("reuniones.js", "text/javascript"),
     # Las conexiones con los programas de la persona, y su panel.
@@ -540,7 +540,7 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
             va = a.vuelta(chat) if chat else None
             marcha = va.sesion.id if va else ""
             self._responde(_json({**trabajos_vista.abre(chat, marcha, bool(dato.get("todo")), a.retoma.como_espera(chat), a.retoma.sin_escribir(chat), a.retoma.pedido(chat)),
-                                  "dibujos": [e for e in reversed(encargos.vistos()) if e["chat"] == chat and e.get("boceto") and e["como"] != "marcha"]}))
+                                  "maquetas": maquetas.de_chat(chat, {str((t.get("claro") or {}).get("maqueta") or "") for t in a.tarjetas()}) if chat else []}))
         elif ruta == "trabajo":
             # Ordenar: carpetas, nombres, mover y borrar.
             if dato.get("hace") == "empieza":      # lo que quedo sin empezar al cerrarse LIV: uno, o todos
@@ -554,6 +554,7 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
             if dato.get("hace") == "borra":
                 a.olvida_trabajo(tocado["id"])
                 informes.borra(tocado["id"])
+                maquetas.borra_chat(tocado["id"])
             self._responde(_json({**a.trabajos(), **tocado}))
         elif ruta == "taller_imagen":
             # Una imagen para LIV, en el cuerpo; o quitar una (`quita`) o todas.
@@ -897,14 +898,22 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
         elif ruta == "encargo_para":
             encargos.para(dato.get("n"))
             self._responde(_json(tablero.vivo()))
-        elif ruta == "encargo_imagen":
-            self._responde(encargos.imagen(dato.get("n")), "image/png")
-        elif ruta == "encargo_pon":
-            # El boceto de un encargo, a SketchUp: el clic en la ventana es el permiso.
-            puesto = encargos.pon_boceto(dato.get("n"))
-            de = encargos.chat_de(dato.get("n"))
-            a.agente(de if trabajos.hay(de) else "").anota(f"[La persona ha puesto en su modelo de SketchUp «{puesto['puesto']}», el boceto que le hiciste aparte.]")
-            self._responde(_json(puesto))
+        elif ruta == "maqueta":
+            # Un modelo preparado en un chat: su geometria, ponerlo en SketchUp (el clic es el permiso), decir que ya esta, o quitarlo.
+            antes = maquetas.lee(str(dato.get("id") or "")) if dato.get("hace") in ("pon", "esta") else None
+            salida = maquetas.desde_ventana(dato)
+            if antes:
+                a.agente(antes["chat"] if trabajos.hay(antes["chat"]) else "").anota(
+                    f"[«{antes['nombre']}», el boceto {antes['boceto']}, ya está en su modelo de SketchUp: lo ha puesto la persona con su clic.]")
+            self._responde(_json(salida))
+        elif ruta == "maqueta_imagen":
+            self._responde(maquetas.imagen(str(dato.get("id") or "")), "image/png")
+        elif ruta == "sketchup_mira":
+            # Como esta ahora su modelo de SketchUp. No pasa por Claude: no gasta.
+            chat = str(dato.get("chat") or "")
+            with hilo.dentro(chat if trabajos.hay(chat) else ""):
+                taller.mira_sketchup(dato.get("desde") or "actual")
+                self._responde(_json(taller.panel()))
         elif ruta == "topes":
             self._responde(_json(nube.pon_topes(dato)))
         elif ruta == "oye":

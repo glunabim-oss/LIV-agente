@@ -58,8 +58,9 @@ En otro programa, usa lo que tenga para ver lo que llevas y sigue el mismo orden
 
 ## 4. Ponlo
 
-Ahora sí, `estado`. Si SketchUp no contesta, dile en una frase qué le falta («Tengo el boceto listo: abre un modelo en SketchUp y dime») y
-termina; el boceto queda guardado. Cuando te diga que ya está, sigue desde aquí con ese mismo `boceto`.
+El último boceto le sale a la persona en 3D al acabar tu turno, con un botón para ponerlo. Si te ha pedido verlo antes, termina ahí: una
+frase y nada más. Si no, `estado`. Si SketchUp no contesta, termina también («Lo tienes para verlo: al pulsar «Ponerlo en SketchUp» se abre»);
+el boceto queda guardado. Si más tarde te pide ponerlo, sigue desde aquí con ese mismo `boceto`.
 
 `crear_equipo` con el `boceto`. Si ya había una versión peor del mismo equipo en el modelo, `sustituye` con su id: no dejes
 varias al lado. Si hay varias tuyas de antes, cambia una y ofrece borrar las otras. Espera su permiso; es uno solo.

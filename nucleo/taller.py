@@ -137,6 +137,19 @@ def _actos(cual: str) -> list:
 EXE = {"autocad": "acad.exe", "revit": "revit.exe", "sketchup": "sketchup.exe", "blender": "blender.exe"}
 
 
+def mira_sketchup(desde: str) -> None:
+    """Una foto de su modelo de SketchUp, para el panel. Con varios abiertos, el que tenga un modelo."""
+    from . import sketchup_mcp
+    abiertos = sketchup_mcp.ventanas(programas._buzon_su())
+    suyo = next((v for v in abiertos if v.get("modelo") is not None), None)
+    if suyo is None:
+        raise Fallo("SketchUp está abierto, pero sin ningún modelo. Abre uno y vuelve a mirar." if abiertos else "SketchUp no está abierto.", "PROGRAMA_CERRADO", 409)
+    try:
+        programas.usa({"programa": "sketchup", "herramienta": "ver", "datos": {"desde": str(desde), "ventana": suyo["proceso"]}})
+    except Fallo as exc:
+        raise Fallo(getattr(exc, "claro", "") or programas._suyo(str(exc)), exc.code, 409) from None
+
+
 def panel() -> dict:
     cual = elegido()
     filas = [programas._fila(programas.POR_ID[p]) for p in OFICIO]

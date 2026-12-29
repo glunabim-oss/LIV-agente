@@ -5,7 +5,7 @@ import time
 import unittest
 from unittest import mock
 
-from nucleo import trabajos_vista, hoja, agente, copia, diario, encargos, herramientas, hilo, lugar, programas, proyectos, taller, trabajos
+from nucleo import trabajos_vista, hoja, agente, copia, diario, encargos, herramientas, hilo, lugar, maquetas, sketchup_mcp, programas, proyectos, taller, trabajos
 from nucleo.errores import Fallo
 from tests.apoyo import casa_de_prueba, png, respuesta
 from tests.test_agente import usa
@@ -277,11 +277,13 @@ class ChatsTests(Caso):
         with hilo.dentro(chat):
             e = encargos.Encargo(1, "Caldera", "modela una caldera", 1.0)
         self.assertEqual((e.chat, encargos.Encargo(2, "Parte", "el parte", 1.0, "rutina").chat), (chat, ""))
-        e.como, e.dice, e.boceto = "hecho", "La caldera está lista.", {"nombre": "Caldera", "imagen": b"x"}
+        with mock.patch.dict("os.environ", LIV_SKETCHUP_BUZON=str(programas._buzon_su())):
+            cual = sketchup_mcp.boceto("Caldera", [{"nombre": "cuerpo", "forma": "caja", "medidas": [450, 350, 800]}])[0]["boceto"]
+        e.como, e.dice, e.maqueta = "hecho", "La caldera está lista.", maquetas.guarda(chat, cual)["id"]
         with mock.patch.object(encargos, "TODOS", [e]):
             hecho, = self.dice("pulso")[1]["encargos"]
             d = self.dice("trabajo_abre", {"id": chat})[1]
-        self.assertEqual((hecho["chat"], d["dibujos"][0]["n"], d["turnos"][0]["eventos"][1]["d"]), (chat, 1, "La caldera está lista."))
+        self.assertEqual((hecho["chat"], d["maquetas"][0]["nombre"], d["turnos"][0]["eventos"][1]["d"]), (chat, "Caldera", "La caldera está lista."))
         self.assertIn("ha acabado", " ".join(self.liv.agente(chat).notas))
         self.assertNotIn("ha acabado", " ".join(self.liv.agente("").notas))
 

@@ -10,7 +10,7 @@ en el codigo por su cuenta (nucleo/lee_codigo.py), con su nombre cada cosa.
 """
 from __future__ import annotations
 
-from . import control_cad, entrega, lee_codigo, orden_cad, plano, programas
+from . import control_cad, entrega, lee_codigo, maquetas, orden_cad, plano, programas
 from .orden_cad import corto as _corto, hace as _hace
 from .propuesta import Propuesta
 
@@ -49,7 +49,10 @@ def _orden(args: dict, propuesta: Propuesta | None) -> dict:
         from . import monday, monday_reglas
         puntos = monday.en_claro(herramienta, datos)
         ojo += ["Según tu guía: " + o for o in monday_reglas.del_conector(datos)]
-    return {"que": _hace(p.id, herramienta) or f"Cambiar algo en {p.nombre}", "donde": donde, "puntos": puntos, "ojo": ojo, "vuelta": "", "si": "Sí, hazlo"}
+    # Un modelo se aprueba viendolo: va en la misma tarjeta, para girarlo.
+    suya = maquetas.se_pone(datos.get("boceto"), datos.get("sustituye")) if p.id == "sketchup" and herramienta == "crear_equipo" else ""
+    return {"que": _hace(p.id, herramienta) or f"Cambiar algo en {p.nombre}", "donde": donde, "puntos": puntos, "ojo": ojo, "vuelta": "", "si": "Sí, hazlo",
+            **({"maqueta": suya} if suya else {})}
 
 
 def vista(herramienta: str, propuesta: Propuesta | None) -> str:

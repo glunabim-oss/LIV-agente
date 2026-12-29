@@ -151,6 +151,7 @@ function pinta(){
   if(p)$('tConecta').textContent=otra?(p.estado==='yendo'?'Conectando…':'Reconectar'):'Conectar '+p.nombre;
   $('tFrases').replaceChildren(...(p&&p.estado==='puesta'?FRASES[p.id]||[]:[]).map(f=>{
     const b=crea('button',undefined,f);b.type='button';b.onclick=()=>manos.di(f);return b}));
+  $('tMira').hidden=!(p&&p.id==='sketchup'&&p.estado==='puesta');
   pintaVista();
   $('tHecho').hidden=!!vista.chat||!(vista.actos||[]).length;       // en un chat, sus pasos van en «Actividad»
   $('tActos').replaceChildren(...(vista.actos||[]).map(a=>{
@@ -162,6 +163,7 @@ function pinta(){
 async function pintaVista(){
   const w=vista.vista;
   $('tVista').hidden=!w;
+  if(w)$('tVistaDe').textContent=deQue(w);
   if(!w||foto.n===w.n)return;
   foto.n=w.n;
   let url;
@@ -170,6 +172,19 @@ async function pintaVista(){
   if(foto.url)URL.revokeObjectURL(foto.url);
   foto.url=url;
   $('tFoto').src=$('tFotoGrande').src=url;$('tFoto').alt='Lo último que ha enseñado '+w.programa;
+}
+// De que es la imagen: el boceto mientras lo hace, o el modelo de verdad y a que hora.
+function deQue(w){
+  if(w.programa!=='SketchUp')return 'Lo que se ve';
+  return w.accion==='boceto'?'El boceto, como va quedando':'Tu SketchUp, a las '+new Date(w.n).toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'});
+}
+let mirando=false;
+async function mira(callada){
+  if(mirando)return;
+  mirando=true;$('tMira').disabled=true;$('tMira').textContent='Mirando…';
+  try{await manos.mira();await trae()}
+  catch(e){if(!callada)manos.fallo(e)}
+  finally{mirando=false;$('tMira').disabled=false;$('tMira').textContent='Ver mi SketchUp ahora'}
 }
 // Volver a probar un programa que no contestaba. Se mira cada poco hasta que diga si si o si no.
 let vuelve=false;
@@ -193,6 +208,7 @@ function arranca(m){
   $('tPrograma').onchange=()=>trae({programa:$('tPrograma').value});
   $('tAmplia').onclick=()=>grande($('tFoto').src,'Lo que ha enseñado el programa');
   $('tEncoge').onclick=()=>$('tGrande').close();
+  $('tMira').onclick=()=>mira();
   $('tConecta').onclick=()=>{
     const p=vista&&vista.programas.find(x=>x.id===vista.elegido);
     if(!p)return;
@@ -213,5 +229,5 @@ function arranca(m){
 function grande(url,dice){$('tFotoGrande').src=url;$('tFotoGrande').alt=dice;$('tGrande').showModal()}
 // Desde la ficha de un programa: se le pide ahi mismo, con ese programa elegido y la conversacion delante.
 async function di(cual,frase){await trae({programa:cual});manos.abre();manos.di(frase)}
-return Object.freeze({arranca,trae,di,prepara,grande,frases:cual=>FRASES[cual]||[],recibe,listas,van,puestas:()=>puestas.length+subiendo});
+return Object.freeze({arranca,trae,mira,di,prepara,grande,frases:cual=>FRASES[cual]||[],recibe,listas,van,puestas:()=>puestas.length+subiendo});
 })();

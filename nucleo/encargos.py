@@ -22,7 +22,7 @@ import threading
 import time
 import uuid
 
-from . import averias, hilo, hoja_encargo, lugar, modela, monday, nube, paginas, registro, taller
+from . import averias, hilo, hoja_encargo, lugar, maquetas, modela, monday, nube, paginas, registro, taller
 from .errores import Fallo
 
 A_LA_VEZ = 2               # encargos en marcha a la vez
@@ -66,7 +66,7 @@ class Encargo:
         self.se_cierra = False             # lo para LIV al cerrarse, no la persona: se cuenta al abrirla
         self.contado = False               # si ya se le ha dicho a la persona que acabo
         self.chat = "" if origen else hilo.en()      # el chat de «Trabajar» que lo encargo
-        self.boceto = None                 # lo que ha dibujado, si era modelar (modela.py)
+        self.maqueta = ""                  # lo que ha dibujado, si era modelar (maquetas.py)
 
 
 CERROJO = threading.Lock()
@@ -90,7 +90,7 @@ def recupera() -> None:
                 continue
             _NUMERO[0] += 1
             e = Encargo(_NUMERO[0], q["titulo"], q["encargo"], TOPE, q["origen"])
-            e.id, e.chat, e.como, e.dice, e.usd, e.hechos = q["id"], q["chat"], q["como"], q["dice"], q["usd"], q["hechos"]
+            e.id, e.chat, e.como, e.dice, e.usd, e.hechos, e.maqueta = q["id"], q["chat"], q["como"], q["dice"], q["usd"], q["hechos"], q["maqueta"]
             e.pasos, e.empezo, e.acabo = len(q["hechos"]), q["empezo"], q["empezo"] or time.time()
             TODOS.append(e)
 
@@ -196,14 +196,19 @@ def _corre(e: Encargo, obrero) -> None:
     acabo = time.time()
     with CERROJO:
         e.usd = max(e.usd, float(getattr(obrero, "gastado", 0.0) or 0.0))
-        e.boceto = getattr(obrero, "boceto", None)
+    dibujo = getattr(obrero, "boceto", None)
+    if dibujo:                                 # antes de darlo por acabado: si LIV se cierra ahora, el dibujo ya esta en su chat
+        try:
+            e.maqueta = maquetas.guarda(e.chat, dibujo["boceto"], e.usd, aparte=True, **{k: dibujo[k] for k in ("revisado", "vale", "pegas", "sustituye")})["id"]
+        except Fallo as exc:
+            dice += f" El dibujo no se ha podido guardar: {exc}"
     # Primero se apunta y se cobra, y lo ultimo es darlo por acabado: quien lo vea terminado (la ventana, la
     # conversacion) ya lo encuentra en el registro y en la cuenta del dia. Al reves quedaba un instante en que
     # estaba «hecho» y no constaba en ningun sitio.
     registro.apunta({"encargo": e.titulo, "turno": e.id, **({"chat": e.chat} if e.chat else {}), "fin": como, "pasos": e.pasos, "usd": round(e.usd, 5),
                      "segundos": round(acabo - e.empezo, 1), **({"tropiezos": t} if (t := getattr(obrero, "tropiezos", None)) else {})})
     if not (e.se_cierra and como == "parado"):
-        hoja_encargo.acaba(e.id, como, dice[:6000], e.usd)
+        hoja_encargo.acaba(e.id, como, dice[:6000], e.usd, e.maqueta)
     if e.al_acabar:
         try:
             e.al_acabar(e)
@@ -234,40 +239,11 @@ def chat_de(numero) -> str:
     return _busca(numero).chat
 
 
-def imagen(numero) -> bytes:
-    e = _busca(numero)
-    if not e.boceto:
-        raise Fallo("Ese encargo no tiene dibujo.", "ENCARGO_SIN_DIBUJO", 404)
-    return e.boceto["imagen"]
-
-
-AL_LADO = [1500, 0, 0]          # en una plantilla hay una persona de pie en el origen: que no caiga encima
-
-
-def pon_boceto(numero) -> dict:
-    """La persona ha pulsado «Ponerlo en SketchUp». Su clic es el permiso, y es para ese dibujo y no otro."""
-    from . import abre_sketchup, llaves, programas
-    e = _busca(numero)
-    if not e.boceto:
-        raise Fallo("Ese encargo no tiene dibujo.", "ENCARGO_SIN_DIBUJO", 404)
-    sustituye = e.boceto.get("sustituye")
-    try:
-        if llaves.lee("sketchup").get("puesta") is not True:
-            raise Fallo("", "PROGRAMA_SIN_CONECTAR", 409)
-        listo = abre_sketchup.prepara(e.boceto["nombre"], bool(sustituye))
-        dicho = programas.usa({"programa": "sketchup", "herramienta": "crear_equipo", "datos": {
-            "boceto": e.boceto["boceto"], "ventana": listo["proceso"], **({"sustituye": sustituye} if sustituye else {}),
-            **({"en": AL_LADO} if listo["nuevo"] else {})}})
-    except Fallo as exc:
-        if exc.code == "PROGRAMA_SIN_CONECTAR":   # lo de siempre esta escrito para el modelo; esto lo lee la persona
-            raise Fallo("Falta conectar SketchUp: hazlo en «Conexiones» y vuelve a pulsar. El dibujo se queda aquí.", exc.code, 409) from None
-        raise Fallo(programas._suyo(str(exc)), exc.code, 409) from None
-    abiertas = re.search(r"no ha cerrado como sólido: ([^\"]{1,400}?)\. Se ven bien", str(dicho))
-    return {"puesto": e.boceto["nombre"], "modelo": listo["modelo"], "nuevo": listo["nuevo"], "abiertas": abiertas[1] if abiertas else ""}
-
-
 def _lo_dibujado(e) -> dict:
-    return {"boceto": {k: v for k, v in e.boceto.items() if k != "imagen"}} if e.boceto else {}
+    try:
+        return {"maqueta": maquetas.lee(e.maqueta)} if e.maqueta else {}
+    except Fallo:                              # la ha borrado con su chat
+        return {}
 
 
 def encarga(encargo: str, titulo: str = "", origen: str = "", al_acabar=None, tope_: float | None = None, hace=None) -> str:
@@ -365,7 +341,7 @@ def vistos() -> list[dict]:
     with CERROJO:
         return [{"n": e.numero, "titulo": e.titulo, "como": e.como, "paso": e.paso if e.como == "marcha" else "",
                  "pasos": e.pasos, "usd": round(e.usd, 4), "segundos": int((e.acabo or time.time()) - e.empezo),
-                 "dice": e.dice[:900], "origen": e.origen, "chat": e.chat, **_lo_dibujado(e)} for e in reversed(TODOS)]
+                 "dice": e.dice[:900], "origen": e.origen, "chat": e.chat} for e in reversed(TODOS)]
 
 
 def acabados() -> list[dict]:
@@ -379,7 +355,7 @@ def acabados() -> list[dict]:
                 if e.como != "parado":         # el que lo paro ya lo sabe
                     out.append({"n": e.numero, "titulo": e.titulo, "como": e.como, "dice": e.dice[:900],
                                 "corto": corto(e.dice), "origen": e.origen, "chat": e.chat, "gasto": round(e.usd, 5),
-                                **({"usd": round(e.usd, 2), **_lo_dibujado(e)} if e.boceto else {})})
+                                **_lo_dibujado(e)})
     for cual in contados:
         hoja_encargo.quita(cual)
     return out

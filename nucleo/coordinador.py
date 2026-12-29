@@ -17,7 +17,7 @@ import threading
 import time
 from collections.abc import Callable
 
-from . import almacen, conectores, hilo, historial, hoja, repartir, sesion, taller, trabajos, trabajos_vista
+from . import almacen, conectores, hilo, historial, hoja, maquetas, repartir, sesion, taller, trabajos, trabajos_vista
 from .agente import Agente
 from .errores import Fallo
 from .retoma import Retoma, aviso
@@ -237,6 +237,8 @@ class Coordinador:
                 raise Fallo("Todavía no he podido guardar en el disco cómo acabó lo anterior de este chat, y no hago nada más sin guardarlo. Mira si queda sitio.", "TRABAJOS_DISCO", 500)
             if si and not self.retoma.a_salvo(v.chat):
                 raise Fallo("Todavía no he podido guardar en el disco el encargo de este chat, y no sigo con él sin guardarlo. Mira si queda sitio.", "TRABAJOS_DISCO", 500)
+            if not si and (tarjeta.get("claro") or {}).get("maqueta"):
+                maquetas.deja(tarjeta["claro"]["maqueta"])
             hoja.contesta(v.chat, v.sesion.id, tarjeta, si)
             encargo, punto = self.retoma.coge(v.chat)
             if encargo is not None:

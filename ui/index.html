@@ -17,6 +17,7 @@
 <script defer src="/cobro.js"></script>
 <script defer src="/pedido.js"></script>
 <script defer src="/gasto.js"></script>
+<script defer src="/maqueta.js"></script>
 <script defer src="/carta.js"></script>
 <script defer src="/equipo.js"></script>
 <script defer src="/cielo.js"></script>
@@ -1191,7 +1192,8 @@
         <div class="ah-parte" id="ahActividad" hidden><h3>Actividad</h3><ul id="ahPasos"></ul></div>
         <details class="ah-parte ah-detalle"><summary><span>Detalles y consumo</span><em id="ahGasto"></em></summary><dl id="ahDatos"></dl><p class="ah-pie">Es lo de Claude. La voz se cuenta aparte, abajo a la izquierda.</p></details>
       </div>
-      <figure id="tVista" hidden><figcaption>Lo que se ve</figcaption><button type="button" id="tAmplia" title="Verlo grande"><img id="tFoto" alt=""></button></figure>
+      <button type="button" class="tr-liso mq-mira" id="tMira" title="Una foto de tu modelo, como está ahora. No gasta" hidden>Ver mi SketchUp ahora</button>
+      <figure id="tVista" hidden><figcaption id="tVistaDe">Lo que se ve</figcaption><button type="button" id="tAmplia" title="Verlo grande"><img id="tFoto" alt=""></button></figure>
       <div class="hecho" id="tHecho" hidden><h3>Lo que he hecho aquí</h3><ul id="tActos"></ul></div>
       <div class="pl-lado" id="plLado" hidden><h3>Planos que he cambiado</h3><div id="plFilas"></div><button type="button" class="tr-liso" id="plTodos"></button></div>
     </aside>
@@ -1276,6 +1278,10 @@
   <!-- Una imagen del correo, grande. Se cierra con Esc, con su boton o tocando fuera. -->
   <!-- Los ajustes que son un formulario: se abren aqui encima, en su apartado, y no en la conversacion. -->
   <dialog class="amplia" id="tGrande" aria-label="Lo que ha enseñado el programa, en grande"><button type="button" id="tEncoge" title="Clic o Esc para cerrar"><img id="tFotoGrande" alt=""></button></dialog>
+  <dialog class="cv-hoja" id="mqHoja" aria-labelledby="mqTitulo">
+    <div class="cv-arriba"><h2 id="mqTitulo"></h2><span>Arrastra para girarlo, rueda para acercar, pulsa una pieza para saber cuál es</span><button type="button" class="tr-liso" id="mqCierra">Cerrar</button></div>
+    <div class="mq-dentro" id="mqDentro"></div>
+  </dialog>
   <dialog class="cv-hoja" id="cvHoja" aria-labelledby="cvTitulo">
     <div class="cv-arriba"><h2 id="cvTitulo"></h2><span>Rueda para acercar, arrastra para moverte, doble clic para verlo entero</span><button type="button" class="tr-liso" id="cvCierra">Cerrar</button></div>
     <div class="cv" id="cvDentro"></div>

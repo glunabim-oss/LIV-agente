@@ -37,20 +37,26 @@ function pasos(piezas){
   const filas = [];
   for(const k of piezas){
     if(esPermiso(k)){ filas.push({que:pregunta(k), como:'espera', donde:k, veces:1}); continue; }
+    if(k.maqueta){                                            // un modelo preparado: hecho si esta en SketchUp, y si no, queda
+      const m = k.maqueta, dice = {puesta:', puesto en SketchUp', duda:': mira si está en SketchUp'}[m.como] || ', sin poner en SketchUp';
+      filas.push({que:'«' + m.nombre + '»' + dice, como:m.como === 'puesta' ? 'bien' : 'queda', donde:k, veces:1});
+      continue;
+    }
     if(!k.paso) continue;
-    const como = k.paso.ok ? 'bien' : 'mal', antes = filas[filas.length - 1];
-    if(antes && antes.que === k.paso.ve && antes.como === como){ antes.veces++; antes.donde = k; }
-    else filas.push({que:k.paso.ve, como, donde:k, veces:1});
+    const como = k.paso.ok ? 'bien' : 'mal', antes = filas[filas.length - 1], que = k.paso.ve.charAt(0).toUpperCase() + k.paso.ve.slice(1);
+    if(antes && antes.que === que && antes.como === como){ antes.veces++; antes.donde = k; }
+    else filas.push({que, como, donde:k, veces:1});
   }
   // Lo que espera un clic, delante; y de lo demas, lo ultimo primero.
-  return [...filas.filter(f => f.como === 'espera'), ...filas.filter(f => f.como !== 'espera').reverse()];
+  const de = como => filas.filter(f => f.como === como);
+  return [...de('espera'), ...de('queda'), ...filas.filter(f => !['espera', 'queda'].includes(f.como)).reverse()];
 }
-const DICE = {bien:'Hecho', mal:'Falló', espera:'Espera tu clic'};
+const DICE = {bien:'Hecho', mal:'Falló', espera:'Espera tu clic', queda:'Pendiente'};
 function renglon(f){
   const li = crea('li'), b = crea('button', 'ah-paso ' + f.como);
   b.type = 'button'; b.title = DICE[f.como] + ': ' + f.que + '. Ver en el chat';
   b.append(crea('i'), crea('span', '', sinPrograma(f.que) + (f.veces > 1 ? ' (' + f.veces + ' veces)' : '')));
-  if(f.como !== 'bien') b.append(crea('em', '', f.como === 'mal' ? 'falló' : 'tu clic'));
+  if(f.como !== 'bien') b.append(crea('em', '', {mal:'falló', espera:'tu clic', queda:'pendiente'}[f.como]));
   b.onclick = () => {
     manos.chatDelante();
     f.donde.scrollIntoView({block:'center', behavior:'smooth'});

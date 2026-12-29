@@ -1,38 +1,11 @@
 'use strict';
-/* Lo que LIV hace aparte y lo que puede gastar:
-     LivGasto.dibujo(e, manos)      la tarjeta de un modelado que ha acabado: el dibujo, lo que dice quien lo reviso y ponerlo en SketchUp
-     LivGasto.ajustes(manos)        la hoja de Ajustes con los topes
-   manos = {foto(n), pon(n), quita(), cambia(texto)} y {pide(datos), pon(caja)}. Lo escrito por otros, siempre como texto. */
+/* Lo que LIV puede gastar: la hoja de Ajustes con los topes.
+     LivGasto.ajustes(manos)        manos = {pide(datos), pon(caja)} */
 const LivGasto = (() => {
 const crea = (tag, clase, texto) => { const e = document.createElement(tag); if(clase) e.className = clase; if(texto) e.textContent = texto; return e; };
 const boton = (clase, texto, hace) => { const b = crea('button', clase, texto); b.type = 'button'; b.onclick = hace; return b; };
 const llano = e => String((e && e.message) || 'No se ha podido hacer.').replace(/\s*\[[A-Z][A-Z0-9_]+\]$/, '');
 const dolares = n => Number(n).toFixed(2).replace('.', ',') + ' $';
-
-function dibujo(e, manos){
-  const b = e.boceto, t = crea('section', 'pa pa-boceto'), foto = crea('img'), dice = crea('p', 'callado');
-  t.ariaLabel = 'Un modelo listo para ver';
-  dice.setAttribute('role', 'status');
-  foto.alt = 'Dibujo de ' + b.nombre;
-  manos.foto(e.n).then(u => { foto.src = u; }, () => { foto.remove(); });
-  t.append(crea('p', 'pa-dia', 'Modelado aparte' + (e.usd >= .005 ? ' · Claude: ' + dolares(e.usd) : '')), crea('h3', '', b.nombre), crea('p', 'callado', b.medidas.replace(/\./g, ',') + ' mm (ancho, fondo y alto)'), foto);
-  const como = crea('p', b.vale ? 'pr-bien' : 'pr-mal', b.vale ? 'Revisado: se parece a las fotos y las medidas cuadran.'
-    : !b.revisado ? 'Sin revisar: compáralo tú con las fotos antes de ponerlo.' : 'Quien lo revisa aún le ve pegas:');
-  t.append(como);
-  if(b.revisado && !b.vale){ const ul = crea('ul', 'pa-pegas'); ul.append(...b.pegas.map(x => crea('li', '', x))); t.append(ul); }
-  const pie = crea('div', 'pa-abajo'), pone = boton('lleno', b.sustituye ? 'Cambiarlo en SketchUp' : 'Ponerlo en SketchUp', async () => {
-    pone.disabled = true; dice.className = 'callado'; dice.textContent = 'Poniéndolo… Si SketchUp está cerrado, lo abro yo: puede tardar un minuto.';
-    let d;
-    try{ d = await manos.pon(e.n) || {}; }catch(x){ pone.disabled = false; dice.className = 'pr-mal'; dice.textContent = llano(x); return; }
-    dice.textContent = d.nuevo ? 'Puesto en un modelo nuevo, «' + d.modelo + '», que tienes abierto en SketchUp. Guárdalo con Ctrl+S.'
-      : 'Puesto en ' + (d.modelo ? '«' + d.modelo + '»' : 'tu modelo') + '. Con Ctrl+Z, en SketchUp, se deshace.';
-    if(d.abiertas)dice.textContent += ' Está entero, pero SketchUp no ha cerrado como sólido: ' + d.abiertas + '. Se ve bien; solo no sirve para medir su volumen.';
-    pie.replaceChildren(boton('', 'Cerrar', manos.quita));
-  });
-  pie.append(pone, boton('', 'Cambiarle algo', () => manos.cambia('Al modelo de «' + b.nombre + '» (boceto ' + b.boceto + ') cámbiale ')), boton('', 'Cerrar', manos.quita));
-  t.append(dice, pie);
-  return t;
-}
 
 async function ajustes(manos){
   const caja = crea('div', 'pr-caja'), dice = crea('p', 'callado');
@@ -68,5 +41,5 @@ async function ajustes(manos){
   manos.pon(caja);
   await cambia({});
 }
-return {dibujo, ajustes};
+return {ajustes};
 })();
