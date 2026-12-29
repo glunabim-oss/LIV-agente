@@ -227,9 +227,13 @@ class PaginaTests(unittest.TestCase):
         pagina = (UI / "index.html").read_text(encoding="utf-8")
         nav = pagina[pagina.index('<nav class="temas"'):]
         nav = nav[:nav.index("</nav>")]
-        self.assertEqual(re.findall(r'data-escena="(\w+)" aria-pressed="false"><svg class="dib".*?</svg><span>([^<]+)</span>', nav),
+        self.assertEqual(re.findall(r'data-escena="(\w+)" aria-pressed="false"><svg class="dib dos".*?</svg><span>([^<]+)</span>', nav),
                          [("ella", "LIV"), ("charla", "Trabajar"), ("monday", "Monday"), ("agenda", "Agenda"), ("proyectos", "Proyectos"), ("reuniones", "Reuniones"),
                           ("correo", "Correo"), ("contactos", "Contactos"), ("archivos", "Archivos"), ("pc", "Tu PC")])
+        # Cada dibujo, en sus dos tonos: la masa y el detalle.
+        for dibujo in re.findall(r"<svg.*?</svg>", nav):
+            self.assertRegex(dibujo, r'class="s"')
+            self.assertRegex(dibujo, r'class="f"')
         # Lo que no tiene pestaña se alcanza por otro sitio.
         for fuera in ("cuaderno", "conexiones"):
             self.assertRegex(pagina.replace(nav, ""), rf'<button[^>]*data-escena="{fuera}"')
