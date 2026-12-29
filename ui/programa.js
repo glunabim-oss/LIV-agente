@@ -72,6 +72,13 @@ async function pinta(manos){
       fila.append(lista, dos('recupera', 'Recuperar esta', 'Pulsa otra vez: cambio lo de ahora por esa copia', () => haz('recupera', 'Preparando la copia…', {nombre:elegida})));
       copia.append(fila);
     }
+    const fallos = crea('section'), a = d.averias || {};
+    if(a.cuantas){
+      const van = crea('div', 'pr-botones');
+      van.append(uno('Abrir el informe', () => haz('averias', 'Preparando el informe…')));
+      fallos.append(crea('h3', '', 'Averías'), crea('p', '', (a.cuantas === 1 ? 'Hay una apuntada, del ' : 'Hay ' + a.cuantas + ' apuntadas. La última, del ') + a.ultima.slice(8, 10) + '/' + a.ultima.slice(5, 7) + ' a las ' + a.ultima.slice(11, 16) + '.'),
+        crea('p', 'callado', 'Son fallos de LIV, no tuyos. El informe dice por dónde iba el programa, para poder arreglarlo. No lleva tus claves ni lo que hablas, y no se manda a nadie: lo mandas tú si quieres.'), van);
+    }
     const rotos = crea('section');
     if((c.danados || []).length){
       rotos.append(crea('h3', '', 'Datos dañados'));
@@ -91,7 +98,7 @@ async function pinta(manos){
     const abajo = crea('p', 'pr-dice', espera || dice);
     abajo.setAttribute('role', 'status');
     if(acepta) abajo.append(uno('Volver igualmente', () => { acepta = false; return haz('vuelve', 'Volviendo a la anterior…', {acepta:true}); }));
-    caja.replaceChildren(...((c.danados || []).length ? [rotos] : []), version, copia, abajo);
+    caja.replaceChildren(...((c.danados || []).length ? [rotos] : []), version, copia, ...(a.cuantas ? [fallos] : []), abajo);
   }
   let elegida = '';
   dibuja();

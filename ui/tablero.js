@@ -308,7 +308,7 @@ function rutinas(lista){
    Lo que LIV esta haciendo en segundo plano mientras se habla con ella. El panel
    solo existe si hay alguno: en marcha (con por donde va y un boton para pararlo)
    o terminado (con lo que saco, a un clic). */
-const COMO = {marcha:'en marcha', hecho:'hecho', medias:'a medias', parado:'parado', tope:'tope de gasto', fallo:'falló'};
+const COMO = {marcha:'en marcha', hecho:'hecho', medias:'a medias', parado:'parado', tope:'tope de gasto', fallo:'falló', cortado:'se cortó'};
 const rato = s => s < 90 ? Math.round(s) + ' s' : Math.round(s/60) + ' min';
 function encargos(lista){
   // Los que están en marcha y los dos últimos terminados: el resto ya se dijo.

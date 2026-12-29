@@ -7,7 +7,7 @@ herramienta tenga su resultado, y que lo irreversible no se ejecute solo.
 import unittest
 from unittest import mock
 
-from nucleo import agente, diario, herramientas, lugar, memoria, nube, pc, vozpro
+from nucleo import averias, agente, diario, herramientas, lugar, memoria, nube, pc, vozpro
 from nucleo.errores import Fallo
 from tests.apoyo import Red, casa_de_prueba, respuesta
 
@@ -180,7 +180,10 @@ class HerramientasTests(Caso):
         self.assertEqual(fin["dijo"], "No he podido.")
         resultado = self.red.pedidos[1]["messages"][2]["content"][0]
         self.assertTrue(resultado["is_error"])
-        self.assertIn("ZeroDivisionError", resultado["content"])
+        [rota] = averias.ultimas()
+        self.assertEqual(resultado["content"], f"Ha fallado por dentro. Queda apuntado como avería {rota['averia']}.")
+        self.assertEqual((rota["tipo"], rota["herramienta"], rota["codigo"]), ("ZeroDivisionError", "rota", "INTERNO"))
+        self.assertEqual(a.tropiezos, [{"herramienta": "rota", "codigo": "INTERNO", "averia": rota["averia"]}])
 
     def test_a_search_made_by_the_api_goes_back_untouched(self):
         busca = {"type": "server_tool_use", "id": "srvtoolu_1", "name": "web_search",

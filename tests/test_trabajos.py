@@ -87,7 +87,7 @@ class Guardado(unittest.TestCase):
         with hoja.ruta(chat).open("a", encoding="utf-8") as f:
             f.write('{"turno": "tu_3", "dic')                     # LIV se cerro escribiendo
         d = trabajos_vista.abre(chat)
-        self.assertEqual(d["turnos"][0], {"dicho": "limpia el plano", "eventos": [
+        self.assertEqual(d["turnos"][0], {"turno": "tu_1", "dicho": "limpia el plano", "eventos": [
             {"t": "texto", "d": "Voy a ello."}, {"t": "accion", "ve": "mirar capas", "ok": True}, {"t": "fin", "como": "completo", "usd": 0.02}]})
         self.assertEqual((d["turnos"][1]["dicho"], d["turnos"][1]["eventos"][0]["d"], len(d["turnos"])), ("y céntralo", trabajos_vista.CORTADO, 2))
         self.assertEqual(len(trabajos_vista.abre(chat, marcha="tu_2")["turnos"]), 1, "el que esta en marcha lo cuenta la sesion")

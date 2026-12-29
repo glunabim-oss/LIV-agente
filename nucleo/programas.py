@@ -33,7 +33,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
 
-from . import bimcollab, dalux_mcp, enlaces, fichas, google, hilo, llaves, lugar, paquetes, pc, proyectos
+from . import averias, bimcollab, dalux_mcp, enlaces, fichas, google, hilo, llaves, lugar, paquetes, pc, proyectos
 from .errores import Fallo
 from .propuesta import Propuesta
 
@@ -804,7 +804,7 @@ def _aparte(p: Programa, haciendo: str, trabajo) -> None:
         except Fallo as fallo:
             _FALLO[p.id] = str(fallo)
         except Exception as exc:                  # noqa: BLE001 - un conector roto no tumba LIV
-            _FALLO[p.id] = f"Ha fallado por dentro ({type(exc).__name__})."
+            _FALLO[p.id] = averias.frase(exc, "conectar", programa=p.id)
         finally:
             _HACE.pop(p.id, None)
     threading.Thread(target=corre, daemon=True, name="liv-conecta-" + p.id).start()

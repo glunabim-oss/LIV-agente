@@ -25,7 +25,7 @@ import secrets
 import threading
 import time
 
-from . import contactos, correo, encargos, iniciativa, lugar, monday, monday_api, monday_guia, monday_reglas, nube, pc
+from . import averias, contactos, correo, encargos, iniciativa, lugar, monday, monday_api, monday_guia, monday_reglas, nube, pc
 from . import monday_tablero as mt
 from . import taller, vista
 from .errores import Fallo
@@ -566,7 +566,7 @@ def _corre(cual: str, principal, pedido: bool) -> None:
             except Fallo as exc:
                 queda = {"como": "mal", "texto": re.sub(r"\s*\[[A-Z_0-9]+\]$", "", str(exc)), "usd": getattr(exc, "usd", 0.0)}
             except Exception as exc:              # noqa: BLE001 - un correo raro no tumba nada
-                queda = {"como": "mal", "texto": f"Ha fallado por dentro ({type(exc).__name__})."}
+                queda = {"como": "mal", "texto": averias.frase(exc, "pago")}
         with _CERROJO:
             # Si la persona lo ha descartado mientras se leia, se queda descartado.
             if _uno(_todo(), cual)["como"] == "leyendo":

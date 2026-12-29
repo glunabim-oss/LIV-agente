@@ -20,7 +20,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import agenda, cobros, contactos, correo, documentos, encargos, iniciativa, lugar, nube, pc, proyectos, tareas
+from . import agenda, averias, cobros, contactos, correo, documentos, encargos, iniciativa, lugar, nube, pc, proyectos, tareas
 from .errores import Fallo
 
 CLASES = ("observaciones", "presupuesto")
@@ -266,7 +266,7 @@ def _corre(cual: str, principal, pedido: bool) -> None:
             except Fallo as exc:
                 queda = {"como": "mal", "texto": re.sub(r"\s*\[[A-Z_0-9]+\]$", "", str(exc)), "usd": getattr(exc, "usd", 0.0)}
             except Exception as exc:              # noqa: BLE001 - un correo raro no tumba nada
-                queda = {"como": "mal", "texto": f"Ha fallado por dentro ({type(exc).__name__})."}
+                queda = {"como": "mal", "texto": averias.frase(exc, "pedido de correo")}
         with _CERROJO:
             if _uno(_todo(), cual)["como"] == "leyendo":      # si no, la persona lo ha descartado mientras tanto
                 _cambia(cual, **queda)

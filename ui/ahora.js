@@ -13,7 +13,8 @@ const FILAS = 5;
 const QUIETO = {cola:['cola', 'En cola', 'Empieza solo cuando acabe otro trabajo.'], parada:['ojo', 'Sin empezar', 'LIV se cerró antes de llegar a este.'],
   cortada:['ojo', 'Sin acabar', 'LIV se cerró a mitad. Mira cómo quedó antes de repetirlo.'],
   sinclic:['ojo', 'Esperaba tu clic', 'LIV se cerró antes de que contestaras. No se hizo.'],
-  singuardar:['ojo', 'Acabado, sin guardar', 'El disco no me deja escribir cómo acabó. Lo sigo intentando.']};
+  singuardar:['ojo', 'Acabado, sin guardar', 'El disco no me deja escribir cómo acabó. Lo sigo intentando.'],
+  nocabe:['ojo', 'Sin empezar', 'No he podido guardarlo en el disco, y no empiezo sin guardarlo.']};
 let manos = null, dato = {}, de = '', reloj = null;
 
 const dinero = usd => (usd < .995 ? usd.toFixed(3) : usd.toFixed(2)).replace('.', ',') + ' $';

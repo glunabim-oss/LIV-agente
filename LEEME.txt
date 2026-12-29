@@ -387,6 +387,12 @@ Abre COMPROBAR.cmd. Prueba todo de una pasada (la conexión con Claude, las
 herramientas, la pantalla, la tecla, el oído y la voz) y dice qué falla y por
 qué. Copia lo que salga y mándalo.
 
+Si LIV dice «Ha fallado por dentro. Queda apuntado como avería K3F7», el fallo
+es suyo. En Ajustes, «Versión y copia de seguridad», «Abrir el informe»: se
+guarda en Documentos\LIV\Averías de LIV.txt, y ese archivo es el que hace falta
+para arreglarlo. Dice por dónde iba el programa, con qué herramienta y en qué
+chat. No lleva tus claves ni lo que hablas, y no sale de tu PC si no lo mandas.
+
 EL ENSAYO DE AUTOCAD. ENSAYO_AUTOCAD.cmd prueba en tu PC lo que LIV puede
 asegurar al cambiar un plano, y siempre sobre una copia.
 - Cierra LIV y abre AutoCAD. Arrastra un .dwg grande encima del archivo, o
@@ -581,6 +587,9 @@ Mientras, sigue libre para ti.
 - Cada agente pide permiso igual que siempre: el aviso te dice cuál espera.
 - Lo que va seguido (el informe con lo que salga del PDF) va en un solo chat. Lo
   de un momento, como abrir algo o apuntar una cita, lo hace ella.
+- Si no hay sitio en el disco para guardar un trabajo, no empieza: sale «sin
+  guardar: no empieza», y te lo dice. Cuando haya sitio, pulsa «Empezar» en su
+  chat.
 - Si cierras LIV, o se va la luz, con trabajos en cola, no se pierden. Al
   abrirla te dice cuáles quedaron sin empezar y los empiezas con «Empezarlos»,
   o uno a uno con «Empezar», dentro de su chat. No arrancan solos porque gastan
@@ -1668,7 +1677,10 @@ No puede abrir programas, ejecutar órdenes, mirar la pantalla ni cambiar lo
 que LIV sabe de ti. Hace dos a la vez como mucho, cada uno con un máximo
 de 30 pasos y de 1 dólar de gasto; al llegar se para y te lo dice. El tope
 se cambia en Ajustes, «Gasto».
-Si cierras LIV, lo que estuviera a medias se pierde.
+Si cierras LIV a mitad de un encargo, o se va la luz, no lo repite sola: al
+abrirla te dice cuál se cortó, qué consta que hizo y si iba a cambiar algo que
+pudo quedar a medias. Si había acabado y no llegó a contártelo, te lo cuenta. Lo
+mismo con las rutinas. Un encargo no empieza si no se puede guardar en el disco.
 
 USAR TU PC
 ----------
@@ -1929,8 +1941,8 @@ complemento de LIV; «Desconectar» lo quita. También el diario de lo hablado
 borrar ese archivo lo vacía. Y un registro de los últimos 300 turnos
 (turnos.jsonl): lo que entendió, lo que contestó y cuánto tardó cada parte.
 Sirve para saber por qué algo va lento o mal, no sale de tu PC, y
-COMPROBAR.cmd enseña los últimos. Borrar esa carpeta la deja como recién
-instalada.
+COMPROBAR.cmd enseña los últimos. Aparte van las averías (averias.jsonl): los
+fallos de la propia LIV. Borrar esa carpeta la deja como recién instalada.
 
 La ventana se abre siempre en la misma dirección de tu propio PC
 (127.0.0.1, puerto 47821; si está ocupado, el 47822 o el 47823). No es una

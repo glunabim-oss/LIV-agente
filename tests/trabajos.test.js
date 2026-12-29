@@ -193,6 +193,17 @@ test('Uno que no acabó no entra en «Empezarlos»: se vuelve a hacer desde su c
   assert.deepEqual([v.pedidos.at(-1),v.ids.trEmpieza.hidden,v.ids.trAcabado.hidden],[['trabajo',{hace:'acabado',id:A}],true,true]);
 });
 
+test('Uno que no se pudo guardar lo dice, no entra en «Empezarlos», y se empieza desde su chat',async()=>{
+  const v=await abre({...PANEL(),chats:[chat(A,'Limpia el plano',C1,'nocabe'),chat(B,'Modela la caldera')]},
+    {dame:(ruta,c,d)=>{if(ruta==='trabajo')d.chats[0].como='marcha'}});
+  assert.match(v.fila('Limpia el plano').textContent,/sin guardar: no empieza/);
+  assert.equal(v.boton('Empezarlo'),undefined);
+  await v.T.abre(A);
+  assert.deepEqual([v.ids.trEmpieza.textContent,v.ids.trEmpieza.hidden,v.ids.trAcabado.hidden],['Empezar',false,true]);
+  await v.ids.trEmpieza.onclick();
+  assert.deepEqual([v.pedidos.find(p=>p[0]==='trabajo'),v.ids.trEmpieza.hidden],[['trabajo',{hace:'empieza',id:A}],true]);
+});
+
 test('Lo que esperaba tu clic al cerrar LIV se prepara otra vez desde su chat, o ya no hace falta',async()=>{
   const v=await abre({...PANEL(),chats:[chat(A,'Limpia el plano',C1,'sinclic'),chat(B,'Modela la caldera')]},
     {dame:(ruta,c,d)=>{if(ruta==='trabajo')d.chats[0].como=c.hace==='acabado'?'':'marcha'}});

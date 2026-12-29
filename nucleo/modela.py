@@ -86,7 +86,7 @@ class Pareja:
 
     def _mano(self, nombre: str, para: str, pide: dict, hace, ve, obligado=()):
         from .herramientas import Herramienta
-        return Herramienta(nombre, para, pide, hace, ve, obligado)
+        return Herramienta(nombre, para, pide, hace, ve, obligado, entrega=True)      # dibuja en lo de LIV: el modelo no se toca
 
     def _las_de_mirar(self, nombres) -> tuple:
         suyas = []

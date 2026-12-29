@@ -70,6 +70,8 @@ CHATS = AGENTE / "chats"                  # y lo hablado y hecho en cada uno, un
 COLA = AGENTE / "en-cola"                 # los trabajos repartidos que aun no han empezado, un archivo por cada uno
 PROGRAMAS = AGENTE / "programas"          # los conectores que instala LIV, cada uno en su carpeta
 CAPTURAS = AGENTE / "capturas"
+ENCARGOS = AGENTE / "encargos"            # los encargos aparte y las rutinas que aun no se han contado, un archivo por cada uno
+AVERIAS = AGENTE / "averias.jsonl"        # los fallos de dentro: donde, y con que herramienta. Sin claves
 VENTANA = AGENTE / "ventana"
 DANADOS = AGENTE / "danados"              # los originales de los archivos que han aparecido rotos
 PLANOS_VISTOS = AGENTE / "planos-vistos"  # el antes y el despues de los ultimos cambios en planos, para verlos en la ventana
@@ -112,6 +114,28 @@ def insiste(trabajo):
             if vez == INSISTE - 1:
                 raise
             time.sleep(PAUSA)
+
+
+def suma(ruta: Path, dato: dict, firme: bool = False) -> None:
+    """Una linea mas en un .jsonl. `firme`: no se sigue hasta que este en el disco de verdad, por si se va la luz. Quien llama
+    pone su cerrojo."""
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    linea = json.dumps({"t": int(time.time()), **dato}, ensure_ascii=False) + "\n"
+    with ruta.open("a", encoding="utf-8") as f:
+        f.write(("" if _entera(ruta) else "\n") + linea)
+        if firme:
+            f.flush()
+            os.fsync(f.fileno())
+
+
+def _entera(ruta: Path) -> bool:
+    """Si lo ultimo que hay acaba en su linea. Con el disco lleno puede quedar media: lo siguiente no se escribe pegado a ella."""
+    try:
+        with ruta.open("rb") as f:
+            f.seek(-1, os.SEEK_END)
+            return f.read(1) == b"\n"
+    except OSError:                                # no esta, o vacia
+        return True
 
 
 def lee(ruta: Path, defecto):

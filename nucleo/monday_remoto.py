@@ -25,8 +25,9 @@ import threading
 import time
 import urllib.parse
 import urllib.request
+import uuid
 
-from . import correo, documentos, monday, monday_agentes as ma, monday_api, monday_guia, monday_reglas, monday_tablero as mt, nube, pc, registro
+from . import averias, correo, documentos, hilo, monday, monday_agentes as ma, monday_api, monday_guia, monday_reglas, monday_tablero as mt, nube, pc, registro
 from .errores import Fallo
 
 CADA = 3 * 60                    # cada cuanto se mira si hay algo nuevo, encendido
@@ -183,7 +184,7 @@ def toca() -> None:
             _guarda(falla=str(fallo))
             _SIGUIENTE[0] = time.time() + CADA
         except Exception as exc:                              # noqa: BLE001 - un hilo caido no se ve: que se vea aqui
-            _guarda(falla=f"Ha fallado por dentro ({type(exc).__name__}).")
+            _guarda(falla=averias.frase(exc, "monday"))
             _SIGUIENTE[0] = time.time() + CADA
         finally:
             _UNO.release()
@@ -395,8 +396,10 @@ def _pregunta(texto: str, ven: list[dict], herramientas: tuple) -> str:
         if ev.get("t") == "sigue" and float(ev.get("usd") or 0) >= TOPE:
             raise Fallo("Se estaba alargando demasiado y lo he parado.", "REMOTO_CARO", 402)
     otro = Sola(cliente=principal._cliente, catalogo=herramientas, modelo=principal.fondo, esfuerzo="medium", internet=False, pasos=PASOS)
-    fin = otro.turno(texto, emite, imagenes=ven)
-    registro.apunta({"desde": "monday", "usd": fin.get("usd"), "segundos": fin.get("segundos")})
+    with hilo.ejecuta("monday_" + uuid.uuid4().hex[:12]):      # aqui solo se propone: lo que se cambia lo aprueba la persona, y va aparte
+        fin = otro.turno(texto, emite, imagenes=ven)
+        ejecucion = hilo.turno()
+    registro.apunta({"desde": "monday", "turno": ejecucion, "usd": fin.get("usd"), "segundos": fin.get("segundos")})
     return str(fin.get("dijo") or "").strip()
 
 
@@ -488,9 +491,9 @@ def _propon(h: dict, todos: list[dict], nuevos: list[dict], ojo: str = "") -> No
                      "archivo": {**TEXTO, "description": "Opcional. El nombre del archivo adjunto que hay que subir a una columna de la tarea."},
                      "columna_del_archivo": {**TEXTO, "description": "Opcional. Solo si la tarea tiene varias columnas de archivos."},
                      "nota": {**TEXTO, "description": "Opcional. Una frase para la persona: de dónde sale un dato, o algo en lo que deba fijarse."}},
-                    proponer, lambda a: "proponer", ("cambios",)),
+                    proponer, lambda a: "proponer", ("cambios",), entrega=True),
         Herramienta("contestar", "Contesta o pregunta en la conversación, sin cambiar nada.", {"texto": {**TEXTO, "description": "Una o dos frases."}},
-                    contestar, lambda a: "contestar", ("texto",))))
+                    contestar, lambda a: "contestar", ("texto",), entrega=True)))
     if not hecho:
         hecho.update(texto=(dijo or "No he entendido qué necesitas. ¿Me lo dices de otra forma?")[:LARGO], plan=None)
     ident = _di(h, hecho["texto"])

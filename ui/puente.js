@@ -228,7 +228,8 @@ function repite(id,x){
       b.onclick=()=>LivTrabajos.abre(id,true);
       $('hablado').append(deHilo(b,id));
     }
-    for(const t of x.turnos||[])con({...nuevoTurno(id)},()=>{
+    const va=turnos.has(id)?turnos.get(id).ses.cual():'';      // ha podido acabar mientras se pedía: ese ya se está contando aquí
+    for(const t of (x.turnos||[]).filter(t=>!va||t.turno!==va))con({...nuevoTurno(id)},()=>{
       if(t.dicho)di(t.dicho,'pides');
       for(const ev of t.eventos)pasa(ev);
     });
@@ -1484,8 +1485,9 @@ function anuncia(dicho,recordatorio=false){
   }).then(()=>{if(ocupada())return;if(!viva)pon('reposo');else if(oreja)pon('escuchando')});
 }
 // De un encargo se dice su primera frase, y si no salió bien, cuál era. El resto se lee en Archivos.
+const COMO_ACABO={fallo:'falló',cortado:'se cortó'};
 const ACABO={hecho:()=>'',medias:t=>'Se ha quedado a medias «'+t+'». ',
-             tope:t=>'He parado «'+t+'» por el tope de gasto. ',fallo:t=>'No he podido con «'+t+'». '};
+             tope:t=>'He parado «'+t+'» por el tope de gasto. ',fallo:t=>'No he podido con «'+t+'». ',cortado:()=>''};
 // El permiso de micrófono que ve esta ventana. LIV lo deja concedido antes de abrirla; con el
 // pulso se cuenta lo que el navegador dice de verdad, y así se sabe si lo ha respetado.
 let micro='';
@@ -1537,7 +1539,7 @@ async function late(){
   for(const e of d.encargos||[]){
     const suya=e.origen==='rutina';
     if(e.chat){acabaEncargo(e);continue}
-    di((suya?'rutina · ':'encargo · ')+e.titulo+(e.como==='hecho'?'':' · '+(e.como==='fallo'?'falló':'a medias')),'hace');
+    di((suya?'rutina · ':'encargo · ')+e.titulo+(e.como==='hecho'?'':' · '+(COMO_ACABO[e.como]||'a medias')),'hace');
     const corto=e.corto||e.dice;
     di(suya?e.dice:corto,'dice');
     if(e.boceto)ensenaDibujo(e);
@@ -1561,7 +1563,7 @@ function acabaEncargo(e){
   const abierto=LivTrabajos.abierto()===e.chat, corto=e.corto||e.dice;
   LivTrabajos.trae();
   if(abierto){
-    for(const [texto,clase] of [['encargo · '+e.titulo+(e.como==='hecho'?'':' · '+(e.como==='fallo'?'falló':'a medias')),'hace'],[corto,'dice']]){
+    for(const [texto,clase] of [['encargo · '+e.titulo+(e.como==='hecho'?'':' · '+(COMO_ACABO[e.como]||'a medias')),'hace'],[corto,'dice']]){
       const p=document.createElement(clase==='dice'?'div':'p');
       p.className=clase;
       if(clase==='dice')LivFormato.pinta(p,texto);else p.textContent=texto;

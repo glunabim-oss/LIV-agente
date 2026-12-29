@@ -6,10 +6,8 @@ mitad, lo que falta en la hoja dice donde fue. Aqui se escribe y se entiende; co
 from __future__ import annotations
 
 import json
-import os
 import re
 import threading
-import time
 from dataclasses import dataclass
 
 from . import lugar, sesion
@@ -32,23 +30,7 @@ def ruta(chat: str):
 def suma(chat: str, linea: dict, firme: bool = False) -> None:
     """`firme`: no se sigue hasta que este en el disco de verdad, por si se va la luz."""
     with CERROJO:
-        hoja = ruta(chat)
-        hoja.parent.mkdir(parents=True, exist_ok=True)
-        with hoja.open("a", encoding="utf-8") as f:
-            f.write(("" if _entera(hoja) else "\n") + json.dumps({"t": int(time.time()), **linea}, ensure_ascii=False) + "\n")
-            if firme:
-                f.flush()
-                os.fsync(f.fileno())
-
-
-def _entera(hoja) -> bool:
-    """Si lo ultimo que hay acaba en su linea. Con el disco lleno puede quedar media: lo siguiente no se escribe pegado a ella."""
-    try:
-        with hoja.open("rb") as f:
-            f.seek(-1, os.SEEK_END)
-            return f.read(1) == b"\n"
-    except OSError:                                # no esta, o vacia
-        return True
+        lugar.suma(ruta(chat), linea, firme)
 
 
 def _esperan(filas) -> list[dict]:
@@ -85,7 +67,7 @@ def va(chat: str, turno: str, ve: str) -> None:
 
 def en_cola(chat: str, dicho: str) -> None:
     """Lo pedido, que empezara cuando quepa. Mientras no haya nada detras, es que no ha empezado; como esta, lo sabe la cola."""
-    suma(chat, {"turno": "tu_cola", "dicho": str(dicho or "")[:LARGO], "ev": [{"t": "nota", "d": NO_EMPEZO}]})
+    suma(chat, {"turno": "tu_cola", "dicho": str(dicho or "")[:LARGO], "ev": [{"t": "nota", "d": NO_EMPEZO}]}, firme=True)
 
 
 def acaba(chat: str, turno: str, eventos: list, espera=()) -> None:
