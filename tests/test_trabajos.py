@@ -5,7 +5,7 @@ import time
 import unittest
 from unittest import mock
 
-from nucleo import agente, copia, diario, encargos, herramientas, hilo, lugar, programas, proyectos, taller, trabajos
+from nucleo import trabajos_vista, hoja, agente, copia, diario, encargos, herramientas, hilo, lugar, programas, proyectos, taller, trabajos
 from nucleo.errores import Fallo
 from tests.apoyo import casa_de_prueba, png, respuesta
 from tests.test_agente import usa
@@ -42,7 +42,7 @@ class Guardado(unittest.TestCase):
         una = trabajos.haz({"hace": "carpeta", "nombre": "  Torre   Norte "})["carpeta"]
         chat = trabajos.nuevo("limpia el plano", una)["id"]
         suelto = trabajos.nuevo("otra cosa")["id"]
-        d = trabajos.panel()
+        d = trabajos_vista.panel()
         self.assertEqual([c["nombre"] for c in d["carpetas"]], ["Torre Norte"])
         self.assertEqual({c["id"]: c["carpeta"] for c in d["chats"]}, {chat: una, suelto: ""})
         self.falla("CARPETA_REPETIDA", trabajos.haz, {"hace": "carpeta", "nombre": "TORRE NORTE"})
@@ -50,9 +50,9 @@ class Guardado(unittest.TestCase):
         trabajos.haz({"hace": "mueve", "id": suelto, "carpeta": una})
         trabajos.haz({"hace": "titulo", "id": suelto, "titulo": "Cubicación"})
         trabajos.haz({"hace": "carpeta_nombre", "id": una, "nombre": "Torre Norte, piso 2"})
-        self.assertEqual([c["titulo"] for c in trabajos.panel()["chats"] if c["carpeta"] == una and c["id"] == suelto], ["Cubicación"])
+        self.assertEqual([c["titulo"] for c in trabajos_vista.panel()["chats"] if c["carpeta"] == una and c["id"] == suelto], ["Cubicación"])
         trabajos.haz({"hace": "carpeta_borra", "id": una})
-        d = trabajos.panel()
+        d = trabajos_vista.panel()
         self.assertEqual((d["carpetas"], {c["carpeta"] for c in d["chats"]}, len(d["chats"])), ([], {""}, 2))
         self.falla("TRABAJO_NADA", trabajos.haz, {"hace": "mueve", "id": suelto, "carpeta": una})
         self.falla("TRABAJO_QUE", trabajos.haz, {"hace": "vuela", "id": suelto})
@@ -60,18 +60,18 @@ class Guardado(unittest.TestCase):
     def test_a_folder_named_like_a_project_is_that_project(self):
         proyectos.pon("ID-0160 Loteo Norte")
         una = trabajos.haz({"hace": "carpeta", "nombre": "id-0160 loteo norte"})["carpeta"]
-        self.assertEqual(trabajos.panel()["carpetas"], [{"id": una, "nombre": "ID-0160 Loteo Norte", "proyecto": True}])
+        self.assertEqual(trabajos_vista.panel()["carpetas"], [{"id": una, "nombre": "ID-0160 Loteo Norte", "proyecto": True}])
         self.assertEqual(trabajos.nuevo("limpia el plano del Loteo Norte")["carpeta"], una, "va solo a la carpeta del proyecto que nombra")
         self.assertEqual(trabajos.nuevo("limpia el plano")["carpeta"], "")
-        self.assertIn("ID-0160 Loteo Norte", trabajos.rastro(trabajos.nuevo("mide", una)["id"]))
+        self.assertIn("ID-0160 Loteo Norte", trabajos_vista.rastro(trabajos.nuevo("mide", una)["id"]))
 
     def test_what_a_chat_has_cost_counts_everything_done_for_it(self):
         chat = trabajos.nuevo("limpia el plano")["id"]
         for turno, dicho in (("tu_1", "limpia el plano"), ("tu_2", "y centralo")):
-            trabajos.empieza(chat, turno, dicho)
+            hoja.empieza(chat, turno, dicho)
             trabajos.acaba(chat, turno, [{"t": "texto", "d": "ya"}, {"t": "fin", "como": "completo", "usd": 0.02}])
         trabajos.llega(chat, [{"t": "texto", "d": "El modelo esta."}], 0.5)      # lo que se le encargo aparte
-        r = trabajos.resumen(chat)
+        r = trabajos_vista.resumen(chat)
         self.assertEqual((r["usd"], r["veces"], bool(r["empezo"])), (0.54, 2, True))
         self.assertEqual(taller.panel()["chat"], None, "sin un chat abierto no hay cuenta que ensenar")
         with hilo.dentro(chat):
@@ -79,45 +79,45 @@ class Guardado(unittest.TestCase):
 
     def test_what_happened_comes_back_and_a_cut_turn_says_so(self):
         chat = trabajos.nuevo("limpia el plano")["id"]
-        trabajos.empieza(chat, "tu_1", "limpia el plano")
+        hoja.empieza(chat, "tu_1", "limpia el plano")
         trabajos.acaba(chat, "tu_1", [{"t": "texto", "d": "Voy"}, {"t": "texto", "d": " a ello."}, {"t": "sigue", "usd": 1}, {"t": "voz", "n": 3},
                                       {"t": "permiso", "n": 1, "ve": "limpiar", "huella": "x"}, {"t": "accion", "ve": "mirar capas", "ok": True, "tema": "conexiones"},
                                       {"t": "fin", "como": "completo", "usd": 0.02, "mes": 9}])
-        trabajos.empieza(chat, "tu_2", "y céntralo")
-        with trabajos._hoja(chat).open("a", encoding="utf-8") as f:
+        hoja.empieza(chat, "tu_2", "y céntralo")
+        with hoja.ruta(chat).open("a", encoding="utf-8") as f:
             f.write('{"turno": "tu_3", "dic')                     # LIV se cerro escribiendo
-        d = trabajos.abre(chat)
+        d = trabajos_vista.abre(chat)
         self.assertEqual(d["turnos"][0], {"dicho": "limpia el plano", "eventos": [
             {"t": "texto", "d": "Voy a ello."}, {"t": "accion", "ve": "mirar capas", "ok": True}, {"t": "fin", "como": "completo", "usd": 0.02}]})
-        self.assertEqual((d["turnos"][1]["dicho"], d["turnos"][1]["eventos"][0]["d"], len(d["turnos"])), ("y céntralo", trabajos.CORTADO, 2))
-        self.assertEqual(len(trabajos.abre(chat, marcha="tu_2")["turnos"]), 1, "el que esta en marcha lo cuenta la sesion")
-        self.assertEqual(trabajos.panel()["chats"][0]["usd"], 0.02)
+        self.assertEqual((d["turnos"][1]["dicho"], d["turnos"][1]["eventos"][0]["d"], len(d["turnos"])), ("y céntralo", trabajos_vista.CORTADO, 2))
+        self.assertEqual(len(trabajos_vista.abre(chat, marcha="tu_2")["turnos"]), 1, "el que esta en marcha lo cuenta la sesion")
+        self.assertEqual(trabajos_vista.panel()["chats"][0]["usd"], 0.02)
 
     def test_a_long_chat_opens_by_its_end(self):
         chat = trabajos.nuevo("uno")["id"]
-        for n in range(trabajos.ENSENA + 5):
-            trabajos.empieza(chat, f"tu_{n}", f"paso {n}")
+        for n in range(trabajos_vista.ENSENA + 5):
+            hoja.empieza(chat, f"tu_{n}", f"paso {n}")
             trabajos.acaba(chat, f"tu_{n}", [{"t": "texto", "d": "hecho"}])
-        d = trabajos.abre(chat)
-        self.assertEqual((d["antes"], len(d["turnos"]), d["turnos"][-1]["dicho"]), (5, trabajos.ENSENA, f"paso {trabajos.ENSENA + 4}"))
-        self.assertEqual(trabajos.abre(chat, entero=True)["antes"], 0)
-        antes = trabajos.rastro(chat)
+        d = trabajos_vista.abre(chat)
+        self.assertEqual((d["antes"], len(d["turnos"]), d["turnos"][-1]["dicho"]), (5, trabajos_vista.ENSENA, f"paso {trabajos_vista.ENSENA + 4}"))
+        self.assertEqual(trabajos_vista.abre(chat, entero=True)["antes"], 0)
+        antes = trabajos_vista.rastro(chat)
         self.assertIn("Empezó pidiendo: paso 0", antes)
         self.assertNotIn("paso 20\n", antes)
 
     def test_a_deleted_chat_leaves_nothing_on_the_disk(self):
         chat = trabajos.nuevo("uno")["id"]
-        trabajos.empieza(chat, "tu_1", "uno")
+        hoja.empieza(chat, "tu_1", "uno")
         self.falla("OCUPADA", trabajos.haz, {"hace": "borra", "id": chat}, chat)
         trabajos.haz({"hace": "borra", "id": chat})
-        self.assertEqual((trabajos.panel()["chats"], list(lugar.CHATS.iterdir())), ([], []))
-        self.falla("TRABAJO_NADA", trabajos.abre, chat)
+        self.assertEqual((trabajos_vista.panel()["chats"], list(lugar.CHATS.iterdir())), ([], []))
+        self.falla("TRABAJO_NADA", trabajos_vista.abre, chat)
         for malo in ("../../clave", "t_..", "", None):
-            self.falla("TRABAJO_NADA", trabajos._hoja, malo)
+            self.falla("TRABAJO_NADA", hoja.ruta, malo)
 
     def test_they_go_in_the_daily_copy(self):
         chat = trabajos.nuevo("uno")["id"]
-        trabajos.empieza(chat, "tu_1", "uno")
+        hoja.empieza(chat, "tu_1", "uno")
         dentro, _ = copia._dentro()
         self.assertIn("trabajos.json", dentro)
         self.assertIn(f"chats/{chat}.jsonl", dentro)
@@ -196,7 +196,7 @@ class ChatsTests(Caso):
         self.abre(respuesta([usa("usar_programa", {"programa": "monday", "herramienta": "x", "datos": {}})], "tool_use"), dice("Hecho."))
         with mock.patch.object(programas, "usa", return_value="ok"):
             self.dile("cambia el estado", "trabajo")
-        self.assertEqual(trabajos.panel()["chats"], [])
+        self.assertEqual(trabajos_vista.panel()["chats"], [])
 
     def test_lets_work_in_revit_opens_a_chat_with_it(self):
         self.abre(respuesta([usa("mostrar", {"panel": "charla", "cual": "Revit"})], "tool_use"), dice("Listo."))
@@ -255,7 +255,7 @@ class ChatsTests(Caso):
         self.assertEqual(eventos[1]["trabajo"]["titulo"], "Limpia el plano")
         self.sentidos.oido = Fallo("nada", "VOICE_NO_SPEECH", 422)
         self.turno(audio=audio, mas={"X-Hilo": "nuevo"})
-        self.assertEqual(len(trabajos.panel()["chats"]), 1)
+        self.assertEqual(len(trabajos_vista.panel()["chats"]), 1)
 
     def test_what_is_said_meanwhile_and_the_pictures_stay_in_the_chat(self):
         self.abre(dice("Es un plano."))

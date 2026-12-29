@@ -9,7 +9,7 @@ import queue
 import threading
 import time
 
-from . import habla, hilo, lugar, nube, registro, sesion, trabajos
+from . import habla, hilo, lugar, hoja, nube, registro, sesion, trabajos_vista
 from .errores import Fallo
 
 
@@ -51,7 +51,7 @@ class Cuenta:
     def _va(self, ve: str) -> None:
         """El agente va a cambiar algo: se escribe antes, en la hoja del chat o en lo que esta a medias. Si no se puede, no se hace."""
         if self._v.chat:
-            trabajos.va(self._v.chat, self._v.sesion.id, ve)
+            hoja.va(self._v.chat, self._v.sesion.id, ve)
             return
         with self._apuntando:
             self._iba.append(ve)
@@ -81,7 +81,7 @@ class Cuenta:
                 self._linea({"t": "operacion", "operacion": x})
             espera = a.queda_esperando(v)          # acabar el turno no es acabar lo que se pidio
             if v.chat and not a.registra(v, v.sesion.turno("")["eventos"] + [{"t": "fin", **fin}], espera):
-                self._linea({"t": "nota", "d": trabajos.SIN_REGISTRAR})
+                self._linea({"t": "nota", "d": trabajos_vista.SIN_REGISTRAR})
             self._linea({"t": "fin", **fin})
             sesion.acaba_a_medias(v.sesion.id, self._pedido, self._a_medias, () if v.chat else [x["ve"] for x in espera])
 
@@ -97,7 +97,7 @@ class Cuenta:
             if v.chat == "" and (evento.get("trabaja") or evento.get("pedido") and evento.get("tema") == "charla" and evento.get("programa")):
                 chat = a.pasa_a_trabajo(v, evento, self._dicho)
                 if chat:
-                    lineas.put({"t": "trabajo", "trabajo": trabajos.vista(chat, {chat["id"]})})
+                    lineas.put({"t": "trabajo", "trabajo": trabajos_vista.vista(chat, {chat["id"]})})
             lineas.put(evento)
 
         def corre():

@@ -24,7 +24,7 @@ from . import (VERSION, actualiza, agenda, avisos, cartera, conectores, control_
                tecla, tiempo, vozpro, vista_plano)
 from .coordinador import Coordinador
 from .errores import Fallo
-from . import habla, hilo, trabajos, turno
+from . import habla, hilo, trabajos, trabajos_vista, turno
 from .habla import nombra, sin_marcas
 
 WEB = Path(__file__).resolve().parent.parent / "ui"
@@ -50,6 +50,8 @@ ARCHIVOS = {
     "/cuaderno.js": ("cuaderno.js", "text/javascript"), "/monday.js": ("monday.js", "text/javascript"), "/sistema.js": ("sistema.js", "text/javascript"), "/tablon.js": ("tablon.js", "text/javascript"),
     # Las peticiones, las tarjetas que esperan un clic, y seguir donde se estaba si se recarga o se corta.
     "/red.js": ("red.js", "text/javascript"), "/permisos.js": ("permisos.js", "text/javascript"), "/sesion.js": ("sesion.js", "text/javascript"),
+    # Los ajustes, la cuenta de correo y su firma, lo que se adjunta, y como oye y habla.
+    "/ajustes.js": ("ajustes.js", "text/javascript"), "/buzon.js": ("buzon.js", "text/javascript"), "/adjuntos.js": ("adjuntos.js", "text/javascript"), "/voces.js": ("voces.js", "text/javascript"),
     "/formato.js": ("formato.js", "text/javascript"), "/taller.js": ("taller.js", "text/javascript"), "/ahora.js": ("ahora.js", "text/javascript"), "/planos.js": ("planos.js", "text/javascript"), "/compara.js": ("compara.js", "text/javascript"), "/informe.js": ("informe.js", "text/javascript"), "/trabajos.js": ("trabajos.js", "text/javascript"),
     # El oido en directo de la conversacion fluida, y su microfono.
     "/escucha.js": ("escucha.js", "text/javascript"), "/escucha-entra.js": ("escucha-entra.js", "text/javascript"),
@@ -537,7 +539,7 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
             chat = str(dato.get("id") or "")
             va = a.vuelta(chat) if chat else None
             marcha = va.sesion.id if va else ""
-            self._responde(_json({**trabajos.abre(chat, marcha, bool(dato.get("todo")), a.como_espera(chat), a.sin_escribir(chat)),
+            self._responde(_json({**trabajos_vista.abre(chat, marcha, bool(dato.get("todo")), a.retoma.como_espera(chat), a.retoma.sin_escribir(chat)),
                                   "dibujos": [e for e in reversed(encargos.vistos()) if e["chat"] == chat and e.get("boceto") and e["como"] != "marcha"]}))
         elif ruta == "trabajo":
             # Ordenar: carpetas, nombres, mover y borrar.
@@ -546,7 +548,7 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
                 a.empieza_parados(tocado["id"])
             elif dato.get("hace") == "acabado":
                 tocado = {"id": str(dato.get("id") or "")}
-                a.da_por_acabado(tocado["id"])
+                a.retoma.da_por_acabado(tocado["id"])
             else:
                 tocado = trabajos.haz(dato, a.en_marcha())
             if dato.get("hace") == "borra":
@@ -684,8 +686,8 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
                                               {"t": "texto", "d": hecho["corto"] or hecho["dice"]}], hecho["gasto"])
                     except (OSError, Fallo):       # la ventana lo ensena igual; al reabrir el chat no saldria
                         pass
-            faltaba = bool(a.sin_guardar())
-            self._responde(_json({"llamada": llamada, "guardado": a.por_registrar() and faltaba, "solas": a.solas(), "marchan": sorted(a.en_marcha()), "esperan": [t["n"] for t in a.tarjetas()], "avisos": tocan, "encargos": hechos, "novedades": novedades,
+            faltaba = bool(a.retoma.sin_guardar())
+            self._responde(_json({"llamada": llamada, "guardado": a.retoma.por_registrar() and faltaba, "solas": a.solas(), "marchan": sorted(a.en_marcha()), "esperan": [t["n"] for t in a.tarjetas()], "avisos": tocan, "encargos": hechos, "novedades": novedades,
                                   # Si LIV ha pedido grabar una reunion: el microfono lo tiene la ventana.
                                   "graba": reuniones.pedido(),
                                   "danados": [d["que"] for d in lugar.danados()],
@@ -997,7 +999,7 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
             if nuevo and dicho.strip():
                 chat = a.nuevo_trabajo(dicho, self.headers.get("X-Carpeta") or "")
                 a.nombra(self._v, chat["id"])
-                emite({"t": "trabajo", "trabajo": trabajos.vista(chat, {chat["id"]})})
+                emite({"t": "trabajo", "trabajo": trabajos_vista.vista(chat, {chat["id"]})})
             # Las imagenes que haya puesto en la ventana van con lo que diga, y en un chat se guardan con lo pedido antes de empezar.
             van = taller.toma()
             try:

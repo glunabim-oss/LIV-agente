@@ -132,7 +132,7 @@ async function abre(rutas={},{llave='#llave',estado={},prepara=()=>{}}={}){
   caja.globalThis=caja;caja.window=caja;               // como en un navegador
   prepara(caja);
   vm.createContext(caja);
-  vm.runInContext(ui('formato.js')+'\n'+(caja.LivEscucha?'':ui('escucha.js')+'\n')+(caja.LivAtenta?'':ui('atenta.js')+'\n')+ui('red.js')+'\n'+ui('sesion.js')+'\n'+ui('permisos.js')+'\n'+ui('trabajos.js')+'\n'+ui('puente.js')+'\n;globalThis.__=({ver:()=>({etapa,ocupada:ocupada(),viva,cerrada})})',caja);
+  vm.runInContext(ui('formato.js')+'\n'+(caja.LivEscucha?'':ui('escucha.js')+'\n')+(caja.LivAtenta?'':ui('atenta.js')+'\n')+ui('red.js')+'\n'+ui('sesion.js')+'\n'+ui('permisos.js')+'\n'+ui('ajustes.js')+'\n'+ui('buzon.js')+'\n'+ui('adjuntos.js')+'\n'+ui('voces.js')+'\n'+ui('trabajos.js')+'\n'+ui('puente.js')+'\n;globalThis.__=({ver:()=>({etapa,ocupada:ocupada(),viva,cerrada})})',caja);
   await new Promise(r=>setTimeout(r,20));
   const lineas=()=>ids.hablado.children.map(k=>[[k.className,...k.nombres].join(' ').trim(),k.textContent]);
   const escribe=async t=>{ids.dicho.value=t;await ids.barra.onsubmit({preventDefault(){}})};
@@ -515,9 +515,20 @@ test('Esc la calla igual que tocar la cara; y si no está hablando, no hace nada
 });
 
 test('Ninguna función de la ventana está declarada dos veces: la segunda taparía a la primera sin avisar',()=>{
-  const veces={};
-  for(const [,nombre] of ui('puente.js').matchAll(/^(?:async )?function (\w+)\(/gm))veces[nombre]=(veces[nombre]||0)+1;
-  assert.deepEqual(Object.entries(veces).filter(([,n])=>n>1),[]);
+  for(const guion of ['puente.js','ajustes.js','buzon.js','adjuntos.js','voces.js']){
+    const veces={};
+    for(const [,nombre] of ui(guion).matchAll(/^(?:async )?function (\w+)\(/gm))veces[nombre]=(veces[nombre]||0)+1;
+    assert.deepEqual(Object.entries(veces).filter(([,n])=>n>1),[],guion);
+  }
+});
+
+test('Los ajustes piden al puente solo lo que el puente presta, y no lo nombran por su cuenta',()=>{
+  const puente=ui('puente.js'), presta=puente.slice(puente.indexOf('const presta='),puente.indexOf('LivPermisos.conecta('));
+  for(const guion of ['ajustes.js','buzon.js','adjuntos.js','voces.js']){
+    const suyo=ui(guion);
+    for(const [,que] of suyo.matchAll(/\bm\.(\w+)/g))assert.match(presta,new RegExp('\\b'+que+'\\b'),guion+' pide «'+que+'», que nadie le presta');
+    assert.doesNotMatch(suyo,/(^|[^.\w'])estado\b(?!\()/m,guion+' guarda o mira el estado por su cuenta');
+  }
 });
 
 test('Sin voz natural dice cada frase con la voz de Windows según llega: muda nunca',async()=>{

@@ -19,14 +19,14 @@ import json
 import re
 import time
 
-from . import lugar, trabajos
+from . import hoja, lugar, trabajos
 from .errores import Fallo
 
 FOTO = re.compile(r"[0-9a-f]{64}")
 
 
 def _hoja(chat: str):
-    if not trabajos.ES.fullmatch(str(chat or "")):
+    if not hoja.ES.fullmatch(str(chat or "")):
         raise Fallo("Ese chat ya no está.", "TRABAJO_NADA", 404)
     return lugar.COLA / f"{chat}.json"
 
@@ -88,18 +88,18 @@ def _lee(ruta) -> dict | None:
         return None
 
 
-def _sin_empezar(x: dict, quedo: trabajos.Quedo) -> trabajos.Quedo:
+def _sin_empezar(x: dict, quedo: hoja.Quedo) -> hoja.Quedo:
     """Se guardo el encargo y LIV se cerro antes de empezarlo: queda como uno de la cola, con lo pedido a la vista en su chat. Si
     ademas habia algo suyo de antes sin acabar, manda eso."""
     x.pop("turno")
     if quedo.como and quedo.como != "espera":
         return quedo
     try:
-        trabajos.en_cola(x["chat"], x["que"])
+        hoja.en_cola(x["chat"], x["que"])
         guarda(x)
     except (OSError, Fallo):
         pass                                       # se ve igual en la lista; solo falta en su hoja
-    return trabajos.Quedo("espera")
+    return hoja.Quedo("espera")
 
 
 def quedaron() -> list[dict]:
@@ -113,8 +113,8 @@ def quedaron() -> list[dict]:
         x = _lee(ruta)
         if x is None:
             continue
-        quedo = trabajos.como_quedo(x["chat"]) if trabajos.hay(x["chat"]) else trabajos.Quedo("")
-        if x.get("turno") and trabajos.hay(x["chat"]) and not trabajos.consta_pedido(x["chat"], x["turno"]):
+        quedo = hoja.como_quedo(x["chat"]) if trabajos.hay(x["chat"]) else hoja.Quedo("")
+        if x.get("turno") and trabajos.hay(x["chat"]) and not hoja.consta_pedido(x["chat"], x["turno"]):
             quedo = _sin_empezar(x, quedo)
         if quedo.como:
             sale.append({**x, "parado": quedo.como, "espera": list(quedo.espera), "no": list(quedo.no), "iba": quedo.iba})

@@ -13,7 +13,7 @@ import zlib
 from pathlib import Path
 from unittest import mock
 
-from nucleo import (autocad, montaje, actualiza, copia_plano, plano, bimcollab, bimcollab_mcp, cobros, contactos, copia, correo, dalux_mcp, cuaderno, encargos, enlaces, google, iniciativa, lugar, monday_api, monday_proyectos, paginas, pedidos, taller,
+from nucleo import (hilo, autocad, montaje, actualiza, copia_plano, plano, bimcollab, bimcollab_mcp, cobros, contactos, copia, correo, dalux_mcp, cuaderno, encargos, enlaces, google, iniciativa, lugar, monday_api, monday_proyectos, paginas, pedidos, taller,
                     programas, proyectos, reuniones, rutinas, tiempo)
 
 
@@ -52,8 +52,16 @@ def _nada_cogido(caso) -> None:
     caso.assertEqual(quedan, [], "esta prueba deja un programa cogido")
 
 
+def _en_ningun_chat():
+    hilo.entra("")
+    hilo.turno("")
+    hilo.antes_de_tocar(None)
+
+
 def casa_de_prueba(caso):
     """Mandar todo lo que LIV guarda a una carpeta que se borra al acabar."""
+    _en_ningun_chat()                                  # en LIV cada turno lo deja como estaba; aqui todo corre en el mismo hilo
+    caso.addCleanup(_en_ningun_chat)
     caso.addCleanup(_nada_cogido, caso)                # la primera: corre la ultima
     montaje.monta()
     raiz = Path(tempfile.mkdtemp(prefix="liv-prueba-"))

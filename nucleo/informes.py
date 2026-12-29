@@ -17,7 +17,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import archivos, edita, figuras, hilo, lugar, pc, redacta, trabajos, word_a_texto
+from . import archivos, edita, figuras, hilo, hoja, lugar, pc, redacta, trabajos, word_a_texto
 from .errores import Fallo
 
 LARGO = 200_000            # letras de un informe
@@ -40,7 +40,7 @@ def pide(dicho: str) -> bool:
 # ───── En el disco ─────
 
 def _hoja(chat: str) -> Path:
-    if not trabajos.ES.fullmatch(str(chat or "")):
+    if not hoja.ES.fullmatch(str(chat or "")):
         raise Fallo("Ese chat ya no está.", "TRABAJO_NADA", 404)
     return lugar.INFORMES / f"{chat}.json"
 

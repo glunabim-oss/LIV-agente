@@ -4,7 +4,7 @@ import time
 import unittest
 from unittest import mock
 
-from nucleo import cola, diario, herramientas, lugar, memoria, pc, sesion, taller, trabajos
+from nucleo import trabajos_vista, hoja, cola, diario, herramientas, lugar, memoria, pc, sesion, taller, trabajos
 from nucleo.agente import Agente
 from tests.apoyo import png, respuesta
 from tests.test_agente import usa
@@ -27,7 +27,7 @@ class EnUnChat(Caso):
         self.abre(*(t() for t in TARJETA), *mas)
         eventos = self.turno(dato={"texto": dicho}, mas={"X-Hilo": hilo})
         self.tarjeta = next(e for e in eventos if e["t"] == "permiso")
-        self.chat = next((c["id"] for c in trabajos.panel()["chats"]), "")
+        self.chat = next((c["id"] for c in trabajos_vista.panel()["chats"]), "")
         return eventos
 
     def cierra_y_abre(self, *respuestas):
@@ -53,7 +53,7 @@ class EnUnChat(Caso):
         pide = [usa("ejecutar", {**ORDEN, "orden": f"Stop-Process -Name {o}", "para_que": f"cerrar {o}"}, o) for o in ordenes]
         self.abre(respuesta(pide, "tool_use"), dice("Los tienes."), *mas)
         self.tarjetas = [e for e in self.turno(dato={"texto": "cierra los dos"}, mas={"X-Hilo": hilo}) if e["t"] == "permiso"]
-        self.chat = next((c["id"] for c in trabajos.panel()["chats"]), "")
+        self.chat = next((c["id"] for c in trabajos_vista.panel()["chats"]), "")
         return self.tarjetas
 
     def pulsa_y_se_cierra(self, cual, si=False):
@@ -100,11 +100,11 @@ class ChatTests(EnUnChat):
         visto = []
 
         def hace(*_a, **_k):
-            visto.append((trabajos.como_acabo(self.chat), self.en_disco()))
+            visto.append((hoja.como_acabo(self.chat), self.en_disco()))
             return "codigo de salida 0"
         self.pulsa(hace=hace)
         self.assertEqual(visto, [("cortado", ["cierra chrome"])], "si LIV se cierra aqui, no puede decir que seguia esperando ni que acabo")
-        self.assertEqual((trabajos.como_acabo(self.chat), self.en_disco()), ("", []))
+        self.assertEqual((hoja.como_acabo(self.chat), self.en_disco()), ("", []))
 
     def test_closing_while_it_is_being_done_says_it_may_be_done(self):
         self.empieza(dice("Cerrado."))
@@ -116,13 +116,13 @@ class ChatTests(EnUnChat):
 
     def test_if_the_yes_cannot_be_written_it_is_not_done_and_the_card_stays(self):
         self.empieza()
-        real = trabajos._suma
+        real = hoja.suma
 
         def suma(chat, linea, firme=False):
             if "contesta" in linea:
                 raise OSError("disco lleno")
             return real(chat, linea, firme)
-        with mock.patch.object(trabajos, "_suma", suma):
+        with mock.patch.object(hoja, "suma", suma):
             eventos = self.pulsa()
             self.ejecuta.assert_not_called()
             self.assertEqual((eventos[0]["codigo"], len(self.dice("sesion")[1]["permisos"])), ("TRABAJOS_DISCO", 1))
@@ -159,9 +159,9 @@ class ChatTests(EnUnChat):
         dos = respuesta([usa("ejecutar", ORDEN, "a"), usa("ejecutar", {**ORDEN, "orden": "Stop-Process -Name edge"}, "b")], "tool_use")
         self.abre(dos, dice("Los tienes."), dice("Uno hecho."))
         tarjetas = [e for e in self.turno(dato={"texto": "cierra los dos"}, mas={"X-Hilo": "nuevo"}) if e["t"] == "permiso"]
-        self.chat, self.tarjeta = trabajos.panel()["chats"][0]["id"], tarjetas[0]
+        self.chat, self.tarjeta = trabajos_vista.panel()["chats"][0]["id"], tarjetas[0]
         self.pulsa()
-        self.assertEqual((self.como(), self.en_disco(), len(trabajos.como_quedo(self.chat).espera)), ("espera", ["cierra los dos"], 1))
+        self.assertEqual((self.como(), self.en_disco(), len(hoja.como_quedo(self.chat).espera)), ("espera", ["cierra los dos"], 1))
         self.assertEqual(len(self.cierra_y_abre()["esperaban"]), 1)
 
 
@@ -173,7 +173,7 @@ class ChatTests(EnUnChat):
         self.ejecuta.assert_not_called()
         d = self.cierra_y_abre(*(t() for t in TARJETA))
         self.assertEqual(([x["hilo"] for x in d["esperaban"]], d["cortados"], self.en_disco()), ([self.chat], [], ["cierra los dos"]))
-        quedo = trabajos.como_quedo(self.chat)
+        quedo = hoja.como_quedo(self.chat)
         self.assertEqual((quedo.espera, quedo.no), ((self.tarjetas[1]["ve"],), (self.tarjetas[0]["ve"],)))
         self.assertIn(f"Dijiste que no a «{self.tarjetas[0]['ve']}»", self.notas()[-2])
         self.assertIn(self.tarjetas[1]["ve"], self.notas()[-1])
@@ -192,19 +192,19 @@ class ChatTests(EnUnChat):
 
     def test_two_cards_that_read_the_same_are_two(self):
         self.dos()
-        (hoja,) = lugar.CHATS.glob("t_*.jsonl")
+        (papel,) = lugar.CHATS.glob("t_*.jsonl")
         ve = self.tarjetas[0]["ve"]
-        crudo = hoja.read_text(encoding="utf-8").replace(self.tarjetas[1]["ve"], ve)
+        crudo = papel.read_text(encoding="utf-8").replace(self.tarjetas[1]["ve"], ve)
         for cual in (0, 1):
-            quedo = trabajos._segun(crudo + json.dumps({"turno": "tu_x", "contesta": ve, "propuesta": self.tarjetas[cual]["id"], "si": False}) + "\n")
+            quedo = hoja.segun(crudo + json.dumps({"turno": "tu_x", "contesta": ve, "propuesta": self.tarjetas[cual]["id"], "si": False}) + "\n")
             self.assertEqual((quedo.como, quedo.espera), ("permiso", (ve,)))
 
     def test_a_no_does_not_turn_a_failure_into_done(self):
         self.abre(respuesta([usa("ejecutar", ORDEN)], "tool_use"), 401)
         self.tarjeta = next(e for e in self.turno(dato={"texto": "cierra chrome"}, mas={"X-Hilo": "nuevo"}) if e["t"] == "permiso")
-        self.chat = trabajos.panel()["chats"][0]["id"]
+        self.chat = trabajos_vista.panel()["chats"][0]["id"]
         self.pulsa(si=False)
-        self.assertEqual((self.como(), trabajos.como_acabo(self.chat), self.en_disco()), ("cortada", "fallo", ["cierra chrome"]))
+        self.assertEqual((self.como(), hoja.como_acabo(self.chat), self.en_disco()), ("cortada", "fallo", ["cierra chrome"]))
         self.assertEqual([x["hilo"] for x in self.cierra_y_abre()["cortados"]], [self.chat])
 
     def test_what_the_previous_version_wrote_is_still_understood(self):
@@ -214,7 +214,7 @@ class ChatTests(EnUnChat):
                           ([linea(turno="tu_2", contesta="uno", si=False)], ("permiso", ("dos",), ("uno",))),
                           ([linea(turno="tu_2", contesta="uno", si=True)], ("cortado", ("dos",), ())),
                           ([linea(turno="tu_2", contesta="uno", si=False), linea(turno="tu_2", ev=[])], ("", (), ("uno",)))):
-            q = trabajos._segun("\n".join(base + mas))
+            q = hoja.segun("\n".join(base + mas))
             self.assertEqual((q.como, q.espera, q.no), sale)
 
 
@@ -229,7 +229,7 @@ class DirectoTests(EnUnChat):
 
         def mira(yo, dicho, emite, **mas):
             (x,) = [json.loads(r.read_bytes()) for r in lugar.COLA.glob("t_*.json")]
-            visto.append((x["que"], len(x["fotos"]), len(list(lugar.COLA.glob("*.foto"))), trabajos.como_acabo(x["chat"])))
+            visto.append((x["que"], len(x["fotos"]), len(list(lugar.COLA.glob("*.foto"))), hoja.como_acabo(x["chat"])))
             return real(yo, dicho, emite, **mas)
         with mock.patch.object(Agente, "turno", mira), mock.patch.object(taller, "toma", return_value=[dict(FOTO)]):
             self.abre(dice("Son dos."))
@@ -242,7 +242,7 @@ class DirectoTests(EnUnChat):
         with mock.patch.object(taller, "toma", return_value=[dict(FOTO)]), mock.patch.object(trabajos, "acaba", side_effect=OSError), \
                 mock.patch.object(cola, "quita", side_effect=OSError):
             self.turno(dato={"texto": "cuenta las puertas"}, mas={"X-Hilo": "nuevo"})
-        self.chat = trabajos.panel()["chats"][0]["id"]
+        self.chat = trabajos_vista.panel()["chats"][0]["id"]
         d = self.cierra_y_abre(dice("Son dos."))
         self.assertEqual([x["hilo"] for x in d["cortados"]], [self.chat])
         self.dice("trabajo", {"hace": "empieza", "id": self.chat})
@@ -257,15 +257,15 @@ class DirectoTests(EnUnChat):
                 self.abre(dice("Vale."))
                 if hilo == "suyo":
                     self.turno(dato={"texto": "hola"}, mas={"X-Hilo": "nuevo"})
-                    hilo = trabajos.panel()["chats"][0]["id"]
-                with mock.patch.object(taller, "toma", return_value=[dict(FOTO)]), mock.patch.object(trabajos, "empieza", side_effect=OSError), \
+                    hilo = trabajos_vista.panel()["chats"][0]["id"]
+                with mock.patch.object(taller, "toma", return_value=[dict(FOTO)]), mock.patch.object(hoja, "empieza", side_effect=OSError), \
                         mock.patch.object(trabajos, "acaba", side_effect=OSError):
                     self.turno(dato={"texto": "cuenta las puertas"}, mas={"X-Hilo": hilo})
-                self.chat = trabajos.panel()["chats"][0]["id"]
+                self.chat = trabajos_vista.panel()["chats"][0]["id"]
                 d = self.cierra_y_abre(dice("Son dos."))
                 self.assertEqual(([x["hilo"] for x in d["quedan"]], d["cortados"]), ([self.chat], []))
                 turno = self.dice("trabajo_abre", {"id": self.chat})[1]["turnos"][-1]
-                self.assertEqual((turno["dicho"], turno["eventos"][0]["d"]), ("cuenta las puertas", trabajos.SE_QUEDO), "lo pedido se ve")
+                self.assertEqual((turno["dicho"], turno["eventos"][0]["d"]), ("cuenta las puertas", trabajos_vista.SE_QUEDO), "lo pedido se ve")
                 self.dice("trabajo", {"hace": "empieza", "id": self.chat})
                 self.espera(lambda: self.red.pedidos and self.como() == "")
                 self.assertIn('"image"', json.dumps(self.red.pedidos[0]["messages"]))
@@ -287,7 +287,7 @@ class DirectoTests(EnUnChat):
         with mock.patch.object(taller, "toma", return_value=[dict(FOTO)]), mock.patch.object(taller, "devuelve") as devuelve:
             self.turno(dato={"texto": "cuenta las puertas"}, mas={"X-Hilo": "nuevo"})
             devuelve.assert_not_called()
-            self.chat = trabajos.panel()["chats"][0]["id"]
+            self.chat = trabajos_vista.panel()["chats"][0]["id"]
             self.assertEqual((self.como(), self.en_disco()), ("cortada", ["cuenta las puertas"]))
             self.turno(dato={"texto": "cuenta las puertas"}, mas={"X-Hilo": self.chat})
         dicho = json.dumps(self.red.pedidos[-1]["messages"], ensure_ascii=False)
@@ -307,7 +307,7 @@ class DirectoTests(EnUnChat):
         v = self.liv.arranca("", "limpia el plano", "liv")
         with mock.patch.object(cola, "guarda", side_effect=OSError):
             self.assertIsNone(self.liv.pasa_a_trabajo(v, {"tema": "charla", "programa": "autocad"}, "limpia el plano"))
-        self.assertEqual((trabajos.panel()["chats"], v.chat, v.encargo), ([], "", None))
+        self.assertEqual((trabajos_vista.panel()["chats"], v.chat, v.encargo), ([], "", None))
         self.liv.acaba(v)
 
 
@@ -326,15 +326,15 @@ class AntesDeTocarTests(EnUnChat):
                 visto = []
 
                 def hace(*_a, **_k):
-                    chats = trabajos.panel()["chats"]
-                    visto.append(trabajos.como_quedo(chats[0]["id"]).iba if hilo == "nuevo" else (lugar.lee(lugar.A_MEDIAS, {}).get("iba") or [""])[0])
+                    chats = trabajos_vista.panel()["chats"]
+                    visto.append(hoja.como_quedo(chats[0]["id"]).iba if hilo == "nuevo" else (lugar.lee(lugar.A_MEDIAS, {}).get("iba") or [""])[0])
                     return "Apuntado."
                 self.recuerda(hilo, hace)
                 self.assertIn("café", visto[0])
                 self.assertIsNone(sesion.cortado())
 
     def test_if_it_cannot_be_written_it_is_not_done(self):
-        real, guarda = trabajos._suma, lugar.guarda
+        real, guarda = hoja.suma, lugar.guarda
 
         def suma(chat, linea, firme=False):
             if "va" in linea:
@@ -346,7 +346,7 @@ class AntesDeTocarTests(EnUnChat):
                 raise OSError("no queda sitio")
             return guarda(ruta, dato)
         for hilo in ("nuevo", "liv"):
-            with self.subTest(hilo), mock.patch.object(trabajos, "_suma", suma), mock.patch.object(lugar, "guarda", no):
+            with self.subTest(hilo), mock.patch.object(hoja, "suma", suma), mock.patch.object(lugar, "guarda", no):
                 eventos = self.recuerda(hilo, lambda *_a: "Apuntado.")
                 self.hecho.assert_not_called()
                 paso = next(e for e in eventos if e["t"] == "accion")
@@ -372,7 +372,7 @@ class AntesDeTocarTests(EnUnChat):
                 with mock.patch.object(trabajos, "acaba", side_effect=OSError), mock.patch.object(cola, "quita", side_effect=OSError), \
                         mock.patch.object(sesion, "acaba_a_medias"):
                     self.recuerda(hilo, lambda *_a: "Apuntado.")
-                self.chat = next((c["id"] for c in trabajos.panel()["chats"]), "")
+                self.chat = next((c["id"] for c in trabajos_vista.panel()["chats"]), "")
                 d = self.cierra_y_abre()
                 if hilo == "liv":
                     self.assertIn("Consta que hizo: ", d["turno"]["eventos"][-2]["d"])
@@ -401,13 +401,13 @@ class SinDiscoTests(EnUnChat):
 
     def lleno(self):
         """El disco no deja escribir como acaba un turno; lo demas, si."""
-        real, self.cabe = trabajos._suma, False
+        real, self.cabe = hoja.suma, False
 
         def suma(chat, linea, firme=False):
             if "ev" in linea and not self.cabe:
                 raise OSError("no queda sitio")
             return real(chat, linea, firme)
-        parche = mock.patch.object(trabajos, "_suma", suma)
+        parche = mock.patch.object(hoja, "suma", suma)
         parche.start()
         self.addCleanup(parche.stop)
 
@@ -416,22 +416,22 @@ class SinDiscoTests(EnUnChat):
         self.abre(dice("Hecho: son dos."), *mas)
         with mock.patch.object(taller, "toma", return_value=[{"nombre": "plano.png", "tipo": "image/png", "datos": png()}]):
             eventos = self.turno(dato={"texto": "cuenta las puertas"}, mas={"X-Hilo": "nuevo"})
-        self.chat = trabajos.panel()["chats"][0]["id"]
+        self.chat = trabajos_vista.panel()["chats"][0]["id"]
         return eventos
 
     def test_it_is_kept_until_it_is_written_and_then_removed(self):
         eventos = self.pide_uno()
-        self.assertIn(trabajos.SIN_REGISTRAR, [e.get("d") for e in eventos])
+        self.assertIn(trabajos_vista.SIN_REGISTRAR, [e.get("d") for e in eventos])
         self.assertEqual((self.como(), self.en_disco()), ("singuardar", ["cuenta las puertas"]))
         self.assertEqual(self.dice("pulso")[1]["guardado"], False)
         self.assertEqual(self.como(), "singuardar")
         visto = self.dice("trabajo_abre", {"id": self.chat})[1]["turnos"][-1]["eventos"]
         self.assertEqual([e["d"] for e in visto if e["t"] == "texto"], ["Hecho: son dos."], "lo que contesto se ve aunque no este en el disco")
-        self.assertNotIn(trabajos.CORTADO, [e.get("d") for e in visto])
+        self.assertNotIn(trabajos_vista.CORTADO, [e.get("d") for e in visto])
         self.assertEqual(self.dice("trabajo", {"hace": "empieza", "id": self.chat})[0], 409, "ya acabo: no hay nada que repetir")
         self.cabe = True
         self.assertEqual(self.dice("pulso")[1]["guardado"], True, "la ventana vuelve a pedir la lista")
-        self.assertEqual((self.como(), trabajos.como_acabo(self.chat), list(lugar.COLA.iterdir())), ("", "", []))
+        self.assertEqual((self.como(), hoja.como_acabo(self.chat), list(lugar.COLA.iterdir())), ("", "", []))
 
     def test_closing_before_leaves_everything_to_look_at_it(self):
         self.pide_uno()
@@ -453,7 +453,7 @@ class SinDiscoTests(EnUnChat):
     def test_if_it_was_also_waiting_for_a_click_it_goes_on_waiting(self):
         self.lleno()
         self.empieza(dice("Cerrado."))
-        self.assertEqual((self.como(), self.liv.sin_guardar()), ("espera", [self.chat]))
+        self.assertEqual((self.como(), self.liv.retoma.sin_guardar()), ("espera", [self.chat]))
         eventos = self.pulsa()
         self.assertEqual((eventos[0]["codigo"], self.ejecuta.called), ("TRABAJOS_DISCO", False))
         self.cabe = True
@@ -463,11 +463,11 @@ class SinDiscoTests(EnUnChat):
 
     def test_half_a_line_does_not_spoil_the_next(self):
         self.empieza()
-        hoja = trabajos._hoja(self.chat)
-        with hoja.open("a", encoding="utf-8") as f:
+        papel = hoja.ruta(self.chat)
+        with papel.open("a", encoding="utf-8") as f:
             f.write('{"turno": "tu_roto", "ev": [{"t": "te')
-        trabajos.contesta(self.chat, "tu_y", {"id": self.tarjeta["id"], "ve": self.tarjeta["ve"]}, False)
-        self.assertEqual(trabajos.como_quedo(self.chat).no, (self.tarjeta["ve"],))
+        hoja.contesta(self.chat, "tu_y", {"id": self.tarjeta["id"], "ve": self.tarjeta["ve"]}, False)
+        self.assertEqual(hoja.como_quedo(self.chat).no, (self.tarjeta["ve"],))
 
 
 class ConEllaTests(EnUnChat):
@@ -513,8 +513,8 @@ class DiscoTests(EnUnChat):
     def test_nothing_kept_can_be_run_by_itself(self):
         """Lo guardado es lo pedido y como se llamaba lo que esperaba. Ni la orden ni su permiso: se prepara otra vez, con lo que haya."""
         self.empieza()
-        (hoja,) = lugar.COLA.glob("t_*.json")
-        self.assertEqual(set(json.loads(hoja.read_bytes())), {"v", "chat", "que", "fotos", "puesto", "turno"})
+        (papel,) = lugar.COLA.glob("t_*.json")
+        self.assertEqual(set(json.loads(papel.read_bytes())), {"v", "chat", "que", "fotos", "puesto", "turno"})
         self.cierra_y_abre()
         with mock.patch.object(pc, "ejecuta") as ejecuta:
             eventos = self.turno("/api/permiso", dato={"n": self.tarjeta["n"], "si": True, "huella": self.tarjeta["huella"]})

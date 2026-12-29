@@ -25,7 +25,7 @@ from collections import deque
 
 from . import herramientas as caja
 from . import diario as _diario
-from . import correo, cuaderno, documentos, figuras, habilidades, hilo, informes, lugar, manejo, memoria, nube, paginas, personalidad, permiso, programas, reparto, taller, trabajos, vista, vozpro
+from . import correo, cuaderno, documentos, figuras, habilidades, hilo, informes, lugar, manejo, memoria, nube, paginas, personalidad, permiso, programas, reparto, taller, trabajos_vista, vista, vozpro
 from .errores import Fallo
 from .propuesta import huella
 from .habla import MARCAS, consulta, sin_marcas
@@ -325,7 +325,7 @@ class Agente:
                    + habilidades.para_el_modelo() + SABES + memoria.para_el_modelo())
         # Con diario, lo ultimo hablado sale de ahi: vale aunque LIV se haya cerrado entre medias.
         if self.chat:
-            antes = trabajos.rastro(self.chat)
+            antes = trabajos_vista.rastro(self.chat)
             sistema += ("\n\nESTE CHAT es un trabajo aparte, que la persona lleva por su cuenta: lo que pida va de esto. Lo hablado en "
                         "otros se busca con `lo_hablado`, y solo si viene a cuento." + ("\nLO QUE LLEVÁIS EN ÉL (contexto; no lo repitas)\n" + antes if antes else ""))
         elif self.lleva_diario:

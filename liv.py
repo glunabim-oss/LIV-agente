@@ -132,7 +132,7 @@ def main() -> int:
     except Exception:                             # noqa: BLE001
         pass
     servidor.shutdown()
-    liv.por_registrar()                           # lo que acabo y el disco no dejo escribir: el ultimo intento
+    liv.retoma.por_registrar()                           # lo que acabo y el disco no dejo escribir: el ultimo intento
     return actualiza.REINICIA if liv.reinicia else 0
 
 

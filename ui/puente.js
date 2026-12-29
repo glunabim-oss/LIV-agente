@@ -42,6 +42,10 @@ async function reconecta(t){
   if($('aviso').textContent===CORTADO)aviso();
 }
 
+// Lo que ha fallado, sin el código entre corchetes: para decirlo dentro de otra frase.
+const sinCodigo=e=>String((e&&e.message)||e).replace(/\s*\[[A-Z][A-Z0-9_]+\]$/,'');
+const correoPuesto=()=>!!(estado&&estado.correo&&estado.correo.puesta);
+
 // ───── Varios a la vez ─────────────────────
 // Cada chat hace un turno cada vez; ella y varios chats, a la vez. Lo que lleva cada turno es suyo: `T` es el que está
 // contando algo ahora mismo (cada línea se atiende entera antes que otra), y es null fuera de eso.
@@ -303,7 +307,7 @@ let avisoDe='';              // si el aviso solo decía que hay algo en otra pan
 function aviso(msg='',fijo=false,botones=[],llano=false){
   avisoDe='';
   clearTimeout(avisoReloj);
-  if(enHoja())dichoAjuste(msg);                 // con la hoja de ajustes delante, el aviso de detrás no se vería
+  if(LivAjustes.abierta())LivAjustes.dice(msg);                 // con la hoja de ajustes delante, el aviso de detrás no se vería
   $('aviso').hidden=!msg;
   $('aviso').textContent=msg;
   $('aviso').classList.toggle('calmado',llano);     // algo que ha llegado, no algo que va mal
@@ -350,6 +354,7 @@ function extras(){
 // Escuchando en línea, pero hablando con la voz de este PC: la persona lo ha
 // pedido y la voz está instalada. La gráfica carga solo con la voz.
 const esFluida=()=>!!(estado&&estado.modo==='fluida'&&estado.fluida);
+const proActiva=()=>!!(estado&&estado.voz_pro&&estado.voz_pro.activa);      // la voz de pago, puesta y elegida
 const vozMiaPuesta=()=>!!(estado&&estado.modo==='linea'&&estado.voz_pc&&estado.voz.instalada);
 const NOMBRE_OIDO={small:'pequeño',medium:'mediano','large-v3':'grande'};
 const donde=d=>d==='cuda'?' · gráfica':d==='cpu'?' · procesador':'';
@@ -467,8 +472,8 @@ function pintaEstado(){
     :(estado.modo==='linea'?'tu voz pasa por el servicio de voz del navegador':'tu voz no sale de este PC')
     +(proActiva()?' · lo que digo pasa por ElevenLabs':vozMiaPuesta()?' · lo que digo se genera en este PC':'')
     +' · a Claude va el texto, y lo marcado con ↗';
-  pideLlave();
-  if(estado.clave&&!estado.modo)pideModo();
+  LivAjustes.llave();
+  if(estado.clave&&!estado.modo)LivVoces.pide();
   // Lo que impide funcionar se dice al abrir, no al primer intento.
   if(!estado.paquete)aviso('Falta el paquete de Claude. Cierra LIV y abre INICIAR_LIV.cmd con internet: lo instala solo.',true);
   else if(esFluida()){
@@ -572,31 +577,21 @@ async function ponVoz(){
 // ───── Los ajustes que son un formulario ─────────────────────
 // Se abren en su hoja, encima de lo que se esté mirando. Solo cuando LIV los necesita para seguir (la primera
 // vez, o porque Claude ha rechazado la clave) salen en la conversación, que es donde se está hablando de ello.
-const AJUSTES={correo:()=>pideCorreo(),voz:()=>pideModo(),clave:()=>pideLlave('Cambiar la clave de Claude.'),
-  iniciativa:()=>LivParte.ajustes({pide:datos=>dame('iniciativa',datos),pon:ponAjuste,ensena:d=>{
-    cierraAjuste();LivEscenas.pon('ella');
+const AJUSTES={correo:()=>LivBuzon.pide(),voz:()=>LivVoces.pide(),clave:()=>LivAjustes.llave('Cambiar la clave de Claude.'),
+  iniciativa:()=>LivParte.ajustes({pide:datos=>dame('iniciativa',datos),pon:LivAjustes.pon,ensena:d=>{
+    LivAjustes.cierra();LivEscenas.pon('ella');
     if(d.ver)cuentaSola({resumen:d.ver,texto:'',callada:true});else di(d.dicho,'dice');
   }}),
-  oye:()=>LivAtenta.ajustes({pide:async datos=>estado.oye=await dame('oye',datos),pon:ponAjuste,estado:estado.oye}),
-  gasto:()=>LivGasto.ajustes({pide:datos=>dame('topes',datos),pon:ponAjuste}),
-  cobros:()=>LivCobro.ajustes({pide:datos=>dame('cobros',datos),pon:ponAjuste}),
-  pedidos:()=>LivPedido.ajustes({pide:datos=>dame('pedidos',datos),pon:ponAjuste}),
-  programa:()=>LivPrograma.pinta({pide:datos=>dame('programa',datos),pon:ponAjuste,reinicia:seReinicia})};
-const enHoja=()=>!!$('ajuste').open;
-function abreAjuste(cual){
-  if(!estado)return;
-  dichoAjuste('');
-  if(!enHoja())$('ajuste').showModal();
-  $('ajuste').dataset.cual=cual;
-  for(const b of $('ajusteLados').children)b.setAttribute('aria-pressed',String(b.dataset.ajuste===cual));
-  $('ajusteCuerpo').replaceChildren();
-  AJUSTES[cual]();
-}
+  oye:()=>LivAtenta.ajustes({pide:async datos=>estado.oye=await dame('oye',datos),pon:LivAjustes.pon,estado:estado.oye}),
+  gasto:()=>LivGasto.ajustes({pide:datos=>dame('topes',datos),pon:LivAjustes.pon}),
+  cobros:()=>LivCobro.ajustes({pide:datos=>dame('cobros',datos),pon:LivAjustes.pon}),
+  pedidos:()=>LivPedido.ajustes({pide:datos=>dame('pedidos',datos),pon:LivAjustes.pon}),
+  programa:()=>LivPrograma.pinta({pide:datos=>dame('programa',datos),pon:LivAjustes.pon,reinicia:seReinicia})};
 // El resumen del día o un aviso: una tarjeta en la conversación, que se va cuando la persona la da por vista.
 // En otro panel la conversación no se ve: entonces lo dice la tira de abajo, con el paso para verla.
 function cuentaSola(x){
   const hilo=$('hablado');
-  const manos={ve:va=>{aviso();LivEscenas.paso({ok:true,pedido:true,...va})},ajusta:()=>abreAjuste('iniciativa'),pide:datos=>dame('iniciativa',datos),
+  const manos={ve:va=>{aviso();LivEscenas.paso({ok:true,pedido:true,...va})},ajusta:()=>LivAjustes.abre('iniciativa'),pide:datos=>dame('iniciativa',datos),
     quita:()=>{pieza.remove();aviso();miraHilos()}};
   const pieza=x.resumen?LivParte.resumen(x.resumen,manos):LivParte.ojo(x,manos);
   if(x.resumen)for(const vieja of hilo.querySelectorAll('.pa'))vieja.remove();
@@ -678,716 +673,13 @@ function ensenaDibujo(e,callado=false){
 function seReinicia(){
   cuelga();calla();
   cerrada=true;
-  cierraAjuste();
+  LivAjustes.cierra();
   $('hablado').replaceChildren();
   LivEscenas.pon('ella');
   di('Me estoy reiniciando. En un minuto abro otra ventana; esta ya la puedes cerrar.','dice');
   pon('reposo');
   setTimeout(()=>{try{window.close()}catch(e){}},1500);
 }
-function cierraAjuste(){LivAtenta.finPrueba();$('ajusteCuerpo').replaceChildren();if(enHoja())$('ajuste').close()}
-function ponAjuste(caja){
-  if(enHoja()){$('ajusteCuerpo').replaceChildren(caja);return}
-  $('hablado').append(caja);
-  miraHilos();
-}
-// `hecho`: ya se ha guardado; en la hoja se vuelve a enseñar el apartado como ha quedado. Si no, se cierra.
-function quitaAjuste(caja,hecho){
-  caja.remove();
-  if(enHoja()){
-    if(!hecho){cierraAjuste();return}
-    const cual=$('ajuste').dataset.cual;
-    if(cual==='clave')$('ajusteCuerpo').replaceChildren();
-    else queueMicrotask(()=>{if(enHoja()&&$('ajuste').dataset.cual===cual&&!$('ajusteCuerpo').childElementCount)AJUSTES[cual]()});
-    return;
-  }
-  miraHilos();
-}
-function dichoAjuste(texto,clase){
-  if(texto&&!enHoja()){di(texto,clase);return}
-  $('ajusteDice').textContent=texto;$('ajusteDice').hidden=!texto;
-}
-
-// ───── La clave ─────────────────────
-// Sale sola cuando no hay clave. Con `motivo` sale aunque haya una: para cambiarla
-// con el botón «clave», o porque Claude ha rechazado la que estaba puesta.
-function pideLlave(motivo=''){
-  const vieja=$('llave');
-  if(estado.clave&&!motivo){if(vieja)vieja.remove();return}
-  if(vieja){if(!motivo)return;vieja.remove()}
-  const caja=document.createElement('form');
-  caja.className='llave';caja.id='llave';
-  const texto=document.createElement('p');
-  const fuerte=document.createElement('b');
-  fuerte.textContent=motivo||'Falta tu clave de Claude.';
-  texto.append(fuerte,' Entra en platform.claude.com, abre «API keys», crea una y pégala aquí. '
-    +'Se guarda solo en este PC y no se vuelve a enseñar.');
-  const campo=document.createElement('input');
-  campo.type='password';campo.placeholder='sk-ant-…';campo.autocomplete='off';
-  campo.setAttribute('aria-label','Clave de Claude');
-  const boton=document.createElement('button');
-  boton.type='submit';boton.textContent='guardar';
-  caja.append(texto,campo,boton);
-  if(estado.clave){
-    // Hay una puesta: se puede dejar como está.
-    const deja=document.createElement('button');
-    deja.type='button';deja.textContent='cancelar';deja.className='sobra';
-    deja.onclick=()=>quitaAjuste(caja);
-    caja.append(deja);
-  }
-  caja.onsubmit=async e=>{
-    e.preventDefault();
-    boton.disabled=true;
-    try{
-      // El servidor pregunta a Claude si vale antes de guardarla. Si la rechaza,
-      // el fallo sale aquí, la caja sigue abierta y la clave anterior sigue puesta.
-      estado=await dame('clave',{clave:campo.value});
-      campo.value='';
-      quitaAjuste(caja,true);
-      aviso();
-      pintaEstado();
-      dichoAjuste((estado.clave_comprobada?'Clave guardada: Claude la acepta.'
-          :'Clave guardada, pero no he podido comprobarla: no hay conexión con Claude.')
-        +(estado.modo?' Ya puedes '+(estado.modo==='linea'||estado.oido.listo?'hablarme':'escribirme')+'.':''),'hace');
-    }catch(err){fallo(err)}
-    finally{boton.disabled=false}
-  };
-  ponAjuste(caja);
-}
-
-// ───── El correo ───────────────────────────────────────────────────
-// La cuenta se pone aquí, nunca hablando: la contraseña no pasa por Claude ni por
-// el micrófono. Va de esta ventana a LIV, que entra de verdad antes de guardarla.
-const CORREOS_SABIDOS=/@(gmail\.com|googlemail\.com|yahoo\.[a-z.]+|ymail\.com|rocketmail\.com|icloud\.com|me\.com|mac\.com)$/i;
-// ───── Lo que adjuntas al próximo correo ──────────────────────────────
-// Los archivos los pones tú, aquí: con el botón o soltándolos en el panel de correo. Van en el próximo correo
-// que apruebes (o que LIV deje en borradores) y solo en ese. El modelo sabe cómo se llaman; no los abre ni los pone.
-let lleva={archivos:[],pesan:'',caben:'',sello:'',nota:''}, subiendo=0;
-const tirasVivas=new Set();            // cada sitio donde se ven: el panel de correo y la caja de permiso de un correo
-const correoPuesto=()=>!!(estado&&estado.correo&&estado.correo.puesta);
-const pesoDe=n=>n>=1048576?(n/1048576).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(n/1024))+' KB';
-const sinCodigo=e=>String((e&&e.message)||e).replace(/\s*\[[A-Z][A-Z0-9_]+\]$/,'');
-function pintaLleva(){for(const pinta of [...tirasVivas])pinta()}
-async function miraLleva(){
-  try{lleva=await dame('correo_bandeja',{})}catch(e){}
-  pintaLleva();
-}
-async function adjunta(lista){
-  const archivos=[...(lista||[])];
-  if(!archivos.length)return;
-  if(!correoPuesto()){aviso('Para adjuntar archivos, pon antes tu correo: botón «correo».');return}
-  const mal=[];
-  subiendo+=archivos.length;pintaLleva();
-  for(const a of archivos){
-    const nombre=a.name||'adjunto';
-    try{
-      // Lo que no cabe se dice sin mandarlo: un archivo enorme tardaría en subir para nada.
-      if(lleva.tope&&a.size>lleva.tope-(lleva.usado||0))throw Error('«'+nombre+'» pesa '+pesoDe(a.size)+', y por correo caben '+lleva.caben+' entre todos los adjuntos.');
-      lleva=await(await pide('correo_bandeja',a,'application/octet-stream',{'X-Nombre':encodeURIComponent(nombre)})).json();
-    }catch(e){mal.push(sinCodigo(e))}
-    subiendo--;pintaLleva();
-  }
-  if(mal.length)aviso('No se ha adjuntado: '+mal.join(' '),true);
-}
-async function quitaLleva(n){
-  try{lleva=await dame('correo_bandeja',n===undefined?{todos:true}:{quita:n})}catch(e){fallo(e);return}
-  pintaLleva();
-}
-// Una tira con lo que hay puesto, que se pinta sola cada vez que cambia. Devuelve cómo dejar de pintarla.
-// `en`: el panel de correo, la hoja donde se escribe uno, o la caja que pide permiso.
-function tiraLleva(caja,{en='panel',alPintar=()=>{}}={}){
-  const elige=document.createElement('input');
-  elige.type='file';elige.multiple=true;elige.hidden=true;
-  elige.setAttribute('aria-label','Archivos para adjuntar');
-  elige.onchange=()=>{const elegidos=[...(elige.files||[])];elige.value='';adjunta(elegidos)};
-  let vista=false;
-  const pinta=()=>{
-    // Una caja que ya no está en la ventana (se decidió, o se borró la conversación) deja de pintarse.
-    if(caja.isConnected)vista=true;
-    else if(vista&&caja.isConnected===false){tirasVivas.delete(pinta);return}
-    const hay=lleva.archivos.length, panel=en==='panel';
-    // En la lista de correos solo sale si ya hay algo puesto: lo que has soltado ahí para que LIV lo mande.
-    if(panel)caja.hidden=!correoPuesto()||!(hay||subiendo);
-    const partes=[];
-    if(hay||en==='caja'){
-      const rotulo=document.createElement('b');
-      rotulo.textContent=panel?'Para el próximo correo':'Tus adjuntos';
-      partes.push(rotulo);
-    }
-    for(const a of lleva.archivos){
-      const uno=document.createElement('span'), nombre=document.createElement('span'), fuera=document.createElement('button');
-      uno.className='lleva-uno';
-      uno.title=a.nombre+' · '+a.peso;
-      nombre.textContent=a.nombre+' · '+a.peso;
-      fuera.type='button';fuera.textContent='✕';fuera.title='No adjuntar «'+a.nombre+'»';
-      fuera.setAttribute('aria-label','No adjuntar '+a.nombre);
-      fuera.onclick=()=>quitaLleva(a.n);
-      uno.append(nombre,fuera);
-      partes.push(uno);
-    }
-    if(subiendo){
-      const sube=document.createElement('span');
-      sube.className='lleva-sube';sube.textContent=subiendo===1?'subiendo un archivo…':'subiendo '+subiendo+' archivos…';
-      partes.push(sube);
-    }
-    const pon=document.createElement('button');
-    pon.type='button';pon.className='lleva-pon';pon.textContent=hay?'Añadir otro':'Adjuntar archivos';
-    pon.title='Elegir archivos de tu PC para adjuntar. También puedes soltarlos aquí.';
-    pon.onclick=()=>elige.click();
-    partes.push(pon);
-    if(panel&&hay>1){
-      const todos=document.createElement('button');
-      todos.type='button';todos.className='lleva-pon';todos.textContent='Quitar todos';
-      todos.onclick=()=>quitaLleva();
-      partes.push(todos);
-    }
-    const nota=document.createElement('span');
-    nota.className='lleva-nota';
-    nota.textContent=panel
-      ?(hay?(hay===1?'1 archivo':hay+' archivos')+' · '+lleva.pesan+' de '+lleva.caben+'. Dime a quién se lo mando: irán en ese correo.'
-           :'')
-      :hay?'Salen con este correo.':en==='hoja'?'O suéltalos aquí.':'Ninguno. Puedes adjuntar archivos antes de aprobar.';
-    partes.push(nota,elige);
-    caja.replaceChildren(...partes);
-    alPintar();
-  };
-  tirasVivas.add(pinta);
-  pinta();
-  return ()=>{tirasVivas.delete(pinta)};
-}
-// Soltar archivos en la ventana: en el panel de correo, o con un correo esperando tu clic, se adjuntan. En cualquier
-// otro sitio no hacen nada; sin esto el navegador abriría el archivo y LIV desaparecería de su ventana.
-const traeArchivos=e=>!!(e.dataTransfer&&[...(e.dataTransfer.types||[])].includes('Files'));
-// ¿Hay un correo esperando tu clic? Su caja de permiso lleva la tira de adjuntos.
-const esperaUnCorreo=()=>[...$('hablado').children].some(c=>c.className==='permiso'&&[...c.children].some(k=>k.className==='lleva'));
-const aceptaSueltos=()=>correoPuesto()&&(LivEscenas.cual()==='correo'||esperaUnCorreo());
-function sobreLaVentana(e){
-  if(!traeArchivos(e))return;
-  e.preventDefault();
-  // En el correo, lo que sueltas se adjunta; en cualquier otro sitio, una imagen es para que LIV la vea.
-  e.dataTransfer.dropEffect='copy';
-  document.body.classList.toggle('soltar',aceptaSueltos());
-}
-function sueltaEnLaVentana(e){
-  if(!traeArchivos(e))return;
-  e.preventDefault();
-  document.body.classList.remove('soltar');
-  if(!aceptaSueltos()){
-    if(LivEscenas.cual()==='correo'&&!correoPuesto()){aviso('Para adjuntar archivos, pon antes tu correo: botón «correo».');return}
-    if(LivTaller.recibe([...(e.dataTransfer.files||[])])){LivEscenas.escribir(true);return}
-    aviso('Aquí puedes soltar imágenes, para que las mire. '+(correoPuesto()?'Para adjuntar un archivo a un correo, suéltalo en el panel de Correo. ':'')
-      +'Un documento de este PC lo leo si me dices cómo se llama.');
-    return;
-  }
-  const archivos=[];
-  let carpetas=0;
-  const cosas=[...(e.dataTransfer.items||[])];
-  for(const cosa of cosas){
-    if(cosa.kind!=='file')continue;
-    const entrada=cosa.webkitGetAsEntry?cosa.webkitGetAsEntry():null;
-    if(entrada&&entrada.isDirectory){carpetas++;continue}
-    const a=cosa.getAsFile();
-    if(a)archivos.push(a);
-  }
-  if(!cosas.length)archivos.push(...(e.dataTransfer.files||[]));
-  if(carpetas)aviso('Una carpeta no se puede adjuntar: comprímela en un ZIP y suelta el ZIP.',true);
-  adjunta(archivos);
-}
-
-// ───── La imagen de la firma ──────────────────────────────────────────
-// Se rehace aquí antes de guardarla: más pequeña (viaja en cada correo) y sin los datos que una foto lleva
-// escondidos (dónde y con qué se hizo). Un GIF pequeño pasa tal cual, por si se mueve.
-const FIRMA_PESO=1024*1024, FIRMA_ANCHO=960, FIRMA_TALLAS=[['pequeña',160],['mediana',320],['grande',480]];
-async function paraFirma(archivo){
-  if(archivo.type==='image/gif'&&archivo.size<=FIRMA_PESO)return archivo;
-  let dibujo;
-  try{dibujo=await createImageBitmap(archivo)}
-  catch(e){throw Error('Eso no es una imagen que pueda usar de firma. Vale un PNG o un JPG.')}
-  const pinta=(lienzo,tipo,calidad)=>new Promise(listo=>lienzo.toBlob(listo,tipo,calidad));
-  let escala=Math.min(1,FIRMA_ANCHO/dibujo.width);
-  for(let vuelta=0;vuelta<6;vuelta++,escala*=.75){
-    const lienzo=document.createElement('canvas');
-    lienzo.width=Math.max(1,Math.round(dibujo.width*escala));
-    lienzo.height=Math.max(1,Math.round(dibujo.height*escala));
-    const pincel=lienzo.getContext('2d');
-    pincel.drawImage(dibujo,0,0,lienzo.width,lienzo.height);
-    // ¿Tiene partes transparentes? Entonces PNG; si no, lo que menos pese entre PNG y JPG.
-    const puntos=pincel.getImageData(0,0,lienzo.width,lienzo.height).data;
-    let hueca=false;
-    for(let i=3;i<puntos.length;i+=4)if(puntos[i]<250){hueca=true;break}
-    const png=await pinta(lienzo,'image/png');
-    let mejor=png;
-    if(!hueca){
-      const jpg=await pinta(lienzo,'image/jpeg',.9);
-      if(jpg&&(!png||jpg.size<png.size))mejor=jpg;
-    }
-    if(mejor&&mejor.size<=FIRMA_PESO)return mejor;
-  }
-  throw Error('No he podido dejar esa imagen en menos de 1 MB. Prueba con una más pequeña.');
-}
-let firmaVista='';                     // la dirección (blob:) de la imagen de firma que se está enseñando
-function sueltaFirmaVista(){if(firmaVista){try{URL.revokeObjectURL(firmaVista)}catch(e){}firmaVista=''}}
-function cajaFirma(){
-  const caja=document.createElement('div');
-  caja.className='firma';
-  const elige=document.createElement('input');
-  elige.type='file';elige.accept='image/png,image/jpeg,image/gif,image/webp,image/bmp';elige.hidden=true;
-  elige.setAttribute('aria-label','Imagen de firma');
-  let vez=0;
-  const pinta=async(dicho='')=>{
-    const mio=++vez, f=estado.correo&&estado.correo.firma;
-    const dice=document.createElement('p'), pon=document.createElement('button');
-    pon.type='button';pon.textContent=f?'cambiar la imagen':'poner imagen de firma';
-    pon.onclick=()=>elige.click();
-    if(!f){
-      sueltaFirmaVista();
-      dice.textContent=dicho||'Firma: sin imagen. Puedes poner una —tu logo, tu firma escaneada— y la pondré al pie de cada correo que envíe por ti.';
-      caja.replaceChildren(dice,pon,elige);
-      return;
-    }
-    dice.textContent=dicho||'Firma: esta imagen va al pie de cada correo que envío por ti, a '+f.muestra+' píxeles de ancho ('+f.peso+'). Se guarda en este PC.';
-    const img=document.createElement('img');
-    img.alt='Tu imagen de firma';img.width=f.muestra;
-    const tallas=document.createElement('div');
-    tallas.className='anchos';
-    // Solo las tallas que la imagen da de sí: no se estira.
-    for(const [nombre,ancho] of FIRMA_TALLAS.filter(([,ancho],i)=>ancho<=f.ancho||i===0)){
-      const b=document.createElement('button'), queda=Math.min(ancho,f.ancho);
-      b.type='button';b.textContent=nombre;b.title=queda+' píxeles de ancho';
-      if(f.muestra===queda)b.className='anchoactivo';
-      b.onclick=async()=>{
-        try{estado=await dame('correo_firma',{ancho:queda})}catch(err){fallo(err)}
-        pinta();
-      };
-      tallas.append(b);
-    }
-    const quita=document.createElement('button');
-    quita.type='button';quita.textContent='quitar la imagen';
-    quita.onclick=async()=>{
-      try{estado=await dame('correo_firma',{quita:true})}catch(err){fallo(err)}
-      pinta();
-    };
-    caja.replaceChildren(dice,img,tallas,pon,quita,elige);
-    try{
-      const blob=await(await pide('correo_firma_ve',{})).blob();
-      if(mio!==vez)return;
-      sueltaFirmaVista();
-      firmaVista=URL.createObjectURL(blob);
-      img.src=firmaVista;
-    }catch(err){if(mio===vez)dice.textContent='La imagen de la firma no se puede leer: ponla otra vez.'}
-  };
-  elige.onchange=async()=>{
-    const archivo=elige.files&&elige.files[0];
-    elige.value='';
-    if(!archivo)return;
-    await pinta('Preparando la imagen…');
-    let dicho='';
-    try{
-      const lista=await paraFirma(archivo);
-      estado=await(await pide('correo_firma',lista,'application/octet-stream')).json();
-    }catch(err){dicho='No se ha puesto: '+sinCodigo(err)}
-    pinta(dicho);
-  };
-  pinta();
-  return caja;
-}
-
-function pideCorreo(){
-  const vieja=$('buzon');
-  if(vieja)vieja.remove();
-  sueltaFirmaVista();
-  const puesto=estado.correo&&estado.correo.puesta;
-  const caja=document.createElement('form');
-  caja.className='llave';caja.id='buzon';
-  const texto=document.createElement('p');
-  const fuerte=document.createElement('b');
-  const cierra=()=>quitaAjuste(caja);
-  const deja=document.createElement('button');
-  deja.type='button';deja.textContent='cerrar';deja.className='sobra';deja.onclick=cierra;
-  if(puesto){
-    fuerte.textContent='Correo puesto: '+estado.correo.direccion+'.';
-    texto.append(fuerte,' LIV puede mirarlo, leerlo y prepararte respuestas. Enviar un correo espera siempre tu clic, '
-      +'con el correo entero en la pantalla. Leer un correo es mandárselo a Claude.');
-    const quita=document.createElement('button');
-    quita.type='button';quita.textContent='quitar la cuenta';
-    quita.onclick=async()=>{
-      quita.disabled=true;
-      try{estado=await dame('correo_quita');quitaAjuste(caja,true);pintaEstado();miraLleva();dichoAjuste('Cuenta de correo quitada de este PC.','hace')}
-      catch(err){fallo(err)}
-      finally{quita.disabled=false}
-    };
-    caja.append(texto,cajaFirma(),quita,deja);
-    ponAjuste(caja);
-    return;
-  }
-  fuerte.textContent='Pon tu correo.';
-  texto.append(fuerte,' LIV lo leerá y te preparará respuestas; ningún correo sale sin tu clic. Da igual con qué '
-    +'programa lo leas (Outlook, el móvil, la web): LIV habla con el servidor de tu correo. Con un correo de tu '
-    +'dominio o de tu empresa (Hostinger y parecidos) vale la contraseña de ese buzón. Con Gmail, Yahoo e iCloud no vale '
-    +'la de siempre: hace falta una «contraseña de aplicación» (en Gmail, myaccount.google.com/apppasswords, con la '
-    +'verificación en dos pasos activada). Se guarda cifrada en este PC y solo viaja a tu servidor de correo. '
-    +'Las cuentas @outlook y @hotmail todavía no.');
-  const campo=(tipo,pista,nombre)=>{
-    const c=document.createElement('input');
-    c.type=tipo;c.placeholder=pista;c.autocomplete='off';c.spellcheck=false;c.setAttribute('aria-label',nombre);
-    return c;
-  };
-  const direccion=campo('email','tu dirección de correo','Dirección de correo');
-  const clave=campo('password','contraseña del correo, o la de aplicación','Contraseña del correo');
-  const nombre=campo('text','tu nombre, para firmar','Tu nombre');
-  const entra=campo('text','servidor de entrada (IMAP), p. ej. imap.tuempresa.com','Servidor de entrada');
-  const sale=campo('text','servidor de salida (SMTP), p. ej. smtp.tuempresa.com','Servidor de salida');
-  // Los dos servidores solo hacen falta si el correo no es de los que LIV ya conoce. Quien tiene su
-  // dominio en Hostinger no tiene por qué saberse los nombres: un botón los pone.
-  const hostinger=document.createElement('button');
-  hostinger.type='button';hostinger.textContent='mi correo es de Hostinger';
-  hostinger.onclick=()=>{entra.value='imap.hostinger.com';sale.value='smtp.hostinger.com';clave.focus()};
-  const servidores=()=>{
-    const propio=direccion.value.includes('@')&&!CORREOS_SABIDOS.test(direccion.value.trim());
-    entra.hidden=sale.hidden=hostinger.hidden=!propio;
-  };
-  direccion.oninput=servidores;servidores();
-  const boton=document.createElement('button');
-  boton.type='submit';boton.textContent='entrar y guardar';
-  caja.append(texto,direccion,clave,nombre,hostinger,entra,sale,boton,deja);
-  caja.onsubmit=async e=>{
-    e.preventDefault();
-    boton.disabled=true;boton.textContent='entrando…';
-    try{
-      // LIV entra a leer y a enviar antes de guardar. Si no entra, el motivo sale aquí y no se guarda nada.
-      estado=await dame('correo_pon',{direccion:direccion.value,clave:clave.value,nombre:nombre.value,
-        imap:entra.hidden?'':entra.value,smtp:sale.hidden?'':sale.value});
-      clave.value='';
-      quitaAjuste(caja,true);aviso();pintaEstado();
-      dichoAjuste('Correo puesto: he entrado a leer y a enviar. Ya puedes preguntarme qué correo tienes.','hace');
-      miraLleva();
-    }catch(err){fallo(err)}
-    finally{boton.disabled=false;boton.textContent='entrar y guardar'}
-  };
-  ponAjuste(caja);
-  direccion.focus();
-}
-
-// ───── Cómo oye y habla: en línea o en este PC ─────────────────────
-// Se pregunta la primera vez, y el botón «voz» deja cambiarlo. No se elige por
-// la persona: en línea su voz pasa por un servicio de fuera, y eso lo decide ella.
-function pideModo(){
-  const vieja=$('modos');
-  if(vieja)vieja.remove();
-  const caja=document.createElement('div');
-  caja.className='llave';caja.id='modos';
-  const texto=document.createElement('p');
-  const fuerte=document.createElement('b');
-  fuerte.textContent='¿Cómo quieres que te escuche y te hable?';
-  texto.append(fuerte,' «En línea» usa la voz y el reconocimiento del navegador: no instala nada, no carga el PC '
-    +'y responde al momento; lo que dices pasa por el servicio de voz del navegador (el de Microsoft, en Edge). '
-    +'«En este PC» no saca tu voz de la máquina, pero instala de 1 a 9 GB y usa el procesador o la gráfica: va más lenta y pesada.'
-    // La primera pregunta va sola, con lo que es gratis. Lo de pago se ofrece después, con el botón «voz».
-    +(estado.modo?' «Fluida» es una conversación de verdad: puedes interrumpirla hablando. Piensa y trabaja Claude, como siempre; ElevenLabs, con tu clave, '
-      +'pone el oído (unos 0,22 $ por hora de micrófono abierto) y la voz. Lo que dices pasa por sus servidores.':''));
-  caja.append(texto);
-  for(const [modo,nombre] of [['linea','rápida · en línea'],['local','privada · en este PC'],
-      ...(estado.modo?[['fluida','fluida · se puede interrumpir']]:[])]){
-    const b=document.createElement('button');
-    b.type='button';b.textContent=nombre+(estado.modo===modo?' ✓':'');
-    b.onclick=async()=>{
-      if(ocupada()||viva||abriendo){aviso('Espera a que termine lo que estoy haciendo.');return}
-      try{estado=await dame('modo',{modo})}catch(e){fallo(e);return}
-      quitaAjuste(caja,true);
-      sinDictado=false;avisado='';
-      aviso();
-      pintaEstado();
-      if(modo==='fluida'){
-        if(estado.fluida.clave)dichoAjuste('Conversación fluida. Pulsa el micrófono y háblame; puedes interrumpirme cuando quieras.','hace');
-        else pideModo();                       // falta la clave de ElevenLabs: se pide aquí mismo
-        return;
-      }
-      dichoAjuste(modo==='linea'?'Te escucho y te hablo en línea. Ya puedes hablarme.'
-        :'Te escucho y te hablo con este PC.'+(estado.oido.listo?' Ya puedes hablarme.':''),'hace');
-      // En este PC los motores se cargan ahora: se dice mientras dura. En línea no hay nada que cargar.
-      if(modo==='local'){if(instalando())sigueInstalacion();else esperaVoz()}
-    };
-    caja.append(b);
-  }
-  // La voz profesional se ofrece una vez elegido el modo: la primera pregunta, sola.
-  if(esFluida()){
-    // En este modo el oído y la voz son los de ElevenLabs: solo cuentan el ritmo y la clave.
-    vozRitmo(caja);
-    vozPro(caja);
-  }
-  if(estado.modo&&!esFluida()){
-    vozRitmo(caja);
-    vozGratis(caja);
-    vozMia(caja);
-    vozPro(caja);
-  }
-  if(estado.modo){
-    const cierra=document.createElement('button');
-    cierra.type='button';cierra.textContent='cerrar';cierra.className='sobra';
-    cierra.onclick=()=>quitaAjuste(caja);
-    caja.append(cierra);
-  }
-  ponAjuste(caja);
-}
-// A qué ritmo hablo. Vale para cualquier voz: la del navegador, la del PC o la profesional.
-const comoSuena=v=>'×'+Number(v).toFixed(2).replace('.',',')
-  +(v<.95?' · pausada':v<1.08?' · la voz tal cual':v<1.25?' · de conversación':v<1.45?' · rápida':' · muy rápida');
-function vozRitmo(caja){
-  const texto=document.createElement('p');
-  const fuerte=document.createElement('b');
-  fuerte.textContent='Ritmo al hablar.';
-  const cuanto=document.createElement('span');
-  cuanto.textContent=comoSuena(velocidad());
-  texto.append(fuerte,' Mueve la barra a la derecha para que hable más deprisa. Vale para cualquier voz. Ahora: ',cuanto);
-  const barra=document.createElement('input');
-  barra.type='range';barra.min='0.8';barra.max='1.6';barra.step='0.05';barra.value=String(velocidad());
-  barra.oninput=()=>{cuanto.textContent=comoSuena(barra.value)};
-  barra.onchange=async()=>{
-    try{estado=await dame('velocidad',{valor:Number(barra.value)})}catch(e){fallo(e)}
-    barra.value=String(velocidad());
-    cuanto.textContent=comoSuena(velocidad());
-  };
-  const oye=document.createElement('button');
-  oye.type='button';oye.textContent='oír a este ritmo';
-  oye.onclick=async()=>{
-    if(ocupada()||viva){aviso('Espera a que termine lo que estoy haciendo.');return}
-    oye.disabled=true;
-    callada=false;
-    try{await diEnAlto('Así hablo a este ritmo. Si quieres que vaya más deprisa, mueve la barra.')}
-    finally{oye.disabled=false;if(!viva&&!ocupada())pon('reposo')}
-  };
-  caja.append(texto,barra,oye);
-}
-// La voz del navegador: gratis. Edge trae voces naturales en línea; aquí se
-// elige cuál y se oye antes. Lo elegido se guarda en este PC.
-const MUESTRA='Hola. Así sueno con esta voz. ¿Te gusta?';
-function vozGratis(caja){
-  const texto=document.createElement('p');
-  const fuerte=document.createElement('b');
-  fuerte.textContent='Voz del navegador (gratis).';
-  const hay=vocesEnEspanol(), naturales=hay.filter(v=>/natural/i.test(v.name)).length;
-  if(!hay.length){
-    texto.append(fuerte,' Este navegador no tiene ninguna voz en español. Las naturales gratis vienen con Microsoft Edge.');
-    caja.append(texto);
-    return;
-  }
-  texto.append(fuerte,naturales
-    ?' Edge trae '+(naturales===1?'una voz natural':naturales+' voces naturales')+' en español: en línea, gratis y sin límite. Elige la que más te guste y pulsa «oír».'
-    :' Aquí solo está la voz de Windows, la que suena a robot. Las naturales gratis vienen con Microsoft Edge: si LIV se abre con Edge y no salen, comprueba que hay internet.');
-  const lista=document.createElement('select');
-  for(const v of hay){
-    const o=document.createElement('option');
-    o.value=v.name;o.textContent=etiqueta(v);
-    lista.append(o);
-  }
-  lista.value=(mejorVoz()||hay[0]).name;
-  lista.onchange=async()=>{
-    try{estado=await dame('voz_navegador',{nombre:lista.value});lecturas()}
-    catch(e){fallo(e)}
-  };
-  const oye=document.createElement('button');
-  oye.type='button';oye.textContent='oír';
-  oye.onclick=async()=>{
-    if(ocupada()||viva){aviso('Espera a que termine lo que estoy haciendo.');return}
-    const voz=vocesWin.find(v=>v.name===lista.value);
-    if(!voz)return;
-    oye.disabled=true;
-    callada=false;
-    const sono=await suenaCon(voz,MUESTRA);
-    oye.disabled=false;
-    if(!viva&&!ocupada())pon('reposo');
-    if(!sono)aviso('Esa voz no ha sonado en este PC. Si es de las naturales, necesita internet. Prueba otra.',true);
-  };
-  caja.append(texto,lista,oye);
-}
-// La voz de LIV, generada en este PC: gratis y con carácter, pero pide una
-// gráfica. Escuchando en línea se puede usar igual: así la gráfica solo carga
-// con la voz, y el oído no compite con ella.
-function vozMia(caja){
-  if(estado.modo!=='linea')return;                 // «en este PC» ya habla con ella
-  const texto=document.createElement('p');
-  const fuerte=document.createElement('b');
-  fuerte.textContent='Mi voz, generada en este PC (gratis).';
-  const plan=(estado.equipo||{}).plan||{};
-  const b=document.createElement('button');
-  b.type='button';
-  const cambia=async usar=>{
-    if(ocupada()||viva){aviso('Espera a que termine lo que estoy haciendo.');return false}
-    b.disabled=true;
-    try{estado=await dame('voz_pc',{usar});avisado='';aviso();pintaEstado();return true}
-    catch(e){fallo(e);return false}
-    finally{b.disabled=false}
-  };
-  if(estado.voz.instalada){
-    texto.append(fuerte,' La voz con carácter que elegiste para mí. Se genera en la gráfica de este PC: no cuesta nada y lo que digo no sale de aquí. '
-      +'A ti te sigo escuchando en línea, así que la gráfica solo carga con la voz. Va más lenta que la del navegador: cuánto, lo dice la línea de tiempos tras cada respuesta.');
-    b.textContent=estado.voz_pc?'dejar de usar mi voz del PC ✓':'usar mi voz del PC';
-    b.onclick=async()=>{
-      const usar=!estado.voz_pc;
-      if(!await cambia(usar))return;
-      pideModo();
-      if(usar){dichoAjuste('Voy a hablar con mi voz de este PC. Mientras carga, sigo con la del navegador.','hace');esperaVoz()}
-      else dichoAjuste('Vuelvo a hablar con la voz del navegador.','hace');
-    };
-  }else if(plan.voz_natural){
-    texto.append(fuerte,' Una voz con carácter, generada en la gráfica de este PC: no cuesta nada y lo que digo no sale de aquí. '
-      +'Hay que instalarla: son unos 9 GB y tarda un buen rato.');
-    b.textContent='instalar mi voz del PC';
-    b.onclick=async()=>{
-      if(!await cambia(true))return;
-      quitaAjuste(caja,true);
-      ponVoz();
-    };
-  }else{
-    texto.append(fuerte,' Una voz con carácter, generada en la gráfica. Este PC no puede con ella'
-      +(plan.porque?': '+plan.porque:'')+'. Pide una tarjeta NVIDIA con 8 GB o más.');
-    caja.append(texto);
-    return;
-  }
-  caja.append(texto,b);
-}
-// La voz profesional: de pago y opcional. Sin clave, dónde pegarla; con clave,
-// qué voz, oírla y quitarla. La clave no vuelve del servidor ni se queda escrita.
-const proActiva=()=>!!(estado&&estado.voz_pro&&estado.voz_pro.activa);
-let vocesPro=null;
-// Una frase corta con una voz de ElevenLabs, para oírla antes de elegirla o para comprobar por dónde suena.
-async function pruebaVoz(voz){
-  if(ocupada()||viva){aviso('Espera a que termine lo que estoy haciendo.');return}
-  try{
-    despierta();
-    const audio=await (await pide('voz_prueba',{voz})).blob();
-    callada=false;
-    await suena(audio);
-  }catch(e){fallo(e)}
-  finally{if(!viva&&!ocupada())pon('reposo')}
-}
-function vozPro(caja){
-  const pro=estado.voz_pro||{};
-  const texto=document.createElement('p');
-  const fuerte=document.createElement('b');
-  fuerte.textContent='Voz profesional (de pago, opcional).';
-  texto.append(fuerte,' Una voz de estudio de ElevenLabs, en lugar de la del navegador o la del PC. Lo que yo digo viaja a ElevenLabs; lo que dices tú, no. '
-    +'Cuesta unos 4 céntimos de dólar por cada mil letras, y tiene un plan gratis para probarla. La clave se crea en elevenlabs.io → Developers → API Keys.');
-  caja.append(texto);
-  if(!pro.clave){
-    const campo=document.createElement('input');
-    campo.type='password';campo.placeholder='clave de ElevenLabs';campo.autocomplete='off';campo.spellcheck=false;
-    const pone=document.createElement('button');
-    pone.type='button';pone.textContent='poner voz profesional';
-    pone.onclick=async()=>{
-      if(!campo.value.trim())return;
-      pone.disabled=true;
-      try{
-        // El servidor pide las voces con esa clave: si no vale, no se guarda y se dice aquí.
-        const r=await dame('voz_clave',{clave:campo.value});
-        campo.value='';
-        estado=r;vocesPro=r.voces||null;avisado='';
-        aviso();pintaEstado();
-        pideModo();
-        dichoAjuste('Voz profesional puesta: '+estado.voz_pro.nombre+'. Pulsa «probar» para oírla, o elige otra.','hace');
-      }catch(e){fallo(e)}
-      finally{pone.disabled=false}
-    };
-    caja.append(campo,pone);
-    return;
-  }
-  const lista=document.createElement('select');
-  let puesta=pro.voz;                        // la que está en uso: a ella se vuelve si elegir otra falla
-  const llena=voces=>{
-    lista.replaceChildren();
-    for(const v of voces){
-      const o=document.createElement('option');
-      o.value=v.id;o.textContent=v.nombre+(v.detalle?' — '+v.detalle:'');
-      lista.append(o);
-    }
-    lista.value=puesta;
-  };
-  if(vocesPro)llena(vocesPro);
-  else{
-    llena([{id:pro.voz,nombre:pro.nombre||'…',detalle:''}]);
-    dame('voz_voces').then(r=>{vocesPro=r.voces;llena(vocesPro)}).catch(fallo);
-  }
-  lista.onchange=async()=>{
-    try{estado=await dame('voz_elige',{voz:lista.value});puesta=lista.value;avisado='';aviso();pintaEstado()}
-    catch(e){fallo(e);lista.value=puesta}
-  };
-  const prueba=document.createElement('button');
-  prueba.type='button';prueba.textContent='probar';
-  prueba.onclick=async()=>{prueba.disabled=true;await pruebaVoz(lista.value);prueba.disabled=false};
-  // Cómo habla: natural (como una persona), tal cual, tranquila o suave. Se oye al momento con «probar».
-  const tonos=document.createElement('div');
-  tonos.className='tonos';
-  tonos.setAttribute('role','group');tonos.setAttribute('aria-label','Cómo habla');
-  const calma=document.createElement('p');
-  calma.className='tononota';
-  const botonesTono=[];
-  const pintaTono=()=>{
-    const p=estado.voz_pro||{};
-    const elegido=typeof p.tono==='string'?p.tono:'natural';     // sin elegir nada, habla natural
-    for(const [valor,b] of botonesTono){
-      const puesto=valor===elegido;
-      b.className=puesto?'tonoactivo':'';
-      b.setAttribute('aria-pressed',String(puesto));
-    }
-    const deprisa=velocidad()>1;
-    calma.textContent=!elegido?''
-      :p.tono_fuera?'ElevenLabs no ha admitido ese ajuste: de momento habla tal cual.'
-      :elegido==='natural'
-        ?(p.indica===false?'El modelo de voz de tu cuenta no interpreta las dudas ni las risas: habla relajada, sin ellas. ':'')
-          +(deprisa?'Para que suene como una persona, pon el ritmo en 1.':'')
-        :(p.indica===false?'El modelo de voz de tu cuenta no entiende la indicación de calma: solo la sujeto y le quito las exclamaciones. ':'')
-          +(deprisa?'Para que suene calmada, baja también el ritmo a 1 o menos.':'');
-    calma.hidden=!calma.textContent;
-  };
-  for(const [valor,dicho,como] of [['natural','natural','Como una persona: duda un instante, hace pausas y se ríe bajito'],
-      ['','tal cual','La voz sin ninguna indicación'],['tranquila','tranquila','Más sujeta y sin exclamaciones'],
-      ['suave','suave','En voz baja']]){
-    const b=document.createElement('button');
-    b.type='button';b.textContent=dicho;b.title=como;
-    b.onclick=async()=>{
-      try{estado=await dame('voz_tono',{tono:valor});avisado='';aviso();pintaEstado()}
-      catch(e){fallo(e)}
-      pintaTono();
-    };
-    botonesTono.push([valor,b]);
-    tonos.append(b);
-  }
-  pintaTono();
-  // Una voz recién diseñada o añadida en ElevenLabs: se vuelve a pedir la lista sin cerrar LIV.
-  const nuevas=document.createElement('button');
-  nuevas.type='button';nuevas.textContent='buscar voces nuevas';
-  nuevas.onclick=async()=>{
-    nuevas.disabled=true;
-    try{vocesPro=(await dame('voz_voces')).voces;llena(vocesPro)}
-    catch(e){fallo(e)}
-    finally{nuevas.disabled=false}
-  };
-  const quita=document.createElement('button');
-  quita.type='button';quita.textContent='quitar voz profesional';
-  quita.onclick=async()=>{
-    try{estado=await dame('voz_quita');vocesPro=null;avisado='';aviso();pintaEstado();pideModo()}
-    catch(e){fallo(e)}
-  };
-  const cuenta=document.createElement('p');
-  cuenta.className='consumo';
-  cuenta.textContent='Mirando lo que llevas gastado…';
-  consumoVoz().then(c=>{
-    cuenta.textContent=c?'Llevas gastados '+consumoDicho(c)+'.':'No puedo ver lo que llevas gastado: '+consumoFallo;
-  });
-  // La voz de LIV: si esta cuenta no ha podido usarla, o si gasta más créditos de lo normal.
-  const casa=pro.casa||{};
-  const notaCasa=document.createElement('p');
-  notaCasa.className='casanota';
-  notaCasa.textContent=casa.fuera
-    ?'La voz de LIV ('+casa.nombre+') no se ha podido usar con tu cuenta de ElevenLabs y hablo con '+pro.nombre
-      +'. Motivo: '+casa.fuera+' Si la eliges en la lista, la vuelvo a probar.'
-    :casa.puesta&&casa.recargo>1
-      ?'Esta voz gasta '+String(casa.recargo).replace('.',',')+' veces los créditos normales: es un recargo que le pone su dueña en ElevenLabs.'
-      :'';
-  notaCasa.hidden=!notaCasa.textContent;
-  caja.append(lista,notaCasa,tonos,calma,prueba,nuevas,quita,cuenta);
-}
-
 // ───── La voz de LIV ─────────────────────
 function despierta(){
   try{
@@ -1604,7 +896,7 @@ function pasa(ev){
       if(ev.plano)cuelgaPlano(ev.plano);
       T.parrafo=null;
       if(repaso){if(ev.trabaja)esTrabajo();break}       // ya pasó: se ve lo que hizo, sin volver a mover la ventana
-      if(ev.bandeja)miraLleva();                       // un correo se ha llevado lo que adjuntaste
+      if(ev.bandeja)LivAdjuntos.mira();                       // un correo se ha llevado lo que adjuntaste
       if(lejos()){if(ev.trabaja)esTrabajo();break}
       LivTablero.paso(ev);
       if(/^informe ·/.test(ev.ve))LivTaller.trae();    // el borrador, segun se escribe
@@ -1633,7 +925,7 @@ function pasa(ev){
       if(repaso)break;
       aviso((lejos()&&esChat(T.hilo)?'«'+LivTrabajos.titulo(T.hilo)+'»: ':'')+ev.d+(ev.codigo?' ['+ev.codigo+']':''),true);
       // Claude no acepta la clave guardada: se pide otra aquí mismo.
-      if(ev.codigo==='CLAVE_MALA')pideLlave('Claude no acepta la clave guardada.');
+      if(ev.codigo==='CLAVE_MALA')LivAjustes.llave('Claude no acepta la clave guardada.');
       break;
     case 'fin':
       if(typeof ev.mes==='number')gasto(ev.mes);
@@ -1646,8 +938,18 @@ function pasa(ev){
     default: aviso('LIV me ha mandado algo que esta ventana no conoce. Pulsa F5 para ponerla al día: no se pierde nada.',true);
   }
 }
+// Lo que el puente presta a los ajustes: el estado de LIV, que solo se guarda aquí, y cómo se dice y se pinta lo que cambia.
+const presta={estado:()=>estado,cambia:e=>{estado=e},dame,pide,di,aviso,fallo,sinCodigo,pintaEstado,miraHilos};
+LivAjustes.conecta({...presta,apartados:AJUSTES});
+LivBuzon.conecta(presta);
+LivAdjuntos.conecta({...presta,hayCorreo:correoPuesto});
+LivVoces.conecta({...presta,ocupada,viva:()=>viva,abriendo:()=>abriendo,pon,lecturas,esFluida,velocidad,
+  // Al cambiar de modo o de voz, lo que se dijo de la anterior ya no vale.
+  olvidaAviso:()=>{avisado=''},otroOido:()=>{sinDictado=false},hablaOtraVez:()=>{callada=false},
+  despierta,suena,diEnAlto,suenaCon,vocesWin:()=>vocesWin,vocesEnEspanol,mejorVoz,etiqueta,
+  consumoVoz,consumoDicho,consumoFallo:()=>consumoFallo,instalando,sigueInstalacion,ponVoz,esperaVoz});
 LivPermisos.conecta({
-  tira:(caja,como)=>tiraLleva(caja,como),subiendo:()=>subiendo,ocupada:hilo=>ocupada(hilo||''),cerrada:()=>cerrada,aviso:t=>aviso(t),miraHilos:()=>{miraHilos();LivAhora.pinta()},sinCodigo:e=>sinCodigo(e),
+  tira:(caja,como)=>LivAdjuntos.tira(caja,como),subiendo:()=>LivAdjuntos.subiendo(),ocupada:hilo=>ocupada(hilo||''),cerrada:()=>cerrada,aviso:t=>aviso(t),miraHilos:()=>{miraHilos();LivAhora.pinta()},sinCodigo:e=>sinCodigo(e),
   // Lo que siga a un clic es de la conversación que lo pidió, se mire lo que se mire.
   decide:(cuerpo,hilo)=>turno('permiso',cuerpo,false,{hilo:hilo||(LivEscenas.cual()==='ella'?'liv':'trabajo')}),
   otraVez:cuerpo=>turno('otra_vez',cuerpo,false,{hilo:hiloDeAqui()==='nuevo'?'trabajo':hiloDeAqui()}),aclara:cuerpo=>dame('aclara',{...cuerpo,chat:esChat(hiloDeAqui())?hiloDeAqui():''}),
@@ -1925,7 +1227,7 @@ async function conversa(){
   if(viva||cerrada)return;
   if(LivGraba.activa()){aviso('Estoy grabando la reunión: hasta que la termines no escucho órdenes. Puedes escribirme.');return}
   despierta();
-  if(!estado.modo){pideModo();return}
+  if(!estado.modo){LivVoces.pide();return}
   if(esFluida()&&!sinEscucha)return conversaFluida();
   LivAtenta.suelta();                                // el micrófono, para el oído que toque
   if(enLinea())return conversaEnLinea();
@@ -2026,7 +1328,7 @@ async function conversaFluida(){
   if(viva||abriendo||cerrada)return;
   if(!estado.fluida.clave){
     aviso('Para la conversación fluida falta tu clave de ElevenLabs. Ponla en «voz profesional».',true);
-    pideModo();
+    LivVoces.pide();
     return;
   }
   abriendo=true;
@@ -2059,7 +1361,7 @@ async function conversaFluida(){
       return conversa();
     }
     aviso(sinCodigo(e)+' Pulsa el micrófono para reintentarlo.',true);
-    if(/^CLAVE_VOZ/.test(e.codigo||''))pideModo();
+    if(/^CLAVE_VOZ/.test(e.codigo||''))LivVoces.pide();
   }finally{abriendo=false}
 }
 // Callar su voz, en cualquier modo. Lo que esté haciendo sigue, y lo que diga se lee.
@@ -2094,10 +1396,10 @@ $('parar').onclick=()=>{para()};
 // Tocar la cara mientras habla o trabaja la hace callar.
 $('nucleo').onclick=()=>{callaYa()};
 // Esc la calla si está hablando; si no, vuelve con ella desde el panel que se esté viendo.
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!enHoja()&&!$('tGrande').open&&!(etapa==='respondiendo'&&callaYa()))LivEscenas.vuelve()});
-document.addEventListener('dragover',sobreLaVentana);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!LivAjustes.abierta()&&!$('tGrande').open&&!(etapa==='respondiendo'&&callaYa()))LivEscenas.vuelve()});
+document.addEventListener('dragover',LivAdjuntos.sobre);
 document.addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('soltar')});
-document.addEventListener('drop',sueltaEnLaVentana);
+document.addEventListener('drop',LivAdjuntos.suelta);
 
 // ───── Conversar escribiendo ─────────────────────
 // La barra crece al escribir. Intro manda, como siempre; con Mayúsculas, salta de línea.
@@ -2134,21 +1436,21 @@ $('modelo').onchange=async()=>{
 $('nueva').onclick=async()=>{
   try{await dame('nueva');for(const k of [...$('hablado').children])if(!esChat(k.hilo))k.remove();miraHilos();
       document.body.classList.remove('lee');document.body.classList.remove('mucha');LivTablero.orden('');
-      LivEscenas.pon('ella');pideLlave()}
+      LivEscenas.pon('ella');LivAjustes.llave()}
   catch(e){fallo(e)}
 };
 // Los formularios necesitan sitio: se abren con ella, no al lado de un panel.
-$('hayVersion').onclick=$('hayDanado').onclick=()=>abreAjuste('programa');
-$('indClaude').onclick=()=>{abreSaldo(false);abreAjuste('gasto')};
+$('hayVersion').onclick=$('hayDanado').onclick=()=>LivAjustes.abre('programa');
+$('indClaude').onclick=()=>{abreSaldo(false);LivAjustes.abre('gasto')};
 // Lo gastado va en una línea; el detalle, al pulsarla. Se cierra tocando fuera o con Esc.
 function abreSaldo(si){$('saldoTodo').hidden=!si;$('saldoBreve').setAttribute('aria-expanded',String(si))}
 $('saldoBreve').onclick=()=>abreSaldo($('saldoTodo').hidden);
 document.addEventListener('pointerdown',e=>{if(!$('saldoTodo').hidden&&!$('saldos').contains(e.target))abreSaldo(false)});
 $('saldos').onkeydown=e=>{if(e.key==='Escape'&&!$('saldoTodo').hidden){e.stopPropagation();abreSaldo(false);$('saldoBreve').focus()}};
-for(const cual of ['clave','correo','voz','oye','iniciativa','programa'])$(cual).onclick=()=>abreAjuste(cual);
-for(const b of $('ajusteLados').children)b.onclick=()=>abreAjuste(b.dataset.ajuste);
-$('ajusteCierra').onclick=cierraAjuste;
-$('ajuste').onclose=()=>{LivAtenta.finPrueba();$('ajusteCuerpo').replaceChildren();dichoAjuste('')};
+for(const cual of ['clave','correo','voz','oye','iniciativa','programa'])$(cual).onclick=()=>LivAjustes.abre(cual);
+for(const b of $('ajusteLados').children)b.onclick=()=>LivAjustes.abre(b.dataset.ajuste);
+$('ajusteCierra').onclick=LivAjustes.cierra;
+$('ajuste').onclose=()=>{LivAtenta.finPrueba();$('ajusteCuerpo').replaceChildren();LivAjustes.dice('')};
 $('sonidoVe').onclick=()=>LivEscenas.pon('pc');
 // Fuera de LIV y de «Trabajar» no se ve la conversación: lo que haya contestado se lee con este botón.
 $('leeDicho').onclick=()=>verHilo(leeHilo||'trabajo');
@@ -2203,7 +1505,7 @@ function cuentaDanados(hay){
   if(!hay.length&&avisoDe==='danados')aviso();       // ya está resuelto
   if(!nuevos.length)return;
   aviso('En el disco hay algo dañado: '+nuevos.join(', ')+'. El original está guardado. Elige cómo seguir.',true,
-    [{texto:'Ver qué hacer',hace:()=>{aviso();abreAjuste('programa')}}]);
+    [{texto:'Ver qué hacer',hace:()=>{aviso();LivAjustes.abre('programa')}}]);
   avisoDe='danados';
 }
 async function late(){
@@ -2323,7 +1625,7 @@ function cuentaReunion(){
 // El Word del acta, puesto para adjuntar, y el correo empezado: a quién va lo dices tú.
 async function actaCorreo(n,titulo){
   await dame('reunion',{correo:n});
-  await miraLleva();
+  await LivAdjuntos.mira();
   LivEscenas.pon('correo');
   MANOS.escribe('Mándale el acta de «'+titulo+'» a ');
 }
@@ -2391,7 +1693,7 @@ const MANOS={
   // Los archivos: la lista, uno por dentro y a dónde se lleva. Se dice cuál por la clave que ha dado este PC.
   archivos:cuerpo=>dame('archivos',cuerpo),
   vistaArchivo:async(id,pagina)=>{const r=await pide('archivo_vista',{id,pagina});return {paginas:Number(r.headers.get('X-Paginas'))||1,url:URL.createObjectURL(await r.blob())}},
-  miraAdjuntos:()=>miraLleva(),
+  miraAdjuntos:()=>LivAdjuntos.mira(),
   oyeReunion:async n=>URL.createObjectURL(await(await pide('reunion_oye',{n})).blob()),
   graba:o=>grabaReunion(o),
   grabaTermina:()=>LivGraba.termina(),
@@ -2407,11 +1709,11 @@ const MANOS={
   // Dejar una frase empezada en la barra, para que la acabes tú.
   escribe:texto=>{LivEscenas.escribir(true);$('dicho').value=texto;$('dicho').focus()},
   calla:()=>callaYa(),
-  ajuste:cual=>abreAjuste(cual),
+  ajuste:cual=>LivAjustes.abre(cual),
   procesos:cuerpo=>dame('procesos',cuerpo),
-  hayVoz:()=>proActiva(),pruebaVoz:()=>pruebaVoz(estado.voz_pro.voz),
-  ponCorreo:()=>abreAjuste('correo'),
-  adjunta:archivos=>adjunta(archivos),
+  hayVoz:()=>proActiva(),pruebaVoz:()=>LivVoces.prueba(estado.voz_pro.voz),
+  ponCorreo:()=>LivAjustes.abre('correo'),
+  adjunta:archivos=>LivAdjuntos.pon(archivos),
   // Las imágenes y los adjuntos del correo que se ve. Van del PC a la ventana; no pasan por el modelo.
   imagen:async cuerpo=>URL.createObjectURL(await(await pide('correo_imagen',cuerpo)).blob()),
   // Las que el correo tiene en internet: solo si pides verlas. Y un enlace suyo, en tu navegador, con tu clic.
@@ -2419,16 +1721,16 @@ const MANOS={
   enlace:cuerpo=>dame('correo_enlace',cuerpo),
   // Un correo que has escrito tú aquí: sale con tu clic, sin pasar por Claude. A LIV solo se le cuenta que lo has enviado.
   envia:async cuerpo=>{
-    if(subiendo)throw Error('Espera a que termine de subir lo que adjuntas.');
+    if(LivAdjuntos.subiendo())throw Error('Espera a que termine de subir lo que adjuntas.');
     const r=await dame('correo_envia',cuerpo);
-    miraLleva();
+    LivAdjuntos.mira();
     return r;
   },
   // Antes de enviar: los avisos y los archivos de la carpeta del proyecto. Los adjuntos de un correo que reenvías.
   antes:cuerpo=>dame('correo_antes',cuerpo),
-  adjuntosDe:async(n,carpeta)=>{const r=await dame('correo_bandeja',{de:n,carpeta});await miraLleva();return r},
-  lleva:()=>miraLleva(),
-  quitaAdjunto:async nombre=>{const a=lleva.archivos.find(x=>x.nombre===nombre);if(a)await quitaLleva(a.n)},
+  adjuntosDe:async(n,carpeta)=>{const r=await dame('correo_bandeja',{de:n,carpeta});await LivAdjuntos.mira();return r},
+  lleva:()=>LivAdjuntos.mira(),
+  quitaAdjunto:async nombre=>{const a=LivAdjuntos.puestos().archivos.find(x=>x.nombre===nombre);if(a)await LivAdjuntos.quita(a.n)},
   suelta:url=>{try{URL.revokeObjectURL(url)}catch(e){}},
   adjunto:cuerpo=>dame('correo_adjunto',cuerpo),
   carpeta:()=>dame('correo_carpeta'),
@@ -2490,9 +1792,9 @@ async function arranca(){
   const suHoja=[...$('ajusteLados').children].find(b=>b.dataset.ajuste==='oye'), hayOye=!!(estado.oye&&estado.oye.hay);
   $('oye').hidden=!hayOye;if(suHoja)suHoja.hidden=!hayOye;
   LivAtenta.pon(hayOye&&estado.oye.puesto);
-  tiraLleva($('correoLleva'));
-  tiraLleva($('rLleva'),{en:'hoja',alPintar:()=>LivAntes.mira()});
-  if(correoPuesto())miraLleva();
+  LivAdjuntos.tira($('correoLleva'));
+  LivAdjuntos.tira($('rLleva'),{en:'hoja',alPintar:()=>LivAntes.mira()});
+  if(correoPuesto())LivAdjuntos.mira();
   pon('reposo');
   await LivTrabajos.arranca({alDia:()=>LivAhora.pinta(),dame,fallo:e=>aviso(sinCodigo(e),true),cambia:cambiaChat,viva:id=>turnos.has(id)&&turnos.get(id).entero,
     empiezan:()=>{if(avisoDe==='quedan')aviso();return late()},

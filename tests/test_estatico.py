@@ -130,7 +130,7 @@ class PaginaTests(unittest.TestCase):
         for estado in estados:
             for hallado in re.finditer(r"(\S*)\.%s\b" % estado, hoja):
                 self.assertIn(hallado.group(1), ("body", "body:not("), f"«.{estado}» fuera de body: {hallado.group(0)}")
-        for guion in ("puente.js", "tablero.js", "cara.js", "escenas.js"):
+        for guion in ("puente.js", "tablero.js", "cara.js", "escenas.js", "ajustes.js", "buzon.js", "adjuntos.js", "voces.js"):
             fuente = (UI / guion).read_text(encoding="utf-8")
             dadas = set(re.findall(r"className\s*=\s*'([\w ]+)'", fuente)) | set(re.findall(r"crea\('\w+',\s*'([\w ]+)'", fuente))
             for clase in dadas:
@@ -231,7 +231,7 @@ class PaginaTests(unittest.TestCase):
 
     def test_every_element_the_scripts_look_up_is_on_the_page(self):
         ids = set(re.findall(r'\bid="([\w-]+)"', self.PAGINA))
-        for guion in ("puente.js", "cara.js", "tablero.js", "escenas.js"):
+        for guion in ("puente.js", "cara.js", "tablero.js", "escenas.js", "ajustes.js", "buzon.js", "adjuntos.js", "voces.js"):
             fuente = (UI / guion).read_text(encoding="utf-8")
             buscados = set(re.findall(r"\$\('([\w-]+)'\)", fuente)) | set(
                 re.findall(r"getElementById\('([\w-]+)'\)", fuente))
@@ -240,7 +240,7 @@ class PaginaTests(unittest.TestCase):
                 self.assertIn(uno, ids, f"{guion} busca #{uno} y la página no lo tiene")
 
     def test_every_route_the_window_calls_exists_and_the_other_way_round(self):
-        fuente = "".join((UI / f).read_text(encoding="utf-8") for f in ("puente.js", "trabajos.js"))
+        fuente = "".join((UI / f).read_text(encoding="utf-8") for f in ("puente.js", "trabajos.js", "ajustes.js", "buzon.js", "adjuntos.js", "voces.js"))
         llamadas = set(re.findall(r"\b(?:dame|pide|fluye|turno)\('([\w/]+)'", fuente))
         servidas = set(re.findall(r'ruta == "(\w+)"', (RAIZ / "nucleo" / "servidor.py").read_text(encoding="utf-8")))
         self.assertGreaterEqual(len(llamadas), 10, llamadas)
