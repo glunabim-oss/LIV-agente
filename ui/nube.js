@@ -1,0 +1,112 @@
+'use strict';
+/* «Nube», en Ajustes: enlazar este PC con la LIV del servidor, y que aparatos pueden entrar. En la ventana del servidor, lo segundo.
+     LivNube.ajustes({pide, pon, fuera})     la caja, ya puesta. `fuera`: la persona ha salido de esta sesion
+     LivNube.tropiezo(estado)                lo que hay que decir del enlace en la ventana, o nada
+   Lo que quita o manda algo pide dos clics. */
+const LivNube = (() => {
+const crea = (tag, clase, texto) => { const e = document.createElement(tag); if(clase) e.className = clase; if(texto) e.textContent = texto; return e; };
+const llano = e => String((e && e.message) || 'No se ha podido hacer.').replace(/\s*\[[A-Z][A-Z0-9_]+\]$/, '');
+function hace(s){
+  const d = Math.max(0, Date.now()/1000 - s);
+  return d < 90 ? 'hace un momento' : d < 5400 ? 'hace ' + Math.round(d/60) + ' minutos' : d < 129600 ? 'hace ' + Math.round(d/3600) + ' horas' : 'hace ' + Math.round(d/86400) + ' días';
+}
+const CALLA = 180;                     // segundos sin ponerse de acuerdo para decirlo: un corte de un momento no se cuenta
+function tropiezo(estado){
+  const e = estado && estado.enlace;
+  if(!e) return '';
+  if(!e.lista) return 'Tu servidor ya tenía datos. Elige en Ajustes, «Nube», con cuáles sigues.';
+  return e.mal && (!e.bien || Date.now()/1000 - e.bien > CALLA) ? 'Los datos de este PC y los del servidor no se están poniendo en común. ' + e.mal : '';
+}
+
+async function ajustes(manos){
+  const caja = crea('div', 'pr-caja nu-caja');
+  let d = null, dice = '', mal = false, espera = '', seguro = '', nuevo = null;
+  const uno = (texto, que, lleno) => { const b = crea('button', lleno ? 'lleno' : '', texto); b.type = 'button'; b.disabled = !!espera; b.onclick = que; return b; };
+  const dos = (cual, texto, pregunta, que) => {
+    const b = uno(seguro === cual ? pregunta : texto, () => { if(seguro !== cual){ seguro = cual; dibuja(); return; } seguro = ''; return que(); });
+    if(seguro === cual) b.className = 'seguro';
+    return b;
+  };
+  async function haz(dato, texto){
+    if(espera) return false;
+    espera = texto; dice = ''; mal = false; dibuja();
+    let bien = true;
+    try{
+      d = {...d, ...await manos.pide(dato)};
+      if(d.fuera){ manos.fuera(); return true; }
+      dice = d.dice || ''; nuevo = d.nuevo || null;
+    }catch(e){ dice = llano(e); mal = true; bien = false; }
+    espera = ''; dibuja();
+    return bien;
+  }
+  const botones = (...son) => { const c = crea('div', 'pr-botones'); c.append(...son); return c; };
+
+  function losAparatos(){
+    const s = crea('section'), lista = crea('ul', 'nu-aparatos');
+    s.append(crea('h3', '', 'Quién puede entrar'));
+    for(const a of d.aparatos || []){
+      const li = crea('li'), quien = crea('div');
+      quien.append(crea('b', '', a.nombre), crea('span', '', a.parado ? 'Ya no puede entrar: falló el PIN cinco veces' : a.este ? 'Es este' : 'Entró ' + hace(a.visto)));
+      li.append(quien);
+      if(!a.este) li.append(dos('q' + a.id, 'Quitar', 'Pulsa otra vez y deja de entrar', () => haz(d.servidor ? {quita:a.id} : {hace:'quita', id:a.id}, 'Quitándolo…')));
+      lista.append(li);
+    }
+    s.append(lista, botones(uno('Añadir una tablet o un teléfono', () => haz(d.servidor ? {nuevo:'ventana'} : {hace:'nuevo'}, 'Pidiendo un código…'), true),
+      ...(d.servidor ? [uno('Añadir un PC', () => haz({nuevo:'pc'}, 'Pidiendo un código…'))] : [])));
+    if(nuevo){
+      const c = crea('div', 'pr-nueva nu-codigo');
+      c.append(crea('p', '', 'En el otro aparato abre'), crea('b', '', d.direccion || ''), crea('p', '', 'y pon este código:'), crea('strong', '', nuevo.codigo),
+        crea('p', 'callado', 'Vale una sola vez y durante ' + nuevo.minutos + ' minutos.'));
+      s.append(c);
+    }
+    return s;
+  }
+  function sinEnlace(){
+    const s = crea('section'), f = crea('form', 'nu-forma'), donde = crea('input'), codigo = crea('input');
+    s.append(crea('h3', '', 'LIV en tu servidor'), crea('p', 'callado', 'Con LIV también en un servidor la usas desde la tablet aunque este PC esté apagado. Los dos comparten agenda, tareas, contactos, proyectos y actas. '
+      + 'Tus planos, modelos y carpetas no salen de aquí, y nadie puede entrar en este PC desde fuera.'));
+    donde.placeholder = 'https://…'; donde.autocomplete = 'off'; donde.spellcheck = false; codigo.placeholder = 'ABCDE-FGHJK'; codigo.autocomplete = 'off'; codigo.maxLength = 20;
+    for(const [que, campo] of [['Dirección', donde], ['Código', codigo]]){ const l = crea('label', '', que); l.append(campo); f.append(l); }
+    const b = uno('Enlazar este PC', null, true); b.type = 'submit';
+    f.append(b);
+    f.onsubmit = e => { e.preventDefault(); return haz({hace:'enlaza', direccion:donde.value, codigo:codigo.value}, 'Enlazando…'); };
+    s.append(f, crea('p', 'callado', 'La dirección y el código te los da el instalador del servidor, al terminar.'));
+    return s;
+  }
+  function dibuja(){
+    const van = [];
+    if(!d){ caja.replaceChildren(crea('p', 'callado', dice || 'Mirando…')); return; }
+    const e = d.enlace;
+    if(d.servidor){
+      van.push(losAparatos());
+      const s = crea('section');
+      s.append(crea('h3', '', 'Esta sesión'), crea('p', 'callado', 'Si no tocas nada en dos horas, vuelvo a pedirte el PIN.'), botones(uno('Salir ahora', () => haz({sal:true}, 'Saliendo…'))));
+      van.push(s);
+    }else if(!e) van.push(sinEnlace());
+    else if(!e.lista){
+      const s = crea('section');
+      s.append(crea('h3', '', 'Tu servidor ya tiene datos'), crea('p', '', 'Este PC tiene los suyos y no vienen de ahí, así que no los mezclo. Si sigues, este PC pasa a usar los del servidor, y lo que tiene ahora queda en una copia de seguridad.'),
+        botones(dos('usa', 'Usar los del servidor', 'Pulsa otra vez: cambio los de este PC por los del servidor', () => haz({hace:'usa'}, 'Guardando una copia y trayendo los del servidor…')), uno('Dejarlo como está', () => haz({hace:'suelta'}, 'Soltando…'))));
+      van.push(s);
+    }else{
+      const s = crea('section'), cual = crea('p', 'callado', e.direccion);
+      s.append(crea('h3', '', 'Enlazado con tu servidor'), cual, crea('p', e.mal ? 'pr-mal' : '', e.mal || (e.bien ? 'Al día, ' + hace(e.bien) + '.' : 'Poniendo los datos en común por primera vez…')));
+      s.append(botones(uno('Poner al día ahora', () => haz({hace:'ya'}, 'Poniendo al día…'))));
+      const claves = d.claves || [], c = crea('section');
+      c.append(crea('h3', '', 'Tus claves'), crea('p', 'callado', claves.length ? 'Para trabajar sin este PC, el servidor necesita las claves de ' + claves.join(', de ').replace(/, de (?!.*, de )/, ' y de ') + '. Van por la conexión cifrada y allí se guardan cerradas. Con ellas, quien controle ese servidor podría usar esas cuentas.'
+        : 'En este PC no hay ninguna clave puesta que mandar.'));
+      if(claves.length) c.append(botones(dos('claves', 'Mandar mis claves al servidor', 'Pulsa otra vez para mandarlas', () => haz({hace:'claves'}, 'Mandándolas…'))));
+      const f = crea('section');
+      f.append(crea('h3', '', 'Dejar de compartir'), crea('p', 'callado', 'Los datos se quedan como están en los dos sitios, y cada uno sigue por su cuenta.'), botones(dos('suelta', 'Soltar este PC', 'Pulsa otra vez y dejo de compartir', () => haz({hace:'suelta'}, 'Soltando…'))));
+      van.push(s, losAparatos(), c, f);
+    }
+    if(espera || dice) van.unshift(crea('p', 'nu-dice' + (mal && !espera ? ' pr-mal' : ''), espera || dice));
+    caja.replaceChildren(...van);
+  }
+  dibuja();
+  manos.pon(caja);
+  await haz({}, 'Mirando…');
+  return caja;
+}
+return Object.freeze({ajustes, tropiezo});
+})();

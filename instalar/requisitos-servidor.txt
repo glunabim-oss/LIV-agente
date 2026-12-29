@@ -1,0 +1,4 @@
+anthropic
+mcp>=2,<3
+cryptography>=42
+pypdf>=5,<8

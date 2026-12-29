@@ -38,10 +38,10 @@ def _nueva(todo: dict, **campos) -> dict:
                     "REUNION_LLENO", 409)
     # Si el indice se perdio y se empieza a contar otra vez, un audio que siga ahi no se pisa.
     while any(lugar.SALA.glob(f"r{todo['siguiente']}.*")):
-        todo["siguiente"] += 1
+        todo["siguiente"] = lugar.numero(todo["siguiente"] + 1)
     r = reunion.saneada({"id": todo["siguiente"], "creado": time.time(), **campos})
     todo["reuniones"].append(r)
-    todo["siguiente"] += 1
+    todo["siguiente"] = lugar.numero(todo["siguiente"] + 1)
     return r
 
 

@@ -9,11 +9,12 @@ import ctypes
 import os
 import subprocess
 import sys
+import threading
 import time
 import unicodedata
 from pathlib import Path
 
-from . import lugar
+from . import en_nube, lugar
 from .errores import Fallo
 
 WINDOWS = sys.platform == "win32"
@@ -197,7 +198,15 @@ def web(dicho: str) -> str | None:
     return None
 
 
+POR_ABRIR = threading.local()             # en el servidor: la pagina que el clic de la persona pide abrir, para que la abra su navegador
+
+
 def _lanza(destino: str, nombre: str) -> None:
+    if lugar.nube():
+        if not web(destino):
+            raise Fallo(en_nube.SOLO_PC, "SOLO_EN_EL_PC", 409)
+        POR_ABRIR.va = destino
+        return
     _solo_windows()
     try:
         os.startfile(destino)                      # noqa: S606 - es la forma de Windows

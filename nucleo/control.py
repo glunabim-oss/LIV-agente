@@ -16,7 +16,7 @@ import collections
 import hashlib
 import json
 
-from . import almacen, en_palabras, hilo, operaciones as op, procesos, sitios
+from . import almacen, en_palabras, hilo, lugar, operaciones as op, procesos, sitios
 from .errores import Fallo
 
 NO_SALIERON = ("fallida", "cancelada", "esperando", "lista", "propuesta", "reclamada")
@@ -174,8 +174,28 @@ def pendiente(dibujo: dict) -> almacen.Fila | None:
     return next(iter(_pendientes(dibujo)), None)
 
 
+_OTRO: list = [lambda: []]        # quien sabe lo que la otra LIV (la del servidor, o la del PC) tiene a medias. Lo dice `montaje`
+
+
+def pon_otro(quien) -> None:
+    _OTRO[0] = quien
+
+
+def _en_el_otro(s: sitios.Sitio, suyo) -> None:
+    """A un servicio de internet se llega desde los dos sitios. Lo que alli no se sabe como quedo, aqui tampoco se repite."""
+    x = next((x for x in _OTRO[0]() if s.remoto and sitios.chocan(x["recursos"], suyo)), None)
+    if x is None:
+        return
+    donde = "en tu PC" if lugar.nube() else "en la tablet"
+    fallo = Fallo(f"Lo último que LIV cambió ahí se hizo {donde} ({x['dice']}) y aún no consta cómo quedó. No cambio nada hasta que la persona lo aclare allí. No he tocado nada.",
+                  "OTRO_SIN_ACLARAR", 409)
+    fallo.claro = f"Hay un cambio pedido {donde} ({x['dice']}) que aún no consta cómo quedó. Ábrela allí y acláralo en su tarjeta; después lo hago."
+    raise fallo
+
+
 def _pendientes(dibujo: dict) -> list[almacen.Fila]:
     suyo, s = sitios.recursos(dibujo), sitios.de(dibujo)
+    _en_el_otro(s, suyo)
     filas = almacen.abiertas(tocan=suyo)
     almacen.sin_revisar()                         # despues de leer: si la base estaba rota, la marca es de ahora mismo
     if rota := next(iter(almacen.ilegibles(tocan=suyo)), None):

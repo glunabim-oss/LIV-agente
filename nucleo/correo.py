@@ -308,6 +308,16 @@ def _puerta(dicho, de_serie: int, que: str) -> tuple[str, int]:
     return sitio, numero
 
 
+def estrena() -> None:
+    """La cuenta acaba de cambiar: lo que se sabia de la de antes ya no vale."""
+    _suelta_buzon()
+    with _CERROJO:
+        _ULTIMO.clear()
+        _VISTO.clear()
+        _HOJA.clear()
+        _BANDEJA.clear()
+
+
 def pon(direccion, clave, nombre="", imap="", smtp="") -> dict:
     """Poner la cuenta. Antes se entra de verdad a leer y a enviar: lo que no entra, no se guarda."""
     direccion = str(direccion or "").strip()
@@ -382,12 +392,7 @@ def pon(direccion, clave, nombre="", imap="", smtp="") -> dict:
         os.chmod(lugar.CORREO, 0o600)
     except OSError as exc:
         raise Fallo(f"No se ha podido guardar la cuenta ({type(exc).__name__}).", "CORREO_DISCO", 500) from exc
-    _suelta_buzon()
-    with _CERROJO:
-        _ULTIMO.clear()
-        _VISTO.clear()
-        _HOJA.clear()
-        _BANDEJA.clear()
+    estrena()
     if lugar.lee(lugar.FIRMA, None) is not None and firma() is None:
         with contextlib.suppress(OSError):
             _borra_firma()             # la imagen de firma era de otra cuenta: no se hereda

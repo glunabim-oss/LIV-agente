@@ -8,7 +8,12 @@ pasa a Claude.
 from __future__ import annotations
 
 import base64
+import json
+import os
 import sys
+from pathlib import Path
+
+from .errores import Fallo
 
 
 def dpapi(datos: bytes, cifrar: bool) -> bytes:
@@ -38,8 +43,20 @@ def dpapi(datos: bytes, cifrar: bool) -> bytes:
         kernel32.LocalFree(ctypes.cast(sale.pbData, ctypes.c_void_p))
 
 
+def _del_servidor():
+    """En el servidor no hay sesion de Windows que las cierre: la llave la crea el instalador, fuera de la carpeta de los datos, y solo
+    puede leerla LIV. Asi una copia de los datos no lleva las claves a la vista. Quien mande en el servidor si puede abrirlas."""
+    from cryptography.fernet import Fernet
+    try:
+        return Fernet(Path(os.environ["LIV_LLAVE"]).read_bytes().strip())
+    except (KeyError, OSError, ValueError) as exc:
+        raise Fallo("Al servidor le falta la llave con que se cierran las claves. No guardo ninguna sin ella: vuelve a pasar el instalador.", "SERVIDOR_SIN_LLAVE", 500) from exc
+
+
 def cifra(clave: str) -> dict:
     crudo = clave.encode("utf-8")
+    if os.environ.get("LIV_SERVIDOR") == "1":
+        return {"como": "servidor", "dato": base64.b64encode(_del_servidor().encrypt(crudo)).decode("ascii")}
     if sys.platform == "win32":
         return {"como": "windows", "dato": base64.b64encode(dpapi(crudo, True)).decode("ascii")}
     return {"como": "claro", "dato": base64.b64encode(crudo).decode("ascii")}       # fuera de Windows: solo pruebas
@@ -51,4 +68,27 @@ def abre(secreto) -> str:
     crudo = base64.b64decode(str(secreto.get("dato") or ""), validate=True)
     if secreto.get("como") == "windows":
         crudo = dpapi(crudo, False)
+    elif secreto.get("como") == "servidor":
+        from cryptography.fernet import InvalidToken
+        try:
+            crudo = _del_servidor().decrypt(crudo)
+        except InvalidToken as exc:
+            raise ValueError("esa clave se cerro con otra llave") from exc
     return crudo.decode("utf-8")
+
+
+def lee_suelta(ruta: Path) -> str:
+    """Una clave que va sola en su archivo (la de Claude, la de ElevenLabs). En el servidor esta cifrada; en el PC, en la carpeta de la persona."""
+    texto = ruta.read_text(encoding="utf-8").strip()
+    if not texto.startswith("{"):
+        return texto
+    try:
+        return abre(json.loads(texto))
+    except (ValueError, Fallo) as exc:
+        raise OSError("no se deja abrir") from exc
+
+
+def pon_suelta(ruta: Path, valor: str) -> None:
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    ruta.write_text(json.dumps(cifra(valor)) if os.environ.get("LIV_SERVIDOR") == "1" else valor, encoding="utf-8")
+    os.chmod(ruta, 0o600)

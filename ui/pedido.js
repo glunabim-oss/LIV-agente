@@ -154,7 +154,7 @@ async function ajustes(manos){
     if(!d){ caja.replaceChildren(crea('p', 'callado', dice || 'Mirando…')); return; }
     const uno = crea('section'), dos = crea('section'), pie = crea('p', 'pr-dice', dice);
     uno.append(crea('h3', '', 'Observaciones y presupuestos que llegan por correo'),
-      casilla('Avisarme cuando lleguen', d.avisa, v => cambia({avisa:v}), 'Los reconozco en este PC por sus palabras, sin gastar en Claude. El aviso es callado: no gasta voz.'),
+      casilla('Avisarme cuando lleguen', d.avisa, v => cambia({avisa:v}), 'Los reconozco por sus palabras, sin gastar en Claude. El aviso es callado: no gasta voz.'),
       casilla('Leerlos y prepararlos sin preguntar', d.sola, v => cambia({sola:v}), 'Claude lee cada correo con sus adjuntos: unos céntimos cada uno, más si traen muchos planos. No se apunta ni se envía nada hasta tu clic.'));
     if(!d.correo) uno.append(crea('p', 'pr-mal', 'Falta poner tu correo.'));
     if(d.callados.length){

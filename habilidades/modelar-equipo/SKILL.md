@@ -1,5 +1,6 @@
 ---
 name: modelar-equipo
+donde: pc
 description: Modelar en 3D cualquier elemento con detalle (un equipo, una válvula, un difusor, una pieza, un mueble, una luminaria) en SketchUp, Blender, Revit o AutoCAD, a partir de su catálogo, su plano y sus fotos. Úsala siempre que pidan modelar o dibujar algo, o dejarlo más detallado.
 ---
 

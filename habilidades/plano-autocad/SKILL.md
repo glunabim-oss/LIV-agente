@@ -1,5 +1,6 @@
 ---
 name: plano-autocad
+donde: pc
 description: Lo de siempre con un plano en AutoCAD: dejar solo la arquitectura, quitar especialidades, ordenar o juntar capas, escalarlo a otra unidad y centrarlo en 0,0. Úsala cuando pidan limpiar, escalar, centrar u ordenar las capas de un plano.
 ---
 

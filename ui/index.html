@@ -13,6 +13,7 @@
 <script defer src="/cara.js"></script>
 <script defer src="/tareas.js"></script>
 <script defer src="/programa.js"></script>
+<script defer src="/nube.js"></script>
 <script defer src="/parte.js"></script>
 <script defer src="/cobro.js"></script>
 <script defer src="/pedido.js"></script>
@@ -315,7 +316,7 @@
           <button type="button" data-escena="proyectos" aria-pressed="true">Cartera</button>
           <button type="button" data-escena="cuaderno" aria-pressed="false">Cuaderno</button>
         </div>
-        <button type="button" class="nueva-tarea" id="obraNueva" title="Apuntar un proyecto nuevo en este PC">+ Nuevo proyecto</button>
+        <button type="button" class="nueva-tarea" id="obraNueva" title="Apuntar un proyecto nuevo">+ Nuevo proyecto</button>
       </div>
       <div class="cuerpo c-cartera" id="cartera">
         <section class="panel obras" aria-label="Tus proyectos">
@@ -382,7 +383,7 @@
               </section>
             </div>
             <div class="ca-hoja ca-dos" id="caTareas" hidden>
-              <section aria-label="Tareas del proyecto en este PC">
+              <section aria-label="Tareas del proyecto">
                 <h5>En LIV <i id="obraTareasCuenta"></i></h5>
                 <form class="busca" id="obraTareaNueva">
                   <input type="text" id="obraTareaTexto" maxlength="200" autocomplete="off" placeholder="Añadir una tarea…" aria-label="Tarea nueva del proyecto">
@@ -571,7 +572,7 @@
         <p class="callado" id="diDice" role="status" hidden></p>
         <div class="mo-empieza" id="diEmpieza">
           <h3>Comprobar cómo está montado tu Monday</h3>
-          <p>Miro qué tablero se une con cuál, qué calcula Monday y qué hacen sus automatizaciones, y lo comparo con tu guía. Solo leo: no cambio nada, y se queda en este PC. Tarda unos minutos.</p>
+          <p>Miro qué tablero se une con cuál, qué calcula Monday y qué hacen sus automatizaciones, y lo comparo con tu guía. Solo leo: no cambio nada, y se queda en LIV. Tarda unos minutos.</p>
           <div class="hacer"><button type="button" class="lleno" id="diVa">Hacer el diagnóstico</button></div>
         </div>
         <div class="di-hecho" id="diHecho" hidden>
@@ -695,6 +696,7 @@
       <div class="cabeza">
         <h2>Reuniones</h2>
         <button type="button" class="ca-liso" id="jComo">Cómo funciona</button>
+        <span class="nota nu-solo">Las reuniones se graban en tu PC. Aquí revisas y apruebas sus actas.</span>
       </div>
       <div class="cuerpo c-juntas" id="juntas">
         <section class="panel ju-listas" aria-label="Tus reuniones">
@@ -1363,6 +1365,7 @@
       <button type="button" data-ajuste="iniciativa">Resumen y avisos</button>
       <button type="button" data-ajuste="pedidos">Observaciones y presupuestos</button>
       <button type="button" data-ajuste="cobros">Pagos</button>
+      <button type="button" data-ajuste="nube">Nube y tablet</button>
       <button type="button" data-ajuste="programa">Versión y copia</button>
     </nav>
     <div class="ajuste-cuerpo" id="ajusteCuerpo"></div>

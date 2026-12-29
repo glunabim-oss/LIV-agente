@@ -102,7 +102,7 @@ def lee() -> dict:
             vistos.add(sana["id"])
             lista.append(sana)
     siguiente = got.get("siguiente") if isinstance(got.get("siguiente"), int) else 1
-    return {"siguiente": max([siguiente] + [r["id"] + 1 for r in lista]), "reuniones": lista}
+    return {"siguiente": lugar.numero(max([siguiente] + [r["id"] + 1 for r in lista])), "reuniones": lista}
 
 
 def guarda(todo: dict) -> None:

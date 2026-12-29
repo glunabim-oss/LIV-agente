@@ -59,7 +59,7 @@ def pon(texto: str, en_minutos=None, a_las: str = "", dia: str = "", ahora=None)
         raise Fallo("Falta cuando: en cuantos minutos, o a que hora.", "AVISO_CUANDO", 400)
     with CERROJO:
         avisos = _todos()
-        numero = max([int(a.get("id", 0)) for a in avisos] + [0]) + 1
+        numero = lugar.numero(max([int(a.get("id", 0)) for a in avisos] + [0]) + 1)
         avisos.append({"id": numero, "texto": texto, "cuando": momento.timestamp()})
         lugar.guarda(lugar.AVISOS, avisos)
     return f"Aviso {numero} puesto para {_hora(momento.timestamp())}."

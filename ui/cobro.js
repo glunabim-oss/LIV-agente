@@ -197,7 +197,7 @@ async function ajustes(manos){
     const uno = crea('section'), dos = crea('section'), tres = crea('section'), pie = crea('p', 'pr-dice', dice);
     uno.append(crea('h3', '', 'Pagos'),
       crea('p', 'callado', 'Si te llegan por WhatsApp, pega la captura en LIV con Ctrl+V y pulsa «Registrar este pago».'),
-      casilla('Avisarme cuando llegue uno por correo', d.avisa, v => cambia({avisa:v}), 'Lo reconozco en este PC por sus palabras, sin gastar en Claude.'),
+      casilla('Avisarme cuando llegue uno por correo', d.avisa, v => cambia({avisa:v}), 'Lo reconozco por sus palabras, sin gastar en Claude.'),
       casilla('Leerlo y prepararlo sin preguntar', d.sola, v => cambia({sola:v}), 'Claude lee el correo y el comprobante: unos céntimos cada uno. En Monday no cambia nada hasta tu clic.'));
     if(!d.correo) uno.append(crea('p', 'pr-mal', 'Falta poner tu correo.'));
     if(!d.monday) uno.append(crea('p', 'pr-mal', 'Falta conectar Monday, en «Conexiones».'));

@@ -34,7 +34,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
 
-from . import averias, bimcollab, dalux_mcp, enlaces, fichas, google, hilo, llaves, lugar, maquetas, paquetes, pc, proyectos
+from . import averias, bimcollab, dalux_mcp, en_nube, enlaces, fichas, google, hilo, llaves, lugar, maquetas, paquetes, pc, proyectos
 from .errores import Fallo
 from .propuesta import Propuesta
 
@@ -931,6 +931,8 @@ def _datos(args: dict) -> dict:
 def valida(args: dict) -> tuple[Programa, str, dict, str, dict]:
     """Todo lo que se comprueba antes de hacer nada: programa, herramienta, datos y que se puede."""
     p = de(args.get("programa"))
+    if not en_nube.ofrece(p):
+        raise Fallo(en_nube.SOLO_PC, "SOLO_EN_EL_PC", 409)
     if p.clase not in ("remoto", "local", "propio"):
         raise Fallo(f"{p.nombre} no tiene conexión todavía. {p.nota}", "PROGRAMA_LUEGO", 409)
     if llaves.lee(p.id).get("puesta") is not True:
@@ -1216,6 +1218,8 @@ def dice(cual=None, herramienta=None) -> str:
     if not str(cual or "").strip():
         lineas = ["Los programas de la persona:"]
         for p in PROGRAMAS:
+            if not en_nube.ofrece(p):
+                continue
             if p.clase in ("liv", "luego"):
                 como = ("sin conector, pero LIV lo hace con sus propias herramientas: " if p.clase == "liv"
                         else "sin conexión todavía: ") + p.nota
@@ -1366,7 +1370,7 @@ def _fila(p: Programa) -> dict:
 
 
 def panel() -> dict:
-    filas = [_fila(p) for p in PROGRAMAS]
+    filas = [_fila(p) for p in PROGRAMAS if en_nube.ofrece(p)]
     return {"programas": filas, "puestas": sum(f["estado"] == "puesta" for f in filas),
             "se_conectan": len(CONECTA), "otros": _mcp().ACTIVOS.estado(),
             "vista": {k: _VISTA[k] for k in ("n", "programa", "accion")} if _VISTA else None,
@@ -1385,6 +1389,8 @@ LLAVE_DALUX = re.compile(r"[\x21-\x7e]{8,3000}")            # no dicen que forma
 def desde_ventana(dato: dict) -> dict:
     """Lo que la persona pulsa en el panel. Solo ella conecta, pone llaves y enciende scripts."""
     p, hace, nota = de(dato.get("programa")), str(dato.get("hace") or ""), ""
+    if not en_nube.ofrece(p):
+        raise Fallo(en_nube.SOLO_PC, "SOLO_EN_EL_PC", 409)
     if p.clase in ("liv", "luego"):
         raise Fallo(p.nota, "PROGRAMA_LUEGO", 409)
     if hace == "conecta":

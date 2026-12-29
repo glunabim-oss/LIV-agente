@@ -73,7 +73,7 @@ function lista(v, o){
     $('caCliente').value = o.cliente;
   }
   $('caCliente').hidden = clientes.length < 2;
-  $('caOrigen').textContent = v && v.origen ? 'De este PC y de Monday · ' + v.origen : v && todos.length ? 'De este PC' + (v.con_monday ? '. En «Cuaderno» eliges qué tablero de Monday los junta.' : '.') : '';
+  $('caOrigen').textContent = v && v.origen ? 'De LIV y de Monday · ' + v.origen : v && todos.length ? 'De LIV' + (v.con_monday ? '. En «Cuaderno» eliges qué tablero de Monday los junta.' : '.') : '';
 }
 
 /* ---------- el elegido, al lado ---------- */
@@ -170,7 +170,7 @@ function resumen(f){
     if(a.tablero) arriba.append(boton('ca-liso', 'Abrir su renglón', () => manos.monday(a.tablero, a.id)));
     caja.push(arriba, ...enlace(f), dl);
   } else if(f.enlace) caja.push(crea('h5', '', 'En Monday'), ...enlace(f));
-  if(!caja.length) caja.push(crea('p', 'callado', 'De este proyecto sé lo que se apunta en este PC. Si está en Monday con el mismo código o el mismo nombre, aquí salen su avance y sus etapas.'));
+  if(!caja.length) caja.push(crea('p', 'callado', 'De este proyecto sé lo que se apunta en LIV. Si está en Monday con el mismo código o el mismo nombre, aquí salen su avance y sus etapas.'));
   $('caAvance').replaceChildren(...caja);
   const van = pendientes(f, 5), nota = (f.bitacora || [])[0];
   $('caPendientes').replaceChildren(...(van.length ? van : [crea('li', 'vacio', 'Nada pendiente.')]));

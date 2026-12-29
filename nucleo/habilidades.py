@@ -74,6 +74,8 @@ def todas() -> dict[str, dict]:
             nombre = (cabecera.get("name") or sitio.name).strip().lower()
             if not NOMBRE.fullmatch(nombre):
                 continue
+            if lugar.nube() and cabecera.get("donde") == "pc":        # las de AutoCAD y SketchUp: en el servidor no hay con que
+                continue
             hay[nombre] = {"descripcion": " ".join(cabecera.get("description", "").split())[:DESCRIBE],
                            "carpeta": sitio, "tuya": carpeta == lugar.HABILIDADES}
     return hay

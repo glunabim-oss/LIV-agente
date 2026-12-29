@@ -26,7 +26,7 @@ jobs:
           node-version: "22"
       - name: El paquete de Claude y el revisor
         # pytest no es para estas pruebas: lo usa por dentro el validador oficial de IFC.
-        run: python -m pip install --quiet anthropic pyflakes pytest "mcp>=2,<3" "pypdf>=5,<8" $(python -E -s -B -c "from nucleo.oye import PIDE; print(' '.join(PIDE))" | tr -d '\r')
+        run: python -m pip install --quiet anthropic pyflakes pytest cryptography "mcp>=2,<3" "pypdf>=5,<8" $(python -E -s -B -c "from nucleo.oye import PIDE; print(' '.join(PIDE))" | tr -d '\r')
         shell: bash
       - name: El motor de modelos IFC, con las versiones que instala LIV
         shell: bash
@@ -35,7 +35,7 @@ jobs:
           python -m pip install --quiet --no-deps --only-binary=:all: $(python -E -s -B -c "from nucleo.programas import OPENBIM; print(' '.join(OPENBIM))" | tr -d '\r')
           python -E -s -B -c "from tests import obra_ifc; assert obra_ifc.HAY, 'el motor no se deja abrir'"
       - name: Nada sin usar ni mal escrito
-        run: python -m pyflakes nucleo sentidos tests liv.py instalar/cambia.py
+        run: python -m pyflakes nucleo sentidos tests liv.py liv_nube.py instalar/cambia.py
       - name: Pruebas de Python
         run: python -E -s -B -m tests.en_grupos
       - name: Pruebas de la ventana
@@ -78,6 +78,28 @@ jobs:
           export LOCALAPPDATA="$RUNNER_TEMP/liv-comprobar"
           python -E -s -B -m nucleo.comprobar || true
           test -f "$LOCALAPPDATA/GELA/LIV/agente/comprobacion.json"
+
+  # LIV en un servidor: la orden que se le da a la persona, entera, en un Ubuntu con systemd. Solo cambia el certificado, que aqui
+  # lo firma el propio Caddy (la direccion no es de internet).
+  servidor:
+    name: LIV en un servidor
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: El ZIP, como el que da GitHub
+        run: git archive --prefix=LIV/ --format=zip -o "$RUNNER_TEMP/liv.zip" HEAD
+      - name: Una orden la instala, y otra vez no estropea nada
+        run: |
+          sudo env LIV_ZIP="$RUNNER_TEMP/liv.zip" LIV_SIN_COMPROBAR=1 bash instalar/servidor.sh liv.prueba.localhost
+          sudo env LIV_ZIP="$RUNNER_TEMP/liv.zip" LIV_SIN_COMPROBAR=1 bash instalar/servidor.sh
+      - name: Se entra con su codigo y su PIN, y al reiniciar no se pierde nada
+        run: |
+          systemctl is-active liv caddy
+          bash tests/servidor_de_verdad.sh liv.prueba.localhost
+      - name: Lo que ha dicho el servicio
+        if: always()
+        run: sudo journalctl -u liv -u caddy --no-pager -n 60
 
   # Lo que le pasa a quien baja el ZIP en un PC cualquiera: sin Python, sin
   # tarjeta grafica y sin nada de LIV. Los Windows de GitHub no tienen grafica.

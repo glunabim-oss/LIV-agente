@@ -86,10 +86,33 @@ DANADOS = AGENTE / "danados"              # los originales de los archivos que h
 PLANOS_VISTOS = AGENTE / "planos-vistos"  # el antes y el despues de los ultimos cambios en planos, para verlos en la ventana
 ENSAYO = AGENTE / "ensayo"                # las copias de un plano con que se ensaya AutoCAD, y su informe
 TABLERO = AGENTE / "tablero.json"        # lo que mas se abre y los ultimos archivos, para los paneles
+APARATOS = AGENTE / "aparatos.json"       # en el servidor: la tablet y los PC que pueden entrar. De sus llaves, solo la huella
+ENLACE = AGENTE / "enlace.json"           # en el PC: con que servidor comparte sus datos; su llave va cifrada
+GEMELA = AGENTE / "gemela"                # y como estaba cada archivo la ultima vez que los dos estuvieron de acuerdo
 # El paquete de la nube va en una carpeta propia, una por version de Python:
 # LIV arranca sin mirar los paquetes del usuario, y un paquete compilado para
 # 3.12 no carga en 3.13.
 PAQUETES = AGENTE / "paquetes" / f"py{sys.version_info.major}{sys.version_info.minor}"
+
+
+def nube() -> bool:
+    """Si esta LIV es la del servidor: no hay PC, ni sus programas, ni sus carpetas."""
+    return os.environ.get("LIV_SERVIDOR") == "1"
+
+
+# El PC y el servidor apuntan cosas nuevas cada uno por su lado. Cada sitio usa sus propios numeros (el servidor los multiplos de ocho;
+# cada PC enlazado, otro hueco), y asi dos tareas distintas no estrenan el mismo. Sin enlazar, todos valen, como siempre.
+HUECOS = 8
+_HUECO: list = [None]
+
+
+def hueco(cual: int | None) -> None:
+    _HUECO[0] = cual
+
+
+def numero(n: int) -> int:
+    """El primer numero libre desde ese que le toca a este sitio."""
+    return n if _HUECO[0] is None else n + (_HUECO[0] - n) % HUECOS
 
 
 _ESCRIBE = threading.RLock()
@@ -106,7 +129,7 @@ SUYO = {"POR_ACABAR": "lo que se quedó a medias de guardar", "MEMORIA": "lo que
 SIGUE = {"AJUSTES": "tus ajustes", "GASTO": "la cuenta de lo gastado", "CORREO": "tu cuenta de correo", "CONEXIONES": "los programas conectados",
          "BIMCOLLAB": "el permiso de BIMcollab", "A_MEDIAS": "lo que estaba haciendo al cerrarme", "INICIATIVA": "lo que ya te he contado", "RECADOS": "lo que me quedaba por decirte", "REVISIONES": "las revisiones que he guardado",
          "TABLERO": "tus accesos y favoritos", "MONDAY_PROYECTOS": "los proyectos de Monday", "MONDAY_SISTEMA": "el diagnóstico de Monday", "MONDAY_ENSAYO": "el ensayo de Monday",
-         "MONDAY_ESTADO": "el estado de Monday"}
+         "MONDAY_ESTADO": "el estado de Monday", "ENLACE": "el enlace con tu servidor", "APARATOS": "los aparatos que pueden entrar"}
 INTACTO = ("MCP",)                 # lo escribe la persona a mano y LIV nunca: si no se entiende, no se toca
 LISTAS = ("MEMORIA", "AVISOS")     # los demas son un objeto
 _ROTOS: dict[str, dict] = {}       # los que se han encontrado asi y siguen sin resolver
@@ -296,6 +319,8 @@ MODOS = ("linea", "local", "fluida")
 
 def modo() -> str:
     dicho = os.environ.get("LIV_MODO") or ajustes().get("modo") or ""
+    if nube() and dicho != "fluida":
+        return "linea"                       # en el servidor no hay motores: no hay nada que preguntar
     return dicho if dicho in MODOS else ""
 
 

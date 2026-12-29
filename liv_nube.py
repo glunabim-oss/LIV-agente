@@ -1,0 +1,153 @@
+"""Arranca la LIV del servidor: encendida siempre, sin ventana ni PC. La pone en marcha instalar/servidor.sh.
+
+  liv_nube.py            la LIV, detras de Caddy, que pone el HTTPS
+  liv_nube.py codigo     un codigo para dar de alta la tablet (o el PC, con «codigo pc»), por si te quedas fuera
+  liv_nube.py aparatos   quien puede entrar
+
+Hace con su propio latido lo que en el PC marca la ventana, y se pone al dia sola de madrugada, solo con versiones que han pasado todas
+sus comprobaciones. Si la nueva no arranca, instalar/cambia.py deja la de antes.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import os
+import signal
+import sys
+import threading
+import time
+
+os.environ["LIV_SERVIDOR"] = "1"
+
+from nucleo import (VERSION, actualiza, aparatos, averias, copia, correo, ejecuta_correo, enlace, gemela, lugar, montaje, nube, pedidos,  # noqa: E402
+                    personalidad, unica)
+from nucleo.errores import Fallo                  # noqa: E402
+from nucleo.porton import PuertaNube              # noqa: E402
+from nucleo.servidor import Liv, Servidor         # noqa: E402
+
+PUERTO = 47831
+LATIDO = 5.0                    # segundos
+SIN_VENTANA = 12.0              # segundos sin que ninguna ventana pregunte para latir por su cuenta
+DE_NOCHE = range(3, 6)          # las horas en que se pone al dia, si no esta haciendo nada
+
+
+class SinMotores:
+    """La voz y el oido del servidor: la de ElevenLabs si hay clave, y si no habla y escucha el navegador."""
+
+    def oye(self, audio: bytes) -> str:
+        raise Fallo("En el servidor no hay oído propio. Escríbeme, o usa la conversación en línea.", "SIN_OIDO", 409)
+
+    def di(self, texto: str):
+        from nucleo import vozpro
+        from nucleo.habla import nombra
+        return vozpro.di(nombra(texto))
+
+    def estado(self) -> dict:
+        return {"voz": {"instalada": False, "viva": False, "donde": "", "porque": "", "cargando": False, "justa": False, "reposo": False, "sitio": None},
+                "oido": {"listo": False, "porque": "", "cual": "", "donde": ""}}
+
+    def calienta(self) -> None:
+        pass
+
+    cierra = recarga = calienta
+
+
+def _late(liv: Liv) -> None:
+    """Lo que marca la ventana del PC cada segundo y medio, cuando no hay ninguna abierta. Lo que descubre se guarda para decirlo."""
+    if time.monotonic() - liv.pulso < SIN_VENTANA and liv.pulso:
+        return
+    liv.cuida()
+    liv.descubre()
+    liv.apunta_encargos()
+    liv.retoma.por_registrar()
+
+
+def _al_dia(liv: Liv, hoy: list) -> bool:
+    """Una vez cada noche. True si hay que reiniciar para poner la version nueva."""
+    ahora = dt.datetime.now()
+    if ahora.hour not in DE_NOCHE or hoy[0] == ahora.date() or liv.ocupada() or not actualiza.se_puede():
+        return False
+    hoy[0] = ahora.date()
+    actualiza.mira()
+    if actualiza.hay() is None:
+        return False
+    actualiza.prepara()
+    return True
+
+
+def main() -> int:
+    direccion = (os.environ.get("LIV_DIRECCION") or "").rstrip("/")
+    if not direccion.startswith("https://") and not direccion.startswith("http://127.0.0.1"):
+        print("Falta LIV_DIRECCION: la direccion https:// por la que se entra. La pone instalar/servidor.sh.", flush=True)
+        return 2
+    if not unica.coge():
+        print("LIV ya esta en marcha en este servidor.", flush=True)
+        return 0
+    zona = lugar.ajustes().get("zona")
+    if zona and hasattr(time, "tzset"):
+        os.environ["TZ"] = str(zona)
+        time.tzset()
+    recuperada = copia.pon_pendiente()
+    for d in lugar.revisa():
+        print(f"Ojo: el archivo con {d['que']} esta danado. El original esta en {lugar.DANADOS}", flush=True)
+    averias.vigila()
+    personalidad.siembra()
+    enlace.arranca()
+    montaje.monta()
+    liv = Liv(sentidos=SinMotores())
+    if recuperada:
+        liv.decir.append(recuperada)
+    PuertaNube.direccion = direccion
+    servidor = Servidor(liv, int(os.environ.get("LIV_PUERTO") or PUERTO), PuertaNube)
+    threading.Thread(target=servidor.serve_forever, daemon=True, name="liv-servidor").start()
+    threading.Thread(target=nube.calienta, daemon=True, name="liv-nube").start()
+    # Con el PC encendido, los pagos y los pedidos que llegan por correo los mira el: aqui solo se asoma.
+    threading.Thread(target=correo.ronda, args=(liv.salir,), daemon=True, name="liv-correo",
+                     kwargs={"y_luego": lambda: ejecuta_correo.ronda(lambda: pedidos.ronda() if gemela.me_toca() else None)}).start()
+    for s in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(s, lambda *_: liv.salir.set())
+    print(f"LIV {VERSION} en marcha en el servidor.", flush=True)
+    try:
+        dicho = actualiza.ha_arrancado()
+        if dicho:
+            liv.decir.append(dicho)
+    except Exception as exc:                      # noqa: BLE001
+        averias.de_fondo(exc, "version y copia")
+    hoy: list = [None]
+    while not liv.salir.wait(LATIDO):
+        for que, hace in (("latido", lambda: _late(liv)), ("version y copia", lambda: _al_dia(liv, hoy))):
+            try:
+                if hace():
+                    liv.reinicia = True
+                    liv.salir.set()
+            except Exception as exc:              # noqa: BLE001 - lo de fondo no tumba el servidor
+                averias.de_fondo(exc, que)
+    servidor.shutdown()
+    liv.retoma.por_registrar()
+    unica.suelta()
+    return actualiza.REINICIA if liv.reinicia else 0
+
+
+def codigo(clase: str) -> int:
+    dato = aparatos.codigo(clase)
+    donde = os.environ.get("LIV_DIRECCION") or "la direccion de tu servidor"
+    if clase == "pc":
+        print(f"\n  En la LIV de tu PC: Ajustes, Nube.\n  Direccion: {donde}\n  Codigo:    {dato['codigo']}\n")
+    else:
+        print(f"\n  En la tablet, abre:  {donde}\n  y pon este codigo:   {dato['codigo']}\n")
+    print(f"  Vale una vez y durante {dato['minutos']} minutos.\n")
+    return 0
+
+
+if __name__ == "__main__":
+    pide = sys.argv[1:]
+    try:
+        if pide[:1] == ["codigo"]:
+            sys.exit(codigo("pc" if pide[1:2] == ["pc"] else "ventana"))
+        if pide[:1] == ["aparatos"]:
+            for a in aparatos.lista():
+                print(f"  {a['nombre']} ({'PC' if a['clase'] == 'pc' else 'ventana'})" + (" - ya no puede entrar" if a["parado"] else ""))
+            sys.exit(0)
+    except Fallo as fallo:
+        print(fallo)
+        sys.exit(1)
+    sys.exit(main())

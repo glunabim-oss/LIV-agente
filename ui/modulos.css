@@ -227,7 +227,7 @@ summary.icono::-webkit-details-marker{display:none}
 .ar-hace button:hover{background:var(--hueco)}
 
 /* ----- la agenda por horas ----- */
-.nueva-tarea{margin-left:auto;min-height:40px;padding:0 18px;border:0;border-radius:12px;background:var(--degradado);color:var(--sobre-acento);font-size:14px;font-weight:600;cursor:pointer}
+.nueva-tarea{white-space:nowrap;margin-left:auto;min-height:40px;padding:0 18px;border:0;border-radius:12px;background:var(--degradado);color:var(--sobre-acento);font-size:14px;font-weight:600;cursor:pointer}
 .sem{flex:1;min-height:0;display:flex;flex-direction:column;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
 .sem[hidden],.sem-clave[hidden]{display:none}
 .sem-cab,.sem-todo,.sem-horas{display:grid;grid-template-columns:52px repeat(var(--dias,5),minmax(0,1fr))}
@@ -718,3 +718,25 @@ summary.icono::-webkit-details-marker{display:none}
 @media (max-width:1279px){.vivo .fila span{width:160px}.pc-sonido .aparato{grid-template-columns:160px minmax(0,1fr) auto}.pc-teclas>span{width:160px}}
 @media (max-width:719px){.pc-sonido .aparato{grid-template-columns:minmax(0,1fr) auto}.pc-sonido .aparato>:is(label:first-child,.pc-rotulo){grid-column:1/-1}.pc-teclas{flex-wrap:wrap}
   .pc-titulos,.panel li.pc-proc{grid-template-columns:minmax(0,1fr) 56px 70px}.pc-proc .pc-raya,.pc-proc .pc-n:last-child,.pc-titulos button[data-orden="gpu"]{display:none}.vivo .fila span{width:120px}}
+
+/* ───── Nube y tablet: el enlace con el servidor y quien puede entrar ───── */
+.nu-aparatos{display:flex;flex-direction:column;margin:0;padding:0;list-style:none}
+.nu-aparatos li{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--borde)}
+.nu-aparatos b{display:block;font-weight:600;overflow-wrap:anywhere}
+.nu-aparatos span{font-size:13.5px;color:var(--apagado)}
+.nu-codigo b{overflow-wrap:anywhere}
+.nu-codigo strong{font-size:28px;letter-spacing:.08em;font-variant-numeric:tabular-nums}
+.nu-forma{display:flex;flex-direction:column;align-items:flex-start;gap:12px;margin-top:4px}
+.nu-forma label{display:flex;flex-direction:column;gap:5px;width:100%;font-size:14px;color:var(--suave)}
+.nu-forma input{width:100%;padding:10px 12px;border:1px solid var(--borde-vivo);border-radius:11px;background:var(--tarjeta);font:inherit;font-size:15px;color:var(--texto)}
+.nu-dice{padding:12px 16px;border-radius:12px;background:var(--hueco)}
+/* En el servidor no hay carpetas, ventanas ni «Oye LIV». */
+body[data-nube] .temas :is([data-escena="archivos"],[data-escena="pc"]),body[data-nube] #ajusteLados [data-ajuste="oye"]{display:none}
+.cabeza .nu-solo,body[data-nube] :is(.junta-nueva,#jComo){display:none}
+body[data-nube] .cabeza .nu-solo{display:block}
+body[data-nube] .c-juntas{grid-template-columns:minmax(0,1fr)}
+/* En una tablet tumbada: el nombre del proyecto se lee entero, y la cabecera de la agenda no se dobla. */
+@media (min-width:1100px) and (max-width:1399px){
+  .ca-titulos,.panel li.ca-fila{grid-template-columns:minmax(150px,1fr) minmax(0,20%) 56px 84px;gap:10px}
+  #tAgenda .frases{display:none}
+}

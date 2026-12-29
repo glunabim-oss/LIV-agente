@@ -5,7 +5,7 @@ Y `control`, que decide cuando se suelta un cambio, tampoco conoce a los program
 """
 from __future__ import annotations
 
-from . import almacen, autocad, control, correo, ejecuta_cad, ejecuta_correo, ejecuta_monday, ejecuta_revit, programas, revit, sitios
+from . import almacen, autocad, control, correo, ejecuta_cad, ejecuta_correo, ejecuta_monday, ejecuta_revit, gemela, programas, revit, sitios
 
 QUIEN = {"autocad": ejecuta_cad, "revit": ejecuta_revit, "monday": ejecuta_monday}
 
@@ -16,6 +16,7 @@ def monta() -> None:
     for cual, quien in (("autocad", autocad), ("revit", revit)):
         control.pon_quien(cual, quien)
     correo.pon_salida(ejecuta_correo.hace)
+    control.pon_otro(gemela.dudas_del_otro)
 
 
 def comprueba(cual: str) -> str:

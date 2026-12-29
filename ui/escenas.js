@@ -1113,7 +1113,7 @@ function pinta_ficha(f){
     li.append(crea('em', '', a.cuando), crea('span', 'que', a.texto), quita);
     return li;
   });
-  if(f.notas > notas.length) filas.push(vacio('y ' + (f.notas - notas.length) + ' más antiguas, guardadas en este PC'));
+  if(f.notas > notas.length) filas.push(vacio('y ' + (f.notas - notas.length) + ' más antiguas, guardadas'));
   $('obraNotas').replaceChildren(...(filas.length ? filas
     : [vacio('Lo que pasa y lo que se decide, con su fecha. Escríbelo arriba, o dímelo: «apunta en la bitácora de ' + f.nombre + ' que el cliente aprobó el cambio».')]));
 }

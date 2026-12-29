@@ -990,7 +990,7 @@ def _abre_url(url: str) -> None:
     sitio = urlsplit(url)
     if sitio.scheme != "https" or not (sitio.hostname or "").endswith(".monday.com"):
         raise Fallo("No tengo su dirección en Monday.", "MONDAY_URL", 404)
-    webbrowser.open(url)
+    pc._lanza(url, "Monday") if lugar.nube() else webbrowser.open(url)
 
 
 def desde_ventana(dato: dict) -> dict:

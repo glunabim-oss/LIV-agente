@@ -1735,7 +1735,7 @@ test('Uno que solo está en Monday se ve con su avance, sus etapas y sus tareas,
   const v=abre(()=>OBRAS([DE_MONDAY],FICHA_M,{origen:'Master Proyectos'}),()=>null,{proyecto:()=>OBRAS([{...DE_MONDAY,n:7}],{...FICHA_M,n:7,solo_monday:false},{vez:1})});
   v.E.pon('proyectos');await v.espera();
   assert.deepEqual(listaObras(v),[[['Torre Sur','Talca'],'Cálculo','56 %','']]);
-  assert.equal(v.ids.caOrigen.textContent,'De este PC y de Monday · Master Proyectos');
+  assert.equal(v.ids.caOrigen.textContent,'De LIV y de Monday · Master Proyectos');
   assert.match(v.ids.caPrevia.textContent,/Pendiente · 4<b>Cargas<\/b>En curso · Ana Ruiz/);
   assert.ok(!v.ids.caPrevia.etiquetas.includes('script'));
   v.ids.obras.children[0].onclick();

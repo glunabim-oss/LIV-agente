@@ -55,6 +55,12 @@ def _guarda() -> None:
     lugar.guarda(lugar.RUTINAS, _CACHE[1])
 
 
+def relee() -> None:
+    """El archivo lo ha cambiado otro (la LIV del servidor, o la del PC): lo que se tenia en memoria ya no vale."""
+    with CERROJO:
+        _CACHE[:] = [None, None]
+
+
 def tope_dia() -> float:
     try:
         dicho = float(lugar.ajustes().get("tope_rutinas"))
@@ -130,7 +136,7 @@ def pon(que, hora, dias="", titulo="", ahora: datetime | None = None) -> str:
         todo = _todo()
         if sum(1 for x in todo["rutinas"] if x["tipo"] == "hora") >= RUTINAS_MAS:
             raise Fallo(f"Ya hay {RUTINAS_MAS} rutinas puestas. Quita alguna antes.", "RUTINA_MUCHAS", 409)
-        todo["numero"] += 1
+        todo["numero"] = lugar.numero(todo["numero"] + 1)
         # Si hoy ya paso su hora, empieza mañana: ponerla no la hace saltar.
         ya_paso = ahora.strftime("%H:%M") >= r["hora"]
         todo["rutinas"].append({"n": todo["numero"], **r, "ultima": ahora.date().isoformat() if ya_paso else ""})
@@ -182,7 +188,7 @@ def vigila(carpeta, patron="") -> str:
                 return f"Eso ya lo vigilo: es la vigilancia {x['n']}."
         if sum(1 for x in todo["rutinas"] if x["tipo"] == "carpeta") >= VIGILA_MAS:
             raise Fallo(f"Ya vigilo {VIGILA_MAS} carpetas. Quita alguna antes.", "VIGILA_MUCHAS", 409)
-        todo["numero"] += 1
+        todo["numero"] = lugar.numero(todo["numero"] + 1)
         todo["rutinas"].append({"n": todo["numero"], "tipo": "carpeta", "titulo": sitio.name, "carpeta": str(sitio),
                                 "patron": patron, "visto": sorted(hay)})
         _guarda()

@@ -20,7 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from . import (VERSION, actualiza, agenda, aprueba_acta, averias, avisos, cartera, cobros, conectores, control, copia, copia_plano, correo, cuaderno, declara, despacho, diario,
-               ejecuta_correo, encargos, entrega, escenas, estante, fluida, gente, graba_reunion, habilidades, historial, informes, iniciativa, instala, lugar, maquetas, maquina, monday,
+               ejecuta_correo, en_nube, encargos, enlace, entrega, escenas, estante, fluida, gemela, gente, graba_reunion, habilidades, historial, informes, iniciativa, instala, lugar, maquetas, maquina, monday,
                monday_agentes, monday_guia, monday_proyectos, monday_tablero, montaje, nube, oye, pc, pedidos, procesa_reunion, procesos, programas, proyectos, recados, reunion, reuniones,
                reuniones_vista, rutinas, tablero, taller, tareas, tecla, tiempo, vista_plano, vozpro)
 from .coordinador import Coordinador
@@ -34,7 +34,7 @@ ARCHIVOS = {
     "/cara.js": ("cara.js", "text/javascript"), "/oido.js": ("oido.js", "text/javascript"),
     "/puente.js": ("puente.js", "text/javascript"), "/tablero.js": ("tablero.js", "text/javascript"), "/equipo.js": ("equipo.js", "text/javascript"),
     "/escenas.js": ("escenas.js", "text/javascript"), "/tareas.js": ("tareas.js", "text/javascript"),
-    "/carta.js": ("carta.js", "text/javascript"), "/programa.js": ("programa.js", "text/javascript"),
+    "/carta.js": ("carta.js", "text/javascript"), "/programa.js": ("programa.js", "text/javascript"), "/nube.js": ("nube.js", "text/javascript"),
     "/parte.js": ("parte.js", "text/javascript"), "/atenta.js": ("atenta.js", "text/javascript"),
     "/gasto.js": ("gasto.js", "text/javascript"), "/maqueta.js": ("maqueta.js", "text/javascript"), "/cielo.js": ("cielo.js", "text/javascript"), "/cobro.js": ("cobro.js", "text/javascript"), "/pedido.js": ("pedido.js", "text/javascript"),
     # Las reuniones: grabarlas con el microfono de la ventana, y su panel.
@@ -284,7 +284,25 @@ class Liv(Coordinador):
                 self.agente(suyo).anota(f"[{que} ({encargos.COMO[e.como]}) y LIV ya se lo ha dicho: {e.dice[:340]}]")
                 encargos.apuntados([e])
 
-    def recoge(self) -> dict:
+    def cuida(self) -> None:
+        """Lo que se mira de fondo con cada latido, haya ventana o no."""
+        try:
+            if not lugar.nube():                      # el servidor se pone al dia el solo (liv_nube.py)
+                actualiza.con_el_pulso()
+            copia.con_el_pulso()
+        except Exception as exc:                      # noqa: BLE001 - ni la version ni la copia tumban lo demas
+            averias.de_fondo(exc, "version y copia")
+        if time.monotonic() - self.repaso > 20:       # lo que se quedo a medias de guardar, si lo hay
+            self.repaso = time.monotonic()
+            aprueba_acta.acaba(calla=True)
+            proyectos.acaba(calla=True)
+        try:
+            monday_proyectos.con_el_pulso()
+            cuaderno.si_cambia()
+        except Exception as exc:                      # noqa: BLE001 - el cuaderno no tumba la tecla ni los avisos
+            averias.de_fondo(exc, "cuaderno")
+
+    def descubre(self) -> None:
         """Con cada latido: lo que haya que decirle sin que pregunte. Lo que se descubre se deja en los recados y se da desde alli
         hasta que la ventana lo confirma. Una fuente que falla no calla a las demas."""
         def deja(de, nota):
@@ -293,6 +311,8 @@ class Liv(Coordinador):
         def tope():
             while self.decir:
                 yield {"clase": "liv", "titulo": "versión y copia", "texto": self.decir.pop(0)}
+            while enlace.DICE:
+                yield {"clase": "liv", "titulo": "servidor", "texto": enlace.DICE.pop(0)}
             if texto := nube.aviso_tope():
                 yield {"clase": "liv", "titulo": "gasto", "texto": texto}
 
@@ -306,13 +326,19 @@ class Liv(Coordinador):
                 averias.de_fondo(exc, donde)
         # Lo que hace sola: las rutinas y las carpetas que vigila, las actas que ya estan, lo que le ponen en Monday, el resumen y
         # los avisos importantes, y los pagos y las peticiones que llegan por correo.
-        for donde, mira in (("rutinas", rutinas.toca), ("reuniones", procesa_reunion.acabadas), ("encargos de Monday", monday_agentes.toca),
-                            ("iniciativa", lambda: iniciativa.toca(ocupada=self.ocupada())), ("pagos", cobros.toca), ("pedidos de correo", pedidos.toca), ("gasto", tope)):
+        # Con el PC y el servidor enlazados, eso lo lleva uno de los dos (nucleo/gemela.py): si no, se haria dos veces.
+        sola = (("rutinas", rutinas.toca), ("encargos de Monday", monday_agentes.toca), ("iniciativa", lambda: iniciativa.toca(ocupada=self.ocupada())),
+                ("pagos", cobros.toca), ("pedidos de correo", pedidos.toca)) if gemela.me_toca() else ()
+        for donde, mira in (*sola, ("reuniones", procesa_reunion.acabadas), ("gasto", tope)):
             try:
                 for novedad in mira():
                     recados.novedad(novedad)
             except Exception as exc:                  # noqa: BLE001 - lo que hace sola no tumba la tecla ni los avisos
                 averias.de_fondo(exc, donde)
+
+    def recoge(self) -> dict:
+        """Lo que haya que decirle, para la ventana que pregunta."""
+        self.descubre()
         van = recados.dame()
         for x in van:
             if x["nota"]:
@@ -359,7 +385,9 @@ class Liv(Coordinador):
                # Cuanto recuerda de lo hablado, y desde cuando.
                "diario": diario.resumen(),
                # Si hay cuenta de correo puesta y cual. La contrasena no sale de su archivo.
-               "correo": correo.estado()}
+               "correo": correo.estado(),
+               # Si esta LIV es la del servidor, y en el PC, con cual comparte sus datos.
+               "nube": lugar.nube(), "enlace": enlace.estado()}
         out.update(self.sentidos.estado())
         return out
 
@@ -449,6 +477,9 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
             raise Fallo("Eso es demasiado grande.", "GRANDE", 413)
         return self.rfile.read(largo) if largo else b""
 
+    def _mi_origen(self) -> str:
+        return f"http://127.0.0.1:{self.server.server_port}"
+
     def _atiende(self):
         cuerpo = self._cuerpo()
         if not self.path.startswith("/api/"):
@@ -456,7 +487,7 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
         if not secrets.compare_digest(self.headers.get("X-Liv") or "", self.liv.clave):
             raise Fallo("Abre LIV desde INICIAR_LIV.cmd.", "SIN_LLAVE", 403)
         origen = self.headers.get("Origin")
-        if origen and origen != f"http://127.0.0.1:{self.server.server_port}":
+        if origen and origen != self._mi_origen():
             raise Fallo("Esa peticion no viene de la ventana de LIV.", "ORIGEN", 403)
         ruta = self.path[len("/api/"):]
         # Un cuerpo que no es JSON sino bytes tal cual: lo dicho al microfono, un archivo para adjuntar
@@ -472,6 +503,7 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
             if not isinstance(dato, dict):
                 raise Fallo("Peticion ilegible.", "ILEGIBLE", 400)
         a = self.liv
+        en_nube.deja(ruta, dato)
         if ruta == "turno":
             self._turno(cuerpo if en_bytes else None, str(dato.get("texto") or ""))
         elif ruta == "permiso":
@@ -677,20 +709,7 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
                 a.micro = dato["mic"]              # el permiso de microfono que ve la ventana
             llamada = a.llamada.is_set()
             a.llamada.clear()
-            try:
-                actualiza.con_el_pulso()
-                copia.con_el_pulso()
-            except Exception as exc:                  # noqa: BLE001 - ni la version ni la copia tumban lo demas
-                averias.de_fondo(exc, "version y copia")
-            if time.monotonic() - a.repaso > 20:     # lo que se quedo a medias de guardar, si lo hay
-                a.repaso = time.monotonic()
-                aprueba_acta.acaba(calla=True)
-                proyectos.acaba(calla=True)
-            try:
-                monday_proyectos.con_el_pulso()
-                cuaderno.si_cambia()
-            except Exception as exc:                  # noqa: BLE001 - el cuaderno no tumba la tecla ni los avisos
-                averias.de_fondo(exc, "cuaderno")
+            a.cuida()
             por_decir = a.recoge()
             hechos = encargos.acabados()
             for hecho in hechos:
@@ -700,6 +719,7 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
             self._responde(_json({"llamada": llamada, "guardado": a.retoma.por_registrar() and faltaba, "solas": a.solas(), "marchan": sorted(a.en_marcha()), "esperan": [t["n"] for t in a.tarjetas()], **por_decir, "encargos": hechos,
                                   # Si LIV ha pedido grabar una reunion: el microfono lo tiene la ventana.
                                   "graba": graba_reunion.pedido(),
+                                  "enlace": enlace.estado(),
                                   "danados": [d["que"] for d in lugar.danados()],
                                   "version_nueva": (actualiza.hay() or {}).get("version", "")}))
         elif ruta == "para":
@@ -940,6 +960,9 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
         elif ruta == "pedidos":
             # Observaciones o una solicitud de presupuesto de un correo: prepararlo, descartarlo o, con su clic, apuntar las tareas.
             self._responde(_json(pedidos.desde_ventana(dato)))
+        elif ruta == "nube":
+            # En el PC: enlazarlo con el servidor. En los dos: que aparatos entran, y dar paso a otro.
+            self._responde(_json(self._nube(dato)))
         elif ruta == "iniciativa":
             self._responde(_json(iniciativa.desde_ventana(dato)))
         elif ruta == "programa":
@@ -988,6 +1011,9 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
             a.salir.set()
         else:
             raise Fallo("No existe.", "NO_EXISTE", 404)
+
+    def _nube(self, dato: dict) -> dict:
+        return enlace.desde_ventana(dato)
 
     @staticmethod
     def _despide() -> None:
@@ -1103,8 +1129,8 @@ class Servidor(ThreadingHTTPServer):
     # con un puerto fijo, dos LIV abiertas se pisarian. Alli se pide el puerto en exclusiva.
     allow_reuse_address = os.name != "nt"
 
-    def __init__(self, liv: Liv | None = None, puerto: int = 0):
-        super().__init__(("127.0.0.1", puerto), Puerta)
+    def __init__(self, liv: Liv | None = None, puerto: int = 0, puerta: type = Puerta):
+        super().__init__(("127.0.0.1", puerto), puerta)
         self.liv = liv or Liv()
 
     def server_bind(self):

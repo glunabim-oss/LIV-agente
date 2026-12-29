@@ -50,7 +50,7 @@ const GUIA = {
   monday:{pasos:{token:[
       'En Monday, pulsa tu foto, arriba a la derecha, y entra en «Developers».',
       'En «API token», pulsa «Show» y copia la llave.',
-      'Pégala aquí. Se guarda en este PC y no vuelve a verse.']},
+      'Pégala aquí. Se guarda cifrada y no vuelve a verse.']},
     pagina:'Abrir Monday', mira:'Tableros, tareas, avances y documentos.', pide:'Crear, cambiar o borrar cualquier cosa.',
     nunca:'Órdenes libres a su API.'},
   gmail:{pasos:{cliente:EN_GOOGLE, permiso:PERMISO}, pagina:'Abrir la consola de Google',
@@ -93,7 +93,7 @@ const GUIA = {
   dalux:{pasos:{token:[
       'Dalux tiene que activar la API en la cuenta de tu empresa: se le pide a vuestro contacto de Dalux.',
       'Quien administra Dalux en tu empresa crea una identidad de API, le da acceso solo a las obras que quieras y saca su llave.',
-      'En ese mismo sitio está la dirección de la API de tu empresa. Pega aquí las dos cosas: se guardan en este PC.']},
+      'En ese mismo sitio está la dirección de la API de tu empresa. Pega aquí las dos cosas: se guardan cifradas.']},
     pagina:'Cómo se pide a Dalux', mira:'Obras, incidencias con su historia y sus fotos, formularios, planos y modelos.',
     pide:'Bajar un archivo a Documentos\\LIV\\Dalux.', nunca:'Crear, contestar o cerrar incidencias: Dalux no deja hacerlo desde fuera.'},
   bimcollab:{pasos:{cliente:[

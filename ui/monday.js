@@ -434,7 +434,7 @@ const LADO = {
     if(!l.dentro){
       const pie = crea('div', 'hacer');
       out.push(crea('h4', '', 'LIV dentro de tu Monday'), p('Entra como un agente más, con su nombre. En los tableros que elijas podrán asignarle tareas o nombrarla con @LIV, y lo que conteste allí lo firma ella.'),
-        p('Miro si tengo encargos cada ' + l.cada + ' minutos, mientras esté abierta en este PC. No hago ninguno hasta que tú me lo digas.'));
+        p('Miro si tengo encargos cada ' + l.cada + ' minutos, mientras esté encendida. No hago ninguno hasta que tú me lo digas.'));
       if(l.huerfana){
         out.push(p('En tu Monday ya hay un agente «LIV», pero no tengo su llave, y Monday solo la enseña una vez. Hay que quitarlo y volver a entrar.'));
         pie.append(...segura('sale', 'Quitar ese agente', 'Se borra de tu Monday. ¿Seguro?', {hace:'liv_sale'}));
@@ -609,7 +609,7 @@ function pinta(fuerza, viene){
   if(!m){
     $('mEmpiezaTitulo').textContent = d.conectado ? 'Déjame conocer tu Monday' : 'Conecta tu Monday';
     $('mEmpiezaDice').textContent = d.conectado
-      ? 'Recorro tus espacios, tableros, columnas, estados, personas, agentes y automatizaciones. Solo miro: no cambio nada, y se queda en este PC. Tarda unos minutos.'
+      ? 'Recorro tus espacios, tableros, columnas, estados, personas, agentes y automatizaciones. Solo miro: no cambio nada, y se queda en LIV. Tarda unos minutos.'
       : 'Con tu llave puedo ver tus tableros, decirte cómo va la empresa y hacer cambios que apruebas tú.';
     $('mEmpiezaVa').textContent = d.conectado ? 'Conocer mi Monday' : 'Ir a Conexiones';
     $('mEmpiezaVa').hidden = !!d.va;

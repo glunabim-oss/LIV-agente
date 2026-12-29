@@ -12,7 +12,7 @@
 const $=id=>document.getElementById(id);
 const llave=location.hash.slice(1)||sessionStorage.getItem('liv-llave')||'';
 sessionStorage.setItem('liv-llave',llave);
-history.replaceState(null,'','/');
+history.replaceState(null,'',location.pathname);
 
 const PULSO=1500, SILENCIOS=6;
 let estado=null, viva=false, cerrada=false, etapa='reposo';
@@ -459,6 +459,7 @@ function lentitud(){
 }
 const lista=cosas=>cosas.length>1?cosas.slice(0,-1).join(', ')+' y '+cosas.at(-1):cosas[0];
 function pintaEstado(){
+  if(estado.nube)document.body.dataset.nube='';      // en el servidor no hay carpetas ni programas: sus pestañas sobran
   miraCasa();
   pintaTrabajo();
   const lista=$('modelo');
@@ -587,6 +588,7 @@ const AJUSTES={correo:()=>LivBuzon.pide(),voz:()=>LivVoces.pide(),clave:()=>LivA
   gasto:()=>LivGasto.ajustes({pide:datos=>dame('topes',datos),pon:LivAjustes.pon}),
   cobros:()=>LivCobro.ajustes({pide:datos=>dame('cobros',datos),pon:LivAjustes.pon}),
   pedidos:()=>LivPedido.ajustes({pide:datos=>dame('pedidos',datos),pon:LivAjustes.pon}),
+  nube:()=>LivNube.ajustes({pide:async datos=>{const d=await dame('nube',datos);if('enlace' in d)estado.enlace=d.enlace;return d},pon:LivAjustes.pon,fuera:()=>location.replace('/')}),
   programa:()=>LivPrograma.pinta({pide:datos=>dame('programa',datos),pon:LivAjustes.pon,reinicia:seReinicia})};
 // El resumen del día o un aviso: una tarjeta en la conversación, que se va cuando la persona la da por vista.
 // En otro panel la conversación no se ve: entonces lo dice la tira de abajo, con el paso para verla.
@@ -1524,6 +1526,16 @@ function cuentaDanados(hay){
     [{texto:'Ver qué hacer',hace:()=>{aviso();LivAjustes.abre('programa')}}]);
   avisoDe='danados';
 }
+// Los datos que se comparten con el servidor: solo se dice si llevan un rato sin ponerse en común, y una vez.
+let enlaceDicho='';
+function cuentaEnlace(enlace){
+  if(!estado||enlace===undefined)return;
+  estado.enlace=enlace;
+  const dice=LivNube.tropiezo(estado);
+  if(dice&&dice!==enlaceDicho){aviso(dice,true);avisoDe='enlace'}
+  else if(!dice&&avisoDe==='enlace')aviso();
+  enlaceDicho=dice;
+}
 async function late(){
   if(cerrada)return;
   let d;
@@ -1535,6 +1547,7 @@ async function late(){
   llegan([[d.avisos,cuentaAviso],[d.novedades,cuentaNovedad],[d.encargos,e=>e.chat?acabaEncargo(e):cuentaEncargo(e)]]);
   $('hayVersion').hidden=!d.version_nueva;
   cuentaDanados(d.danados||[]);
+  cuentaEnlace(d.enlace);
   // LIV ha pedido grabar una reunión, o cerrar la que se graba: el micrófono lo tiene esta ventana.
   if(d.graba){if(d.graba.termina)LivGraba.termina();else grabaPedida(d.graba)}
   if(d.llamada&&!viva){sinEscucha=false;conversa()}
@@ -1820,6 +1833,7 @@ async function arranca(){
     como:chat=>LivTrabajos.como(chat),chatDelante:()=>LivInforme.ve('chat'),
   });
   pon('reposo');
+  if(!llave&&location.protocol==='https:'){location.replace('/');return}
   if(!llave){aviso('Abre LIV con INICIAR_LIV.cmd y usa la ventana que aparece.',true);return}
   try{estado=await dame('estado')}
   catch(e){fallo(e);return}

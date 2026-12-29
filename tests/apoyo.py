@@ -90,6 +90,7 @@ def casa_de_prueba(caso):
                           ("BIMCOLLAB", raiz / "bimcollab.json"),
                           ("CAPTURAS", raiz / "capturas"), ("ENSAYO", raiz / "ensayo"), ("DANADOS", raiz / "danados"), ("VENTANA", raiz / "ventana"),
                           ("TABLERO", raiz / "tablero.json"), ("REVISIONES", raiz / "revisiones.json"),
+                          ("APARATOS", raiz / "aparatos.json"), ("ENLACE", raiz / "enlace.json"), ("GEMELA", raiz / "gemela"),
                           ("PAQUETES", raiz / "paquetes")):
         parche = mock.patch.object(lugar, nombre, valor)
         parche.start()

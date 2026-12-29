@@ -25,7 +25,7 @@ from collections import deque
 
 from . import herramientas as caja
 from . import diario as _diario
-from . import averias, correo, cuaderno, documentos, figuras, habilidades, hilo, informes, lugar, manejo, memoria, nube, paginas, personalidad, permiso, programas, reparto, taller, trabajos_vista, vista, vozpro
+from . import averias, correo, cuaderno, documentos, en_nube, figuras, habilidades, hilo, informes, lugar, manejo, memoria, nube, paginas, personalidad, permiso, programas, reparto, taller, trabajos_vista, vista, vozpro
 from .errores import Fallo
 from .propuesta import huella
 from .habla import MARCAS, consulta, sin_marcas
@@ -61,6 +61,8 @@ costumbre, eres tú.
 
 TU CARÁCTER
 """
+
+EN_SU_PC = "Vives en su PC con Windows: te habla por el micrófono y te oye por los altavoces."      # en el servidor se dice otra cosa (en_nube.ES)
 
 # Las reglas. No dependen del caracter y no se cambian desde el.
 # Cuanto habla. Vale igual para la voz por frases (se paga cada letra dicha) y para la
@@ -261,7 +263,7 @@ class Agente:
                  diario: bool = False, sitio: int = SITIO, chat: str = ""):
         got = lugar.ajustes()
         self._cliente = cliente
-        self.base = tuple(catalogo)
+        self.base = en_nube.quedan(catalogo)
         # Las herramientas de los conectores (MCP). Se miran al empezar cada conversacion.
         self.extra = extra
         self.catalogo = self.base
@@ -320,7 +322,7 @@ class Agente:
         self.avisadas: set[str] = set()           # notas del cuaderno que ya se le han dicho
         self._reparte()
         # El orden importa para la cache: lo que menos cambia, primero.
-        sistema = (ERES + personalidad.texto() + QUIEN.replace(SABES, "")
+        sistema = ((ERES.replace(EN_SU_PC, en_nube.ES) if lugar.nube() else ERES) + personalidad.texto() + QUIEN.replace(SABES, "")
                    # Solo quien habla con la persona, y solo si su voz lo va a interpretar.
                    + (HABLADA if self.lleva_diario and vozpro.hablada() else "")
                    + habilidades.para_el_modelo() + SABES + memoria.para_el_modelo())

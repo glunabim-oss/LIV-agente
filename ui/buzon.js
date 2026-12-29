@@ -62,7 +62,7 @@ function cajaFirma(){
       caja.replaceChildren(dice,pon,elige);
       return;
     }
-    dice.textContent=dicho||'Firma: esta imagen va al pie de cada correo que envío por ti, a '+f.muestra+' píxeles de ancho ('+f.peso+'). Se guarda en este PC.';
+    dice.textContent=dicho||'Firma: esta imagen va al pie de cada correo que envío por ti, a '+f.muestra+' píxeles de ancho ('+f.peso+'). Se guarda en LIV.';
     const img=document.createElement('img');
     img.alt='Tu imagen de firma';img.width=f.muestra;
     const tallas=document.createElement('div');
@@ -142,7 +142,7 @@ function pideCorreo(){
     +'programa lo leas (Outlook, el móvil, la web): LIV habla con el servidor de tu correo. Con un correo de tu '
     +'dominio o de tu empresa (Hostinger y parecidos) vale la contraseña de ese buzón. Con Gmail, Yahoo e iCloud no vale '
     +'la de siempre: hace falta una «contraseña de aplicación» (en Gmail, myaccount.google.com/apppasswords, con la '
-    +'verificación en dos pasos activada). Se guarda cifrada en este PC y solo viaja a tu servidor de correo. '
+    +'verificación en dos pasos activada). Se guarda cifrada y solo viaja a tu servidor de correo. '
     +'Las cuentas @outlook y @hotmail todavía no.');
   const campo=(tipo,pista,nombre)=>{
     const c=document.createElement('input');

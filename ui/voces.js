@@ -22,12 +22,12 @@ function pideModo(){
   fuerte.textContent='¿Cómo quieres que te escuche y te hable?';
   texto.append(fuerte,' «En línea» usa la voz y el reconocimiento del navegador: no instala nada, no carga el PC '
     +'y responde al momento; lo que dices pasa por el servicio de voz del navegador (el de Microsoft, en Edge). '
-    +'«En este PC» no saca tu voz de la máquina, pero instala de 1 a 9 GB y usa el procesador o la gráfica: va más lenta y pesada.'
+    +(m.estado().nube?'':'«En este PC» no saca tu voz de la máquina, pero instala de 1 a 9 GB y usa el procesador o la gráfica: va más lenta y pesada.')
     // La primera pregunta va sola, con lo que es gratis. Lo de pago se ofrece despues, con el boton «voz».
     +(m.estado().modo?' «Fluida» es una conversación de verdad: puedes interrumpirla hablando. Piensa y trabaja Claude, como siempre; ElevenLabs, con tu clave, '
       +'pone el oído (unos 0,22 $ por hora de micrófono abierto) y la voz. Lo que dices pasa por sus servidores.':''));
   caja.append(texto);
-  for(const [modo,nombre] of [['linea','rápida · en línea'],['local','privada · en este PC'],
+  for(const [modo,nombre] of [['linea','rápida · en línea'],...(m.estado().nube?[]:[['local','privada · en este PC']]),
       ...(m.estado().modo?[['fluida','fluida · se puede interrumpir']]:[])]){
     const b=document.createElement('button');
     b.type='button';b.textContent=nombre+(m.estado().modo===modo?' ✓':'');

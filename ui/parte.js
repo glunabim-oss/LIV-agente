@@ -121,7 +121,7 @@ async function ajustes(manos){
     uno.append(crea('h3', '', 'Lo que te cuento sin que preguntes'),
       casilla('Un resumen al empezar el día', d.resumen, v => cambia({resumen:v}), 'Tus citas, lo que vence, tus proyectos y cómo va Monday. Una vez al día, al abrirme.'),
       casilla('Avisos de lo importante', d.avisos, v => cambia({avisos:v}), 'Solo lo nuevo y lo que urge. Cada cosa, una vez.'),
-      crea('p', 'callado', 'No gasta crédito de Claude: las cuentas las hago en este PC. En mitad de una cita o de una grabación, espero.'));
+      crea('p', 'callado', 'No gasta crédito de Claude: las cuentas las hago yo. En mitad de una cita o de una grabación, espero.'));
     if(d.rutina) uno.append(crea('p', 'pr-mal', 'Ya tienes una rutina que te da el parte por la mañana, así que mi resumen no sale. Quítala si prefieres este.'));
     const horas = crea('div', 'pr-botones'), dias = crea('div', 'pa-dias');
     horas.append(hora('Desde las', 'hora'), hora('Hasta las', 'hasta'));

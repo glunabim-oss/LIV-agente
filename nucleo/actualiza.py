@@ -276,5 +276,5 @@ def ha_arrancado() -> str:
 
 def estado() -> dict:
     nueva = hay()
-    return {"version": VERSION, "se_puede": se_puede(), "nueva": nueva and {"version": nueva["version"], "titulo": nueva["titulo"]},
+    return {"version": VERSION, "solo": lugar.nube(), "se_puede": se_puede() and not lugar.nube(), "nueva": nueva and {"version": nueva["version"], "titulo": nueva["titulo"]},
             "mirado": _todo().get("mirado") or 0, "va": _VA["que"], "mal": _VA["mal"], "anterior": anterior() if se_puede() else ""}

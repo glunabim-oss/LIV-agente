@@ -5,7 +5,7 @@ import sys
 import threading
 import time
 
-from nucleo import VERSION, actualiza, averias, conectores, copia, correo, ejecuta_correo, instala, limpia, lugar, montaje, nube, pc, pedidos, personalidad, programas, tareas, tecla, unica, ventana, vozpro
+from nucleo import VERSION, actualiza, averias, conectores, copia, correo, ejecuta_correo, enlace, gemela, instala, limpia, lugar, montaje, nube, pc, pedidos, personalidad, programas, tareas, tecla, unica, ventana, vozpro
 from nucleo.errores import Fallo
 from nucleo.servidor import Liv, Servidor
 
@@ -55,6 +55,7 @@ def main() -> int:
     except Fallo:
         pass                                    # el disco no deja: se quedan como estaban
     threading.Thread(target=conectores.ACTIVOS.arranca, daemon=True, name="liv-mcp").start()
+    enlace.arranca()                              # si comparte sus datos con un servidor: que numeros usa cada uno
     montaje.monta()                               # quien controla cada programa: antes de que nadie pueda pedir nada
     liv = Liv()
     if recuperada:
@@ -70,7 +71,9 @@ def main() -> int:
         # El paquete de Claude, cargado antes de la primera frase y sin retrasar la ventana.
         threading.Thread(target=nube.calienta, daemon=True, name="liv-nube").start()
         # Y una mirada a la bandeja de entrada, si hay cuenta puesta: la ventana dice si hay correo nuevo.
-        threading.Thread(target=correo.ronda, args=(liv.salir,), kwargs={"y_luego": lambda: ejecuta_correo.ronda(pedidos.ronda)}, daemon=True, name="liv-correo").start()
+        threading.Thread(target=correo.ronda, args=(liv.salir,), kwargs={"y_luego": lambda: ejecuta_correo.ronda(lambda: pedidos.ronda() if gemela.me_toca() else None)}, daemon=True, name="liv-correo").start()
+        en_comun = threading.Thread(target=enlace.ronda, args=(liv.salir,), daemon=True, name="liv-enlace")
+        en_comun.start()
         liv.sentidos.calienta()                 # la voz tarda en cargar: que no lo pague la primera frase
     except Exception:                             # noqa: BLE001
         pass
@@ -120,6 +123,9 @@ def main() -> int:
                 break
     except KeyboardInterrupt:
         pass
+    liv.salir.set()
+    enlace.ya()                                   # lo ultimo, al servidor, antes de cerrar
+    en_comun.join(12)
     if liv.reinicia:
         ventana.despide(vigia.proceso)
     tecla.quita()

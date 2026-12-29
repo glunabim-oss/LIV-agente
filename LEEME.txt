@@ -348,6 +348,62 @@ falla), sale un botón «Datos dañados» arriba a la derecha.
 - Lo que se rehace solo (los ajustes, el estado de Monday…) lo aparta, sigue
   funcionando y te lo dice.
 
+LIV EN UN SERVIDOR: DESDE LA TABLET Y CON EL PC APAGADO
+------------------------------------------------------
+Es opcional. LIV vive también en un ordenador alquilado que está siempre
+encendido, y la abres desde la tablet o el teléfono en el navegador. Tu PC y
+el servidor comparten los mismos datos: lo que apuntas en uno sale en el otro.
+
+Con el PC apagado puedes:
+- Ver tu Monday, cambiar tareas y registrar pagos, con tu clic de siempre.
+- Leer, escribir y enviar correos.
+- Llevar agenda, tareas, contactos y proyectos, y aprobar actas.
+Esperan a que enciendas el PC: AutoCAD, Revit, SketchUp, Office, tus carpetas
+y grabar reuniones. Nadie puede entrar en tu PC desde fuera: es él quien llama
+al servidor.
+
+PONERLA EN MARCHA
+1. Contrata un servidor (VPS) con Ubuntu 24.04 limpio, sin panel. Con 1
+   procesador y 4 GB de memoria va bien.
+2. En la web de tu proveedor abre la consola del servidor («Terminal») y pega
+   estas dos órdenes, una detrás de otra:
+
+curl -LO https://github.com/glunabim-oss/LIV-agente/raw/main/instalar/servidor.sh
+sudo bash servidor.sh
+
+   Tarda unos minutos. Si tienes un dominio propio que ya apunta al servidor,
+   la segunda es: sudo bash servidor.sh liv.tudominio.com
+3. Al terminar enseña una dirección y un código. En tu PC abre LIV, Ajustes,
+   «Nube y tablet», pon las dos cosas y pulsa «Enlazar este PC».
+4. Ahí mismo pulsa «Mandar mis claves al servidor», para que pueda trabajar
+   sin tu PC.
+5. Y «Añadir una tablet o un teléfono»: sale otro código. En la tablet abre
+   esa dirección, pon el código y elige un PIN de seis cifras o más.
+El código vale una sola vez y diez minutos. Para pedir otro desde el servidor:
+liv codigo (para una tablet) o liv codigo pc.
+
+QUIÉN PUEDE ENTRAR. Solo los aparatos que des de alta, y cada uno con su PIN.
+Tras dos horas sin tocarla lo vuelve a pedir. A los cinco fallos seguidos ese
+aparato se queda fuera. Si pierdes la tablet, quítala en ese mismo apartado:
+deja de entrar en el acto.
+
+QUÉ SE GUARDA ALLÍ. Tu agenda, tareas, contactos, actas, fichas de proyecto,
+lo que recuerda de ti y, si las mandas, tus claves, cifradas. Tus planos,
+modelos y carpetas se quedan en el PC. La llave que abre las claves está en el
+mismo servidor: quien lo controlara podría usarlas. Guarda bien la cuenta de
+tu proveedor, con verificación en dos pasos.
+
+LO QUE CONVIENE SABER
+- Los chats de «Trabajar» y la lista de cambios son de cada sitio.
+- Si cambias la misma cosa a la vez en los dos, queda lo del PC y te lo dice.
+- Un recordatorio puede salir en los dos.
+- Si el PC no llega al servidor lo avisa, y deja de hacer rutinas y pagos:
+  los hace el servidor, para que no salgan dos veces.
+- En la tablet no se guardan adjuntos en carpetas, y Gmail o Google Calendar
+  no se pueden conectar desde allí.
+- El servidor se actualiza solo de madrugada, y solo a versiones comprobadas.
+  Si una no arranca, vuelve a la anterior.
+
 SI SE CIERRA O SE RECARGA A MITAD
 - Recargar la ventana (F5) no pierde nada: vuelve lo último que hablaste, y
   la tarjeta que esperaba tu clic vuelve igual. Si LIV estaba trabajando,
@@ -2153,6 +2209,11 @@ La ventana se abre siempre en la misma dirección de tu propio PC
 página de internet: solo responde desde este PC. Por ser siempre la misma,
 el permiso del micrófono se queda puesto de una vez para otra; vive en la
 carpeta ventana, dentro de la de arriba, y solo vale para esa dirección.
+
+Si tienes LIV en un servidor, tu PC guarda además el enlace (enlace.json, con
+su llave cifrada por Windows) y la última versión que tuvieron los dos igual
+(carpeta gemela). En el servidor todo está en /var/lib/liv, que solo puede leer
+LIV, y la llave de las claves en /etc/liv.
 
 SI VIENES DE ALPHA
 ------------------

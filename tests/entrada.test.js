@@ -1,0 +1,59 @@
+'use strict';
+// node --test tests/entrada.test.js
+// La entrada del servidor (ui/entrada.js): dar de alta con el código, y entrar después con el PIN.
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+const calma=()=>new Promise(r=>setTimeout(r,5));
+async function abre(contesta,{hash='',agente='Mozilla/5.0 (Linux; Android 15; SM-X710) Chrome/140 Safari'}={}){
+  const ids={},pedido=[],guarda={},ido=[];
+  const $=id=>ids[id]||(ids[id]={value:'',textContent:'',hidden:false,disabled:false,focus(){}});
+  const ctx={document:{getElementById:$},navigator:{userAgent:agente,maxTouchPoints:5},location:{hash,replace:a=>ido.push(a)},history:{replaceState:()=>{ctx.location.hash=''}},
+    sessionStorage:{setItem:(k,v)=>{guarda[k]=v}},Intl,Error,JSON,String,decodeURIComponent,
+    fetch:async(ruta,que)=>{pedido.push([ruta,JSON.parse(que.body)]);const r=contesta(ruta,JSON.parse(que.body));if(r instanceof Error)throw r;return {ok:!r.error,json:async()=>r}}};
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'../ui/entrada.js'),'utf8'),ctx);
+  await calma();
+  return {$,pedido,guarda,ido,manda:async()=>{await ids.hoja.onsubmit({preventDefault(){}});await calma()}};
+}
+
+test('Un aparato nuevo pone código y PIN, y la clave de la sesión no va en la dirección',async()=>{
+  const v=await abre(r=>r.endsWith('estado')?{}:{clave:'c-de-esta-vez'});
+  assert.equal(v.$('cajaCodigo').hidden,false);
+  assert.equal(v.$('nombre').value,'Tablet');
+  v.$('codigo').value='ABCDE-FGHJK';v.$('pin').value=v.$('otro').value='482915';
+  await v.manda();
+  assert.equal(v.pedido.at(-1)[0],'/entra/alta');
+  assert.equal(v.pedido.at(-1)[1].codigo,'ABCDE-FGHJK');
+  assert.deepEqual(v.guarda,{'liv-llave':'c-de-esta-vez'});
+  assert.deepEqual(v.ido,['/liv']);
+});
+test('Dos PIN distintos no salen de aquí',async()=>{
+  const v=await abre(()=>({}));
+  v.$('pin').value='482915';v.$('otro').value='482916';
+  await v.manda();
+  assert.equal(v.pedido.length,1);
+  assert.match(v.$('mal').textContent,/no son iguales/);
+});
+test('El aparato ya dado de alta solo pide su PIN; si falla se borra y se dice',async()=>{
+  const v=await abre(r=>r.endsWith('estado')?{aparato:'Tablet'}:{error:'Ese PIN no es. Quedan 4.',codigo:'PIN_NO'});
+  assert.equal(v.$('cajaCodigo').hidden,true);
+  v.$('pin').value='000000';
+  await v.manda();
+  assert.equal(v.pedido.at(-1)[0],'/entra/pin');
+  assert.equal(v.$('pin').value,'');
+  assert.equal(v.$('mal').textContent,'Ese PIN no es. Quedan 4.');
+  assert.deepEqual(v.ido,[]);
+});
+test('Si lo han quitado, vuelve a pedir el código',async()=>{
+  const v=await abre(r=>r.endsWith('estado')?{aparato:'Tablet'}:{error:'Este aparato ya no puede entrar.',codigo:'APARATO_NO'});
+  v.$('pin').value='482915';
+  await v.manda();
+  assert.equal(v.$('cajaCodigo').hidden,false);
+});
+test('Con la sesión abierta entra sin preguntar; sin internet, lo dice',async()=>{
+  assert.deepEqual((await abre(()=>({aparato:'Tablet',clave:'c'}))).ido,['/liv']);
+  assert.match((await abre(()=>new Error('x'))).$('espera').textContent,/No llego al servidor/);
+});

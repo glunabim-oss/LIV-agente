@@ -47,7 +47,7 @@ async function pinta(manos){
         crea('p', 'callado', 'Se cierra, se cambia y se vuelve a abrir sola: uno o dos minutos. Tus datos no se tocan, y si no arranca vuelve a esta.'),
         uno('Instalar y reiniciar', () => haz('instala', 'Bajando y revisando la versión nueva…'), true));
       version.append(nueva);
-    }else version.append(crea('p', 'callado', !p.se_puede ? 'Esta LIV no se abrió con INICIAR_LIV.cmd: no puede actualizarse sola.'
+    }else version.append(crea('p', 'callado', p.solo ? 'El servidor se pone al día solo, de madrugada, cuando hay una versión comprobada.' : !p.se_puede ? 'Esta LIV no se abrió con INICIAR_LIV.cmd: no puede actualizarse sola.'
       : p.mal || (p.mirado ? 'Tienes la última. Lo he mirado ' + cuando(p.mirado) + '.' : 'Todavía no he mirado si hay otra.')));
     const suyos = crea('div', 'pr-botones');
     if(p.se_puede) suyos.append(uno('Mirar ahora', () => haz('mira', 'Mirando si hay una versión nueva…')));
@@ -60,9 +60,9 @@ async function pinta(manos){
         : 'Se guarda en este mismo disco. Para que te sirva si se estropea, copia esa carpeta a otro sitio de vez en cuando.'),
       crea('p', 'callado', 'Lleva tu agenda, tareas, contactos, proyectos, actas, lo hablado y los ajustes. No lleva tus claves ni el audio de las reuniones.'));
     const sus = crea('div', 'pr-botones');
-    sus.append(uno('Copiar ahora', () => haz('copia', 'Guardando la copia…')), uno('Abrir la carpeta', () => haz('carpeta', 'Abriendo…')));
+    sus.append(uno('Copiar ahora', () => haz('copia', 'Guardando la copia…')), ...(p.solo ? [] : [uno('Abrir la carpeta', () => haz('carpeta', 'Abriendo…'))]));
     copia.append(sus);
-    if(c.copias.length){
+    if(c.copias.length && !p.solo){
       const fila = crea('div', 'pr-recupera'), lista = crea('select');
       lista.ariaLabel = 'Qué copia recuperar';
       for(const x of c.copias){ const o = crea('option', '', x.nombre.replace(/\.zip$/, '').replace(/^LIV /, '') + ' · ' + cuando(x.cuando)); o.value = x.nombre; lista.append(o); }

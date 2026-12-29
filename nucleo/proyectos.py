@@ -170,7 +170,7 @@ def _todo() -> dict:
         siguiente = int(got.get("siguiente") or 1)
     except (TypeError, ValueError):
         siguiente = 1
-    return {"siguiente": max([siguiente] + [p["id"] + 1 for p in lista]), "proyectos": lista}
+    return {"siguiente": lugar.numero(max([siguiente] + [p["id"] + 1 for p in lista])), "proyectos": lista}
 
 
 def _guarda(todo: dict) -> None:

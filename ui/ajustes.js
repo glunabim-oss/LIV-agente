@@ -58,7 +58,7 @@ function pideLlave(motivo=''){
   const fuerte=document.createElement('b');
   fuerte.textContent=motivo||'Falta tu clave de Claude.';
   texto.append(fuerte,' Entra en platform.claude.com, abre «API keys», crea una y pégala aquí. '
-    +'Se guarda solo en este PC y no se vuelve a enseñar.');
+    +'Se guarda en LIV y no se vuelve a enseñar.');
   const campo=document.createElement('input');
   campo.type='password';campo.placeholder='sk-ant-…';campo.autocomplete='off';
   campo.setAttribute('aria-label','Clave de Claude');

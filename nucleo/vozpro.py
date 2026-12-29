@@ -21,7 +21,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from . import lugar
+from . import cofre, lugar
 from .errores import Fallo
 from .habla import MARCA, sin_marcas
 
@@ -65,14 +65,14 @@ CUENTA = {"cuando": 0.0, "dato": None, "vetada": False}
 
 def hay_clave() -> bool:
     try:
-        return bool(lugar.CLAVE_VOZ.read_text(encoding="utf-8").strip())
+        return bool(cofre.lee_suelta(lugar.CLAVE_VOZ))
     except OSError:
         return False
 
 
 def _clave() -> str:
     try:
-        return lugar.CLAVE_VOZ.read_text(encoding="utf-8").strip()
+        return cofre.lee_suelta(lugar.CLAVE_VOZ)
     except OSError:
         return ""
 
@@ -255,8 +255,7 @@ def guarda_clave(valor: str) -> dict:
     if not lista:
         raise Fallo("Esa cuenta de ElevenLabs no tiene ninguna voz.", "VOZ_NINGUNA", 409)
     try:
-        lugar.AGENTE.mkdir(parents=True, exist_ok=True)
-        lugar.CLAVE_VOZ.write_text(valor, encoding="utf-8")
+        cofre.pon_suelta(lugar.CLAVE_VOZ, valor)
     except OSError as exc:
         raise Fallo(f"No se ha podido guardar la clave ({type(exc).__name__}).",
                     "CLAVE_DISCO", 500) from exc

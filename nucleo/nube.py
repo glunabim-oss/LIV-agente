@@ -10,7 +10,7 @@ import os
 import threading
 import time
 
-from . import lugar, paquetes
+from . import cofre, lugar, paquetes
 from .errores import Fallo
 
 # Precio oficial por millon de tokens: (entrada, salida, lectura de cache,
@@ -67,7 +67,7 @@ def hay_clave() -> bool:
     if os.environ.get("ANTHROPIC_API_KEY"):
         return True
     try:
-        return bool(lugar.CLAVE.read_text(encoding="utf-8").strip())
+        return bool(cofre.lee_suelta(lugar.CLAVE))
     except OSError:
         return False
 
@@ -76,7 +76,7 @@ def _clave() -> str:
     got = os.environ.get("ANTHROPIC_API_KEY") or ""
     if not got:
         try:
-            got = lugar.CLAVE.read_text(encoding="utf-8").strip()
+            got = cofre.lee_suelta(lugar.CLAVE)
         except OSError:
             got = ""
     if not got:
@@ -121,9 +121,7 @@ def comprueba_clave(valor: str, hace=None) -> bool:
 def guarda_clave(valor: str) -> dict:
     valor = _pulida(valor)
     try:
-        lugar.CLAVE.parent.mkdir(parents=True, exist_ok=True)
-        lugar.CLAVE.write_text(valor, encoding="utf-8")
-        os.chmod(lugar.CLAVE, 0o600)
+        cofre.pon_suelta(lugar.CLAVE, valor)
     except OSError as exc:
         raise Fallo(f"No se ha podido guardar la clave ({type(exc).__name__}).",
                     "CLAVE_DISCO", 500) from exc
@@ -275,7 +273,7 @@ def aviso_tope() -> str:
         if not paso or (got.get("avisado") == paso and got.get("de") == tope) or (got.get("de") == tope and int(got.get("avisado") or 0) > paso):
             return ""
         try:
-            lugar.guarda(lugar.GASTO, {**got, "avisado": paso, "de": tope})
+            lugar.guarda(lugar.GASTO, {**gasto_de_aqui(), "avisado": paso, "de": tope})
         except OSError:
             return ""
     if paso == 2:
@@ -310,9 +308,19 @@ def topes() -> dict:
     return {"mes": tope_mes(), "modelo": modela.tope(), "encargo": encargos.tope(), "gastado": round(float(gasto().get("usd", 0.0)), 2)}
 
 
-def gasto() -> dict:
+def gasto_de_aqui() -> dict:
+    """Lo apuntado en este sitio."""
     mes = time.strftime("%Y-%m")
     got = lugar.lee(lugar.GASTO, {})
     if not isinstance(got, dict) or got.get("mes") != mes:
         return {"mes": mes, "usd": 0.0, "llamadas": 0}
     return got
+
+
+def gasto() -> dict:
+    """Lo de este mes. El PC y el servidor gastan de la misma cuenta: con los dos enlazados, la suma."""
+    got = gasto_de_aqui()
+    otro = lugar.lee(lugar.GEMELA / "gasto-del-otro.json", {})
+    if not isinstance(otro, dict) or otro.get("mes") != got["mes"]:
+        return got
+    return {**got, "usd": round(float(got.get("usd", 0.0)) + float(otro.get("usd") or 0.0), 6)}

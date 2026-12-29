@@ -1,5 +1,6 @@
 ---
 name: trabajar-en-sketchup
+donde: pc
 description: Cómo funciona SketchUp por dentro y cómo se trabaja bien en él: por qué un sólido no cierra, caras que parpadean o desaparecen, componentes y etiquetas, importar un DWG, secciones, escenas y peso del modelo. Úsala al revisar u ordenar un modelo de SketchUp o si preguntan cómo se hace algo ahí.
 ---
 
