@@ -101,7 +101,9 @@ header{
   font-size:30px;font-weight:700;letter-spacing:.1em;color:var(--texto);
 }
 .marca img{display:block;height:40px;width:auto}
-.marca b{font-weight:700;line-height:38px;padding-left:18px;border-left:1px solid var(--borde-vivo)}
+/* Su nombre es un dibujo, y no texto: con letra corriente se perdia al lado del logo. */
+.marca b{display:flex;align-items:center;height:38px;padding-left:20px;border-left:1px solid var(--borde-vivo)}
+.marca b img{height:30px}
 .lado{margin-left:auto;display:flex;align-items:center;gap:20px;color:var(--apagado);font-size:13.5px;white-space:nowrap}
 /* Grabando una reunion: se ve en cualquier panel. El punto late; el rojo es solo para esto. */
 .grabando{display:flex;align-items:center;border:1px solid #f0c4c0;border-radius:999px;background:#fff5f4;overflow:hidden}
@@ -621,26 +623,32 @@ body:has(#hablado .llave) .onda,body:has(#hablado .llave) .estado,body:has(#habl
 body:has(#hablado .llave) .saldos{display:none}
 
 /* ----- las pestanas de abajo ----- */
-/* Son rotulos, como los del cajetin de un plano: solo la palabra, sin caja. Encima, una raya fina que
-   se pierde hacia los lados; el panel abierto lleva su tramo de raya en cian. La raya va de fondo y el
-   tramo dentro del boton, asi nada queda fuera de la caja cuando la fila se desliza de lado. */
+/* Una barra blanca con sus iconos rellenos en dos tonos: .s es la masa, suave, y .f el detalle, lleno. El panel
+   abierto va en azul entero, para que se vea de un vistazo donde se esta. */
 .temas{
-  flex:none;z-index:2;display:flex;align-items:center;justify-content:center;gap:4px;margin:0 auto 16px;padding:5px 10px;max-width:calc(100% - 48px);
-  background:color-mix(in srgb,var(--tarjeta) 88%,transparent);border:1px solid var(--borde);border-radius:18px;box-shadow:var(--sombra);
+  flex:none;z-index:2;display:flex;align-items:center;justify-content:center;gap:2px;margin:0 auto 14px;padding:6px;max-width:calc(100% - 48px);
+  background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(243,249,255,.82));border:1px solid rgba(255,255,255,.95);border-radius:20px;
+  box-shadow:0 0 0 1px rgba(10,80,200,.07),0 14px 34px -10px rgba(0,60,140,.24);
 }
 .temas button{
-  display:flex;align-items:center;gap:8px;min-height:42px;padding:0 14px;border:0;border-radius:12px;background:none;cursor:pointer;
-  font-size:14px;font-weight:500;white-space:nowrap;color:var(--suave);transition:color .2s,background .2s;
+  display:flex;align-items:center;gap:8px;min-height:42px;padding:0 14px;border:0;border-radius:14px;background:none;cursor:pointer;
+  font-size:14px;font-weight:500;white-space:nowrap;color:var(--suave);transition:color .2s,background .2s,box-shadow .2s;
 }
-.temas .dib{width:19px;height:19px;color:var(--rotulo);transition:color .2s}
+.temas .dib{width:20px;height:20px;color:#0a62f5;stroke:none;transition:color .2s}
+.dos .s{fill:currentColor;opacity:.3}
+.dos .f{fill:currentColor}
 .temas button:hover{color:var(--texto);background:var(--hueco)}
-.temas button[aria-pressed="true"]{color:var(--enlace);font-weight:600;background:var(--alza)}
-.temas button[aria-pressed="true"] .dib{color:var(--enlace)}
+.temas button[aria-pressed="true"]{
+  color:#fff;font-weight:600;background:linear-gradient(120deg,#0a3fd0,#0a78f5);
+  box-shadow:0 8px 18px -5px rgba(10,80,224,.55),inset 0 1px 0 rgba(255,255,255,.3);
+}
+.temas button[aria-pressed="true"] .dib{color:#fff}
 /* cuantas cosas hay en ese panel, y cuantos chats trabajan ahora */
 .temas button[data-marcha]::after{content:attr(data-marcha);animation:late-marcha 1.8s ease-in-out infinite}
 @keyframes late-marcha{50%{opacity:.55}}
 @media (prefers-reduced-motion:reduce){.temas button[data-marcha]::after{animation:none}}
 .temas button b,.temas button[data-marcha]::after{min-width:18px;padding:0 5px;border-radius:999px;background:var(--acento);color:var(--sobre-acento);font-size:11px;font-weight:700;line-height:18px;text-align:center}
+.temas button[aria-pressed="true"] b,.temas button[aria-pressed="true"][data-marcha]::after{background:#fff;color:#0a3fd0}
 
 /* ===== con un panel a la vista: ella en una hoja estrecha, a un lado, y el panel entero ===== */
 /* Las dos hojas son hermanas: la misma altura, el mismo borde y la misma sombra. En la de ella todo baja a la
@@ -2440,7 +2448,8 @@ button.mo-cifra:hover{background:var(--alza)}
   .escenario{padding:0 14px}
   .marca{gap:10px;font-size:22px;letter-spacing:.08em}
   .marca img{height:28px}
-  .marca b{padding-left:10px}
+  .marca b{height:28px;padding-left:12px}
+  .marca b img{height:21px}
   .reloj{display:none}
   :root{--cabe-ancho:110px;--tira:56px}
   /* en dos lineas, una por cuenta, y sin la raya que las separaba de lado */
