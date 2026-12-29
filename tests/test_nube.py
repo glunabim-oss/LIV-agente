@@ -6,6 +6,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -14,6 +15,7 @@ import time
 import unittest
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
@@ -419,6 +421,36 @@ class SinRedTests(unittest.TestCase):
             self.assertIsNone(aparatos.de_llave(llave, "ventana"))
         except Fallo as fallo:
             self.assertEqual(fallo.code, "APARATOS_ROTO")
+
+
+@unittest.skipUnless(HAY_SERVIDOR, "es del servidor")
+class ApagarTests(unittest.TestCase):
+    """systemd avisa a LIV y a quien la abrio: la senal llega repetida, y antes se quedaba esperandose a si misma."""
+
+    def test_a_repeated_signal_does_not_leave_it_hanging(self):
+        def una(_):
+            d = Path(tempfile.mkdtemp(prefix="liv-apaga-"))
+            try:
+                (d / "llave").write_bytes(Fernet.generate_key())
+                p = puerto_libre()
+                entorno = {**{k: v for k, v in os.environ.items() if k in ("PATH", "PYTHONPATH", "LANG", "TMPDIR")}, "HOME": str(d), "LOCALAPPDATA": str(d), "LIV_LLAVE": str(d / "llave"),
+                           "LIV_DIRECCION": f"http://127.0.0.1:{p}", "LIV_PUERTO": str(p), "PYTHONDONTWRITEBYTECODE": "1"}
+                with subprocess.Popen([sys.executable, str(RAIZ / "liv_nube.py")], env=entorno, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL) as liv:
+                    for linea in liv.stdout:
+                        if b"en marcha" in linea:
+                            break
+                    for _ in range(40):
+                        if liv.poll() is None:
+                            liv.send_signal(signal.SIGTERM)
+                    try:
+                        return liv.wait(20)
+                    except subprocess.TimeoutExpired:
+                        liv.kill()
+                        return "colgada"
+            finally:
+                shutil.rmtree(d, True)
+        with ThreadPoolExecutor(3) as varias:
+            self.assertEqual(list(varias.map(una, range(9))), [0] * 9)
 
 
 @unittest.skipUnless(HAY_SERVIDOR and shutil.which("bash"), "es del servidor")

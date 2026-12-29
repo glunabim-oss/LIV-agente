@@ -24,7 +24,10 @@ sudo grep -q 482915 -r $A && { echo "MAL: el PIN esta escrito"; exit 1; }
 ! ss -ltnH | awk '{print $4}' | grep -E ':47831$' | grep -vq '^127\.0\.0\.1:' || { echo "MAL: LIV escucha fuera"; exit 1; }
 echo "bien: LIV solo escucha dentro"
 if systemctl is-active -q liv; then
-  sudo liv reinicia > /dev/null
+  T=$SECONDS; sudo liv reinicia > /dev/null; T=$((SECONDS - T))
+  [ $T -lt 15 ] || { echo "MAL: ha tardado $T segundos en reiniciarse"; exit 1; }
+  sudo journalctl -u liv --no-pager | grep -q "timed out. Killing" && { echo "MAL: no se apaga sola y hay que matarla"; exit 1; }
+  echo "bien: se apaga y vuelve en $T segundos"
   for _ in $(seq 40); do [ "$(pide -X POST -d '{}' "https://$D/entra/estado" || true)" = 200 ] && break; sleep 1; done
   espera "$(dato aparato)" Tablet "tras reiniciar, la tablet sigue dada de alta"
   espera "$(pide -X POST -d '{}' "https://$D/api/estado")" 401 "pero vuelve a pedir el PIN"

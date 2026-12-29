@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import datetime as dt
 import os
+import queue
 import signal
 import sys
 import threading
@@ -96,6 +97,12 @@ def main() -> int:
     liv = Liv(sentidos=SinMotores())
     if recuperada:
         liv.decir.append(recuperada)
+    # systemd avisa a LIV y a quien la abrio, asi que la senal llega repetida. Si la segunda corta a la primera dentro de salir.set(),
+    # se queda esperandose a si misma. Una SimpleQueue si se puede usar desde una senal; quien toca salir es otro hilo.
+    avisos: queue.SimpleQueue = queue.SimpleQueue()
+    threading.Thread(target=lambda: (avisos.get(), liv.salir.set()), daemon=True, name="liv-salir").start()
+    for s in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(s, lambda *_: avisos.put(None))
     PuertaNube.direccion = direccion
     servidor = Servidor(liv, int(os.environ.get("LIV_PUERTO") or PUERTO), PuertaNube)
     threading.Thread(target=servidor.serve_forever, daemon=True, name="liv-servidor").start()
@@ -103,8 +110,6 @@ def main() -> int:
     # Con el PC encendido, los pagos y los pedidos que llegan por correo los mira el: aqui solo se asoma.
     threading.Thread(target=correo.ronda, args=(liv.salir,), daemon=True, name="liv-correo",
                      kwargs={"y_luego": lambda: ejecuta_correo.ronda(lambda: pedidos.ronda() if gemela.me_toca() else None)}).start()
-    for s in (signal.SIGTERM, signal.SIGINT):
-        signal.signal(s, lambda *_: liv.salir.set())
     print(f"LIV {VERSION} en marcha en el servidor.", flush=True)
     try:
         dicho = actualiza.ha_arrancado()
