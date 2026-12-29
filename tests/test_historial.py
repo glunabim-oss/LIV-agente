@@ -11,7 +11,7 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
-from nucleo import control_cad, autocad, almacen, copia, copia_plano, herramientas, historial, lugar, operaciones as op, permiso, plano, programas
+from nucleo import almacen, autocad, control, copia, copia_plano, declara, en_palabras, herramientas, historial, lugar, operaciones as op, permiso, plano, programas
 from nucleo.errores import Fallo
 from nucleo.propuesta import Propuesta
 from tests.apoyo import casa_de_prueba
@@ -90,7 +90,7 @@ class PlanoTests(ConHistorial):
         self.assertEqual(self.acad.mandado, [])
         # y si falla justo en el «voy a enviar», tampoco
         suya = plano.propone(LIMPIA)
-        with mock.patch.object(control_cad.Apunte, "envia", side_effect=Fallo("x", "ALMACEN_DISCO", 500)), self.assertRaises(Fallo) as f:
+        with mock.patch.object(control.Apunte, "envia", side_effect=Fallo("x", "ALMACEN_DISCO", 500)), self.assertRaises(Fallo) as f:
             plano.hace(LIMPIA, suya)
         self.assertEqual((f.exception.code, self.acad.mandado), ("PLANO_SIN_ANOTAR", []))
         self.assertIn("No se hizo", historial.cuenta({}))
@@ -209,18 +209,18 @@ class PlanoTests(ConHistorial):
         args = {"resuelve": "se_hizo"}
         mano = herramientas.por_nombre()["cambios_en_planos"]
         self.assertEqual((mano.espera(args), mano.espera({})), (True, False))
-        propuesta = control_cad.propone(args)
+        propuesta = declara.propone(args)
         tarjeta = permiso.claro("cambios_en_planos", args, propuesta)
         self.assertEqual((tarjeta["donde"], tarjeta["puntos"][1]), ("AutoCAD · Planta.dwg", "La persona dice que se hizo."))
         with self.assertRaisesRegex(Fallo, "con su clic"):
-            control_cad.cambios(args)
-        self.assertIn("Apuntado", control_cad.cambios(args, propuesta))
+            declara.cambios(args)
+        self.assertIn("Apuntado", declara.cambios(args, propuesta))
         o = self.una().op
         self.assertEqual((o.estado, o.ultimo.sabido, o.declarado), ("resuelta_por_ti", op.SIN_RESPUESTA, "se_hizo"))
         self.assertIn("La persona dice que se hizo.", historial.cuenta({}))
         self.assertTrue(plano.propone(OTRA), "y el dibujo queda libre")
         with self.assertRaisesRegex(Fallo, "ningún cambio sin aclarar"):
-            control_cad.propone(args)
+            declara.propone(args)
 
     def test_the_same_file_opened_again_warns(self):
         self.sin_saber()
@@ -372,9 +372,9 @@ class CorteTests(unittest.TestCase):
         guion = f"""
 import os, sys
 from pathlib import Path
-from nucleo import lugar, control_cad
+from nucleo import control, lugar
 lugar.OPERACIONES = Path(sys.argv[1])
-a = control_cad.Apunte({{"pid": 7, "id": "d1"}}, "plano_autocad", [], [{{"cmd": "erase_entities", "params": {{"handles": ["A"]}}}}], {{"dibujo": "Planta.dwg", "que": "Limpiar el plano"}})
+a = control.Apunte({{"pid": 7, "id": "d1"}}, "plano_autocad", [], [{{"cmd": "erase_entities", "params": {{"handles": ["A"]}}}}], {{"dibujo": "Planta.dwg", "que": "Limpiar el plano"}})
 if {tras!r} == "enviar":
     a.envia()
 os._exit(9)
@@ -390,7 +390,7 @@ os._exit(9)
         self.corta("enviar")
         self.assertIn("NO SÉ SI SE HIZO: LIV se cerró mientras AutoCAD trabajaba.", historial.cuenta({}))
         self.assertIn("cambio anterior", historial.dudoso({"pid": 7, "id": "d1", "titulo": "Planta.dwg"}))
-        self.assertIsNotNone(control_cad.pendiente({"pid": 7, "id": "d1"}), "y ocupa su dibujo")
+        self.assertIsNotNone(control.pendiente({"pid": 7, "id": "d1"}), "y ocupa su dibujo")
         self.assertEqual(almacen.eventos(almacen.lista(1)[0].op.id)[-1][3], "enviando", "mirar no escribe nada")
 
 
@@ -399,7 +399,7 @@ class AlmacenTests(unittest.TestCase):
         casa_de_prueba(self)
 
     def apunta(self, cual="d1"):
-        return control_cad.Apunte({"pid": 7, "id": cual}, "plano_autocad", [], [], {"dibujo": "Planta.dwg", "que": "Centrar el plano"})
+        return control.Apunte({"pid": 7, "id": cual}, "plano_autocad", [], [], {"dibujo": "Planta.dwg", "que": "Centrar el plano"})
 
     def test_without_a_base_reading_makes_none(self):
         self.assertEqual((almacen.lista(), almacen.eventos("x"), lugar.OPERACIONES.exists()), ([], [], False))
@@ -423,7 +423,7 @@ class AlmacenTests(unittest.TestCase):
         with self.assertRaises(almacen.Ocupado):
             self.apunta()
         self.apunta("d2")
-        dos.responde(ficha("plugin read timeout"))
+        dos.responde(op.SIN_RESPUESTA, "READ_TIMEOUT")
         with self.assertRaises(almacen.Ocupado):
             self.apunta()
 
@@ -432,12 +432,12 @@ class AlmacenTests(unittest.TestCase):
         guion = """
 import sys
 from pathlib import Path
-from nucleo import lugar, control_cad
+from nucleo import control, lugar
 from nucleo.errores import Fallo
 lugar.OPERACIONES = Path(sys.argv[1])
 sys.stdin.readline()
 try:
-    control_cad.Apunte({"pid": 7, "id": "d1"}, "plano_autocad", [], [], {}).envia()
+    control.Apunte({"pid": 7, "id": "d1"}, "plano_autocad", [], [], {}).envia()
     print("enviado")
 except Fallo as f:
     print(f.code)
@@ -538,9 +538,9 @@ except Fallo as f:
 
     def test_after_a_year_what_is_closed_goes_and_what_is_not_known_stays(self):
         cerrada, dudosa = self.apunta("vieja"), self.apunta("dudosa")
-        cerrada.no_sale(Fallo("x", "AUTOCAD_OTRO", 409))
+        cerrada.no_sale("AUTOCAD_OTRO")
         dudosa.envia()
-        dudosa.responde(ficha("plugin read timeout"))
+        dudosa.responde(op.SIN_RESPUESTA, "READ_TIMEOUT")
         con = sqlite3.connect(lugar.OPERACIONES)
         con.execute("UPDATE operaciones SET creada = '2020-01-01T00:00:00.000Z', cerrada = CASE cerrada WHEN '' THEN '' ELSE '2020-01-01T00:00:00.000Z' END")
         con.commit()
@@ -584,7 +584,7 @@ class CuentaTests(unittest.TestCase):
         """Tambien los estados que esta version no produce: si vienen de una mas nueva, se entienden."""
         def en(estado, sabido="", codigo="", veredicto=None, declarado=""):
             base = op.crea("autocad:7:d1", "plano_autocad", parametros={})
-            return historial.como_quedo(op.replace(base, estado=estado, veredicto=veredicto, declarado=declarado, intentos=(op.Intento("in_1", "x", "x", sabido, codigo),)))
+            return en_palabras.como_quedo(op.replace(base, estado=estado, veredicto=veredicto, declarado=declarado, intentos=(op.Intento("in_1", "x", "x", sabido, codigo),)))
         dichos = [en("completada", veredicto=op.dictamina(op.RESPONDIDO, op.COMO_EL_RESULTADO)), en("completada", veredicto=op.dictamina(op.SIN_RESPUESTA, op.COMO_EL_RESULTADO)),
                   en("completada", veredicto=op.dictamina(op.RESPONDIDO, op.ILEGIBLE)), en("parcial", veredicto=op.dictamina(op.RESPONDIDO, op.OTRA_COSA)),
                   en("no_consta", op.SIN_RESPUESTA, veredicto=op.dictamina(op.SIN_RESPUESTA, op.SIN_CAMBIOS)), en("fallida", op.RECHAZADO, "DOCUMENT_CHANGED"), en("fallida", op.RECHAZADO, "RARO"),

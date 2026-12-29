@@ -95,8 +95,8 @@ class ContratoTests(unittest.TestCase):
 
     def test_nobody_sets_an_agent_to_work_without_deciding_what_it_may_change(self):
         """Si aparece otro sitio que ponga a trabajar a un agente, esta prueba obliga a decir con que ejecucion."""
-        CON = {"turno": "la del turno", "encargos": "la del encargo", "monday_remoto": "solo propone", "reuniones": "solo entrega"}
-        DENTRO = {"agente": "sigue el suyo", "modela": "dentro del encargo", "servidor": "dentro del turno", "coordinador": "lo hace, no lo corre",
+        CON = {"turno": "la del turno", "encargos": "la del encargo", "monday_remoto": "solo propone", "procesa_reunion": "solo entrega"}
+        DENTRO = {"agente": "sigue el suyo", "redacta_acta": "dentro de la de la reunion", "modela": "dentro del encargo", "servidor": "dentro del turno", "coordinador": "lo hace, no lo corre",
                   "comprobar": "de la linea de ordenes: sin ejecucion, no puede cambiar nada"}
         hacen, ponen = set(), set()
         for ruta in NUCLEO.glob("*.py"):

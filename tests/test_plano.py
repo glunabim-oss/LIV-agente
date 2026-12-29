@@ -8,7 +8,7 @@ import threading
 import unittest
 from unittest import mock
 
-from nucleo import control_cad, autocad, agente, almacen, copia_plano, encargos, enlaces, ejecuta_revit, evidencia_cad as ev, guion_cad, herramientas, llaves, lugar, nube, orden_cad, permiso, plano, programas
+from nucleo import agente, almacen, autocad, control, copia_plano, declara, ejecuta_revit, encargos, enlaces, evidencia_cad as ev, guion_cad, herramientas, llaves, lugar, nube, orden_cad, permiso, plano, programas
 from nucleo.errores import Fallo
 from tests.apoyo import Red, casa_de_prueba, respuesta
 
@@ -503,7 +503,7 @@ class ComprobarTests(ConPlano):
         self.assertIn("un objeto no ha quedado como se esperaba: una línea de la capa «M-DUCTO» (código B1)", f.exception.claro)
         self.assertIn("Te lo he dejado centrado en AutoCAD", f.exception.claro)
         self.assertEqual(self.acad.enfocado, "B1")
-        self.assertIn("código B1", control_cad.cambios({}), "y se puede preguntar despues")
+        self.assertIn("código B1", declara.cambios({}), "y se puede preguntar despues")
 
     def test_each_thing_that_can_go_wrong_with_one_is_said_by_its_name(self):
         O, base = ev.Objeto, (0, 0, 0, 10, 2, 0)
@@ -706,9 +706,9 @@ class CabezaTests(ConPlano):
 
     def test_saying_how_it_ended_waits_for_the_click(self):
         """De punta a punta: el agente lo pide, sale la tarjeta y solo el clic lo apunta."""
-        apunte = control_cad.Apunte({"pid": 7, "id": "d1"}, "plano_autocad", [], [], {"dibujo": "Planta.dwg", "que": "Centrar el plano"})
+        apunte = control.Apunte({"pid": 7, "id": "d1"}, "plano_autocad", [], [], {"dibujo": "Planta.dwg", "que": "Centrar el plano"})
         apunte.envia()
-        apunte.responde(Fallo("x", "LO_QUE_SEA", 500))
+        apunte.responde(ev.op.SIN_RESPUESTA, "LO_QUE_SEA")
         apunte.observa("ilegible")
         a, visto = self.agente(self.usa("cambios_en_planos", {"resuelve": "no_se_hizo"}), self.fin(), self.fin()), []
         a.turno("mira, el plano no se ha movido", visto.append)

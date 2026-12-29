@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from nucleo import agenda, almacen, control_cad, correo, despacho, ejecuta_correo, herramientas, historial, lugar, montaje, operaciones as op, proyectos, vinculos
+from nucleo import agenda, almacen, control, correo, declara, despacho, ejecuta_correo, en_palabras, herramientas, historial, lugar, montaje, operaciones as op, proyectos, vinculos
 from nucleo.errores import Fallo
 from tests import buzon as B
 from tests.apoyo import png
@@ -60,7 +60,7 @@ class SaleTests(Correos):
         with mock.patch.object(correo, "entrega", entrega):
             self.assertEqual(self.pide(), "Enviado a luis@prueba.test. Queda copia en «Enviados».")
         o = self.una().op
-        self.assertEqual((visto, o.estado, historial.como_quedo(o)), (["enviando"], "completada", "Salió: tu servidor de correo lo aceptó."))
+        self.assertEqual((visto, o.estado, en_palabras.como_quedo(o)), (["enviando"], "completada", "Salió: tu servidor de correo lo aceptó."))
         self.assertIsNone(almacen.evidencia(o.id))
         self.assertEqual(len(self.salida.enviados), 1)
 
@@ -94,7 +94,7 @@ class SaleTests(Correos):
         dicho = self.pide(para="luis@prueba.test, nadie@rechaza.test")
         self.assertIn("El servidor NO ha admitido a: nadie@rechaza.test", dicho)
         o = self.una().op
-        self.assertEqual((o.estado, historial.como_quedo(o)), ("parcial", "Salió, pero no para todos: el servidor no admitió una dirección."))
+        self.assertEqual((o.estado, en_palabras.como_quedo(o)), ("parcial", "Salió, pero no para todos: el servidor no admitió una dirección."))
 
     def test_the_invitations_and_what_the_person_writes_go_the_same_way(self):
         correo.escribe({"para": "luis@prueba.test", "asunto": "Hola", "texto": "A mano."})
@@ -113,7 +113,7 @@ class CortesTests(Correos):
         for orden in ("MAIL", "RCPT", "DATA"):
             self.salida.corta_en = orden
             self.assertIn("No ha salido", self.falla("CORREO_CORTADO", self.pide))
-            self.assertEqual((self.una().op.estado, historial.como_quedo(self.una().op)), ("fallida", "No salió: se cortó la conexión antes de entregarlo."), orden)
+            self.assertEqual((self.una().op.estado, en_palabras.como_quedo(self.una().op)), ("fallida", "No salió: se cortó la conexión antes de entregarlo."), orden)
         self.salida.corta_en = ""
         self.assertFalse(historial.por_aclarar())
         self.assertNotIn("OJO", ejecuta_correo.propone(A_LUIS).detalle)
@@ -158,28 +158,28 @@ class CortesTests(Correos):
             self.salida.corta_tras = "acepta"
             self.falla("CORREO_DUDA", self.pide, asunto=como)
             self.salida.corta_tras = ""
-            control_cad.cierra(control_cad.busca(self.una().op.id), como)
-            self.assertEqual((self.una().op.estado, historial.como_quedo(self.una().op)), ("resuelta_por_ti", dice))
+            declara.cierra(control.busca(self.una().op.id), como)
+            self.assertEqual((self.una().op.estado, en_palabras.como_quedo(self.una().op)), ("resuelta_por_ti", dice))
             self.assertEqual("OJO: este mismo correo ya lo mandé" in ejecuta_correo.propone({**A_LUIS, "asunto": como}).detalle, ojo, como)
 
     def test_the_tool_that_writes_down_what_the_person_says_works_for_a_mail(self):
         self.duda()
         args = {"dibujo": "medic", "resuelve": "se_hizo"}
-        propuesta = control_cad.propone(args)
-        self.assertEqual(control_cad.claro(propuesta)["donde"], "Tu servidor de correo · Mediciones")
-        self.assertIn("Apuntado", control_cad.cambios(args, propuesta))
+        propuesta = declara.propone(args)
+        self.assertEqual(declara.claro(propuesta)["donde"], "Tu servidor de correo · Mediciones")
+        self.assertIn("Apuntado", declara.cambios(args, propuesta))
         self.assertIn("«Mediciones» (correo)", historial.cuenta({"programa": "correo"}))
 
     def test_if_liv_closes_while_sending_it_is_not_known_and_it_can_still_be_found(self):
         with mock.patch.object(correo, "entrega", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
             self.pide()
         self.assertEqual(self.una().op.estado, "incierta")
-        with mock.patch.object(almacen.op, "responde", side_effect=op.responde), mock.patch.object(control_cad.Apunte, "responde", side_effect=SystemExit), self.assertRaises(SystemExit):
+        with mock.patch.object(almacen.op, "responde", side_effect=op.responde), mock.patch.object(control.Apunte, "responde", side_effect=SystemExit), self.assertRaises(SystemExit):
             self.pide(asunto="Otro")
         self.assertEqual(self.una().op.estado, "enviando")
         self.falla("CORREO_EN_MARCHA", ejecuta_correo.propone, {**A_LUIS, "asunto": "Otro"})
         with mock.patch.object(almacen, "ARRANQUE", "la siguiente"):
-            self.assertEqual((self.una().op.estado, historial.como_quedo(self.una().op)), ("incierta", "NO SÉ SI SALIÓ: LIV se cerró mientras lo enviaba."))
+            self.assertEqual((self.una().op.estado, en_palabras.como_quedo(self.una().op)), ("incierta", "NO SÉ SI SALIÓ: LIV se cerró mientras lo enviaba."))
             self.contesta()
             self.assertIn("Salió", montaje.comprueba(self.una().op.id))
 
@@ -244,7 +244,7 @@ class CopiaDelServidorTests(Correos):
         self.salida.corta_tras = "acepta"
         dicho = self.pide()
         self.assertIn("El correo salió", dicho)
-        self.assertEqual((self.una().op.estado, historial.como_quedo(self.una().op)), ("completada", "Salió: está en «Enviados»."))
+        self.assertEqual((self.una().op.estado, en_palabras.como_quedo(self.una().op)), ("completada", "Salió: está en «Enviados»."))
 
     def test_if_it_is_not_there_yet_it_says_where_to_look(self):
         self.assertIn("Mira en «Enviados» dentro de unos minutos", self.duda("pierde"))

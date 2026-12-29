@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from nucleo import almacen, control_cad, ejecuta_revit, enlaces, evidencia_revit as ev, hilo, historial, llaves, manejo, montaje, operaciones as op, permiso, procesos, programas, revit, trabajos
+from nucleo import almacen, control, declara, ejecuta_revit, enlaces, evidencia_revit as ev, hilo, historial, llaves, manejo, montaje, operaciones as op, permiso, procesos, programas, revit, trabajos
 from nucleo.errores import Fallo
 from nucleo.evidencia_revit import Visto
 from tests.apoyo import casa_de_prueba
@@ -310,8 +310,8 @@ class SinSaberTests(ConRevit):
         self.bloquea("PLANO_SIN_ACLARAR", lambda: programas.propone(self.orden("manage_documents", action="save")))
         self.assertTrue(self.pide("query_sql", sql="SELECT 1", docKey="proy-1"), "leer si")
         self.assertTrue(self.pide("manage_dialogs", action="click"), "y contestar un cuadro, que puede ser lo que lo tiene parado")
-        fila = control_cad.busca(self.una().op.id)
-        self.assertEqual(control_cad.cierra(fila, "no_se_hizo"), op.DECLARA["no_se_hizo"])
+        fila = control.busca(self.una().op.id)
+        self.assertEqual(declara.cierra(fila, "no_se_hizo"), op.DECLARA["no_se_hizo"])
         self.assertTrue(programas.propone(self.orden("transform_elements", action="delete", elementIds=[102])))
 
     def test_something_long_is_followed_until_it_ends(self):

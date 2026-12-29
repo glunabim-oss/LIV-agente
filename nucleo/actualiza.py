@@ -22,7 +22,7 @@ import urllib.error
 import zipfile
 from pathlib import Path, PurePosixPath
 
-from . import VERSION, almacen, encargos, historial, lugar, red, reuniones
+from . import VERSION, almacen, encargos, historial, lugar, red, reunion
 from .errores import Fallo
 
 REPO = "glunabim-oss/LIV-agente"
@@ -171,7 +171,7 @@ def _libre() -> None:
     """No se reinicia con algo a medias."""
     if any(e.como == "marcha" for e in encargos.TODOS):
         raise Fallo("Tengo un encargo en marcha. Cuando acabe, o si lo paras, me reinicio.", "OCUPADA", 409)
-    if any(r["estado"] == "grabando" for r in reuniones._todo()["reuniones"]):
+    if any(r["estado"] == "grabando" for r in reunion.lee()["reuniones"]):
         raise Fallo("Estoy grabando una reunión. Termínala y me reinicio.", "OCUPADA", 409)
 
 

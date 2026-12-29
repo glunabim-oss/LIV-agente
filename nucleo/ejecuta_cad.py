@@ -11,7 +11,7 @@ import os
 import re
 import time
 
-from . import almacen, autocad, camino, control_cad, evidencia_cad as ev, historial, operaciones, orden_cad, programas, sitios
+from . import almacen, autocad, camino, control, en_palabras, evidencia_cad as ev, operaciones, orden_cad, programas, sitios
 from .errores import Fallo
 from .propuesta import Propuesta
 
@@ -20,7 +20,15 @@ TOPE = 40_000                                     # objetos de un dibujo; con ma
 
 def lleva(dibujo: dict, anota, prepara, manda):
     """El camino de todo cambio (`camino`), en AutoCAD. Quien llama tiene `autocad.CAD`."""
-    return camino.lleva(dibujo, autocad.fija, anota, prepara, manda)
+    return camino.lleva(dibujo, autocad.fija, anota, prepara, manda, _sabe)
+
+
+def _sabe(exc: BaseException) -> tuple[str, str]:
+    """Que consta con un fallo de AutoCAD, y su clave."""
+    sabido = ev.sabido(exc)
+    if not isinstance(exc, Fallo):
+        return sabido, type(exc).__name__
+    return sabido, (en_palabras.CON_ERROR if sabido == operaciones.SIN_RESPUESTA and not ev.se_corto(exc) else "") + ev.codigo(exc)
 
 
 def foto() -> ev.Foto:
@@ -66,12 +74,12 @@ def cuenta(como) -> dict:
 
 
 def aclara(dibujo: dict) -> str:
-    return control_cad.aclara(dibujo, _mira_como_quedo)
+    return control.aclara(dibujo, _mira_como_quedo)
 
 
 def comprueba(cual: str) -> str:
     """El boton «Que lo mire LIV»: mirar el plano y ver si aquel cambio se hizo. Solo lee."""
-    fila = control_cad.busca(cual)
+    fila = control.busca(cual)
     pid, suyo = sitios.partes(fila.op.destino)
     dibujo = {"pid": pid, "id": suyo, "titulo": fila.tarjeta.get("dibujo") or ""}
     with autocad.CAD:
@@ -81,7 +89,7 @@ def comprueba(cual: str) -> str:
         except Fallo as fallo:
             raise Fallo(f"Para comprobarlo tengo que ver «{dibujo['titulo'] or 'ese dibujo'}» tal como quedó, y no lo tengo delante. Ponlo delante en AutoCAD y vuelve a pulsar. "
                         "Si ya lo cerraste, míralo tú y dime cómo está.", "PLANO_NO_DELANTE", 409) from fallo
-        return control_cad.lo_que_se_vio(fila, _mira_como_quedo(fila, dibujo))
+        return control.lo_que_se_vio(fila, _mira_como_quedo(fila, dibujo))
 
 
 def _mira_como_quedo(fila: almacen.Fila, dibujo: dict) -> operaciones.Operacion:
@@ -89,14 +97,14 @@ def _mira_como_quedo(fila: almacen.Fila, dibujo: dict) -> operaciones.Operacion:
     # Aqui nadie mas de LIV esta escribiendo: si pone «enviando» es que no se pudo anotar como acabo.
     fila, prueba = dataclasses.replace(fila, op=operaciones.al_abrir(fila.op)), almacen.evidencia(fila.op.id)
     if prueba is None:
-        raise control_cad.sin_aclarar(fila)
+        raise control.sin_aclarar(fila)
     if "suelta" in prueba:
-        que, sigue = _mira_suelta(dibujo, prueba, not historial.contesto_mal(fila.op.ultimo))
+        que, sigue = _mira_suelta(dibujo, prueba, not en_palabras.contesto_mal(fila.op.ultimo))
         como = None
     else:
         antes = ev.Foto.leida(prueba["foto"])
         que, como, sigue, _hay = como_queda(dibujo, antes, prueba["ordenes"], fila.op.ultimo.sabido, prueba["mm"], prueba["factor"])
-    return control_cad.guarda_vista(fila, que, sigue, cuenta(como))
+    return control.guarda_vista(fila, que, sigue, cuenta(como))
 
 
 # ───── Las ordenes de una en una (`usar_programa`) ─────
@@ -109,8 +117,8 @@ def suelta(dibujo: dict, herramienta: str, datos: dict, que: str, puntos: list, 
         contador, archivo = _de_antes(dibujo)
         return "", {"suelta": True, "contador": contador, "rastro": rastro, "aparte": None if rastro else _aparte(herramienta, datos, archivo)}, archivo
 
-    control_cad.autorizado(dibujo, historial.SUELTA, control_cad.de_suelta(herramienta, datos), repite, lambda: _de_antes(dibujo)[1])
-    hecho = lleva(dibujo, lambda: control_cad.Apunte.suelta(dibujo, herramienta, datos, que, puntos, (repite or {}).get("id", "")), prepara, manda)
+    control.autorizado(dibujo, en_palabras.SUELTA, control.de_suelta(herramienta, datos), repite, lambda: _de_antes(dibujo)[1])
+    hecho = lleva(dibujo, lambda: control.Apunte.suelta(dibujo, herramienta, datos, que, puntos, (repite or {}).get("id", "")), prepara, manda)
     apunte, fallo = hecho.apunte, hecho.fallo
     if fallo is None:
         apunte.observa(operaciones.ILEGIBLE)      # AutoCAD dice que esta hecho; nadie lo ha comprobado, y asi se apunta
@@ -118,19 +126,19 @@ def suelta(dibujo: dict, herramienta: str, datos: dict, que: str, puntos: list, 
     if hecho.sabido == operaciones.REVERTIDO:
         apunte.observa(operaciones.ILEGIBLE)
         raise fallo
-    corto = not historial.contesto_mal(apunte.op.ultimo)
+    corto = not en_palabras.contesto_mal(apunte.op.ultimo)
     vista, sigue = _mira_suelta(dibujo, hecho.prueba, corto)
     apunte.observa(vista, sigue)
     if apunte.op.estado in operaciones.SIN_EFECTO:
         if not corto:
             raise fallo                           # dio un error y no se ve nada: lo que dijo es lo util
-        dice = historial.como_quedo(apunte.op)
-        fallo = Fallo(dice + " " + control_cad.SI_LO_PIDE, "PLANO_NO_CONSTA", 502)
+        dice = en_palabras.como_quedo(apunte.op)
+        fallo = Fallo(dice + " " + control.SI_LO_PIDE, "PLANO_NO_CONSTA", 502)
         fallo.claro = dice
         raise fallo
     porque = "" if corto else (f" AutoCAD contestó con un error ({str(fallo)[:300]}), "
                                + ("pero algo ha cambiado." if vista == operaciones.OTRA_COSA else "y no puedo comprobar si llegó a hacer algo."))
-    fallo = control_cad.sin_saber(apunte.op, porque)
+    fallo = control.sin_saber(apunte.op, porque)
     fallo.claro = "No sé si se hizo. Mira el plano y dime si está hecho o no."
     raise fallo
 
@@ -233,8 +241,8 @@ def para_pedir(herramienta: str, datos: dict) -> dict:
     with autocad.CAD:
         dibujo = autocad.confirma(herramienta == "dwg_open_drawing")
         if herramienta not in autocad.NO_ESCRIBEN:
-            control_cad.libre(dibujo)
-            repite = control_cad.si_se_repite(dibujo, historial.SUELTA, control_cad.de_suelta(herramienta, datos), lambda: _de_antes(dibujo)[1])
+            control.libre(dibujo)
+            repite = control.si_se_repite(dibujo, en_palabras.SUELTA, control.de_suelta(herramienta, datos), lambda: _de_antes(dibujo)[1])
             if repite:
                 return {**dibujo, "repite": repite}
     return dibujo

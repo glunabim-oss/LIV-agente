@@ -28,7 +28,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import agenda, archivos, contactos, lugar, monday, monday_proyectos, pc, proyectos, reuniones, tareas, vinculos
+from . import agenda, archivos, contactos, lugar, monday, monday_proyectos, pc, proyectos, reunion, tareas, vinculos
 from .errores import Fallo
 
 CLASES = {"proyecto": "Proyectos", "cliente": "Clientes", "equipo": "Equipos", "tema": "Temas"}
@@ -398,7 +398,7 @@ def al_dia() -> None:
         por_nombre = {agenda._plano(nombre): nombre for nombre in todas.values()}
         de_aqui = [o["p"] for o in obras if o["p"]]
         reparto = proyectos._reparto(de_aqui) if de_aqui else {}
-        actas = sorted(reuniones._todo()["reuniones"], key=lambda r: -r["cuando"])
+        actas = sorted(reunion.lee()["reuniones"], key=lambda r: -r["cuando"])
         gente = contactos._todo()["contactos"]
         for o in obras:
             n, p, suyo = o["nota"], o["p"], clientes.get(agenda._plano(o["cliente"]))
@@ -789,7 +789,7 @@ def _vista(n: Nota, notas: list[Nota], obras: list[dict], enteros: dict) -> dict
         out["gente"] = [{"nombre": c["nombre"], "es": c["nota"]} for c in contactos._todo()["contactos"] if agenda._plano(c["empresa"]) in claves]
     if e:
         p, m, yo = e["p"], e["m"], agenda._plano(n.nombre)
-        actas = [r for r in reuniones._todo()["reuniones"] if p and r["proyecto"] == p["id"]]
+        actas = [r for r in reunion.lee()["reuniones"] if p and r["proyecto"] == p["id"]]
         pasado = [{"cuando": a["cuando"], "texto": a["texto"], "junta": False} for a in (p["bitacora"] if p else [])] \
             + [{"cuando": r["cuando"], "texto": r["titulo"], "junta": True} for r in actas]
         por_id = {x.id: x for x in notas}

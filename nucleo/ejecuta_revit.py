@@ -12,7 +12,7 @@ import dataclasses
 import hashlib
 import json
 
-from . import almacen, control_cad, evidencia_revit as ev, hilo, historial, operaciones as op, orden_revit, programas, revit, sitios
+from . import almacen, control, en_palabras, evidencia_revit as ev, hilo, operaciones as op, orden_revit, programas, revit, sitios
 from .camino import lleva
 from .errores import Fallo
 from .evidencia_revit import Visto
@@ -214,7 +214,7 @@ def _propone_cola(datos: dict) -> dict:
     if datos.get("docKey") and datos["docKey"] != dibujo["id"]:
         raise Fallo(f"Lo que quieres aplicar es de otro modelo, y en Revit está delante «{dibujo['titulo']}». No he tocado nada.", "REVIT_OTRO", 409)
     de_otro_chat()
-    aclarado = control_cad.aclara(dibujo, _mira_como_quedo)
+    aclarado = control.aclara(dibujo, _mira_como_quedo)
     filas = lee_cola(dibujo["id"]) if revit.al_dia(dibujo) else []
     if not filas:
         raise Fallo("No hay ningún cambio preparado en este modelo. Prepáralos antes con stage_sql.", "REVIT_NADA", 409)
@@ -226,7 +226,7 @@ def _propone_cola(datos: dict) -> dict:
                     "REVIT_IGUAL", 409)
     _ensaya(dibujo["id"], datos)
     huella = _huella(filas)
-    repite = control_cad.si_se_repite(dibujo, COLA, {"huella": huella}, dibujo["archivo"])
+    repite = control.si_se_repite(dibujo, COLA, {"huella": huella}, dibujo["archivo"])
     claro, detalle = orden_revit.de_cola(filas, vivo, ya, fijos, _PREPARA["chat"] is None)
     if aclarado:
         claro["ojo"] = [aclarado, *claro["ojo"]]
@@ -286,10 +286,10 @@ def _aplica_cola(aprobado: dict, datos: dict) -> str:
                 raise
             raise Fallo("Revit lo ha rechazado y lo ha deshecho entero: " + "; ".join(_porque(hay)) + ". El modelo está como estaba.", "REVIT_DESHECHO", 409) from None
     parametros = {"huella": aprobado["huella"]}
-    control_cad.autorizado(aprobado, COLA, parametros, aprobado.get("repite"), aprobado["archivo"])
+    control.autorizado(aprobado, COLA, parametros, aprobado.get("repite"), aprobado["archivo"])
     claro = aprobado["claro"]
     tarjeta = {"dibujo": aprobado["titulo"], "que": claro["que"], "puntos": claro["puntos"], "suelta": True, **({"repite": aprobado["repite"]["id"]} if aprobado.get("repite") else {})}
-    hecho = lleva(aprobado, revit.fija, lambda: control_cad.Apunte(aprobado, COLA, [], [], tarjeta, parametros), prepara, manda, _sabe("apply_changes", datos))
+    hecho = lleva(aprobado, revit.fija, lambda: control.Apunte(aprobado, COLA, [], [], tarjeta, parametros), prepara, manda, _sabe("apply_changes", datos))
     if hecho.sabido == op.RESPONDIDO:
         _PREPARA["chat"] = None
     que, cuenta, sigue = _como_queda(aprobado, guardadas["filas"], guardadas["vivo"], hecho.sabido)
@@ -301,7 +301,7 @@ def _aplica_cola(aprobado: dict, datos: dict) -> str:
 def _sabe(herramienta: str, datos: dict):
     def sabe(exc):
         cual = ev.sabido(exc, herramienta, datos)
-        return cual, (historial.CON_ERROR if cual == op.SIN_RESPUESTA and ev.contesto(exc) else "") + ev.codigo(exc)
+        return cual, (en_palabras.CON_ERROR if cual == op.SIN_RESPUESTA and ev.contesto(exc) else "") + ev.codigo(exc)
     return sabe
 
 
@@ -342,17 +342,17 @@ def _acaba(hecho, cola: str = "") -> str:
     """Lo que se le cuenta al modelo de LIV. Lo que no consta que quedara bien sale como fallo."""
     o = hecho.apunte.op
     sin_anotar = "" if hecho.apunte.anotado else "\nOJO: esto no lo he podido anotar en el historial. Mira si queda sitio en el disco."
-    dice = historial.como_quedo(o)
+    dice = en_palabras.como_quedo(o)
     if o.estado in ("completada", "parcial"):
         return dice + cola + ("" if o.estado == "completada" else " Cuéntaselo así a la persona, y no lo repitas por tu cuenta.") + sin_anotar
     if hecho.sabido == op.REVERTIDO and o.estado == "fallida":
         raise hecho.fallo
     if o.estado in op.SIN_EFECTO:
-        fallo = Fallo(dice + " " + control_cad.si_lo_pide(o) + sin_anotar, "PLANO_NO_CONSTA", 502)
+        fallo = Fallo(dice + " " + control.si_lo_pide(o) + sin_anotar, "PLANO_NO_CONSTA", 502)
         fallo.claro = dice
         raise fallo
     porque = f" Revit contestó con un error ({str(hecho.fallo)[:300]})." if hecho.fallo and ev.contesto(hecho.fallo) else f" {hecho.fallo}" if getattr(hecho.fallo, "code", "") == "REVIT_SIGUE" else ""
-    fallo = control_cad.sin_saber(o, porque + sin_anotar)
+    fallo = control.sin_saber(o, porque + sin_anotar)
     fallo.claro = getattr(hecho.fallo, "claro", "") if getattr(hecho.fallo, "code", "") == "REVIT_SIGUE" else ""
     fallo.claro = (fallo.claro + " " if fallo.claro else "") + "No sé si se hizo. Mira el modelo y dime si está hecho o no."
     raise fallo
@@ -384,7 +384,7 @@ def _comprobables(herramienta: str, datos: dict) -> list[dict]:
 
 def suelta(dibujo: dict, herramienta: str, datos: dict, como: str):
     """Mandar una orden suelta: apuntada antes, mandada una vez y, si se puede, comprobada en el modelo."""
-    parametros, repite = control_cad.de_suelta(herramienta, datos), dibujo.get("repite")
+    parametros, repite = control.de_suelta(herramienta, datos), dibujo.get("repite")
     hace, visto = orden_revit.tarjeta(herramienta, datos, como), {}
 
     def prepara():
@@ -399,9 +399,9 @@ def suelta(dibujo: dict, herramienta: str, datos: dict, como: str):
         if no := revit.dice_que_no(dicho):
             raise Fallo(no, "MCP_FALLO", 502)
         return dicho
-    control_cad.autorizado(dibujo, historial.SUELTA, parametros, repite, dibujo["archivo"])
+    control.autorizado(dibujo, en_palabras.SUELTA, parametros, repite, dibujo["archivo"])
     tarjeta = {"dibujo": dibujo["titulo"], "que": hace["que"], "puntos": hace["puntos"], "suelta": True, **({"repite": repite["id"]} if repite else {})}
-    hecho = lleva(dibujo, revit.fija, lambda: control_cad.Apunte(dibujo, historial.SUELTA, [], [], tarjeta, parametros), prepara, manda, _sabe(herramienta, datos))
+    hecho = lleva(dibujo, revit.fija, lambda: control.Apunte(dibujo, en_palabras.SUELTA, [], [], tarjeta, parametros), prepara, manda, _sabe(herramienta, datos))
     if hecho.sabido == op.RESPONDIDO or hecho.sabido == op.REVERTIDO and visto["filas"]:
         que, cuenta, sigue = _como_queda(dibujo, visto["filas"], visto["vivo"], hecho.sabido) if visto["filas"] else (op.ILEGIBLE, None, False)
     elif hecho.sabido == op.REVERTIDO:
@@ -433,18 +433,18 @@ def _mira_como_quedo(fila: almacen.Fila, dibujo: dict) -> op.Operacion:
     """Preguntarle al modelo por un cambio que quedo sin saberse, y anotarlo."""
     fila, prueba = dataclasses.replace(fila, op=op.al_abrir(fila.op)), almacen.evidencia(fila.op.id)
     if prueba is None or "revit" not in prueba:
-        raise control_cad.sin_aclarar(fila)
+        raise control.sin_aclarar(fila)
     filas, antes = prueba["revit"], [Visto(**v) for v in prueba["antes"]]
     if filas:
         que, cuenta, sigue = _como_queda(dibujo, filas, antes, fila.op.ultimo.sabido)
     else:
-        que, cuenta, sigue = _mira_suelta(dibujo, prueba, [], [], not historial.contesto_mal(fila.op.ultimo))
-    return control_cad.guarda_vista(fila, que, sigue, cuenta.escrita() if cuenta else None)
+        que, cuenta, sigue = _mira_suelta(dibujo, prueba, [], [], not en_palabras.contesto_mal(fila.op.ultimo))
+    return control.guarda_vista(fila, que, sigue, cuenta.escrita() if cuenta else None)
 
 
 def comprueba(cual: str) -> str:
     """El boton «Que lo mire LIV»."""
-    fila = control_cad.busca(cual)
+    fila = control.busca(cual)
     pid, suyo = sitios.partes(fila.op.destino)
     dibujo = {"programa": "revit", "pid": pid, "id": suyo, "titulo": fila.tarjeta.get("dibujo") or "", "archivo": fila.tarjeta.get("archivo") or ""}
     with revit.REVIT:
@@ -454,7 +454,7 @@ def comprueba(cual: str) -> str:
         except Fallo as fallo:
             raise Fallo(f"Para comprobarlo tengo que ver «{dibujo['titulo'] or 'ese modelo'}» abierto, y no lo tengo delante. Ponlo delante en Revit y vuelve a pulsar. "
                         "Si ya lo cerraste, míralo tú y dime cómo está.", "PLANO_NO_DELANTE", 409) from fallo
-        return control_cad.lo_que_se_vio(fila, _mira_como_quedo(fila, dibujo))
+        return control.lo_que_se_vio(fila, _mira_como_quedo(fila, dibujo))
 
 
 # ───── Lo que `programas` le deja a este modulo (`programas.Ejecutor`; se lo pone `montaje`) ─────
@@ -466,11 +466,11 @@ def para_pedir(herramienta: str, datos: dict) -> dict:
             return _propone_cola(datos)
         if revit.no_escribe(herramienta, datos):
             if herramienta == "manage_documents" and datos.get("action") in revit.GUARDA:
-                control_cad.libre(revit.delante())
+                control.libre(revit.delante())
             return {"programa": "revit", "pid": "", "id": "", "titulo": "", "archivo": ""}
         dibujo = revit.delante()
-        control_cad.aclara(dibujo, _mira_como_quedo)
-        repite = control_cad.si_se_repite(dibujo, historial.SUELTA, control_cad.de_suelta(herramienta, datos), dibujo["archivo"])
+        control.aclara(dibujo, _mira_como_quedo)
+        repite = control.si_se_repite(dibujo, en_palabras.SUELTA, control.de_suelta(herramienta, datos), dibujo["archivo"])
         return {**dibujo, **({"repite": repite} if repite else {})}
 
 
@@ -485,7 +485,7 @@ def manda(herramienta: str, datos: dict, como: str, propuesta: Propuesta | None)
             return _aplica_cola(propuesta.dibujo, datos)
         if revit.no_escribe(herramienta, datos):
             if herramienta == "manage_documents" and datos.get("action") in revit.GUARDA:
-                control_cad.libre(revit.delante())
+                control.libre(revit.delante())
             dicho = revit.llama(herramienta, datos, revit.ESCRIBIR, programas.CABE)
             if no := revit.dice_que_no(dicho):
                 raise Fallo(no, "MCP_FALLO", 502)

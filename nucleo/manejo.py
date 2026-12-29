@@ -107,8 +107,8 @@ def veda(quien: dict) -> str:
         return "Parece un banco, un pago o tus contraseñas: eso lo haces tú."
     from . import sitios
     if suyo := next((s.id for s in sitios.SITIOS.values() if s.exe == programa), ""):
-        from . import control_cad                  # con el raton tambien se cambia un plano: el mismo control
-        return control_cad.quieto(suyo)
+        from . import control                  # con el raton tambien se cambia un plano: el mismo control
+        return control.quieto(suyo)
     return ""
 
 

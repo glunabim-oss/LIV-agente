@@ -3,7 +3,7 @@ import datetime as dt
 import json
 from unittest import mock
 
-from nucleo import cartera, escenas, lugar, monday_areas, monday_proyectos as mp, proyectos, reuniones
+from nucleo import cartera, escenas, lugar, monday_areas, monday_proyectos as mp, proyectos, reunion
 from nucleo.errores import Fallo
 from tests.monday_api_falsa import un_tablero
 from tests.test_monday_proyectos import E, G, ConProyectos
@@ -75,7 +75,7 @@ class CarteraTests(ConProyectos):
         f = self.ve(1)["ficha"]
         self.assertEqual((f["entrega"], f["entrega_alli"]), ("2027-02-20", "lunes 1 de marzo de 2027"))
         self.assertEqual([r["titulo"] for r in f["reuniones"]], ["Suya"])
-        self.assertEqual(len(reuniones._todo()["reuniones"]), 2)
+        self.assertEqual(len(reunion.lee()["reuniones"]), 2)
 
     def test_what_liv_has_just_touched_is_shown_over_one_of_monday(self):
         proyectos.pon("Torre Norte")

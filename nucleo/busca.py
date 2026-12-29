@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 
-from . import agenda, contactos, estante, monday, pc, proyectos, reuniones, tablero, tareas
+from . import agenda, contactos, estante, monday, pc, proyectos, reunion, tablero, tareas
 
 DE_CADA = 4                     # de cada clase
 TODO = 14
@@ -44,7 +44,7 @@ def _suyos():
         lambda: ({"que": "tarea", "n": t["id"], "t": tareas.que(t), "d": " · ".join(x for x in (tareas._corto(t["para"], hoy) if t["para"] else "", t["proyecto"]) if x), "x": ""}
                  for t in tareas._todo()["tareas"] if not t["hecha"]),
         _citas,
-        lambda: ({"que": "reunion", "n": r["id"], "t": r["titulo"], "d": reuniones._dia_corto(r), "x": ""} for r in reuniones._todo()["reuniones"]),
+        lambda: ({"que": "reunion", "n": r["id"], "t": r["titulo"], "d": reunion.dia_corto(r), "x": ""} for r in reunion.lee()["reuniones"]),
         _tareas_monday,
         lambda: ({"que": "archivo", "n": estante._clave(a["ruta"]), "t": a["nombre"], "d": a["donde"], "x": ""} for a in estante.para_buscar()),
     )

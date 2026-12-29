@@ -13,8 +13,9 @@ import zlib
 from pathlib import Path
 from unittest import mock
 
-from nucleo import (ejecuta_monday, averias, hilo, autocad, montaje, actualiza, copia_plano, plano, bimcollab, bimcollab_mcp, cobros, contactos, copia, correo, dalux_mcp, cuaderno, encargos, enlaces, google, iniciativa, lugar, monday_api, monday_proyectos, paginas, pedidos, taller,
-                    programas, proyectos, reuniones, rutinas, tiempo)
+from nucleo import (actualiza, autocad, averias, bimcollab, bimcollab_mcp, cobros, contactos, copia, copia_plano, correo, cuaderno, dalux_mcp, ejecuta_monday, encargos, enlaces, google,
+                    graba_reunion, hilo, iniciativa, lugar, monday_api, monday_proyectos, montaje, paginas, pedidos, plano, procesa_reunion, programas, proyectos, reunion, rutinas, taller,
+                    tiempo, transcribe)
 
 
 def _http():
@@ -156,13 +157,13 @@ def casa_de_prueba(caso):
         parche.start()
         caso.addCleanup(parche.stop)
     # Las reuniones: su cola, lo que se estaba grabando y lo que quedaba por contar son de otra prueba.
-    for nombre, valor in (("_GRABA", {}), ("_COLA", queue.Queue()), ("_HILO", [None]), ("_EN_ELLO", set()), ("_PARA", set()),
-                          ("_BORRADAS", {}), ("_VA", {}), ("_NUEVAS", []), ("_PEDIDO", [None]),
-                          ("_ULTIMA", {"n": None, "vez": 0})):
-        parche = mock.patch.object(reuniones, nombre, valor)
+    for modulo, nombre, valor in ((graba_reunion, "GRABANDO", {}), (graba_reunion, "_PEDIDO", [None]), (procesa_reunion, "_COLA", queue.Queue()), (procesa_reunion, "_HILO", [None]),
+                                  (procesa_reunion, "EN_ELLO", set()), (procesa_reunion, "BORRADAS", {}), (procesa_reunion, "_NUEVAS", []), (transcribe, "PARA", set()), (transcribe, "VA", {}),
+                                  (reunion, "ULTIMA", {"n": None, "vez": 0})):
+        parche = mock.patch.object(modulo, nombre, valor)
         parche.start()
         caso.addCleanup(parche.stop)
-    caso.addCleanup(reuniones.cierra)
+    caso.addCleanup(procesa_reunion.cierra)
     # Las conexiones: ni una abierta ni una llave de otra prueba, y ninguna llega a sus servidores ni abre el navegador.
     abiertos, no_llama = enlaces.Enlaces(), mock.Mock(side_effect=AssertionError("una prueba ha intentado salir a Dalux o a BIMcollab"))
     for donde, nombre, valor in (

@@ -1,6 +1,6 @@
 """Hablar con Revit: preguntarle, seguir lo que tarda hasta que acaba, saber que modelo tiene delante y si ya ha acabado con lo de antes.
 
-Aqui no se decide nada: ni si un modelo esta libre (control_cad), ni como se lleva un cambio (ejecuta_revit).
+Aqui no se decide nada: ni si un modelo esta libre (`control`), ni como se lleva un cambio (`ejecuta_revit`).
 
 Tres cosas de su conector que no se ven a simple vista. Lo que pasa de 25 segundos contesta «sigue en marcha», y eso no es estar
 hecho. Un fallo puede venir como una respuesta normal, con `success` en falso. Y reconoce el modelo por su «Informacion de

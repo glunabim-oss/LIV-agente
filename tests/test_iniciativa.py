@@ -4,7 +4,7 @@ import json
 import unittest
 from unittest import mock
 
-from nucleo import agenda, correo, encargos, herramientas, iniciativa, lugar, monday, proyectos, reuniones, rutinas, tareas
+from nucleo import agenda, correo, encargos, herramientas, iniciativa, lugar, monday, proyectos, reunion, rutinas, tareas
 from nucleo.errores import Fallo
 from tests.apoyo import casa_de_prueba
 
@@ -81,7 +81,7 @@ class ResumenTests(Caso):
         self.assertEqual(self.toca(ocupada=True), [])
         agenda.pon("Reunión", "2026-12-28", "08:00", dura=30, ahora=LUNES)
         self.assertEqual(self.toca(en("08:10")), [])
-        with mock.patch.object(reuniones, "_todo", return_value={"reuniones": [{"estado": "grabando"}]}):
+        with mock.patch.object(reunion, "lee", return_value={"reuniones": [{"estado": "grabando"}]}):
             self.assertEqual(self.toca(en("08:40")), [])
         self.resumido(en("08:41"))
 

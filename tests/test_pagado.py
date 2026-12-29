@@ -4,7 +4,7 @@ comprobante no entre dos veces sin que la persona lo sepa."""
 import datetime as dt
 from unittest import mock
 
-from nucleo import almacen, cartera, cobros, contactos, control_cad, encargos, escenas, herramientas, lugar, monday_tablero, pagado, pc, proyectos, taller, vinculos
+from nucleo import almacen, cartera, cobros, contactos, declara, encargos, escenas, herramientas, lugar, monday_tablero, pagado, pc, proyectos, taller, vinculos
 from nucleo.errores import Fallo
 
 from tests.apoyo import png
@@ -184,7 +184,7 @@ class QuedarTests(ConRegistro):
         self.assertIn("dilo en su tarjeta de «Trabajar»", d["texto"])
         self.cae("COBRO_YA", cobros.hazlo, c["id"])
         dudosa, = [f for f in almacen.lista(20, solo_abiertas=True) if f.op.estado == "incierta"]
-        control_cad.cierra(dudosa, "no_se_hizo")
+        declara.cierra(dudosa, "no_se_hizo")
         self.assertEqual(cobros.revisa(c["id"])["como"], "listo")
         self.assertEqual((cobros.hazlo(c["id"])["como"], len(self.api.subido)), ("hecho", 1))
 

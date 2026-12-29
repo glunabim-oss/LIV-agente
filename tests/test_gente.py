@@ -2,7 +2,7 @@
 import datetime as dt
 import unittest
 
-from nucleo import agenda, contactos, gente, lugar, proyectos, reuniones, tareas
+from nucleo import agenda, aprueba_acta, contactos, gente, lugar, proyectos, tareas
 from nucleo.errores import Fallo
 from tests.apoyo import casa_de_prueba
 
@@ -40,7 +40,7 @@ class GenteTests(unittest.TestCase):
         lugar.guarda(lugar.REUNIONES, {"siguiente": 3, "reuniones": [{"id": 1, "titulo": "Obra", "cuando": 1798000000, "dura": 60, "audio": "", "estado": "lista", "acta": acta}, {"id": 2, "titulo": "Otra", "cuando": 1798000001, "dura": 1, "audio": ""}]})
         self.assertEqual(([r["titulo"] for r in self.ve()["reuniones"]], [q["que"] for q in self.ve()["quedo"]]), (["Obra"], ["Mandar las fichas"]), "lo que ya pasó de fecha no se da por pendiente")
         self.assertEqual([(q["que"], q["en"], q["reunion"], q["revisar"]) for q in self.ve(2)["quedo"]], [("Pagar", "Obra", 1, True)])
-        reuniones.aprueba(1)
+        aprueba_acta.aprueba(1)
         self.assertFalse(self.ve(2)["quedo"][0]["revisar"])
         tareas.cambia(busca="Pagar", hecha=True)
         self.assertEqual(self.ve(2)["quedo"], [], "lo que ya está hecho no se debe")

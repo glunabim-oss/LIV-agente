@@ -10,7 +10,7 @@ from __future__ import annotations
 import datetime as dt
 import re
 
-from . import agenda, cobros, correo, entregado, monday, monday_api, monday_areas, monday_proyectos, monday_tablero, pagado, pc, proyectos, reuniones, tareas, vinculos
+from . import agenda, aprueba_acta, cobros, correo, entregado, monday, monday_api, monday_areas, monday_proyectos, monday_tablero, pagado, pc, proyectos, reunion, reuniones_vista, tareas, vinculos
 from .errores import Fallo
 
 CONGELADO = re.compile(r"congelad|en pausa|pausad|suspendid|paralizad|stand.?by", re.I)
@@ -94,8 +94,8 @@ def _alli(m: dict, hoy: dt.date) -> dict:
 
 
 def _reuniones(n: int, hoy: dt.date) -> list[dict]:
-    suyas = [r for r in reuniones._todo()["reuniones"] if n and r["proyecto"] == n]
-    return [reuniones._fila(r, hoy) for r in sorted(suyas, key=lambda r: (r["cuando"], r["id"]), reverse=True)[:30]]
+    suyas = [r for r in reunion.lee()["reuniones"] if n and r["proyecto"] == n]
+    return [reuniones_vista.fila(r, hoy) for r in sorted(suyas, key=lambda r: (r["cuando"], r["id"]), reverse=True)[:30]]
 
 
 def viste(base: dict, elegido=None, ahora: dt.datetime | None = None) -> dict:
@@ -113,7 +113,7 @@ def viste(base: dict, elegido=None, ahora: dt.datetime | None = None) -> dict:
     if ficha and o:
         ficha = {**ficha, **_fila(o, reparto.get(o["p"]["id"], []) if o["p"] else [], hoy), "solo_monday": o["p"] is None,
                  "alli": _alli(o["m"], hoy) if o["m"] else None, "reuniones": _reuniones(o["p"]["id"] if o["p"] else 0, hoy),
-                 "acordado": reuniones.de_proyecto(o["p"]["id"] if o["p"] else 0, hoy),
+                 "acordado": aprueba_acta.de_proyecto(o["p"]["id"] if o["p"] else 0, hoy),
                  "entregado": entregado.vista(o["p"], hoy), "pagos": pagado.vista(o["p"], cobros.siguen()),
                  "enlace": vinculos.enlace(o, obras), "correos": vinculos.correos(o, obras, correo.visto().get("lista")), "cambios": vinculos.cambios(o, obras)}
         ficha["entrega_larga"] = agenda.fecha_larga(dt.date.fromisoformat(ficha["entrega"])) if ficha["entrega"] else ""

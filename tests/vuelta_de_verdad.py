@@ -24,8 +24,8 @@ TRABAJA = r'''
 import json, os, sys
 from nucleo import VERSION, agenda, almacen, contactos, historial, lugar, memoria, proyectos, tareas
 try:
-    from nucleo.control_cad import Apunte
-except ImportError:                                              # hasta la 0.75 estaba con el historial
+    from nucleo.control import Apunte
+except ImportError:                                              # hasta la 0.98 se llamaba de otra manera, y hasta la 0.75 estaba con el historial
     Apunte = historial.Apunte
 marca, dibujo = sys.argv[1:3]
 tareas.pon("Revisar planta " + marca)

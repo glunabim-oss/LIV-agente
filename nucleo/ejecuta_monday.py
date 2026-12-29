@@ -20,7 +20,7 @@ import re
 import threading
 import time
 
-from . import almacen, control_cad, evidencia_monday as ev, fichas, historial, llaves, lugar, monday, monday_api, operaciones as op, programas, sitios
+from . import almacen, control, en_palabras, evidencia_monday as ev, fichas, llaves, lugar, monday, monday_api, operaciones as op, programas, sitios
 from .camino import lleva
 from .errores import Fallo
 from .propuesta import Propuesta, igual
@@ -235,7 +235,7 @@ def _recursos(partes: list[dict], antes: list | None, dibujo: dict, con: str) ->
     faltan = sorted({p["tarea"] for p in partes if p.get("tarea") and not p.get("tablero") and p["tarea"] not in de} | {x for p in partes for x in p.get("tareas") or []})
     if faltan:
         de |= {i: t["tablero"] for i, t in _tareas_ya(faltan, con).items()}
-    out = {control_cad.destino(dibujo)}
+    out = {control.destino(dibujo)}
     dentro = lambda t: {sitios.ENTERO + sitios.todo_el_tablero(t)} if t else set()                                    # noqa: E731
     for p in partes:
         if p["clase"] == "otra":
@@ -275,7 +275,7 @@ def _accion(partes: list[dict]) -> str:
 
 
 def _de(partes: list[dict], herramienta: str = "") -> dict:
-    return control_cad.de_suelta(herramienta or _accion(partes), {"partes": _sin_su(partes)})
+    return control.de_suelta(herramienta or _accion(partes), {"partes": _sin_su(partes)})
 
 
 def _mira_hasta(partes: list[dict], antes: list | None, sabido: str, esperas: tuple, con: str, inmediato: bool = False):
@@ -299,20 +299,20 @@ def _mira_hasta(partes: list[dict], antes: list | None, sabido: str, esperas: tu
 
 def se_repite(partes: list[dict], titulo: str) -> dict:
     """Al preparar una tarjeta que no va por el conector: si es repetir algo que no consta como quedo."""
-    return control_cad.si_se_repite(_sitio(partes, titulo), _accion(partes), _de(partes))
+    return control.si_se_repite(_sitio(partes, titulo), _accion(partes), _de(partes))
 
 
 def _sabe(varias: bool):
     def sabe(exc):
         cual = ev.sabido(exc, varias)
-        return cual, (historial.CON_ERROR if cual == op.SIN_RESPUESTA and ev.contesto(exc) else "") + str(getattr(exc, "code", "") or type(exc).__name__)[:50]
+        return cual, (en_palabras.CON_ERROR if cual == op.SIN_RESPUESTA and ev.contesto(exc) else "") + str(getattr(exc, "code", "") or type(exc).__name__)[:50]
     return sabe
 
 
 def _ya_estaba(dibujo: dict, accion: str, parametros: dict) -> None:
     """Si habia un cambio sin saberse, se mira ahora. Si era este mismo y si se hizo, no se hace otra vez."""
     ya = []
-    control_cad.aclara(dibujo, _mira_como_quedo, lambda f, queda: ya.append(1) if queda.estado not in op.SIN_EFECTO and f.op.destino == control_cad.destino(dibujo)
+    control.aclara(dibujo, _mira_como_quedo, lambda f, queda: ya.append(1) if queda.estado not in op.SIN_EFECTO and f.op.destino == control.destino(dibujo)
                        and f.op.accion == accion and f.op.contenido["parametros"] == parametros else None)
     if ya:
         fallo = Fallo("Eso ya estaba hecho: Monday no contestó cuando lo mandé, y al mirarlo ahora está. No lo he repetido.", "MONDAY_YA_ESTA", 409)
@@ -341,8 +341,8 @@ def hace(partes: list[dict], manda, que: str, titulo: str, puntos: list[str], *,
     with _turno_en(dibujo["recursos"]):
         _ya_estaba(dibujo, accion, parametros)
         if not mano:
-            control_cad.autorizado(dibujo, accion, parametros, repite)
-        hecho = lleva(dibujo, lambda _d: None, lambda: control_cad.Apunte(dibujo, accion, [], [], tarjeta, parametros), prepara, manda,
+            control.autorizado(dibujo, accion, parametros, repite)
+        hecho = lleva(dibujo, lambda _d: None, lambda: control.Apunte(dibujo, accion, [], [], tarjeta, parametros), prepara, manda,
                       _sabe(len(partes) > 1 or partes[0]["clase"] == "crea" or len(partes[0].get("valores") or {}) > 1))
         suyas = _nuevos(partes, hecho.salida) if hecho.sabido == op.RESPONDIDO else partes
         esperas = (TRAS_SUBIR if partes[0]["clase"] == "archivo" else TRAS_EL_SI) if hecho.sabido == op.RESPONDIDO else TRAS_EL_NO if hecho.fallo and ev.contesto(hecho.fallo) else TRAS_CALLAR
@@ -385,10 +385,10 @@ def _acaba(hecho, nuevo: str, datos: dict) -> Queda:
                      False, nuevo, bool(datos.get("nada")))
     dijo = " " + re.sub(r"\s*\[[A-Z_0-9]+\]$", "", str(hecho.fallo))[:300] if hecho.fallo and ev.contesto(hecho.fallo) else ""
     if o.estado in op.SIN_EFECTO:
-        fallo = Fallo(historial.como_quedo(o) + dijo + " " + control_cad.si_lo_pide(o) + sin_anotar, "MONDAY_NO_CONSTA", 502)
+        fallo = Fallo(en_palabras.como_quedo(o) + dijo + " " + control.si_lo_pide(o) + sin_anotar, "MONDAY_NO_CONSTA", 502)
         fallo.claro = (dijo.strip() if dijo else "Monday no contestó.") + " Lo he vuelto a mirar y sigue como estaba. No lo repito por mi cuenta: si lo quieres, vuelve a pedirlo."
         raise fallo
-    fallo = control_cad.sin_saber(o, dijo + sin_anotar)
+    fallo = control.sin_saber(o, dijo + sin_anotar)
     fallo.code = "MONDAY_SIN_SABER"
     mirado = o.ultimo.observado and o.ultimo.observado[-1].que != op.ILEGIBLE
     fallo.claro = "No sé si se ha hecho: Monday no contestó" + (". Lo he mirado y aún no se ve, pero todavía podría llegar." if mirado else " y no he podido comprobarlo.") + \
@@ -401,16 +401,16 @@ def _acaba(hecho, nuevo: str, datos: dict) -> Queda:
 def _mira_como_quedo(fila: almacen.Fila, _dibujo: dict) -> op.Operacion:
     fila, prueba = dataclasses.replace(fila, op=op.al_abrir(fila.op)), almacen.evidencia(fila.op.id)
     if prueba is None or "monday" not in prueba:
-        raise control_cad.sin_aclarar(fila)
+        raise control.sin_aclarar(fila)
     que, datos, _ = _mira_hasta(prueba["monday"], prueba["antes"], fila.op.ultimo.sabido, (), llave(), True)
     intento = fila.op.ultimo
-    return control_cad.guarda_vista(fila, que, _puede_llegar(intento.sabido, historial.contesto_mal(intento), que), datos)
+    return control.guarda_vista(fila, que, _puede_llegar(intento.sabido, en_palabras.contesto_mal(intento), que), datos)
 
 
 def comprueba(cual: str) -> str:
     """El boton «Que lo mire LIV»."""
-    fila = control_cad.busca(cual)
-    return control_cad.lo_que_se_vio(fila, _mira_como_quedo(fila, {}))
+    fila = control.busca(cual)
+    return control.lo_que_se_vio(fila, _mira_como_quedo(fila, {}))
 
 
 # ───── Lo que `programas` le deja a este modulo (`programas.Ejecutor`; se lo pone `montaje`) ─────
@@ -438,8 +438,8 @@ def para_pedir(herramienta: str, datos: dict) -> dict:
     titulo, tablero = _donde(partes, antes)
     dibujo = {**_sitio(partes, titulo), "tablero": tablero}
     dibujo["recursos"] = _recursos(partes, antes, dibujo, llave())
-    aclarado = control_cad.aclara(dibujo, _mira_como_quedo)
-    repite = control_cad.si_se_repite(dibujo, _accion(partes), _de(partes, herramienta))
+    aclarado = control.aclara(dibujo, _mira_como_quedo)
+    repite = control.si_se_repite(dibujo, _accion(partes), _de(partes, herramienta))
     return {**dibujo, "antes": antes, **({"repite": repite} if repite else {}), **({"aclarado": aclarado} if aclarado else {})}
 
 

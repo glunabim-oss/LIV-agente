@@ -26,7 +26,7 @@ import re
 import time
 import uuid
 
-from . import almacen, control_cad, correo, despacho, entregado, historial, operaciones as op
+from . import almacen, control, correo, despacho, en_palabras, entregado, operaciones as op
 from .camino import lleva
 from .errores import Fallo
 from .propuesta import Propuesta
@@ -135,12 +135,12 @@ def _es_lo_aprobado(listo: dict, mensaje, fijo: dict | None) -> None:
 
 def _salio(f: almacen.Fila) -> bool:
     """Si salio, pudo salir o esta saliendo."""
-    return f.op.estado == "reclamada" or f.op.estado not in control_cad.NO_SALIERON and f.op.declarado != "no_se_hizo"
+    return f.op.estado == "reclamada" or f.op.estado not in control.NO_SALIERON and f.op.declarado != "no_se_hizo"
 
 
 def _ultimo(filas: list, dibujo: dict, parametros: dict) -> almacen.Fila | None:
     """La ultima vez que se mando este mismo correo, si salio o pudo salir."""
-    return next((f for f in filas if f.op.destino == control_cad.destino(dibujo) and f.op.contenido["parametros"] == parametros and _salio(f)), None)
+    return next((f for f in filas if f.op.destino == control.destino(dibujo) and f.op.contenido["parametros"] == parametros and _salio(f)), None)
 
 
 def _repasa(dibujo: dict, parametros: dict, visto: str | None, envio: str, mano: bool):
@@ -154,7 +154,7 @@ def _repasa(dibujo: dict, parametros: dict, visto: str | None, envio: str, mano:
             return
         if mano:
             raise _claro(almacen.Repetida("Este mismo correo ya salió.", "CORREO_REPETIDO", 409),
-                         f"Este mismo correo ya lo enviaste el {historial._cuando(ultimo.op.creada)}. Si lo quieres mandar otra vez, pulsa «Enviar otra vez».")
+                         f"Este mismo correo ya lo enviaste el {en_palabras.fecha(ultimo.op.creada)}. Si lo quieres mandar otra vez, pulsa «Enviar otra vez».")
         raise _claro(almacen.Repetida("Este mismo correo ya salió después de enseñarle la tarjeta a la persona. El clic no era para repetirlo: no lo he enviado otra vez.", "CORREO_YA_SALIO", 409),
                      "Este mismo correo ya salió hace un momento. No lo envío dos veces.")
     return repasa
@@ -164,7 +164,7 @@ def _si_habia(dibujo: dict, parametros: dict) -> None:
     """Si a esas personas y con ese asunto hay uno que no se sabe si salio, se busca ahora. Si sigue sin saberse, no sale otro."""
     era = []
     try:
-        control_cad.aclara(dibujo, _mira, lambda f, queda: era.append(f) if queda.estado not in op.SIN_EFECTO and f.op.contenido["parametros"] == parametros else None)
+        control.aclara(dibujo, _mira, lambda f, queda: era.append(f) if queda.estado not in op.SIN_EFECTO and f.op.contenido["parametros"] == parametros else None)
     except Fallo as fallo:
         raise _en_correo(fallo) from fallo
     if era:
@@ -179,7 +179,7 @@ def propone(args: dict) -> Propuesta:
     dibujo, parametros = _sitio(listo), _parametros(listo, "", mensaje)
     _si_habia(dibujo, parametros)
     antes = _ultimo(almacen.lista(1000, accion=ACCION), dibujo, parametros)
-    ojo = f"OJO: este mismo correo ya lo mandé el {historial._cuando(antes.op.creada)}. {historial.como_quedo(antes.op)} Si lo apruebas, sale otra vez.\n\n" if antes else ""
+    ojo = f"OJO: este mismo correo ya lo mandé el {en_palabras.fecha(antes.op.creada)}. {en_palabras.como_quedo(antes.op)} Si lo apruebas, sale otra vez.\n\n" if antes else ""
     tienen = []
     if mensaje is not None:
         docs, obra, _de, _hilo = _lo_que_lleva(listo, mensaje)
@@ -221,7 +221,7 @@ def hace(listo: dict, mensaje, clase: str = "", mano: bool = False, visto: str |
         return "", prueba, ""
     prueba = {"sena": str(mensaje["Message-ID"]), "cuenta": _huella(listo["cuenta"]["direccion"].lower())}
     try:
-        hecho = lleva(dibujo, lambda _d: None, lambda: control_cad.Apunte(dibujo, ACCION, [], [], _tarjeta(listo, mensaje, clase, mano, entrega, envio), parametros, _repasa(dibujo, parametros, visto, envio, mano)), prepara,
+        hecho = lleva(dibujo, lambda _d: None, lambda: control.Apunte(dibujo, ACCION, [], [], _tarjeta(listo, mensaje, clase, mano, entrega, envio), parametros, _repasa(dibujo, parametros, visto, envio, mano)), prepara,
                       lambda: correo.entrega(listo, mensaje), _sabe)
     except Fallo as fallo:
         if entrega:
@@ -278,7 +278,7 @@ def _mira(fila: almacen.Fila, _dibujo: dict) -> op.Operacion:
         raise Fallo("Ese correo se está enviando.", "PLANO_OCUPADO", 409)
     prueba = almacen.evidencia(fila.op.id)
     if not prueba or "sena" not in prueba:
-        raise control_cad.sin_aclarar(fila)
+        raise control.sin_aclarar(fila)
     que, datos = _busca(prueba)
     # No encontrarlo no dice nada nuevo: no se apunta otra vez lo mismo en cada ronda.
     if que != op.COMO_EL_RESULTADO:
@@ -286,19 +286,19 @@ def _mira(fila: almacen.Fila, _dibujo: dict) -> op.Operacion:
     # Que saliera no quiere decir que saliera para todos: lo que dijo el servidor al enviarlo sigue valiendo.
     ya = fila.op.ultimo.observado
     sabia = {k: v for k, v in (json.loads(ya[-1].datos) if ya else {}).items() if k in ("no_admitio", "sin")}
-    return control_cad.guarda_vista(fila, que, False, {**datos, **sabia})
+    return control.guarda_vista(fila, que, False, {**datos, **sabia})
 
 
 def comprueba(cual: str) -> str:
     """El boton «Que lo mire LIV»."""
     ya = next((f for f in almacen.lista(400, accion=ACCION) if f.op.id == cual and f.op.estado == "completada"), None)
     if ya:                                        # lo encontro ella sola en una ronda, con la tarjeta aun puesta
-        return historial.como_quedo(ya.op)
-    queda = _mira(control_cad.busca(cual), {})
+        return en_palabras.como_quedo(ya.op)
+    queda = _mira(control.busca(cual), {})
     if queda.ocupa:
         raise _claro(Fallo("Lo he buscado y no consta que saliera, pero eso no prueba que no saliera.", "CORREO_SIN_ACLARAR", 409),
                      "Lo he buscado y no lo encuentro, ni nadie lo ha contestado aún. " + _como_saberlo(correo.cuenta()))
-    return historial.como_quedo(queda)
+    return en_palabras.como_quedo(queda)
 
 
 def repasa() -> None:

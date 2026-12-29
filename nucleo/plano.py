@@ -15,7 +15,7 @@ import json
 import math
 import time
 
-from . import autocad, control_cad, copia_plano, ejecuta_cad, evidencia_cad as ev, guion_cad, historial, operaciones, orden_cad, programas, vista_plano
+from . import autocad, control, copia_plano, ejecuta_cad, en_palabras, evidencia_cad as ev, guion_cad, historial, operaciones, orden_cad, programas, vista_plano
 from .errores import Fallo
 from .propuesta import Propuesta
 
@@ -411,7 +411,7 @@ def propone(args: dict) -> Propuesta:
         ruta, sin_guardar = copia_plano.archivo(dibujo, documentos, archivo)
         if foto.dibujo != dibujo["id"]:
             raise Fallo("Has cambiado de dibujo mientras lo miraba. No he tocado nada: vuelve a pedirlo.", "AUTOCAD_OTRO", 409)
-        repite = control_cad.si_se_repite(dibujo, "plano_autocad", {"pasos": args["pasos"]}, str(ruta))
+        repite = control.si_se_repite(dibujo, "plano_autocad", {"pasos": args["pasos"]}, str(ruta))
         plan = _prepara(args, dibujo, foto, SUYAS.get(str(info.get("insunits") or "").lower(), ""), bool(huella))
         plan["vista"] = _dibuja(plan, foto)
     avisa = [repite.get("dice") or aclarado or historial.dudoso(dibujo)]
@@ -436,7 +436,7 @@ def claro(propuesta: Propuesta | None) -> dict:
     titulo = plan["dibujo"]["titulo"]
     return {"que": plan["que"], "donde": "AutoCAD" + (f" · {titulo}" if titulo else ""), "puntos": plan["puntos"], "ojo": plan["ojo"],
             "vuelta": f"Se hace entero o nada, y no guarda el archivo. Antes dejo una copia en {copia_plano.DONDE}. Para volver atrás, cierra el dibujo sin guardar: Ctrl+Z puede no "
-                      "deshacerlo.", "si": control_cad.boton(plan.get("repite")), "dibujo": plan["vista"]}
+                      "deshacerlo.", "si": control.boton(plan.get("repite")), "dibujo": plan["vista"]}
 
 
 def hace(args: dict, propuesta: Propuesta | None = None) -> str:
@@ -449,7 +449,7 @@ def hace(args: dict, propuesta: Propuesta | None = None) -> str:
     dibujo, antes, copia = visto["dibujo"], ev.Foto.leida(visto["foto"]), ""
 
     def anota():
-        return control_cad.Apunte(dibujo, "plano_autocad", args["pasos"], visto["ordenes"], {
+        return control.Apunte(dibujo, "plano_autocad", args["pasos"], visto["ordenes"], {
             "dibujo": dibujo.get("titulo") or "", "que": visto["que"], "puntos": visto["puntos"], "ojo": visto["ojo"], "para": str(args.get("para_que") or "").strip()[:200],
             **({"vista": visto["vista"]} if visto["vista"] else {}), **({"repite": visto["repite"]["id"]} if visto.get("repite") else {})})
 
@@ -464,7 +464,7 @@ def hace(args: dict, propuesta: Propuesta | None = None) -> str:
 
     with autocad.CAD:                             # entre fijar el dibujo y escribir no se mete nadie de LIV
         autocad.abre()
-        control_cad.autorizado(dibujo, "plano_autocad", {"pasos": args["pasos"]}, visto.get("repite"), visto["archivo"])
+        control.autorizado(dibujo, "plano_autocad", {"pasos": args["pasos"]}, visto.get("repite"), visto["archivo"])
         hecho = ejecuta_cad.lleva(dibujo, anota, prepara, lambda: _manda(visto))
         que, como, sigue, hay = ejecuta_cad.como_queda(dibujo, antes, visto["ordenes"], hecho.sabido, visto["mm"], visto["factor"])
         hecho.apunte.observa(que, sigue, ejecuta_cad.cuenta(como))
@@ -487,7 +487,7 @@ def _encuadra(como) -> bool:
     return False
 
 
-def _dice(visto: dict, apunte: control_cad.Apunte, copia: str, como, antes: ev.Foto, candados: tuple[bool, str], enfocado: bool = False) -> str:
+def _dice(visto: dict, apunte: control.Apunte, copia: str, como, antes: ev.Foto, candados: tuple[bool, str], enfocado: bool = False) -> str:
     """Lo que se cuenta: lo que consta, y nada mas."""
     o = apunte.op
     cola = "\nEl archivo no se ha guardado. " + f"El plano como estaba en el disco queda en {copia_plano.DONDE}: «{copia}»." \
@@ -495,7 +495,7 @@ def _dice(visto: dict, apunte: control_cad.Apunte, copia: str, como, antes: ev.F
         + ("" if candados[0] else "\nOJO, díselo a la persona: " + candados[1])
     puntos = "\n- " + "\n- ".join(visto["puntos"])
     if o.estado == "completada":
-        return historial.como_quedo(o) + puntos + (f"\n{candados[1]}" if candados[0] and candados[1] else "") + cola
+        return en_palabras.como_quedo(o) + puntos + (f"\n{candados[1]}" if candados[0] and candados[1] else "") + cola
     if o.estado == "parcial":
         mal = collections.Counter(antes.objetos[h].capa if h in antes.objetos else "?" for h in (*como.distintos, *como.faltan, *como.vuelven))
         n = sum(mal.values())
@@ -508,13 +508,13 @@ def _dice(visto: dict, apunte: control_cad.Apunte, copia: str, como, antes: ev.F
         fallo.claro = f"Hecho, pero {cuantos} como se esperaba: {'; '.join(cuales[:2])}{f' y {n - 2} más' if n > 2 else ''}.{visto_} Para volver atrás, cierra el plano sin guardar." + ("" if candados[0] else " " + candados[1])
         return _lanza(fallo)
     if o.estado in operaciones.SIN_EFECTO:
-        dice = historial.como_quedo(o)
+        dice = en_palabras.como_quedo(o)
         dice += "" if "como antes" in dice else " El plano está como antes."
-        fallo = Fallo(dice + " " + (control_cad.SI_LO_PIDE if operaciones.no_consta(o) else "Si la persona quiere, se puede volver a pedir."),
+        fallo = Fallo(dice + " " + (control.SI_LO_PIDE if operaciones.no_consta(o) else "Si la persona quiere, se puede volver a pedir."),
                       "PLANO_NO_CONSTA" if operaciones.no_consta(o) else "PLANO_NO_SE_HIZO", 502)
         fallo.claro = dice
         return _lanza(fallo)
-    fallo = control_cad.sin_saber(o, cola)
+    fallo = control.sin_saber(o, cola)
     fallo.claro = "No sé si se hizo. Mira el plano y dime si está hecho o no." + ("" if candados[0] else " " + candados[1])
     return _lanza(fallo)
 

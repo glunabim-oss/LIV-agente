@@ -19,9 +19,10 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import (VERSION, actualiza, agenda, averias, avisos, cartera, conectores, control_cad, copia, copia_plano, cobros, correo, cuaderno, despacho, diario, ejecuta_correo, encargos, entrega, escenas, estante, fluida, gente, habilidades, historial, informes, iniciativa, instala, lugar, maquetas, maquina, monday, monday_agentes, monday_guia, monday_proyectos, monday_tablero, montaje, nube, oye, pc, pedidos, procesos, programas, proyectos, recados, reuniones, rutinas, tareas,
-               tablero, taller,
-               tecla, tiempo, vozpro, vista_plano)
+from . import (VERSION, actualiza, agenda, aprueba_acta, averias, avisos, cartera, cobros, conectores, control, copia, copia_plano, correo, cuaderno, declara, despacho, diario,
+               ejecuta_correo, encargos, entrega, escenas, estante, fluida, gente, graba_reunion, habilidades, historial, informes, iniciativa, instala, lugar, maquetas, maquina, monday,
+               monday_agentes, monday_guia, monday_proyectos, monday_tablero, montaje, nube, oye, pc, pedidos, procesa_reunion, procesos, programas, proyectos, recados, reunion, reuniones,
+               reuniones_vista, rutinas, tablero, taller, tareas, tecla, tiempo, vista_plano, vozpro)
 from .coordinador import Coordinador
 from .errores import Fallo
 from . import habla, hilo, trabajos, trabajos_vista, turno
@@ -305,7 +306,7 @@ class Liv(Coordinador):
                 averias.de_fondo(exc, donde)
         # Lo que hace sola: las rutinas y las carpetas que vigila, las actas que ya estan, lo que le ponen en Monday, el resumen y
         # los avisos importantes, y los pagos y las peticiones que llegan por correo.
-        for donde, mira in (("rutinas", rutinas.toca), ("reuniones", reuniones.acabadas), ("encargos de Monday", monday_agentes.toca),
+        for donde, mira in (("rutinas", rutinas.toca), ("reuniones", procesa_reunion.acabadas), ("encargos de Monday", monday_agentes.toca),
                             ("iniciativa", lambda: iniciativa.toca(ocupada=self.ocupada())), ("pagos", cobros.toca), ("pedidos de correo", pedidos.toca), ("gasto", tope)):
             try:
                 for novedad in mira():
@@ -496,15 +497,15 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
             if como == "mira":
                 dice = montaje.comprueba(str(dato.get("id") or ""))
             elif como == "revisado":
-                dice = control_cad.revisa(str(dato.get("id") or ""))
+                dice = declara.revisa(str(dato.get("id") or ""))
                 a.agente(self._chat(dato)).anota(f"[Sobre cambios en planos que el historial no puede leer, la persona ha mirado sus planos y ha pulsado que siga: {dice}]")
             else:
-                fila = control_cad.busca(str(dato.get("id") or ""))
-                dice, correo_ = control_cad.cierra(fila, como), fila.op.accion == ejecuta_correo.ACCION
+                fila = control.busca(str(dato.get("id") or ""))
+                dice, correo_ = declara.cierra(fila, como), fila.op.accion == ejecuta_correo.ACCION
                 a.agente(self._chat(dato)).anota(f"[Sobre {'un correo que no se sabía si había salido' if correo_ else 'un cambio en un plano que no se sabía cómo quedó'}, la persona ha pulsado: {dice}]")
             self._responde(_json({"dice": dice}))
         elif ruta == "otra_vez":
-            fila = control_cad.busca(str(dato.get("id") or ""))
+            fila = control.busca(str(dato.get("id") or ""))
             if fila.op.estado != "esperando":
                 raise Fallo("De ese cambio no se sabe si se hizo: primero hay que aclararlo.", "PLANO_SIN_ACLARAR", 409)
             if fila.op.accion != "plano_autocad":
@@ -513,7 +514,7 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
 
             def repite(emite):
                 if a.agente(self._v.chat).otra_vez(fila.op.accion, args, emite):
-                    control_cad.cierra(fila, "")     # la tarjeta nueva ocupa su sitio
+                    declara.cierra(fila, "")     # la tarjeta nueva ocupa su sitio
             self._fluye(repite)
         elif ruta == "voz":
             audio = a.audio(dato.get("n"))
@@ -683,7 +684,7 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
                 averias.de_fondo(exc, "version y copia")
             if time.monotonic() - a.repaso > 20:     # lo que se quedo a medias de guardar, si lo hay
                 a.repaso = time.monotonic()
-                reuniones.acaba(calla=True)
+                aprueba_acta.acaba(calla=True)
                 proyectos.acaba(calla=True)
             try:
                 monday_proyectos.con_el_pulso()
@@ -698,7 +699,7 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
             faltaba = bool(a.retoma.sin_guardar())
             self._responde(_json({"llamada": llamada, "guardado": a.retoma.por_registrar() and faltaba, "solas": a.solas(), "marchan": sorted(a.en_marcha()), "esperan": [t["n"] for t in a.tarjetas()], **por_decir, "encargos": hechos,
                                   # Si LIV ha pedido grabar una reunion: el microfono lo tiene la ventana.
-                                  "graba": reuniones.pedido(),
+                                  "graba": graba_reunion.pedido(),
                                   "danados": [d["que"] for d in lugar.danados()],
                                   "version_nueva": (actualiza.hay() or {}).get("version", "")}))
         elif ruta == "para":
@@ -893,13 +894,13 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
             self._responde(_json(reuniones.desde_ventana(dato, tablero.anota_archivo)))
         elif ruta == "reunion_oye":
             # El audio de una reunion, para oirlo en la ventana. No sale de este PC.
-            audio, tipo = reuniones.oye(reuniones._solo_numero(dato.get("n")))
+            audio, tipo = reuniones_vista.oye(reunion.solo_numero(dato.get("n")))
             self._responde(audio, tipo)
         elif ruta == "reunion_audio":
             # Un trozo de la grabacion (o del audio que se trae), en orden: de que reunion es y cual hace.
             if not en_bytes:
                 raise Fallo("Falta el audio.", "REUNION_TROZO", 400)
-            self._responde(_json(reuniones.trozo(reuniones._solo_numero(self.headers.get("X-Reunion")),
+            self._responde(_json(graba_reunion.trozo(reunion.solo_numero(self.headers.get("X-Reunion")),
                                                  self.headers.get("X-Parte"), cuerpo)))
         elif ruta == "oido":
             # Lo que la ventana ya ha ensenado: hasta aqui sigue en el disco.
@@ -991,7 +992,7 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
     @staticmethod
     def _despide() -> None:
         encargos.cierra()                          # que nada siga gastando con LIV cerrada
-        reuniones.cierra()
+        procesa_reunion.cierra()
         correo._suelta_buzon()
 
     # ───── Los turnos ─────────────────────────────────────────────────────

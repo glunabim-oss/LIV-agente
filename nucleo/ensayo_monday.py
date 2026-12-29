@@ -16,7 +16,7 @@ import time
 import zlib
 from pathlib import Path
 
-from . import almacen, control_cad, ejecuta_monday as em, lugar, monday_agentes as ma, monday_api, monday_tablero as mt, pc, programas, sitios
+from . import almacen, declara, ejecuta_monday as em, lugar, monday_agentes as ma, monday_api, monday_tablero as mt, pc, programas, sitios
 from .errores import Fallo
 
 NOMBRE = sitios.PRUEBA
@@ -190,7 +190,7 @@ class _Ensayo:
         finally:                                  # aqui si consta: no se mando. Se cierra para que no pida nada a la persona
             for f in almacen.abiertas(f"tablero::{self.t['id']}"):
                 if f.tarjeta.get("tablero") == NOMBRE and f.op.estado == "incierta":
-                    control_cad.cierra(f, "no_se_hizo")
+                    declara.cierra(f, "no_se_hizo")
         return "Sin respuesta y sin verse nada, no lo doy por fallido ni lo repito: espero a que se aclare."
 
     def borra(self) -> str:

@@ -6,7 +6,7 @@ import unittest
 import urllib.error
 from unittest import mock
 
-from nucleo import almacen, control_cad, ejecuta_monday as em, evidencia_monday as ev, historial, hilo, lugar, montaje, monday, monday_api, monday_tablero as mt, operaciones as op, programas, sitios
+from nucleo import almacen, autocad, control, declara, ejecuta_monday as em, evidencia_monday as ev, hilo, historial, lugar, monday, monday_api, monday_tablero as mt, montaje, operaciones as op, programas, sitios
 from nucleo.errores import Fallo
 from nucleo.propuesta import Propuesta
 from tests.test_monday_tablero import ConTablero, png
@@ -267,14 +267,14 @@ class SolapeTests(ConCambios):
         self.en_duda("update_items", **self.varias(10001, 10002))
         dibujo = {"programa": "monday", "pid": "", "id": "10002", "titulo": "x", "recursos": ["monday::10002"]}
         with self.assertRaises(almacen.Ocupado):
-            control_cad.Apunte(dibujo, "monday_celdas", [], [], {"dibujo": "x"}, {"partes": []})
+            control.Apunte(dibujo, "monday_celdas", [], [], {"dibujo": "x"}, {"partes": []})
 
     def test_what_changes_the_board_holds_all_its_tasks_and_creating_does_not(self):
         self.en_duda("delete_column", boardId=101, columnId="nota")
         self.cogida(**self.pago())
         self.cogida("create_update", itemId=10003, body="sin decir de qué tablero es")
         self.assertIn("Comprobado", self.pide("change_item_column_values", boardId=102, itemId=20001, columnValues=json.dumps({"estado": {"label": "Listo"}})))
-        control_cad.cierra(almacen.abiertas()[0], "arreglado")
+        declara.cierra(almacen.abiertas()[0], "arreglado")
         self.en_duda("create_item", boardId=101, name="Loteo Norte", columnValues="{}")
         self.libre(10003)
         self.cogida("create_item", boardId=101, name="Valle Norte", columnValues="{}")
@@ -364,22 +364,22 @@ class CorteTests(ConCambios):
                 self.mcp.falla = dicho
                 self.cae("MONDAY_SIN_SABER", lambda: self.pide("create_item", boardId=101, name=dicho, columnValues="{}"))
                 self.assertTrue(op.puede_seguir(self.ultimo().op))
-                control_cad.cierra(self.ultimo(), "no_se_hizo")
+                declara.cierra(self.ultimo(), "no_se_hizo")
 
     def test_only_the_person_gives_it_up_and_knowing_the_risk(self):
         self.mcp.corta = "antes"
         self.cae("MONDAY_SIN_SABER", lambda: self.pide("change_item_column_values", **self.pago()))
-        p = control_cad.propone({"resuelve": "no_se_hizo"})
-        self.assertIn("quedaría dos veces", str(control_cad.claro(p)))
-        self.assertNotIn("quedaría dos veces", str(control_cad.claro(control_cad.propone({"resuelve": "se_hizo"}))))
-        self.assertIn("Ya se puede volver a cambiar esa tarea", control_cad.cambios({"resuelve": "no_se_hizo"}, p))
+        p = declara.propone({"resuelve": "no_se_hizo"})
+        self.assertIn("quedaría dos veces", str(declara.claro(p)))
+        self.assertNotIn("quedaría dos veces", str(declara.claro(declara.propone({"resuelve": "se_hizo"}))))
+        self.assertIn("Ya se puede volver a cambiar esa tarea", declara.cambios({"resuelve": "no_se_hizo"}, p))
         self.assertEqual((almacen.abiertas(), self.ultimo().op.declarado), ([], "no_se_hizo"))
 
     def test_the_same_order_of_a_program_of_this_pc_still_waits_for_it(self):
         """De AutoCAD si se puede saber que ha acabado: ahi lo que diga la persona no basta."""
-        with mock.patch.object(control_cad.autocad, "ha_acabado", return_value=False):
-            self.assertFalse(control_cad._ha_acabado("autocad:7:d1"))
-        self.assertFalse(control_cad._ha_acabado("monday::1"), "de Monday no consta nunca")
+        with mock.patch.object(autocad, "ha_acabado", return_value=False):
+            self.assertFalse(control._ha_acabado("autocad:7:d1"))
+        self.assertFalse(control._ha_acabado("monday::1"), "de Monday no consta nunca")
 
     def test_in_the_same_turn_the_agent_cannot_insist(self):
         self.mcp.falla = "Failed: Something strange"
@@ -419,7 +419,7 @@ class CorteTests(ConCambios):
             self.pide("change_item_column_values", **self.pago())
         with mock.patch.object(almacen, "ARRANQUE", "otra vez"):
             self.cae("PLANO_SIN_ACLARAR", lambda: self.propone("change_item_column_values", **self.pago("Pendiente")))
-            self.assertIn("En esta tarea hay un cambio de LIV que no se sabe si se hizo", str(control_cad.sin_aclarar(almacen.abiertas()[0])))
+            self.assertIn("En esta tarea hay un cambio de LIV que no se sabe si se hizo", str(control.sin_aclarar(almacen.abiertas()[0])))
             self.fila("10001")["pago"] = "Pagado"
             self.assertIn("SÍ se hizo", self.propone("change_item_column_values", **self.pago("Pendiente")).dibujo["aclarado"])
 

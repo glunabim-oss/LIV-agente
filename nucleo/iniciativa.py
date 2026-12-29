@@ -16,7 +16,7 @@ import re
 import threading
 import time
 
-from . import agenda, correo, entregado, lugar, monday, pc, proyectos, reuniones, rutinas, tareas, tiempo
+from . import agenda, correo, entregado, lugar, monday, pc, proyectos, reunion, rutinas, tareas, tiempo
 from .errores import Fallo
 
 TIPOS = {"tarea": "Tareas tuyas que vencen", "entrega": "Proyectos a punto de entregar", "parado": "Proyectos sin movimiento",
@@ -293,7 +293,7 @@ def dicho(r: dict | None) -> str:
 
 def _con_otra_cosa(ahora: dt.datetime) -> bool:
     """En una cita con hora, o grabando una reunion: no es momento."""
-    if any(r["estado"] == "grabando" for r in reuniones._todo()["reuniones"]):
+    if any(r["estado"] == "grabando" for r in reunion.lee()["reuniones"]):
         return True
     return any(c["hora"] for _i, _f, c in agenda._entre(agenda._todo()["citas"], ahora, ahora + dt.timedelta(seconds=1)))
 

@@ -8,7 +8,7 @@ import datetime as dt
 import json
 from unittest import mock
 
-from nucleo import acuerdos, agente, copia, herramientas, lugar, permiso, por_acabar, proyectos, reuniones, tareas
+from nucleo import acuerdos, agente, aprueba_acta, copia, herramientas, lugar, permiso, por_acabar, proyectos, reunion, reuniones, reuniones_vista, tareas
 from tests.apoyo import respuesta
 from tests.test_reuniones import AHORA, T, U, Base, acta
 
@@ -60,7 +60,7 @@ class ApproveTests(Actas):
     def test_nothing_becomes_a_task_until_it_is_approved(self):
         f = self.ficha()
         self.assertEqual([p["estado"] for lista in f["acta"]["puntos"].values() for p in lista], ["revisar"] * 4)
-        self.assertEqual((self.tareas(), f["por_anotar"], reuniones.de_proyecto(self.p, AHORA.date())), ([], 0, []))
+        self.assertEqual((self.tareas(), f["por_anotar"], aprueba_acta.de_proyecto(self.p, AHORA.date())), ([], 0, []))
         self.falla("ACUERDO_SIN_APROBAR", self.pide, bitacora=self.n)
 
     def test_one_point_alone_goes_to_its_project_with_who_and_when(self):
@@ -69,7 +69,7 @@ class ApproveTests(Actas):
         self.assertEqual(self.tareas(), [("Mandar los planos de cubierta (Luis)", "2027-01-05", "Hospital de Talca")])
         self.assertEqual([(p["estado"], p["como"], p["hara"]) for p in d["ficha"]["acta"]["puntos"]["pendientes"]], [("aprobado", "va", ""), ("revisar", "", "nueva")])
         self.hace("acuerdos", 0)
-        hay = reuniones.de_proyecto(self.p, dt.date(2027, 1, 6))
+        hay = aprueba_acta.de_proyecto(self.p, dt.date(2027, 1, 6))
         self.assertEqual([(a["que"], a["quien"], a["dia"], a["tarde"]) for a in hay],
                          [("La enfriadora se recibe el 15 de enero.", "", "", False), ("Mandar los planos de cubierta", "Luis", "mar 5 ene", True)])
 
@@ -158,7 +158,7 @@ class CorrectTests(Actas):
         d = self.aprueba_todo()
         self.assertEqual((d["chocan"], d["ficha"]["aprobada"], self.tareas()[0][1]), (1, False, "2027-01-20"))
         self.hace("pendientes", 0, "tarea")
-        self.assertEqual([a["dia"] for a in reuniones.de_proyecto(self.p, AHORA.date()) if a["quien"]], ["mié 20 ene"], "en su proyecto, la fecha que puso la persona")
+        self.assertEqual([a["dia"] for a in aprueba_acta.de_proyecto(self.p, AHORA.date()) if a["quien"]], ["mié 20 ene"], "en su proyecto, la fecha que puso la persona")
         self.assertEqual((self.tareas()[0][1], self.punto("pendientes", 0)["estado"]), ("2027-01-20", "aprobado"))
         # Y otra correccion despues vuelve a preguntar solo si cambia algo que choque.
         self.pide(corrige=self.n, parte="pendientes", i=0, cuando="2027-01-09")
@@ -384,7 +384,7 @@ class VoiceTests(Actas):
 
     def test_claude_knows_what_counts_and_what_does_not_yet(self):
         self.hace("acuerdos", 0)
-        dicho = reuniones.dice(self.n)
+        dicho = reuniones_vista.dice(self.n)
         self.assertIn("La persona ha aprobado 1 de 4 puntos", dicho)
         self.assertIn("- La enfriadora se recibe el 15 de enero. · aprobado", dicho)
         self.assertIn("- Pedir la grúa · por revisar", dicho)
@@ -393,11 +393,11 @@ class VoiceTests(Actas):
         self.assertNotIn("Pedir la grúa", ficha)
 
     def test_the_word_says_it_is_a_draft_until_it_is_approved(self):
-        r = reuniones._una(reuniones._todo(), self.n)
-        self.assertIn("**Estado:** borrador, sin aprobar. Por revisar: 4 de 4 puntos", reuniones._documento(r))
+        r = reunion.una(reunion.lee(), self.n)
+        self.assertIn("**Estado:** borrador, sin aprobar. Por revisar: 4 de 4 puntos", reuniones_vista._documento(r))
         uno = self.pide(word=self.n)["word"]
         self.aprueba_todo()
-        self.assertNotIn("Estado:", reuniones._documento(reuniones._una(reuniones._todo(), self.n)))
+        self.assertNotIn("Estado:", reuniones_vista._documento(reunion.una(reunion.lee(), self.n)))
         self.assertNotEqual(self.pide(word=self.n)["word"], uno, "el de antes ponía borrador")
 
     def test_the_other_uses_still_wait_only_when_there_are_other_peoples_words(self):

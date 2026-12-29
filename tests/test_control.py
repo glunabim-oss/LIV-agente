@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from nucleo import ejecuta_cad, control_cad, autocad, almacen, historial, hilo, lugar, manejo, operaciones as op, permiso, plano, procesos, programas
+from nucleo import almacen, autocad, control, declara, ejecuta_cad, en_palabras, hilo, historial, lugar, manejo, operaciones as op, permiso, plano, procesos, programas
 from nucleo.errores import Fallo
 from tests.test_historial import LIMPIA, OTRA, ConHistorial, ficha
 
@@ -99,7 +99,7 @@ class SueltaTests(ConOrdenes):
         self.assertIn("No lo repitas", str(f))
         self.assertIn("Mira el plano", f.claro)
         self.assertEqual((self.una().op.estado, self.acad.pedido.count("dwg_erase_entities")), ("incierta", 1))
-        for otra in (lambda: programas.usa(self.orden(), una), lambda: control_cad.libre(una.dibujo)):
+        for otra in (lambda: programas.usa(self.orden(), una), lambda: control.libre(una.dibujo)):
             self.bloquea("PLANO_SIN_ACLARAR", otra)
         self.assertEqual(self.acad.pedido.count("dwg_erase_entities"), 1)
 
@@ -164,7 +164,7 @@ class SueltaTests(ConOrdenes):
         self.acad.dwg_get_variables = lambda _d: {"variables": dict(vale)}
         self.bloquea("PLANO_SIN_SABER", lambda: self.manda(self.orden("dwg_set_system_variable", name="osmode", value=4)))
         self.assertEqual(self.una().op.estado, "incierta")
-        control_cad.cierra(self.una(), "se_hizo")
+        declara.cierra(self.una(), "se_hizo")
         self.falla("failed", herramienta="dwg_set_system_variable")
         with self.assertRaisesRegex(Fallo, "failed"):
             self.manda(self.orden("dwg_set_system_variable", name="osmode", value=9))
@@ -175,7 +175,7 @@ class SueltaTests(ConOrdenes):
         self.bloquea("PLANO_NO_CONSTA", lambda: self.manda(self.orden("dwg_save_drawing", confirm=True)))      # su archivo esta como estaba
         self.falla(TARDA, herramienta="dwg_save_drawing", hace=lambda: self.archivo_del_dibujo().write_bytes(b"otro"))
         self.bloquea("PLANO_SIN_SABER", lambda: self.manda(self.orden("dwg_save_drawing", confirm=True)))
-        control_cad.cierra(self.una(), "se_hizo")
+        declara.cierra(self.una(), "se_hizo")
         with mock.patch.object(ejecuta_cad, "_aparte", return_value=None):
             self.falla(TARDA, herramienta="dwg_save_drawing")
             self.bloquea("PLANO_SIN_SABER", lambda: self.manda(self.orden("dwg_save_drawing", confirm=True)))
@@ -216,31 +216,31 @@ class DeclaraTests(ConOrdenes):
     def corta_del_todo(self):
         self.falla(TARDA, calla=True)
         self.bloquea("PLANO_SIN_SABER", lambda: self.manda(self.orden()))
-        return control_cad.busca(self.una().op.id)
+        return control.busca(self.una().op.id)
 
     def test_saying_how_it_ended_does_not_free_the_drawing_while_autocad_is_silent(self):
-        dice = control_cad.cierra(self.corta_del_todo(), "no_se_hizo")
+        dice = declara.cierra(self.corta_del_todo(), "no_se_hizo")
         self.assertIn("puede seguir con ello", dice)
         self.assertEqual((self.una().op.estado, self.una().op.declarado, historial.por_aclarar()), ("declarada", "no_se_hizo", []), "lo dicho queda apuntado y no se pregunta otra vez")
         dibujo = {"pid": 7, "id": "d1", "titulo": "Planta.dwg"}
-        f = self.bloquea("PLANO_SIGUE", lambda: control_cad.libre(dibujo))
+        f = self.bloquea("PLANO_SIGUE", lambda: control.libre(dibujo))
         self.assertIn("ciérralo", f.claro)
         with self.assertRaises(almacen.Ocupado):
-            control_cad.Apunte(dibujo, "plano_autocad", [], [], {})
+            control.Apunte(dibujo, "plano_autocad", [], [], {})
         self.acad.entre = lambda h: None          # vuelve a contestar: atiende en orden, asi que lo de antes acabo
-        control_cad.libre(dibujo)
+        control.libre(dibujo)
         self.assertEqual((self.una().op.estado, self.una().op.declarado), ("resuelta_por_ti", "no_se_hizo"))
 
     def test_if_it_answers_the_click_frees_it_at_once(self):
         fila = self.corta_del_todo()
         self.acad.entre = lambda h: None
-        self.assertEqual(control_cad.cierra(fila, "se_hizo"), op.DECLARA["se_hizo"])
+        self.assertEqual(declara.cierra(fila, "se_hizo"), op.DECLARA["se_hizo"])
         self.assertEqual(self.una().op.estado, "resuelta_por_ti")
 
     def test_a_closed_autocad_cannot_be_at_it(self):
         fila = self.corta_del_todo()
         with mock.patch.object(procesos, "vive", return_value=False) as vive:
-            control_cad.cierra(fila, "no_se_hizo")
+            declara.cierra(fila, "no_se_hizo")
         self.assertEqual((vive.call_args.args, self.una().op.estado), (("acad.exe", "7"), "resuelta_por_ti"))
 
     def test_which_program_is_alive(self):
@@ -261,8 +261,8 @@ class DanadoTests(ConOrdenes):
         self.rompe()
         dibujo, antes = {"pid": 7, "id": "d1", "titulo": "Planta.dwg"}, len(self.acad.escrito)
         for _vez in range(2):                     # la segunda, con la base nueva ya puesta: como al volver a abrir LIV
-            for haz in (lambda: plano.propone(OTRA), lambda: programas.propone(self.orden()), lambda: control_cad.libre(dibujo), lambda: control_cad.Apunte(dibujo, "plano_autocad", [], [], {}),
-                        lambda: control_cad.libre({**dibujo, "id": "d9"})):
+            for haz in (lambda: plano.propone(OTRA), lambda: programas.propone(self.orden()), lambda: control.libre(dibujo), lambda: control.Apunte(dibujo, "plano_autocad", [], [], {}),
+                        lambda: control.libre({**dibujo, "id": "d9"})):
                 f = self.bloquea("HISTORIAL_POR_REVISAR", haz)
         self.assertIn("se ha dañado", f.claro)
         self.assertIn("se ha dañado", manejo.veda({"programa": "acad.exe", "titulo": "Planta.dwg"}), "tampoco con el raton")
@@ -286,7 +286,7 @@ class DanadoTests(ConOrdenes):
 
     def test_a_mark_that_cannot_be_read_still_counts(self):
         lugar.REVISAR.write_bytes(b"\xff\xfe{")
-        self.bloquea("HISTORIAL_POR_REVISAR", lambda: control_cad.libre({"pid": 7, "id": "d1"}))
+        self.bloquea("HISTORIAL_POR_REVISAR", lambda: control.libre({"pid": 7, "id": "d1"}))
         self.assertEqual(historial.por_aclarar()[0]["estado"], "revisar")
 
     def test_only_the_person_takes_it_off_and_only_if_autocad_is_done(self):
@@ -296,13 +296,13 @@ class DanadoTests(ConOrdenes):
         def callado(_h):
             raise ficha("HOST_BUSY: AutoCAD is busy")
         self.acad.entre = callado
-        self.bloquea("PLANO_SIGUE", lambda: control_cad.revisa("revisar"))
+        self.bloquea("PLANO_SIGUE", lambda: declara.revisa("revisar"))
         self.assertIsNotNone(almacen.por_revisar())
         self.acad.entre = lambda h: None
-        self.assertIn("Ya puedo", control_cad.revisa("revisar"))
+        self.assertIn("Ya puedo", declara.revisa("revisar"))
         self.assertEqual((almacen.por_revisar(), historial.por_aclarar()), (None, []))
         self.manda(self.orden())
-        self.bloquea("PLANO_NADA_QUE_ACLARAR", lambda: control_cad.revisa("revisar"))
+        self.bloquea("PLANO_NADA_QUE_ACLARAR", lambda: declara.revisa("revisar"))
 
     def test_an_emptied_file_is_not_a_new_one(self):
         lugar.OPERACIONES.write_bytes(b"")
@@ -319,12 +319,12 @@ class DanadoTests(ConOrdenes):
         con.commit()
         con.close()
         dibujo = {"pid": 7, "id": "d1", "titulo": "Planta.dwg"}
-        self.bloquea("PLANO_SIN_ACLARAR", lambda: control_cad.libre(dibujo))
-        control_cad.libre({**dibujo, "id": "d2"})
+        self.bloquea("PLANO_SIN_ACLARAR", lambda: control.libre(dibujo))
+        control.libre({**dibujo, "id": "d2"})
         o, = historial.por_aclarar()
         self.assertEqual((o["estado"], o["que"]), ("ilegible", "Limpiar el plano"))
-        control_cad.revisa(o["id"])
-        control_cad.libre(dibujo)
+        declara.revisa(o["id"])
+        control.libre(dibujo)
         self.assertEqual(almacen.eventos(o["id"])[-1][2:], ("incierta", "resuelta_por_ti", "ILEGIBLE"))
 
 
@@ -396,7 +396,7 @@ class NoInsistasTests(ConHistorial):
                 claro = permiso.claro("plano_autocad", LIMPIA, p)
                 self.assertEqual((p.datos["repite"]["id"], claro["si"]), (vieja.op.id, "Sí, hazlo otra vez"))
                 self.assertIn("Esto ya lo mandé una vez en este plano", claro["ojo"][0])
-                self.assertIn(historial.nombre(vieja), claro["ojo"][0])
+                self.assertIn(en_palabras.nombre(vieja), claro["ojo"][0])
 
     def test_the_click_is_kept_with_what_it_repeats_and_works_once(self):
         self.cae()
@@ -415,12 +415,12 @@ class NoInsistasTests(ConHistorial):
     def test_once_it_is_well_done_there_is_nothing_to_warn_about(self):
         self.cae()
         plano.hace(LIMPIA, plano.propone(LIMPIA))
-        self.assertIsNone(control_cad.anterior(autocad.confirma(), "plano_autocad", {"pasos": LIMPIA["pasos"]}))
+        self.assertIsNone(control.anterior(autocad.confirma(), "plano_autocad", {"pasos": LIMPIA["pasos"]}))
 
     def test_a_plan_with_the_same_name_in_another_folder_is_another(self):
         self.cae()
         otro = {"pid": 99, "id": "x", "titulo": "Planta.dwg"}
-        pide = lambda archivo: control_cad.anterior(otro, "plano_autocad", {"pasos": LIMPIA["pasos"]}, archivo)       # noqa: E731
+        pide = lambda archivo: control.anterior(otro, "plano_autocad", {"pasos": LIMPIA["pasos"]}, archivo)       # noqa: E731
         self.assertIsNone(pide("C:/Otra obra/Planta.dwg"))
         self.assertIsNotNone(pide(self.una().tarjeta["archivo"].upper()))
         self.assertIsNotNone(pide(""), "si no se sabe el archivo, se avisa por el nombre")
@@ -438,7 +438,7 @@ class NoInsistasTests(ConHistorial):
         vieja = dataclasses.replace(o, estado="fallida", veredicto=dataclasses.replace(o.veredicto, estado="fallida", repetir=op.SI))
         self.assertTrue(op.no_consta(vieja))
         self.assertEqual(op.se_puede_proponer(vieja), op.SI_LO_PIDES)
-        self.assertIn("No me consta si llegó a empezar", historial.como_quedo(vieja))
+        self.assertIn("No me consta si llegó a empezar", en_palabras.como_quedo(vieja))
 
 
 class ComoAntesTests(unittest.TestCase):

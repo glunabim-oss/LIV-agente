@@ -1,6 +1,6 @@
 """Hablar con AutoCAD: preguntarle, saber que dibujo tiene delante, dejarlo fijado y saber si ya ha acabado con lo de antes.
 
-Aqui no se decide nada: ni si un dibujo esta libre (control_cad), ni como se lleva un cambio (ejecuta_cad).
+Aqui no se decide nada: ni si un dibujo esta libre (`control`), ni como se lleva un cambio (`ejecuta_cad`).
 """
 from __future__ import annotations
 

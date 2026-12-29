@@ -10,7 +10,7 @@ en el codigo por su cuenta (nucleo/lee_codigo.py), con su nombre cada cosa.
 """
 from __future__ import annotations
 
-from . import control_cad, entrega, lee_codigo, maquetas, orden_cad, orden_revit, plano, programas, reuniones
+from . import control, declara, entrega, lee_codigo, maquetas, orden_cad, orden_revit, plano, programas, reuniones
 from .orden_cad import corto as _corto, hace as _hace
 from .propuesta import Propuesta
 
@@ -27,7 +27,7 @@ def _frases(x, tope: int) -> str:
 def _programa(args: dict, propuesta: Propuesta | None) -> dict:
     """Si es repetir algo que no consta como quedo, es lo primero que se dice, y el boton tambien."""
     sale, repite = _orden(args, propuesta), propuesta.dibujo.get("repite") if propuesta else None
-    return {**sale, "ojo": [repite["dice"], *(sale.get("ojo") or [])], "si": control_cad.boton(repite)} if repite else sale
+    return {**sale, "ojo": [repite["dice"], *(sale.get("ojo") or [])], "si": control.boton(repite)} if repite else sale
 
 
 def _orden(args: dict, propuesta: Propuesta | None) -> dict:
@@ -77,7 +77,7 @@ def claro(herramienta: str, args: dict, propuesta: Propuesta | None = None) -> d
         elif herramienta == "plano_autocad":
             sale = plano.claro(propuesta)
         elif herramienta == "cambios_en_planos":
-            sale = control_cad.claro(propuesta)
+            sale = declara.claro(propuesta)
         elif herramienta == "informe":
             sale = entrega.claro(propuesta)
         elif herramienta == "usar_acta":

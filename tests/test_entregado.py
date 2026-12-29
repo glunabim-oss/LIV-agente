@@ -6,7 +6,7 @@ import os
 import time
 from unittest import mock
 
-from nucleo import almacen, cartera, contactos, copia, correo, despacho, ejecuta_correo, encargos, entregado, herramientas, historial, iniciativa, lugar, numera, operaciones as op, proyectos, vinculos
+from nucleo import almacen, cartera, contactos, copia, correo, despacho, ejecuta_correo, en_palabras, encargos, entregado, herramientas, iniciativa, lugar, numera, operaciones as op, proyectos, vinculos
 from nucleo.errores import Fallo
 from tests.test_correo import ConObras
 
@@ -487,6 +487,6 @@ class GuardadoTests(Caso):
 
     def test_the_question_of_the_history_is_the_same_one(self):
         self.manda("Planos/C-101_R02.pdf")
-        self.assertEqual(historial.como_quedo(almacen.lista(1)[0].op), "Salió: tu servidor de correo lo aceptó.")
+        self.assertEqual(en_palabras.como_quedo(almacen.lista(1)[0].op), "Salió: tu servidor de correo lo aceptó.")
         with self.assertRaises(Fallo):
             entregado.quita(self.crudas()[0]["uid"])
