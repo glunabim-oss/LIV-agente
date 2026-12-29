@@ -14,7 +14,7 @@ ENSENA = 40                        # turnos que se ven al abrir un chat; los de 
 RECUERDA, TROZO = 8, 600           # lo que se le cuenta a Claude al retomarlo: turnos, y letras de cada cosa dicha
 CORTADO = "LIV se cerró a mitad de esto. Mira cómo quedó antes de volver a pedirlo."
 ESPERA_SITIO = "En cola: empieza solo cuando acabe otro trabajo. Si LIV se cierra antes, lo guardo y al abrirla te pregunto."
-SIN_GUARDAR = "En cola: empieza solo cuando acabe otro trabajo. No he podido guardarlo en el disco: si LIV se cierra antes, pídelo otra vez."
+SIN_GUARDAR = "No he podido guardar este trabajo en el disco, así que no lo empiezo. Mira si queda sitio y pulsa «Empezar». Si LIV se cierra antes, pídelo otra vez."
 SE_QUEDO = "Estaba en cola y no llegó a empezar. Pulsa «Empezar», o escríbeme aquí si quieres cambiar algo."
 SIN_CLIC = "Esperaba tu permiso para «{}» y LIV se cerró antes de que contestaras: no se hizo. Pulsa «Volver a prepararlo» y te lo enseño otra vez, con todo como esté ahora."
 Y_ESPERABA = "Además esperaba tu permiso para «{}»: eso no se hizo."
@@ -25,10 +25,10 @@ APROBADO = "Dijiste que sí a «{}» y LIV se cerró antes de acabar: puede esta
 IBA = "LIV se cerró a mitad de esto. Lo último que iba a hacer es «{}»: puede estar hecho, o a medias. Mira cómo quedó antes de volver a pedirlo."
 
 
-def turnos(chat: str, marcha: str = "", cola: str = "", faltan: dict | None = None) -> list[dict]:
+def turnos(chat: str, marcha: str = "", cola: str = "", faltan: dict | None = None, pedido: str = "") -> list[dict]:
     """Todos, del primero al ultimo. `marcha`: el que esta en curso, que lo cuenta la sesion y aqui no sale. `cola`: que se
     dice de lo que se puso en la cola y no ha empezado, o de lo que esperaba un clic cuando LIV se cerro. `faltan`: lo que paso
-    en los turnos que el disco no ha dejado escribir."""
+    en los turnos que el disco no ha dejado escribir. `pedido`: lo de uno que no se ha podido guardar, por si no esta ni en su hoja."""
     trabajos.fila(chat)
     sale, quedo = hoja.lee(chat)
     if marcha and marcha not in sale:
@@ -42,6 +42,8 @@ def turnos(chat: str, marcha: str = "", cola: str = "", faltan: dict | None = No
             u.eventos = hoja.resume(faltan[u.turno])
         if u.eventos is None:
             u.eventos = [{"t": "nota", "d": _corte(*u.corte)}]
+    if pedido and not todos:
+        return [{"t": None, "turno": "tu_cola", "dicho": pedido, "eventos": [{"t": "nota", "d": cola}]}]
     if cola and todos and quedo.como != "espera":
         todos[-1].eventos = [*todos[-1].eventos, {"t": "nota", "d": cola}]
     return [{"t": u.cuando, "turno": u.turno, "dicho": u.dicho, "eventos": u.eventos} for u in todos]
@@ -98,12 +100,12 @@ def _nombre_programa(cual) -> str:
     return p.nombre if p else ""
 
 
-def vista(chat: dict, marcha=(), esperan=(), cola=(), quedan=(), cortados=(), esperaban=(), sin_guardar=()) -> dict:
+def vista(chat: dict, marcha=(), esperan=(), cola=(), quedan=(), cortados=(), esperaban=(), sin_guardar=(), no_guardados=()) -> dict:
     return {"id": chat["id"], "titulo": str(chat.get("titulo") or "Trabajo"), "carpeta": str(chat.get("carpeta") or ""),
             "programa": _nombre_programa(chat.get("programa")), "cuando": _cuando(chat.get("tocado")), "usd": round(float(chat.get("usd") or 0.0), 3),
             "como": "marcha" if chat["id"] in marcha else "espera" if chat["id"] in esperan else "cola" if chat["id"] in cola
             else "parada" if chat["id"] in quedan else "cortada" if chat["id"] in cortados else "sinclic" if chat["id"] in esperaban
-            else "singuardar" if chat["id"] in sin_guardar else ""}
+            else "singuardar" if chat["id"] in sin_guardar else "nocabe" if chat["id"] in no_guardados else ""}
 
 
 def resumen(chat: str) -> dict:
@@ -112,10 +114,10 @@ def resumen(chat: str) -> dict:
     return {"usd": round(float(suyo.get("usd") or 0.0), 4), "empezo": _cuando(suyo.get("creado")), "veces": hoja.pedidos(chat)}
 
 
-def panel(marcha=(), esperan=(), cola=(), quedan=(), cortados=(), esperaban=(), sin_guardar=()) -> dict:
+def panel(marcha=(), esperan=(), cola=(), quedan=(), cortados=(), esperaban=(), sin_guardar=(), no_guardados=()) -> dict:
     todo = trabajos._todo()
     ids = {c["id"] for c in todo["carpetas"]}
-    chats = [vista(c, marcha, esperan, cola, quedan, cortados, esperaban, sin_guardar) for c in sorted(todo["chats"], key=lambda c: -float(c.get("tocado") or 0))]
+    chats = [vista(c, marcha, esperan, cola, quedan, cortados, esperaban, sin_guardar, no_guardados) for c in sorted(todo["chats"], key=lambda c: -float(c.get("tocado") or 0))]
     for c in chats:
         if c["carpeta"] not in ids:
             c["carpeta"] = ""
@@ -125,7 +127,7 @@ def panel(marcha=(), esperan=(), cola=(), quedan=(), cortados=(), esperaban=(), 
             "proyectos": sorted({p["nombre"] for p in proyectos._todo()["proyectos"]}, key=agenda._plano)}
 
 
-def abre(chat: str, marcha: str = "", entero: bool = False, cola: str = "", faltan: dict | None = None) -> dict:
-    todos = turnos(chat, marcha, cola, faltan)
+def abre(chat: str, marcha: str = "", entero: bool = False, cola: str = "", faltan: dict | None = None, pedido: str = "") -> dict:
+    todos = turnos(chat, marcha, cola, faltan, pedido)
     van = todos if entero else todos[-ENSENA:]
-    return {"id": chat, "turnos": [{"dicho": t["dicho"], "eventos": t["eventos"]} for t in van], "antes": len(todos) - len(van)}
+    return {"id": chat, "turnos": [{"turno": t["turno"], "dicho": t["dicho"], "eventos": t["eventos"]} for t in van], "antes": len(todos) - len(van)}

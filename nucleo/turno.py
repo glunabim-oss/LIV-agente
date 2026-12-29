@@ -9,8 +9,11 @@ import queue
 import threading
 import time
 
-from . import habla, hilo, lugar, hoja, nube, registro, sesion, trabajos_vista
+from . import averias, habla, hilo, lugar, hoja, nube, registro, sesion, trabajos_vista
 from .errores import Fallo
+
+
+RAROS = ("NUBE_FALLO", "NUBE_RECHAZA")            # lo que Claude no ha entendido de lo que manda LIV: no lo arregla la persona
 
 
 def _pagado(exc: BaseException) -> dict:
@@ -101,17 +104,19 @@ class Cuenta:
             lineas.put(evento)
 
         def corre():
-            hilo.turno(v.sesion.id)               # lo que haga en un plano queda apuntado con este turno
-            hilo.antes_de_tocar(self._va)
-            try:
-                fin = trabajo(cuenta) or {}
-            except Fallo as fallo:
-                lineas.put({"t": "fallo", "d": str(fallo), "codigo": fallo.code})
-                fin = _pagado(fallo)
-            except Exception as exc:              # noqa: BLE001
-                lineas.put({"t": "fallo", "d": f"LIV ha fallado por dentro "
-                                             f"({type(exc).__name__}).", "codigo": "INTERNO"})
-                fin = _pagado(exc)
+            with hilo.ejecuta(v.sesion.id, self._va, v.chat or ""):      # lo que haga en un plano queda apuntado con este turno
+                try:
+                    fin = trabajo(cuenta) or {}
+                except Fallo as fallo:
+                    if fallo.code in RAROS:
+                        with hilo.dentro(v.chat or ""):      # el chat ha podido nacer con el turno ya empezado
+                            averias.apunta(fallo, "claude", fallo.code)
+                    lineas.put({"t": "fallo", "d": str(fallo), "codigo": fallo.code})
+                    fin = _pagado(fallo)
+                except Exception as exc:          # noqa: BLE001
+                    with hilo.dentro(v.chat or ""):
+                        lineas.put({"t": "fallo", "d": averias.frase(exc, "turno"), "codigo": "INTERNO"})
+                    fin = _pagado(exc)
             lineas.put({"t": "_fin", "fin": fin})
         threading.Thread(target=corre, daemon=True, name="liv-turno").start()
         fin, como = {}, "completo"
@@ -182,9 +187,9 @@ class Cuenta:
                    "total": round(time.monotonic() - empezo, 1)}
         agente = a.agente(v.chat or "")
         if fin or fallo:
-            registro.apunta({"modelo": agente.modelo, **tiempos, "usd": fin.get("usd", 0),
+            registro.apunta({"turno": v.sesion.id, **({"chat": v.chat} if v.chat else {}), "modelo": agente.modelo, **tiempos, "usd": fin.get("usd", 0),
                              "oyo": oyo[:200], "dijo": str(fin.get("dijo", ""))[:200],
-                             "fallo": fallo, "frases": frases,
+                             "fallo": fallo, "frases": frases, **({"tropiezos": agente.tropiezos} if agente.tropiezos else {}),
                              **{k + "_estado": v for k, v in a.sentidos.estado().items()}})
         fin = {k: v for k, v in fin.items() if k != "dijo"}
         if fin:

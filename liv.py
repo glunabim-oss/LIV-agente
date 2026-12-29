@@ -5,7 +5,7 @@ import sys
 import threading
 import time
 
-from nucleo import VERSION, actualiza, conectores, copia, correo, instala, limpia, lugar, montaje, nube, pc, pedidos, personalidad, programas, tareas, tecla, unica, ventana, vozpro
+from nucleo import VERSION, actualiza, averias, conectores, copia, correo, instala, limpia, lugar, montaje, nube, pc, pedidos, personalidad, programas, tareas, tecla, unica, ventana, vozpro
 from nucleo.errores import Fallo
 from nucleo.servidor import Liv, Servidor
 
@@ -40,6 +40,7 @@ def main() -> int:
     viejos = limpia.huerfanos()
     if viejos:
         print(f"He cerrado {viejos} motor(es) de voz que quedaron abiertos de antes.")
+    averias.vigila()                              # lo que se rompa en un hilo, apuntado
     personalidad.siembra()                        # deja a la vista el archivo del caracter
     try:
         if vozpro.asienta():                      # la voz de la casa, si no se eligio otra a mano

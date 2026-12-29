@@ -72,6 +72,33 @@ class EnUnChat(Caso):
 
 
 class ChatTests(EnUnChat):
+    def test_the_click_waits_until_the_request_is_on_disk(self):
+        """Lo que espera un clic y no se pudo guardar sigue en pantalla, pero con el «sí» no se hace nada hasta que quepa."""
+        de_verdad = cola.guarda
+
+        def llena(x):
+            if x.get("espera"):
+                raise OSError("no queda sitio")
+            de_verdad(x)
+        with mock.patch.object(cola, "guarda", llena):
+            self.empieza(dice("Cerrado."))
+            eventos = self.pulsa()
+            self.assertEqual([e["codigo"] for e in eventos if e["t"] == "fallo"], ["TRABAJOS_DISCO"])
+            self.ejecuta.assert_not_called()
+            self.assertEqual(self.como(), "espera")
+        self.pulsa()                               # ya cabe: el mismo clic vale
+        self.ejecuta.assert_called_once()
+        self.assertEqual((self.como(), self.en_disco()), ("", []))
+
+    def test_what_did_not_fit_is_saved_as_soon_as_it_does(self):
+        de_verdad = cola.guarda
+        with mock.patch.object(cola, "guarda", lambda x: (_ for _ in ()).throw(OSError()) if x.get("espera") else de_verdad(x)):
+            self.empieza()
+        [x] = self.liv.retoma._lista
+        self.assertTrue(x["suelto"])
+        self.dice("pulso")
+        self.assertNotIn("suelto", x)
+
     def test_closing_before_the_click_loses_neither_the_request_nor_its_pictures(self):
         """Lo que encontro la tercera auditoria: acababa el turno, se quitaba el encargo, y con el cierre no quedaba nada."""
         with mock.patch.object(taller, "toma", return_value=[{"nombre": "plano.png", "tipo": "image/png", "datos": png()}]):

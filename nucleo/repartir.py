@@ -51,10 +51,13 @@ def reparte(crudo) -> str:
         hechos.append({"chat": chat["id"], "titulo": chat["titulo"], "que": t["que"], "fotos": fotos if t["fotos"] else []})
     if not hechos:
         raise Fallo(mal, "REPARTIR_NO", 409)
-    esperan = lanza(desde, hechos)
-    nombres = lambda en: ", ".join(f"«{h['titulo']}»" for h in hechos if (h["chat"] in esperan) == en)      # noqa: E731
+    esperan, fuera = lanza(desde, hechos)
+    nombres = lambda en: ", ".join(f"«{h['titulo']}»" for h in hechos if (h["chat"] in esperan) == en and h["chat"] not in fuera)      # noqa: E731
     partes = [f"{dice}: {nombres(en)}." for dice, en in (("En marcha, cada uno en su chat de «Trabajar»", False),
                                                         ("En cola, empiezan solos según acaben otros", True)) if nombres(en)]
+    if fuera:
+        partes.append("SIN EMPEZAR, porque no se han podido guardar en el disco: " + ", ".join(f"«{h['titulo']}»" for h in hechos if h["chat"] in fuera)
+                      + ". Díselo: cuando haya sitio, se empiezan con el botón «Empezar» de su chat. No los repartas otra vez.")
     if mal:
         faltan = ", ".join(f"«{t['titulo'] or t['que'][:60]}»" for t in van[len(hechos):])
         partes.append(f"Sin empezar: {faltan}. {mal}")

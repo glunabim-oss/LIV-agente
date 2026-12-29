@@ -13,7 +13,7 @@ import zlib
 from pathlib import Path
 from unittest import mock
 
-from nucleo import (hilo, autocad, montaje, actualiza, copia_plano, plano, bimcollab, bimcollab_mcp, cobros, contactos, copia, correo, dalux_mcp, cuaderno, encargos, enlaces, google, iniciativa, lugar, monday_api, monday_proyectos, paginas, pedidos, taller,
+from nucleo import (averias, hilo, autocad, montaje, actualiza, copia_plano, plano, bimcollab, bimcollab_mcp, cobros, contactos, copia, correo, dalux_mcp, cuaderno, encargos, enlaces, google, iniciativa, lugar, monday_api, monday_proyectos, paginas, pedidos, taller,
                     programas, proyectos, reuniones, rutinas, tiempo)
 
 
@@ -55,12 +55,15 @@ def _nada_cogido(caso) -> None:
 def _en_ningun_chat():
     hilo.entra("")
     hilo.turno("")
-    hilo.antes_de_tocar(None)
+    hilo._ANTES.set(None)
 
 
 def casa_de_prueba(caso):
     """Mandar todo lo que LIV guarda a una carpeta que se borra al acabar."""
     _en_ningun_chat()                                  # en LIV cada turno lo deja como estaba; aqui todo corre en el mismo hilo
+    # Las que llaman a un agente a mano hacen de quien lleva el turno, y ponen donde se apunta lo que va a cambiar. Solo en este
+    # hilo: los que abre LIV empiezan sin nada, y sin nada no cambian nada (tests/test_ejecucion.py).
+    hilo._ANTES.set(lambda _ve: None)
     caso.addCleanup(_en_ningun_chat)
     caso.addCleanup(_nada_cogido, caso)                # la primera: corre la ultima
     montaje.monta()
@@ -82,7 +85,7 @@ def casa_de_prueba(caso):
                           ("MONDAY", raiz / "monday.json"), ("MONDAY_ESTADO", raiz / "monday-estado.json"), ("MONDAY_SISTEMA", raiz / "monday-sistema.json"),
                           ("MONDAY_AGENTES", raiz / "monday-agentes.json"), ("MONDAY_PROYECTOS", raiz / "monday-proyectos.json"), ("MONDAY_GUIA", raiz / "monday-guia.json"),
                           ("ACTOS", raiz / "conexiones.jsonl"), ("OPERACIONES", raiz / "operaciones.db"), ("REVISAR", raiz / "planos-por-revisar.marca"), ("A_MEDIAS", raiz / "a-medias.json"), ("PROGRAMAS", raiz / "programas"),
-                          ("TRABAJOS", raiz / "trabajos.json"), ("CHATS", raiz / "chats"), ("COLA", raiz / "en-cola"), ("INFORMES", raiz / "informes"), ("PLANOS_VISTOS", raiz / "planos-vistos"),
+                          ("TRABAJOS", raiz / "trabajos.json"), ("CHATS", raiz / "chats"), ("COLA", raiz / "en-cola"), ("ENCARGOS", raiz / "encargos"), ("AVERIAS", raiz / "averias.jsonl"), ("INFORMES", raiz / "informes"), ("PLANOS_VISTOS", raiz / "planos-vistos"),
                           ("BIMCOLLAB", raiz / "bimcollab.json"),
                           ("CAPTURAS", raiz / "capturas"), ("ENSAYO", raiz / "ensayo"), ("DANADOS", raiz / "danados"), ("VENTANA", raiz / "ventana"),
                           ("TABLERO", raiz / "tablero.json"), ("REVISIONES", raiz / "revisiones.json"),
@@ -118,6 +121,9 @@ def casa_de_prueba(caso):
         parche = mock.patch.object(donde, nombre, valor)
         parche.start()
         caso.addCleanup(parche.stop)
+    parche = mock.patch.dict(averias._YA, clear=True)
+    parche.start()
+    caso.addCleanup(parche.stop)
     # Los encargos aparte: los de otra prueba no cuentan, y al acabar esta se paran los suyos.
     for nombre, valor in (("TODOS", []), ("_NUMERO", [0]), ("_PRINCIPAL", [None])):
         parche = mock.patch.object(encargos, nombre, valor)

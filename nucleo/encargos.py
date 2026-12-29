@@ -12,15 +12,17 @@ Lo que si: buscar y leer tus archivos, mirar y leer tu correo (sin enviar nada),
 dejar archivos nuevos en Documentos\\LIV, buscar en internet, y usar los conectores
 que no piden permiso.
 
-Viven mientras LIV esta abierta: al cerrarla, lo que estuviera a medias se pierde.
+Lo encargado, lo que va a cambiar y como acaba quedan escritos (hoja_encargo.py) hasta que se le cuenta a la persona. Si LIV se
+cierra en medio, no se vuelve a empezar solo: al abrirla se dice que quedo hecho y que no se sabe.
 """
 from __future__ import annotations
 
 import re
 import threading
 import time
+import uuid
 
-from . import hilo, lugar, modela, monday, nube, paginas, registro, taller
+from . import averias, hilo, hoja_encargo, lugar, modela, monday, nube, paginas, registro, taller
 from .errores import Fallo
 
 A_LA_VEZ = 2               # encargos en marcha a la vez
@@ -42,12 +44,13 @@ ACABA_RUTINA = ("Al acabar contesta en dos o tres frases cortas, para decirlas e
                 "está el archivo si lo hay. Si no has podido terminar, di qué falta.]\n")
 CORTO = 160                                    # letras que se dicen de un encargo, como mucho
 COMO = {"marcha": "en marcha", "hecho": "terminado", "medias": "a medias", "parado": "parado",
-        "tope": "parado por el tope de gasto", "fallo": "ha fallado"}
+        "tope": "parado por el tope de gasto", "fallo": "ha fallado", "cortado": "cortado al cerrarse LIV"}
 
 
 class Encargo:
     def __init__(self, numero: int, titulo: str, encargo: str, tope: float, origen: str = "", al_acabar=None):
         self.numero, self.titulo, self.encargo, self.tope = numero, titulo, encargo, tope
+        self.id = "e_" + uuid.uuid4().hex[:12]      # con el que consta en el disco
         self.origen = origen               # «rutina» si lo ha puesto en marcha una rutina; si no, la persona
         self.al_acabar = al_acabar
         self.como = "marcha"
@@ -60,6 +63,7 @@ class Encargo:
         self.dice = ""
         self.nota = ""
         self.para = threading.Event()
+        self.se_cierra = False             # lo para LIV al cerrarse, no la persona: se cuenta al abrirla
         self.contado = False               # si ya se le ha dicho a la persona que acabo
         self.chat = "" if origen else hilo.en()      # el chat de «Trabajar» que lo encargo
         self.boceto = None                 # lo que ha dibujado, si era modelar (modela.py)
@@ -74,6 +78,21 @@ _PRINCIPAL = [None]                        # de donde sale el agente de LIV, par
 def conecta(principal) -> None:
     """Quien hace los encargos trabaja con la clave, el modelo y los conectores del agente de LIV."""
     _PRINCIPAL[0] = principal
+
+
+def recupera() -> None:
+    """Al abrir LIV: los que no se le habian contado a la persona. Los que se cortaron, dicho lo que consta. No se empieza ninguno."""
+    quedan = hoja_encargo.quedaron()
+    with CERROJO:
+        ya = {e.id for e in TODOS}
+        for q in quedan:
+            if q["id"] in ya:
+                continue
+            _NUMERO[0] += 1
+            e = Encargo(_NUMERO[0], q["titulo"], q["encargo"], TOPE, q["origen"])
+            e.id, e.chat, e.como, e.dice, e.usd, e.hechos = q["id"], q["chat"], q["como"], q["dice"], q["usd"], q["hechos"]
+            e.pasos, e.empezo, e.acabo = len(q["hechos"]), q["empezo"], q["empezo"] or time.time()
+            TODOS.append(e)
 
 
 def _puede() -> tuple:
@@ -123,6 +142,12 @@ def piensa(pregunta: str) -> str:
 
 
 def _corre(e: Encargo, obrero) -> None:
+    van: list[str] = []                        # lo que ha dicho que va a cambiar y aun no ha dicho como fue
+
+    def apunta(ve: str) -> None:
+        hoja_encargo.va(e.id, ve)
+        van.append(ve)
+
     def emite(ev):
         if e.para.is_set():
             raise Fallo("Parado.", "ENCARGO_PARADO", 409)
@@ -133,6 +158,11 @@ def _corre(e: Encargo, obrero) -> None:
                 e.paso = str(ev.get("ve") or "")[:120]
                 if ev.get("ok") and len(e.hechos) < 40:
                     e.hechos.append(e.paso)
+                iba = ev.get("ve") in van
+                if iba:
+                    van.remove(ev["ve"])
+            if iba:
+                hoja_encargo.hizo(e.id, ev["ve"], ev.get("ok"))
         elif que == "sigue":
             with CERROJO:
                 e.usd = max(e.usd, float(ev.get("usd") or 0.0))
@@ -144,7 +174,7 @@ def _corre(e: Encargo, obrero) -> None:
             raise Fallo("Eso necesitaba tu permiso, y un encargo no puede pedirlo.", "ENCARGO_PERMISO", 403)
 
     try:
-        with hilo.dentro(e.chat):              # lo que haga y ensene es del chat que lo encargo
+        with hilo.ejecuta(e.id, apunta, e.chat):     # lo que haga y ensene es del chat que lo encargo
             fin = obrero.turno(e.encargo if isinstance(obrero, modela.Pareja) else
                                ANTES + (ACABA_RUTINA if e.origen == "rutina" else ACABA) + e.encargo, emite)
         dice = str(fin.get("dijo") or "").strip() or "He terminado, pero no tengo nada que contar."
@@ -161,7 +191,8 @@ def _corre(e: Encargo, obrero) -> None:
         else:
             como, dice = "fallo", str(exc)
     except Exception as exc:                   # noqa: BLE001 - un encargo no tumba nada
-        como, dice = "fallo", f"Ha fallado por dentro ({type(exc).__name__})."
+        with hilo.ejecuta(e.id, None, e.chat):
+            como, dice = "fallo", averias.frase(exc, "encargo")
     acabo = time.time()
     with CERROJO:
         e.usd = max(e.usd, float(getattr(obrero, "gastado", 0.0) or 0.0))
@@ -169,8 +200,10 @@ def _corre(e: Encargo, obrero) -> None:
     # Primero se apunta y se cobra, y lo ultimo es darlo por acabado: quien lo vea terminado (la ventana, la
     # conversacion) ya lo encuentra en el registro y en la cuenta del dia. Al reves quedaba un instante en que
     # estaba «hecho» y no constaba en ningun sitio.
-    registro.apunta({"encargo": e.titulo, "fin": como, "pasos": e.pasos, "usd": round(e.usd, 5),
-                     "segundos": round(acabo - e.empezo, 1)})
+    registro.apunta({"encargo": e.titulo, "turno": e.id, **({"chat": e.chat} if e.chat else {}), "fin": como, "pasos": e.pasos, "usd": round(e.usd, 5),
+                     "segundos": round(acabo - e.empezo, 1), **({"tropiezos": t} if (t := getattr(obrero, "tropiezos", None)) else {})})
+    if not (e.se_cierra and como == "parado"):
+        hoja_encargo.acaba(e.id, como, dice[:6000], e.usd)
     if e.al_acabar:
         try:
             e.al_acabar(e)
@@ -258,6 +291,7 @@ def encarga(encargo: str, titulo: str = "", origen: str = "", al_acabar=None, to
             TODOS.remove(viejo)
     try:
         obrero = hace(principal, e) if hace else _obrero(principal)
+        hoja_encargo.empieza(e.id, titulo, encargo, origen, e.chat, dibuja=hace is not None)
     except Exception:
         with CERROJO:
             TODOS.remove(e)
@@ -316,6 +350,7 @@ def cierra() -> None:
     """Al cerrar LIV: que ninguno siga gastando."""
     with CERROJO:
         for e in TODOS:
+            e.se_cierra = e.se_cierra or e.como == "marcha" and not e.para.is_set()
             e.para.set()
 
 
@@ -335,13 +370,16 @@ def vistos() -> list[dict]:
 
 def acabados() -> list[dict]:
     """Los que han terminado y aun no se han contado. Se devuelven UNA vez."""
-    out = []
+    out, contados = [], []
     with CERROJO:
         for e in TODOS:
             if e.como != "marcha" and not e.contado:
                 e.contado = True
+                contados.append(e.id)
                 if e.como != "parado":         # el que lo paro ya lo sabe
                     out.append({"n": e.numero, "titulo": e.titulo, "como": e.como, "dice": e.dice[:900],
                                 "corto": corto(e.dice), "origen": e.origen, "chat": e.chat, "gasto": round(e.usd, 5),
                                 **({"usd": round(e.usd, 2), **_lo_dibujado(e)} if e.boceto else {})})
+    for cual in contados:
+        hoja_encargo.quita(cual)
     return out

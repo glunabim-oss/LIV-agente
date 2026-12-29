@@ -49,6 +49,16 @@ test('Si falla, lo dice sin el código y se puede repetir',async()=>{
   assert.equal(v.boton('Instalar').disabled,false);
   assert.equal(v.reinicios.length,0);
 });
+test('Las averías solo salen si las hay, y su informe se abre con un clic',async()=>{
+  const sin=await abre(PROG(),COP());
+  assert.doesNotMatch(sin.caja.textContent,/Averías/);
+  const con={programa:PROG(),copia:COP(),averias:{cuantas:2,ultima:'2026-12-28 21:07:33'}};
+  const v=await abre(PROG(),COP(),d=>con);
+  await v.boton('Mirar ahora').onclick();
+  assert.match(v.caja.textContent,/Hay 2 apuntadas\. La última, del 28\/12 a las 21:07\./);
+  await v.boton('Abrir el informe').onclick();
+  assert.deepEqual(v.pedido.at(-1),{que:'averias'});
+});
 test('Volver atrás y recuperar una copia piden dos clics',async()=>{
   const v=await abre(PROG({anterior:'0.45.0'}),COP(),()=>({programa:PROG(),copia:COP(),reinicia:true}));
   v.boton('Volver a la 0.45.0').onclick();

@@ -14,7 +14,7 @@ import platform
 import sys
 import time
 
-from . import (VERSION, correo, herramientas, limpia, llaves, lugar, nube, pc, programas, registro, tablero, tecla,
+from . import (VERSION, averias, correo, herramientas, limpia, llaves, lugar, nube, pc, programas, registro, tablero, tecla,
                tiempo, ventana, vozpro)
 from .agente import Agente
 from .errores import Fallo
@@ -397,7 +397,14 @@ def texto(pasos) -> str:
     if despues:
         lineas += ["", f"Grafica al terminar: {despues['libre']} MB libres de {despues['total']}."]
     lineas += turnos()
+    lineas += rotos()
     return "\n".join(lineas)
+
+
+def rotos(cuantas: int = 6) -> list[str]:
+    """Los ultimos fallos de dentro, con por donde iban."""
+    hay = averias.ultimas(cuantas)
+    return ["", "ULTIMAS AVERIAS (de la mas nueva a la mas vieja)", *(linea for d in reversed(hay) for linea in averias.cuenta(d))] if hay else []
 
 
 def turnos(cuantos: int = 12) -> list[str]:

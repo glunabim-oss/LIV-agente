@@ -25,7 +25,7 @@ from collections import deque
 
 from . import herramientas as caja
 from . import diario as _diario
-from . import correo, cuaderno, documentos, figuras, habilidades, hilo, informes, lugar, manejo, memoria, nube, paginas, personalidad, permiso, programas, reparto, taller, trabajos_vista, vista, vozpro
+from . import averias, correo, cuaderno, documentos, figuras, habilidades, hilo, informes, lugar, manejo, memoria, nube, paginas, personalidad, permiso, programas, reparto, taller, trabajos_vista, vista, vozpro
 from .errores import Fallo
 from .propuesta import huella
 from .habla import MARCAS, consulta, sin_marcas
@@ -283,6 +283,7 @@ class Agente:
         self.cerrojo = threading.Lock()
         self._para = threading.Event()     # la persona ha dicho que pare lo que esta haciendo
         self._aguarda = False              # cumpliendo un clic, que aun no es un turno
+        self.tropiezos: list[dict] = []    # lo que no ha salido en este turno: con que herramienta y su codigo
         self._puerta = threading.Lock()
         self._mientras: list[str] | None = None    # lo que dice mientras trabaja; None, si no se trabaja
         self.rastro = deque(maxlen=6)      # lo ultimo hablado, para enlazar conversaciones
@@ -350,7 +351,8 @@ class Agente:
         try:
             de_fuera = tuple(h for h in (self.extra() if self.extra else ())
                              if h.nombre not in propios)
-        except Exception:                         # noqa: BLE001 - sin conectores se sigue igual
+        except Exception as exc:                  # noqa: BLE001 - sin conectores se sigue igual
+            averias.de_fondo(exc, "conectores")
             de_fuera = ()
         self.catalogo = base + de_fuera
         # Las que esperan permiso siguen valiendo aunque su conector ya no este.
@@ -524,6 +526,8 @@ class Agente:
             del self.mensajes[i]                  # no dijo nada mas: sin ella no falta nada
 
     def _turno(self, dicho, emite, sigue=False, imagenes=()) -> dict:
+        if not sigue:
+            self.tropiezos = []
         motivo = "" if sigue else self._toca_nueva()
         if motivo:
             self.nueva()
@@ -572,7 +576,8 @@ class Agente:
         if self.lleva_diario and not sigue:
             try:
                 hay = cuaderno.avisa(dicho, self.avisadas)
-            except Exception:                     # noqa: BLE001 - el cuaderno no tumba una conversacion
+            except Exception as exc:              # noqa: BLE001 - el cuaderno no tumba una conversacion
+                averias.de_fondo(exc, "cuaderno")
                 hay = ""
             if hay:
                 notas.append(hay)
@@ -767,23 +772,25 @@ class Agente:
             emite({"t": "accion", "ve": "un informe: le abro su chat en «Trabajar»", "ok": True, "trabaja": True})
             if self.chat:
                 informes.hereda()
-        if mano.nombre not in caja.MIRAN:
+        if mano.cambia():
             try:
                 hilo.va(ve)                       # queda escrito antes de tocar nada
             except Fallo as exc:
+                self._tropieza(mano, args, exc.code)
                 emite(caja.con_tema({"t": "accion", "ve": ve, "ok": False, "dice": str(exc)}, mano))
                 return str(exc), True
         vista.limpia()
         try:
             salida = mano.hace(args)
         except Fallo as exc:
+            self._tropieza(mano, args, exc.code)
             emite(caja.con_tema({"t": "accion", "ve": ve, "ok": False, "dice": getattr(exc, "claro", "") or str(exc), "sale": mano.sale}, mano))
             if mano.falla_ajeno(args, exc):
                 self.ajeno = True
                 return caja.DE_FUERA + str(exc), True
             return str(exc), True
         except Exception as exc:                  # noqa: BLE001 - una herramienta no tumba el turno
-            dice = f"Ha fallado por dentro ({type(exc).__name__})."
+            dice = self._averia(mano, args, exc)
             emite(caja.con_tema({"t": "accion", "ve": ve, "ok": False, "dice": dice, "sale": mano.sale}, mano))
             return dice, True
         if mano.trae_ajeno(args):
@@ -791,6 +798,19 @@ class Agente:
         hechos.append(ve)
         emite(caja.con_tema({"t": "accion", "ve": ve, "ok": True, "sale": mano.sale}, mano, args))
         return salida if isinstance(salida, list) else str(salida), False
+
+    def _tropieza(self, mano, args: dict, codigo, averia: str = "") -> None:
+        """Lo que no ha salido en este turno, para el registro: con que herramienta y su codigo. Nada de lo que llevaba."""
+        if len(self.tropiezos) < 20:
+            cual = {k: str(args[n])[:60] for k, n in (("programa", "programa"), ("orden", "herramienta")) if isinstance(args.get(n), str)}
+            self.tropiezos.append({"herramienta": mano.nombre, **cual, "codigo": str(codigo or ""), **({"averia": averia} if averia else {})})
+
+    def _averia(self, mano, args: dict, exc: Exception) -> str:
+        """Una herramienta que se ha roto: a la persona, una frase; al disco, por donde iba."""
+        cual = {k: args[n] for k, n in (("programa", "programa"), ("orden", "herramienta")) if isinstance(args.get(n), str)}
+        dice = averias.frase(exc, "herramienta", herramienta=mano.nombre, **cual)
+        self._tropieza(mano, args, "INTERNO", dice.rpartition("avería ")[2].rstrip(".") if "avería " in dice else "")
+        return dice
 
     def _retira(self, args: dict, emite) -> None:
         """Lo ultimo de ese programa que esperaba su clic ya no vale: hay otra tarjeta en su lugar. El modelo ya lo sabe."""
@@ -827,7 +847,7 @@ class Agente:
         """Tu respuesta a algo que esperaba permiso. Si es que si, se hace y LIV lo cuenta."""
         with hilo.dentro(self.chat):
             self._para.clear()
-            self._aguarda = True
+            self._aguarda, self.tropiezos = True, []
             try:
                 return self._decide(numero, si, emite)
             finally:
@@ -877,10 +897,11 @@ class Agente:
         except Fallo as exc:
             salida, bien, claro = str(exc), False, getattr(exc, "claro", "")
             aparte = float(getattr(exc, "usd", 0.0) or 0.0)
+            self._tropieza(mano, args, exc.code)
             if mano.falla_ajeno(args, exc):
                 self.ajeno, fuera = True, caja.DE_FUERA
         except Exception as exc:                  # noqa: BLE001
-            salida, bien = f"Ha fallado por dentro ({type(exc).__name__}).", False
+            salida, bien = self._averia(mano, args, exc), False
         self._ya = [ve + ("" if bien else " (falló)")]
         # Lo que ha esperado un clic es siempre una orden: se confirma en corto, sea lo que sea.
         dibujo = permiso.vista(mano.nombre, propuesta)

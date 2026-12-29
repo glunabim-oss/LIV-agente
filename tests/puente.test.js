@@ -2030,6 +2030,16 @@ test('Fluida: lo escrito entra en la conversación, y un aviso o un encargo los 
   assert.equal(v.ver().etapa,'escuchando');
 });
 
+test('Un encargo que se cortó al cerrarse LIV se cuenta al abrirla: qué es, y lo que consta',async()=>{
+  const v=await abre({pulso:()=>({llamada:false,avisos:[],encargos:[{n:1,titulo:'Resumir',como:'cortado',corto:'LIV se cerró a mitad de «Resumir».',
+    dice:'LIV se cerró a mitad de «Resumir». Iba a hacer «escribir resumen.docx»: puede estar hecho, o a medias.'}]})});
+  await v.relojes.find(([,ms])=>ms===1500)[0]();
+  await espera(20);
+  const dice=v.lineas().map(([,t])=>t);
+  assert.ok(dice.includes('encargo · Resumir · se cortó'),JSON.stringify(dice));
+  assert.ok(dice.includes('LIV se cerró a mitad de «Resumir».'));
+});
+
 test('Fluida: despedirse la despide y cuelga; «cuelga» cierra el micrófono sin molestar a Claude; un ruido no es nada',async()=>{
   const {v,a}=await charlando({turno:CLAUDE('Hasta luego.')});
   a.dice('(música de fondo)');a.dice('...');
@@ -3314,6 +3324,20 @@ test('Un chat en cola que se está mirando pasa a trabajar delante de ti',async(
   assert.match(v.ids.aviso.textContent,/Otro ha acabado/,'que empiece solo no borra el aviso');
   suelta();await respira(30);
   assert.deepEqual([visto().slice(0,2),v.ver().ocupada],[['resume','Hecho.'],false]);
+});
+
+test('Un trabajo que acaba mientras se abre su chat no se dibuja dos veces',async()=>{
+  let suelta, solas=[];const puerta=new Promise(r=>{suelta=r});
+  const v=await abre({trabajos:()=>({carpetas:[],chats:[{...OTRO,como:'cola'}],proyectos:[]}),pulso:()=>({llamada:false,avisos:[],solas}),
+    // cuando contesta, el turno ya consta acabado en su hoja; pero la ventana aún lo está contando
+    trabajo_abre:c=>({id:c.id,antes:0,dibujos:[],turnos:solas.length?[{turno:'tu_1',dicho:'antes',eventos:[{t:'texto',d:'De antes.'}]},{turno:'tu_2',dicho:'resume',eventos:[{t:'texto',d:'Hecho.'}]}]:[]}),
+    sesion:async c=>{if(!c.turno)return {turno:null,permisos:[]};await puerta;return {turno:{id:'tu_2',marcha:false,eventos:numera('tu_2',[{t:'texto',d:'Hecho.'},FIN])},permisos:[]}}});
+  v.caja.escena='charla';await vm.runInContext('LivTrabajos.abre("'+DOS+'")',v.caja);v.manos().llega('charla');
+  solas=[{hilo:DOS,turno:'tu_2',dicho:'resume'}];
+  await v.relojes.find(([,ms])=>ms===1500)[0]();await respira(20);
+  suelta();await respira(30);
+  const visto=v.ids.hablado.children.filter(k=>k.hilo===DOS).map(k=>k.textContent);
+  assert.deepEqual([visto.filter(t=>t==='resume').length,visto.filter(t=>t==='Hecho.').length,visto.includes('De antes.')],[1,1,true]);
 });
 
 test('Un trabajo que empieza y acaba entre dos latidos deja igual su tarjeta, y no se queda en «trabajando»',async()=>{

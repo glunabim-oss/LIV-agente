@@ -17,6 +17,7 @@ import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
+from . import averias
 from .errores import Fallo
 
 ESPERA = 5 * 60                       # lo que se espera a que la persona acepte
@@ -73,8 +74,8 @@ def escucha(quien: str, estado: str, canjea, curso: dict, sigue, al_acabar=None,
                 curso.update(estado="fallo", dice=str(fallo))
                 titulo, cuerpo = "No ha podido ser", "Vuelve a LIV: ahí dice qué ha pasado."
             except Exception as exc:              # noqa: BLE001 - si no, se quedaria esperando una vuelta que ya llego
-                curso.update(estado="fallo", dice=f"{quien} ha dado el permiso, pero no lo he podido guardar "
-                                                  f"({type(exc).__name__}). Pulsa «Conectar» otra vez.")
+                averias.apunta(exc, "permiso de " + quien)
+                curso.update(estado="fallo", dice=f"{quien} ha dado el permiso, pero no lo he podido guardar. Pulsa «Conectar» otra vez.")
                 titulo, cuerpo = "No ha podido ser", "Vuelve a LIV: ahí dice qué ha pasado."
             dentro = (PAGINA % (titulo, cuerpo)).encode("utf-8")
             self.send_response(200)

@@ -106,6 +106,7 @@ class Coordinador:
             return ", ".join(f"«{t}»" for t in (trabajos.titulo(c) for c in cuales) if t)
         partes = [f"{dice}: {hay}" for dice, hay in (("trabajando ahora", nombres(sorted(marchan))), ("en cola", nombres(self.retoma.en_cola())),
                                                      ("en cola de cuando se cerró LIV, sin empezar (se empiezan con el botón «Empezar» de su chat: no los repartas otra vez)", nombres(self.retoma.parados())),
+                                                     ("sin empezar, porque no se han podido guardar en el disco (los empieza la persona desde su chat cuando haya sitio: no los repartas otra vez)", nombres(self.retoma.no_guardados())),
                                                      ("sin acabar, porque se cortaron o fallaron (los retoma la persona desde su chat: no los repartas otra vez)", nombres(self.retoma.cortados())),
                                                      ("esperaban su clic cuando se cerró LIV, y no se hizo (los vuelve a preparar la persona desde su chat: no los repartas otra vez)", nombres(self.retoma.esperaban())),
                                                      ("acabados, pero sin poder guardar en el disco cómo", nombres(self.retoma.sin_guardar())),
@@ -186,16 +187,17 @@ class Coordinador:
                 v.encargo = self.retoma.conserva(v.chat, v.pedido, v.fotos)
             return v.guardado
 
-    def reparte(self, desde: str, hechos: list | None) -> set[str]:
-        """Varios trabajos a la vez, cada uno en su chat. Sin `hechos`, solo dice si desde aqui se puede. Da los que se quedan en cola."""
+    def reparte(self, desde: str, hechos: list | None) -> tuple[set[str], set[str]]:
+        """Varios trabajos a la vez, cada uno en su chat. Sin `hechos`, solo dice si desde aqui se puede. Da los que se quedan en
+        cola, y los que no empiezan porque no se han podido guardar."""
         va = self.vuelta(desde)
         if va is not None and va.sola:
             raise Fallo("Este trabajo ya te lo ha repartido LIV: hazlo tú entero, sin repartirlo otra vez.", "REPARTIR_OTRA_VEZ", 409)
         if not hechos:
-            return set()
+            return set(), set()
         self.retoma.reparte(hechos)
         self._saca()
-        return set(self.retoma.en_cola())
+        return set(self.retoma.en_cola()), set(self.retoma.no_guardados())
 
     def _saca(self) -> None:
         """De la cola, los que ya caben."""
@@ -233,6 +235,8 @@ class Coordinador:
         if v.chat:
             if not self.retoma.por_registrar(v.chat) and si:
                 raise Fallo("Todavía no he podido guardar en el disco cómo acabó lo anterior de este chat, y no hago nada más sin guardarlo. Mira si queda sitio.", "TRABAJOS_DISCO", 500)
+            if si and not self.retoma.a_salvo(v.chat):
+                raise Fallo("Todavía no he podido guardar en el disco el encargo de este chat, y no sigo con él sin guardarlo. Mira si queda sitio.", "TRABAJOS_DISCO", 500)
             hoja.contesta(v.chat, v.sesion.id, tarjeta, si)
             encargo, punto = self.retoma.coge(v.chat)
             if encargo is not None:
@@ -364,7 +368,7 @@ class Coordinador:
         return chat
 
     def trabajos(self) -> dict:
-        return trabajos_vista.panel(self.en_marcha(), self.esperan(), self.retoma.en_cola(), self.retoma.parados(), self.retoma.cortados(), self.retoma.esperaban(), self.retoma.sin_guardar())
+        return trabajos_vista.panel(self.en_marcha(), self.esperan(), self.retoma.en_cola(), self.retoma.parados(), self.retoma.cortados(), self.retoma.esperaban(), self.retoma.sin_guardar(), self.retoma.no_guardados())
 
     def olvida_lo_hablado(self) -> None:
         """Se empieza de cero con ella: lo ultimo que se hablo ya no vuelve al recargar."""

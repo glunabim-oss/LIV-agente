@@ -384,12 +384,53 @@ class ColaTests(ConReparto):
         d = self.dice("sesion")[1]
         self.assertEqual((d["quedan"], d["cortados"], list(lugar.COLA.iterdir())), ([], [], []))
 
-    def test_without_disk_it_waits_the_same_and_does_not_promise(self):
+    def test_what_could_not_be_saved_does_not_start_and_says_so(self):
+        """Lo que reparte LIV cumple lo mismo que lo que pide la persona: sin guardarlo entero no se empieza."""
+        for donde, que in ((cola, "guarda"), (hoja, "en_cola")):
+            with self.subTest(que), mock.patch.object(donde, que, side_effect=OSError):
+                dice = self.reparte("sin sitio " + que, "y otro " + que)
+                self.assertIn(f"SIN EMPEZAR, porque no se han podido guardar en el disco: «Sin sitio {que}», «Y otro {que}»", dice)
+                self.assertNotIn("En marcha", dice)
+                self.assertNotIn("En cola", dice)
+                chat = self.ids()["Sin sitio " + que]
+                self.assertEqual((self.como()["Sin sitio " + que], self.liv.en_marcha(), self.en_disco()), ("nocabe", set(), []))
+                self.assertEqual(self.notas(chat), [("sin sitio " + que, [trabajos_vista.SIN_GUARDAR])])
+                # Con el disco igual, «Empezar» tampoco lo empieza, y sigue ahi.
+                codigo, r = self.dice("trabajo", {"hace": "empieza", "id": chat})
+                self.assertEqual((codigo, r["codigo"], self.como()["Sin sitio " + que]), (500, "TRABAJOS_DISCO", "nocabe"))
+                self.assertIn("no se han podido guardar", self.liv.como_van())
+            self.assertEqual(self.liv.en_marcha(), set(), "que vuelva a haber sitio no lo empieza solo")
+            self.dice("trabajo", {"hace": "empieza", "id": chat})
+            self.assertTrue(self.pausa.espera("sin sitio " + que))
+            self.assertIn("Sin sitio " + que, self.en_disco())
+            self.assertFalse(self.liv.agente(chat).notas, "no habia empezado: no hay nada que comprobar")
+            self.acaba_ya(chat)
+            self.espera(lambda: not self.liv._vueltas)
+
+    def test_one_that_does_not_fit_does_not_stop_the_others(self):
+        de_verdad = cola.guarda
+
+        def guarda(x):
+            if x["que"] == "trabajo 1":
+                raise OSError
+            de_verdad(x)
+        with mock.patch.object(cola, "guarda", guarda):
+            dice = self.reparte("trabajo 0", "trabajo 1", "trabajo 2")
+        self.assertIn("En marcha, cada uno en su chat de «Trabajar»: «Trabajo 0», «Trabajo 2».", dice)
+        self.assertIn("SIN EMPEZAR", dice)
+        self.assertEqual(self.como(), {"Trabajo 0": "marcha", "Trabajo 1": "nocabe", "Trabajo 2": "marcha"})
+
+    def test_writing_in_one_that_did_not_fit_starts_it_with_both_things(self):
         with mock.patch.object(cola, "guarda", side_effect=OSError):
-            ids = self.llena(5)
-        self.assertEqual(self.notas(ids["Trabajo 4"]), [("trabajo 4", [trabajos_vista.SIN_GUARDAR])])
-        self.acaba_ya(ids["Trabajo 0"])
-        self.assertTrue(self.pausa.espera("trabajo 4"))
+            self.reparte("limpia el plano")
+        chat = self.ids()["Limpia el plano"]
+        va = threading.Thread(target=lambda: self.turno(dato={"texto": "sin las cotas"}, mas={"X-Hilo": chat}))
+        va.start()
+        self.assertTrue(self.pausa.espera("sin las cotas"))
+        [x] = [json.loads(r.read_bytes()) for r in lugar.COLA.glob("t_*.json")]
+        self.assertEqual(x["que"], "limpia el plano\n\nDespués añadió: sin las cotas")
+        self.acaba_ya(chat)
+        va.join(5)
 
     def test_a_broken_file_does_not_stop_the_others(self):
         ids = self.llena()

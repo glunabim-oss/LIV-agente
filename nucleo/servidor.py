@@ -19,7 +19,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import (VERSION, actualiza, agenda, avisos, cartera, conectores, control_cad, copia, copia_plano, cobros, correo, cuaderno, despacho, diario, ejecuta_cad, encargos, entrega, escenas, estante, fluida, gente, habilidades, historial, informes, iniciativa, instala, lugar, maquina, monday, monday_agentes, monday_guia, monday_proyectos, monday_tablero, nube, oye, pc, pedidos, procesos, programas, proyectos, reuniones, rutinas, tareas,
+from . import (VERSION, actualiza, agenda, averias, avisos, cartera, conectores, control_cad, copia, copia_plano, cobros, correo, cuaderno, despacho, diario, ejecuta_cad, encargos, entrega, escenas, estante, fluida, gente, habilidades, historial, informes, iniciativa, instala, lugar, maquina, monday, monday_agentes, monday_guia, monday_proyectos, monday_tablero, nube, oye, pc, pedidos, procesos, programas, proyectos, reuniones, rutinas, tareas,
                tablero, taller,
                tecla, tiempo, vozpro, vista_plano)
 from .coordinador import Coordinador
@@ -259,6 +259,7 @@ class Liv(Coordinador):
         self.micro = ""                            # «granted», «prompt» o «denied», cuando la ventana lo cuenta
         # Los encargos aparte trabajan con la clave, el modelo y los conectores de este agente.
         encargos.conecta(self.agente)
+        encargos.recupera()                        # los que se cortaron al cerrarse LIV: se cuentan con el primer latido
 
     def guarda(self, audio: bytes) -> int:
         with self.cerrojo:
@@ -377,8 +378,7 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             pass
         except Exception as exc:                  # noqa: BLE001 - la puerta no se cae
-            self._falla(Fallo(f"LIV ha fallado por dentro ({type(exc).__name__}).",
-                              "INTERNO", 500))
+            self._falla(Fallo(averias.frase(exc, "ventana", orden=self.path.partition("?")[0]), "INTERNO", 500))
 
     def _cuerpo(self) -> bytes:
         try:
@@ -539,7 +539,7 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
             chat = str(dato.get("id") or "")
             va = a.vuelta(chat) if chat else None
             marcha = va.sesion.id if va else ""
-            self._responde(_json({**trabajos_vista.abre(chat, marcha, bool(dato.get("todo")), a.retoma.como_espera(chat), a.retoma.sin_escribir(chat)),
+            self._responde(_json({**trabajos_vista.abre(chat, marcha, bool(dato.get("todo")), a.retoma.como_espera(chat), a.retoma.sin_escribir(chat), a.retoma.pedido(chat)),
                                   "dibujos": [e for e in reversed(encargos.vistos()) if e["chat"] == chat and e.get("boceto") and e["como"] != "marcha"]}))
         elif ruta == "trabajo":
             # Ordenar: carpetas, nombres, mover y borrar.
@@ -619,26 +619,28 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
             try:
                 actualiza.con_el_pulso()
                 copia.con_el_pulso()
-            except Exception:                  # noqa: BLE001 - ni la version ni la copia tumban lo demas
-                pass
+            except Exception as exc:                  # noqa: BLE001 - ni la version ni la copia tumban lo demas
+                averias.de_fondo(exc, "version y copia")
             try:
                 monday_proyectos.con_el_pulso()
                 cuaderno.si_cambia()
-            except Exception:                  # noqa: BLE001 - el cuaderno no tumba la tecla ni los avisos
-                pass
+            except Exception as exc:                  # noqa: BLE001 - el cuaderno no tumba la tecla ni los avisos
+                averias.de_fondo(exc, "cuaderno")
             tocan = avisos.vencidos()
             for aviso in tocan:
                 a.agente("").anota(f"[Saltó un aviso y ya se lo has dicho: {aviso['texto']}]")
             try:
                 citas = agenda.vencidas()
-            except Exception:                  # noqa: BLE001 - una agenda rota no tumba la tecla ni los avisos
+            except Exception as exc:                  # noqa: BLE001 - una agenda rota no tumba la tecla ni los avisos
+                averias.de_fondo(exc, "agenda")
                 citas = []
             for cita in citas:
                 a.agente("").anota(f"[LIV le ha avisado de una cita de su agenda: {cita['texto']}]")
             # Los recordatorios de las tareas: se dicen una vez, y la tarea sigue pendiente.
             try:
                 recuerdos = tareas.recuerda()
-            except Exception:                  # noqa: BLE001 - unas tareas rotas no tumban la tecla ni los avisos
+            except Exception as exc:                  # noqa: BLE001 - unas tareas rotas no tumban la tecla ni los avisos
+                averias.de_fondo(exc, "tareas")
                 recuerdos = []
             for r in recuerdos:
                 a.agente("").anota(f"[LIV le ha recordado la tarea n.º {r['tarea']}, diciendo: {r['texto']}]")
@@ -646,25 +648,26 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
             # Lo que hace sola: las rutinas a las que les llega la hora y las carpetas que vigila.
             try:
                 novedades = rutinas.toca()
-            except Exception:                  # noqa: BLE001 - lo que hace sola no tumba la tecla ni los avisos
+            except Exception as exc:                  # noqa: BLE001 - lo que hace sola no tumba la tecla ni los avisos
+                averias.de_fondo(exc, "rutinas")
                 novedades = []
             novedades = novedades + reuniones.acabadas()       # y las actas que ya estan
             try:
                 novedades = novedades + monday_agentes.toca()  # y los encargos que le ponen a LIV en Monday
-            except Exception:                  # noqa: BLE001 - Monday no tumba la tecla ni los avisos
-                pass
+            except Exception as exc:                  # noqa: BLE001 - Monday no tumba la tecla ni los avisos
+                averias.de_fondo(exc, "encargos de Monday")
             try:
                 novedades = novedades + iniciativa.toca(ocupada=a.ocupada())
-            except Exception:                  # noqa: BLE001 - el resumen y los avisos tampoco
-                pass
+            except Exception as exc:                  # noqa: BLE001 - el resumen y los avisos tampoco
+                averias.de_fondo(exc, "iniciativa")
             try:
                 novedades = novedades + cobros.toca()          # y los pagos que han llegado por correo
-            except Exception:                  # noqa: BLE001 - un correo raro tampoco
-                pass
+            except Exception as exc:                  # noqa: BLE001 - un correo raro tampoco
+                averias.de_fondo(exc, "pagos")
             try:
                 novedades = novedades + pedidos.toca()         # las observaciones y las solicitudes de presupuesto
-            except Exception:                  # noqa: BLE001 - ni otro
-                pass
+            except Exception as exc:                  # noqa: BLE001 - ni otro
+                averias.de_fondo(exc, "pedidos de correo")
             while a.decir:
                 novedades.append({"clase": "liv", "titulo": "versión y copia", "texto": a.decir.pop(0)})
             tope = nube.aviso_tope()
@@ -946,12 +949,16 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
             elif que == "dano_carpeta":
                 lugar.DANADOS.mkdir(parents=True, exist_ok=True)
                 pc._lanza(str(lugar.DANADOS), "Dañados")
+            elif que == "averias":                 # en un archivo suyo, para que pueda mandarlo
+                destino = copia.carpeta().parent / "Averías de LIV.txt"
+                lugar.pon(destino, averias.informe().replace("\n", "\r\n").encode("utf-8-sig"))
+                pc._lanza(str(destino), "el informe de averías")
             elif que:
                 raise Fallo("No se entiende qué hacer con la versión.", "PROGRAMA_ORDEN", 400)
             if reinicia:
                 a.reinicia = True
                 self._despide()
-            self._responde(_json({"programa": actualiza.estado(), "copia": copia.estado(), "reinicia": reinicia}))
+            self._responde(_json({"programa": actualiza.estado(), "copia": copia.estado(), "averias": averias.estado(), "reinicia": reinicia}))
             if reinicia:
                 a.salir.set()
         elif ruta == "salir":

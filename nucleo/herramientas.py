@@ -45,6 +45,12 @@ class Herramienta:
     # Las que deciden al ensenarlo que se va a hacer exactamente: devuelve una `Propuesta`, y `hace` recibe ESA
     # (args, propuesta) cuando la persona la aprueba. Va en lugar de `detalle`.
     propone: Callable[[dict], Propuesta] | None = None
+    # Las de un agente aparte que solo le dan lo suyo a quien se lo pidio (un acta, un boceto, una propuesta): no cambian nada.
+    entrega: bool = False
+
+    def cambia(self) -> bool:
+        """Si puede cambiar algo sin preguntar: entonces queda escrito antes. Ante la duda, si."""
+        return not self.entrega and self.nombre not in MIRAN
 
     def espera(self, args: dict) -> bool:
         """Si esta orden no se hace sin que la persona pulse. Ante la duda, no se hace."""

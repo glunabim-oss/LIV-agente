@@ -27,7 +27,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from . import agenda, archivos, correo, encargos, lugar, nube, pc, proyectos, redacta, registro, tareas, vozpro
+from . import agenda, archivos, averias, correo, encargos, hilo, lugar, nube, pc, proyectos, redacta, registro, tareas, vozpro
 from .errores import Fallo
 
 CERROJO = threading.RLock()
@@ -827,7 +827,7 @@ def _escribe_acta(r: dict, dicho: str) -> tuple[dict, str, float]:
         return "Acta recibida."
 
     mano = caja.Herramienta("acta", "Entrega el acta de la reunión, entera, de una vez.", ESQUEMA, entrega,
-                            lambda _a: "acta", obligado=("resumen",))
+                            lambda _a: "acta", obligado=("resumen",), entrega=True)
     otro = cerebro.Agente(cliente=principal._cliente, catalogo=(mano,), modelo=principal.fondo,
                           esfuerzo="medium", internet=False, sitio=ACTA_LARGA)
     recorte = dicho if len(dicho) <= LETRAS else dicho[:LETRAS] + "\n[…la transcripción sigue, pero no cabe entera.]"
@@ -878,12 +878,14 @@ def _bucle(cola) -> None:
         if n is None:
             return
         try:
-            _trabaja(n)
-        except Exception as exc:               # noqa: BLE001 - una reunion que falla no tumba la cola
-            try:
-                _cambia(n, estado="grabada", fallo=f"Ha fallado por dentro ({type(exc).__name__}).")
-            except Fallo:
-                pass
+            with hilo.ejecuta(f"reunion_{n}"):     # quien redacta solo entrega el acta: no puede cambiar nada mas
+                try:
+                    _trabaja(n)
+                except Exception as exc:       # noqa: BLE001 - una reunion que falla no tumba la cola
+                    try:
+                        _cambia(n, estado="grabada", fallo=averias.frase(exc, "reunion"))
+                    except Fallo:
+                        pass
         finally:
             with CERROJO:
                 _EN_ELLO.discard(n)
