@@ -17,7 +17,7 @@ import re
 import threading
 import time
 
-from . import llaves, lugar, monday, monday_api, pc, programas
+from . import ejecuta_monday, llaves, lugar, monday, monday_api, pc, programas
 from .errores import Fallo
 
 NOMBRE = "LIV"
@@ -82,8 +82,9 @@ def _cambia(cual: str, que: str, llave: str, espera: float = monday_api.ESPERA, 
         got = monday_api.pide(cual, llave, espera, **datos)
     except Fallo as fallo:
         _apunta(que, False, apuntar or datos, str(fallo))
-        if fallo.code == "MONDAY_ESPERA":
-            raise Fallo("Monday no ha contestado a tiempo: puede que sí lo haya hecho. Míralo antes de repetirlo.", "MONDAY_ESPERA", 504) from None
+        if fallo.code in ("MONDAY_ESPERA", "MONDAY_CORTE"):
+            raise Fallo(("Monday no ha contestado a tiempo" if fallo.code == "MONDAY_ESPERA" else "Se ha cortado la conexión con Monday") +
+                        ": puede que sí lo haya hecho. Míralo antes de repetirlo.", fallo.code, 504) from None
         raise
     hecho = next(iter(got.values()), None)
     bien = isinstance(hecho, dict) and hecho.get("success") is not False
@@ -658,22 +659,27 @@ def responde(args: dict) -> str:
     """Contesta un encargo en su tarea, firmado por LIV. El estado va antes: si no se puede, no se ha dicho nada."""
     x, texto, estado, columna = _respuesta(args)
     llave = _mia()
-    apuntar = {"tablero": x["donde"], "tarea": x["nombre"], "id": x["tarea"]}
+    apuntar, quedas = {"tablero": x["donde"], "tarea": x["nombre"], "id": x["tarea"]}, []
     if estado:
-        _cambia("estado", "LIV: cambiar el estado", llave, apuntar={**apuntar, "estado": estado}, i=x["tarea"], t=x["tablero"], v=json.dumps({columna: {"label": estado}}, ensure_ascii=False))
-        monday.cambiado({"boardId": x["tablero"]})
+        valores = {columna: {"label": estado}}
+        try:
+            quedas.append(ejecuta_monday.hace([ejecuta_monday.celdas(x["tablero"], x["tarea"], valores)], lambda: _cambia(
+                "estado", "LIV: cambiar el estado", llave, apuntar={**apuntar, "estado": estado}, i=x["tarea"], t=x["tablero"], v=json.dumps(valores, ensure_ascii=False)),
+                "Cambiar el estado, como LIV", x["nombre"], [f"Estado → {estado}"], con=llave, tablero=x["donde"]))
+        finally:
+            monday.cambiado({"boardId": x["tablero"]})
     cuerpo = html.escape(texto, quote=False).replace("\r", "").replace("\n", "<br>")
     try:
-        if x["padre"]:
-            _cambia("contesta", "LIV: contestar", llave, apuntar={**apuntar, "texto": texto}, i=x["tarea"], p=x["padre"], b=cuerpo)
-        else:
-            _cambia("comenta", "LIV: comentar", llave, apuntar={**apuntar, "texto": texto}, i=x["tarea"], b=cuerpo)
+        manda = (lambda: _cambia("contesta", "LIV: contestar", llave, apuntar={**apuntar, "texto": texto}, i=x["tarea"], p=x["padre"], b=cuerpo)) if x["padre"] else \
+            (lambda: _cambia("comenta", "LIV: comentar", llave, apuntar={**apuntar, "texto": texto}, i=x["tarea"], b=cuerpo))
+        quedas.append(ejecuta_monday.hace([{"clase": "comenta", "tarea": x["tarea"], "texto": texto}], manda, "Contestar en la tarea, como LIV", x["nombre"], [_corto(texto, 200)],
+                                          con=llave, tablero=x["donde"]))
     except Fallo as fallo:
         if estado:
             raise Fallo(f"El estado ya está en «{estado}», pero el comentario no se ha puesto: {fallo}", fallo.code, fallo.status) from None
         raise
     _marca(x["n"], "hecho")
-    return f"Contestado en Monday como LIV, en «{x['nombre']}»" + (f", con el estado en «{estado}»" if estado else "") + f". El encargo n.º {x['n']} queda hecho."
+    return f"Contestado en Monday como LIV, en «{x['nombre']}»" + (f", con el estado en «{estado}»" if estado else "") + f". El encargo n.º {x['n']} queda hecho." + ejecuta_monday.junta(quedas).para_claude
 
 
 # ───── La ventana ─────────────────────────────────────────────────────────

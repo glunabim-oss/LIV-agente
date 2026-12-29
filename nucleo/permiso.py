@@ -54,7 +54,9 @@ def _orden(args: dict, propuesta: Propuesta | None) -> dict:
     puntos = []
     if p.id == "monday":
         from . import monday, monday_reglas
-        puntos = monday.en_claro(herramienta, datos)
+        suyo = propuesta.dibujo if propuesta else {}
+        puntos = monday.en_claro(herramienta, datos, suyo.get("antes"))
+        ojo += [suyo["aclarado"]] if suyo.get("aclarado") else []
         ojo += ["Según tu guía: " + o for o in monday_reglas.del_conector(datos)]
     # Un modelo se aprueba viendolo: va en la misma tarjeta, para girarlo.
     suya = maquetas.se_pone(datos.get("boceto"), datos.get("sustituye")) if p.id == "sketchup" and herramienta == "crear_equipo" else ""

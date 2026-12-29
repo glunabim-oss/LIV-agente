@@ -1,4 +1,5 @@
-"""En que programa se escribe un cambio, y como se llama alli lo que se cambia: en AutoCAD, un dibujo; en Revit, un modelo.
+"""En que programa se escribe un cambio, y como se llama alli lo que se cambia: en AutoCAD, un dibujo; en Revit, un modelo; en Monday,
+una tarea, o el tablero si se crea algo.
 
 El control de los cambios es el mismo para todos. Lo que cambia son las palabras, el programa que hay que mirar y quien sabe
 hablar con el: eso esta aqui o cuelga de aqui.
@@ -15,9 +16,34 @@ class Sitio:
     exe: str
     cosa: str                                     # como se llama lo abierto: «este dibujo», «este modelo»
     lugar: str                                    # como lo dice la persona: «mira el plano», «mira el modelo»
+    ella: bool = False                            # «la tarea»: se dice en femenino
+
+    @property
+    def este(self) -> str:
+        return ("esta " if self.ella else "este ") + self.cosa
+
+    @property
+    def ese(self) -> str:
+        return ("esa " if self.ella else "ese ") + self.cosa
+
+    @property
+    def el(self) -> str:
+        return ("la " if self.ella else "el ") + self.lugar
+
+    @property
+    def en_este(self) -> str:
+        return ("esta " if self.ella else "este ") + self.lugar
+
+    @property
+    def en_ese(self) -> str:
+        return ("esa " if self.ella else "ese ") + self.lugar
 
 
-SITIOS = {s.id: s for s in (Sitio("autocad", "AutoCAD", "acad.exe", "dibujo", "plano"), Sitio("revit", "Revit", "revit.exe", "modelo", "modelo"))}
+# Monday no es un programa de este PC (`exe` vacio): cuando deja de contestar, no sigue trabajando para nadie.
+SITIOS = {s.id: s for s in (Sitio("autocad", "AutoCAD", "acad.exe", "dibujo", "plano"), Sitio("revit", "Revit", "revit.exe", "modelo", "modelo"),
+                            Sitio("monday", "Monday", "", "tarea", "tarea", True), Sitio("tablero", "Monday", "", "tablero", "tablero"))}
+MONDAY = ("monday", "tablero")
+PRUEBA = "LIV · Prueba"                           # el tablero del ensayo de Monday: lo que se hace en el no sale en la lista de cambios
 
 
 def de(que) -> Sitio:

@@ -38,6 +38,10 @@ class ConTablero(ConAgentes):
     def fila(self, ident, tablero_="101"):
         return next(x for x in self.api.enteros[tablero_]["items"] if x["id"] == ident)["celdas"]
 
+    def sube(self, args):
+        """Con su permiso, como lo da la persona."""
+        return mt.sube(args, mt.propone(args))
+
     PAGO = {"tablero": "Obras en curso", "tarea": "hospital", "archivo": "imagen", "cambios": [{"columna": "Pago", "valor": "pagado"}]}
 
 
@@ -137,7 +141,7 @@ class SubirTests(ConTablero):
         for algo in ("Tablero: «Obras en curso»", "Tarea: «Hospital de Talca»", "Subir: captura 1.png (1 KB) → «Comprobantes»", "Pago: Facturado → pagado"):
             self.assertIn(algo, dicho)
         self.assertEqual((self.api.subido, self.api.puesto), ([], []), "pedir permiso no toca nada")
-        hecho = mt.sube(self.PAGO)
+        hecho = self.sube(self.PAGO)
         self.assertEqual(self.api.subido, [("columna", "10001", "comp", "captura 1.png", png(), "image/png")], "llega byte a byte")
         self.assertEqual((self.fila("10001")["pago"], self.fila("10001")["comp"]), ("Pagado", ["captura 1.png"]))
         self.assertIn("Subido «captura 1.png» a «Hospital de Talca», en «Comprobantes»; «Pago» queda en", hecho)
@@ -147,13 +151,13 @@ class SubirTests(ConTablero):
     def test_if_the_file_does_not_arrive_the_state_is_not_touched(self):
         self.manda()
         self.api.falla["Sube"] = (200, "", "File type not supported")
-        self.cae("MONDAY_API", mt.sube, self.PAGO)
+        self.assertIn("File type not supported", self.cae("MONDAY_NO_CONSTA", self.sube, self.PAGO))
         self.assertEqual((self.fila("10001")["pago"], self.api.puesto), ("Facturado", []))
 
     def test_if_the_state_fails_it_says_the_file_is_already_there(self):
         self.manda()
         self.api.falla["Estado"] = (200, "", "Column is locked")
-        dicho = self.cae("MONDAY_API", mt.sube, self.PAGO)
+        dicho = self.cae("MONDAY_NO_CONSTA", self.sube, self.PAGO)
         self.assertIn("Subido «captura 1.png»", dicho)
         self.assertIn("No vuelvas a subir el archivo", dicho)
 
@@ -171,9 +175,9 @@ class SubirTests(ConTablero):
         self.manda()
         orden = {"tablero": "Compras", "tarea": "20001", "archivo": "imagen", "comentario": "Pagado <hoy>"}
         self.assertIn("en un comentario", mt.detalle(orden))
-        mt.sube(orden)
+        self.sube(orden)
         self.assertEqual(self.api.puesto[0][2], {"i": "20001", "b": "Pagado &lt;hoy&gt;"})
-        self.assertEqual(self.api.subido[0][:2], ("comentario", "1"))
+        self.assertEqual(self.api.subido[0][:2], ("comentario", self.api.escrito()["20001"][0]["id"]))
 
     def test_which_image_and_for_how_long(self):
         self.cae("SUBE_NADA", mt.detalle, self.PAGO)
@@ -195,7 +199,7 @@ class SubirTests(ConTablero):
         (casa / "AppData").mkdir()
         (casa / "AppData" / "x.pdf").write_bytes(b"%PDF")
         with mock.patch.object(Path, "home", return_value=casa):
-            mt.sube({**self.PAGO, "archivo": str(casa / "Downloads" / "pago ñandú.pdf")})
+            self.sube({**self.PAGO, "archivo": str(casa / "Downloads" / "pago ñandú.pdf")})
             self.assertEqual(self.api.subido[0][3:], ("pago ñandú.pdf", b"%PDF-1.4 x", "application/pdf"))
             self.cae("SUBE_TIPO", mt.detalle, {**self.PAGO, "archivo": str(casa / "Downloads" / "malo.exe")})
             self.cae("RUTA_VETADA", mt.detalle, {**self.PAGO, "archivo": str(casa / "AppData" / "x.pdf")})

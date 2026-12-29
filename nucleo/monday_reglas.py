@@ -182,38 +182,3 @@ def del_conector(datos: dict) -> list[str]:
     except Fallo:
         return ["no he podido leer cómo está la tarea, así que no he comprobado tu guía"]
     return revisa(t, tarea, columnas, celdas, cambios, nueva=not tarea)
-
-
-# ───── Despues de cambiar ─────────────────────────────────────────────────
-
-def _igual(quiso: str, hay: str) -> bool:
-    a, b = pc.plano(quiso), pc.plano(hay)
-    if a == b or re.fullmatch(r"\d{4}-\d\d-\d\d", a) and b.startswith(a):      # una fecha puede volver con su hora
-        return True
-    try:
-        return float(quiso.replace(",", ".")) == float(re.sub(r"[^\d.,-]", "", hay).replace(",", "."))
-    except ValueError:
-        return False
-
-
-def comprueba(tarea: str, cambios: dict, titulos: dict) -> str:
-    """Se vuelve a leer la tarea: que Monday diga lo que se queria. Vacio si no se ha podido leer."""
-    cambios = {k: x for k, x in cambios.items() if x not in ("", "si", "no")}
-    if not cambios:
-        return ""
-    try:
-        fila = _la_fila(tarea)
-    except Fallo:
-        return " No he podido volver a leerla para comprobarlo."
-    if fila is None:
-        return " No he podido volver a leerla para comprobarlo."
-    mal = [f"«{titulos.get(k, k)}» sigue en «{fila['celdas'][k].get('t') or 'vacío'}»" for k, x in cambios.items() if k in fila["celdas"] and not _igual(x, fila["celdas"][k].get("t") or "")]
-    return " OJO, lo he vuelto a leer y no coincide: " + "; ".join(mal) + ". Díselo a la persona." if mal else " Comprobado en Monday: está así."
-
-
-def comprueba_conector(datos: dict) -> str:
-    visto = _del_conector(datos)
-    if not visto or not visto[1] or not visto[2]:
-        return ""
-    # De las personas solo se manda su numero y Monday contesta con su nombre: esas no se comparan (van como «si»).
-    return comprueba(visto[1], visto[2], {c["id"]: c["titulo"] for c in visto[0]["columnas"]})

@@ -58,6 +58,7 @@ MONDAY = AGENTE / "monday.json"           # el mapa de su Monday y las notas de 
 MONDAY_GUIA = AGENTE / "monday-guia.json"        # como se trabaja alli, escrito por la persona
 MONDAY_AGENTES = AGENTE / "monday-agentes.json"  # sus agentes de alli, y los encargos que le ponen a LIV
 MONDAY_PROYECTOS = AGENTE / "monday-proyectos.json"  # los proyectos que lleva alli, para el cuaderno
+MONDAY_ENSAYO = AGENTE / "monday-ensayo.json"  # el tablero de prueba, y como fue el ultimo ensayo
 MONDAY_SISTEMA = AGENTE / "monday-sistema.json"  # como se unen sus tableros, y en que no cuadran con su guia
 MONDAY_ESTADO = AGENTE / "monday-estado.json"    # como iban sus tableros la ultima vez que se miraron
 ACTOS = AGENTE / "conexiones.jsonl"       # lo que LIV ha hecho en ellos: que, cuando y como acabo
@@ -98,7 +99,7 @@ SUYO = {"MEMORIA": "lo que recuerdo de ti", "AVISOS": "tus avisos", "RUTINAS": "
         "MONDAY_GUIA": "tu guía de Monday", "MONDAY_AGENTES": "los encargos de Monday", "TRABAJOS": "tus carpetas y chats de «Trabajar»"}
 SIGUE = {"AJUSTES": "tus ajustes", "GASTO": "la cuenta de lo gastado", "CORREO": "tu cuenta de correo", "CONEXIONES": "los programas conectados",
          "BIMCOLLAB": "el permiso de BIMcollab", "A_MEDIAS": "lo que estaba haciendo al cerrarme", "INICIATIVA": "lo que ya te he contado", "RECADOS": "lo que me quedaba por decirte", "REVISIONES": "las revisiones que he guardado",
-         "TABLERO": "tus accesos y favoritos", "MONDAY_PROYECTOS": "los proyectos de Monday", "MONDAY_SISTEMA": "el diagnóstico de Monday",
+         "TABLERO": "tus accesos y favoritos", "MONDAY_PROYECTOS": "los proyectos de Monday", "MONDAY_SISTEMA": "el diagnóstico de Monday", "MONDAY_ENSAYO": "el ensayo de Monday",
          "MONDAY_ESTADO": "el estado de Monday"}
 INTACTO = ("MCP",)                 # lo escribe la persona a mano y LIV nunca: si no se entiende, no se toca
 LISTAS = ("MEMORIA", "AVISOS")     # los demas son un objeto

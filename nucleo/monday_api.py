@@ -11,6 +11,8 @@ from __future__ import annotations
 import http.client
 import json
 import re
+import socket
+import ssl
 import urllib.error
 import urllib.request
 import uuid
@@ -43,6 +45,20 @@ CONSULTAS: dict[str, tuple[str, ...]] = {
     "esqueleto": tuple("query Esqueleto($t: [ID!], $n: Int!) { boards(ids: $t, limit: $n) { id name state %s items_count "
                        "columns { id title type archived settings } groups { id title archived } } }" % x for x in ("access_level", "")),
     "subelementos": ("query Subelementos($t: [ID!], $n: Int!) { boards(ids: $t) { id items_page(limit: $n) { items { id subitems { id } } } } }",),
+    # Para comprobar un cambio: la tarea como esta de verdad, con lo que cada celda guarda y no solo lo que ensena.
+    "mira": ("query Mira($i: [ID!]) { items(ids: $i, limit: 100, exclude_nonactive: false) { id name state board { id } group { id } column_values { id type text value "
+             "... on PeopleValue { persons_and_teams { id kind } } ... on CheckboxValue { checked } ... on DateValue { date time } ... on TimelineValue { from to } "
+             "... on StatusValue { index } ... on DropdownValue { values { id label } } ... on BoardRelationValue { linked_item_ids display_value } "
+             "... on FileValue { files { __typename ... on FileAssetValue { name } ... on FileLinkValue { name } } } } } }",
+             "query Mira($i: [ID!]) { items(ids: $i, limit: 100) { id name state board { id } group { id } column_values { id type text value } } }"),
+    "por_nombre": ("query PorNombre($t: [ID!], $q: ItemsQuery) { boards(ids: $t) { items_page(limit: 100, query_params: $q) { items { id name } } } }",),
+    "hijos": ("query Hijos($i: [ID!]) { items(ids: $i) { id subitems { id name } } }",),
+    "dichos": ("query Dichos($i: [ID!]) { items(ids: $i) { id updates(limit: 50) { id text_body assets { name } replies { id text_body } } } }",),
+    # El ensayo: un tablero de LIV, privado y vacio, con una columna de cada clase.
+    "tablero_nuevo": ("mutation TableroNuevo($n: String!, $d: String) { create_board(board_name: $n, board_kind: private, description: $d, empty: true) { id url } }",),
+    "columna_nueva": ("mutation ColumnaNueva($t: ID!, $n: String!, $c: ColumnType!, $d: JSON) { create_column(board_id: $t, title: $n, column_type: $c, defaults: $d) { id } }",),
+    "grupo_nuevo": ("mutation GrupoNuevo($t: ID!, $n: String!) { create_group(board_id: $t, group_name: $n) { id } }",),
+    "que_tablero": ("query QueTablero($t: [ID!]) { boards(ids: $t) { id name state url columns { id title type archived settings } groups { id title archived } } }",),
     "sube": ("mutation Sube($i: ID!, $c: String!, $file: File!) { add_file_to_column(item_id: $i, column_id: $c, file: $file) { id } }",),
     "sube_a_comentario": ("mutation SubeAComentario($i: ID!, $file: File!) { add_file_to_update(update_id: $i, file: $file) { id } }",),
     "agentes": (f"query Agentes($n: Int) {{ custom_agents(limit: $n) {{ {_DE_AGENTE} identity is_running }} }}",
@@ -113,6 +129,12 @@ def _que_dice(dato: dict) -> tuple[str, str]:
 def _falla(codigo: str, dicho: str, http_: int = 200) -> Fallo:
     todo = f"{codigo} {dicho}"
     corto = " ".join(dicho.split())[:200]
+    fallo = _que_fallo(todo, corto, http_)
+    fallo.clave = f"{codigo} {http_}"               # para saber despues si llego a empezar
+    return fallo
+
+
+def _que_fallo(todo: str, corto: str, http_: int) -> Fallo:
     if http_ == 401 or "not authenticated" in todo.lower():
         return Fallo("Monday no acepta la llave.", "MONDAY_LLAVE", 401)
     if http_ == 429 or re.search(r"rate.?limit|daily.?limit|complexity|concurrency|too many", todo, re.I):
@@ -136,6 +158,13 @@ def _formulario(consulta: str, variables: dict, archivo: tuple[str, bytes, str])
     return b"".join(partes) + f"--{raya}--\r\n".encode("ascii"), "multipart/form-data; boundary=" + raya
 
 
+def _no_salio(exc: BaseException) -> bool:
+    """Si consta que la pregunta no llego a Monday: no hay red, o no se ha abierto la conexion. `urllib` envuelve igual un corte a
+    medio mandar, asi que solo valen los que no dejan duda."""
+    razon = getattr(exc, "reason", None)
+    return isinstance(razon, (socket.gaierror, ConnectionRefusedError, ssl.SSLCertVerificationError)) or getattr(razon, "errno", 0) in (101, 113, 10051, 10065)
+
+
 def _una(consulta: str, llave: str, espera: float, variables: dict, archivo=None) -> dict:
     if archivo is None:
         cuerpo, tipo = json.dumps({"query": consulta, "variables": variables}).encode("utf-8"), "application/json"
@@ -156,6 +185,8 @@ def _una(consulta: str, llave: str, espera: float, variables: dict, archivo=None
     except (OSError, http.client.HTTPException) as exc:
         if isinstance(getattr(exc, "reason", exc), TimeoutError):
             raise Fallo("Monday no ha contestado a tiempo.", "MONDAY_ESPERA", 504) from None
+        if not consulta.startswith("query") and not _no_salio(exc):
+            raise Fallo("Se ha cortado la conexión con Monday después de mandarlo.", "MONDAY_CORTE", 504) from None
         raise Fallo("No he podido llegar a Monday. Mira tu conexión a internet.", "MONDAY_RED", 502) from None
     try:
         dato = json.loads(crudo.decode("utf-8-sig") or "{}") if len(crudo) <= CABE else {}
@@ -170,7 +201,7 @@ def _una(consulta: str, llave: str, espera: float, variables: dict, archivo=None
             return trae
         raise _falla(codigo, dicho, http_)
     if not trae:
-        raise Fallo("Monday ha contestado algo que no entiendo.", "MONDAY_API", 502)
+        raise Fallo("Monday ha contestado algo que no entiendo.", "MONDAY_RARO", 502)
     return trae
 
 

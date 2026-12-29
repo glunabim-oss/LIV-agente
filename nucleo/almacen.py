@@ -92,7 +92,7 @@ def _base(escribe: bool):
                 con.execute(tabla)
             con.executemany("INSERT INTO meta VALUES (?, ?)", (("esquema", str(ESQUEMA)), ("escribe_desde", ESCRIBE_DESDE)))
         elif escribe and _numero(VERSION) < _numero(_meta(con, "escribe_desde")):
-            raise Fallo("El historial de cambios es de una LIV más nueva que esta. Actualízala: hasta entonces no cambio nada en tus planos, "
+            raise Fallo("El historial de cambios es de una LIV más nueva que esta. Actualízala: hasta entonces no cambio nada en tus planos ni en Monday, "
                         "porque no podría anotarlo.", "ALMACEN_NUEVO", 409)
         elif escribe and _numero(_meta(con, "escribe_desde")) < _numero(ESCRIBE_DESDE):      # venia de una mas antigua
             con.execute(_TABLAS[5].replace("CREATE TABLE", "CREATE TABLE IF NOT EXISTS"))
@@ -163,8 +163,8 @@ def por_revisar() -> dict | None:
 
 def con_marca() -> Fallo:
     fallo = Fallo("No he tocado nada. El historial de mis cambios en los planos se ha dañado, y puede haber un cambio a medias que ya no consta. Hasta que la persona mire sus "
-                  "planos y modelos y pulse «Ya los he mirado» en la tarjeta que tiene en la ventana, no cambio nada en AutoCAD ni en Revit. Mirar y leer sí puedo.", "HISTORIAL_POR_REVISAR", 409)
-    fallo.claro = "No cambio nada en AutoCAD ni en Revit hasta que mires tus planos y modelos: mi historial de cambios se ha dañado. Tienes la tarjeta en «Trabajar»."
+                  "planos y modelos y pulse «Ya los he mirado» en la tarjeta que tiene en la ventana, no cambio nada en AutoCAD, en Revit ni en Monday. Mirar y leer sí puedo.", "HISTORIAL_POR_REVISAR", 409)
+    fallo.claro = "No cambio nada en AutoCAD, en Revit ni en Monday hasta que mires tus planos y modelos: mi historial de cambios se ha dañado. Tienes la tarjeta en «Trabajar»."
     return fallo
 
 
@@ -312,7 +312,7 @@ def _desaloja(con, destino: str) -> None:
         except (ValueError, TypeError, KeyError):
             suya = None                           # que no se entienda no es que este libre
         if suya is None or suya.estado != "reclamada":
-            raise Ocupado("Hay otro cambio en este dibujo que está en marcha o no se sabe cómo quedó. No he tocado nada.", "ALMACEN_OCUPADO", 409)
+            raise Ocupado("Hay otro cambio mío ahí mismo que está en marcha o no se sabe cómo quedó. No he tocado nada.", "ALMACEN_OCUPADO", 409)
         fuera = op.al_abrir(suya)
         con.execute("UPDATE operaciones SET estado = ?, cuerpo = ? WHERE id = ?", (fuera.estado, _escribe(fuera), cual))
         _eventos(con, [suya, fuera], _sec(con, cual))
@@ -409,14 +409,15 @@ def cierra_ilegible(cual: str) -> None:
     _con(trabajo, True)
 
 
-def lista(cuantas: int = 20, destino: str = "", solo_abiertas: bool = False, accion: str = "") -> list[Fila]:
-    """Las ultimas, la mas nueva primero. Lo que quedo a medias en otra vez que LIV estuvo abierta sale como lo que es."""
+def lista(cuantas: int = 20, destino: str = "", solo_abiertas: bool = False, accion: str = "", de: tuple[str, ...] = ()) -> list[Fila]:
+    """Las ultimas, la mas nueva primero. `de`: solo las de esos programas, segun empieza su destino. Lo que quedo a medias en otra vez que LIV estuvo abierta sale como lo que es."""
     def trabajo(con):
         if con is None:
             return []
         return con.execute("SELECT cuerpo, huella, tarjeta, arranque FROM operaciones WHERE 1" + (" AND destino = ?" if destino else "")
-                           + (" AND cerrada = ''" if solo_abiertas else "") + (" AND accion = ?" if accion else "") + " ORDER BY creada DESC, rowid DESC LIMIT ?",
-                           (*([destino] if destino else []), *([accion] if accion else []), cuantas)).fetchall()
+                           + (" AND cerrada = ''" if solo_abiertas else "") + (" AND accion = ?" if accion else "")
+                           + (" AND (" + " OR ".join("destino LIKE ?" for _ in de) + ")" if de else "") + " ORDER BY creada DESC, rowid DESC LIMIT ?",
+                           (*([destino] if destino else []), *([accion] if accion else []), *(d + ":%" for d in de), cuantas)).fetchall()
     out = []
     for cuerpo, huella, tarjeta, arranque in _con(trabajo, False):
         try:

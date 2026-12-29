@@ -162,7 +162,7 @@ class SeguirTests(ConEmpresa):
     def test_after_a_change_only_that_board_is_looked_at_again(self):
         self.aprende()
         antes = len(self.pedido())
-        programas.usa(self.orden("change_item_column_values", {"boardId": 101, "itemId": 1, "columnValues": json.dumps({"estado": {"label": "Listo"}})}))
+        self.hazlo("change_item_column_values", {"boardId": 101, "itemId": 1, "columnValues": json.dumps({"estado": {"label": "Listo"}})})
         self.assertTrue(monday.panel()["va"])
         self.quieta_ya()
         e = monday.panel()["estado"]

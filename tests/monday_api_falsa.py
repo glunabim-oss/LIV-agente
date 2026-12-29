@@ -69,6 +69,8 @@ class Api:
         self.yo = {LLAVE_DE_LIV: {"id": "77", "name": "LIV", "email": "agent-900@agent.monday.com", "kind": "external_agent_detached_member"}}
         self.dueno, self.tareas, self.dichos, self.puesto = "", {}, {}, []
         self.lento, self.n = 0.0, 5000
+        # Para los cortes: {"Estado": "antes"} no llega a hacerlo; {"Estado": "despues"} lo hace y no contesta. `sordo`: tampoco deja leer.
+        self.corta, self.sordo, self.borradas, self.tras = {}, False, {}, {}
 
     # ───── lo que contesta cada consulta ─────
     def Agentes(self, q, v, quien):
@@ -151,7 +153,14 @@ class Api:
         return {"create_update" if que != "estado" else "change_multiple_column_values": {"id": "1"}}
 
     def Comenta(self, q, v, quien):
-        return self._pon("comenta", v, quien)
+        self.n += 1
+        self.escrito().setdefault(v["i"], []).insert(0, {"id": str(self.n), "text_body": re.sub("<[^>]*>", "", v["b"].replace("<br>", "\n")).replace("&lt;", "<").replace("&gt;", ">"), "assets": [], "replies": []})
+        self._pon("comenta", v, quien)
+        return {"create_update": {"id": str(self.n)}}
+
+    def escrito(self):
+        self.__dict__.setdefault("_escrito", {})
+        return self._escrito
 
     def Contesta(self, q, v, quien):
         self._pon("contesta", v, quien)
@@ -176,8 +185,9 @@ class Api:
             if x["id"] == v["i"]:
                 for c, valor in json.loads(v["v"]).items():
                     if isinstance(valor, dict) and "personsAndTeams" in valor:
-                        valor = {"text": {11: "Ana Ruiz", 12: "Luis Ortega"}.get(valor["personsAndTeams"][0]["id"], "Alguien")}
-                    x["celdas"][c] = bool(valor) if c == "ok" else (valor.get("label") or valor.get("date") or valor.get("text")) if isinstance(valor, dict) else valor
+                        valor = {"text": {11: "Ana Ruiz", 12: "Luis Ortega"}.get(valor["personsAndTeams"][0]["id"], "Alguien")} if valor["personsAndTeams"] else None
+                    tipo = next((k["type"] for k in self.enteros[v["t"]]["columns"] if k["id"] == c), "")
+                    x["celdas"][c] = bool(valor) if tipo == "checkbox" else (valor.get("label") or valor.get("date") or valor.get("text")) if isinstance(valor, dict) else valor
         return self._pon("estado", v, quien)
 
     # ───── un tablero entero, y subir archivos ─────
@@ -244,7 +254,60 @@ class Api:
 
     def SubeAComentario(self, q, v, quien):
         self.subido.append(("comentario", v["i"], "", *v["file"]))
+        for u in (u for suyos in self.escrito().values() for u in suyos if u["id"] == v["i"]):
+            u["assets"].append({"name": v["file"][0]})
         return {"add_file_to_update": {"id": "701"}}
+
+    # ───── lo que se lee para comprobar, y el tablero de prueba ─────
+    def Mira(self, q, v, quien):
+        out = []
+        for t, b in self.enteros.items():
+            for x in b["items"]:
+                if x["id"] not in v["i"]:
+                    continue
+                item = self._item(t, x)
+                for c in item["column_values"]:
+                    valor = x["celdas"].get(c["id"])
+                    c["value"] = json.dumps(valor, ensure_ascii=False) if valor else None
+                    if c["type"] == "people":
+                        c["persons_and_teams"] = [{"id": i, "kind": "person"} for i, n in (("11", "Ana Ruiz"), ("12", "Luis Ortega"), ("90", "Agente de compras")) if n == valor]
+                    if c["type"] == "date":
+                        c["date"] = valor or ""
+                    if c["type"] == "dropdown":
+                        c["values"] = [{"id": "1", "label": y} for y in (valor or "").split(", ") if y]
+                out.append({**item, "state": "active"})
+        return {"items": out + [{"id": i, "name": n, "state": "deleted", "board": {"id": "101"}, "group": None, "column_values": []} for i, n in self.borradas.items() if i in v["i"]]}
+
+    def PorNombre(self, q, v, quien):
+        busca = v["q"]["rules"][0]["compare_value"][0].lower()
+        return {"boards": [{"items_page": {"items": [{"id": x["id"], "name": x["name"]} for x in self.enteros[v["t"][0]]["items"] if busca in x["name"].lower()]}}]}
+
+    def Hijos(self, q, v, quien):
+        return {"items": [{"id": v["i"][0], "subitems": getattr(self, "hijos", {}).get(v["i"][0], [])}]}
+
+    def Dichos(self, q, v, quien):
+        i = v["i"][0]
+        de_otros = [{"id": d["id"], "text_body": d["text_body"], "assets": [], "replies": d["replies"]} for suyos in self.dichos.values() for d in suyos if d["item_id"] == i]
+        return {"items": [{"id": i, "updates": self.escrito().get(i, []) + de_otros}]}
+
+    def TableroNuevo(self, q, v, quien):
+        self.enteros["777"] = {**un_tablero(v["n"], [], [("topics", "Group Title", "#579bfc")], []), "suyo": True}
+        return {"create_board": {"id": "777", "url": "https://estudio.monday.com/boards/777"}}
+
+    def ColumnaNueva(self, q, v, quien):
+        d = v.get("d") or {}
+        ident = f"{v['c']}_{len(self.enteros[v['t']]['columns'])}"
+        ajustes = {"labels": [{"label": x["label"], "is_done": False} for x in d["labels"]]} if isinstance(d, dict) and d.get("labels") else {"labels": [{"label": x, "is_done": x == "Listo"} for x in ("En curso", "Listo", "Detenido")]} if v["c"] == "status" else {}
+        self.enteros[v["t"]]["columns"].append({"id": ident, "title": v["n"], "type": v["c"], "archived": False, "settings": ajustes})
+        return {"create_column": {"id": ident}}
+
+    def GrupoNuevo(self, q, v, quien):
+        self.enteros[v["t"]]["groups"].append({"id": "grupo_2", "title": v["n"], "color": "#a25ddc", "archived": False})
+        return {"create_group": {"id": "grupo_2"}}
+
+    def QueTablero(self, q, v, quien):
+        return {"boards": [{"id": t, "name": b["name"], "state": "active", "url": f"https://estudio.monday.com/boards/{t}", "columns": b["columns"], "groups": b["groups"]}
+                           for t in v["t"] if (b := self.enteros.get(t))]}
 
     # ───── ayudas para las pruebas ─────
     def asigna(self, tablero, ident, nombre, a="77"):
@@ -262,6 +325,8 @@ class Api:
         self.pedido.append((nombre, dato["variables"]))
         if self.lento:
             time.sleep(self.lento)
+        if self.corta.get(nombre) == "antes" or self.sordo and dato["query"].lstrip().startswith("query"):
+            return 0, None
         if quien not in (self.dueno, LLAVE_DE_LIV) or cabeceras.get("API-Version") != "dev":
             return 401, {"errors": [{"message": "Not Authenticated"}]}
         if self.vieja and ("agent_id: $a" in dato["query"] or "label_style" in dato["query"] or "access_level" in dato["query"]) or self.sin_identity and " identity" in dato["query"]:
@@ -270,7 +335,10 @@ class Api:
             http, codigo, dicho = self.falla[nombre]
             return http, {"data": {}, "errors": [{"message": dicho, "extensions": {"code": codigo}}]}
         try:
-            return 200, {"data": getattr(self, nombre)(dato["query"], dato["variables"], quien)}
+            dicho = {"data": getattr(self, nombre)(dato["query"], dato["variables"], quien)}
+            if nombre in self.tras:                            # lo que hace una automatizacion, o alguien, justo despues
+                self.tras[nombre]()
+            return (0, None) if self.corta.get(nombre) == "despues" else (200, dicho)
         except LookupError as exc:
             return 200, {"data": None, "errors": [{"message": str(exc), "extensions": {"code": "NOT_FOUND"}}]}
 
@@ -295,6 +363,9 @@ def abierta(dueno):
             else:
                 pregunta = json.loads(crudo)
             http, dato = api.contesta(self.headers, pregunta)
+            if not http:                                       # se corta: ni una letra
+                self.close_connection = True
+                return self.connection.shutdown(2)
             cuerpo = json.dumps(dato).encode()
             self.send_response(http)
             self.send_header("Content-Length", str(len(cuerpo)))

@@ -288,7 +288,7 @@ class EncargosTests(ConAgentes):
         self.api.asigna("101", "31", "Revisar planos")
         ma.mira()
         self.api.falla["Comenta"] = (200, "X", "nope")
-        self.assertIn("El estado ya está en «Listo»", self.cae("MONDAY_API", ma.responde, {"encargo": 1, "texto": "x", "estado": "Listo"}))
+        self.assertIn("El estado ya está en «Listo»", self.cae("MONDAY_NO_CONSTA", ma.responde, {"encargo": 1, "texto": "x", "estado": "Listo"}))
         self.assertEqual(len(monday.panel()["agentes"]["liv"]["encargos"]), 1)
 
     def test_an_errand_is_read_whole_with_its_own_key_and_marked_as_foreign(self):

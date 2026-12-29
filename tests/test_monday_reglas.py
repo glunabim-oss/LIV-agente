@@ -35,11 +35,6 @@ class LeerTests(unittest.TestCase):
         self.assertEqual(mr._estado("Pre-Cierre"), mr._estado("PRE CIERRE"))
         self.assertFalse(mr._misma("% Pactado", "% Cancelado"))
 
-    def test_what_monday_answers_is_compared_as_a_person_would(self):
-        for quiso, hay in (("pagado", "Pagado"), ("2027-01-04", "2027-01-04 09:00"), ("4500000", "4500000.0"), ("12,5", "12.5 %")):
-            self.assertTrue(mr._igual(quiso, hay), (quiso, hay))
-        for quiso, hay in (("Pagado", "Facturado"), ("450", "4500"), ("x", "")):
-            self.assertFalse(mr._igual(quiso, hay), (quiso, hay))
 
 
 class ComprobarTests(ConTablero):
@@ -61,13 +56,13 @@ class ComprobarTests(ConTablero):
         self.assertEqual((self.api.subido, self.api.puesto), ([], []))
         completo = {**self.PAGO, "cambios": [*self.PAGO["cambios"], {"columna": "Notas", "valor": "Factura 120"}]}
         self.assertNotIn("OJO", mt.detalle(completo))
-        self.assertIn("Comprobado en Monday: está así.", mt.sube(completo))
+        self.assertIn("Comprobado en Monday: está así.", self.sube(completo))
 
     def test_if_the_person_insists_it_goes_on_with_the_warning_written(self):
         self.manda()
         self.cae("GUIA_FALTA", mt.detalle, self.PAGO)
         self.assertIn("OJO, según tu guía: antes de «Pagado» falta «Notas»", mt.detalle(self.PAGO))
-        self.assertIn("Subido", mt.sube(self.PAGO))
+        self.assertIn("Subido", self.sube(self.PAGO))
         otra = {**self.PAGO, "tarea": "10002"}
         self.cae("GUIA_FALTA", mt.detalle, otra)
 
@@ -95,12 +90,6 @@ class ComprobarTests(ConTablero):
     def test_the_rule_of_another_board_is_not_applied(self):
         mg.pon("guia.md", b"# Obras en curso norte\nSolo consulta\n# Obras en curso sur\nSolo consulta")
         self.assertEqual(mr.del_conector(self.conector(10001, estado={"label": "Listo"})), [])
-
-    def test_if_it_did_not_stay_it_says_so(self):
-        self.assertIn("no coincide: «Pago» sigue en «Facturado»", mr.comprueba("10001", {"pago": "Pagado"}, {"pago": "Pago"}))
-        self.assertEqual(mr.comprueba("10001", {"ok": "si"}, {}), "")
-        self.api.falla["Filas"] = (500, "", "")
-        self.assertIn("No he podido volver a leerla", mr.comprueba("10001", {"pago": "Pagado"}, {}))
 
     def test_without_a_guide_nothing_is_stopped(self):
         mg.quita()

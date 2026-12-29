@@ -749,7 +749,7 @@ def hazlo(cual, valores=None) -> dict:
         try:
             hecho = mt._haz(p)
         except Fallo as fallo:
-            queda["texto"] = re.sub(r"\s*\[[A-Z_0-9]+\]$", "", str(fallo)) + " Mira en Monday cómo ha quedado."
+            queda["texto"] = re.sub(r"\s*\[[A-Z_0-9]+\]$", "", getattr(fallo, "claro", "") or str(fallo)) + " Mira en Monday cómo ha quedado."
         else:
             vista.pon(tablero=t["id"], tarea_de_monday=p["tarea"]["id"])
             queda = {"como": "hecho", "texto": hecho, **_apunta_plan(c, p, faltas)}

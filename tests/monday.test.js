@@ -31,13 +31,13 @@ const VISTA=()=>({conectado:true,agentes:{va:false,falla:'',dentro:null,falla_de
 function abre(vista='resumen'){
   const ids=Object.fromEntries([...html.matchAll(/\bid="([^"]+)"/g)].map(([,id])=>[id,new El()])),hecho=[],relojes=[];
   for(const [,l] of html.matchAll(/data-lado="([^"]+)"/g)){const b=new El('button');b.dataset.lado=l;ids.mLados.append(b)}
-  for(const l of ['areas','resumen','tablero','sistema']){const b=new El('button');b.dataset.vista=l;ids.mVistas.append(b)}
+  for(const l of ['areas','resumen','tablero','sistema','cambios']){const b=new El('button');b.dataset.vista=l;ids.mVistas.append(b)}
   const c={d:VISTA(),falla:null};
   const oye={},doc={body:new El('body'),addEventListener:(q,f)=>{oye[q]=f},createElementNS:(ns,t)=>new El(t),getElementById:id=>ids[id]||Object.values(ids).flatMap(e=>e.todos(k=>k.id===id))[0]||null,createElement:t=>new El(t)};
   const manos={cual:()=>'monday',di:f=>hecho.push(['di',f]),agenda:()=>hecho.push(['agenda']),escribe:t=>hecho.push(['escribe',t]),conexion:q=>hecho.push(['conexion',q]),
     escena:async x=>{hecho.push(['escena',plano(x)]);return c.d},monday:async x=>{hecho.push(['monday',plano(x)]);if(c.falla)throw new Error(c.falla);return c.d},
     tabla:async x=>{hecho.push(['tabla',plano(x)]);if(c.falla)throw new Error(c.falla);return x.ficha||'escribe' in x?c.ficha:x.tarea?{fila:c.fila}:x.sigue?c.mas:c.tabla},archivo:async(x,a)=>{hecho.push(['archivo',plano(x),a.name]);return {fila:c.fila}}};
-  const [M,T]=vm.runInNewContext(ui('elige.js')+'\n'+ui('tablon.js')+'\n'+ui('sistema.js')+'\n'+ui('monday.js')+'\n;[LivMonday,LivTablon._]',{document:doc,console,setTimeout:(f,ms)=>relojes.push([f,ms]),clearTimeout(){},window:{addEventListener(){},screen:{availWidth:2000,availHeight:1000,availLeft:0,availTop:0},open:(...x)=>hecho.push(['abre',...x])}});
+  const [M,T]=vm.runInNewContext(ui('elige.js')+'\n'+ui('tablon.js')+'\n'+ui('sistema.js')+'\n'+ui('cambios.js')+'\n'+ui('monday.js')+'\n;[LivMonday,LivTablon._]',{document:doc,console,setTimeout:(f,ms)=>relojes.push([f,ms]),clearTimeout(){},window:{addEventListener(){},screen:{availWidth:2000,availHeight:1000,availLeft:0,availTop:0},open:(...x)=>hecho.push(['abre',...x])}});
   M.arranca(manos);
   M._.v.vista=vista;
   return {body:doc.body,doc,oye,M,T,ids,hecho,relojes,c,manos,boton:(d,t)=>ids[d].todos(k=>k.tag==='button'&&k.textContent===t)[0]};
@@ -532,4 +532,40 @@ test('En Áreas se dice cuántos hay ocultos y se puede elegir ahí mismo',async
   assert.match(pie.textContent,/Hay 2 tableros ocultos\. Elegir cuáles se ven/);
   pie.children[0].onclick();
   assert.equal(v.ids.mtListaTitulo.textContent,'Qué tableros se ven');
+});
+const CAMBIOS=(o={})=>({cambios:[{id:'a',que:'Cambiar una tarea',tarea:'<img src=x>',tablero:'Obras',cuando:'hoy',puntos:['Pago: Facturado → Pagado'],dice:'Hecho y comprobado.',color:'bien',mano:false},
+  {id:'b',que:'Escribir un comentario',tarea:'Planos',tablero:'Obras',cuando:'hoy',puntos:[],dice:'No sé cómo quedó.',color:'ojo',mano:true}],ensayo:{va:'',cuando:0,pasos:[],falla:'',url:'',nombre:'LIV · Prueba',...o}});
+const enCambios=async(d,mas={})=>{
+  const v=abre();await v.M.trae();
+  v.c.d=d;v.ids.mVistas.children.find(b=>b.dataset.vista==='cambios').onclick();
+  await new Promise(r=>setImmediate(r));
+  return v;
+};
+test('En «Cambios» se ve qué cambió LIV, dónde y cómo quedó, y lo de otros entra como texto',async()=>{
+  const v=await enCambios(CAMBIOS());
+  assert.deepEqual([v.ids.mCambios.hidden,v.ids.mTodo.hidden],[false,true]);
+  assert.deepEqual(v.hecho.at(-1),['monday',{hace:'cambios'}]);
+  const [uno,dos]=v.ids.cbLista.children;
+  assert.match(uno.textContent,/^<img src=x>Hecho y comprobado\.Cambiar una tarea · Pago: Facturado → PagadoObras · hoy · lo aprobaste tú$/);
+  assert.equal(uno.todos(k=>k.tag==='img').length,0);
+  assert.match(dos.textContent,/No sé cómo quedó.*lo hiciste tú/);
+  assert.ok(!v.hecho.some(h=>h[1]&&h[1].hace==='ensaya'),'abrir la pestaña no lanza el ensayo');
+});
+test('El ensayo solo empieza con el clic, enseña por dónde va y qué ha fallado',async()=>{
+  const v=await enCambios(CAMBIOS());
+  assert.equal(v.ids.cbGuarda.hidden,true);
+  v.c.d=CAMBIOS({va:'Subir un archivo',pasos:[{id:'crea',que:'Crear una tarea',bien:true,dice:'Creada.'}]});
+  v.ids.cbVa.onclick();await new Promise(r=>setImmediate(r));
+  assert.deepEqual(v.hecho.at(-1),['monday',{hace:'ensaya'}]);
+  assert.deepEqual([v.ids.cbVa.disabled,v.ids.cbComo.textContent],[true,'Probando: Subir un archivo…']);
+  v.c.d=CAMBIOS({pasos:[{id:'crea',que:'Crear una tarea',bien:true,dice:'Creada.'},{id:'sube',que:'Subir un archivo',bien:false,dice:'No está.'}]});
+  await v.relojes.at(-1)[0]();await new Promise(r=>setImmediate(r));
+  assert.match(v.ids.cbComo.textContent,/^1 de 2 bien\. Guarda el resultado/);
+  assert.match(v.ids.cbPasos.children[1].textContent,/Subir un archivoFallaNo está\./);
+  assert.deepEqual([v.ids.cbGuarda.hidden,v.ids.cbVa.textContent],[false,'Repetir el ensayo']);
+});
+test('Si una celda no queda como se pidió, el tablero lo dice',async()=>{
+  const v=abre('tablero');v.c.tabla=TABLA();await v.M.trae();
+  await new Promise(r=>setImmediate(r));
+  assert.match(ui('tablon.js'),/v\.dice = \(d && d\.ojo\) \|\| ''/);
 });

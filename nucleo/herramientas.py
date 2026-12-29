@@ -1199,7 +1199,7 @@ CATALOGO = (
              "required": ["columna", "valor"], "additionalProperties": False}},
          "comentario": {**TEXTO, "description": "Opcional. Un comentario en la tarea, solo si la persona lo pide."}},
         monday_tablero.sube, lambda a: f"Monday · subir a «{_corta(a.get('tarea'), 40)}»", ("tablero", "tarea", "archivo"),
-        permiso=True, sale=True, ajeno=True, detalle=monday_tablero.detalle),
+        permiso=True, sale=True, ajeno=True, propone=monday_tablero.propone),
     Herramienta(
         "consumo",
         "Lo que gasta LIV: los créditos de ElevenLabs usados y los que quedan, los dólares de Claude de este mes, por días y por programa, y por dónde "
@@ -1346,10 +1346,11 @@ CATALOGO = (
         plano.hace, plano.ve, (), sale=True, propone=plano.propone, pregunta=lambda a: bool(a.get("pasos"))),
     Herramienta(
         "cambios_en_planos",
-        "Lo que LIV ha cambiado en los planos de AutoCAD y los modelos de Revit de la persona: qué, cuándo, dónde, con qué permiso y cómo quedó. Úsala cuando pregunte "
-        "qué le hiciste a un plano o a un modelo, qué has cambiado hoy o si algo llegó a hacerse. Cuéntalo como lo dice: lo que no se sabe no se da por hecho. "
+        "Lo que LIV ha cambiado en los planos de AutoCAD, los modelos de Revit y el Monday de la persona: qué, cuándo, dónde, con qué permiso y cómo quedó. Úsala cuando pregunte "
+        "qué le hiciste a un plano, a un modelo o a una tarea de Monday, qué has cambiado hoy o si algo llegó a hacerse. Cuéntalo como lo dice: lo que no se sabe no se da por hecho. "
         "Si un cambio quedó sin saberse y la persona te dice cómo ve el plano, apúntalo con `resuelve`: solo lo que ha dicho ella, nunca lo que supongas.",
-        {"dibujo": {**TEXTO, "description": "Parte del nombre del dibujo o del modelo. Sin él, los últimos de todos."},
+        {"dibujo": {**TEXTO, "description": "Parte del nombre del dibujo, del modelo o de la tarea. Sin él, los últimos de todos."},
+         "programa": {"type": "string", "enum": ["autocad", "revit", "monday"], "description": "Solo los de ese programa."},
          "cuantos": {"type": "integer", "description": "Cuántos, si pide más de 8."},
          "resuelve": {"type": "string", "enum": ["se_hizo", "no_se_hizo", "arreglado"], "description": "Lo que dice la persona del cambio que quedó sin saberse. Espera su clic."}},
         control_cad.cambios, historial.ve, (), sale=True, propone=control_cad.propone, pregunta=lambda a: bool(a.get("resuelve"))),

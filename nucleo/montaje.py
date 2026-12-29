@@ -4,9 +4,9 @@
 """
 from __future__ import annotations
 
-from . import control_cad, ejecuta_cad, ejecuta_revit, programas, sitios
+from . import control_cad, ejecuta_cad, ejecuta_monday, ejecuta_revit, programas, sitios
 
-QUIEN = {"autocad": ejecuta_cad, "revit": ejecuta_revit}
+QUIEN = {"autocad": ejecuta_cad, "revit": ejecuta_revit, "monday": ejecuta_monday}
 
 
 def monta() -> None:
@@ -16,4 +16,5 @@ def monta() -> None:
 
 def comprueba(cual: str) -> str:
     """El boton «Que lo mire LIV» de un cambio que no se sabe como quedo: lo mira quien lleva ese programa."""
-    return QUIEN[sitios.de(control_cad.busca(cual).op.destino).id].comprueba(cual)
+    suyo = sitios.de(control_cad.busca(cual).op.destino).id
+    return QUIEN["monday" if suyo in sitios.MONDAY else suyo].comprueba(cual)

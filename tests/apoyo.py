@@ -13,7 +13,7 @@ import zlib
 from pathlib import Path
 from unittest import mock
 
-from nucleo import (averias, hilo, autocad, montaje, actualiza, copia_plano, plano, bimcollab, bimcollab_mcp, cobros, contactos, copia, correo, dalux_mcp, cuaderno, encargos, enlaces, google, iniciativa, lugar, monday_api, monday_proyectos, paginas, pedidos, taller,
+from nucleo import (ejecuta_monday, averias, hilo, autocad, montaje, actualiza, copia_plano, plano, bimcollab, bimcollab_mcp, cobros, contactos, copia, correo, dalux_mcp, cuaderno, encargos, enlaces, google, iniciativa, lugar, monday_api, monday_proyectos, paginas, pedidos, taller,
                     programas, proyectos, reuniones, rutinas, tiempo)
 
 
@@ -82,7 +82,7 @@ def casa_de_prueba(caso):
                           ("REUNIONES", raiz / "reuniones.json"), ("SALA", raiz / "reuniones"),
                           ("PERSONALIDAD", raiz / "personalidad.txt"), ("HABILIDADES", raiz / "habilidades"),
                           ("MCP", raiz / "mcp.json"), ("CONEXIONES", raiz / "conexiones.json"),
-                          ("MONDAY", raiz / "monday.json"), ("MONDAY_ESTADO", raiz / "monday-estado.json"), ("MONDAY_SISTEMA", raiz / "monday-sistema.json"),
+                          ("MONDAY", raiz / "monday.json"), ("MONDAY_ESTADO", raiz / "monday-estado.json"), ("MONDAY_SISTEMA", raiz / "monday-sistema.json"), ("MONDAY_ENSAYO", raiz / "monday-ensayo.json"),
                           ("MONDAY_AGENTES", raiz / "monday-agentes.json"), ("MONDAY_PROYECTOS", raiz / "monday-proyectos.json"), ("MONDAY_GUIA", raiz / "monday-guia.json"),
                           ("ACTOS", raiz / "conexiones.jsonl"), ("OPERACIONES", raiz / "operaciones.db"), ("REVISAR", raiz / "planos-por-revisar.marca"), ("A_MEDIAS", raiz / "a-medias.json"), ("PROGRAMAS", raiz / "programas"),
                           ("TRABAJOS", raiz / "trabajos.json"), ("CHATS", raiz / "chats"), ("COLA", raiz / "en-cola"), ("ENCARGOS", raiz / "encargos"), ("RECADOS", raiz / "recados.json"), ("AVERIAS", raiz / "averias.jsonl"), ("INFORMES", raiz / "informes"), ("MAQUETAS", raiz / "maquetas"), ("PLANOS_VISTOS", raiz / "planos-vistos"),
@@ -99,6 +99,10 @@ def casa_de_prueba(caso):
     parche = mock.patch.object(monday_api, "PUERTA", "http://127.0.0.1:9/v2")     # ninguna prueba sale a Monday
     parche.start()
     caso.addCleanup(parche.stop)
+    for nombre in ("TRAS_EL_SI", "TRAS_SUBIR", "TRAS_EL_NO", "TRAS_CALLAR"):      # ni espera a que Monday lo ensene
+        parche = mock.patch.object(ejecuta_monday, nombre, (0.0, 0.01))
+        parche.start()
+        caso.addCleanup(parche.stop)
     # El cuaderno vive en Documentos: en las pruebas, en su carpeta, y sin lo que recuerde de otra.
     for nombre, valor in (("carpeta", lambda: raiz / "Cuaderno"), ("_VISTAS", {}), ("_SELLO", [None]), ("_HECHO", [None]), ("_MAL", []),
                           ("_ULTIMO", {"id": "", "vez": 0})):

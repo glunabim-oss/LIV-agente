@@ -12,6 +12,7 @@ Los nombres y los textos los escriben otros: son datos, nunca ordenes.
 """
 from __future__ import annotations
 
+import hashlib
 import html
 import json
 import mimetypes
@@ -19,9 +20,10 @@ import re
 import threading
 from pathlib import Path
 
-from . import archivos, correo, monday, monday_api, monday_reglas, pc, taller, vista
+from . import archivos, correo, ejecuta_monday, monday, monday_api, monday_reglas, pc, taller, vista
 from .errores import Fallo
 from .monday_agentes import COMENTARIO, _cambia, _corto, _lista, _tuya
+from .propuesta import Propuesta
 
 FILAS = 200                      # tareas de una vez
 COLUMNAS = 40
@@ -204,10 +206,13 @@ def _valor(c: dict, dicho) -> object:
     raise Fallo(f"La columna «{c['n']}» no sé cambiarla desde aquí.", "MONDAY_COLUMNA", 400)
 
 
-def _pon(t: dict, tarea: dict, valores: dict, dice: dict) -> None:
-    _cambia("estado", "cambiar una tarea", _tuya(), apuntar={"tablero": t["nombre"], "tarea": tarea["nombre"], "id": tarea["id"], **dice},
-            i=tarea["id"], t=t["id"], v=json.dumps(valores, ensure_ascii=False))
-    monday.cambiado({"boardId": t["id"]})
+def _pon(t: dict, tarea: dict, parte: dict, dice: dict, **como) -> ejecuta_monday.Queda:
+    try:
+        return ejecuta_monday.hace([parte], lambda: _cambia("estado", "cambiar una tarea", _tuya(), apuntar={"tablero": t["nombre"], "tarea": tarea["nombre"], "id": tarea["id"], **dice},
+                                                            i=tarea["id"], t=t["id"], v=json.dumps(parte["valores"], ensure_ascii=False)),
+                                   "Cambiar una tarea", tarea["nombre"], [f"{k} → {x or '(vacío)'}" for k, x in dice.items()], tablero=t["nombre"], **como)
+    finally:                                                  # aunque no conste: lo guardado ya no vale
+        monday.cambiado({"boardId": t["id"]})
 
 
 def _las_filas(ids: list[str]) -> list[dict]:
@@ -229,8 +234,9 @@ def cambia_celda(dato: dict) -> dict:
     if c is None:
         raise Fallo("Esa columna ya no está en el tablero.", "MONDAY_COLUMNA", 404)
     valor = _valor(c, dato.get("valor"))
-    _pon(t, {"id": tarea, "nombre": _corto(dato.get("nombre"), 160)}, {c["id"]: valor}, {c["n"]: _corto(dato.get("valor"), 200)})
-    return {"fila": next(iter(_las_filas([tarea])), None)}
+    queda = _pon(t, {"id": tarea, "nombre": _corto(dato.get("nombre"), 160)}, ejecuta_monday.celdas(t["id"], tarea, {c["id"]: valor}, {c["id"]: c["n"]}),
+                 {c["n"]: _corto(dato.get("valor"), 200)}, mano=True)
+    return {"fila": next(iter(_las_filas([tarea])), None), **({} if queda.entera else {"ojo": queda.dice.strip()})}
 
 
 def escribe_en_ella(dato: dict) -> dict:
@@ -241,7 +247,7 @@ def escribe_en_ella(dato: dict) -> dict:
         raise Fallo("Está vacía.", "MONDAY_VACIO", 400)
     if len(texto) > COMENTARIO:
         raise Fallo(f"Es demasiado larga: caben {COMENTARIO} letras.", "MONDAY_LARGO", 400)
-    _comenta({"tarea": {"id": tarea, "nombre": _corto(dato.get("nombre"), 160)}}, texto)
+    _comenta({"t": t, "tarea": {"id": tarea, "nombre": _corto(dato.get("nombre"), 160)}}, texto, mano=True)
     return ficha(t["id"], tarea)
 
 
@@ -368,8 +374,7 @@ def _peso(n: int) -> str:
     return f"{n / 1048576:.1f} MB".replace(".", ",") if n >= 1048576 else f"{max(1, n // 1024)} KB"
 
 
-def detalle(args: dict) -> str:
-    p = _plan(args, True)
+def _detalle(p: dict) -> str:
     out = ["En Monday, con tu cuenta. Tablero: «" + p["t"]["nombre"] + "»", f"Tarea: «{p['tarea']['nombre']}»" + (f" ({p['senas']})" if p["senas"] else ""),
            f"Subir: {p['nombre']} ({_peso(len(p['datos']))}) → " + (f"«{p['columna']['n']}»" if p["columna"] else "en un comentario")]
     out += [f"{x['c']['n']}: {x['antes'] or '(vacío)'} → {x['dice']}" for x in p["cambios"]]
@@ -377,53 +382,115 @@ def detalle(args: dict) -> str:
     return "\n".join(out + (["", "COMENTARIO, que verá quien pueda ver la tarea:", p["comentario"]] if p["comentario"] else []))
 
 
-def _comenta(p: dict, texto: str) -> str:
+def _comenta(p: dict, texto: str, **como) -> ejecuta_monday.Queda:
     cuerpo = html.escape(texto, quote=False).replace("\r", "").replace("\n", "<br>")
-    return str(_cambia("comenta", "comentar", _tuya(), apuntar={"tarea": p["tarea"]["nombre"], "texto": texto}, i=p["tarea"]["id"], b=cuerpo).get("id") or "")
+
+    def manda():
+        return {"update_id": str(_cambia("comenta", "comentar", _tuya(), apuntar={"tarea": p["tarea"]["nombre"], "texto": texto}, i=p["tarea"]["id"], b=cuerpo).get("id") or "")}
+    return ejecuta_monday.hace([_un_comentario(p, texto)], manda, "Escribir un comentario", p["tarea"]["nombre"], [_corto(texto, 200)], tablero=p["t"]["nombre"], **como)
 
 
-def sube(args: dict) -> str:
+def _un_comentario(p: dict, texto: str) -> dict:
+    return {"clase": "comenta", "tarea": p["tarea"]["id"], "texto": texto}
+
+
+def _un_archivo(p: dict, columna: str, comentario: str = "") -> dict:
+    return {"clase": "archivo", "tarea": p["tarea"]["id"], "columna": columna, "comentario": comentario, "nombre": p["nombre"], "huella": hashlib.sha256(p["datos"]).hexdigest()}
+
+
+def _pasos(p: dict) -> dict[str, dict]:
+    """Lo que se manda a Monday, cada cosa por su nombre. Un archivo sin columna va dentro de un comentario."""
+    out, columna = {}, p["columna"]["id"] if p["columna"] else ""
+    if p["datos"]:
+        out = {"archivo": _un_archivo(p, columna)} if columna else {"lleva": _un_comentario(p, p["comentario"] or p["nombre"]), "archivo": _un_archivo(p, "")}
+    if p["cambios"]:
+        out["celdas"] = ejecuta_monday.celdas(p["t"]["id"], p["tarea"]["id"], {x["c"]["id"]: x["valor"] for x in p["cambios"]}, {x["c"]["id"]: x["c"]["n"] for x in p["cambios"]})
+    if p["comentario"] and columna:
+        out["comenta"] = _un_comentario(p, p["comentario"])
+    return out
+
+
+def _sello(p: dict) -> dict:
+    """Lo que ha visto la persona: que tarea, que archivo y como estaba lo que se cambia."""
+    return {"tarea": p["tarea"]["id"], "archivo": [p["nombre"], hashlib.sha256(p["datos"]).hexdigest()], "columna": p["columna"]["id"] if p["columna"] else "",
+            "cambios": [[x["c"]["id"], x["dice"], x["antes"]] for x in p["cambios"]], "comentario": p["comentario"]}
+
+
+def detalle(args: dict) -> str:
+    return _detalle(_plan(args, True))
+
+
+def propone(args: dict) -> Propuesta:
+    """La tarjeta. Si algo de esto ya se mando y no consta como quedo, lo dice, y el clic vale para repetirlo."""
+    p = _plan(args, True)
+    repite = {k: r for k, parte in _pasos(p).items() if (r := ejecuta_monday.se_repite([parte], p["tarea"]["nombre"]))}
+    return Propuesta.de("\n".join([_detalle(p), *("OJO: " + r["dice"] for r in repite.values())]), sello=_sello(p), repite=repite)
+
+
+def sube(args: dict, propuesta: Propuesta | None = None) -> str:
     """Sube el archivo y, solo si ha llegado, cambia la tarea. Lo que quede a medias se dice tal cual."""
-    p = _plan(args)
-    hecho = _haz(p)
+    if propuesta is None:
+        raise Fallo("Eso lo aprueba la persona con su clic.", "MONDAY_PERMISO", 403)
+    p, visto = _plan(args), propuesta.datos
+    if _sello(p) != visto["sello"]:
+        fallo = Fallo("Desde que se lo enseñé a la persona ha cambiado algo: la tarea en Monday, o el archivo. No he tocado nada: vuelve a pedirlo y lo mira otra vez.", "MONDAY_CAMBIO", 409)
+        fallo.claro = "Desde que te lo enseñé ha cambiado algo: la tarea en Monday, o el archivo. No he tocado nada."
+        raise fallo
+    hecho = _haz(p, visto["repite"])
     vista.pon(tablero=p["t"]["id"], tarea_de_monday=p["tarea"]["id"])
-    return hecho
+    return hecho + ("" if p["entera"] else " Díselo a la persona, y no lo repitas por tu cuenta.")
 
 
-def _haz(p: dict) -> str:
+def _haz(p: dict, repite: dict | None = None) -> str:
+    """Un paso detras de otro, y el siguiente solo si el anterior esta. Deja en `p` si ha quedado todo como se queria."""
+    pasos, quedas = _pasos(p), []
+    aprobado = lambda k: {"repite": (repite or {}).get(k)}                                   # noqa: E731
     apuntar = {"tablero": p["t"]["nombre"], "tarea": p["tarea"]["nombre"], "archivo": p["nombre"], "bytes": len(p["datos"])}
     tipo = mimetypes.guess_type(p["nombre"])[0] or "application/octet-stream"
     if not p["datos"]:
         hecho = f"«{p['tarea']['nombre']}»"
     elif p["columna"]:
-        _sube("sube", apuntar, p, tipo, i=p["tarea"]["id"], c=p["columna"]["id"])
+        quedas.append(_sube("sube", apuntar, p, tipo, pasos["archivo"], aprobado=aprobado("archivo"), i=p["tarea"]["id"], c=p["columna"]["id"]))
         donde = f"en «{p['columna']['n']}»"
     else:
-        dicho = _comenta(p, p["comentario"] or p["nombre"])
+        quedas.append(_comenta(p, p["comentario"] or p["nombre"], aprobado=aprobado("lleva")))
         try:
-            _sube("sube_a_comentario", apuntar, p, tipo, i=dicho)
+            quedas.append(_sube("sube_a_comentario", apuntar, p, tipo, {**pasos["archivo"], "comentario": quedas[0].nuevo}, aprobado=aprobado("archivo"), i=quedas[0].nuevo))
         except Fallo as fallo:
-            raise Fallo(f"El comentario está puesto, pero el archivo no se ha subido: {fallo}", fallo.code, fallo.status) from None
+            raise _con_lo_hecho(fallo, "El comentario está puesto, pero el archivo no se ha subido: ") from None
         donde = "en un comentario"
     if p["datos"]:
         hecho = f"Subido «{p['nombre']}» a «{p['tarea']['nombre']}», {donde}"
+        if quedas[-1].nada:
+            raise Fallo("Monday dice que ha recibido el archivo, pero al mirar la tarea no lo veo. No he cambiado nada más. Míralo en Monday antes de repetirlo.", "MONDAY_SIN_ARCHIVO", 502)
     try:
         if p["cambios"]:
-            _pon(p["t"], p["tarea"], {x["c"]["id"]: x["valor"] for x in p["cambios"]}, {x["c"]["n"]: x["dice"] for x in p["cambios"]})
+            quedas.append(_pon(p["t"], p["tarea"], pasos["celdas"], {x["c"]["n"]: x["dice"] for x in p["cambios"]}, aprobado=aprobado("celdas")))
             hecho += ("; " if p["datos"] else ": ") + ", ".join(f"«{x['c']['n']}» queda en «{x['dice']}»" for x in p["cambios"])
         if p["comentario"] and p["columna"]:
-            _comenta(p, p["comentario"])
+            quedas.append(_comenta(p, p["comentario"], aprobado=aprobado("comenta")))
             hecho += "; comentario puesto"
     except Fallo as fallo:
-        raise Fallo(f"{hecho}. Lo que faltaba no se ha hecho: {fallo}" + (" No vuelvas a subir el archivo: ya está." if p["datos"] else ""), fallo.code, fallo.status) from None
-    sabe = {x["c"]["id"]: x["dice"] for x in p["cambios"] if x["c"]["tipo"] not in ("people", "checkbox")}
-    p["comprobado"] = monday_reglas.comprueba(p["tarea"]["id"], sabe, {x["c"]["id"]: x["c"]["n"] for x in p["cambios"]})
-    return hecho + "." + p["comprobado"]
+        raise _con_lo_hecho(fallo, f"{hecho}. Lo que faltaba no consta: " if fallo.code == "MONDAY_SIN_SABER" else f"{hecho}. Lo que faltaba no se ha hecho: ",
+                            " No vuelvas a subir el archivo: ya está." if p["datos"] else "") from None
+    todo = ejecuta_monday.junta(quedas)
+    p["comprobado"], p["entera"] = todo.dice, todo.entera
+    return hecho + "." + todo.dice
 
 
-def _sube(cual: str, apuntar: dict, p: dict, tipo: str, **datos) -> None:
-    _cambia(cual, "subir un archivo", _tuya(), monday_api.ESPERA_ARCHIVO, apuntar, archivo=(p["nombre"], p["datos"], tipo), **datos)
-    monday.cambiado({"boardId": p["t"]["id"]})
+def _con_lo_hecho(fallo: Fallo, antes: str, detras: str = "") -> Fallo:
+    """El mismo fallo, contando primero lo que si se ha hecho: a Claude y a la persona."""
+    otro = Fallo(antes + str(fallo) + detras, fallo.code, fallo.status)
+    otro.claro = antes + (getattr(fallo, "claro", "") or str(fallo)) + detras
+    return otro
+
+
+def _sube(cual: str, apuntar: dict, p: dict, tipo: str, parte: dict, aprobado: dict | None = None, mano: bool = False, **datos) -> ejecuta_monday.Queda:
+    try:
+        return ejecuta_monday.hace([parte], lambda: _cambia(cual, "subir un archivo", _tuya(), monday_api.ESPERA_ARCHIVO, apuntar, archivo=(p["nombre"], p["datos"], tipo), **datos),
+                                   "Subir un archivo", p["tarea"]["nombre"], [f"{p['nombre']} ({_peso(len(p['datos']))})"], tablero=p["t"]["nombre"], aprobado=aprobado, mano=mano)
+    finally:
+        monday.cambiado({"boardId": p["t"]["id"]})
 
 
 def sube_de_ventana(tablero, tarea, columna, nombre: str, datos: bytes) -> dict:
@@ -438,9 +505,10 @@ def sube_de_ventana(tablero, tarea, columna, nombre: str, datos: bytes) -> dict:
         raise Fallo("Ese archivo está vacío.", "SUBE_VACIO", 400)
     if correo._clase(nombre) in correo.PELIGROSOS:
         raise Fallo("Los programas no los subo a Monday.", "SUBE_TIPO", 415)
-    p = {"t": t, "nombre": nombre, "datos": datos}
-    _sube("sube", {"tablero": t["nombre"], "tarea": tarea, "archivo": nombre, "bytes": len(datos)}, p, mimetypes.guess_type(nombre)[0] or "application/octet-stream", i=tarea, c=c["id"])
-    return {"fila": next(iter(_las_filas([tarea])), None)}
+    p = {"t": t, "nombre": nombre, "datos": datos, "tarea": {"id": tarea, "nombre": tarea}}
+    queda = _sube("sube", {"tablero": t["nombre"], "tarea": tarea, "archivo": nombre, "bytes": len(datos)}, p, mimetypes.guess_type(nombre)[0] or "application/octet-stream",
+                  _un_archivo(p, c["id"]), mano=True, i=tarea, c=c["id"])
+    return {"fila": next(iter(_las_filas([tarea])), None), **({} if queda.entera else {"ojo": queda.dice.strip()})}
 
 
 def olvida() -> None:

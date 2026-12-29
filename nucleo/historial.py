@@ -15,6 +15,7 @@ from . import almacen, autocad, copia_plano, operaciones as op, programas, sitio
 from .errores import Fallo
 
 CUANTAS = 8
+PLANOS = tuple(s.id for s in sitios.SITIOS.values() if s.exe)
 SUELTA = "orden_suelta"
 REVISAR = "revisar"                               # la tarjeta de la marca: no es de un cambio, es de que falta historial
 PORQUE = {"PLANO_SIN_COPIA": "no pude hacer la copia de antes", "PLANO_SIN_ANOTAR": "no pude anotarlo", "GUION_NO_EMPEZO": "AutoCAD no aceptó el guion de LIV",
@@ -58,11 +59,11 @@ def como_quedo(o: op.Operacion) -> str:
         return ("NO SÉ SI SE HIZO: " + (f"LIV se cerró mientras {s.nombre} trabajaba." if intento.codigo == "LIV_CERRADA"
                                         else f"{s.nombre} dio un error" + (", y el dibujo ha cambiado." if s.id == "autocad" else ".") if contesto_mal(intento)
                                         else f"{s.nombre} dijo que sí, y al leerlo se ve otra cosa." if sabido == op.RESPONDIDO else f"{s.nombre} no contestó.")
-                + f" Hay que mirar el {s.cosa}.")
+                + f" Hay que mirar {s.el}.")
     if o.estado == "resuelta_por_ti":
         return op.DECLARA.get(o.declarado, "")
     if o.estado == "declarada":
-        return op.DECLARA.get(o.declarado, "") + f" Pero {s.nombre} aún no ha vuelto a contestar: hasta entonces no escribo en ese {s.cosa}."
+        return op.DECLARA.get(o.declarado, "") + f" Pero {s.nombre} aún no ha vuelto a contestar: hasta entonces no escribo en {s.ese}."
     if o.estado in ("reclamada", "enviando", "verificando"):
         return "Está en marcha."
     if o.estado in ("esperando", "lista", "propuesta"):
@@ -86,7 +87,7 @@ def dudoso(dibujo: dict) -> str:
     """El aviso para la tarjeta si lo ultimo que LIV hizo en un plano con ese nombre quedo sin saberse, y el dibujo se
     ha vuelto a abrir: ya no se puede comprobar. Escalar dos veces no es escalar una."""
     try:
-        ultima = next((f for f in almacen.lista(60) if (f.tarjeta.get("dibujo") or "") == (dibujo.get("titulo") or "")), None)
+        ultima = next((f for f in almacen.lista(60, de=(sitios.de(dibujo).id,)) if (f.tarjeta.get("dibujo") or "") == (dibujo.get("titulo") or "")), None)
     except Fallo:
         return ""
     if ultima is not None and op.no_consta(ultima.op):
@@ -103,7 +104,7 @@ def _rota(r: dict) -> str:
 def _donde(sitio: str) -> dict:
     """Como se llama el programa y lo que se cambia en el, para la tarjeta."""
     s = sitios.de(sitio)
-    return {"programa": s.nombre, "cosa": s.cosa, "lugar": s.lugar}
+    return {"programa": s.nombre, "cosa": s.cosa, "lugar": s.lugar, "el": s.el, "ese": s.en_ese, "este": s.en_este}
 
 
 def por_aclarar() -> list[dict]:
@@ -137,8 +138,9 @@ def cuenta(args: dict) -> str:
         cuantas = min(40, max(1, int(args.get("cuantos") or CUANTAS)))
     except (TypeError, ValueError):
         cuantas = CUANTAS
-    busca = str(args.get("dibujo") or "").strip().lower()
-    filas = [f for f in almacen.lista(400 if busca else cuantas) if busca in str(f.tarjeta.get("dibujo") or "").lower()][:cuantas]
+    busca, cual = str(args.get("dibujo") or "").strip().lower(), str(args.get("programa") or "").strip().lower()
+    suyos = sitios.MONDAY if cual == "monday" else (cual,) if cual in PLANOS else ()
+    filas = [f for f in almacen.lista(400 if busca else cuantas, de=suyos) if busca in str(f.tarjeta.get("dibujo") or "").lower()][:cuantas]
     lineas = []
     for f in filas:
         otro = "" if sitios.de(f.op.destino).id == "autocad" else f" ({sitios.de(f.op.destino).nombre})"
@@ -146,20 +148,20 @@ def cuenta(args: dict) -> str:
         lineas += ["- " + str(p) for p in f.tarjeta.get("puntos") or []]
         if f.tarjeta.get("para"):
             lineas.append("- Para: " + str(f.tarjeta["para"]))
-        lineas.append(("- Era repetirlo, y así lo aprobó la persona: ya se había mandado antes. " if f.tarjeta.get("repite") else "- Lo aprobó la persona. ") + como_quedo(f.op))
+        lineas.append(("- Era repetirlo, y así lo aprobó la persona: ya se había mandado antes. " if f.tarjeta.get("repite") else "- Lo hizo la persona con su mano, en LIV. " if f.tarjeta.get("mano") else "- Lo aprobó la persona. ") + como_quedo(f.op))
         if f.tarjeta.get("copia"):
             lineas.append(f"- El plano de antes está en {copia_plano.DONDE}: «{f.tarjeta['copia']}»")
     if any(f.tarjeta.get("copia") for f in filas):
         lineas.append("\nLa persona tiene esta lista, con un botón para abrir cada copia, en «Trabajar», a la derecha: «Planos y modelos que he cambiado».")
     if not filas:
-        lineas.append("No tengo apuntado ningún cambio" + (f" en un dibujo que se llame «{busca}»" if busca else "") + ". El historial empieza en la versión 0.61.0, y el de Revit, en la 0.89.0.")
+        lineas.append("No tengo apuntado ningún cambio" + (f" en un dibujo que se llame «{busca}»" if busca else "") + ". El historial empieza en la versión 0.61.0; el de Revit, en la 0.89.0, y el de Monday, en la 0.90.0.")
     if almacen.por_revisar() is not None:
         lineas.append("\nOJO: " + str(almacen.con_marca()))
     if rotas := almacen.ilegibles():
         lineas.append("\nHay cambios que no puedo leer en el historial y que la persona tiene que aclarar en su tarjeta: " + "; ".join(_rota(r) for r in rotas[:6]) + ".")
     if almacen.apartadas():
         lineas.append("\nHubo un historial anterior que apareció dañado. No está en esta lista, pero el archivo sigue guardado aparte.")
-    return "Cambios en AutoCAD y Revit, el más nuevo primero:\n" + "\n".join(lineas).strip() + _sueltas()
+    return "Lo que he cambiado, lo más nuevo primero:\n" + "\n".join(lineas).strip() + (_sueltas() if cual in ("", "autocad") else "")
 
 
 # ───── La lista de la ventana, por plano ─────
@@ -190,11 +192,12 @@ def _obras(planos: list[dict]) -> None:
 
 
 def por_plano(programa: str = "") -> list[dict]:
-    """Los planos y modelos que LIV ha cambiado, el ultimo primero, cada uno con sus cambios. Con `programa`, solo los suyos.
+    """Los planos y modelos que LIV ha cambiado, el ultimo primero, cada uno con sus cambios. Con `programa`, solo los suyos. Lo de
+    Monday no son planos: se ve en su pestana.
 
     Se separan por su archivo: hay un «Planta.dwg» en cada obra. De los cambios antiguos solo consta el nombre: van con su
     plano si no hay mas que uno con ese nombre, y si no, aparte."""
-    filas, quedan = [f for f in almacen.lista(400) if programa in ("", sitios.de(f.op.destino).id)], copia_plano.nombres()
+    filas, quedan = almacen.lista(400, de=(programa,) if programa else PLANOS), copia_plano.nombres()
     titulo = lambda f: str(f.tarjeta.get("dibujo") or "sin nombre")
     donde = collections.defaultdict(set)
     for f in filas:
@@ -222,6 +225,16 @@ def por_plano(programa: str = "") -> list[dict]:
     return out
 
 
+def de_monday(cuantos: int = 40) -> list[dict]:
+    """Lo ultimo que LIV ha cambiado en Monday, para su pestana."""
+    try:
+        filas = [f for f in almacen.lista(cuantos * 5, de=sitios.MONDAY) if f.tarjeta.get("tablero") != sitios.PRUEBA][:cuantos]
+    except Fallo:
+        return []
+    return [{"id": f.op.id, "que": f.tarjeta.get("que") or "Un cambio", "tarea": f.tarjeta.get("dibujo") or "", "tablero": f.tarjeta.get("tablero") or "", "cuando": _dia(f.op.creada),
+             "puntos": [str(p) for p in f.tarjeta.get("puntos") or []], "dice": como_quedo(f.op), "color": _color(f.op), "mano": bool(f.tarjeta.get("mano"))} for f in filas]
+
+
 def breve(cuantos: int = 5, programa: str = "") -> dict:
     """Para el lado de «Trabajar». Si el historial no se puede leer, el resto del panel sale igual."""
     try:
@@ -242,7 +255,7 @@ def abre_copia(cual) -> str:
 def _sueltas() -> str:
     """Las ordenes de una en una de antes de la 0.72.0, y las que no escriben en el dibujo, no estan en la base: se dicen aparte."""
     primera = next((datetime.fromisoformat(f.op.creada.replace("Z", "+00:00")).astimezone().strftime("%Y-%m-%d %H:%M:%S")
-                    for f in reversed(almacen.lista(400)) if f.op.accion == SUELTA and sitios.de(f.op.destino).id == "autocad"), "9")
+                    for f in reversed(almacen.lista(400, accion=SUELTA, de=("autocad",)))), "9")
     suyas = [a for a in programas.actos(200, "autocad") if a.get("permiso") and (a.get("accion") in autocad.NO_ESCRIBEN or str(a.get("cuando") or "") < primera)][:6]
     if not suyas:
         return ""
@@ -253,4 +266,4 @@ def _sueltas() -> str:
 def ve(args: dict) -> str:
     if args.get("resuelve"):
         return "Planos y modelos · apuntar cómo quedó un cambio"
-    return "Planos y modelos · lo que he cambiado"
+    return ("Monday" if args.get("programa") == "monday" else "Planos y modelos") + " · lo que he cambiado"

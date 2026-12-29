@@ -1,4 +1,4 @@
-"""Quien puede llamar a quien en lo de AutoCAD y Revit. Si esto se tuerce, se vuelve a escribir en un plano o en un modelo por dos caminos."""
+"""Quien puede llamar a quien en lo de AutoCAD, Revit y Monday. Si esto se tuerce, se vuelve a escribir en un plano, un modelo o un tablero por dos caminos."""
 import ast
 import re
 import unittest
@@ -93,6 +93,30 @@ class CapasTests(unittest.TestCase):
     def test_autocad_only_uses_the_open_part_of_programs(self):
         for m in (*CAD, *REVIT):
             self.assertEqual(re.findall(r"\bprogramas\._\w+", (RAIZ / f"{m}.py").read_text(encoding="utf-8")), [], m)
+
+
+
+class MondayTests(unittest.TestCase):
+    """Todo cambio en una tarea de Monday pasa por `ejecuta_monday.hace`: apuntado antes, mandado una vez y vuelto a mirar."""
+
+    def test_who_knows_whom(self):
+        self.assertFalse(conoce("evidencia_monday") & {"control_cad", "almacen", "historial", "monday_api", "programas", "camino"}, "son solo cuentas")
+        self.assertFalse(alcanza("programas") & {"ejecuta_monday", "evidencia_monday"}, "el conector no sabe quien lo comprueba")
+        self.assertFalse(conoce("ejecuta_monday") & {"monday_tablero", "monday_agentes", "ensayo_monday", "autocad", "revit"})
+        for m in ("ejecuta_monday", "evidencia_monday"):
+            self.assertNotIn(m, alcanza(m), m)
+
+    def test_nobody_changes_a_task_by_another_way(self):
+        """Las consultas de la API que cambian una tarea, solo dentro de una funcion que va por `hace`. El ensayo aparte: es su tablero."""
+        CAMBIAN = re.compile(r"""(?:_cambia|pide)\(\s*["'](estado|comenta|sube|sube_a_comentario)["']""")
+        usan = {f.stem for f in RAIZ.glob("*.py") if "monday_api" in (t := f.read_text(encoding="utf-8")) and CAMBIAN.search(t)}
+        self.assertLessEqual(usan, {"monday_tablero", "monday_agentes", "ensayo_monday"})
+        for m in usan - {"ensayo_monday"}:
+            arbol = ast.parse((RAIZ / f"{m}.py").read_text(encoding="utf-8"))
+            for f in arbol.body:
+                texto = ast.unparse(f)
+                if isinstance(f, ast.FunctionDef) and CAMBIAN.search(texto):
+                    self.assertIn("ejecuta_monday.hace(", texto, f"{m}.{f.name}")
 
 
 if __name__ == "__main__":

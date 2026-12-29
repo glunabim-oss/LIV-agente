@@ -45,6 +45,7 @@ async function pide(){
 }
 function trae(){
   if(v.vista === 'tablero' && v.d && v.d.mapa) LivTablon.trae();
+  if(v.vista === 'cambios' && v.d && v.d.mapa) LivCambios.trae();
   return pide();
 }
 /* Los tableros piden todo el ancho: ella pasa a la cabecera. Las areas llevan su columna, como los demas paneles. */
@@ -56,6 +57,7 @@ function vista(cual){
   v.vista = cual;
   pinta();
   if(cual === 'tablero') LivTablon.trae();
+  if(cual === 'cambios') LivCambios.trae();
 }
 function mira(id, tarea, entera){
   const ahora = LivTablon.cual();
@@ -527,7 +529,7 @@ function pinta_lado(){
 
 /* ---------- todo ---------- */
 /* ---------- por areas ---------- */
-const VISTAS = {areas:'Áreas', resumen:'Resumen', sistema:'Diagnóstico'};
+const VISTAS = {areas:'Áreas', resumen:'Resumen', sistema:'Diagnóstico', cambios:'Cambios'};
 const TONO = {Comercial:'comercial', Finanzas:'finanzas', Operaciones:'operaciones', 'Dirección':'direccion'};
 const DIBUJO = {
   comercial:'M8 8V6.500A1.500 1.500 0 0 1 9.500 5h5A1.500 1.500 0 0 1 16 6.500V8M3.500 8h17v11h-17zM3.500 13h17', finanzas:'M4 20V10M10 20V4M16 20v-8M21 20H3',
@@ -601,6 +603,7 @@ function pinta(fuerza, viene){
   $('mtAtras').hidden = !de;
   if(de) $('mtAtras').title = $('mtAtras').textContent = 'Volver a ' + (de.vista ? VISTAS[de.vista] : '«' + de.nombre + '»');
   $('mSistema').hidden = !m || v.vista !== 'sistema';
+  $('mCambios').hidden = !m || v.vista !== 'cambios';
   if(m && v.vista === 'sistema') LivSistema.pon(d.sistema, !!d.va);
   for(const b of $('mVistas').children) b.setAttribute('aria-pressed', String(b.dataset.vista === v.vista));
   if(!m){
@@ -629,6 +632,7 @@ function arranca(m){
   LivTablon.arranca(m);
   LivElige.arranca({ve:id => mira(id), oculta:async (id, si) => toma(await manos.monday({hace:'oculta', tablero:id, si}))});
   $('mtAtras').onclick = vuelve;
+  LivCambios.arranca(m);
   LivSistema.arranca(m, () => manda({hace:'diagnosticar'}));
   for(const b of $('mVistas').children) b.onclick = () => pestana(b.dataset.vista);
   $('mEmpiezaVa').onclick = () => { if(v.d && v.d.conectado) manda({hace:'aprender'}); else manos.conexion('monday'); };

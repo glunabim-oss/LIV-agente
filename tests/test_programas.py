@@ -295,6 +295,11 @@ class ConMonday(unittest.TestCase):
     def orden(self, herramienta, datos=None, **mas):
         return {"programa": "Monday", "herramienta": herramienta, "datos": datos or {}, **mas}
 
+    def hazlo(self, *a, **mas):
+        """Con su permiso, como lo da la persona."""
+        orden = self.orden(*a, **mas)
+        return programas.usa(orden, programas.propone(orden))
+
 
 class ConectarTests(ConMonday):
     def test_with_the_right_key_it_connects_and_says_when_it_was_tried(self):
@@ -558,14 +563,14 @@ class UsarTests(ConMonday):
 
     def test_a_failure_is_told_once_and_never_repeated(self):
         with self.assertRaises(Fallo):
-            programas.usa(self.orden("update_items", {"name": "una"}))
+            self.hazlo("update_items", {"name": "una"})
         self.assertTrue(programas.usa(self.orden("search")).endswith("una"), "se ha repetido sola")
 
     def test_everything_done_is_written_down_with_its_project_and_how_it_ended(self):
         programas.usa(self.orden("get_board_info", {"boardId": 5}))
-        programas.usa(self.orden("create_item", {"boardId": 5, "name": "Ductos nivel 2"}, proyecto="Hospital"))
+        self.hazlo("create_item", {"boardId": 5, "name": "Ductos nivel 2"}, proyecto="Hospital")
         with self.assertRaises(Fallo):
-            programas.usa(self.orden("update_items", {"name": "x"}))
+            self.hazlo("update_items", {"name": "x"})
         falla, crea, mira = programas.actos(3)
         self.assertEqual((mira["accion"], mira["como"], mira["permiso"], mira["bien"]), ("get_board_info", "lee", False, True))
         self.assertNotIn("datos", mira, "de lo que solo mira no se guarda qué preguntó")

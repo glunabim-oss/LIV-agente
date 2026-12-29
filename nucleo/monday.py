@@ -909,17 +909,20 @@ def _cambia_tarea(dato: dict) -> None:
         valores[suya["id"]] = {"date": dia}
     if not valores:
         raise Fallo("No has cambiado nada.", "MONDAY_NADA", 400)
-    programas.usa({"programa": "Monday", "herramienta": "change_item_column_values",
-                   "datos": {"boardId": int(t["id"]), "itemId": int(tarea), "columnValues": json.dumps(valores, ensure_ascii=False)}})
+    from . import ejecuta_monday                             # el importa este modulo
+    datos = {"boardId": int(t["id"]), "itemId": int(tarea), "columnValues": json.dumps(valores, ensure_ascii=False)}
+    ejecuta_monday.con_su_mano("change_item_column_values", datos)
 
 
-def en_claro(herramienta: str, datos: dict) -> list[str]:
+def en_claro(herramienta: str, datos: dict, antes: list | None = None) -> list[str]:
     """Lo que se le va a hacer a una tarea, con los nombres que la persona conoce y no con los de dentro. Vacio si no se sabe decir:
-    lo exacto va siempre debajo."""
+    lo exacto va siempre debajo. `antes`: lo que se acaba de leer de ella, para decir de donde sale cada celda."""
     try:
         t = next(t for t in _tableros() if t["id"] == str(datos.get("boardId") or ""))
         tarea = next((a["nombre"] for p in _partes() for a in p["tareas"] if a["id"] == str(datos.get("itemId") or "")), "")
-        out = [f"Tablero: «{t['nombre']}»"] + ([f"Tarea: «{tarea or datos['itemId']}»"] if datos.get("itemId") else [])
+        habia = antes[0] if antes and len(antes) == 1 and isinstance(antes[0], dict) and "celdas" in antes[0] else {}
+        tarea = habia.get("nombre") or tarea
+        out = [f"Tablero: «{t['nombre']}»"] + ([f"Tarea: «{tarea or datos['itemId']}»"] if datos.get("itemId") else [f"Tarea nueva: «{_linea(datos['name'], 200)}»"] if datos.get("name") else [])
         crudo = datos.get("columnValues")
         crudo = json.loads(crudo) if isinstance(crudo, str) else crudo
         titulos, gente = {c["id"]: c["titulo"] for c in t["columnas"]}, {g["id"]: g["nombre"] for g in _lista(_mapa().get("gente"))}
@@ -928,7 +931,8 @@ def en_claro(herramienta: str, datos: dict) -> list[str]:
                 x = ", ".join(gente.get(str(q.get("id")), str(q.get("id"))) for q in x["personsAndTeams"])
             elif isinstance(x, dict):
                 x = x.get("label") or x.get("date") or (f"{x['from']} a {x['to']}" if "from" in x and "to" in x else "") or x.get("text") or json.dumps(x, ensure_ascii=False)
-            out.append(f"{titulos.get(cual, cual)} → {_linea(x, 200) or '(vacío)'}")
+            suya = habia.get("nombre") if cual == "name" else (habia["celdas"].get(cual) or {}).get("t") if habia else None
+            out.append(("Nombre" if cual == "name" else titulos.get(cual, cual)) + (f": {_linea(suya, 120) or '(vacío)'}" if habia else "") + f" → {_linea(x, 200) or '(vacío)'}")
         return out
     except (StopIteration, ValueError, TypeError, AttributeError, KeyError):
         return []
@@ -999,6 +1003,13 @@ def desde_ventana(dato: dict) -> dict:
     elif hace == "sistema":                                   # el diagnostico entero: pesa, y solo lo pide su pestana
         from . import monday_sistema
         return monday_sistema.panel()
+    elif hace in ("cambios", "ensaya", "ensayo_informe"):      # lo que LIV ha cambiado, y el ensayo en su tablero de prueba
+        from . import ensayo_monday, historial
+        if hace == "ensayo_informe":
+            return {"ruta": ensayo_monday.informe()}
+        if hace == "ensaya":
+            ensayo_monday.empieza()
+        return {"cambios": historial.de_monday(), "ensayo": ensayo_monday.estado()}
     elif hace == "informe":
         from . import monday_sistema
         return {"ruta": monday_sistema.guarda_informe()}

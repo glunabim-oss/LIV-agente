@@ -341,12 +341,19 @@ def copia(clave, proyecto) -> dict:
     return {"dice": f"Copiado en la carpeta de «{p['nombre']}»" + (f" como «{destino.name}»" if n > 1 else "") + ". El original sigue donde estaba.", "id": _clave(destino)}
 
 
+_PLAN: dict = {}                                  # lo ultimo que se ha ensenado para subir a Monday
+
+
 def a_monday(clave, dato: dict) -> dict:
     """Subirlo a una tarea de Monday: primero se ensena que se va a hacer y, con el segundo clic, se hace."""
     args = {"tablero": str(dato.get("tablero") or ""), "tarea": str(dato.get("tarea") or ""), "archivo": str(_ruta(clave))}
-    if dato.get("hazlo") is True:
-        return {"dice": monday_tablero.sube(args)}
-    return {"plan": monday_tablero.detalle(args)}
+    if dato.get("hazlo") is True:                 # vale para lo que se le acaba de ensenar, y una vez
+        visto = _PLAN.pop("propuesta", None) if _PLAN.get("args") == args else None
+        if visto is None:
+            raise Fallo("Vuelve a mirar lo que se va a subir antes de confirmarlo.", "ARCHIVO_PLAN", 409)
+        return {"dice": monday_tablero.sube(args, visto)}
+    _PLAN.update(args=args, propuesta=monday_tablero.propone(args))
+    return {"plan": _PLAN["propuesta"].detalle}
 
 
 def desde_ventana(dato: dict) -> dict:

@@ -27,7 +27,7 @@ destino = sitios.destino
 
 
 def si_lo_pide(o: op.Operacion) -> str:
-    return SI_LO_PIDE.replace("el plano", "el " + sitios.de(o.destino).lugar)
+    return SI_LO_PIDE.replace("el plano", sitios.de(o.destino).el)
 
 
 class Apunte:
@@ -100,6 +100,8 @@ def _en_el_mismo(f: almacen.Fila, dibujo: dict, archivo) -> bool:
     si falta, su nombre. `archivo` se pregunta solo si hace falta."""
     if f.op.destino == destino(dibujo):
         return True
+    if not sitios.de(dibujo).exe or sitios.de(dibujo) != sitios.de(f.op.destino):
+        return False                              # una tarea de Monday tiene siempre el mismo numero: que se llamen igual no dice nada
     uno, otro = str(f.tarjeta.get("archivo") or "").casefold(), str(archivo() if callable(archivo) else archivo).casefold()
     return uno == otro if uno and otro else bool(dibujo.get("titulo")) and f.tarjeta.get("dibujo") == dibujo["titulo"]
 
@@ -122,11 +124,11 @@ def si_se_repite(dibujo: dict, accion: str, parametros: dict, archivo="") -> dic
         return {}
     s = sitios.de(dibujo)
     if hilo.turno() and f.tarjeta.get("turno") == hilo.turno():
-        fallo = Fallo(f"Esto mismo se acaba de mandar en este {s.cosa} ({historial.nombre(f)}) y quedó así: {historial.como_quedo(f.op)} {si_lo_pide(f.op)} No he tocado nada.",
+        fallo = Fallo(f"Esto mismo se acaba de mandar en {s.este} ({historial.nombre(f)}) y quedó así: {historial.como_quedo(f.op)} {si_lo_pide(f.op)} No he tocado nada.",
                       "PLANO_NO_INSISTAS", 409)
-        fallo.claro = f"Ya lo he intentado y no me consta que quedara bien. Mira el {s.lugar} y dime si lo quieres otra vez."
+        fallo.claro = f"Ya lo he intentado y no me consta que quedara bien. Mira {s.el} y dime si lo quieres otra vez."
         raise fallo
-    return {"id": f.op.id, "dice": f"Esto ya lo mandé una vez en este {s.lugar} ({historial.nombre(f)}). {historial.como_quedo(f.op)} Mira el {s.lugar}: si pulsas que sí, lo hago otra vez."}
+    return {"id": f.op.id, "dice": f"Esto ya lo mandé una vez en {s.en_este} ({historial.nombre(f)}). {historial.como_quedo(f.op)} Mira {s.el}: si pulsas que sí, lo hago otra vez."}
 
 
 def boton(repite: dict | None) -> str:
@@ -139,9 +141,9 @@ def autorizado(dibujo: dict, accion: str, parametros: dict, repite: dict | None,
     f = anterior(dibujo, accion, parametros, archivo)
     if f is not None and f.op.id != (repite or {}).get("id"):
         s = sitios.de(dibujo)
-        fallo = Fallo(f"Después de enseñar esta tarjeta se mandó lo mismo en este {s.cosa} ({historial.nombre(f)}) y quedó así: {historial.como_quedo(f.op)} "
+        fallo = Fallo(f"Después de enseñar esta tarjeta se mandó lo mismo en {s.este} ({historial.nombre(f)}) y quedó así: {historial.como_quedo(f.op)} "
                       f"El clic no era para repetirlo. {si_lo_pide(f.op)} No he tocado nada.", "PLANO_YA_MANDADO", 409)
-        fallo.claro = f"Esto mismo ya se mandó después de enseñarte la tarjeta, y no me consta que quedara bien. No lo repito: mira el {s.lugar} y dime si lo quieres otra vez."
+        fallo.claro = f"Esto mismo ya se mandó después de enseñarte la tarjeta, y no me consta que quedara bien. No lo repito: mira {s.el} y dime si lo quieres otra vez."
         raise fallo
 
 
@@ -151,13 +153,13 @@ def pendiente(dibujo: dict) -> almacen.Fila | None:
     fila = next(iter(almacen.abiertas(suyo)), None)
     almacen.sin_revisar()                         # despues de leer: si la base estaba rota, la marca es de ahora mismo
     if rota := next(iter(almacen.ilegibles(suyo)), None):
-        fallo = Fallo(f"En este {s.cosa} hay un cambio de LIV que no puedo leer en el historial ({historial._rota(rota)}): no sé qué era ni si se hizo. No cambio nada en él hasta que la "
+        fallo = Fallo(f"En {s.este} hay un cambio de LIV que no puedo leer en el historial ({historial._rota(rota)}): no sé qué era ni si se hizo. No cambio nada ahí hasta que la "
                       "persona lo mire y lo diga en la tarjeta que tiene en la ventana. No he tocado nada.", "PLANO_SIN_ACLARAR", 409)
-        fallo.claro = f"Hay un cambio anterior en este {s.lugar} que no puedo leer en mi historial. Mira el {s.lugar} y pulsa el botón de la tarjeta."
+        fallo.claro = f"Hay un cambio anterior en {s.en_este} que no puedo leer en mi historial. Mira {s.el} y pulsa el botón de la tarjeta."
         raise fallo
     if fila and fila.op.estado == "declarada":
         if not _suelta(fila):
-            fallo = Fallo(f"La persona ya ha dicho cómo quedó el cambio anterior, pero {s.nombre} no ha vuelto a contestar y puede seguir con él. No escribo en ese {s.cosa} "
+            fallo = Fallo(f"La persona ya ha dicho cómo quedó el cambio anterior, pero {s.nombre} no ha vuelto a contestar y puede seguir con él. No escribo en {s.ese} "
                           "hasta que conteste. No he tocado nada: prueba dentro de un momento.", "PLANO_SIGUE", 409)
             fallo.claro = f"{s.nombre} aún no ha vuelto a contestar y puede seguir con el cambio anterior. Espera un momento, o ciérralo si se ha quedado colgado."
             raise fallo
@@ -169,8 +171,8 @@ _QUIEN = {"autocad": autocad, "revit": revit}     # quien sabe hablar con cada u
 
 
 def _ha_acabado(sitio: str) -> bool:
-    """Si el programa de ese destino ya no puede seguir con nada de antes."""
-    return _QUIEN[sitios.de(sitio).id].ha_acabado(sitios.partes(sitio)[0])
+    """Si el programa de ese destino ya no puede seguir con nada de antes. Monday no es un programa de este PC: no sigue."""
+    return not sitios.de(sitio).exe or _QUIEN[sitios.de(sitio).id].ha_acabado(sitios.partes(sitio)[0])
 
 
 def _suelta(fila: almacen.Fila) -> bool:
@@ -228,17 +230,17 @@ def lo_que_se_vio(fila: almacen.Fila, queda: op.Operacion) -> str:
 
 def sin_aclarar(fila: almacen.Fila) -> Fallo:
     s = sitios.de(fila.op.destino)
-    fallo = Fallo(f"En este {s.cosa} hay un cambio de LIV que no se sabe si se hizo: {historial.nombre(fila)}. Hasta aclararlo no cambio nada más en él. Pregúntale a la "
-                  f"persona cómo ve el {s.lugar} y, con lo que diga, usa `cambios_en_planos` con `resuelve`. No he tocado nada.", "PLANO_SIN_ACLARAR", 409)
-    fallo.claro = f"Hay un cambio anterior en este {s.lugar} que no sé si se hizo. Mira el {s.lugar} y dime si está hecho."
+    fallo = Fallo(f"En {s.este} hay un cambio de LIV que no se sabe si se hizo: {historial.nombre(fila)}. Hasta aclararlo no cambio nada más ahí. Pregúntale a la "
+                  f"persona cómo ve {s.el} y, con lo que diga, usa `cambios_en_planos` con `resuelve`. No he tocado nada.", "PLANO_SIN_ACLARAR", 409)
+    fallo.claro = f"Hay un cambio anterior en {s.en_este} que no sé si se hizo. Mira {s.el} y dime si está hecho."
     return fallo
 
 
 def sin_saber(o: op.Operacion, cola: str = "") -> Fallo:
     """Lo que se dice cuando no se sabe como quedo: que no se sabe, y que no se repita."""
     s = sitios.de(o.destino)
-    return Fallo("NO SÉ si el cambio se ha hecho. " + (o.veredicto.dice if o.veredicto else "") + f" No lo repitas. Díselo a la persona con esas palabras y que mire el {s.lugar}; "
-                 f"con lo que diga, usa `cambios_en_planos` con `resuelve`. Mientras, en ese {s.cosa} no se cambia nada más." + cola, "PLANO_SIN_SABER", 504)
+    return Fallo("NO SÉ si el cambio se ha hecho. " + (o.veredicto.dice if o.veredicto else "") + f" No lo repitas. Díselo a la persona con esas palabras y que mire {s.el}; "
+                 f"con lo que diga, usa `cambios_en_planos` con `resuelve`. Mientras, en {s.ese} no se cambia nada más." + cola, "PLANO_SIN_SABER", 504)
 
 
 def guarda_vista(fila: almacen.Fila, que: str, puede_seguir: bool = False, datos: dict | None = None) -> op.Operacion:
@@ -267,7 +269,7 @@ def cierra(fila: almacen.Fila, que: str) -> str:
             pasos.append(op.suelta(pasos[0]))
         else:
             s = sitios.de(fila.op.destino)
-            dice += f" Queda apuntado. {s.nombre} aún no ha vuelto a contestar y puede seguir con ello: hasta que conteste no escribo en ese {s.cosa}."
+            dice += f" Queda apuntado. {s.nombre} aún no ha vuelto a contestar y puede seguir con ello: hasta que conteste no escribo en {s.ese}."
     almacen.cambia(fila.guardada, *(() if fila.op == fila.guardada else (fila.op,)), *pasos)
     return dice
 
@@ -278,15 +280,15 @@ def revisa(cual: str) -> str:
     rota = None if cual == historial.REVISAR else next((r for r in almacen.ilegibles() if r["id"] == cual), None)
     if rota is None and (cual != historial.REVISAR or almacen.por_revisar() is None):
         raise Fallo("Eso ya estaba aclarado.", "PLANO_NADA_QUE_ACLARAR", 404)
-    sigue = next((s for s in sitios.SITIOS.values() if (sitios.de(rota["destino"]) == s if rota else True)
+    sigue = next((s for s in sitios.SITIOS.values() if s.exe and (sitios.de(rota["destino"]) == s if rota else True)
                   and not _QUIEN[s.id].ha_acabado(sitios.partes(rota["destino"])[0] if rota else "")), None)
     if sigue:
         raise Fallo(f"{sigue.nombre} está abierto y no me contesta: puede seguir con un cambio de antes. Espera a que responda, o guarda y ciérralo, y vuelve a pulsar.", "PLANO_SIGUE", 409)
     if rota:
         almacen.cierra_ilegible(cual)
-        return f"Apuntado. Ya puedo volver a cambiar ese {sitios.de(rota['destino']).lugar}."
+        return f"Apuntado. Ya puedo volver a cambiar {sitios.de(rota['destino']).en_ese}."
     almacen.revisado()
-    return "Apuntado. Ya puedo volver a cambiar tus planos."
+    return "Apuntado. Ya puedo volver a hacer cambios."
 
 
 def _la_dudosa(args: dict) -> almacen.Fila:
@@ -303,7 +305,7 @@ def propone(args: dict) -> Propuesta:
         raise Fallo("`resuelve` es: se_hizo, no_se_hizo o arreglado.", "OPERACION_DECLARA", 400)
     fila, dice = _la_dudosa(args), op.DECLARA[args["resuelve"]]
     dibujo, s = fila.tarjeta.get("dibujo") or "sin nombre", sitios.de(fila.op.destino)
-    return Propuesta.de(f"{s.cosa.capitalize()}: {dibujo}\nCambio: {historial.nombre(fila)}\n{dice}\nNo se toca el {s.lugar}: solo queda apuntado.", id=fila.op.id, dice=dice, dibujo_dicho=dibujo,
+    return Propuesta.de(f"{s.cosa.capitalize()}: {dibujo}\nCambio: {historial.nombre(fila)}\n{dice}\nNo se toca {s.el}: solo queda apuntado.", id=fila.op.id, dice=dice, dibujo_dicho=dibujo,
                         cambio=historial.nombre(fila), sitio=s.id)
 
 
@@ -311,7 +313,7 @@ def claro(propuesta: Propuesta | None) -> dict:
     d = propuesta.datos if propuesta else {}
     s = sitios.SITIOS[d.get("sitio") or "autocad"]
     return {"que": "Apuntar cómo quedó un cambio que no estaba claro", "donde": f"{s.nombre} · " + d["dibujo_dicho"], "puntos": [d["cambio"][:1].upper() + d["cambio"][1:], d["dice"]],
-            "vuelta": f"No toca el {s.lugar}. Después puedo volver a cambiarlo.", "si": "Sí, es así"} if d else {}
+            "vuelta": f"No toca {s.el}. Después puedo volver a cambiar {s.en_ese}.", "si": "Sí, es así"} if d else {}
 
 
 def _resuelve(args: dict, propuesta: Propuesta | None) -> str:
@@ -321,7 +323,7 @@ def _resuelve(args: dict, propuesta: Propuesta | None) -> str:
     if dice != propuesta.datos["dice"]:
         return "Apuntado: " + dice
     s = sitios.SITIOS[propuesta.datos.get("sitio") or "autocad"]
-    return "Apuntado: " + dice + f" Ya se puede volver a cambiar ese {s.cosa}. Si hay que repetir algo, mira antes el {s.lugar} y pide permiso otra vez."
+    return "Apuntado: " + dice + f" Ya se puede volver a cambiar {s.ese}. Si hay que repetir algo, mira antes {s.el} y pide permiso otra vez."
 
 
 def cambios(args: dict, propuesta: Propuesta | None = None) -> str:
@@ -335,7 +337,7 @@ def reclama(dibujo: dict, apunta) -> Apunte:
         return o_no_se_hace(apunta)
     except almacen.Ocupado:
         fila = pendiente(dibujo)
-        raise (sin_aclarar(fila) if fila else Fallo(f"Hay otro cambio en marcha en este {sitios.de(dibujo).cosa}. No he tocado nada.", "PLANO_OCUPADO", 409)) from None
+        raise (sin_aclarar(fila) if fila else Fallo(f"Hay otro cambio en marcha en {sitios.de(dibujo).este}. No he tocado nada.", "PLANO_OCUPADO", 409)) from None
 
 
 def o_no_se_hace(anota):

@@ -530,12 +530,12 @@ def _haz(h: dict, aprueba: dict, todos: list[dict]) -> None:
     except Fallo as fallo:
         _pon(h["padre"], estado="fallo")
         _avisa(h, "Algo de lo que me aprobaste en Monday no ha salido. Te lo he contado allí.")
-        _di(h, f"No ha salido entero. {fallo} Mira cómo ha quedado; si falta algo, nómbrame otra vez con @LIV.")
+        _di(h, f"No ha salido entero. {getattr(fallo, 'claro', '') or fallo} Mira cómo ha quedado; si falta algo, nómbrame otra vez con @LIV.")
         return
     _pon(h["padre"], estado="hecho")
     _avisa(h, f"He hecho en Monday lo que me aprobaste desde allí: {ma._corto(fila['nombre'], 120)}.")
     subido = [f"• {p['columna']['n']}: subido «{p['nombre']}»"] if p["columna"] else []
-    _di(h, "\n".join(["Hecho:"] + _quedan(p, plan["cambios"], False) + subido + [str(p.get("comprobado") or "").replace(" Díselo a la persona.", "").strip()]))
+    _di(h, "\n".join(["Hecho:"] + _quedan(p, plan["cambios"], False) + subido + [str(p.get("comprobado") or "").strip()]))
 
 
 # ───── La ventana ─────────────────────────────────────────────────────────

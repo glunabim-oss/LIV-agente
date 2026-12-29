@@ -17,6 +17,7 @@ from unittest import mock
 
 from nucleo import archivos, busca, correo, estante, lugar, miniatura, monday, monday_tablero, pc, proyectos, tablero
 from nucleo.errores import Fallo
+from nucleo.propuesta import Propuesta
 from tests.apoyo import casa_de_prueba
 
 PNG = (b"\x89PNG\r\n\x1a\n" + b"".join(len(d).to_bytes(4, "big") + c + d + zlib.crc32(c + d).to_bytes(4, "big") for c, d in (
@@ -245,7 +246,8 @@ class LlevarTests(Caso):
 
     def test_monday_first_shows_the_plan_and_only_uploads_with_the_second_click(self):
         clave = self.id("oferta.pdf")
-        with mock.patch.object(monday_tablero, "detalle", return_value="Subir: oferta.pdf") as plan, \
+        self.falla("ARCHIVO_PLAN", hace="monday", id=clave, tablero="1", tarea="71", hazlo=True)
+        with mock.patch.object(monday_tablero, "propone", return_value=Propuesta.de("Subir: oferta.pdf")) as plan, \
                 mock.patch.object(monday_tablero, "sube", return_value="Subido.") as sube:
             self.assertEqual(estante.desde_ventana({"hace": "monday", "id": clave, "tablero": "1", "tarea": "71"}), {"plan": "Subir: oferta.pdf"})
             self.assertEqual(estante.desde_ventana({"hace": "monday", "id": clave, "tablero": "1", "tarea": "71", "hazlo": "si"}), {"plan": "Subir: oferta.pdf"})
@@ -253,6 +255,7 @@ class LlevarTests(Caso):
             self.assertEqual(estante.desde_ventana({"hace": "monday", "id": clave, "tablero": "1", "tarea": "71", "hazlo": True}), {"dice": "Subido."})
         self.assertEqual(sube.call_args.args[0], {"tablero": "1", "tarea": "71", "archivo": str(self.casa / "Descargas" / "oferta.pdf")})
         self.assertEqual(plan.call_count, 2)
+        self.falla("ARCHIVO_PLAN", hace="monday", id=clave, tablero="1", tarea="71", hazlo=True)
 
     def test_the_monday_search_brings_only_tasks_of_monday(self):
         partes = [{"tareas": [{"id": "71", "t": "1", "nombre": "Oferta de clima", "tablero": "Torre Norte", "quien": "Ana Ruiz"}]}]

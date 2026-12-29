@@ -3483,6 +3483,8 @@ test('Si falta historial, la tarjeta manda mirar los planos y no pregunta cómo 
 });
 
 test('Un cambio dudoso en Revit se cuenta con su programa y su modelo, y sin decir que se cortó si contestó que sí',async()=>{
+  const m=await abre({sesion:()=>({turno:null,permisos:[],abiertas:[{...DUDA,programa:'Monday',lugar:'tarea',el:'la tarea',ese:'esa tarea',este:'esta tarea',suelta:true,copia:'',dijo_si:false}]})});
+  assert.match(deClase(m,'permiso aclara')[0].textContent,/no sé si Monday lo terminó\. No lo repito ni toco esa tarea hasta/);
   const v=await abre({sesion:()=>({turno:null,permisos:[],abiertas:[{...DUDA,programa:'Revit',lugar:'modelo',suelta:true,copia:'',dijo_si:true}]})});
   const dice=deClase(v,'permiso aclara')[0].textContent;
   assert.match(dice,/Revit · Planta\.dwg.*Revit dijo que estaba hecho, pero al leer el modelo no lo veo así.*ni toco ese modelo/s);
@@ -3492,7 +3494,7 @@ test('Un cambio dudoso en Revit se cuenta con su programa y su modelo, y sin dec
 test('De una orden suelta que no llegó a salir no se ofrece volver a verla: no se guardan sus datos',async()=>{
   const v=await abre({sesion:()=>({turno:null,permisos:[],abiertas:[{...DUDA,estado:'esperando',suelta:true,copia:''}]})});
   const caja=deClase(v,'permiso aclara')[0];
-  assert.match(caja.textContent,/no se ha tocado.*pídemelo otra vez/s);
+  assert.match(caja.textContent,/no se ha tocado nada en el plano.*pídemelo otra vez/s);
   assert.deepEqual(caja.children.filter(k=>k.tag==='button').map(b=>b.textContent),['Entendido']);
 });
 
@@ -3501,7 +3503,7 @@ test('Lo aprobado que no llegó a salir se puede volver a ver, y no se hace solo
   const v=await abre({turno:()=>[{t:'operacion',operacion:{...DUDA,estado:'esperando',copia:''}},FIN],otra_vez:c=>{pedidos.push(c);return [TARJETA,FIN]}});
   await v.escribe('hola');
   const caja=deClase(v,'permiso aclara')[0];
-  assert.match(caja.textContent,/no llegó a hacerse.*no se ha tocado/s);
+  assert.match(caja.textContent,/no llegó a hacerse.*no se ha tocado nada/s);
   await caja.children.filter(k=>k.tag==='button')[0].onclick();
   assert.deepEqual(pedidos.map(p=>({...p})),[{id:'op_1'}]);
   assert.deepEqual([deClase(v,'permiso aclara').length,deClase(v,'permiso').length],[0,1]);

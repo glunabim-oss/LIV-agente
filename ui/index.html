@@ -36,6 +36,7 @@
 <script defer src="/elige.js"></script>
 <script defer src="/tablon.js"></script>
 <script defer src="/sistema.js"></script>
+<script defer src="/cambios.js"></script>
 <script defer src="/monday.js"></script>
 <script defer src="/semana.js"></script>
 <script defer src="/cartera.js"></script>
@@ -468,6 +469,7 @@
           <button type="button" data-vista="resumen" aria-pressed="false">Resumen</button>
           <button type="button" data-vista="tablero" aria-pressed="false">Tableros</button>
           <button type="button" data-vista="sistema" aria-pressed="false">Diagnóstico</button>
+          <button type="button" data-vista="cambios" aria-pressed="false">Cambios</button>
         </div>
         <span class="nota" id="mNota"></span>
         <div class="frases" id="mFrases" hidden><button type="button" id="mResumen">Cómo va la empresa</button><button type="button" id="mAlDia">Volver a mirar</button></div>
@@ -543,6 +545,20 @@
             <div class="mo-pie"><button type="button" id="diGuarda">Guardar el resultado</button><button type="button" id="diOtra">Volver a hacerlo</button></div>
           </section>
         </div>
+      </div>
+      <div class="cuerpo cb-doble" id="mCambios" hidden>
+        <section class="panel di-panel" aria-labelledby="cbTitulo">
+          <h3><span id="cbTitulo">Lo que LIV ha cambiado en tu Monday</span></h3>
+          <ul class="di-lado" id="cbLista"></ul>
+        </section>
+        <section class="panel di-panel" aria-labelledby="cbEnsayoTitulo">
+          <h3><span id="cbEnsayoTitulo">Ensayo en un tablero de prueba</span></h3>
+          <p class="cb-que">LIV crea en tu cuenta un tablero privado, «LIV · Prueba», y prueba en él cada clase de cambio. Los tuyos no los toca. Tarda un par de minutos y no gasta Claude.</p>
+          <div class="hacer"><button type="button" class="lleno" id="cbVa">Hacer el ensayo</button><button type="button" id="cbGuarda" hidden>Guardar el resultado</button></div>
+          <p class="cb-que" id="cbComo" role="status" hidden></p>
+          <p class="callado cae" id="cbDice" role="alert" hidden></p>
+          <ul class="di-lado" id="cbPasos"></ul>
+        </section>
       </div>
       <div class="cuerpo mo-entero" id="mEntero" hidden>
         <div class="mt-barra">

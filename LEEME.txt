@@ -1035,9 +1035,9 @@ minutos, no usa Claude y lo guarda en este PC. Lee a fondo hasta 80 tableros
 (25 en un plan gratis), empezando por los que más usas.
 
 Arriba eliges qué ver: «Áreas», tus tableros repartidos; «Resumen», cómo va
-todo; «Tableros», un tablero entero como en Monday; o «Diagnóstico», cómo
-está montado. Menos en «Áreas», LIV va pequeña, arriba a la derecha, para
-dejarle el sitio a los datos.
+todo; «Tableros», un tablero entero como en Monday; «Diagnóstico», cómo está
+montado; o «Cambios», lo que LIV ha cambiado y cómo quedó. Menos en «Áreas»,
+LIV va pequeña, arriba a la derecha, para dejarle el sitio a los datos.
 
 En «Áreas»:
 - Comercial, Finanzas, Operaciones y Dirección, con sus tableros y cuántas
@@ -1148,6 +1148,29 @@ En «Diagnóstico»:
     Es una carpeta
     Es un panel
 - Sin probar todavía con un Monday de verdad.
+
+Cómo cambia LIV tu Monday:
+- Lo apunta en este PC antes de mandarlo, lo manda una sola vez y vuelve a
+  leerlo en Monday. Vale para tareas, estados, fechas, personas, comentarios,
+  archivos, grupos y borrados, lo pidas hablando o lo cambies tú en la tabla.
+- Al acabar dice «Comprobado en Monday» si lo ha visto puesto; «Hecho, según
+  Monday» si no lo ha podido leer; o qué es lo que no coincide.
+- Si Monday no contesta, mira si se hizo. Si no lo puede saber, no lo repite
+  ni toca esa tarea hasta que lo aclares: sale una tarjeta en «Trabajar» con
+  «Que lo mire LIV».
+- Si alguien cambia lo mismo entre que ves la tarjeta y pulsas, no escribe
+  encima: te lo dice y se lo vuelves a pedir.
+- No hay copia de antes: la tarjeta enseña lo que había y lo que pondrá, y
+  queda en «Cambios». Monday guarda además su propio registro de actividad.
+- Crear tableros o columnas, y lanzar o corregir agentes, no se comprueba.
+
+En «Cambios»:
+- A la izquierda, lo último que LIV ha cambiado, dónde y cómo quedó.
+- A la derecha, «Hacer el ensayo»: LIV crea en tu cuenta un tablero privado,
+  «LIV · Prueba», y prueba en él cada clase de cambio, también con cortes. No
+  toca los tuyos ni gasta Claude, y tarda un par de minutos. Si algo falla,
+  «Guardar el resultado» deja un archivo en Descargas, sin nombres ni datos.
+- El tablero se queda para la próxima vez. Puedes borrarlo en Monday.
 
 Se pone al día al abrir la pestaña si lo último tiene más de media hora
 (cuatro horas en un plan gratis), y después de cada cambio que haga LIV.

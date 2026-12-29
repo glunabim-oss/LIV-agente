@@ -143,7 +143,7 @@ async function guarda(f, c, que, td){
   v.celda = '';
   td.replaceChildren(crea('span', 'mt-callada', 'Guardando…'));
   v.dice = '';
-  try{ cambia_fila(f, await que()); }
+  try{ const d = await que(); cambia_fila(f, d); v.dice = (d && d.ojo) || ''; }
   catch(e){ v.dice = en_llano(e); }
   pinta();
 }

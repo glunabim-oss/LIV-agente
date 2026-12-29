@@ -2037,6 +2037,20 @@ button.mo-cifra:hover{background:var(--alza)}
 .di-dos span{font-size:13px;line-height:1.45;color:var(--apagado);overflow-wrap:anywhere}
 .di-dos span:empty{display:none}
 .mo-entero{display:flex;flex-direction:column;gap:12px;min-height:0}
+/* Monday: lo que LIV ha cambiado, y el ensayo */
+@media(max-width:1750px){body[data-ancho] #mNota{display:none}}      /* con ella en la cabecera no caben las cinco vistas y la nota */
+body[data-ancho] #mFrases{flex-wrap:nowrap}
+.cb-doble{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(340px,1fr);gap:16px;min-height:0}
+.cb-doble[hidden]{display:none}
+.cb-que{margin:0;font-size:13.5px;line-height:1.5;color:var(--suave);overflow-wrap:anywhere}
+.cb-doble .hacer{padding:12px 0}
+.panel li.cb-cambio,.panel li.cb-paso{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 4px;align-items:baseline}
+.cb-cambio b,.cb-paso b{font-size:14.5px;font-weight:600;color:var(--texto);white-space:normal;overflow-wrap:anywhere}
+.cb-cambio i,.cb-paso i{max-width:260px;font-style:normal;font-size:12.5px;font-weight:600;text-align:right;color:var(--apagado)}
+.cb-bien i{color:var(--bien)}
+.cb-mal i,.cb-ojo i{color:var(--aviso-hondo)}
+.cb-cambio .cb-que,.cb-paso .cb-que,.cb-donde{grid-column:1/-1}
+.cb-donde{font-size:12.5px;color:var(--apagado)}
 .mo-entero[hidden]{display:none}
 .mt-barra{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px}
 .mt-barra input{padding:9px 12px;border:1px solid var(--borde-vivo);border-radius:10px;background:var(--tarjeta);font-family:inherit;font-size:14px;color:var(--texto)}
@@ -2426,6 +2440,7 @@ button.mo-cifra:hover{background:var(--alza)}
   .c-conexiones{grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;align-content:start;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
   .cx-lista{max-height:300px}
   .di-entero{overflow-y:auto}
+  .cb-doble{overflow-y:auto;grid-template-columns:minmax(0,1fr)}
   .di-hecho{flex:none;grid-template-columns:minmax(0,1fr);grid-template-rows:none}
   .di-lado{max-height:520px}
   .c-monday{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-auto-rows:max-content;align-content:start;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
