@@ -67,13 +67,12 @@ class Navegador:
             return r.status, cuerpo
 
 
+@unittest.skipUnless(HAY_SERVIDOR, "el servidor es Linux, con su paquete de cifrado")
 class Casa(unittest.TestCase):
     """Un servidor de verdad por clase."""
 
     @classmethod
     def setUpClass(cls):
-        if not HAY_SERVIDOR:
-            raise unittest.SkipTest("el servidor es Linux, con su paquete de cifrado")
         cls.dir = Path(tempfile.mkdtemp(prefix="liv-servidor-"))
         cls.addClassCleanup(shutil.rmtree, cls.dir, True)
         (cls.dir / "llave").write_bytes(Fernet.generate_key())
