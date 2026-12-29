@@ -357,9 +357,10 @@ class ConectarTests(ConMonday):
         self.assertIn("no acepta la llave", self.fila()["dice"])
 
     def test_an_idle_link_closes_by_itself_and_opens_again_when_needed(self):
-        with mock.patch.multiple(enlaces, QUIETO=0.2, RONDA=0.1):
-            self.conecta()
-            espera(lambda: not enlaces.ACTIVOS.abierto("monday"))
+        with mock.patch.object(enlaces, "RONDA", 0.1):
+            self.assertEqual(self.conecta()["estado"], "puesta")
+            with mock.patch.object(enlaces, "QUIETO", 0.2):         # ya conectado: en un equipo lento, antes se cerraba a medio conectar
+                self.assertTrue(espera(lambda: not enlaces.ACTIVOS.abierto("monday")))
         self.assertIn("tablero 3", programas.usa(self.orden("get_board_info", {"boardId": 3})))
 
 
