@@ -86,10 +86,14 @@ async function pinta(manos){
         const uno_ = crea('div', 'pr-dano'), hace = crea('div', 'pr-botones');
         uno_.append(crea('b', '', 'El archivo con ' + r.que + ' está dañado'), crea('p', 'callado', r.espera
           ? 'No escribo en él hasta que elijas. El original está guardado.' : 'Lo he apartado y sigo sin él. ' + (VUELVE[r.nombre] || 'Se vuelve a llenar solo.')));
+        // Lo que estaba a medias no se recupera de una copia: seria hacer otra vez algo de otro dia. Se mira, y se sigue.
+        if(r.medias) uno_.append(crea('p', 'callado', r.medias.length ? 'Estaba haciendo esto y puede haber quedado a medias. Míralo y, si falta algo, vuelve a pedírmelo:'
+          : 'Ya no se lee qué era. Mira la última reunión o el último proyecto que cambiaste, y sus tareas.'), ...r.medias.map(x => crea('p', '', x)),
+          crea('p', 'callado', 'Hasta entonces puedo leer tus reuniones y proyectos, pero no cambiarlos.'));
         if(r.copia) hace.append(dos('r' + r.nombre, 'Recuperar la copia de ' + cuando(r.copia).replace(/^el /, ''), 'Pulsa otra vez: lo que cambiaste después no estará',
           () => haz('dano_copia', 'Recuperando…', {nombre:r.nombre})));
-        else if(r.espera) uno_.append(crea('p', 'callado', 'No tengo ninguna copia buena de esto.'));
-        hace.append(r.espera ? dos('c' + r.nombre, 'Empezar de cero', 'Pulsa otra vez: empiezo vacío y el original se queda guardado', () => haz('dano_cero', 'Empezando de cero…', {nombre:r.nombre}))
+        else if(r.espera && !r.medias) uno_.append(crea('p', 'callado', 'No tengo ninguna copia buena de esto.'));
+        hace.append(r.medias ? dos('c' + r.nombre, 'Ya lo he mirado', 'Pulsa otra vez: sigo, y el original se queda guardado', () => haz('dano_cero', 'Siguiendo…', {nombre:r.nombre})) : r.espera ? dos('c' + r.nombre, 'Empezar de cero', 'Pulsa otra vez: empiezo vacío y el original se queda guardado', () => haz('dano_cero', 'Empezando de cero…', {nombre:r.nombre}))
           : uno('Seguir así', () => haz('dano_cero', '', {nombre:r.nombre})));
         uno_.append(hace); rotos.append(uno_);
       }

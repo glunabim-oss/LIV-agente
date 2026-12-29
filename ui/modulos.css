@@ -346,6 +346,8 @@ summary.icono::-webkit-details-marker{display:none}
 .eg-forma{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;margin:6px 0 14px}
 .eg-forma[hidden]{display:none}
 .eg-forma label{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:12.5px;color:var(--rotulo)}
+.eg-forma .eg-casilla{grid-column:1/-1;flex-direction:row;align-items:flex-start;gap:8px;font-size:13px;color:var(--suave)}
+.eg-forma .eg-casilla input{flex:none;width:16px;height:16px;margin:2px 0 0;padding:0}
 .eg-forma label:first-child,.eg-forma .obra-botones{grid-column:1/-1}
 .eg-forma input,.eg-forma select{width:100%;min-width:0;padding:8px 10px;border:1px solid var(--borde);border-radius:8px;background:#fff;font:inherit;font-size:14px;color:var(--texto)}
 .an-sabe{font-size:13px;line-height:1.5;color:var(--suave);overflow-wrap:anywhere}

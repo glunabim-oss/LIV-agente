@@ -961,7 +961,7 @@ LivVoces.conecta({...presta,ocupada,viva:()=>viva,abriendo:()=>abriendo,pon,lect
   consumoVoz,consumoDicho,consumoFallo:()=>consumoFallo,instalando,sigueInstalacion,ponVoz,esperaVoz});
 LivPermisos.conecta({
   maqueta:id=>LivMaqueta.visor(manosDe(id),'el modelo'),
-  tira:(caja,como)=>LivAdjuntos.tira(caja,como),subiendo:()=>LivAdjuntos.subiendo(),ocupada:hilo=>ocupada(hilo||''),cerrada:()=>cerrada,aviso:t=>aviso(t),miraHilos:()=>{miraHilos();LivAhora.pinta()},sinCodigo:e=>sinCodigo(e),
+  tira:(caja,como)=>LivAdjuntos.tira(caja,como),subiendo:()=>LivAdjuntos.subiendo(),sello:()=>LivAdjuntos.sello(),ocupada:hilo=>ocupada(hilo||''),cerrada:()=>cerrada,aviso:t=>aviso(t),miraHilos:()=>{miraHilos();LivAhora.pinta()},sinCodigo:e=>sinCodigo(e),
   // Lo que siga a un clic es de la conversación que lo pidió, se mire lo que se mire.
   decide:(cuerpo,hilo)=>turno('permiso',cuerpo,false,{hilo:hilo||(LivEscenas.cual()==='ella'?'liv':'trabajo')}),
   otraVez:cuerpo=>turno('otra_vez',cuerpo,false,{hilo:hiloDeAqui()==='nuevo'?'trabajo':hiloDeAqui()}),aclara:cuerpo=>dame('aclara',{...cuerpo,chat:esChat(hiloDeAqui())?hiloDeAqui():''}),
@@ -1755,8 +1755,9 @@ const MANOS={
   envia:async cuerpo=>{
     if(LivAdjuntos.subiendo())throw Error('Espera a que termine de subir lo que adjuntas.');
     let r;
-    try{r=await dame('correo_envia',cuerpo)}
-    catch(e){if(/^CORREO_(DUDA|SIN_ACLARAR)$/.test(e.codigo||''))traeDudas();throw e}      // su tarjeta, para decir si salió
+    const sello=LivAdjuntos.sello();       // los adjuntos que se ven al pulsar: si al salir ya son otros, no sale
+    try{r=await dame('correo_envia',{...cuerpo,...(sello?{lleva:sello}:{})})}
+    catch(e){if(e.codigo==='ADJUNTO_CAMBIADO')LivAdjuntos.mira();if(/^CORREO_(DUDA|SIN_ACLARAR)$/.test(e.codigo||''))traeDudas();throw e}      // su tarjeta, para decir si salió
     LivAdjuntos.mira();
     return r;
   },

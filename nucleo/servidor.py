@@ -476,7 +476,7 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
         elif ruta == "permiso":
             de = a.de_permiso(dato.get("n"))
             if dato.get("si"):
-                a.agente(de).comprueba(dato.get("n"), str(dato.get("huella") or ""))
+                a.agente(de).comprueba(dato.get("n"), str(dato.get("huella") or ""), str(dato.get("lleva") or "")[:64])
 
             def decide(emite):
                 suya = next((t.get("id", "") for t in a.tarjetas() if t["n"] == dato.get("n")), "")

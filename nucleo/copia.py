@@ -18,7 +18,7 @@ import time
 import zipfile
 from pathlib import Path
 
-from . import almacen, archivos, lugar, pc
+from . import almacen, archivos, lugar, pc, por_acabar
 from .errores import Fallo
 
 ENTRAN = ("MEMORIA", "AVISOS", "AJUSTES", "GASTO", "DIARIO", "RUTINAS", "CORREO", "FIRMA", "AGENDA", "TAREAS", "CONTACTOS",
@@ -34,6 +34,7 @@ NO_ENTRAN = {"ENSAYO": "copias de un plano para ensayar", "CLAVE": "es una clave
 CARPETAS = {"HABILIDADES": ("*",), "SALA": ("*.txt",), "CHATS": ("*.jsonl",), "INFORMES": ("*.json",), "MAQUETAS": ("m_*.json",)}       # de las reuniones, lo escrito y no el audio
 FIRMA_FOTO = re.compile(r"firma\.(png|jpe?g|gif|webp)")
 SECRETOS = {"CORREO": ("secreto",)}                          # campos que se quitan antes de guardar
+DEL_MOMENTO = ("POR_ACABAR",)                                # va en la copia entera, con lo de ese dia; suelto y en otro dia, repetiria algo viejo
 GUARDA = 14                                                  # copias que se conservan de cada PC
 PESA = 200_000_000
 CERROJO = threading.Lock()
@@ -180,6 +181,8 @@ def _vale(ruta: Path) -> dict[str, bytes]:
 
 def _buena(nombre: str) -> tuple[bytes, tuple] | None:
     """Lo ultimo bueno de ese archivo en las copias de ESTE PC, y de cuando es."""
+    if nombre in DEL_MOMENTO:
+        return None
     suyo = getattr(lugar, nombre).name
     for ruta in [r for r in _todas() if r.name.startswith(f"LIV {_este_pc()} ")]:
         try:
@@ -192,12 +195,29 @@ def _buena(nombre: str) -> tuple[bytes, tuple] | None:
     return None
 
 
+def _a_medias(aparte: str) -> list[str]:
+    """Lo que se puede leer aun de lo que estaba a medias, por su nombre."""
+    try:
+        son = dict.fromkeys(por_acabar.cuales((lugar.DANADOS / aparte).read_bytes())) if aparte else {}
+    except OSError:
+        return []
+    out = []
+    for clase, n in son:
+        de, titulo, que = (lugar.REUNIONES, "titulo", "La reunión") if clase.startswith("reunion") else (lugar.PROYECTOS, "nombre", "El proyecto")
+        hay = lugar.lee(de, {}).get("reuniones" if que == "La reunión" else "proyectos")
+        uno = next((x for x in hay if isinstance(x, dict) and x.get("id") == n), None) if isinstance(hay, list) else None
+        hacia = {"reunion_muda": "pasarla a otro proyecto, con sus tareas", "reunion_aprueba": "aprobar lo suyo y pasarlo a tus tareas", "reunion_anota": "dejar sus acuerdos en la bitácora",
+                 "proyecto_nombre": "cambiarle el nombre, también en sus tareas"}.get(clase, "un cambio")
+        out.append(f"{que} {'«' + str(uno.get(titulo) or '')[:80] + '»' if uno else 'n.º ' + str(n)}: {hacia}.")
+    return out[:6]
+
+
 def danados() -> list[dict]:
     """Lo roto que espera a la persona, y si hay copia de donde recuperarlo."""
     out = []
     for d in lugar.danados():
         buena = None if d["nombre"] in SECRETOS or d["nombre"] not in ENTRAN else _buena(d["nombre"])
-        out.append({**d, "copia": int(dt.datetime(*buena[1]).timestamp()) if buena else 0})
+        out.append({**d, "copia": int(dt.datetime(*buena[1]).timestamp()) if buena else 0, **({"medias": _a_medias(d["aparte"])} if d["nombre"] in DEL_MOMENTO else {})})
     return out
 
 

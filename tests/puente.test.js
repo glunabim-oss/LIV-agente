@@ -2739,7 +2739,7 @@ test('El correo que espera tu clic enseña lo que adjuntas, deja poner y quitar,
   const miradas=v.llamo('correo_bandeja').length;
   await si.onclick();
   await espera();
-  assert.deepEqual(v.llamo('permiso').at(-1)[1],{n:4,si:true});
+  assert.deepEqual(v.llamo('permiso').at(-1)[1],{n:4,si:true,lleva:'s2'},'con el clic va la seña de lo que se veía');
   assert.deepEqual(v.llamo('correo_bandeja').slice(miradas).map(c=>c[1]),[{}]);
   assert.deepEqual(tira(v.ids.correoLleva).nombres,[]);
   assert.ok(!v.ids.hablado.children.includes(caja));
@@ -2751,7 +2751,7 @@ test('Un permiso que no es de un correo no lleva adjuntos, y sin adjuntos el cor
   const [orden,correo]=v.ids.hablado.children.filter(k=>k.className==='permiso');
   assert.ok(!orden.children.some(k=>k.className==='lleva'));
   const suya=correo.children.find(k=>k.className==='lleva');
-  assert.deepEqual([tira(suya).nombres,tira(suya).pon.textContent,tira(suya).nota],[[],'Adjuntar archivos','Ninguno. Puedes adjuntar archivos antes de aprobar.']);
+  assert.deepEqual([tira(suya).nombres,tira(suya).pon.textContent,tira(suya).nota],[[],'Adjuntar archivos','Tú no has añadido ninguno. Puedes hacerlo antes de aprobar.']);
 });
 
 const suelto=(archivos,mas={})=>{

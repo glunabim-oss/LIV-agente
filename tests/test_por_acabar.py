@@ -4,9 +4,11 @@ No se prueba un corte que se nos ha ocurrido: se corta en cada escritura, una po
 hubiera cortado, o como si no se hubiera empezado. Nunca a medias.
 """
 import datetime as dt
+import threading
+from pathlib import Path
 from unittest import mock
 
-from nucleo import acuerdos, lugar, por_acabar, proyectos, reuniones, tareas
+from nucleo import acuerdos, copia, lugar, por_acabar, proyectos, reuniones, tareas
 from nucleo.errores import Fallo
 from tests.test_acuerdos import Actas
 from tests.test_reuniones import AHORA
@@ -82,7 +84,7 @@ class CortesTests(Actas):
                 with self.subTest(error=error.__name__, escritura=k):
                     self.assertIn(self.estado(), (antes, bien))
                     self.assertEqual(por_acabar.de(""), [])
-                    if k > 2:
+                    if k > 1:                                                  # en cuanto esta apuntado, esta decidido
                         self.assertEqual(self.estado(), bien)
                     hace_otra = self.estado()
                     reuniones.recoge()
@@ -193,6 +195,99 @@ class AMediasTests(Actas):
         tareas.cambia(t["id"], para="2027-01-25", ahora=LUNES)
         reuniones.recoge()
         self.assertEqual((tareas.una(t["id"])["para"], self.punto("pendientes", 0)["estado"]), ("2027-01-25", "aprobado"))
+
+
+    def test_the_heartbeat_does_not_get_ahead_of_a_change_that_is_being_made(self):
+        """El caso de la auditoria: el pulso llega entre apuntarlo y guardar el nombre nuevo. Antes lo daba por no empezado y lo quitaba."""
+        self.aprueba_todo()
+        for acaba, hace, donde in ((proyectos.acaba, lambda: proyectos.cambia(self.p, nombre="Hospital Regional"), "PROYECTOS"),
+                                   (reuniones.acaba, lambda: reuniones.cambia(self.n, proyecto=self.nave), "REUNIONES")):
+            de_verdad, visto, hilos = lugar.guarda, [], []
+
+            def guarda(ruta, dato):
+                if ruta == getattr(lugar, donde) and not hilos:
+                    hilos.append(threading.Thread(target=acaba, kwargs={"calla": True}))
+                    hilos[0].start()
+                    hilos[0].join(0.3)
+                    visto.append((hilos[0].is_alive(), len(por_acabar.de(""))))
+                    raise OSError("y ademas falla")
+                return de_verdad(ruta, dato)
+            with self.subTest(donde), mock.patch.object(lugar, "guarda", guarda):
+                self.falla("POR_ACABAR", hace)
+            hilos[0].join(10)
+            self.assertEqual(visto, [(True, 1)], "espera su turno, y el apunte sigue")
+            acaba()
+            self.assertEqual(por_acabar.de(""), [])
+        self.assertEqual({t["proyecto"] for t in tareas._todo()["tareas"]}, {"Nave Hidrotec"})
+        self.assertIn("Hospital Regional", [p["nombre"] for p in proyectos._todo()["proyectos"]])
+
+    def test_those_written_down_by_the_version_before_are_finished_too(self):
+        self.aprueba_todo()
+        p = next(p for p in proyectos._todo()["proyectos"] if p["id"] == self.p)
+        por_acabar.empieza("proyecto_nombre", self.p, {"creado": p["creado"], "antes": p["nombre"], "despues": "Hospital Regional"})
+        proyectos.acaba()
+        self.assertEqual((proyectos.uno(self.p)["nombre"], por_acabar.de("")), (p["nombre"], []), "aquella no llegó a cambiarlo")
+
+    def test_a_change_of_a_newer_version_is_neither_done_nor_lost(self):
+        por_acabar.empieza("reunion_futura", self.n, {"creado": 1.0})
+        reuniones.recoge()
+        self.falla("POR_ACABAR_NUEVO", reuniones.cambia, self.n, titulo="Otra")
+        self.assertEqual(len(por_acabar.de("")), 1)
+
+    def test_a_name_taken_meanwhile_does_not_leave_it_stuck(self):
+        p = proyectos.uno(self.p)
+        por_acabar.empieza("proyecto_nombre", self.p, {"creado": p["creado"], "antes": p["nombre"], "despues": "Nave Hidrotec", "pon": {**{k: p[k] for k in ("codigo", "cliente")}, "nombre": "Nave Hidrotec"}})
+        proyectos.acaba(calla=True)
+        self.assertEqual((proyectos.uno(self.p)["nombre"], por_acabar.de("")), (p["nombre"], []))
+
+
+class DanadoTests(Actas):
+    """El apunte de lo que quedo a medias no se puede rehacer: si se daña, no se sigue como si no hubiera nada."""
+    def dana(self, crudo=None):
+        por_acabar.empieza("reunion_muda", self.n, {"creado": 1.0, "a": self.p, "antes": "x", "largo": "y" * 200})
+        self.crudo = crudo if crudo is not None else lugar.POR_ACABAR.read_bytes()[:-90]
+        lugar.POR_ACABAR.write_bytes(self.crudo)
+        self.addCleanup(lugar.resuelto, "POR_ACABAR")
+
+    def test_nothing_that_could_be_half_done_is_touched_until_the_person_looks(self):
+        self.dana()
+        for hace in (lambda: reuniones.cambia(self.n, titulo="Otra"), lambda: reuniones.aprueba(self.n), lambda: reuniones.a_bitacora(self.n), lambda: proyectos.cambia(self.p, nombre="Otro"),
+                     lambda: proyectos.pon("Loteo Norte")):
+            self.falla("POR_ACABAR_DANADO", hace)
+        reuniones.recoge()                                                   # el pulso y el arranque, callados
+        proyectos.acaba(calla=True)
+        self.assertEqual(lugar.POR_ACABAR.read_bytes(), self.crudo, "sigue donde estaba")
+        self.assertTrue(reuniones.panel(self.n)["ficha"])
+        self.assertTrue(tareas.pon("Comprar tornillos"))                     # lo que no tiene que ver, sigue
+
+    def test_it_says_what_it_was_and_does_not_offer_an_old_copy(self):
+        por_acabar.empieza("reunion_muda", self.n, {"creado": 1.0, "a": self.p, "antes": "x"})
+        copia.haz()
+        self.dana()
+        self.falla("POR_ACABAR_DANADO", reuniones.cambia, self.n, titulo="Otra")
+        d, = [d for d in copia.danados() if d["nombre"] == "POR_ACABAR"]
+        titulo = reuniones._una(reuniones._todo(), self.n)["titulo"]
+        self.assertEqual((d["espera"], d["copia"], d["medias"]), (True, 0, [f"La reunión «{titulo}»: pasarla a otro proyecto, con sus tareas."]))
+        self.falla("DANADO_SIN_COPIA", copia.recupera_uno, "POR_ACABAR")
+        copia.de_cero("POR_ACABAR")
+        reuniones.cambia(self.n, titulo="Otra")
+        self.assertTrue(any(r.read_bytes() == self.crudo for r in lugar.DANADOS.iterdir()), "el original queda guardado")
+
+    def test_one_that_is_not_understood_is_not_skipped(self):
+        for raro in (b'{"cambios": [{"id": "a"}]}', b'{"cambios": 3}', b"{}", b"[]", b""):
+            with self.subTest(raro):
+                self.dana(raro)
+                self.falla("POR_ACABAR_DANADO", reuniones.cambia, self.n, titulo="Otra")
+                self.assertEqual([d["medias"] for d in copia.danados() if d["nombre"] == "POR_ACABAR"], [[]])
+                copia.de_cero("POR_ACABAR")
+
+    def test_if_another_program_has_it_open_it_waits(self):
+        por_acabar.empieza("reunion_muda", self.n, {"creado": 1.0, "a": self.p, "antes": "x"})
+        de_verdad = Path.read_bytes
+        with mock.patch.object(lugar, "PAUSA", 0), mock.patch.object(Path, "read_bytes", lambda r: (_ for _ in ()).throw(PermissionError()) if r == lugar.POR_ACABAR else de_verdad(r)):
+            self.falla("POR_ACABAR_LEER", reuniones.cambia, self.n, titulo="Otra")
+        reuniones.cambia(self.n, titulo="Otra")
+        self.assertEqual(por_acabar.de(""), [])
 
 
 class DestinoTests(Actas):

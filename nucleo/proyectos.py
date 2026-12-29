@@ -634,6 +634,7 @@ def pon(nombre, cliente=None, codigo=None, entrega=None, nota=None, carpeta=None
     sitio = str(_resuelve(carpeta)) if carpeta not in (None, "") else ""
     personas = _personas(gente)
     with CERROJO:
+        _acaba()
         todo = _todo()
         if len(todo["proyectos"]) >= TOPE:
             raise Fallo(f"Ya hay {TOPE} proyectos: antes de apuntar otro hay que borrar alguno.", "PROYECTOS_LLENO", 409)
@@ -729,9 +730,8 @@ def cambia(cual, nombre=None, cliente=None, codigo=None, entrega=None, estado=No
     hoy = ahora.date()
     entran, salen = _personas(mas_gente), _personas(menos_gente)
     sitio = None if carpeta is None else str(_resuelve(carpeta)) if str(carpeta).strip() else ""
-    va = None
-    acaba()
     with CERROJO:
+        _acaba()
         todo = _todo()
         p = _halla(todo, cual)
         nuevo_nombre, marca = p["nombre"], p["codigo"]
@@ -762,31 +762,39 @@ def cambia(cual, nombre=None, cliente=None, codigo=None, entrega=None, estado=No
                 p["gente"].append(c["id"])
         if len(p["gente"]) > GENTE:
             raise Fallo(f"En un proyecto caben {GENTE} personas.", "PROYECTO_GENTE", 409)
-        if nuevo_nombre != antes:
-            va = por_acabar.empieza("proyecto_nombre", p["id"], {"creado": p["creado"], "antes": antes, "despues": nuevo_nombre})
-        try:
+        if nuevo_nombre != antes:                # toca tambien sus tareas: se apunta entero, y se hace desde lo apuntado
+            por_acabar.corre(por_acabar.empieza("proyecto_nombre", p["id"], {"creado": p["creado"], "antes": antes, "despues": nuevo_nombre,
+                                                                             "pon": {k: p[k] for k in ("nombre", "codigo", "cliente", "nota", "entrega", "estado", "carpeta", "gente")}}), _renombra)
+        else:
             _guarda(todo)
-        except Fallo:
-            if va:
-                por_acabar.acabado(va)           # sigue llamandose como antes: no hay nada que acabar
-            raise
-    if va:
-        por_acabar.corre(va, _renombra)
     _apunta_ultimo(p["id"])
     return "Cambiado, " + describe(p, hoy) + "."
 
 
 def _renombra(d: dict) -> None:
-    """Las tareas que decian el nombre de antes pasan a decir el nuevo: siguen siendo suyas."""
-    if any(p["creado"] == d["creado"] and p["nombre"] == d["despues"] for p in _todo()["proyectos"]):
+    """El proyecto toma su nombre nuevo, y las tareas que decian el de antes pasan a decir ese: siguen siendo suyas."""
+    todo = _todo()
+    p = next((p for p in todo["proyectos"] if p["creado"] == d["creado"]), None)
+    if p is None:
+        return                                   # lo ha borrado
+    if p["nombre"] == d["antes"] and "pon" in d:           # sin `pon`: lo apunto una LIV anterior, que cambiaba esto aparte
+        _choca(todo, d["pon"]["nombre"], d["pon"]["codigo"], salvo=p)
+        p.update(d["pon"])
+        _guarda(todo)
+    if p["nombre"] == d["despues"]:
         tareas.renombra_proyecto(d["antes"], d["despues"])
 
 
-def acaba(calla: bool = False) -> None:
-    """Terminar los cambios de nombre que se quedaron a medias, antes de tocar otra vez los proyectos."""
+def _acaba() -> None:
+    """Terminar los cambios de nombre que se quedaron a medias, antes de tocar otra vez los proyectos. Con el cerrojo cogido."""
     for c in por_acabar.de("proyecto_nombre"):
+        por_acabar.corre(c, _renombra)
+
+
+def acaba(calla: bool = False) -> None:
+    with CERROJO:                                # el mismo con el que se cambian: no se adelanta a uno que se esta haciendo
         try:
-            por_acabar.corre(c, _renombra)
+            _acaba()
         except Fallo:
             if not calla:
                 raise
@@ -838,6 +846,7 @@ def detalle_quita(args: dict) -> str:
 
 def quita(cual) -> str:
     with CERROJO:
+        _acaba()
         todo = _todo()
         p = _halla(todo, cual)
         todo["proyectos"].remove(p)

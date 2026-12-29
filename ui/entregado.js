@@ -41,6 +41,7 @@ function entrega(e){
   cabeza.title = e.todos + (e.asunto ? '\n' + e.asunto : '');
   li.append(cabeza, ...e.docs.map(d => documento(d, e.asunto)));
   if(e.duda) li.append(crea('p', 'eg-doc eg-atras', 'No se sabe si este correo salió: tienes su tarjeta en «Trabajar».'));
+  if(e.ojo) li.append(crea('p', 'eg-doc eg-atras', e.ojo));
   if(e.mano) li.append(quita(e));
   return li;
 }
@@ -49,6 +50,7 @@ function abre(si){
   $('entregaNueva').hidden = si;
   if(!si) return;
   for(const id of ['egDoc', 'egQuien', 'egDia']) $(id).value = '';
+  $('egMismo').checked = false;
   $('egDia').max = hoy();
   $('egDia').value = hoy();
   $('egGente').replaceChildren(...manos.gente().map(nombre => { const o = crea('option'); o.value = nombre; return o; }));
@@ -84,7 +86,7 @@ function arranca(m){
   $('egDoc').oninput = () => { clearTimeout(espera); espera = setTimeout(sugiere, 250); };
   $('entregaForma').onsubmit = async e => {
     e.preventDefault();
-    const va = await manos.manda({n, entrega:{documento:$('egDoc').value, quien:$('egQuien').value, como:$('egComo').value, dia:$('egDia').value}});
+    const va = await manos.manda({n, entrega:{documento:$('egDoc').value, quien:$('egQuien').value, como:$('egComo').value, dia:$('egDia').value, mismo:!!$('egMismo').checked}});
     if(va) abre(false);
   };
 }

@@ -96,14 +96,14 @@ _ESCRIBE = threading.RLock()
 _SIN_LEER: set[Path] = set()       # lo que esta en el disco pero no se dejo leer la ultima vez
 
 # Que se hace si uno de estos archivos aparece roto (un corte de luz a media escritura, un disco que falla).
-# SUYO: lo ha puesto la persona y no se puede rehacer. Se queda como esta, sin escribir encima, hasta que ella elija.
+# SUYO: lo ha puesto o decidido la persona y no se puede rehacer. Se queda como esta, sin escribir encima, hasta que ella elija.
 # SIGUE: se rehace solo o se vuelve a poner. El roto se aparta y LIV continua, avisando.
 # En los dos casos se conserva el original en DANADOS, con su fecha. Aqui va como se le llama a cada uno en pantalla.
-SUYO = {"MEMORIA": "lo que recuerdo de ti", "AVISOS": "tus avisos", "RUTINAS": "tus rutinas", "AGENDA": "tu agenda",
+SUYO = {"POR_ACABAR": "lo que se quedó a medias de guardar", "MEMORIA": "lo que recuerdo de ti", "AVISOS": "tus avisos", "RUTINAS": "tus rutinas", "AGENDA": "tu agenda",
         "TAREAS": "tus tareas", "CONTACTOS": "tus contactos", "PROYECTOS": "tus proyectos", "VINCULOS": "los enlaces de tus proyectos", "REUNIONES": "tus reuniones y sus actas", "ACUERDOS": "lo que has aprobado de tus actas", "ENTREGADO": "lo que has entregado",
         "FIRMA": "la firma de tus correos", "COBROS": "los pagos que llegan", "PAGADO": "los pagos registrados", "PEDIDOS": "lo que piden por correo", "MONDAY": "tus notas sobre Monday",
         "MONDAY_GUIA": "tu guía de Monday", "MONDAY_AGENTES": "los encargos de Monday", "TRABAJOS": "tus carpetas y chats de «Trabajar»"}
-SIGUE = {"POR_ACABAR": "lo que se quedó a medias de guardar", "AJUSTES": "tus ajustes", "GASTO": "la cuenta de lo gastado", "CORREO": "tu cuenta de correo", "CONEXIONES": "los programas conectados",
+SIGUE = {"AJUSTES": "tus ajustes", "GASTO": "la cuenta de lo gastado", "CORREO": "tu cuenta de correo", "CONEXIONES": "los programas conectados",
          "BIMCOLLAB": "el permiso de BIMcollab", "A_MEDIAS": "lo que estaba haciendo al cerrarme", "INICIATIVA": "lo que ya te he contado", "RECADOS": "lo que me quedaba por decirte", "REVISIONES": "las revisiones que he guardado",
          "TABLERO": "tus accesos y favoritos", "MONDAY_PROYECTOS": "los proyectos de Monday", "MONDAY_SISTEMA": "el diagnóstico de Monday", "MONDAY_ENSAYO": "el ensayo de Monday",
          "MONDAY_ESTADO": "el estado de Monday"}
@@ -187,6 +187,10 @@ def entiende(nombre: str, crudo: bytes):
     dato = json.loads(crudo.decode("utf-8-sig"))
     if nombre and not isinstance(dato, list if nombre in LISTAS else dict):
         raise ValueError("no es lo que deberia")
+    if nombre == "POR_ACABAR":
+        from . import por_acabar
+        if not por_acabar.vale(dato):
+            raise ValueError("hay un cambio que no se entiende")
     return dato
 
 
@@ -235,6 +239,11 @@ def pon(ruta: Path, datos: bytes) -> None:
 def danado(nombre: str) -> bool:
     """Si ese archivo suyo esta roto y espera a que la persona elija. Lo que se lea de el (nada) no es verdad."""
     return nombre in SUYO and nombre in _ROTOS
+
+
+def sin_leer(ruta: Path) -> bool:
+    """Si esta ahi y la ultima vez no se dejo leer: lo que se crea que dice (nada) no es verdad."""
+    return ruta in _SIN_LEER
 
 
 def danados() -> list[dict]:

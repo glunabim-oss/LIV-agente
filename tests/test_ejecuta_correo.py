@@ -3,6 +3,7 @@
 El servidor es el de mentira de siempre (`buzon.py`), que aqui se corta en cada momento posible: antes de recibir el correo, con
 el correo aceptado y con el correo perdido. LIV no puede distinguir los dos ultimos, y no tiene que fingir que si.
 """
+import base64
 import json
 import re
 import threading
@@ -13,6 +14,7 @@ from unittest import mock
 from nucleo import agenda, almacen, control_cad, correo, despacho, ejecuta_correo, herramientas, historial, lugar, montaje, operaciones as op, proyectos, vinculos
 from nucleo.errores import Fallo
 from tests import buzon as B
+from tests.apoyo import png
 from tests.test_correo import CLAVE, Caso, ConObras
 
 A_LUIS = {"para": "luis@prueba.test", "asunto": "Mediciones", "texto": "Ahí van las mediciones."}
@@ -333,6 +335,70 @@ class RepetirTests(Correos):
     def test_another_text_is_another_mail(self):
         self.pide()
         self.assertNotIn("OJO", ejecuta_correo.propone({**A_LUIS, "texto": "Y ahora otra cosa."}).detalle)
+
+
+class LoAprobadoTests(Correos):
+    """El clic aprueba lo que se veia: esa gente, ese texto y esos archivos con lo que llevaban dentro."""
+    def setUp(self):
+        super().setUp()
+        self.plano = self.casa / "C-101_R02.pdf"
+        self.plano.write_bytes(b"%PDF-1.4 el que ha visto")
+
+    def args(self, **mas):
+        return {"para": "luis@prueba.test", "asunto": "Planos", "texto": "Van.", "adjuntos": [str(self.plano)], **mas}
+
+    def test_a_drawing_that_changes_while_the_card_waits_does_not_go(self):
+        args = self.args()
+        tarjeta = ejecuta_correo.propone(args)
+        self.plano.write_bytes(b"%PDF-1.4 otro con el mismo nombre")
+        self.assertIn("«C-101_R02.pdf» ha cambiado en el disco", self.falla("ADJUNTO_CAMBIADO", ejecuta_correo.envia, args, tarjeta))
+        self.assertEqual((self.salida.enviados, almacen.lista(5)), ([], []), "ni sale ni consta un intento")
+        self.assertIn("Enviado", ejecuta_correo.envia(args, ejecuta_correo.propone(args)), "enseñado otra vez, sí")
+
+    def test_the_heading_of_the_card_says_which_files_go(self):
+        ve = herramientas.por_nombre()["enviar_correo"].ve
+        for son, dice in ((["C:\\obra\\C-101_R02.pdf"], " · con C-101_R02.pdf"), (["a/b.pdf", "c.pdf", "d.pdf"], " · con b.pdf y 2 más"), ("x/uno.pdf", " · con uno.pdf"), (None, "")):
+            self.assertEqual(ve(self.args(adjuntos=son)), "enviar correo · luis@prueba.test" + dice)
+
+    def test_what_is_checked_is_what_goes_and_the_disk_is_not_read_again(self):
+        args = self.args()
+        tarjeta, de_verdad = ejecuta_correo.propone(args), correo.entrega
+
+        def entrega(*a):
+            self.plano.write_bytes(b"cambiado en el ultimo instante")
+            return de_verdad(*a)
+        with mock.patch.object(correo, "entrega", entrega):
+            ejecuta_correo.envia(args, tarjeta)
+        self.assertIn(base64.b64encode(b"%PDF-1.4 el que ha visto"), self.salida.enviados[0]["crudo"])
+
+    def test_another_sender_or_another_signature_is_not_what_was_approved(self):
+        args = self.args()
+        tarjeta = ejecuta_correo.propone(args)
+        correo.pon_firma(png(400, 120))
+        self.falla("CORREO_CAMBIADO", ejecuta_correo.envia, args, tarjeta)
+        self.falla("CORREO_CAMBIADO", ejecuta_correo.envia, {**args, "para": "maria@prueba.test"}, ejecuta_correo.propone(args))
+        self.assertEqual(self.salida.enviados, [])
+
+    def test_what_she_attached_goes_as_she_saw_it_when_clicking(self):
+        args = self.args(adjuntos=None)
+        correo.adjunta("notas.txt", b"una")
+        tarjeta = ejecuta_correo.propone(args)
+        correo.adjunta("plano.pdf", b"%PDF-1.4")                             # lo puede cambiar hasta que pulsa
+        pulsada = tarjeta.con(lleva=correo.bandeja()["sello"])
+        correo.desadjunta()                                                 # otro correo se los ha llevado
+        self.falla("ADJUNTO_CAMBIADO", ejecuta_correo.envia, args, pulsada)
+        self.assertEqual(self.salida.enviados, [])
+        correo.adjunta("plano.pdf", b"%PDF-1.4")
+        ejecuta_correo.envia(args, tarjeta.con(lleva=correo.bandeja()["sello"]))
+        self.assertEqual(len(self.salida.enviados), 1)
+
+    def test_from_the_window_too(self):
+        correo.adjunta("plano.pdf", b"%PDF-1.4")
+        hoja = {"para": "luis@prueba.test", "asunto": "Planos", "texto": "Van.", "lleva": correo.bandeja()["sello"]}
+        correo.desadjunta()
+        self.falla("ADJUNTO_CAMBIADO", correo.escribe, hoja)
+        correo.escribe({**hoja, "lleva": correo.bandeja()["sello"]})
+        self.assertEqual(len(self.salida.enviados), 1)
 
 
 class DelProyectoTests(ConObras):

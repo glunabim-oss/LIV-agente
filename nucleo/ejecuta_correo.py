@@ -6,6 +6,7 @@ consta. Lo que se sabe en cada caso:
 
 - el servidor dijo que si: salio. Que lo lea quien lo recibe es otra cosa, y no se dice.
 - el servidor dijo que no, o se corto antes de entregarle el correo: consta que no salio.
+- el servidor lo acepto, pero no para todos: salio, y consta a quien no. No es una entrega a todos.
 - se corto con el correo ya en camino: NO SE SABE. Se busca su seña en el buzon, que es distinta en cada correo. Encontrarla
   prueba que salio. No encontrarla no prueba nada: en muchas cuentas la copia de «Enviados» la deja LIV despues.
 
@@ -13,6 +14,9 @@ Mientras no se sepa, a esas personas y con ese asunto no sale otro. Los demas co
 
 En el historial no queda ni el texto, ni a quien iba, ni que llevaba: el asunto, a cuantos, y huellas. Si lleva documentos, es una
 entrega: cuales, a quien y de que proyecto se apunta aparte (`entregado`), tambien antes de que salga.
+
+El clic aprueba lo que se veia: esas personas, ese texto y esos archivos con lo que llevaban dentro. Si algo de eso es otra cosa al
+ir a salir, no sale, y se vuelve a ensenar.
 """
 from __future__ import annotations
 
@@ -97,6 +101,36 @@ def _apuntada(trabajo) -> bool:
         return False
 
 
+# ───── Lo que se aprobo ─────
+
+def _fija(listo: dict, mensaje) -> dict:
+    """Lo que se aprueba con el clic. Los archivos que pone la persona en la ventana van aparte (`lleva`): son suyos y los puede cambiar
+    hasta que pulsa."""
+    suyos = list(mensaje.iter_attachments())[:len(listo["adjuntos"])] if mensaje is not None else []
+    return {"sitio": _sitio(listo)["id"], "dice": _huella(listo["texto"], hashlib.sha256((listo["firma"] or {}).get("datos") or b"").hexdigest()),
+            "adjuntos": [[p.get_filename(), entregado.huella(p.get_payload(decode=True) or b"")] for p in suyos]}
+
+
+def _es_lo_aprobado(listo: dict, mensaje, fijo: dict | None) -> None:
+    """Se mira en el correo ya montado, que es el que sale: despues no se vuelve a leer nada del disco."""
+    if not fijo:
+        return
+    if fijo.get("lleva") and correo.sella(listo.get("bandeja") or []) != fijo["lleva"]:
+        raise _claro(Fallo("No lo he enviado: los archivos que la persona había adjuntado en la ventana han cambiado mientras pulsaba. Que los mire y lo vuelva a aprobar.", "ADJUNTO_CAMBIADO", 409),
+                     "No lo he enviado: los archivos que habías adjuntado ya no son los que veías al pulsar. Míralos y vuelve a enviarlo.")
+    if "sitio" not in fijo:
+        return
+    es = _fija(listo, mensaje)
+    otros = [n for (n, h), (_n, era) in zip(es["adjuntos"], fijo["adjuntos"]) if h != era]
+    if otros or len(es["adjuntos"]) != len(fijo["adjuntos"]):
+        que = ", ".join(f"«{n}»" for n in otros) or "un adjunto"
+        raise _claro(Fallo(f"No lo he enviado: {que} ha cambiado en el disco desde que se lo enseñé a la persona. Lo aprobado era lo de antes. Vuelve a pedirlo y que lo mire.",
+                           "ADJUNTO_CAMBIADO", 409), f"No lo he enviado: {que} ha cambiado desde que te lo enseñé. Míralo y vuelve a aprobarlo.")
+    if any(es[k] != fijo[k] for k in ("sitio", "dice")):
+        raise _claro(Fallo("No lo he enviado: ya no es el correo que se le enseñó a la persona (la cuenta, a quién va, el texto o la firma). Vuelve a pedirlo y que lo mire.", "CORREO_CAMBIADO", 409),
+                     "No lo he enviado: ya no es el correo que te enseñé. Míralo y vuelve a aprobarlo.")
+
+
 # ───── Repetirlo ─────
 
 def _salio(f: almacen.Fila) -> bool:
@@ -151,7 +185,7 @@ def propone(args: dict) -> Propuesta:
         docs, obra, _de, _hilo = _lo_que_lleva(listo, mensaje)
         tienen = entregado.contra(docs, _gente(listo), obra or 0)
     ojo += "".join(("OJO: " if a["ojo"] else "") + f"{a['que']}. {a['dice']}\n" for a in tienen) + ("\n" if tienen else "")
-    return Propuesta.de(ojo + texto, visto=antes.op.id if antes else "", envio=uuid.uuid4().hex)
+    return Propuesta.de(ojo + texto, visto=antes.op.id if antes else "", envio=uuid.uuid4().hex, fijo=_fija(listo, mensaje))
 
 
 def envia(args: dict, propuesta: Propuesta | None = None) -> str:
@@ -159,7 +193,8 @@ def envia(args: dict, propuesta: Propuesta | None = None) -> str:
     if propuesta is None:
         raise Fallo("Un correo no sale sin que la persona lo apruebe.", "CORREO_PERMISO", 403)
     return correo.envia(args.get("para", ""), args.get("asunto", ""), args.get("texto", ""), args.get("cc", ""), args.get("responde_a"), args.get("carpeta", ""),
-                        args.get("adjuntos"), visto=propuesta.datos["visto"], envio=propuesta.datos["envio"])
+                        args.get("adjuntos"), visto=propuesta.datos["visto"], envio=propuesta.datos["envio"],
+                        fijo={**propuesta.datos["fijo"], "lleva": propuesta.datos.get("lleva") or ""})
 
 
 # ───── Mandarlo ─────
@@ -170,14 +205,15 @@ def _sabe(exc):
     return op.RECHAZADO if isinstance(exc, Fallo) and codigo != "CORREO_DUDA" else op.SIN_RESPUESTA, codigo
 
 
-def hace(listo: dict, mensaje, clase: str = "", mano: bool = False, visto: str | None = None, envio: str = "") -> str:
+def hace(listo: dict, mensaje, clase: str = "", mano: bool = False, visto: str | None = None, envio: str = "", fijo: dict | None = None) -> str:
     """Por aqui sale todo correo (`correo._sale`). `visto`: el ultimo igual que se le dijo a la persona al pedirle permiso (None, no se
-    mira). `envio`: la marca de lo que autorizo su clic; con la misma no salen dos."""
+    mira). `envio`: la marca de lo que autorizo su clic; con la misma no salen dos. `fijo`: lo que aprobo; si ya es otra cosa, no sale."""
+    _es_lo_aprobado(listo, mensaje, fijo)
     dibujo, parametros = _sitio(listo), _parametros(listo, clase, mensaje)
     _si_habia(dibujo, parametros)
     # Una invitacion lleva su cita, no un documento.
     entrega = uuid.uuid4().hex if not clase and (listo["adjuntos"] or listo.get("bandeja")) else ""
-    apuntada = [True]
+    apuntada, quien_no = [True], [True]
 
     def prepara():
         if entrega:
@@ -192,20 +228,29 @@ def hace(listo: dict, mensaje, clase: str = "", mano: bool = False, visto: str |
             _apuntada(lambda: entregado.cierra(entrega, entregado.NO))
         raise _en_correo(fallo) from fallo
     sin_anotar = lambda: (("" if hecho.apunte.anotado else " OJO: esto no lo he podido anotar en el historial. Mira si queda sitio en el disco.")       # noqa: E731
-                          + ("" if apuntada[0] else " OJO: no lo he podido apuntar entre lo entregado de su proyecto."))
+                          + (" OJO: no lo he podido apuntar entre lo entregado de su proyecto." if not apuntada[0]
+                             else " OJO: a quién no le ha llegado no lo he podido apuntar aún en su proyecto. Lo vuelvo a intentar yo." if not quien_no[0] else ""))
+
+    def consta(malos: list[str], datos: dict | None = None) -> dict:
+        """A cuantos no admitio y, sin decir quienes son, cuales: con eso se puede rehacer lo entregado si no se pudo apuntar."""
+        return {**(datos or {}), "no_admitio": len(malos), **({"sin": [entregado.sena(entrega, m) for m in malos]} if entrega and malos else {})}
     if hecho.sabido == op.RESPONDIDO:
         malos = list(hecho.salida)
         if entrega:
-            _apuntada(lambda: entregado.cierra(entrega, entregado.SALIO, malos))
-        hecho.apunte.observa(op.OTRA_COSA if malos else op.ILEGIBLE, datos={"no_admitio": len(malos)} if malos else None)
+            quien_no[0] = _apuntada(lambda: entregado.cierra(entrega, entregado.SALIO, malos)) or not malos
+        hecho.apunte.observa(op.OTRA_COSA if malos else op.ILEGIBLE, datos=consta(malos) if malos else None)
         return correo.enviado(listo, mensaje, malos) + sin_anotar()
+    malos = getattr(hecho.fallo, "malos", None)         # None: ni eso se sabe
+    if entrega and malos is not None:
+        quien_no[0] = _apuntada(lambda: entregado.admite(entrega, malos)) or not malos
     que, datos = _busca(prueba, ESPERAS)
-    hecho.apunte.observa(que, que != op.COMO_EL_RESULTADO, datos)
-    if que == op.COMO_EL_RESULTADO:
+    salio, a_quien = que == op.COMO_EL_RESULTADO, " El servidor NO ha admitido a: " + ", ".join(malos[:5]) + "." if malos else ""
+    hecho.apunte.observa(que, not salio, datos if malos is None else consta(malos, datos))
+    if salio:
         if entrega:
-            _apuntada(lambda: entregado.cierra(entrega, entregado.SALIO))
-        return f"El correo salió: se cortó la conexión al enviarlo, pero lo he buscado y {PRUEBA[datos['prueba']]}. No lo repitas." + sin_anotar()
-    raise _duda(listo["cuenta"], sin_anotar()) from hecho.fallo
+            _apuntada(entregado.al_dia)
+        return f"El correo salió: se cortó la conexión al enviarlo, pero lo he buscado y {PRUEBA[datos['prueba']]}. No lo repitas." + a_quien + sin_anotar()
+    raise _duda(listo["cuenta"], a_quien + sin_anotar()) from hecho.fallo
 
 
 def _busca(prueba: dict, esperas: tuple = (0.0,)) -> tuple[str, dict]:
@@ -236,7 +281,12 @@ def _mira(fila: almacen.Fila, _dibujo: dict) -> op.Operacion:
         raise control_cad.sin_aclarar(fila)
     que, datos = _busca(prueba)
     # No encontrarlo no dice nada nuevo: no se apunta otra vez lo mismo en cada ronda.
-    return control_cad.guarda_vista(fila, que, False, datos) if que == op.COMO_EL_RESULTADO else fila.op
+    if que != op.COMO_EL_RESULTADO:
+        return fila.op
+    # Que saliera no quiere decir que saliera para todos: lo que dijo el servidor al enviarlo sigue valiendo.
+    ya = fila.op.ultimo.observado
+    sabia = {k: v for k, v in (json.loads(ya[-1].datos) if ya else {}).items() if k in ("no_admitio", "sin")}
+    return control_cad.guarda_vista(fila, que, False, {**datos, **sabia})
 
 
 def comprueba(cual: str) -> str:
@@ -259,6 +309,7 @@ def repasa() -> None:
             _mira(f, {})
         except Fallo:
             continue
+    _apuntada(entregado.al_dia)
 
 
 def ronda(antes) -> None:

@@ -107,3 +107,15 @@ test('Sin copia buena no la ofrece, y lo que se rehace solo dice qué hay que vo
   await v.boton('Abrir la carpeta de los originales').onclick();
   assert.deepEqual(v.pedido.at(-1),{que:'dano_carpeta'});
 });
+test('Lo que quedó a medias no se recupera de una copia: se dice qué era, se mira y se sigue',async()=>{
+  const v=await abre(PROG(),COP({danados:[ROTO({nombre:'POR_ACABAR',que:'lo que se quedó a medias de guardar',copia:0,medias:['La reunión «Obra <1>»: pasarla a otro proyecto, con sus tareas.']})]}));
+  assert.match(v.caja.textContent,/puede haber quedado a medias.*La reunión «Obra <1>»: pasarla a otro proyecto/);
+  assert.match(v.caja.textContent,/puedo leer tus reuniones y proyectos, pero no cambiarlos/);
+  assert.equal(v.boton('Recuperar la copia de'),undefined);
+  assert.equal(v.boton('Empezar de cero'),undefined);
+  v.boton('Ya lo he mirado').onclick();
+  await v.boton('Pulsa otra vez: sigo').onclick();
+  assert.deepEqual(v.pedido.at(-1),{que:'dano_cero',nombre:'POR_ACABAR'});
+  const w=await abre(PROG(),COP({danados:[ROTO({nombre:'POR_ACABAR',que:'x',copia:0,medias:[]})]}));
+  assert.match(w.caja.textContent,/Ya no se lee qué era/);
+});

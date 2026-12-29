@@ -1114,18 +1114,13 @@ def cambia(n: int, titulo=None, proyecto=None) -> dict:
         else:
             campos["hechas"] = {"bitacora": False, "word": ""}
             if antes["acta"]:
-                va = por_acabar.empieza("reunion_muda", n, {"creado": antes["creado"], "a": campos["proyecto"], "antes": _nombre_proyecto(antes)})
+                va = {"creado": antes["creado"], "a": campos["proyecto"], "antes": _nombre_proyecto(antes), "de": antes["proyecto"], "pon": campos}
         if not campos:
             return antes
-        try:
-            hecha = _cambia(n, **campos)
-        except Fallo:
-            if va:
-                por_acabar.acabado(va)           # no ha llegado a cambiar de proyecto: no hay nada que acabar
-            raise
-        if va:
-            por_acabar.corre(va, _COMO[va["clase"]](n))
-    return hecha
+        if va is None:
+            return _cambia(n, **campos)
+        por_acabar.corre(por_acabar.empieza("reunion_muda", n, va), _COMO["reunion_muda"](n))      # se hace entero desde lo apuntado
+        return _una(_todo(), n)
 
 
 # ───── Lo que toca varios archivos, y se acaba aunque se corte ─────
@@ -1133,9 +1128,17 @@ def cambia(n: int, titulo=None, proyecto=None) -> dict:
 def acaba(n: int | None = None, calla: bool = False) -> None:
     """Terminar lo que se quedo a medias (de una reunion, o de todas). Antes de tocar una se acaba lo suyo: si no se puede, no se toca."""
     with CERROJO:
-        for c in por_acabar.de("reunion", n):
+        try:
+            son = por_acabar.de("reunion", n)
+        except Fallo:
+            if calla:
+                return
+            raise
+        for c in son:
             try:
-                por_acabar.corre(c, _COMO.get(c["clase"], lambda _n: lambda _d: None)(c["sobre"]))
+                if c["clase"] not in _COMO:       # de una LIV mas nueva: no se sabe acabar, y darlo por hecho seria perderlo
+                    raise Fallo("Esa reunión tiene un cambio a medias que empezó una versión más nueva de LIV. Actualízame y lo acabo; mientras, no la toco.", "POR_ACABAR_NUEVO", 409)
+                por_acabar.corre(c, _COMO[c["clase"]](c["sobre"]))
             except Fallo:
                 if not calla:
                     raise
@@ -1150,8 +1153,10 @@ def _la_misma(n: int, d: dict) -> dict | None:
 def _muda(n: int, d: dict) -> None:
     """La reunion es de otro proyecto: las tareas que salieron de ella van con el, menos las que la persona movio."""
     r = _la_misma(n, d)
+    if r is not None and "pon" in d and r["proyecto"] == d["de"]:       # sin `pon`: lo apunto una LIV anterior, que la cambiaba aparte
+        r = _cambia(n, **d["pon"])
     if r is None or r["proyecto"] != d["a"]:
-        return                                   # se corto antes de cambiarla: sigue donde estaba, y sus tareas tambien
+        return
     cuentas, reg = _puntos(r)
     nombre, antes = _nombre_proyecto(r), agenda._plano(d["antes"])
     for p in reg["puntos"]:

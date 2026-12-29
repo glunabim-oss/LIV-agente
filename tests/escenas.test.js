@@ -1221,6 +1221,11 @@ test('Quitar una entrega apuntada a mano pide dos clics',async()=>{
   assert.deepEqual(v.hecho.filter(h=>h[0]==='proyecto').map(h=>h[1]),[{n:HOSPITAL.n,entrega:{quita:'b'}}]);
 });
 
+test('A quien no le llegó una entrega se dice en ella',async()=>{
+  const una={uid:'a',dia:'hoy',quien:'Luis',todos:'Luis',como:'por correo',asunto:'x',mano:false,duda:false,docs:[]};
+  const v=await entregas([{...una,ojo:'No le llegó a <b>ana</b>@x.test: el servidor no admitió su dirección.'},una]);
+  assert.deepEqual(v.ids.caEntregado.children.map(li=>/No le llegó a <b>ana/.test(li.textContent)),[true,false]);
+});
 test('Una entrega hecha por otro lado se apunta desde la ficha, y al cambiar de proyecto el formulario se cierra',async()=>{
   const v=await entregas([]);
   assert.match(v.ids.caEntregado.textContent,/se apunta solo/);
@@ -1228,8 +1233,14 @@ test('Una entrega hecha por otro lado se apunta desde la ficha, y al cambiar de 
   assert.deepEqual([v.ids.entregaForma.hidden,v.ids.egGente.children.length>0,v.ids.egDia.value.length],[false,true,10]);
   Object.assign(v.ids.egDoc,{value:'Planos/C-101_R02.pdf'});v.ids.egQuien.value='Luis Ortega';v.ids.egComo.value='whatsapp';v.ids.egDia.value='2026-12-28';
   await v.ids.entregaForma.onsubmit({preventDefault(){}});
-  assert.deepEqual(v.hecho.filter(h=>h[0]==='proyecto').map(h=>h[1]),[{n:HOSPITAL.n,entrega:{documento:'Planos/C-101_R02.pdf',quien:'Luis Ortega',como:'whatsapp',dia:'2026-12-28'}}]);
+  assert.deepEqual(v.hecho.filter(h=>h[0]==='proyecto').map(h=>h[1]),[{n:HOSPITAL.n,entrega:{documento:'Planos/C-101_R02.pdf',quien:'Luis Ortega',como:'whatsapp',dia:'2026-12-28',mismo:false}}]);
   assert.equal(v.ids.entregaForma.hidden,true);
+  v.ids.entregaNueva.onclick();
+  v.ids.egDoc.value='x';v.ids.egMismo.checked=true;
+  await v.ids.entregaForma.onsubmit({preventDefault(){}});
+  assert.equal(v.hecho.filter(h=>h[0]==='proyecto').at(-1)[1].entrega.mismo,true);
+  v.ids.entregaNueva.onclick();
+  assert.equal(v.ids.egMismo.checked,false,'cada vez se vuelve a decir');
 });
 
 test('El panel de proyectos pide la lista al abrirse y la pinta con lo que le falta a cada uno y la ficha del elegido',async()=>{

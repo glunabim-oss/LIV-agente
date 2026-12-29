@@ -4,11 +4,18 @@ Guardar un archivo es todo o nada. Guardar tres seguidos, no: si se va la luz o 
 reunion dice que es de un proyecto y sus tareas siguen en otro. Por eso esos cambios se apuntan aqui ANTES, enteros, y se
 quitan al acabar. Lo que siga apuntado se termina la proxima vez: al abrir LIV, con el pulso, o antes de tocar lo mismo.
 
+Lo apuntado esta DECIDIDO, no «preparado»: dentro va todo lo que hay que cambiar, tambien lo primero. Quien lo recoge no tiene que
+adivinar si se llego a empezar: lo hace, y lo que ya este hecho no se nota. Quien empieza un cambio y quien lo recoge cogen el mismo
+cerrojo, el de lo que se cambia: el pulso no se adelanta a un cambio que se esta haciendo.
+
+Si este archivo se daña no se sigue como si no hubiera nada: hasta que la persona lo mire, no se toca lo que podria estar a medias.
+
 Este modulo solo guarda la lista. Como se acaba cada clase de cambio lo sabe quien lo empezo (`reuniones`, `proyectos`), y
 tiene que poder hacerse dos veces seguidas sin que se note: no se sabe por donde se corto.
 """
 from __future__ import annotations
 
+import re
 import threading
 import time
 import uuid
@@ -20,11 +27,26 @@ CERROJO = threading.RLock()
 QUEDA = "Está decidido y apuntado, pero el disco no me ha dejado terminarlo. Lo acabo yo en cuanto pueda: no hace falta que lo repitas."
 
 
+def vale(dato) -> bool:
+    """Si se entiende entero. Un cambio que no se entiende no se salta: seria darlo por acabado."""
+    son = dato.get("cambios")
+    return isinstance(son, list) and all(isinstance(c, dict) and c.get("id") and isinstance(c.get("datos"), dict) and isinstance(c.get("clase"), str)
+                                         and isinstance(c.get("sobre"), int) for c in son)
+
+
 def _todo() -> list[dict]:
-    got = lugar.lee(lugar.POR_ACABAR, {})
-    son = got.get("cambios") if isinstance(got, dict) else None
-    return [c for c in (son if isinstance(son, list) else []) if isinstance(c, dict) and c.get("id") and isinstance(c.get("datos"), dict)
-            and isinstance(c.get("clase"), str) and isinstance(c.get("sobre"), int)]
+    son = lugar.lee(lugar.POR_ACABAR, {"cambios": []})["cambios"]
+    if lugar.danado("POR_ACABAR"):
+        raise Fallo("No he cambiado nada: se me quedó un cambio a medias y el apunte de cuál era se ha dañado. Antes de tocar reuniones o proyectos, la persona tiene que mirarlo en "
+                    "Ajustes, «Versión y copia de seguridad».", "POR_ACABAR_DANADO", 409)
+    if lugar.sin_leer(lugar.POR_ACABAR):
+        raise Fallo("No he cambiado nada: otro programa tiene abierto un archivo mío y no puedo ver si quedaba algo a medias. Vuelve a probar en un momento.", "POR_ACABAR_LEER", 503)
+    return son
+
+
+def cuales(crudo: bytes) -> list[tuple[str, int]]:
+    """De un archivo dañado, lo que aun se lea: que se estaba cambiando y sobre que."""
+    return [(m[1].decode(), int(m[2])) for m in re.finditer(rb'"clase":\s*"([a-z_]+)",\s*"sobre":\s*(\d{1,9})\b', crudo)]
 
 
 def empieza(clase: str, sobre: int, datos: dict) -> dict:
@@ -54,13 +76,11 @@ def acabado(cambio: dict) -> None:
 
 def de(clase: str, sobre: int | None = None) -> list[dict]:
     """Los que siguen a medias, por orden. `clase` es como empieza su nombre."""
-    if not lugar.POR_ACABAR.exists():
-        return []
     return [c for c in _todo() if c["clase"].startswith(clase) and sobre in (None, c["sobre"])]
 
 
 def corre(cambio: dict, como):
-    """Hacer lo que falta. Con un fallo del disco se queda apuntado, y se dice asi; con otro, el cambio no vale y se quita."""
+    """Hacer lo que falta, con el cerrojo de lo que se cambia ya cogido. Con un fallo del disco se queda apuntado, y se dice asi; con otro, el cambio no vale y se quita."""
     try:
         sale = como(cambio["datos"])
     except OSError as exc:

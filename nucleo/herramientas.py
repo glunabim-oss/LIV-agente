@@ -286,6 +286,13 @@ def _cita(hace, *antes):
                           a.get("avisa"), a.get("personal"))
 
 
+def _con_que(a: dict) -> str:
+    """Los archivos que LIV pone en el correo, para el titulo de la tarjeta: el detalle puede no caber a la vista."""
+    son = a.get("adjuntos")
+    son = [re.split(r"[\\/]", str(r).strip())[-1] for r in (son if isinstance(son, list) else [son] if son else [])]
+    return "" if not son else f" · con {son[0]}" + (f" y {len(son) - 1} más" if len(son) > 1 else "")
+
+
 def _a_quien(a) -> str:
     return _corta(a.get("para"), 40) or ("respuesta al n.º " + str(a.get("responde_a")) if a.get("responde_a")
                                          else "sin destinatario")
@@ -626,7 +633,7 @@ CATALOGO = (
         "asunto salen solos. Las direcciones tienen que ser de verdad: sácalas de sus correos o "
         "pregúntaselas, nunca las inventes. Escribe el texto completo, como lo escribiría ella, "
         "y firma con su nombre.",
-        CORREO_ESCRIBE, ejecuta_correo.envia, lambda a: "enviar correo · " + _a_quien(a),
+        CORREO_ESCRIBE, ejecuta_correo.envia, lambda a: "enviar correo · " + _a_quien(a) + _con_que(a),
         ("texto",), permiso=True, propone=ejecuta_correo.propone),
     Herramienta(
         "guardar_borrador",
@@ -1419,8 +1426,9 @@ CATALOGO = (
          "documentos": {"type": "array", "items": TEXTO, "description": "Los archivos, con el nombre que tienen en su carpeta si lo sabes."},
          "quien": {"type": "array", "items": TEXTO, "description": "A quiénes."},
          "como": {**TEXTO, "enum": ["whatsapp", "mano", "enlace", "portal", "correo", "otro"], "description": "Por dónde. correo: desde otro programa."},
-         "dia": {**TEXTO, "description": "Opcional. Hoy si no lo dice; «ayer», «el lunes» o una fecha."}},
-        lambda a: entregado.apunta(a.get("proyecto"), a.get("documentos"), a.get("quien"), str(a.get("como") or ""), str(a.get("dia") or "")),
+         "dia": {**TEXTO, "description": "Opcional. Hoy si no lo dice; «ayer», «el lunes» o una fecha."},
+         "mismo_archivo": {"type": "boolean", "description": "Solo si la persona dice que lo entregado es exactamente el archivo que hay ahora en su carpeta. No lo supongas: sin decirlo, consta solo el nombre."}},
+        lambda a: entregado.apunta(a.get("proyecto"), a.get("documentos"), a.get("quien"), str(a.get("como") or ""), str(a.get("dia") or ""), mismo=a.get("mismo_archivo") is True),
         lambda a: "apuntar entrega" + (" · " + _corta(a.get("proyecto"), 40) if a.get("proyecto") else ""), ("proyecto", "documentos", "quien"), recela=lambda _a: True),
     Herramienta(
         "pagos",

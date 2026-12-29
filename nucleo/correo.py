@@ -1615,13 +1615,18 @@ def bandeja() -> dict:
     """Lo que hay puesto para adjuntar: el nombre y el peso de cada archivo, cuanto pesan juntos y un
     sello que cambia si cambia cualquiera de ellos."""
     with _CERROJO:
-        lista = [(a["n"], a["nombre"], len(a["datos"])) for a in _BANDEJA]
+        lista, sello = [(a["n"], a["nombre"], len(a["datos"])) for a in _BANDEJA], sella(_BANDEJA)
     usado = sum(pesa for _, _, pesa in lista)
     return {"archivos": [{"n": n, "nombre": nombre, "peso": _peso(pesa)} for n, nombre, pesa in lista],
             "pesan": _peso(usado) if lista else "", "caben": _peso(ENVIA),
             # En bytes, para que la ventana diga que un archivo no cabe antes de mandarlo entero.
             "usado": usado, "tope": ENVIA, "cuantos": ADJUNTOS,
-            "sello": hashlib.sha256(repr(lista).encode("utf-8")).hexdigest()[:16]}
+            "sello": sello}
+
+
+def sella(puestos: list[dict]) -> str:
+    """Una seña de esos archivos: cambia si cambia cualquiera de ellos."""
+    return hashlib.sha256(repr([(a["n"], a["nombre"], len(a["datos"])) for a in puestos]).encode("utf-8")).hexdigest()[:16]
 
 
 def nota_bandeja() -> str:
@@ -2089,10 +2094,11 @@ def _copia(listo: dict, correo: EmailMessage, sitio: str, marca: str) -> str:
     return carpeta["lee"]
 
 
-def envia(para="", asunto="", texto="", cc="", responde_a=None, carpeta="", adjuntos=None, visto: str | None = None, envio: str = "") -> str:
-    """Enviar un correo. Solo se llega aqui con el clic de la persona. `visto` y `envio`: ver `ejecuta_correo.hace`."""
+def envia(para="", asunto="", texto="", cc="", responde_a=None, carpeta="", adjuntos=None, visto: str | None = None, envio: str = "",
+          fijo: dict | None = None) -> str:
+    """Enviar un correo. Solo se llega aqui con el clic de la persona. `visto`, `envio` y `fijo`: ver `ejecuta_correo.hace`."""
     listo = _prepara(para, asunto, texto, cc, responde_a, carpeta, adjuntos, cabe=CABE, completo=True)
-    dicho = _sale(listo, _monta(listo), visto=visto, envio=envio)
+    dicho = _sale(listo, _monta(listo), visto=visto, envio=envio, fijo=fijo)
     _gasta(listo)
     return dicho + _lleva(listo)
 
@@ -2144,7 +2150,8 @@ def escribe(dato: dict) -> dict:
                 listo["proyecto"] = dato["proyecto"]
             # `envio` es de esta hoja: el mismo clic que llega dos veces es un correo. Si otro igual ya salio, se dice, y hace
             # falta otro clic, que es de otro envio, para repetirlo.
-            dice = _sale(listo, _monta(listo), mano=True, visto=None if dato.get("repite") is True else "", envio=str(dato.get("envio") or "")[:64])
+            dice = _sale(listo, _monta(listo), mano=True, visto=None if dato.get("repite") is True else "", envio=str(dato.get("envio") or "")[:64],
+                         fijo={"lleva": str(dato["lleva"])[:64]} if dato.get("lleva") else None)
     except Fallo as exc:
         llano = getattr(exc, "claro", "") or re.split(r" Si no (?:la )?sabes", str(exc))[0]
         raise Fallo(llano, exc.code, exc.status) from exc
@@ -2194,21 +2201,29 @@ def pon_salida(quien) -> None:
     _SALIDA[0] = quien
 
 
-def _sale(listo: dict, correo: EmailMessage, clase: str = "", mano: bool = False, visto: str | None = None, envio: str = "") -> str:
+def _sale(listo: dict, correo: EmailMessage, clase: str = "", mano: bool = False, visto: str | None = None, envio: str = "", fijo: dict | None = None) -> str:
     """La unica puerta por la que sale un correo. Si falta quien lo apunta, no sale."""
     if _SALIDA[0] is None:
         raise Fallo("No envío nada: falta la pieza de LIV que apunta cada correo antes de que salga. Ciérrala y vuelve a abrirla.", "CORREO_SIN_CONTROL", 500)
-    return _SALIDA[0](listo, correo, clase=clase, mano=mano, visto=visto, envio=envio)
+    return _SALIDA[0](listo, correo, clase=clase, mano=mano, visto=visto, envio=envio, fijo=fijo)
 
 
 def entrega(listo: dict, correo: EmailMessage) -> dict:
-    """Darselo al servidor, UNA vez. Vuelve si lo ha aceptado, con las direcciones que no ha admitido.
+    """Darselo al servidor, UNA vez. Vuelve si lo ha aceptado, con las direcciones que no ha admitido. Si se corta con el correo
+    en camino, el fallo las lleva en `malos`: a quien no admite lo dice antes de recogerlo, y eso si se sabe.
 
     El servidor dice «354» cuando ya espera el texto. Un corte antes de eso es seguro que no salio; uno despues, no se sabe: solo
     ese fallo es CORREO_DUDA, y de los demas consta que no ha salido nada."""
-    datos, ya_va = listo["cuenta"], []
+    datos, ya_va, malos_ = listo["cuenta"], [], []
     with _smtp(datos["smtp"], datos["direccion"], _clave(datos)) as puerta:
-        contesta = puerta.getreply
+        contesta, pregunta = puerta.getreply, puerta.rcpt
+
+        def admite(quien, *mas):
+            codigo, dice = pregunta(quien, *mas)
+            if codigo not in (250, 251):
+                malos_.append(quien)
+            return codigo, dice
+        puerta.rcpt = admite
 
         def oye():
             codigo, dice = contesta()
@@ -2228,7 +2243,9 @@ def entrega(listo: dict, correo: EmailMessage) -> dict:
             raise Fallo("No ha salido: el servidor no admite una dirección con esas letras.", "CORREO_DESTINO", 422) from exc
         except (OSError, smtplib.SMTPException) as exc:
             if ya_va:
-                raise Fallo(f"Se ha cortado la conexión con el correo ya en camino: no sé si ha salido ({type(exc).__name__}).", "CORREO_DUDA", 502) from exc
+                fallo = Fallo(f"Se ha cortado la conexión con el correo ya en camino: no sé si ha salido ({type(exc).__name__}).", "CORREO_DUDA", 502)
+                fallo.malos = malos_
+                raise fallo from exc
             raise Fallo("No ha salido: se ha cortado la conexión antes de entregarlo. Se puede volver a enviar.", "CORREO_CORTADO", 502) from exc
 
 

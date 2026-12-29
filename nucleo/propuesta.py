@@ -24,6 +24,10 @@ class Propuesta:
         """Una copia nueva cada vez: quien la cambie no cambia lo aprobado."""
         return json.loads(self.crudo)
 
+    def con(self, **datos) -> "Propuesta":
+        """La misma, con algo mas que consta de lo que tenia delante al pulsar."""
+        return Propuesta(self.detalle, json.dumps({**self.datos, **datos}, ensure_ascii=False))
+
     @property
     def dibujo(self) -> dict:
         return self.datos.get("dibujo") or {}

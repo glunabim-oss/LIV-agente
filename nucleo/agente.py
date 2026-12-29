@@ -822,11 +822,16 @@ class Agente:
             self.tarjetas.pop(viejas[-1], None)
             emite({"t": "retira", "n": viejas[-1]})
 
-    def comprueba(self, numero, vista: str) -> None:
-        """Que lo que la persona tenia delante al pulsar es lo que se va a hacer."""
+    def comprueba(self, numero, vista: str, lleva: str = "") -> None:
+        """Que lo que la persona tenia delante al pulsar es lo que se va a hacer. `lleva`: el sello de los adjuntos suyos que veia, que
+        no van en la tarjeta porque los puede cambiar hasta ese momento. Desde el clic, ya no."""
         tarjeta = self.tarjetas.get(numero) if isinstance(numero, int) else None
         if tarjeta is not None and tarjeta["huella"] != vista:
             raise Fallo("Lo que has visto no es lo que hay ahora. No he hecho nada: míralo otra vez.", "PERMISO_OTRO", 409)
+        if tarjeta is not None and tarjeta.get("bandeja") and lleva and numero in self.pendientes:
+            mano, args, propuesta = self.pendientes[numero]
+            if propuesta is not None:
+                self.pendientes[numero] = (mano, args, propuesta.con(lleva=lleva))
 
     def otra_vez(self, nombre: str, args: dict, emite) -> bool:
         """Volver a ensenar la tarjeta de algo que se aprobo y no llego a salir. Se prepara de nuevo: el dibujo puede ser otro."""

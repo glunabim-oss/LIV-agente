@@ -124,6 +124,112 @@ class SaleTests(Caso):
         self.assertEqual(entregado.CORREO, ejecuta_correo.ACCION)
 
 
+class AMediasTests(Caso):
+    """Salio, pero no para todos. Lo que no puede pasar: que alguien a quien el servidor rechazo figure con una revision."""
+    MALO = "nadie@rechaza.test"
+
+    def manda_a_dos(self, **mas):
+        return self.manda("Planos/C-101_R02.pdf", para=f"{LUIS}, {self.MALO}", **mas)
+
+    def tienen(self):
+        return [([q["correo"] for q in e["quien"]], e["quedo"]) for e in entregado._vivas()]
+
+    def sin_disco(self, vez=1):
+        """El disco no deja apuntar lo entregado desde la `vez`. Lo demas, si."""
+        de_verdad, van = lugar.guarda, [0]
+
+        def guarda(ruta, dato):
+            if ruta == lugar.ENTREGADO:
+                van[0] += 1
+                if van[0] >= vez:
+                    raise OSError("lleno")
+            return de_verdad(ruta, dato)
+        return mock.patch.object(lugar, "guarda", guarda)
+
+    def cierra_liv(self):
+        entregado._FALTA.clear()
+
+    def setUp(self):
+        super().setUp()
+        self.addCleanup(entregado._FALTA.clear)
+
+    def test_whoever_was_refused_is_said_by_name(self):
+        self.manda_a_dos()
+        v = self.ficha()["lista"][0]
+        self.assertEqual((v["todos"], v["ojo"]), ("Luis Ortega", f"No le llegó a {self.MALO}: el servidor no admitió su dirección."))
+        self.assertIn(f"No le llegó a {self.MALO}", entregado.dice("hospital"))
+
+    def test_if_it_cannot_be_written_down_it_is_said_and_tried_again(self):
+        with self.sin_disco(2):
+            self.assertIn("a quién no le ha llegado no lo he podido apuntar aún", self.manda_a_dos())
+            self.assertEqual(self.tienen(), [([LUIS], "salio")], "mientras, se cuenta como es")
+        self.assertEqual(len(self.crudas()[0]["quien"]), 2)
+        ejecuta_correo.repasa()
+        self.assertEqual(([q["correo"] for q in self.crudas()[0]["quien"]], self.crudas()[0]["quedo"], entregado._FALTA), ([LUIS], "salio", {}))
+
+    def test_if_liv_closes_before_that_it_is_rebuilt_from_the_history(self):
+        with self.sin_disco(2):
+            self.manda_a_dos()
+        self.cierra_liv()
+        self.assertEqual(self.tienen(), [([LUIS], "salio")])
+        self.assertNotIn(self.MALO, json.dumps([f.op.crudo + str(f.op.intentos) for f in almacen.lista(5)]), "sin decir allí quién es")
+        entregado.al_dia()
+        self.assertEqual([q["correo"] for q in self.crudas()[0]["quien"]], [LUIS])
+
+    def test_one_from_before_that_only_says_how_many_is_not_taken_as_given_to_all(self):
+        with self.sin_disco(2):
+            self.manda_a_dos()
+        self.cierra_liv()
+        with mock.patch.object(entregado, "sena", return_value="otra"):       # lo que dejaba la 0.96: cuantos, y no quienes
+            self.assertEqual(self.tienen()[0][1], "parte")
+            v = self.ficha()["lista"][0]
+            self.assertEqual((v["ojo"], v["duda"], v["docs"][0]["marca"]), ("Salió, pero el servidor no admitió una de esas direcciones, y no consta cuál.", False, ""))
+            args = {"para": self.MALO, "asunto": "x", "texto": "x", "adjuntos": [str(self.obra / "Planos/C-101_R02.pdf")]}
+            self.assertNotIn("Ya lo tiene", ejecuta_correo.propone(args).detalle)
+            entregado.al_dia()
+            self.assertEqual(self.crudas()[0]["quedo"], "", "lo que no se sabe no se deja escrito")
+
+    def test_who_was_refused_is_known_even_if_the_line_is_cut_afterwards(self):
+        for como, consta in (("recoge", True), ("pierde", False)):
+            with self.subTest(como):
+                lugar.ENTREGADO.unlink(missing_ok=True)
+                self.salida.corta_tras = como
+                self.salida.copia = (lambda crudo: self.buzon.pon(crudo, "Enviados")) if consta else None
+                try:
+                    dicho = self.manda_a_dos(asunto=como)
+                except Fallo as fallo:
+                    dicho = str(fallo)
+                self.salida.corta_tras = ""
+                self.assertIn(f"El servidor NO ha admitido a: {self.MALO}", dicho)
+                self.assertEqual(self.tienen(), [([LUIS], "salio" if consta else "duda")])
+                self.assertEqual(self.crudas()[0]["quedo"], "salio" if consta else "", "y si ya consta, queda escrito")
+
+    def test_found_later_and_not_knowing_who_was_admitted_it_does_not_say_all(self):
+        self.salida.corta_tras, self.salida.copia = "recoge", lambda crudo: self.buzon.pon(crudo, "Enviados")
+        de_verdad = correo.entrega
+
+        def entrega(*a):
+            try:
+                return de_verdad(*a)
+            except Fallo as fallo:
+                del fallo.malos
+                raise
+        with mock.patch.object(correo, "entrega", entrega):
+            self.manda("Planos/C-101_R02.pdf", para=f"{LUIS}, {MARIA}")
+        self.assertEqual(self.ficha()["lista"][0]["ojo"], "Salió, pero no consta si el servidor admitió todas las direcciones.")
+
+    def test_while_one_is_leaving_the_round_does_not_decide_for_it(self):
+        visto, de_verdad = [], correo.entrega
+
+        def entrega(*a):
+            entregado.al_dia()
+            visto.append(len(self.crudas()))
+            return de_verdad(*a)
+        with mock.patch.object(correo, "entrega", entrega):
+            self.manda("Planos/C-101_R02.pdf")
+        self.assertEqual((visto, self.crudas()[0]["quedo"]), ([1], "salio"))
+
+
 class ProyectoTests(Caso):
     def test_the_folder_says_it_without_the_subject_naming_it(self):
         self.manda("Planos/C-101_R02.pdf", para=MARIA, asunto="Lo hablado")
@@ -251,16 +357,51 @@ class AManoTests(Caso):
 
     def test_one_made_some_other_way_is_kept_as_what_the_person_said(self):
         dicho = entregado.apunta("hospital", ["C-101_R02.pdf"], ["luis ortega"], "whatsapp", "ayer", self.HOY)
-        self.assertEqual(dicho, "Apuntado en «Hospital de Talca»: «C-101_R02.pdf», entregado a Luis Ortega ayer, por WhatsApp.")
+        self.assertEqual(dicho, "Apuntado en «Hospital de Talca»: «C-101_R02.pdf», entregado a Luis Ortega ayer, por WhatsApp. "
+                         "De «C-101_R02.pdf» consta el nombre, no que lo entregado fuera lo mismo que hay ahora en su carpeta.")
         e = self.crudas()[0]
-        self.assertEqual((e["quien"][0]["correo"], e["mano"], bool(e["docs"][0]["huella"])), (LUIS, True, True))
-        self.assertIn("Lo dijo la persona", entregado.dice("hospital"))
+        self.assertEqual((e["quien"][0]["correo"], e["mano"], e["docs"][0]["huella"], bool(e["docs"][0]["entonces"])), (LUIS, True, "", True))
+        self.assertIn("Lo dijo la persona; consta el nombre, no qué contenido llevaba", entregado.dice("hospital"))
         self.assertIn("Sustituye a la revisión 2", ejecuta_correo.propone({"para": LUIS, "asunto": "x", "texto": "x", "adjuntos": [str(self.obra / "Planos/C-101_R03.pdf")]}).detalle,
                       "a quien se lo pasaron por WhatsApp es el mismo del correo")
 
     def test_one_that_is_not_in_the_folder_keeps_only_its_name_and_says_so(self):
         self.assertIn("queda solo el nombre", entregado.apunta(1, ["Cálculos.xlsx"], ["Marta Gil"], "mano", "", self.HOY))
-        self.assertEqual(self.crudas()[0]["docs"][0], {"nombre": "Cálculos.xlsx", "huella": "", "ruta": "", "pesa": 0, "tocado": 0.0})
+        self.assertEqual(self.crudas()[0]["docs"][0], {"nombre": "Cálculos.xlsx", "huella": "", "ruta": "", "pesa": 0, "tocado": 0.0, "entonces": "", "mismo": False})
+
+    def test_the_file_of_today_is_not_proof_of_what_was_given_yesterday(self):
+        """El caso de la auditoria: lo entrego ayer, hoy lo ha cambiado, y hoy lo apunta."""
+        self.archivo("Memoria Rev02.docx", b"corregida hoy")
+        entregado.apunta(1, ["Memoria Rev02.docx"], ["Luis Ortega"], "mano", "ayer", self.HOY)
+        self.assertEqual(self.crudas()[0]["docs"][0]["huella"], "")
+        args = {"para": LUIS, "asunto": "x", "texto": "x", "adjuntos": [str(self.obra / "Memoria Rev02.docx")]}
+        dice = ejecuta_correo.propone(args).detalle
+        self.assertIn("Puede que ya lo tenga", dice)
+        self.assertIn("Consta el nombre, no si era este mismo archivo.", dice)
+        for no in ("es el mismo archivo", "no es igual que este"):
+            self.assertNotIn(no, dice)
+        self.archivo("Memoria Rev02.docx", b"otra vez")
+        self.assertIn("El archivo ha cambiado desde que apuntaste la entrega", self.ficha()["lista"][0]["docs"][0]["dice"])
+
+    def test_only_if_the_person_says_it_was_the_same_file(self):
+        self.archivo("Memoria Rev02.docx", b"igual")
+        self.assertNotIn("consta el nombre", entregado.apunta(1, ["Memoria Rev02.docx"], ["Luis Ortega"], "mano", "ayer", self.HOY, mismo=True))
+        args = {"para": LUIS, "asunto": "x", "texto": "x", "adjuntos": [str(self.obra / "Memoria Rev02.docx")]}
+        self.assertIn("es el mismo archivo", ejecuta_correo.propone(args).detalle)
+        mano = herramientas.por_nombre()["apuntar_entrega"]
+        for dicho, consta in ((None, False), ("si", False), (True, True)):
+            mano.hace({"proyecto": "hospital", "documentos": ["Memoria Rev02.docx"], "quien": ["Marta Gil"], **({} if dicho is None else {"mismo_archivo": dicho})})
+            self.assertEqual(bool(self.crudas()[-1]["docs"][0]["huella"]), consta, dicho)
+
+    def test_those_written_down_before_this_version_stop_claiming_it(self):
+        entregado.apunta(1, ["C-101_R02.pdf"], ["Luis Ortega"], "mano", "", self.HOY, mismo=True)
+        todo = json.loads(lugar.ENTREGADO.read_text(encoding="utf-8"))
+        huella = todo["entregas"][0]["docs"][0]["huella"]
+        for sobra in ("mismo", "entonces"):
+            todo["entregas"][0]["docs"][0].pop(sobra, None)
+        lugar.guarda(lugar.ENTREGADO, todo)
+        d = self.crudas()[0]["docs"][0]
+        self.assertEqual((d["huella"], d["entonces"]), ("", huella))
 
     def test_a_path_does_not_get_out_of_the_folder(self):
         (self.casa / "secreto.txt").write_text("x", encoding="utf-8")

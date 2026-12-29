@@ -342,6 +342,9 @@ falla), sale un botón «Datos dañados» arriba a la derecha.
 - Si es algo tuyo (tareas, agenda, contactos, proyectos, reuniones, pagos…),
   LIV no apunta nada ahí hasta que elijas: «Recuperar la copia de…», que trae
   solo ese archivo y te dice de cuándo es, o «Empezar de cero».
+- Si lo dañado es el apunte de un cambio a medias, te dice qué estaba cambiando,
+  si aún se lee, y no toca reuniones ni proyectos hasta que pulses «Ya lo he
+  mirado». Leerlos, sí.
 - Lo que se rehace solo (los ajustes, el estado de Monday…) lo aparta, sigue
   funcionando y te lo dice.
 
@@ -849,6 +852,9 @@ Lo que hace y lo que no:
   correo entero: de quién, a quién, el asunto, el texto y los adjuntos. Si
   dices que no, no sale. Un correo de más de 10.000 letras no lo envía,
   porque no cabría entero a la vista: puede dejártelo como borrador.
+- TU CLIC VALE PARA LO QUE VES. Si un plano adjunto cambia en el disco mientras
+  la tarjeta espera, aunque se llame igual, LIV no lo envía: te lo dice y te lo
+  vuelve a enseñar. Lo mismo si cambian la cuenta, el texto o tu firma.
 - «Déjalo en borradores» lo guarda en tu carpeta de borradores sin enviar.
 - NINGÚN CORREO SE ENVÍA DOS VECES SOLO. LIV apunta cada uno antes de que
   salga. Si se corta la conexión antes de entregarlo, te dice que no ha salido.
@@ -858,6 +864,8 @@ Lo que hace y lo que no:
   Mientras, a esas personas y con ese asunto no envía otro; los demás, sí.
   Que no esté en "Enviados" puede no probar nada: en muchas cuentas, Hostinger
   incluida, esa copia la deja LIV después de enviar.
+- Si el servidor no admite alguna dirección, te dice cuál, y esa persona no
+  figura entre quienes tienen el documento.
 - Si le pides enviar otra vez un correo igual a uno que ya salió, la tarjeta
   te lo avisa arriba, con la fecha. Si lo escribes tú, te lo dice antes de
   mandarlo: para repetirlo, «Enviar otra vez». Cada clic vale para un correo.
@@ -1378,6 +1386,11 @@ diciéndoselo: «le pasé la R02 de la memoria a Luis por WhatsApp».
   la vieja. «Escribir el correo con la nueva» lo abre con ella adjunta y solo
   para esa gente; lo envías tú.
 - Si el archivo cambia sin subirle la revisión, también lo dice.
+- De lo que apuntas a mano consta el nombre del archivo, no lo que llevaba
+  dentro: el de tu carpeta puede haber cambiado desde entonces. Si era el mismo,
+  márcalo en el formulario o díselo («es el mismo que hay ahora»).
+- Si el servidor no admitió a alguien, sale «No le llegó a…». Si no consta a
+  quién, también lo dice: no lo da por entregado a todos.
 - Antes de enviar te avisa si es más antiguo que el que ya tienen, o si lleva la
   misma revisión que otro que no es igual. Si sustituye a uno, dice a cuál.
 - Una corrección es otra entrega: lo que ya salió no se cambia ni se borra. Solo

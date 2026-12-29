@@ -70,11 +70,13 @@ function pon(ev, alDecidir){
     }
     if(quiere && ev.bandeja && manos.subiendo()){ manos.aviso('Espera a que termine de subir lo que adjuntas.'); return; }
     si.disabled = no.disabled = true;
+    const lleva = ev.bandeja && manos.sello ? manos.sello() : '';       // los adjuntos que tenia delante: si ya son otros, no sale
     sueltaTira();
     caja.remove(); cajas.delete(ev.n);
     LivTablero.paso({decide:quiere});
     // Con el clic va la huella de lo que se tenia delante: si no es lo que hay, LIV no lo hace.
-    if(alDecidir) await alDecidir(quiere); else await manos.decide({n:ev.n, si:quiere, ...(ev.huella ? {huella:ev.huella} : {})}, caja.hilo);
+    if(alDecidir) await alDecidir(quiere); else await manos.decide({n:ev.n, si:quiere, ...(ev.huella ? {huella:ev.huella} : {}),
+      ...(quiere && lleva ? {lleva} : {})}, caja.hilo);
   }
   // Un codigo se explica largo y hay que recorrerlo: lo que hay que mirar bien va pegado a los botones, siempre a la vista.
   if(claro && claro.codigo && claro.ojo) partes.push(crea('p', 'pm-ojo', claro.ojo.join(' ')));

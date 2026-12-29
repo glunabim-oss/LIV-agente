@@ -56,11 +56,11 @@ VISTO = {"enviados": "está en «Enviados»", "entrada": "te llegó a ti tambié
 def _del_correo(o: op.Operacion) -> str:
     intento = o.ultimo
     datos = json.loads(intento.observado[-1].datos) if intento and intento.observado else {}
-    if o.estado == "completada":
+    n = int(datos.get("no_admitio") or 0)
+    if o.estado == "completada" and not n:
         return f"Salió: {VISTO[datos['prueba']]}." if datos.get("prueba") in VISTO else "Salió: tu servidor de correo lo aceptó."
-    if o.estado == "parcial":
-        n = int(datos.get("no_admitio") or 0)
-        return "Salió, pero no para todos: el servidor no admitió " + (f"{n} direcciones." if n > 1 else "una dirección.")
+    if o.estado in ("completada", "parcial"):
+        return "Salió, pero no para todos: el servidor no admitió " + (f"{n} direcciones." if n > 1 else "una dirección.") + (f" Consta que salió: {VISTO[datos['prueba']]}." if datos.get("prueba") in VISTO else "")
     if o.estado == "incierta":
         return "NO SÉ SI SALIÓ: " + ("LIV se cerró mientras lo enviaba." if intento.codigo == "LIV_CERRADA" else "se cortó la conexión cuando el servidor ya lo estaba recibiendo.")
     if o.estado in ("declarada", "resuelta_por_ti"):

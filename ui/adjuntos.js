@@ -95,7 +95,7 @@ function tiraLleva(caja,{en='panel',alPintar=()=>{}}={}){
     nota.textContent=panel
       ?(hay?(hay===1?'1 archivo':hay+' archivos')+' · '+lleva.pesan+' de '+lleva.caben+'. Dime a quién se lo mando: irán en ese correo.'
            :'')
-      :hay?'Salen con este correo.':en==='hoja'?'O suéltalos aquí.':'Ninguno. Puedes adjuntar archivos antes de aprobar.';
+      :hay?'Salen con este correo.':en==='hoja'?'O suéltalos aquí.':'Tú no has añadido ninguno. Puedes hacerlo antes de aprobar.';
     partes.push(nota,elige);
     caja.replaceChildren(...partes);
     alPintar();
@@ -143,5 +143,5 @@ function sueltaEnLaVentana(e){
   adjunta(archivos);
 }
 
-return { conecta, mira: miraLleva, pon: adjunta, quita: quitaLleva, puestos: () => lleva, subiendo: () => subiendo, tira: tiraLleva, sobre: sobreLaVentana, suelta: sueltaEnLaVentana };
+return { conecta, mira: miraLleva, pon: adjunta, quita: quitaLleva, puestos: () => lleva, subiendo: () => subiendo, sello: () => lleva.sello || '', tira: tiraLleva, sobre: sobreLaVentana, suelta: sueltaEnLaVentana };
 })();
