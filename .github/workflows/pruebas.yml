@@ -91,6 +91,7 @@ jobs:
         run: git archive --prefix=LIV/ --format=zip -o "$RUNNER_TEMP/liv.zip" HEAD
       - name: Una orden la instala, y otra vez no estropea nada
         run: |
+          sudo ss -ltnp '( sport = :80 or sport = :443 )'
           sudo env LIV_ZIP="$RUNNER_TEMP/liv.zip" LIV_SIN_COMPROBAR=1 bash instalar/servidor.sh liv.prueba.localhost
           sudo env LIV_ZIP="$RUNNER_TEMP/liv.zip" LIV_SIN_COMPROBAR=1 bash instalar/servidor.sh
       - name: Se entra con su codigo y su PIN, y al reiniciar no se pierde nada
@@ -99,7 +100,9 @@ jobs:
           bash tests/servidor_de_verdad.sh liv.prueba.localhost
       - name: Lo que ha dicho el servicio
         if: always()
-        run: sudo journalctl -u liv -u caddy --no-pager -n 60
+        run: |
+          sudo ss -tanp '( sport = :80 or sport = :443 )'
+          sudo journalctl -u liv -u caddy --no-pager -n 60
 
   # Lo que le pasa a quien baja el ZIP en un PC cualquiera: sin Python, sin
   # tarjeta grafica y sin nada de LIV. Los Windows de GitHub no tienen grafica.

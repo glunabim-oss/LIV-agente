@@ -188,8 +188,12 @@ printf '[Unit]\nStartLimitIntervalSec=0\n[Service]\nRestart=on-failure\nRestartS
 systemctl daemon-reload
 systemctl enable -q liv caddy
 systemctl restart liv
-# Si ya esta en marcha se le cambia la configuracion sin pararlo.
-systemctl reload-or-restart caddy || for _ in $(seq 15); do sleep 2; systemctl is-active -q caddy && break; done
+# Si otro programa tiene cogida la entrada (80 y 443), Caddy no puede arrancar: se espera un poco, y si no la suelta se dice cual es.
+otros(){ ss -ltnpH '( sport = :80 or sport = :443 )' 2>/dev/null | grep -v '"caddy"' || true; }
+for _ in $(seq 30); do [ -z "$(otros)" ] && break; sleep 2; done
+[ -z "$(otros)" ] || para "otro programa ocupa la entrada web de este servidor ($(otros | grep -oE '"[^"]+"' | sort -u | tr -d '"' | tr '\n' ' ')). LIV necesita un servidor para ella."
+# No se recarga en marcha: si la configuracion nueva no entra, systemd se queda esperando.
+systemctl restart caddy || for _ in $(seq 30); do sleep 2; systemctl is-active -q caddy && break; done
 [ "${LIV_SIN_COMPROBAR:-}" = 1 ] && exit 0
 for _ in $(seq 60); do
   curl -fsS -m 5 -o /dev/null "https://$DIRECCION/" 2>/dev/null && BIEN=1 && break
