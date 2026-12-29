@@ -30,3 +30,8 @@ instalar/requisitos-servidor.txt text eol=lf
 *.xlsx binary
 *.pptx binary
 /taller export-ignore
+/instalador export-ignore
+*.ico binary
+*.bmp binary
+*.iss text eol=crlf
+*.cs text eol=lf

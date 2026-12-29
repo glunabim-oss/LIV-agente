@@ -106,6 +106,99 @@ def concede_microfono(perfil: Path, direccion: str) -> str:
     return "puesto"
 
 
+# Como se llama LIV para la barra de tareas: el mismo nombre que llevan sus iconos (instalador/liv.iss).
+NOMBRE = "GELA.LIV"
+ICONO = Path(__file__).resolve().parent.parent / "LIV.exe"         # solo lo hay si se puso con el instalador
+
+
+def _ventanas() -> list[int]:
+    """Las ventanas de LIV: de Edge o Chrome, y que se llaman «LIV» a secas. Una pestana del navegador lleva algo detras."""
+    user32 = ctypes.windll.user32
+    firma, halladas = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p), []
+
+    def mira(ventana, _):
+        texto, clase = ctypes.create_unicode_buffer(64), ctypes.create_unicode_buffer(64)
+        user32.GetWindowTextW(ctypes.c_void_p(ventana), texto, 64)
+        user32.GetClassNameW(ctypes.c_void_p(ventana), clase, 64)
+        if texto.value == "LIV" and clase.value == "Chrome_WidgetWin_1" and user32.IsWindowVisible(ctypes.c_void_p(ventana)):
+            halladas.append(ventana)
+        return True
+    user32.EnumWindows(firma(mira), None)
+    return halladas
+
+
+class _Clave(ctypes.Structure):
+    _fields_ = [("grupo", ctypes.c_ubyte * 16), ("cual", ctypes.c_ulong)]
+
+
+class _Valor(ctypes.Structure):                    # PROPVARIANT con un texto dentro
+    _fields_ = [("tipo", ctypes.c_ushort), ("nada", ctypes.c_ushort * 3), ("texto", ctypes.c_wchar_p), ("mas", ctypes.c_void_p)]
+
+
+# {9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3}, el grupo de System.AppUserModel, y {886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99}, IPropertyStore.
+_GRUPO = bytes.fromhex("55284c9f799f394ba8d0e1d42de1d5f3")
+_ALMACEN = bytes.fromhex("eb8e6d88f28c46448d02cdba1dbdcf99")
+_ORDEN, _DIBUJO, _LEE, _ES = 2, 3, 4, 5            # RelaunchCommand, RelaunchIconResource, RelaunchDisplayNameResource, ID
+
+
+def _con_almacen(ventana: int, hace):
+    """Abrir las propiedades de una ventana, usarlas y soltarlas. Los numeros son el orden de los metodos de IPropertyStore."""
+    almacen = ctypes.c_void_p()
+    ctypes.windll.ole32.CoInitialize(None)         # si ya lo estaba, no pasa nada
+    pide = ctypes.windll.shell32.SHGetPropertyStoreForWindow
+    pide.argtypes, pide.restype = [ctypes.c_void_p, ctypes.c_char_p, ctypes.POINTER(ctypes.c_void_p)], ctypes.c_long
+    if pide(ventana, _ALMACEN, ctypes.byref(almacen)) != 0 or not almacen:
+        return None
+    tabla = ctypes.cast(almacen, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents
+
+    def metodo(cual, *tipos):
+        f = ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p, *tipos)(tabla[cual])
+        return lambda *x: f(almacen, *x)
+    try:
+        return hace(metodo)
+    finally:
+        metodo(2)()                                # Release
+
+
+def _clave(cual: int) -> _Clave:
+    return _Clave((ctypes.c_ubyte * 16)(*_GRUPO), cual)
+
+
+def marca() -> bool:
+    """Que la barra de tareas sepa que esa ventana es LIV y no Edge: se junta con su icono, y si se ancla, al pulsarla abre LIV.
+    True si ya no hay nada mas que hacer."""
+    if os.name != "nt" or not ICONO.is_file():
+        return True
+    pares = ((_ORDEN, f'"{ICONO}"'), (_LEE, "LIV"), (_DIBUJO, f"{ICONO},0"), (_ES, NOMBRE))     # el nombre, el ultimo: asi lo pide Windows
+
+    def pon(metodo):
+        escribe = metodo(6, ctypes.POINTER(_Clave), ctypes.POINTER(_Valor))
+        bien = [escribe(ctypes.byref(_clave(cual)), ctypes.byref(_Valor(31, (ctypes.c_ushort * 3)(), texto, None))) == 0 for cual, texto in pares]
+        return all(bien)
+    try:
+        hechas = [_con_almacen(v, pon) for v in _ventanas()]
+        return bool(hechas) and all(hechas)
+    except (AttributeError, OSError, ValueError):
+        return False
+
+
+def marcada() -> list[str]:
+    """El nombre que tiene puesto cada ventana de LIV. Para las comprobaciones."""
+    def lee(metodo):
+        valor = _Valor()
+        metodo(5, ctypes.POINTER(_Clave), ctypes.POINTER(_Valor))(ctypes.byref(_clave(_ES)), ctypes.byref(valor))
+        return valor.texto if valor.tipo == 31 else ""
+    return [_con_almacen(v, lee) or "" for v in _ventanas()]
+
+
+def pregunta(texto: str) -> bool:
+    """Un si o no de Windows, para cuando aun no hay ventana de LIV donde preguntar."""
+    try:
+        return ctypes.windll.user32.MessageBoxW(None, texto, "LIV", 0x4 | 0x30 | 0x10000) == 6       # si/no, aviso, delante
+    except (AttributeError, OSError):
+        return False
+
+
 def abre(enlace: str, perfil: Path, medida: str = "1180,860"):
     """Abrir LIV en su ventana, con el microfono ya permitido. Devuelve el proceso, o None
     si no hay navegador."""

@@ -7,16 +7,18 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const calma=()=>new Promise(r=>setTimeout(r,5));
-async function abre(contesta,{hash='',agente='Mozilla/5.0 (Linux; Android 15; SM-X710) Chrome/140 Safari'}={}){
+async function abre(contesta,{hash='',app=false,agente='Mozilla/5.0 (Linux; Android 15; SM-X710) Chrome/140 Safari'}={}){
   const ids={},pedido=[],guarda={},ido=[];
   const $=id=>ids[id]||(ids[id]={value:'',textContent:'',hidden:false,disabled:false,focus(){}});
   const ctx={document:{getElementById:$},navigator:{userAgent:agente,maxTouchPoints:5},location:{hash,replace:a=>ido.push(a)},history:{replaceState:()=>{ctx.location.hash=''}},
     sessionStorage:{setItem:(k,v)=>{guarda[k]=v}},Intl,Error,JSON,String,decodeURIComponent,
     fetch:async(ruta,que)=>{pedido.push([ruta,JSON.parse(que.body)]);const r=contesta(ruta,JSON.parse(que.body));if(r instanceof Error)throw r;return {ok:!r.error,json:async()=>r}}};
+  const oyen={};
+  Object.assign(ctx,{matchMedia:()=>({matches:app}),addEventListener:(q,f)=>{oyen[q]=f}});
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../ui/entrada.js'),'utf8'),ctx);
   await calma();
-  return {$,pedido,guarda,ido,manda:async()=>{await ids.hoja.onsubmit({preventDefault(){}});await calma()}};
+  return {$,oyen,pedido,guarda,ido,manda:async()=>{await ids.hoja.onsubmit({preventDefault(){}});await calma()}};
 }
 
 test('Un aparato nuevo pone código y PIN, y la clave de la sesión no va en la dirección',async()=>{
@@ -56,4 +58,26 @@ test('Si lo han quitado, vuelve a pedir el código',async()=>{
 test('Con la sesión abierta entra sin preguntar; sin internet, lo dice',async()=>{
   assert.deepEqual((await abre(()=>({aparato:'Tablet',clave:'c'}))).ido,['/liv']);
   assert.match((await abre(()=>new Error('x'))).$('espera').textContent,/No llego al servidor/);
+});
+
+const IPAD='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15';
+test('En la tablet y en el celular ofrece instalarse; en un iPad avisa de hacerlo antes del código',async()=>{
+  const v=await abre(()=>({}));
+  assert.equal(v.$('app').hidden,false);
+  assert.match(v.$('comoApp').textContent,/menú del navegador/);
+  assert.match((await abre(()=>({}),{agente:IPAD})).$('comoApp').textContent,/antes de poner el código/);
+  const dentro=await abre(()=>({}),{app:true});
+  assert.equal(dentro.$('comoApp').textContent,'','dentro de la app ya no lo ofrece');
+});
+test('Si el navegador deja, se instala con un botón',async()=>{
+  const v=await abre(()=>({}));
+  let pide=0;
+  v.oyen.beforeinstallprompt({preventDefault(){},prompt:async()=>{pide++},userChoice:Promise.resolve({outcome:'dismissed'})});
+  assert.equal(v.$('instala').hidden,false);
+  await v.$('instala').onclick();
+  assert.equal(pide,1);
+  assert.equal(v.$('instala').hidden,true);
+  assert.match(v.$('comoApp').textContent,/menú del navegador/,'si dice que no, queda dicho cómo');
+  await v.$('instala').onclick();
+  assert.equal(pide,1,'esa invitación vale una vez');
 });

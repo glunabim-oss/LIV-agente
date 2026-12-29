@@ -4,12 +4,11 @@
   liv_nube.py codigo     un codigo para dar de alta la tablet (o el PC, con «codigo pc»), por si te quedas fuera
   liv_nube.py aparatos   quien puede entrar
 
-Hace con su propio latido lo que en el PC marca la ventana, y se pone al dia sola de madrugada, solo con versiones que han pasado todas
-sus comprobaciones. Si la nueva no arranca, instalar/cambia.py deja la de antes.
+Hace con su propio latido lo que en el PC marca la ventana, y se pone al dia sola en cuanto hay una version que ha pasado todas sus
+comprobaciones y nadie la esta usando. Si la nueva no arranca, instalar/cambia.py deja la de antes.
 """
 from __future__ import annotations
 
-import datetime as dt
 import os
 import queue
 import signal
@@ -28,7 +27,7 @@ from nucleo.servidor import Liv, Servidor         # noqa: E402
 PUERTO = 47831
 LATIDO = 5.0                    # segundos
 SIN_VENTANA = 12.0              # segundos sin que ninguna ventana pregunte para latir por su cuenta
-DE_NOCHE = range(3, 6)          # las horas en que se pone al dia, si no esta haciendo nada
+NADIE = 5 * 60.0                # segundos sin ninguna ventana abierta para ponerse al dia: reiniciarse pide otra vez el PIN
 
 
 class SinMotores:
@@ -62,12 +61,12 @@ def _late(liv: Liv) -> None:
     liv.retoma.por_registrar()
 
 
-def _al_dia(liv: Liv, hoy: list) -> bool:
-    """Una vez cada noche. True si hay que reiniciar para poner la version nueva."""
-    ahora = dt.datetime.now()
-    if ahora.hour not in DE_NOCHE or hoy[0] == ahora.date() or liv.ocupada() or not actualiza.se_puede():
+def _al_dia(liv: Liv, vez: list) -> bool:
+    """Cada pocos minutos, si nadie la esta usando. True si hay que reiniciar para poner la version nueva."""
+    ahora = time.monotonic()
+    if vez[0] and ahora - vez[0] < actualiza.CADA or liv.pulso and ahora - liv.pulso < NADIE or liv.ocupada() or not actualiza.se_puede():
         return False
-    hoy[0] = ahora.date()
+    vez[0] = ahora                                 # tambien si falla: no se insiste antes
     actualiza.mira()
     if actualiza.hay() is None:
         return False
@@ -117,9 +116,9 @@ def main() -> int:
             liv.decir.append(dicho)
     except Exception as exc:                      # noqa: BLE001
         averias.de_fondo(exc, "version y copia")
-    hoy: list = [None]
+    vez: list = [0.0]
     while not liv.salir.wait(LATIDO):
-        for que, hace in (("latido", lambda: _late(liv)), ("version y copia", lambda: _al_dia(liv, hoy))):
+        for que, hace in (("latido", lambda: _late(liv)), ("version y copia", lambda: _al_dia(liv, vez))):
             try:
                 if hace():
                     liv.reinicia = True

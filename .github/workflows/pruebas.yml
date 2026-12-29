@@ -79,6 +79,58 @@ jobs:
           python -E -s -B -m nucleo.comprobar || true
           test -f "$LOCALAPPDATA/GELA/LIV/agente/comprobacion.json"
 
+  # El programa de instalar: se hace, se usa como lo usaria una persona, y se guarda para entregarlo.
+  instalador:
+    name: El instalador de Windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Hacerlo
+        shell: pwsh
+        run: ./instalador/hace.ps1 -Sale sale
+      - name: Instalar, abrir desde el icono, instalar encima, ponerse al dia y desinstalar
+        shell: pwsh
+        run: ./instalador/prueba.ps1 -Instalador (Resolve-Path sale/LIV-instalador.exe).Path
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LIV-instalador
+          path: sale/LIV-instalador.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  # Con todo en verde, y solo en main: el instalador de esta version, donde se descarga. Una version ya entregada no se cambia.
+  entrega:
+    name: Entregar el instalador
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [pruebas, servidor, pc-limpio, instalador]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: LIV-instalador
+      - name: Ponerlo en Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(sed -n 's/^VERSION = "\([0-9.]*\)"/\1/p' nucleo/__init__.py)
+          test -n "$V"
+          if gh release view "v$V" >/dev/null 2>&1; then echo "La $V ya esta entregada."; exit 0; fi
+          {
+            echo "Descarga **LIV-instalador.exe** y abrelo. Es para Windows 10 u 11 de 64 bits y no pide permisos de administrador."
+            echo
+            echo "Si Windows avisa de que no lo conoce: **Mas informacion**, **Ejecutar de todas formas**. Todavia no lleva firma digital."
+            echo
+            echo "Si ya tienes LIV instalada no hace falta: se pone al dia ella sola."
+            echo
+            echo "SHA-256: \`$(sha256sum LIV-instalador.exe | cut -d' ' -f1)\`"
+          } > notas.md
+          gh release create "v$V" LIV-instalador.exe --target "$GITHUB_SHA" --title "LIV $V beta" --notes-file notas.md --latest
+
   # LIV en un servidor: la orden que se le da a la persona, entera, en un Ubuntu con systemd. Solo cambia el certificado, que aqui
   # lo firma el propio Caddy (la direccion no es de internet).
   servidor:

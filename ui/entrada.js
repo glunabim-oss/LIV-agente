@@ -48,6 +48,34 @@ $('hoja').onsubmit = async e => {
     mal(x.message);
   }
 };
+// Como app: con su icono, a pantalla completa y sin las barras del navegador. Dentro de ella ya no se ofrece.
+const enApp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+function ofrece(){
+  const cual = comoSeLlama();
+  if(enApp() || cual === 'Navegador') return;
+  // En iPhone y iPad la app no comparte nada con Safari: lo que se diera de alta antes habria que repetirlo.
+  $('comoApp').textContent = cual === 'iPad' || cual === 'iPhone'
+    ? 'Hazlo antes de poner el código: en Safari, pulsa Compartir y «Añadir a pantalla de inicio». Luego abre LIV desde su icono y pon ahí el código.'
+    : 'Abre el menú del navegador (⋮) y pulsa «Instalar app» o «Añadir a pantalla de inicio». Luego ábrela desde su icono.';
+  $('app').hidden = false;
+}
+let puesta = null;                                // lo que da el navegador cuando se deja instalar con un boton
+addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  if(enApp()) return;
+  puesta = e;
+  $('comoApp').textContent = 'Con su icono y a pantalla completa, como cualquier otra.';
+  $('instala').hidden = $('app').hidden = false;
+});
+$('instala').onclick = async () => {
+  if(!puesta) return;
+  const e = puesta; puesta = null; $('instala').hidden = true;
+  await e.prompt();
+  if((await e.userChoice).outcome !== 'accepted') ofrece();
+};
+addEventListener('appinstalled', () => { $('instala').hidden = true; $('comoApp').textContent = 'Instalada. Ábrela desde su icono.'; });
+ofrece();
+
 $('cambia').onclick = () => { mal(''); pinta(true); };
 
 (async () => {

@@ -279,7 +279,7 @@ def pide_recuperar(nombre) -> None:
     if ruta is None:
         raise Fallo("Esa copia ya no está.", "COPIA_FALTA", 404)
     if not actualiza.se_puede():
-        raise Fallo("Para recuperar una copia, abre LIV con INICIAR_LIV.cmd.", "COPIA_INICIA", 409)
+        raise Fallo("Para recuperar una copia, abre LIV con su icono o con INICIAR_LIV.cmd.", "COPIA_INICIA", 409)
     actualiza._libre()
     try:
         archivos.baja(ruta)

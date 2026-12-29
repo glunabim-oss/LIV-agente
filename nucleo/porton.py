@@ -29,7 +29,11 @@ ANYO = 366 * 86400
 APARATO, SESION = "__Host-liv", "__Host-liv-sesion"
 ENTRADA = {"/": ("entrada.html", "text/html"), "/entrada.js": ("entrada.js", "text/javascript"), "/entrada.css": ("entrada.css", "text/css"),
            "/liv.webmanifest": ("liv.webmanifest", "application/manifest+json"), "/icono-liv.png": ("icono-liv.png", "image/png"),
+           "/icono-liv-192.png": ("icono-liv-192.png", "image/png"),
            **{r: ARCHIVOS[r] for r in ("/icono-liv.svg", "/nombre-liv.svg", "/gela.svg", "/selawik-400.woff2", "/selawik-600.woff2", "/selawik-700.woff2")}}
+# La misma cabecera que la entrada: si se instala como app estando ya dentro, que tambien sea LIV entera y no una pestana suelta.
+DE_APP = (b'<link rel="icon" href="/icono-liv.svg">', b'<link rel="icon" href="/icono-liv.svg"><link rel="apple-touch-icon" href="/icono-liv.png">'
+          b'<link rel="manifest" href="/liv.webmanifest">')
 SOLAS = ("pulso", "estado", "tablero", "sesion", "oido", "trabajos", "taller", "voz_consumo")      # lo que la ventana pide sin que nadie toque nada
 CABE_ENTRADA, CABE_GEMELA = 4096, 16 * 1024 * 1024
 
@@ -118,7 +122,8 @@ class PuertaNube(Puerta):
                 return
             nombre, tipo = hay
         texto = tipo.startswith(("text/", "application/json", "application/manifest", "image/svg+xml"))
-        self._responde((WEB / nombre).read_bytes(), tipo + ("; charset=utf-8" if texto else ""))
+        crudo = (WEB / nombre).read_bytes()
+        self._responde(crudo.replace(*DE_APP, 1) if ruta == "/liv" else crudo, tipo + ("; charset=utf-8" if texto else ""))
 
     def _cuerpo(self) -> bytes:
         """Primero quien es, y luego lo que trae."""

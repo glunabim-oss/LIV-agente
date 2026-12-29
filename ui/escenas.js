@@ -47,8 +47,11 @@ function pon(nombre, callada){                   // `callada`: el correo se va a
   escena = nombre;
   document.body.dataset.escena = nombre;
   if(nombre !== 'monday') delete document.body.dataset.ancho;      // el ancho entero es solo de los tableros
-  for(const b of document.querySelectorAll('#temas [data-escena]'))
-    b.setAttribute('aria-pressed', String(b.dataset.escena === (MODULO[nombre] || nombre)));
+  for(const b of document.querySelectorAll('#temas [data-escena]')){
+    const esta = b.dataset.escena === (MODULO[nombre] || nombre);
+    b.setAttribute('aria-pressed', String(esta));
+    if(esta && cambia && b.scrollIntoView) b.scrollIntoView({block:'nearest', inline:'center'});      // en un celular la barra no cabe entera
+  }
   LivMarco.escena(nombre);
   if(!manos) return true;
   if(cambia && manos.llega) manos.llega(nombre);

@@ -7,6 +7,7 @@ otra vez, la segunda deja un aviso, la primera pone su ventana delante, y la seg
 from __future__ import annotations
 
 import os
+import subprocess
 import time
 from pathlib import Path
 
@@ -47,7 +48,46 @@ def coge() -> bool:
         return False
     _COGIDO.append(f)
     _quita_aviso()                                 # uno viejo no abre nada
+    try:
+        _cierra().unlink(missing_ok=True)
+        _numero().write_text(str(os.getpid()), encoding="ascii")
+    except OSError:
+        pass
     return True
+
+
+def _cierra() -> Path:
+    return lugar.AGENTE / "cierra-liv"
+
+
+def _numero() -> Path:
+    return lugar.AGENTE / "abierta.pid"
+
+
+def piden_cerrar() -> bool:
+    """El instalador de Windows (instalador/liv.iss) pide que se cierre para poner otra version. Quien lo pone lo quita."""
+    return _cierra().exists()
+
+
+def cierra_colgada() -> bool:
+    """Cerrar la LIV que tiene cogido el sitio y no contesta, con todo lo que abrio. Solo si ese numero sigue siendo un Python: Windows
+    los reparte otra vez. True si ya se puede seguir."""
+    if os.name != "nt":
+        return False
+    callado = {"capture_output": True, "timeout": 20, "creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0)}
+    try:
+        numero = str(int(_numero().read_text(encoding="ascii").strip()))
+        quien = subprocess.run(["tasklist", "/FI", "PID eq " + numero, "/FO", "CSV", "/NH"], **callado).stdout.decode("ascii", "replace")
+        if not quien.lower().lstrip().startswith('"python'):
+            return False
+        subprocess.run(["taskkill", "/F", "/T", "/PID", numero], **callado)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return False
+    for _ in range(20):
+        if coge():
+            return True
+        time.sleep(CADA)
+    return False
 
 
 def suelta() -> None:

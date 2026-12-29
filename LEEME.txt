@@ -8,10 +8,15 @@ mira «SI VIENES DE ALPHA», al final de esta guía.
 
 PARA EMPEZAR
 ------------
-1. Extrae el ZIP entero en una carpeta nueva.
-2. Abre INICIAR_LIV.cmd. La primera vez se prepara sola (necesita internet).
-   No hay que instalar nada antes: si el PC no tiene Python 3.12, LIV se
-   trae el suyo (15 MB) a su carpeta, sin tocar Windows ni pedir permisos.
+1. Descarga LIV-instalador.exe y ábrelo. Está siempre en esta dirección:
+
+https://github.com/glunabim-oss/LIV-agente/releases/latest
+
+   Si Windows dice que no lo conoce, pulsa «Más información» y «Ejecutar de
+   todas formas»: LIV todavía no lleva firma digital, que se compra aparte.
+   No pide permisos de administrador. Necesita internet la primera vez: si
+   el PC no tiene Python 3.12, LIV se trae el suyo a su carpeta.
+2. Abre LIV con su icono, en el escritorio o en el menú Inicio.
 3. La pantalla te pide tu clave de Claude. Se consigue en platform.claude.com,
    en "API keys". Pégala una vez: se guarda solo en este PC. LIV pregunta a
    Claude si vale antes de guardarla; si la copiaste mal, te lo dice y te deja
@@ -22,6 +27,18 @@ PARA EMPEZAR
    También puedes escribirle.
    El micrófono ya viene permitido en la ventana de LIV: no hay que aceptar
    nada. El permiso es solo para esa ventana, no para tu navegador de siempre.
+
+INSTALADA O DEL ZIP. Es la misma LIV y usa los mismos datos. Instalada tiene su
+icono, no abre la ventana negra y se desinstala como cualquier programa. Si la
+usabas desde el ZIP, instala, comprueba que abre con lo tuyo y borra aquella
+carpeta. Los archivos .cmd que nombra esta guía están en el menú Inicio, en
+«Carpeta de LIV». Con el ZIP se abre INICIAR_LIV.cmd, como siempre.
+Al desinstalarla se va el programa y se quedan tus datos, por si vuelves.
+
+LAS VERSIONES NUEVAS. LIV mira al abrirse y cada cinco minutos si hay otra. En
+cuanto la hay y ha pasado sus comprobaciones sale el aviso arriba, y se pone
+con un clic. No hay que volver a bajar el instalador. Si la nueva no arranca,
+vuelve sola a la de antes.
 
 No hay que abrir nada más. La primera vez, la pantalla pregunta cómo quieres
 que te escuche y te hable. Se cambia cuando quieras con el botón "voz", en
@@ -379,6 +396,14 @@ sudo bash servidor.sh
    sin tu PC.
 5. Y «Añadir una tablet o un teléfono»: sale otro código. En la tablet abre
    esa dirección, pon el código y elige un PIN de seis cifras o más.
+
+COMO APP, EN LA TABLET Y EN EL CELULAR. Es la misma dirección en los dos, y
+cada aparato pide su propio código. Para tenerla con su icono y a pantalla
+completa:
+- Android (Chrome): menú de los tres puntos, «Instalar app» o «Añadir a
+  pantalla de inicio». Luego ábrela desde su icono.
+- iPhone y iPad (Safari): Compartir, «Añadir a pantalla de inicio». Hazlo antes
+  de poner el código: ábrela desde su icono y ponlo ahí.
 El código vale una sola vez y diez minutos. Para pedir otro desde el servidor:
 liv codigo (para una tablet) o liv codigo pc.
 
@@ -401,8 +426,9 @@ LO QUE CONVIENE SABER
   los hace el servidor, para que no salgan dos veces.
 - En la tablet no se guardan adjuntos en carpetas, y Gmail o Google Calendar
   no se pueden conectar desde allí.
-- El servidor se actualiza solo de madrugada, y solo a versiones comprobadas.
-  Si una no arranca, vuelve a la anterior.
+- El servidor se actualiza solo, a versiones comprobadas, cuando nadie lo usa
+  en cinco minutos. Después hay que volver a poner el PIN. Si una no arranca,
+  vuelve a la anterior.
 
 SI SE CIERRA O SE RECARGA A MITAD
 - Recargar la ventana (F5) no pierde nada: vuelve lo último que hablaste, y

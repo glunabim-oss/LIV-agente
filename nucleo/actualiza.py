@@ -22,15 +22,15 @@ import urllib.error
 import zipfile
 from pathlib import Path, PurePosixPath
 
-from . import VERSION, almacen, encargos, historial, lugar, red, reunion
+from . import BETA, VERSION, almacen, encargos, historial, lugar, red, reunion
 from .errores import Fallo
 
 REPO = "glunabim-oss/LIV-agente"
 API = f"https://api.github.com/repos/{REPO}/"
 CODIGO = f"https://codeload.github.com/{REPO}/zip/"
 RAMA = "main"
-CADA = 6 * 3600                 # segundos entre dos miradas
-MIRADAS = 6                     # versiones hacia atras en las que se busca una comprobada
+CADA = 5 * 60                   # segundos entre dos miradas: que una version nueva se sepa enseguida. GitHub deja sesenta a la hora
+MIRADAS = 4                     # versiones hacia atras en las que se busca una comprobada
 COMPROBACIONES = 3              # las que tiene que haber pasado: Windows, Linux y un Windows sin nada
 PESA, SUELTO = 150_000_000, 600_000_000
 REINICIA = 75                   # con este codigo de salida, INICIAR_LIV.cmd pone lo que haya y vuelve a abrir LIV
@@ -119,10 +119,10 @@ def mira() -> None:
 
 def con_el_pulso() -> None:
     """De vez en cuando, aparte y sin molestar."""
-    if time.monotonic() - _VISTO[0] < 600 and _VISTO[0]:
+    if time.monotonic() - _VISTO[0] < CADA and _VISTO[0]:
         return
-    _VISTO[0] = time.monotonic()
-    if se_puede() and time.time() - float(_todo().get("mirado") or 0) > CADA:
+    _VISTO[0] = time.monotonic()                   # tambien si luego no se llega: no se insiste antes
+    if se_puede():
         threading.Thread(target=mira, daemon=True, name="liv-version").start()
 
 
@@ -175,6 +175,14 @@ def _libre() -> None:
         raise Fallo("Estoy grabando una reunión. Termínala y me reinicio.", "OCUPADA", 409)
 
 
+def libre() -> bool:
+    try:
+        _libre()
+        return True
+    except Fallo:
+        return False
+
+
 def _escribible() -> None:
     prueba = PROGRAMA / f".liv-{os.getpid()}"
     try:
@@ -189,7 +197,7 @@ def prepara() -> dict:
     """Bajar la version nueva, revisarla y dejarla al lado. Al reiniciar se pone."""
     nueva = hay()
     if not se_puede():
-        raise Fallo("Esta LIV no se abrió con INICIAR_LIV.cmd, así que no puedo cambiarla yo.", "ACTUALIZA_NO", 409)
+        raise Fallo("Esta LIV no se abrió con su icono ni con INICIAR_LIV.cmd, así que no puedo cambiarla yo.", "ACTUALIZA_NO", 409)
     if nueva is None:
         raise Fallo("No hay una versión más nueva.", "ACTUALIZA_NADA", 409)
     _libre()
@@ -276,5 +284,5 @@ def ha_arrancado() -> str:
 
 def estado() -> dict:
     nueva = hay()
-    return {"version": VERSION, "solo": lugar.nube(), "se_puede": se_puede() and not lugar.nube(), "nueva": nueva and {"version": nueva["version"], "titulo": nueva["titulo"]},
+    return {"version": VERSION, "beta": BETA, "solo": lugar.nube(), "se_puede": se_puede() and not lugar.nube(), "nueva": nueva and {"version": nueva["version"], "titulo": nueva["titulo"]},
             "mirado": _todo().get("mirado") or 0, "va": _VA["que"], "mal": _VA["mal"], "anterior": anterior() if se_puede() else ""}

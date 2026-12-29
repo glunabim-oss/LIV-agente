@@ -114,6 +114,9 @@ class EntrarTests(Casa):
         estado, pagina = n.pide("/", metodo="GET")
         self.assertEqual(estado, 200)
         self.assertNotIn(b"puente.js", pagina)
+        manifiesto = n.pide("/liv.webmanifest", metodo="GET")[1]
+        for icono in manifiesto["icons"]:             # sin ellos la tablet no deja instalarla como app
+            self.assertEqual(n.pide(icono["src"], metodo="GET")[0], 200, icono["src"])
         for ruta in ("/liv", "/puente.js", "/index.html", "/liv_nube.py", "/../nucleo/lugar.py"):
             self.assertEqual(n.pide(ruta, metodo="GET")[0], 303, ruta)
         for ruta in ("/api/estado", "/api/turno", "/api/permiso", "/api/salir"):

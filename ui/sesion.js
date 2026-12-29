@@ -45,7 +45,7 @@ function crea(manos){
       let d;
       try{ d = await manos.dame('sesion', id ? {turno:id, sec} : {turno:'', sec, pedido}); mal = 0; }
       catch(e){
-        if(e.dicho || ++mal >= INTENTOS) throw Error('Se cortó la conexión con LIV a mitad de lo que hacía. Vuelve a abrir INICIAR_LIV.cmd: al abrirse te dirá si quedó algo a medias.');
+        if(e.dicho || ++mal >= INTENTOS) throw Error('Se cortó la conexión con LIV a mitad de lo que hacía. Vuelve a abrirla (su icono, o INICIAR_LIV.cmd): al abrirse te dirá si quedó algo a medias.');
         await espera(CADA);
         continue;
       }

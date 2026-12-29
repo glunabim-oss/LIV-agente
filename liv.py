@@ -1,14 +1,17 @@
 """Arranca LIV: el servidor local, la tecla de llamada, la voz y la ventana."""
 from __future__ import annotations
 
+import os
 import sys
 import threading
 import time
+import webbrowser
 
 from nucleo import VERSION, actualiza, averias, conectores, copia, correo, ejecuta_correo, enlace, gemela, instala, limpia, lugar, montaje, nube, pc, pedidos, personalidad, programas, tareas, tecla, unica, ventana, vozpro
 from nucleo.errores import Fallo
 from nucleo.servidor import Liv, Servidor
 
+SIN_CONSOLA = bool(os.environ.get("LIV_SIN_CONSOLA"))       # la abre LIV.exe, el del instalador: nadie ve lo que se escribe aqui
 SIN_VENTANA = 150          # segundos sin noticias de la ventana para darla por cerrada
 # Lo que la ventana cuenta de su permiso de microfono.
 MICRO = {"granted": "El microfono ya esta permitido en la ventana.",
@@ -29,9 +32,13 @@ def main() -> int:
         if como == "viene":
             return 0
         if como == "nada":
-            print("La LIV que esta abierta no contesta. Cierra su ventana negra y vuelve a abrir INICIAR_LIV.cmd.", flush=True)
-            time.sleep(25)
-            return 0
+            print("La LIV que esta abierta no contesta.", flush=True)
+            if not SIN_CONSOLA:
+                print("Cierra su ventana negra y vuelve a abrir INICIAR_LIV.cmd.", flush=True)
+                time.sleep(25)
+                return 0
+            if not ventana.pregunta("LIV ya está abierta, pero no contesta.\n\n¿La cierro y la abro otra vez?") or not unica.cierra_colgada():
+                return 0
     recuperada = copia.pon_pendiente()            # si se eligio recuperar una copia, antes de leer nada
     for d in lugar.revisa():                      # un archivo roto se sabe ahora, no al ir a escribir en el
         print(f"Ojo: el archivo con {d['que']} esta danado. El original esta guardado en {lugar.DANADOS}")
@@ -91,17 +98,27 @@ def main() -> int:
         # No se imprime el enlace con su clave salvo que no quede otra.
         print("No encuentro Edge ni Chrome. Abre esta direccion en tu navegador:")
         print(servidor.enlace)
+        if SIN_CONSOLA:
+            webbrowser.open(servidor.enlace)
     else:
         print("Esta ventana negra puede quedarse minimizada. Para cerrar LIV, usa «cerrar».")
         ventana.minimiza_consola()
+    fuera = False                                 # la cierra el instalador, no la persona: su ventana tambien
+    marca = 0                                     # las veces que se ha intentado ponerle su nombre en la barra de tareas; -1, puesto
     vista, micro, vigia = False, "", ventana.Vigia(proceso, servidor.enlace, lugar.VENTANA)
     try:
         while not liv.salir.wait(timeout=1):
             if unica.llaman():                    # la han vuelto a abrir: su ventana, delante; y si se cerro, otra
                 fresca = liv.pulso and time.monotonic() - liv.pulso < 6
                 if not (fresca and pc.al_frente("LIV")) and not (fresca and not pc.WINDOWS):
-                    liv.pulso = time.monotonic()
+                    liv.pulso, marca = time.monotonic(), 0
                     vigia = ventana.Vigia(ventana.abre(servidor.enlace, lugar.VENTANA), servidor.enlace, lugar.VENTANA)
+            if unica.piden_cerrar() and not liv.ocupada() and actualiza.libre():
+                print("El instalador pide que me cierre.", flush=True)
+                fuera = True
+                break
+            if vista and 0 <= marca < 15:
+                marca = -1 if ventana.marca() else marca + 1
             if liv.pulso and not vista:
                 vista = True
                 print("La ventana de LIV esta abierta y responde.", flush=True)
@@ -126,7 +143,7 @@ def main() -> int:
     liv.salir.set()
     enlace.ya()                                   # lo ultimo, al servidor, antes de cerrar
     en_comun.join(12)
-    if liv.reinicia:
+    if liv.reinicia or fuera:
         ventana.despide(vigia.proceso)
     tecla.quita()
     try:

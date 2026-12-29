@@ -486,7 +486,7 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
         if not self.path.startswith("/api/"):
             raise Fallo("No existe.", "NO_EXISTE", 404)
         if not secrets.compare_digest(self.headers.get("X-Liv") or "", self.liv.clave):
-            raise Fallo("Abre LIV desde INICIAR_LIV.cmd.", "SIN_LLAVE", 403)
+            raise Fallo("Abre LIV desde su icono, o desde INICIAR_LIV.cmd.", "SIN_LLAVE", 403)
         origen = self.headers.get("Origin")
         if origen and origen != self._mi_origen():
             raise Fallo("Esa peticion no viene de la ventana de LIV.", "ORIGEN", 403)

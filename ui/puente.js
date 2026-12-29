@@ -477,7 +477,7 @@ function pintaEstado(){
   LivAjustes.llave();
   if(estado.clave&&!estado.modo)LivVoces.pide();
   // Lo que impide funcionar se dice al abrir, no al primer intento.
-  if(!estado.paquete)aviso('Falta el paquete de Claude. Cierra LIV y abre INICIAR_LIV.cmd con internet: lo instala solo.',true);
+  if(!estado.paquete)aviso('Falta el paquete de Claude. Cierra LIV y vuelve a abrirla (su icono, o INICIAR_LIV.cmd) con internet: lo instala solo.',true);
   else if(esFluida()){
     if(!estado.fluida.clave)aviso('Para la conversación fluida falta tu clave de ElevenLabs. Pulsa «voz» y ponla en «voz profesional».',true);
   }
@@ -1843,7 +1843,7 @@ async function arranca(){
   });
   pon('reposo');
   if(!llave&&location.protocol==='https:'){location.replace('/');return}
-  if(!llave){aviso('Abre LIV con INICIAR_LIV.cmd y usa la ventana que aparece.',true);return}
+  if(!llave){aviso('Abre LIV con su icono, o con INICIAR_LIV.cmd, y usa la ventana que aparece.',true);return}
   try{estado=await dame('estado')}
   catch(e){fallo(e);return}
   pintaEstado();

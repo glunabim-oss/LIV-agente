@@ -237,11 +237,16 @@ class ActualizaTests(unittest.TestCase):
         with mock.patch.object(actualiza, "_VISTO", [0.0]), mock.patch.object(actualiza.threading, "Thread") as hilo:
             actualiza.con_el_pulso()
             actualiza.con_el_pulso()
-        self.assertEqual(hilo.call_count, 1)
-        lugar.guarda(actualiza.sitio() / "estado.json", {"mirado": actualiza.time.time()})
-        with mock.patch.object(actualiza, "_VISTO", [0.0]), mock.patch.object(actualiza.threading, "Thread") as hilo:
-            actualiza.con_el_pulso()
-        hilo.assert_not_called()
+        self.assertEqual(hilo.call_count, 1, "al abrirse, en el primer pulso; el siguiente es enseguida")
+        self.assertLessEqual(actualiza.CADA, 300, "una version nueva se sabe en minutos")
+        for hace, veces in ((actualiza.CADA - 5, 0), (actualiza.CADA + 5, 1)):
+            with mock.patch.object(actualiza, "_VISTO", [actualiza.time.monotonic() - hace]), mock.patch.object(actualiza.threading, "Thread") as hilo:
+                actualiza.con_el_pulso()
+            self.assertEqual(hilo.call_count, veces, hace)
+
+    def test_it_never_asks_github_more_than_it_allows(self):
+        # Sin cuenta, GitHub deja 60 preguntas a la hora. Lo peor: la lista y las comprobaciones de todas las versiones que se miran.
+        self.assertLessEqual(3600 / actualiza.CADA * (1 + actualiza.MIRADAS), 60)
 
 
 LIV = """import os, sys

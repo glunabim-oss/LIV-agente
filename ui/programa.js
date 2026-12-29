@@ -40,14 +40,14 @@ async function pinta(manos){
   function dibuja(){
     if(!d){ caja.replaceChildren(crea('p', 'callado', dice || 'Mirando…')); return; }
     const p = d.programa, c = d.copia, version = crea('section'), copia = crea('section');
-    version.append(crea('h3', '', 'LIV ' + p.version));
+    version.append(crea('h3', '', 'LIV ' + p.version + (p.beta ? ' beta' : '')));
     if(p.nueva){
       const nueva = crea('div', 'pr-nueva');
       nueva.append(crea('b', '', 'Hay una versión nueva: ' + p.nueva.version), crea('p', '', p.nueva.titulo),
         crea('p', 'callado', 'Se cierra, se cambia y se vuelve a abrir sola: uno o dos minutos. Tus datos no se tocan, y si no arranca vuelve a esta.'),
         uno('Instalar y reiniciar', () => haz('instala', 'Bajando y revisando la versión nueva…'), true));
       version.append(nueva);
-    }else version.append(crea('p', 'callado', p.solo ? 'El servidor se pone al día solo, de madrugada, cuando hay una versión comprobada.' : !p.se_puede ? 'Esta LIV no se abrió con INICIAR_LIV.cmd: no puede actualizarse sola.'
+    }else version.append(crea('p', 'callado', p.solo ? 'El servidor se pone al día solo, en cuanto hay una versión comprobada y nadie lo está usando.' : !p.se_puede ? 'Esta LIV no se abrió con su icono ni con INICIAR_LIV.cmd: no puede actualizarse sola.'
       : p.mal || (p.mirado ? 'Tienes la última. Lo he mirado ' + cuando(p.mirado) + '.' : 'Todavía no he mirado si hay otra.')));
     const suyos = crea('div', 'pr-botones');
     if(p.se_puede) suyos.append(uno('Mirar ahora', () => haz('mira', 'Mirando si hay una versión nueva…')));

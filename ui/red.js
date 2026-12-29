@@ -17,7 +17,7 @@ function crea(llave){
       r = await fetch('/api/' + ruta, {method:'POST',
         headers:{'X-Liv':llave, 'Content-Type':audio === true ? 'audio/wav' : audio || 'application/json', ...mas},
         body:audio ? cuerpo : JSON.stringify(cuerpo)});
-    }catch(e){ throw Error(DE_FUERA ? 'No llego a LIV. Comprueba que hay internet.' : 'LIV no contesta. Si la cerraste, vuelve a abrir INICIAR_LIV.cmd.'); }
+    }catch(e){ throw Error(DE_FUERA ? 'No llego a LIV. Comprueba que hay internet.' : 'LIV no contesta. Si la cerraste, vuelve a abrirla (su icono, o INICIAR_LIV.cmd).'); }
     if(!r.ok){
       let d = {};
       try{ d = await r.json(); }catch(e){}
