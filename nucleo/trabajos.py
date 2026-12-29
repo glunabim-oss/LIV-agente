@@ -18,7 +18,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import date, datetime
 
-from . import agenda, diario, lugar, programas, proyectos
+from . import agenda, diario, lugar, programas, proyectos, sesion
 from .errores import Fallo
 
 NOMBRE, TITULO = 60, 70
@@ -38,6 +38,7 @@ SIN_REGISTRAR = ("No he podido guardar en el disco cómo acabó esto. Lo vuelvo 
                  "con lo que pediste y sus fotos.")
 RECHAZADO = "Dijiste que no a «{}»: no se hizo."
 APROBADO = "Dijiste que sí a «{}» y LIV se cerró antes de acabar: puede estar hecho, o a medias. Mira cómo quedó antes de volver a pedirlo."
+IBA = "LIV se cerró a mitad de esto. Lo último que iba a hacer es «{}»: puede estar hecho, o a medias. Mira cómo quedó antes de volver a pedirlo."
 _CERROJO = threading.RLock()
 
 
@@ -207,6 +208,26 @@ def contesta(chat: str, turno: str, propuesta: dict, si: bool) -> None:
             raise Fallo("No he podido guardar en el disco que lo has aprobado, y no lo hago sin guardarlo.", "TRABAJOS_DISCO", 500) from None
 
 
+def va(chat: str, turno: str, ve: str) -> None:
+    """Lo que se va a cambiar ahora mismo, antes de hacerlo: si LIV se cierra ahi, consta que pudo llegar a hacerse."""
+    try:
+        _suma(chat, {"turno": turno, "va": str(ve or "")[:400]}, firme=True)
+    except OSError:
+        raise Fallo(sesion.NO_LO_HAGO, "TRABAJOS_DISCO", 500) from None
+
+
+def consta_pedido(chat: str, turno: str) -> bool:
+    """Si en su hoja esta lo que se pidio en ese turno. Sin poder leerla, se da por que si: no se ofrece como no empezado."""
+    try:
+        crudo = lugar.insiste(lambda: _hoja(chat).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return False
+    except (OSError, UnicodeDecodeError):
+        return True
+    suyo = json.dumps(turno)
+    return any(f'"turno": {suyo}, "dicho": ' in linea for linea in crudo.splitlines())
+
+
 def en_cola(chat: str, dicho: str) -> None:
     """Lo pedido, que empezara cuando quepa. Mientras no haya nada detras, es que no ha empezado; como esta, lo sabe la cola."""
     _suma(chat, {"turno": "tu_cola", "dicho": str(dicho or "")[:LARGO], "ev": [{"t": "nota", "d": NO_EMPEZO}]})
@@ -225,6 +246,7 @@ class Quedo:
     como: str
     espera: tuple[str, ...] = ()                   # las propuestas que esperaban un clic y siguen sin contestar
     no: tuple[str, ...] = ()                       # a las que la persona dijo que no en este encargo
+    iba: str = ""                                  # lo ultimo que se fue a cambiar
 
 
 def como_quedo(chat: str) -> Quedo:
@@ -239,7 +261,7 @@ def como_quedo(chat: str) -> Quedo:
 def _segun(crudo: str) -> Quedo:
     """Contestar a una propuesta la cierra a ella. En que punto esta el encargo lo dicen las que quedan y como acabo su turno:
     un «no» no lo da por acabado si hay otra esperando, ni por bueno si habia fallado."""
-    turno, como, espera, no, negado = "", "espera", [], [], ""
+    turno, como, espera, no, negado, iba = "", "espera", [], [], "", ""
     for linea in crudo.splitlines():
         try:
             dato = json.loads(linea)
@@ -248,8 +270,10 @@ def _segun(crudo: str) -> Quedo:
         if not isinstance(dato, dict) or not isinstance(dato.get("turno"), str):
             continue
         if dato.get("dicho"):
-            no = no if como else []                # el encargo de antes habia acabado: este es otro
+            no, iba = (no, iba) if como else ([], "")      # el encargo de antes habia acabado: este es otro
             turno, como, espera = dato["turno"], "espera" if dato["turno"] == "tu_cola" else "cortado", _esperan(dato.get("espera"))
+        elif dato.get("va"):
+            iba = str(dato["va"])
         elif dato.get("contesta"):
             suya = next((x for x in espera if (x["id"] == dato.get("propuesta") if dato.get("propuesta") and x["id"] else x["ve"] == dato["contesta"])), None)
             espera, turno = [x for x in espera if x is not suya], dato["turno"]
@@ -263,7 +287,7 @@ def _segun(crudo: str) -> Quedo:
             if dato["turno"] == negado and como in ("cortado", "fallo"):
                 continue                           # decir que no a una cosa no arregla lo demas
             como = "fallo" if any(isinstance(e, dict) and e.get("t") == "fin" and e.get("como") == "fallo" for e in dato["ev"]) else "permiso" if espera else ""
-    return Quedo(como, tuple(x["ve"] for x in espera), tuple(dict.fromkeys(no)))
+    return Quedo(como, tuple(x["ve"] for x in espera), tuple(dict.fromkeys(no)), iba if como in ("cortado", "fallo") else "")
 
 
 def _resume(eventos: list) -> list:
@@ -348,6 +372,9 @@ def turnos(chat: str, marcha: str = "", cola: str = "", faltan: dict | None = No
             uno["dicho"] = str(dato["dicho"])
         if dato.get("contesta"):
             uno["corto"] = (APROBADO if dato.get("si") else RECHAZADO).format(dato["contesta"])
+            uno["dijo_si"] = dato["contesta"] if dato.get("si") else ""
+        if dato.get("va") and dato["va"] != uno.get("dijo_si"):
+            uno["corto"] = IBA.format(dato["va"])
         if isinstance(dato.get("ev"), list):
             uno["eventos"] = [e for e in dato["ev"] if isinstance(e, dict) and e.get("t")]
     if marcha and marcha not in sale:

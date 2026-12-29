@@ -4,7 +4,8 @@ import time
 import unittest
 from unittest import mock
 
-from nucleo import cola, lugar, pc, sesion, taller, trabajos
+from nucleo import cola, diario, herramientas, lugar, memoria, pc, sesion, taller, trabajos
+from nucleo.agente import Agente
 from tests.apoyo import png, respuesta
 from tests.test_agente import usa
 from tests.test_servidor import Caso
@@ -217,6 +218,184 @@ class ChatTests(EnUnChat):
             self.assertEqual((q.como, q.espera, q.no), sale)
 
 
+FOTO = {"n": 1, "nombre": "plano.png", "tipo": "image/png", "datos": png()}
+
+
+class DirectoTests(EnUnChat):
+    """Lo que encontro la quinta auditoria: lo pedido directamente se escribia sin sus fotos, y un cierre las perdia."""
+
+    def test_everything_is_on_disk_before_the_agent_starts(self):
+        visto, real = [], Agente.turno
+
+        def mira(yo, dicho, emite, **mas):
+            (x,) = [json.loads(r.read_bytes()) for r in lugar.COLA.glob("t_*.json")]
+            visto.append((x["que"], len(x["fotos"]), len(list(lugar.COLA.glob("*.foto"))), trabajos.como_acabo(x["chat"])))
+            return real(yo, dicho, emite, **mas)
+        with mock.patch.object(Agente, "turno", mira), mock.patch.object(taller, "toma", return_value=[dict(FOTO)]):
+            self.abre(dice("Son dos."))
+            self.turno(dato={"texto": "cuenta las puertas"}, mas={"X-Hilo": "nuevo"})
+        self.assertEqual(visto, [("cuenta las puertas", 1, 1, "cortado")])
+        self.assertEqual(list(lugar.COLA.iterdir()), [], "acabado, no queda ninguna foto en el disco")
+
+    def test_closing_halfway_keeps_the_pictures_and_doing_it_again_sends_them(self):
+        self.abre(dice("Son dos."))
+        with mock.patch.object(taller, "toma", return_value=[dict(FOTO)]), mock.patch.object(trabajos, "acaba", side_effect=OSError), \
+                mock.patch.object(cola, "quita", side_effect=OSError):
+            self.turno(dato={"texto": "cuenta las puertas"}, mas={"X-Hilo": "nuevo"})
+        self.chat = trabajos.panel()["chats"][0]["id"]
+        d = self.cierra_y_abre(dice("Son dos."))
+        self.assertEqual([x["hilo"] for x in d["cortados"]], [self.chat])
+        self.dice("trabajo", {"hace": "empieza", "id": self.chat})
+        self.espera(lambda: self.red.pedidos and self.como() == "")
+        self.assertIn('"image"', json.dumps(self.red.pedidos[0]["messages"]))
+        self.assertEqual(list(lugar.COLA.iterdir()), [])
+
+    def test_closing_between_saving_it_and_starting_it_is_told_as_not_started(self):
+        """En un chat nuevo, y en uno donde lo anterior habia acabado bien."""
+        for hilo in ("nuevo", "suyo"):
+            with self.subTest(hilo):
+                self.abre(dice("Vale."))
+                if hilo == "suyo":
+                    self.turno(dato={"texto": "hola"}, mas={"X-Hilo": "nuevo"})
+                    hilo = trabajos.panel()["chats"][0]["id"]
+                with mock.patch.object(taller, "toma", return_value=[dict(FOTO)]), mock.patch.object(trabajos, "empieza", side_effect=OSError), \
+                        mock.patch.object(trabajos, "acaba", side_effect=OSError):
+                    self.turno(dato={"texto": "cuenta las puertas"}, mas={"X-Hilo": hilo})
+                self.chat = trabajos.panel()["chats"][0]["id"]
+                d = self.cierra_y_abre(dice("Son dos."))
+                self.assertEqual(([x["hilo"] for x in d["quedan"]], d["cortados"]), ([self.chat], []))
+                turno = self.dice("trabajo_abre", {"id": self.chat})[1]["turnos"][-1]
+                self.assertEqual((turno["dicho"], turno["eventos"][0]["d"]), ("cuenta las puertas", trabajos.SE_QUEDO), "lo pedido se ve")
+                self.dice("trabajo", {"hace": "empieza", "id": self.chat})
+                self.espera(lambda: self.red.pedidos and self.como() == "")
+                self.assertIn('"image"', json.dumps(self.red.pedidos[0]["messages"]))
+                self.assertEqual(self.cierra_y_abre()["quedan"], [], "hecho: no vuelve a ofrecerse")
+                trabajos.haz({"hace": "borra", "id": self.chat})
+
+    def test_if_it_cannot_be_saved_it_does_not_start_and_the_pictures_stay_in_the_window(self):
+        self.abre(dice("Son dos."))
+        with mock.patch.object(taller, "toma", return_value=[dict(FOTO)]), mock.patch.object(taller, "devuelve") as devuelve, \
+                mock.patch.object(cola, "guarda", side_effect=OSError("no queda sitio")):
+            eventos = self.turno(dato={"texto": "cuenta las puertas"}, mas={"X-Hilo": "nuevo"})
+        fallo = next(e for e in eventos if e["t"] == "fallo")
+        self.assertEqual((fallo["codigo"], self.red.pedidos), ("TRABAJOS_DISCO", []))
+        self.assertIn("con sus imágenes", fallo["d"])
+        devuelve.assert_called_once()
+
+    def test_after_a_failure_the_pictures_are_in_the_chat_and_are_not_sent_twice(self):
+        self.abre(401, dice("Son dos."))
+        with mock.patch.object(taller, "toma", return_value=[dict(FOTO)]), mock.patch.object(taller, "devuelve") as devuelve:
+            self.turno(dato={"texto": "cuenta las puertas"}, mas={"X-Hilo": "nuevo"})
+            devuelve.assert_not_called()
+            self.chat = trabajos.panel()["chats"][0]["id"]
+            self.assertEqual((self.como(), self.en_disco()), ("cortada", ["cuenta las puertas"]))
+            self.turno(dato={"texto": "cuenta las puertas"}, mas={"X-Hilo": self.chat})
+        dicho = json.dumps(self.red.pedidos[-1]["messages"], ensure_ascii=False)
+        self.assertNotIn("Después añadió", dicho)
+        self.assertEqual((self.como(), list(lugar.COLA.iterdir())), ("", []))
+
+    def test_work_that_starts_talking_to_her_takes_its_pictures_to_its_chat(self):
+        self.abre()
+        v = self.liv.arranca("", "limpia el plano", "liv")
+        v.pedido, v.fotos = "limpia el plano", [dict(FOTO)]
+        chat = self.liv.pasa_a_trabajo(v, {"tema": "charla", "programa": "autocad"}, "limpia el plano")
+        self.assertEqual((self.en_disco(), len(list(lugar.COLA.glob("*.foto"))), v.encargo["chat"]), (["limpia el plano"], 1, chat["id"]))
+        self.liv.acaba(v)
+
+    def test_if_its_chat_cannot_be_saved_no_empty_one_is_left(self):
+        self.abre()
+        v = self.liv.arranca("", "limpia el plano", "liv")
+        with mock.patch.object(cola, "guarda", side_effect=OSError):
+            self.assertIsNone(self.liv.pasa_a_trabajo(v, {"tema": "charla", "programa": "autocad"}, "limpia el plano"))
+        self.assertEqual((trabajos.panel()["chats"], v.chat, v.encargo), ([], "", None))
+        self.liv.acaba(v)
+
+
+class AntesDeTocarTests(EnUnChat):
+    """Una sola regla, en un chat o hablando con ella, con tarjeta o sin ella: lo que cambia algo se escribe antes, o no se hace."""
+    APUNTA = {"dato": "le gusta el café"}
+
+    def recuerda(self, hilo, hace, *mas):
+        self.abre(respuesta([usa("recordar", self.APUNTA)], "tool_use"), dice("Vale."), *mas)
+        with mock.patch.object(memoria, "recuerda", side_effect=hace) as self.hecho:
+            return self.turno(dato={"texto": "recuerda que me gusta el café"}, mas={"X-Hilo": hilo})
+
+    def test_it_is_on_disk_before_it_is_done(self):
+        for hilo in ("nuevo", "liv"):
+            with self.subTest(hilo):
+                visto = []
+
+                def hace(*_a, **_k):
+                    chats = trabajos.panel()["chats"]
+                    visto.append(trabajos.como_quedo(chats[0]["id"]).iba if hilo == "nuevo" else (lugar.lee(lugar.A_MEDIAS, {}).get("iba") or [""])[0])
+                    return "Apuntado."
+                self.recuerda(hilo, hace)
+                self.assertIn("café", visto[0])
+                self.assertIsNone(sesion.cortado())
+
+    def test_if_it_cannot_be_written_it_is_not_done(self):
+        real, guarda = trabajos._suma, lugar.guarda
+
+        def suma(chat, linea, firme=False):
+            if "va" in linea:
+                raise OSError("no queda sitio")
+            return real(chat, linea, firme)
+
+        def no(ruta, dato):
+            if ruta == lugar.A_MEDIAS:
+                raise OSError("no queda sitio")
+            return guarda(ruta, dato)
+        for hilo in ("nuevo", "liv"):
+            with self.subTest(hilo), mock.patch.object(trabajos, "_suma", suma), mock.patch.object(lugar, "guarda", no):
+                eventos = self.recuerda(hilo, lambda *_a: "Apuntado.")
+                self.hecho.assert_not_called()
+                paso = next(e for e in eventos if e["t"] == "accion")
+                self.assertEqual((paso["ok"], paso["dice"]), (False, sesion.NO_LO_HAGO))
+                self.assertEqual(eventos[-1]["como"], "completo", "la conversacion sigue")
+
+    def test_talking_to_her_a_yes_that_cannot_be_written_is_not_done_and_the_card_stays(self):
+        self.empieza(hilo="liv")
+        guarda = lugar.guarda
+
+        def no(ruta, dato):
+            if ruta == lugar.A_MEDIAS:
+                raise OSError("no queda sitio")
+            return guarda(ruta, dato)
+        with mock.patch.object(lugar, "guarda", no):
+            eventos = self.pulsa()
+            self.ejecuta.assert_not_called()
+            self.assertEqual((eventos[0]["codigo"], len(self.dice("sesion")[1]["permisos"])), ("TRABAJOS_DISCO", 1))
+
+    def test_what_it_was_about_to_do_is_told_when_opening(self):
+        for hilo in ("nuevo", "liv"):
+            with self.subTest(hilo):
+                with mock.patch.object(trabajos, "acaba", side_effect=OSError), mock.patch.object(cola, "quita", side_effect=OSError), \
+                        mock.patch.object(sesion, "acaba_a_medias"):
+                    self.recuerda(hilo, lambda *_a: "Apuntado.")
+                self.chat = next((c["id"] for c in trabajos.panel()["chats"]), "")
+                d = self.cierra_y_abre()
+                if hilo == "liv":
+                    self.assertIn("Consta que hizo: ", d["turno"]["eventos"][-2]["d"])
+                else:
+                    self.assertRegex(self.notas()[-1], "Lo último que iba a hacer es «.*café.*»: puede estar hecho")
+
+    def test_with_her_the_pictures_are_not_kept_and_it_says_so(self):
+        sesion.apunta_a_medias("tu_1", "mira esto", fotos=2)
+        self.assertEqual([e["d"] for e in sesion.cortado()["eventos"] if e["t"] == "nota"][-1], sesion.SIN_FOTOS)
+
+    def test_what_was_done_stays_in_the_diary(self):
+        self.recuerda("liv", lambda *_a: "Apuntado.")
+        self.assertIn("LIV hizo: ", diario.rastro())
+        self.empieza(dice("Cerrado."), hilo="liv")
+        self.pulsa()
+        self.assertIn("LIV hizo: cerrar Chrome", diario.rastro())
+
+    def test_every_tool_that_only_looks_exists_and_none_of_them_asks(self):
+        todas = {h.nombre: h for h in herramientas.CATALOGO}
+        self.assertEqual(herramientas.MIRAN - set(todas), set())
+        self.assertEqual([n for n in herramientas.MIRAN if todas[n].permiso or todas[n].recela and n not in ("leer_pagina", "mirar_web")], [])
+
+
 class SinDiscoTests(EnUnChat):
     """El encargo no se retira hasta que consta en el disco como acabo."""
 
@@ -304,7 +483,7 @@ class ConEllaTests(EnUnChat):
         visto = []
         self.pulsa(hace=lambda *_a, **_k: visto.append(sesion.cortado()) or "codigo de salida 0")
         self.assertTrue(visto[0]["dicho"].startswith("Sí a «"), visto[0]["dicho"])
-        self.assertIn("puede que sí", visto[0]["eventos"][0]["d"])
+        self.assertIn("Iba a hacer «cerrar Chrome»: puede estar hecho, o a medias", visto[0]["eventos"][0]["d"])
         self.assertIsNone(sesion.cortado(), "y acabado, ya no queda nada")
 
     def nota_al_abrir(self):
@@ -335,7 +514,7 @@ class DiscoTests(EnUnChat):
         """Lo guardado es lo pedido y como se llamaba lo que esperaba. Ni la orden ni su permiso: se prepara otra vez, con lo que haya."""
         self.empieza()
         (hoja,) = lugar.COLA.glob("t_*.json")
-        self.assertEqual(set(json.loads(hoja.read_bytes())), {"v", "chat", "que", "fotos", "puesto"})
+        self.assertEqual(set(json.loads(hoja.read_bytes())), {"v", "chat", "que", "fotos", "puesto", "turno"})
         self.cierra_y_abre()
         with mock.patch.object(pc, "ejecuta") as ejecuta:
             eventos = self.turno("/api/permiso", dato={"n": self.tarjeta["n"], "si": True, "huella": self.tarjeta["huella"]})

@@ -134,7 +134,7 @@ def cuenta(args: dict) -> str:
         lineas += ["- " + str(p) for p in f.tarjeta.get("puntos") or []]
         if f.tarjeta.get("para"):
             lineas.append("- Para: " + str(f.tarjeta["para"]))
-        lineas.append("- Lo aprobó la persona. " + como_quedo(f.op))
+        lineas.append(("- Era repetirlo, y así lo aprobó la persona: ya se había mandado antes. " if f.tarjeta.get("repite") else "- Lo aprobó la persona. ") + como_quedo(f.op))
         if f.tarjeta.get("copia"):
             lineas.append(f"- El plano de antes está en {copia_plano.DONDE}: «{f.tarjeta['copia']}»")
     if any(f.tarjeta.get("copia") for f in filas):

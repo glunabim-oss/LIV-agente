@@ -17,6 +17,22 @@ def turno(cual: str | None = None) -> str:
     return _TURNO.get()
 
 
+_ANTES: contextvars.ContextVar = contextvars.ContextVar("liv_antes", default=None)
+
+
+def antes_de_tocar(apunta) -> None:
+    """Quien lleva el turno de este hilo deja aqui como se escribe en el disco lo que se va a hacer."""
+    _ANTES.set(apunta)
+
+
+def va(ve: str) -> None:
+    """Se va a cambiar algo. Vuelve cuando consta en el disco; si no se puede escribir, sale un Fallo y no se hace. Es la misma
+    regla hablando con LIV, en un chat, con tarjeta o sin ella."""
+    apunta = _ANTES.get()
+    if apunta is not None:
+        apunta(str(ve))
+
+
 def en() -> str:
     return _EN.get()
 

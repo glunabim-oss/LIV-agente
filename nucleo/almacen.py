@@ -409,14 +409,14 @@ def cierra_ilegible(cual: str) -> None:
     _con(trabajo, True)
 
 
-def lista(cuantas: int = 20, destino: str = "", solo_abiertas: bool = False) -> list[Fila]:
+def lista(cuantas: int = 20, destino: str = "", solo_abiertas: bool = False, accion: str = "") -> list[Fila]:
     """Las ultimas, la mas nueva primero. Lo que quedo a medias en otra vez que LIV estuvo abierta sale como lo que es."""
     def trabajo(con):
         if con is None:
             return []
         return con.execute("SELECT cuerpo, huella, tarjeta, arranque FROM operaciones WHERE 1" + (" AND destino = ?" if destino else "")
-                           + (" AND cerrada = ''" if solo_abiertas else "") + " ORDER BY creada DESC, rowid DESC LIMIT ?",
-                           (*([destino] if destino else []), cuantas)).fetchall()
+                           + (" AND cerrada = ''" if solo_abiertas else "") + (" AND accion = ?" if accion else "") + " ORDER BY creada DESC, rowid DESC LIMIT ?",
+                           (*([destino] if destino else []), *([accion] if accion else []), cuantas)).fetchall()
     out = []
     for cuerpo, huella, tarjeta, arranque in _con(trabajo, False):
         try:

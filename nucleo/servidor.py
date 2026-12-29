@@ -998,26 +998,30 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
                 chat = a.nuevo_trabajo(dicho, self.headers.get("X-Carpeta") or "")
                 a.nombra(self._v, chat["id"])
                 emite({"t": "trabajo", "trabajo": trabajos.vista(chat, {chat["id"]})})
-            espero = a.consta(self._v, dicho)
+            # Las imagenes que haya puesto en la ventana van con lo que diga, y en un chat se guardan con lo pedido antes de empezar.
+            van = taller.toma()
+            try:
+                return manda(dicho, emite, van)
+            except BaseException:
+                if self._v.encargo is None:       # no se han guardado con ningun encargo: siguen puestas
+                    taller.devuelve(van)
+                raise
+
+        def manda(dicho, emite, van):
+            espero = a.consta(self._v, dicho, van)
+            if not self._v.chat:
+                self._pedido = dicho              # hablando, lo dicho no se sabia al empezar el turno
+                self._apunta()
             self._segun_lo_dicho(dicho)
             if not self._v.chat:
-                van = a.como_van()
-                if van:
-                    a.agente("").anota(van)
-            # Las imagenes que haya puesto en la ventana van con lo que diga. Si falla, siguen puestas.
-            van = taller.toma()
-            fotos = [*(espero["fotos"] if espero else ()), *van]
-            if self._v.encargo:                    # si esto se queda esperando un clic, las fotos se guardan con lo pedido
-                self._v.encargo["fotos"] = [*self._v.encargo["fotos"], *van]
-            self._v.fotos = fotos
+                otros = a.como_van()
+                if otros:
+                    a.agente("").anota(otros)
+            fotos = self._v.fotos = [*(espero["fotos"] if espero else ()), *van]
             if not fotos:
                 return a.agente(self._v.chat).turno(dicho, emite)
             emite({"t": "con", "d": [f["nombre"] for f in fotos]})
-            try:
-                return a.agente(self._v.chat).turno(dicho, emite, imagenes=fotos)
-            except BaseException:
-                taller.devuelve(van)
-                raise
+            return a.agente(self._v.chat).turno(dicho, emite, imagenes=fotos)
         self._fluye(trabajo, texto, nuevo=nuevo)
 
     def _segun_lo_dicho(self, dicho) -> None:

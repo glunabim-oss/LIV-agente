@@ -1029,6 +1029,8 @@ def propone(args: dict) -> Propuesta:
             raise
         if dibujo["titulo"]:
             lineas.append("Dibujo: " + dibujo["titulo"])
+        if dibujo.get("repite"):
+            lineas.append("OJO: " + dibujo["repite"]["dice"])
     if proyecto:
         lineas.append("Proyecto: " + proyecto)
     if p.id == "monday":
@@ -1072,7 +1074,7 @@ def _de_otro_chat() -> None:
 class Ejecutor(Protocol):
     """Quien controla los cambios de un programa donde no se manda nada directamente: lo anota, lo manda y mira como quedo."""
 
-    def para_pedir(self, herramienta: str, datos: dict) -> dict: ...                          # antes de pedir permiso: donde se escribe
+    def para_pedir(self, herramienta: str, datos: dict) -> dict: ...                          # antes de pedir permiso: donde se escribe, y si es `repite`r algo
     def manda(self, herramienta: str, datos: dict, como: str, propuesta: Propuesta | None): ...
 
 

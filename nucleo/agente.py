@@ -277,6 +277,7 @@ class Agente:
         self.sitio = sitio                 # lo que puede escribir por vuelta; un acta es larga
         # Solo quien habla con la persona apunta lo hablado: un encargo o una consulta, no.
         self.lleva_diario = bool(diario)
+        self._ya: list[str] = []                   # lo aprobado que se acaba de hacer, para el diario
         self.chat = chat                   # el chat de «Trabajar» que lleva (trabajos.py); vacio, el que habla con ella
         self.internet = got.get("internet", True) if internet is None else internet
         self.cerrojo = threading.Lock()
@@ -672,7 +673,8 @@ class Agente:
             self.rastro.append(("LIV", respuesta[:300]))
         if self.lleva_diario:
             # Lo que sigue a un permiso no lo dijo la persona: se apunta solo lo que LIV contesto.
-            _diario.apunta("" if sigue else dicho, respuesta, chat=self.chat)
+            _diario.apunta("" if sigue else dicho, respuesta, chat=self.chat, hizo=[*(self._ya if sigue else ()), *hechos])
+        self._ya = []
         # Lo que costo pensar a fondo ya esta sumado al mes; aqui se suma a lo que costo el turno.
         self.tarea = (self.tarea if sigue else 0.0) + usd + self.de_mas
         return {"usd": round(usd + self.de_mas, 5), "mes": mes["usd"], "tokens": tokens, "tarea": round(self.tarea, 5),
@@ -765,6 +767,12 @@ class Agente:
             emite({"t": "accion", "ve": "un informe: le abro su chat en «Trabajar»", "ok": True, "trabaja": True})
             if self.chat:
                 informes.hereda()
+        if mano.nombre not in caja.MIRAN:
+            try:
+                hilo.va(ve)                       # queda escrito antes de tocar nada
+            except Fallo as exc:
+                emite(caja.con_tema({"t": "accion", "ve": ve, "ok": False, "dice": str(exc)}, mano))
+                return str(exc), True
         vista.limpia()
         try:
             salida = mano.hace(args)
@@ -841,6 +849,7 @@ class Agente:
                 self.notas.append(f"[La persona aprobó «{ve}», pero lo PARÓ antes de empezar. No se ha hecho.]")
                 emite({"t": "parado", "quita": [int(numero)]})
                 return {"usd": 0.0, "mes": nube.gasto()["usd"], "segundos": 0.0, "dijo": ""}
+            hilo.va(ve)                           # si no se puede escribir, no se hace, y la tarjeta sigue ahi
         self.pendientes.pop(int(numero), None)
         self.tarjetas.pop(int(numero), None)
         if not si:
@@ -872,6 +881,7 @@ class Agente:
                 self.ajeno, fuera = True, caja.DE_FUERA
         except Exception as exc:                  # noqa: BLE001
             salida, bien = f"Ha fallado por dentro ({type(exc).__name__}).", False
+        self._ya = [ve + ("" if bien else " (falló)")]
         # Lo que ha esperado un clic es siempre una orden: se confirma en corto, sea lo que sea.
         dibujo = permiso.vista(mano.nombre, propuesta)
         emite({**caja.con_tema({"t": "accion", "ve": ve, "ok": bien, "dice": "" if bien else claro or salida}, mano), "breve": True, **({"plano": dibujo} if dibujo else {})})

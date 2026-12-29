@@ -406,15 +406,15 @@ def propone(args: dict) -> Propuesta:
         autocad.abre()
         dibujo = autocad.confirma()
         aclarado = ejecuta_cad.aclara(dibujo)
-        control_cad.no_insistas(dibujo, {"pasos": args["pasos"]})
         info, documentos = autocad.pide("dwg_get_drawing_info"), autocad.pide("dwg_list_open_documents").get("documents") or []
         foto, huella, archivo = _con_huella()
         ruta, sin_guardar = copia_plano.archivo(dibujo, documentos, archivo)
         if foto.dibujo != dibujo["id"]:
             raise Fallo("Has cambiado de dibujo mientras lo miraba. No he tocado nada: vuelve a pedirlo.", "AUTOCAD_OTRO", 409)
+        repite = control_cad.si_se_repite(dibujo, "plano_autocad", {"pasos": args["pasos"]}, str(ruta))
         plan = _prepara(args, dibujo, foto, SUYAS.get(str(info.get("insunits") or "").lower(), ""), bool(huella))
         plan["vista"] = _dibuja(plan, foto)
-    avisa = [aclarado or historial.dudoso(dibujo)]
+    avisa = [repite.get("dice") or aclarado or historial.dudoso(dibujo)]
     if str(info.get("current_space") or "").lower() == "paper":
         avisa.append(f"Estás viendo la presentación «{info.get('current_layout') or 'Layout'}» y el cambio se hace en Modelo. Pasa a la pestaña Modelo para verlo bien.")
     if sin_guardar is not False:
@@ -426,7 +426,7 @@ def propone(args: dict) -> Propuesta:
     texto = "\n".join(["Programa: AutoCAD", "Dibujo: " + (dibujo["titulo"] or "sin nombre"), *plan["puntos"], *("OJO: " + o for o in plan["ojo"]), "",
                       "Órdenes, en una sola operación:", *(f"{o['cmd']} · {len(o['params']['handles'])} objetos" for o in plan["ordenes"]),
                       "", "Lo hace " + ("el guion fijo de LIV, que antes comprueba que el dibujo sea el que has aprobado." if huella else "el conector de AutoCAD.")])
-    return Propuesta.de(texto, **plan, huella=huella, archivo=str(ruta), foto=foto.escrita())
+    return Propuesta.de(texto, **plan, huella=huella, archivo=str(ruta), foto=foto.escrita(), repite=repite)
 
 
 def claro(propuesta: Propuesta | None) -> dict:
@@ -436,7 +436,7 @@ def claro(propuesta: Propuesta | None) -> dict:
     titulo = plan["dibujo"]["titulo"]
     return {"que": plan["que"], "donde": "AutoCAD" + (f" · {titulo}" if titulo else ""), "puntos": plan["puntos"], "ojo": plan["ojo"],
             "vuelta": f"Se hace entero o nada, y no guarda el archivo. Antes dejo una copia en {copia_plano.DONDE}. Para volver atrás, cierra el dibujo sin guardar: Ctrl+Z puede no "
-                      "deshacerlo.", "si": "Sí, hazlo", "dibujo": plan["vista"]}
+                      "deshacerlo.", "si": control_cad.boton(plan.get("repite")), "dibujo": plan["vista"]}
 
 
 def hace(args: dict, propuesta: Propuesta | None = None) -> str:
@@ -451,7 +451,7 @@ def hace(args: dict, propuesta: Propuesta | None = None) -> str:
     def anota():
         return control_cad.Apunte(dibujo, "plano_autocad", args["pasos"], visto["ordenes"], {
             "dibujo": dibujo.get("titulo") or "", "que": visto["que"], "puntos": visto["puntos"], "ojo": visto["ojo"], "para": str(args.get("para_que") or "").strip()[:200],
-            **({"vista": visto["vista"]} if visto["vista"] else {})})
+            **({"vista": visto["vista"]} if visto["vista"] else {}), **({"repite": visto["repite"]["id"]} if visto.get("repite") else {})})
 
     def prepara():
         nonlocal antes, copia
@@ -464,6 +464,7 @@ def hace(args: dict, propuesta: Propuesta | None = None) -> str:
 
     with autocad.CAD:                             # entre fijar el dibujo y escribir no se mete nadie de LIV
         autocad.abre()
+        control_cad.autorizado(dibujo, "plano_autocad", {"pasos": args["pasos"]}, visto.get("repite"), visto["archivo"])
         hecho = ejecuta_cad.lleva(dibujo, anota, prepara, lambda: _manda(visto))
         que, como, sigue, hay = ejecuta_cad.como_queda(dibujo, antes, visto["ordenes"], hecho.sabido, visto["mm"], visto["factor"])
         hecho.apunte.observa(que, sigue, ejecuta_cad.cuenta(como))

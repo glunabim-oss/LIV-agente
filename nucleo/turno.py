@@ -33,7 +33,10 @@ class Cuenta:
         """Contarle algo a la ventana. Aunque ya no este, queda apuntado: al volver lo pide."""
         evento = self._v.sesion.apunta(self._v.sesion.id, evento)
         if evento.get("t") == "accion":
-            self._a_medias.append({"ve": evento.get("ve"), "ok": evento.get("ok")})
+            with self._apuntando:
+                self._a_medias.append({"ve": evento.get("ve"), "ok": evento.get("ok")})
+                if evento.get("ve") in self._iba:
+                    self._iba.remove(evento.get("ve"))
             if not self._v.chat:                  # los de «Trabajar» tienen su hoja
                 self._apunta()
         if not self._hay:
@@ -45,14 +48,26 @@ class Cuenta:
             self._hay = False
             return False
 
-    def _apunta(self, menos: str = "") -> None:
+    def _va(self, ve: str) -> None:
+        """El agente va a cambiar algo: se escribe antes, en la hoja del chat o en lo que esta a medias. Si no se puede, no se hace."""
+        if self._v.chat:
+            trabajos.va(self._v.chat, self._v.sesion.id, ve)
+            return
+        with self._apuntando:
+            self._iba.append(ve)
+        self._apunta(exige=True)
+
+    def _apunta(self, menos: str = "", exige: bool = False) -> None:
         """Lo que se esta haciendo hablando con ella, y las tarjetas que siguen delante. `menos`: la que se acaba de contestar."""
-        sesion.apunta_a_medias(self._v.sesion.id, self._pedido, self._a_medias, [x["ve"] for x in self.liv.vivas("") if x["id"] != menos or not menos], self._solo_no)
+        espera = [x["ve"] for x in self.liv.vivas("") if x["id"] != menos or not menos]
+        with self._apuntando:                     # lo llaman el que cuenta y el que trabaja, cada uno en su hilo
+            sesion.apunta_a_medias(self._v.sesion.id, self._pedido, self._a_medias, espera, self._solo_no, self._iba, len(self._v.fotos), exige)
 
     def _entero(self, trabajo):
         a, v = self.liv, self._v
         self._hay, fin = True, {"como": "fallo"}
         self._a_medias, self._pedido, self._solo_no = [], v.sesion.turno("")["dicho"], False
+        self._iba, self._apuntando = [], threading.Lock()      # lo que se ha empezado a cambiar y aun no ha dicho como fue
         if not v.chat and self._pedido:            # sin pedido es un clic: se apunta al saber que ha contestado
             self._apunta()
         try:
@@ -87,6 +102,7 @@ class Cuenta:
 
         def corre():
             hilo.turno(v.sesion.id)               # lo que haga en un plano queda apuntado con este turno
+            hilo.antes_de_tocar(self._va)
             try:
                 fin = trabajo(cuenta) or {}
             except Fallo as fallo:

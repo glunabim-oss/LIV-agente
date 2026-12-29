@@ -42,17 +42,19 @@ def _lineas() -> list[dict]:
         except ValueError:
             continue                              # una linea rota no tumba el diario
         if isinstance(dato, dict) and isinstance(dato.get("t"), (int, float)):
-            todo.append({"t": float(dato["t"]), "p": str(dato.get("p") or ""), "d": str(dato.get("d") or ""), "c": str(dato.get("c") or "")})
+            todo.append({"t": float(dato["t"]), "p": str(dato.get("p") or ""), "d": str(dato.get("d") or ""), "c": str(dato.get("c") or ""),
+                         "h": [str(x) for x in dato["h"]] if isinstance(dato.get("h"), list) else []})
     return todo
 
 
-def apunta(pides: str, dice: str, cuando: float | None = None, chat: str = "") -> None:
-    """Un intercambio. `chat`: si fue en un chat de «Trabajar». Si no se puede escribir, LIV sigue: es memoria, no un requisito."""
+def apunta(pides: str, dice: str, cuando: float | None = None, chat: str = "", hizo=()) -> None:
+    """Un intercambio. `chat`: si fue en un chat de «Trabajar». `hizo`: lo que LIV hizo, en sus palabras. Si no se puede escribir, LIV sigue: es memoria, no un requisito."""
     # Lo que LIV dijo, sin las indicaciones para la voz: son como lo dijo, no lo que dijo.
     pides, dice = " ".join(str(pides or "").split())[:LARGO], " ".join(sin_marcas(dice).split())[:LARGO]
-    if not (pides or dice) or lugar.ajustes().get("diario") is False:
+    hizo = [str(x)[:200] for x in list(hizo)[-20:]]
+    if not (pides or dice or hizo) or lugar.ajustes().get("diario") is False:
         return
-    linea = json.dumps({"t": int(cuando if cuando is not None else time.time()), "p": pides, "d": dice, **({"c": chat} if chat else {})},
+    linea = json.dumps({"t": int(cuando if cuando is not None else time.time()), "p": pides, "d": dice, **({"c": chat} if chat else {}), **({"h": hizo} if hizo else {})},
                        ensure_ascii=False)
     with _ESCRIBE:
         try:
@@ -111,6 +113,8 @@ def _dicho(e: dict, ahora: datetime, largo: int) -> str:
     partes = [f"— {_cuando(e['t'], ahora)}"]
     if e["p"]:
         partes.append("  Persona: " + corta(e["p"]))
+    if e["h"]:
+        partes.append("  LIV hizo: " + corta("; ".join(e["h"])))
     if e["d"]:
         partes.append("  LIV: " + corta(e["d"]))
     return "\n".join(partes)

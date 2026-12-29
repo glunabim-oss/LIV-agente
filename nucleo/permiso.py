@@ -25,6 +25,12 @@ def _frases(x, tope: int) -> str:
 
 
 def _programa(args: dict, propuesta: Propuesta | None) -> dict:
+    """Si es repetir algo que no consta como quedo, es lo primero que se dice, y el boton tambien."""
+    sale, repite = _orden(args, propuesta), propuesta.dibujo.get("repite") if propuesta else None
+    return {**sale, "ojo": [repite["dice"], *(sale.get("ojo") or [])], "si": control_cad.boton(repite)} if repite else sale
+
+
+def _orden(args: dict, propuesta: Propuesta | None) -> dict:
     p, herramienta, datos, como, _enlace = programas.valida(args)
     donde = p.nombre
     if como == "script":

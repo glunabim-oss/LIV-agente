@@ -15,24 +15,30 @@ import time
 import uuid
 
 from . import lugar
+from .errores import Fallo
 
 V = 1
 HILOS = re.compile(r"liv|trabajo|t_[0-9a-f]{12}")       # con ella, desde un panel, o un chat de «Trabajar»
 COMO = ("completo", "parado", "fallo")
 
 
+NO_LO_HAGO = "No he podido apuntar en el disco lo que iba a hacer, y no cambio nada sin apuntarlo antes. No he tocado nada. Mira si queda sitio."
+SIN_FOTOS = "Las imágenes que mandaste con esto no se guardaron: si lo vuelves a pedir, ponlas otra vez."
 CORTADO = "LIV se cerró a mitad de esto. {} Mira cómo quedó antes de volver a pedirlo."
 SIN_CLIC = "Esperaba tu permiso para «{}» y LIV se cerró antes de que contestaras: no se hizo. Si todavía lo quieres, pídemelo otra vez."
 
 
-def apunta_a_medias(turno: str, dicho: str, hizo=(), espera=(), acabo: bool = False) -> None:
+def apunta_a_medias(turno: str, dicho: str, hizo=(), espera=(), acabo: bool = False, iba=(), fotos: int = 0, exige: bool = False) -> None:
     """Lo pedido y lo que va hecho, antes de seguir. `espera`: las tarjetas que siguen sin contestar. `acabo`: no se esta
-    haciendo nada, solo falta su clic. Que no se pueda escribir no para la conversacion."""
+    haciendo nada, solo falta su clic. `iba`: lo que se va a cambiar ahora mismo. Que no se pueda escribir no para la
+    conversacion; pero si se va a cambiar algo (`exige`), no se hace."""
     try:
         lugar.guarda(lugar.A_MEDIAS, {"turno": turno, "dicho": dicho[:4000], "hizo": list(hizo)[-40:], "acabo": acabo,
-                                      **({"espera": [str(x)[:400] for x in espera]} if espera else {})})
+                                      **({"espera": [str(x)[:400] for x in espera]} if espera else {}),
+                                      **({"iba": [str(x)[:400] for x in list(iba)[-6:]]} if iba else {}), **({"fotos": fotos} if fotos else {})})
     except OSError:
-        pass
+        if exige:
+            raise Fallo(NO_LO_HAGO, "TRABAJOS_DISCO", 500) from None
 
 
 def acaba_a_medias(turno: str, dicho: str = "", hizo=(), espera=()) -> None:
@@ -54,10 +60,14 @@ def cortado() -> dict | None:
         return None
     hizo = [{"t": "accion", "ve": str(x.get("ve") or "")[:400], "ok": bool(x.get("ok"))} for x in d.get("hizo") or [] if isinstance(x, dict)]
     bien = [x["ve"] for x in hizo if x["ok"]]
-    dice = "Consta que hizo: " + "; ".join(bien[-6:]) + ". Puede que algo más." if bien else "No consta que hiciera nada, pero puede que sí."
-    espera = [str(x) for x in d.get("espera") or []] if isinstance(d.get("espera") or [], list) else []
+    lista = lambda cual: [str(x) for x in d.get(cual) or []] if isinstance(d.get(cual) or [], list) else []       # noqa: E731
+    espera, iba = lista("espera"), lista("iba")
+    dice = " ".join((["Consta que hizo: " + "; ".join(bien[-6:]) + "."] if bien else [])
+                    + (["Iba a hacer «" + "», «".join(iba) + "»: puede estar hecho, o a medias."] if iba else ["Puede que algo más."] if bien
+                       else ["No consta que hiciera nada, pero puede que sí."]))
     notas = [] if d.get("acabo", bool(espera)) else [CORTADO.format(dice)]
     notas += [SIN_CLIC.format("», «".join(espera))] if espera else []
+    notas += [SIN_FOTOS] if notas and d.get("fotos") else []
     if not notas:
         return None                                # solo dijo que no a algo: no quedo nada a medias
     eventos = [*hizo, *({"t": "nota", "d": n} for n in notas), {"t": "fin", "como": "completo"}]

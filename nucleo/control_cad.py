@@ -18,6 +18,7 @@ from .errores import Fallo
 from .propuesta import Propuesta
 
 
+NO_SALIERON = ("fallida", "cancelada", "esperando", "lista", "propuesta", "reclamada")
 SI_LO_PIDE = "No lo vuelvas a proponer por tu cuenta: díselo a la persona y, si después de mirar el plano lo pide otra vez, se prepara de nuevo."
 
 
@@ -43,9 +44,10 @@ class Apunte:
         almacen.nueva([propuesta, ensenada, lista, self.op], {**tarjeta, **{k: v for k, v in (("chat", hilo.en()), ("turno", hilo.turno())) if v}})
 
     @classmethod
-    def suelta(cls, dibujo: dict, herramienta: str, datos: dict, que: str, puntos: list) -> "Apunte":
+    def suelta(cls, dibujo: dict, herramienta: str, datos: dict, que: str, puntos: list, repite: str = "") -> "Apunte":
         """Una orden de una en una. De sus datos se guarda la huella, no el contenido."""
-        return cls(dibujo, historial.SUELTA, [], [], {"dibujo": dibujo.get("titulo") or "", "que": que, "puntos": puntos, "suelta": True}, de_suelta(herramienta, datos))
+        return cls(dibujo, historial.SUELTA, [], [], {"dibujo": dibujo.get("titulo") or "", "que": que, "puntos": puntos, "suelta": True, **({"repite": repite} if repite else {})},
+                   de_suelta(herramienta, datos))
 
     def envia(self, copia: str = "", prueba: dict | None = None, archivo: str = "") -> None:
         """Lo ultimo antes de llamar a AutoCAD. Si no se puede escribir, o ya no es suyo, no se llama."""
@@ -89,16 +91,52 @@ def de_suelta(herramienta: str, datos: dict) -> dict:
     return {"herramienta": herramienta, "huella": hashlib.sha256(crudo.encode("utf-8")).hexdigest()}
 
 
-def no_insistas(dibujo: dict, parametros: dict) -> None:
-    """Lo mismo, en el mismo dibujo y en el mismo turno en que quedo a medias o sin constar si empezo: eso lo vuelve a pedir la
-    persona, no el agente por su cuenta. En cuanto ella dice algo mas, es otro turno."""
-    turno = hilo.turno()
-    for f in almacen.lista(20, destino(dibujo)) if turno else ():
-        if f.tarjeta.get("turno") == turno and f.op.contenido["parametros"] == parametros and op.se_puede_proponer(f.op) == op.SI_LO_PIDES:
-            fallo = Fallo(f"Esto mismo se acaba de mandar en este dibujo ({historial.nombre(f)}) y quedó así: {historial.como_quedo(f.op)} {SI_LO_PIDE} No he tocado nada.",
-                          "PLANO_NO_INSISTAS", 409)
-            fallo.claro = "Ya lo he intentado y no me consta cómo fue. Mira el plano y dime si lo quieres otra vez."
-            raise fallo
+def _en_el_mismo(f: almacen.Fila, dibujo: dict, archivo) -> bool:
+    """Si aquel cambio fue en este dibujo, aunque desde entonces se haya cerrado AutoCAD: entonces lo que consta es su archivo, y
+    si falta, su nombre. `archivo` se pregunta solo si hace falta."""
+    if f.op.destino == destino(dibujo):
+        return True
+    uno, otro = str(f.tarjeta.get("archivo") or "").casefold(), str(archivo() if callable(archivo) else archivo).casefold()
+    return uno == otro if uno and otro else bool(dibujo.get("titulo")) and f.tarjeta.get("dibujo") == dibujo["titulo"]
+
+
+def anterior(dibujo: dict, accion: str, parametros: dict, archivo="") -> almacen.Fila | None:
+    """La ultima vez que se mando esto mismo en este dibujo, si no consta que quedara bien. Vale entre turnos, entre chats y aunque
+    se hayan cerrado LIV o AutoCAD. Las que consta que no se hicieron no cuentan."""
+    for f in almacen.lista(1000, accion=accion):
+        if f.op.contenido["parametros"] != parametros or f.op.estado in NO_SALIERON and not op.no_consta(f.op) or not _en_el_mismo(f, dibujo, archivo):
+            continue
+        return f if op.se_puede_proponer(f.op) == op.SI_LO_PIDES else None
+    return None
+
+
+def si_se_repite(dibujo: dict, accion: str, parametros: dict, archivo="") -> dict:
+    """Al preparar una tarjeta. Si es repetir algo que no consta como quedo, la tarjeta lo dice con su nombre, y su clic autoriza a
+    repetir ESO: va atado a aquel cambio. En el mismo turno no se prepara: seria el agente insistiendo por su cuenta."""
+    f = anterior(dibujo, accion, parametros, archivo)
+    if f is None:
+        return {}
+    if hilo.turno() and f.tarjeta.get("turno") == hilo.turno():
+        fallo = Fallo(f"Esto mismo se acaba de mandar en este dibujo ({historial.nombre(f)}) y quedó así: {historial.como_quedo(f.op)} {SI_LO_PIDE} No he tocado nada.",
+                      "PLANO_NO_INSISTAS", 409)
+        fallo.claro = "Ya lo he intentado y no me consta que quedara bien. Mira el plano y dime si lo quieres otra vez."
+        raise fallo
+    return {"id": f.op.id, "dice": f"Esto ya lo mandé una vez en este plano ({historial.nombre(f)}). {historial.como_quedo(f.op)} Mira el plano: si pulsas que sí, lo hago otra vez."}
+
+
+def boton(repite: dict | None) -> str:
+    return "Sí, hazlo otra vez" if repite else "Sí, hazlo"
+
+
+def autorizado(dibujo: dict, accion: str, parametros: dict, repite: dict | None, archivo="") -> None:
+    """Justo antes de mandarlo: si es repetir algo que no consta como quedo, el clic tiene que ser para repetir eso. Una tarjeta
+    preparada antes de saberlo (dos iguales delante, por ejemplo) no vale."""
+    f = anterior(dibujo, accion, parametros, archivo)
+    if f is not None and f.op.id != (repite or {}).get("id"):
+        fallo = Fallo(f"Después de enseñar esta tarjeta se mandó lo mismo en este dibujo ({historial.nombre(f)}) y quedó así: {historial.como_quedo(f.op)} "
+                      f"El clic no era para repetirlo. {SI_LO_PIDE} No he tocado nada.", "PLANO_YA_MANDADO", 409)
+        fallo.claro = "Esto mismo ya se mandó después de enseñarte la tarjeta, y no me consta que quedara bien. No lo repito: mira el plano y dime si lo quieres otra vez."
+        raise fallo
 
 
 def pendiente(dibujo: dict) -> almacen.Fila | None:

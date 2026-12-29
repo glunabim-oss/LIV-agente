@@ -77,6 +77,13 @@ class Herramienta:
                                  "additionalProperties": False}}
 
 
+# Las que solo leen, o solo cambian lo que ensena la ventana. Las demas dejan algo cambiado, y se apunta antes de hacerlo: una
+# herramienta nueva que nadie ponga aqui cuenta como que cambia. De las tres ultimas, lo que cambia algo espera siempre un clic.
+MIRAN = frozenset({"equipo", "ver_pantalla", "buscar_archivos", "leer_archivo", "mirar_archivo", "avisos_puestos", "habilidad", "tiempo_que_hace", "pensar_a_fondo",
+                   "lo_hablado", "correo", "leer_correo", "agenda", "tareas", "contactos", "proyectos", "reuniones", "programas", "leer_chat", "leer_pagina", "mirar_web",
+                   "moverse", "mostrar", "monday", "consumo", "cuaderno", "usar_programa", "plano_autocad", "cambios_en_planos"})
+
+
 def _leido(ruta, que: str) -> None:
     """LIV ha leido un archivo: se apunta en los ultimos y, si es en un chat de «Trabajar», como antecedente de su informe."""
     tablero.anota_archivo(ruta, que)

@@ -137,14 +137,15 @@ def _mira_como_quedo(fila: almacen.Fila, dibujo: dict) -> operaciones.Operacion:
 # ───── Las ordenes de una en una (`usar_programa`) ─────
 
 
-def suelta(dibujo: dict, herramienta: str, datos: dict, que: str, puntos: list, manda, rastro: bool):
+def suelta(dibujo: dict, herramienta: str, datos: dict, que: str, puntos: list, manda, rastro: bool, repite: dict | None = None):
     """Mandar una orden suelta. Se apunta antes, se manda una vez y, si no se sabe como quedo, el dibujo se queda ocupado.
-    `rastro`: si lo que hace esa orden mueve el contador de cambios del dibujo. Quien llama tiene `autocad.CAD`."""
+    `repite`: el intento anterior que la persona ha autorizado a repetir. `rastro`: si lo que hace esa orden mueve el contador de cambios del dibujo. Quien llama tiene `autocad.CAD`."""
     def prepara():
         contador, archivo = _de_antes(dibujo)
         return "", {"suelta": True, "contador": contador, "rastro": rastro, "aparte": None if rastro else _aparte(herramienta, datos, archivo)}, archivo
 
-    hecho = lleva(dibujo, lambda: control_cad.Apunte.suelta(dibujo, herramienta, datos, que, puntos), prepara, manda)
+    control_cad.autorizado(dibujo, historial.SUELTA, control_cad.de_suelta(herramienta, datos), repite, lambda: _de_antes(dibujo)[1])
+    hecho = lleva(dibujo, lambda: control_cad.Apunte.suelta(dibujo, herramienta, datos, que, puntos, (repite or {}).get("id", "")), prepara, manda)
     apunte, fallo = hecho.apunte, hecho.fallo
     if fallo is None:
         apunte.observa(operaciones.ILEGIBLE)      # AutoCAD dice que esta hecho; nadie lo ha comprobado, y asi se apunta
@@ -268,7 +269,9 @@ def para_pedir(herramienta: str, datos: dict) -> dict:
         dibujo = autocad.confirma(herramienta == "dwg_open_drawing")
         if herramienta not in autocad.NO_ESCRIBEN:
             control_cad.libre(dibujo)
-            control_cad.no_insistas(dibujo, control_cad.de_suelta(herramienta, datos))
+            repite = control_cad.si_se_repite(dibujo, historial.SUELTA, control_cad.de_suelta(herramienta, datos), lambda: _de_antes(dibujo)[1])
+            if repite:
+                return {**dibujo, "repite": repite}
     return dibujo
 
 
@@ -303,5 +306,5 @@ def manda(herramienta: str, datos: dict, como: str, propuesta: Propuesta | None)
             autocad.fija(suyo)
             return una_vez()
         que, puntos = orden_cad.en_corto(herramienta, datos, como)
-        return suelta(suyo, herramienta, datos, que, puntos, una_vez, autocad.deja_rastro(herramienta, datos))
+        return suelta(suyo, herramienta, datos, que, puntos, una_vez, autocad.deja_rastro(herramienta, datos), suyo.get("repite"))
 

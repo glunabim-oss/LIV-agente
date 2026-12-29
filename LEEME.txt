@@ -362,12 +362,20 @@ SI SE CIERRA O SE RECARGA A MITAD
   en ese dibujo cuando AutoCAD responda o cuando lo cierres.
 - Si AutoCAD no contesta y al mirar el plano no se ve ningún cambio, no te dice
   que falló: te dice que no le consta si llegó a empezar. Guarda cómo estaba el
-  plano y qué mandó, y no te lo propone otra vez hasta que tú lo pidas.
+  plano y qué mandó.
+- Repetir un cambio que no consta cómo quedó, o que no quedó del todo bien,
+  necesita un clic tuyo para repetir justo ese. La tarjeta te dice cuál fue,
+  de cuándo y cómo acabó, y el botón pone «Sí, hazlo otra vez». Vale aunque
+  hayan pasado días o hayas cerrado AutoCAD. Una tarjeta de antes no sirve.
 - Si se cerró antes de mandar nada, te dice que no llegó a hacerse y te lo
   vuelve a enseñar si quieres. Nada se hace sin otro clic.
+- Antes de cambiar algo (un archivo, un programa, tu agenda...) LIV lo escribe
+  en el disco, tanto en un chat como hablando con ella. Si el disco no deja, no
+  lo hace y te lo dice. Hablar y mirar cosas sí puede.
 - Si se cierra a mitad de algo que le pediste hablando, al abrirla ves qué le
-  pediste y qué llegó a hacer. Lo que no sabe, te dice que no lo sabe: solo te
-  ofrece pedirlo otra vez cuando consta que no llegó a empezar.
+  pediste, qué llegó a hacer y qué iba a hacer en ese momento. Lo que no sabe,
+  te dice que no lo sabe: solo te ofrece pedirlo otra vez cuando consta que no
+  llegó a empezar.
 - Si hablando con ella quedó algo esperando tu permiso, al abrirla te dice qué
   era y que no se hizo, para que se lo pidas otra vez.
 - Solo hay una LIV abierta. Si abres INICIAR_LIV.cmd otra vez, te pone
@@ -591,6 +599,9 @@ Mientras, sigue libre para ti.
 - Con varias tarjetas delante, tu «no» cierra solo la que contestas: las demás
   siguen esperando, también si LIV se cierra. Al retomarlo, LIV sabe a qué
   dijiste que no y no te lo vuelve a proponer.
+- Lo que pides en un chat se guarda entero, con sus fotos, antes de empezar. Si
+  LIV se cierra a mitad o falla, lo retomas desde ese chat sin volver a poner
+  las fotos.
 - Lo que pediste no se retira hasta que queda escrito en el disco cómo acabó. Si
   el disco no deja (está lleno, por ejemplo), el chat sale «sin guardar»: LIV lo
   sigue intentando sola y, hasta que pueda, no empieza otra cosa en ese chat.
@@ -602,9 +613,9 @@ Si le pides trabajo desde su pantalla («LIV»), se abre un chat con lo que
 llevabais hablado. Lo que pides desde otra pestaña (Correo, Agenda...) sale en
 «Desde otras pestañas» y no se guarda como chat.
 Los chats se guardan en este PC, se quedan al cerrar LIV y entran en la copia
-de seguridad de cada día. Las fotos que mandas no se guardan: queda su nombre.
-Solo están en el disco las de un trabajo repartido o que espera tu clic, y se
-borran cuando acaba.
+de seguridad de cada día. Las fotos que mandas en un chat están en el disco
+solo mientras el trabajo no acaba; después se borran y queda su nombre. Las que
+mandas hablando con ella no se guardan.
 Al retomar uno tras cerrar LIV, Claude recibe un resumen de lo último, no el
 chat entero: si importa un dato antiguo, díselo otra vez.
 

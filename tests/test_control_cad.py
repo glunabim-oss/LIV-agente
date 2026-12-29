@@ -52,6 +52,26 @@ class ConOrdenes(ConHistorial):
         return f.exception
 
 
+class RepetirSueltaTests(ConOrdenes):
+    def test_a_single_order_follows_the_same_rule(self):
+        hilo.turno("tu_uno")
+        self.addCleanup(hilo.turno, "")
+        antes = programas.propone(self.orden())
+        self.falla(TARDA)
+        self.bloquea("PLANO_NO_CONSTA", lambda: self.manda(self.orden()))
+        self.acad.entre, vieja = lambda h: None, self.una().op.id
+        self.bloquea("PLANO_NO_INSISTAS", lambda: programas.propone(self.orden()))
+        self.bloquea("PLANO_YA_MANDADO", lambda: programas.usa(self.orden(), antes))
+        self.assertEqual(self.una().op.id, vieja, "no ha salido nada mas")
+        hilo.turno("tu_dos")
+        p = programas.propone(self.orden())
+        self.assertIn("OJO: Esto ya lo mandé una vez en este plano", p.detalle)
+        claro = permiso.claro("usar_programa", self.orden(), p)
+        self.assertEqual((claro["si"], claro["ojo"][0]), ("Sí, hazlo otra vez", p.dibujo["repite"]["dice"]))
+        programas.usa(self.orden(), p)
+        self.assertEqual((self.una().op.estado, self.una().tarjeta["repite"]), ("completada", vieja))
+
+
 class SueltaTests(ConOrdenes):
     def test_it_is_written_down_before_it_is_sent(self):
         visto = []
@@ -350,7 +370,60 @@ class NoInsistasTests(ConHistorial):
         plano.propone({"pasos": [{"que": "centrar"}]})                          # otra cosa, si
         hilo.turno("tu_dos")                                                    # la persona ha vuelto a hablar
         ojos = permiso.claro("plano_autocad", LIMPIA, plano.propone(LIMPIA))["ojo"]
-        self.assertTrue(any("no me consta si llegó a empezar" in o for o in ojos), ojos)
+        self.assertTrue(any("No me consta si llegó a empezar" in o for o in ojos), ojos)
+
+    def otra_sesion(self):
+        """Otro dia: AutoCAD se ha cerrado y abierto, y LIV tambien. El dibujo ya no tiene el mismo numero."""
+        real = autocad.confirma
+        p = mock.patch.object(autocad, "confirma", side_effect=lambda *a: {**real(*a), "pid": 99})
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_repeating_it_takes_a_click_that_names_it_however_long_after(self):
+        """Lo que encontro la quinta auditoria: bastaba con decir cualquier otra cosa. Y con reabrir AutoCAD se olvidaba."""
+        hilo.turno("tu_uno")
+        self.addCleanup(hilo.turno, "")
+        self.cae()
+        vieja = self.una()
+        for _ in range(25):                                                     # mas de las veinte que se miraban
+            almacen.nueva([op.crea("autocad:7:otro", "plano_autocad", parametros={"pasos": [{"que": "centrar"}]}, alcance={})], {"dibujo": "Otro.dwg"})
+        hilo.turno("tu_dos")
+        for sesion_ in ("la misma", "otra"):
+            with self.subTest(sesion_):
+                if sesion_ == "otra":
+                    self.otra_sesion()
+                p = plano.propone(LIMPIA)
+                claro = permiso.claro("plano_autocad", LIMPIA, p)
+                self.assertEqual((p.datos["repite"]["id"], claro["si"]), (vieja.op.id, "Sí, hazlo otra vez"))
+                self.assertIn("Esto ya lo mandé una vez en este plano", claro["ojo"][0])
+                self.assertIn(historial.nombre(vieja), claro["ojo"][0])
+
+    def test_the_click_is_kept_with_what_it_repeats_and_works_once(self):
+        self.cae()
+        vieja = self.una().op.id
+        dos = [plano.propone(LIMPIA) for _ in range(2)]                         # dos tarjetas iguales delante
+        with mock.patch.object(self.acad, "dwg_send_code", side_effect=ficha("plugin read timeout"), create=True), self.assertRaises(Fallo) as f:
+            plano.hace(LIMPIA, dos[0])
+        self.assertEqual((f.exception.code, self.una().tarjeta["repite"]), ("PLANO_NO_CONSTA", vieja))
+        with self.assertRaises(Fallo) as f:
+            plano.hace(LIMPIA, dos[1])                                          # ese clic era para repetir la primera, no esta
+        self.assertEqual((f.exception.code, self.acad.mandado), ("PLANO_YA_MANDADO", []))
+        plano.hace(LIMPIA, plano.propone(LIMPIA))
+        self.assertIn("Era repetirlo, y así lo aprobó la persona", historial.cuenta({}))
+        self.assertEqual(self.una().op.estado, "completada")
+
+    def test_once_it_is_well_done_there_is_nothing_to_warn_about(self):
+        self.cae()
+        plano.hace(LIMPIA, plano.propone(LIMPIA))
+        self.assertIsNone(control_cad.anterior(autocad.confirma(), "plano_autocad", {"pasos": LIMPIA["pasos"]}))
+
+    def test_a_plan_with_the_same_name_in_another_folder_is_another(self):
+        self.cae()
+        otro = {"pid": 99, "id": "x", "titulo": "Planta.dwg"}
+        pide = lambda archivo: control_cad.anterior(otro, "plano_autocad", {"pasos": LIMPIA["pasos"]}, archivo)       # noqa: E731
+        self.assertIsNone(pide("C:/Otra obra/Planta.dwg"))
+        self.assertIsNotNone(pide(self.una().tarjeta["archivo"].upper()))
+        self.assertIsNotNone(pide(""), "si no se sabe el archivo, se avisa por el nombre")
 
     def test_the_evidence_of_the_last_ones_is_kept_and_no_more(self):
         with mock.patch.object(almacen, "PRUEBAS", 2):
