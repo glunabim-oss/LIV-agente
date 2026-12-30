@@ -29,6 +29,9 @@ class El{
   append(...kids){for(const k of kids){if(typeof k!=='string')k.parent=this;this.children.push(k)}}
   remove(){if(this.parent)this.parent.children=this.parent.children.filter(k=>k!==this)}
   replaceChildren(...kids){this._texto='';this.children=[];this.append(...kids)}
+  showModal(){this.open=true}
+  close(){this.open=false}
+  replaceWith(otro){const en=this.parent;en.children[en.children.indexOf(this)]=otro;otro.parent=en}
   setAttribute(){}
   focus(){}
   click(){this.clics=(this.clics||0)+1}
@@ -141,7 +144,7 @@ async function abre(rutas={},{llave='#llave',estado={},prepara=()=>{}}={}){
   caja.globalThis=caja;caja.window=caja;               // como en un navegador
   prepara(caja);
   vm.createContext(caja);
-  vm.runInContext(ui('formato.js')+'\n'+(caja.LivEscucha?'':ui('escucha.js')+'\n')+ui('vela.js')+'\n'+(caja.LivAtenta?'':ui('atenta.js')+'\n')+ui('red.js')+'\n'+ui('sesion.js')+'\n'+ui('permisos.js')+'\n'+ui('ajustes.js')+'\n'+ui('buzon.js')+'\n'+ui('adjuntos.js')+'\n'+ui('voces.js')+'\n'+ui('para_pc.js')+'\n'+ui('trabajos.js')+'\n'+ui('puente.js')+'\n;globalThis.__=({ver:()=>({etapa,ocupada:ocupada(),viva,cerrada})})',caja);
+  vm.runInContext(ui('formato.js')+'\n'+(caja.LivEscucha?'':ui('escucha.js')+'\n')+ui('vela.js')+'\n'+(caja.LivAtenta?'':ui('atenta.js')+'\n')+ui('red.js')+'\n'+ui('sesion.js')+'\n'+ui('corrige.js')+'\n'+ui('permisos.js')+'\n'+ui('ajustes.js')+'\n'+ui('buzon.js')+'\n'+ui('adjuntos.js')+'\n'+ui('voces.js')+'\n'+ui('para_pc.js')+'\n'+ui('trabajos.js')+'\n'+ui('puente.js')+'\n;globalThis.__=({ver:()=>({etapa,ocupada:ocupada(),viva,cerrada})})',caja);
   await new Promise(r=>setTimeout(r,20));
   const lineas=()=>ids.hablado.children.map(k=>[[k.className,...k.nombres].join(' ').trim(),k.textContent]);
   const escribe=async t=>{ids.dicho.value=t;await ids.barra.onsubmit({preventDefault(){}})};
@@ -482,6 +485,40 @@ test('Un correo por aprobar enseña cada imagen en su sitio, y si una no llega l
   assert.deepEqual([antes,medio,fin].map(x=>typeof x==='string'?x:x.textContent),['Para: Luis\n\n1. Ducto.\n','2. Rejilla.\n','Ana']);
   assert.deepEqual([una.children[0].src,una.children[1].textContent],['blob:x','Baño']);
   assert.match(otra.children.at(-1).textContent,/No puedo enseñarte esta imagen/);
+});
+
+test('Un correo se corrige en su tarjeta: lo cambiado va al servidor y se aprueba la nueva',async()=>{
+  const piden=[],decididos=[];let falla=true;
+  const CARTA={para:'luis@prueba.test',cc:'',asunto:'Cambios',adjuntos:['plano.pdf','otro.pdf'],trozos:['Hola:\n\n1. Ducto.',1,'2. Rejilla.',2,'Ana']};
+  const EV={t:'permiso',n:7,huella:'h1',ve:'enviar correo · Luis',detalle:'Asunto: Cambios\n\n[Imagen 1: Baño]\n[Imagen 2]',fotos:[{k:'k1',marca:'[Imagen 1: Baño]',pie:'Baño'},{k:'k2',marca:'[Imagen 2]',pie:''}],carta:CARTA};
+  const v=await abre({turno:()=>[EV,FIN],correo_metida:()=>wav(),permiso:c=>{decididos.push(c);return [FIN]},
+    permiso_corrige:c=>{piden.push(c);if(falla){falla=false;throw Object.assign(new Error('Falta a quién va el correo.'),{codigo:'CORREO_DIRECCION'})}
+      return {...EV,huella:'h2',detalle:'Asunto: Otro',fotos:undefined,carta:{...CARTA,asunto:'Otro',trozos:['Hola'],adjuntos:[]}}}});
+  await v.escribe('mándaselo');
+  const cajas=()=>v.ids.hablado.children.filter(k=>k.className==='permiso'),bot=(en,t)=>en.children.find(k=>k.tag==='button'&&k.textContent===t);
+  const [caja]=cajas();
+  bot(caja,'corregir').onclick();
+  const marco=caja.children.at(-1),[,campos,dice,pie]=marco.children;
+  assert.deepEqual([marco.tag,marco.open],['dialog',true]);
+  const [,,asunto,cuerpo,lleva]=campos.children;
+  asunto.children[1].value='Otro';
+  const clase=c=>cuerpo.children.filter(k=>k.className===c);
+  clase('pm-fila')[1].children[2].children[0].onclick();          // subir la 2: pasa por encima de «2. Rejilla.»
+  clase('pm-fila')[0].children[2].children[2].onclick();          // quitar la 1
+  lleva.children[0].children[1].onclick();
+  await bot(pie,'Guardar cambios').onclick();
+  assert.equal(dice.textContent,'Falta a quién va el correo.');
+  marco.close();bot(caja,'corregir').onclick();
+  assert.deepEqual([caja.children.at(-1)===marco,marco.open],[true,true],'cerrada sin querer, no se pierde lo escrito');
+  assert.deepEqual([cajas()[0]===caja,decididos],[true,[]]);
+  await bot(pie,'Guardar cambios').onclick();
+  const {trozos,...lo}=piden[1];
+  assert.deepEqual(lo,{n:7,huella:'h1',para:'luis@prueba.test',cc:'',asunto:'Otro',adjuntos:[1]});
+  assert.deepEqual(trozos,['Hola:\n\n1. Ducto.',{foto:2,pie:''},'2. Rejilla.\nAna']);
+  assert.equal(cajas().length,1);
+  assert.notEqual(cajas()[0],caja);
+  await bot(cajas()[0],'hazlo').onclick();
+  assert.deepEqual(decididos,[{n:7,si:true,huella:'h2'}]);
 });
 
 test('Un «hazlo» pulsado antes de que acabe su frase no se pierde: se cumple al terminar',async()=>{

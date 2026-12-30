@@ -177,7 +177,7 @@ def _si_habia(dibujo: dict, parametros: dict) -> None:
                      "Ese correo ya salió: lo acabo de comprobar. No lo he repetido.")
 
 
-def propone(args: dict) -> Propuesta:
+def propone(args: dict, **mas) -> Propuesta:
     """La tarjeta: el correo entero. Si es repetir uno que ya salio, lo dice arriba, y el clic es para repetir ESE."""
     listo, texto = correo.para_aprobar(args)
     mensaje = correo._monta(listo) if listo["adjuntos"] or listo["bandeja"] else None
@@ -191,16 +191,37 @@ def propone(args: dict) -> Propuesta:
         tienen = entregado.contra(docs, _gente(listo), obra or 0)
     ojo += "".join(("OJO: " if a["ojo"] else "") + f"{a['que']}. {a['dice']}\n" for a in tienen) + ("\n" if tienen else "")
     return Propuesta.de(ojo + texto, visto=antes.op.id if antes else "", envio=uuid.uuid4().hex, fijo=_fija(listo, mensaje),
-                        **({"fotos": [{"k": f["huella"], "marca": f["marca"], "pie": f["pie"]} for f in listo["fotos"]]} if listo["fotos"] else {}))
+                        **({"fotos": [{"k": f["huella"], "marca": f["marca"], "pie": f["pie"]} for f in listo["fotos"]]} if listo["fotos"] else {}),
+                        carta=_carta(listo), **mas)
+
+
+def _carta(listo: dict) -> dict:
+    """El correo por partes, para que lo corrija en la tarjeta: cada imagen, por su numero."""
+    return {"para": correo._quienes(listo["para"]), "cc": correo._quienes(listo["cc"]), "asunto": listo["asunto"], "adjuntos": [a.name for a in listo["adjuntos"]],
+            "trozos": [t.strip("\n") if isinstance(t, str) else t["n"] for t in listo["trozos"] or [listo["texto"]]]}
+
+
+def corrige(args: dict, propuesta: Propuesta, dato: dict) -> tuple[dict, Propuesta]:
+    """La persona cambia el correo en la tarjeta: los datos nuevos y su propuesta. No sale nada: sigue esperando su clic."""
+    try:
+        nuevos = correo.corregido(args, propuesta.datos.get("fotos") or [], dato)
+        return nuevos, propone(nuevos, corregido=True)
+    except Fallo as fallo:
+        raise correo.llano(fallo) from fallo
 
 
 def envia(args: dict, propuesta: Propuesta | None = None) -> str:
     """La herramienta `enviar_correo`, con el clic de la persona en la tarjeta que vio."""
     if propuesta is None:
         raise Fallo("Un correo no sale sin que la persona lo apruebe.", "CORREO_PERMISO", 403)
-    return correo.envia(args.get("para", ""), args.get("asunto", ""), args.get("texto", ""), args.get("cc", ""), args.get("responde_a"), args.get("carpeta", ""),
+    dicho = correo.envia(args.get("para", ""), args.get("asunto", ""), args.get("texto", ""), args.get("cc", ""), args.get("responde_a"), args.get("carpeta", ""),
                         args.get("adjuntos"), visto=propuesta.datos["visto"], envio=propuesta.datos["envio"],
                         fijo={**propuesta.datos["fijo"], "lleva": propuesta.datos.get("lleva") or ""})
+    if not propuesta.datos.get("corregido"):
+        return dicho
+    c = propuesta.datos["carta"]
+    texto = "\n".join(t if isinstance(t, str) else f"[imagen {t}]" for t in c["trozos"])
+    return f"{dicho}\nELLA LO CORRIGIÓ en la tarjeta antes de enviarlo: vale esto, y no lo que escribiste. Para: {c['para']}. Asunto: {c['asunto']}.\n{texto[:4000]}"
 
 
 # ───── Mandarlo ─────

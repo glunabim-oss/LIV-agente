@@ -45,6 +45,8 @@ class Herramienta:
     # Las que deciden al ensenarlo que se va a hacer exactamente: devuelve una `Propuesta`, y `hace` recibe ESA
     # (args, propuesta) cuando la persona la aprueba. Va en lugar de `detalle`.
     propone: Callable[[dict], Propuesta] | None = None
+    # Las que la persona puede corregir en su tarjeta: (args, propuesta, lo que ha cambiado) -> los datos y la propuesta nuevos.
+    corrige: Callable[[dict, Propuesta, dict], tuple] | None = None
     # Las de un agente aparte que solo le dan lo suyo a quien se lo pidio (un acta, un boceto, una propuesta): no cambian nada.
     entrega: bool = False
 
@@ -658,7 +660,7 @@ CATALOGO = (
         "pregúntaselas, nunca las inventes. Escribe el texto completo, como lo escribiría ella, "
         "y firma con su nombre.",
         CORREO_ESCRIBE, ejecuta_correo.envia, lambda a: "enviar correo · " + _a_quien(a) + _con_que(a),
-        ("texto",), permiso=True, propone=ejecuta_correo.propone),
+        ("texto",), permiso=True, propone=ejecuta_correo.propone, corrige=ejecuta_correo.corrige),
     Herramienta(
         "guardar_borrador",
         "Deja un correo escrito en los borradores de su correo, sin enviarlo, para que lo revise y "

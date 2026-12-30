@@ -132,6 +132,64 @@ class DentroTests(ConChat):
         a.decide(pide["n"], True, self.visto.append)
         self.assertEqual(self.salida.enviados, [])
 
+    def corrige(self, a, pide, **mas):
+        carta = pide["carta"]
+        dato = {c: carta[c] for c in ("para", "cc", "asunto")} | {"trozos": [t if isinstance(t, str) else {"foto": t, "pie": pide["fotos"][t - 1]["pie"]} for t in carta["trozos"]],
+                                                                 "adjuntos": list(range(len(carta["adjuntos"])))} | mas
+        return a.corrige(pide["n"], pide["huella"], dato)
+
+    def test_corrected_in_its_card_what_goes_is_what_she_left(self):
+        a, pide = self.pide({**self.ARGS, "adjuntos": ["enviada:captura 3", "enviada:captura 1"]})
+        gastado = len(self.red.pedidos)
+        nueva = self.corrige(a, pide, asunto="Cambios nivel 2", cc="ana@prueba.test", adjuntos=[0],
+                             trozos=["Hola Luis:", {"foto": 2, "pie": "Cocina [nueva]"}, "2. Sube la rejilla.\n![otra](C:/privado/foto.png)"])
+        self.assertEqual((nueva["n"], nueva["id"]), (pide["n"], pide["id"]))
+        self.assertNotEqual(nueva["huella"], pide["huella"])
+        self.assertEqual([f["pie"] for f in nueva["fotos"]], ["Cocina nueva"])
+        self.assertEqual((len(self.red.pedidos), self.salida.enviados), (gastado, []), "corregir no gasta ni envía")
+        with self.assertRaises(Fallo) as visto:
+            a.comprueba(pide["n"], pide["huella"])
+        self.assertEqual(visto.exception.code, "PERMISO_OTRO")
+        a.comprueba(nueva["n"], nueva["huella"])
+        a.decide(nueva["n"], True, self.visto.append)
+        mensaje = self.enviado()
+        llano, _pagina, dentro = self.partes(mensaje)
+        self.assertEqual((mensaje["Subject"], len(self.salida.enviados), [n for n, _t, _d in self.van(mensaje)]), ("Cambios nivel 2", 1, ["captura 3.png"]))
+        self.assertEqual([p.get_payload(decode=True) for p in dentro.values()], [FOTOS[1]["datos"]])
+        self.assertEqual(llano.replace("\r\n", "\n").strip(), "Hola Luis:\n\n[Imagen 1: Cocina nueva]\n\n2. Sube la rejilla.\n! [otra](C:/privado/foto.png)")
+        dicho = json.dumps(self.red.pedidos[-1]["messages"][-1], ensure_ascii=False)
+        self.assertIn("ELLA LO CORRIGIÓ", dicho)
+        self.assertNotIn("Baja el ducto", dicho)
+
+    def test_a_wrong_correction_leaves_the_card_as_it_was(self):
+        a, pide = self.pide()
+        for mal, codigo in (({"para": "luis"}, "CORREO_DIRECCION"), ({"trozos": []}, "CORREO_TEXTO"), ({"trozos": [{"foto": 9}]}, "CORREO_TEXTO"),
+                            ({"trozos": [{"foto": 1}, {"foto": 1}]}, "CORREO_TEXTO"), ({"trozos": "x"}, "CORREO_TEXTO"), ({"trozos": ["a" * 11_000]}, "CORREO_TEXTO")):
+            with self.subTest(mal=str(mal)[:40]), self.assertRaises(Fallo) as visto:
+                self.corrige(a, pide, **mal)
+            self.assertEqual(visto.exception.code, codigo)
+            self.assertNotRegex(str(visto.exception), "inventes|guardar_borrador")
+        self.assertEqual(a.tarjetas[pide["n"]]["huella"], pide["huella"])
+        self.falla("PERMISO_OTRO", a.corrige, pide["n"], "otra", {})
+        self.falla("PERMISO_NADA", a.corrige, 99, "", {})
+        a.decide(pide["n"], True, self.visto.append)
+        self.assertEqual(len(self.salida.enviados), 1)
+
+    def test_corrected_from_elsewhere_while_she_clicks_it_does_not_go(self):
+        a, pide = self.pide()
+        a.comprueba(pide["n"], pide["huella"])
+        self.corrige(a, pide, asunto="Otro")
+        self.falla("PERMISO_OTRO", a.decide, pide["n"], True, self.visto.append)
+        self.assertEqual((self.salida.enviados, pide["n"] in a.tarjetas), ([], True))
+
+    def test_if_an_image_is_another_now_it_is_not_corrected_on_top(self):
+        a, pide = self.pide()
+        figuras._mandada(self.chat, "captura 1")["ruta"].write_bytes(png(77, 20))
+        figuras._MANDADAS.clear()
+        with self.assertRaises(Fallo) as visto:
+            self.corrige(a, pide)
+        self.assertEqual(visto.exception.code, "PERMISO_OTRO")
+
     def test_a_tall_one_does_not_fill_the_mail(self):
         medidas = [correo._metida_html({"ancho": w, "alto": h, "pie": ""}, "x").split("width=")[1].split(" alt")[0] for w, h in ((1100, 620), (640, 900), (300, 200), (2, 9000))]
         self.assertEqual(medidas, ['"640" height="361"', '"370" height="520"', '"300" height="200"', '"1" height="4500"'])

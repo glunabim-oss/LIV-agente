@@ -307,6 +307,7 @@ class Agente:
         self.rastro = deque(maxlen=6)      # lo ultimo hablado, para enlazar conversaciones
         self.notas: list[str] = []         # lo que LIV le cuenta al modelo en el proximo turno
         self.pendientes: dict[int, tuple] = {}     # numero -> (herramienta, sus datos, lo que se enseno)
+        self._vio: tuple | None = None             # la tarjeta que tenia delante al pulsar, y su huella
         self.tarjetas: dict[int, dict] = {}        # y su tarjeta, tal como se enseno: al recargar la ventana vuelve igual
         self._numero = 0
         self.gastado = 0.0                 # en esta sesion
@@ -824,7 +825,7 @@ class Agente:
                 self._retira(args, emite)
             tarjeta = {**caja.con_tema({"t": "permiso", "n": self._numero, "id": "pr_" + uuid.uuid4().hex[:16], "ve": ve, "detalle": detalle[:DETALLE], "huella": huella(mano.nombre, args, propuesta),
                                         **({"claro": claro} if claro else {}),
-                                        **({"fotos": propuesta.datos["fotos"]} if propuesta and propuesta.datos.get("fotos") else {})}, mano), "breve": True}
+                                        **self._por_partes(propuesta)}, mano), "breve": True}
             self.pendientes[self._numero], self.tarjetas[self._numero] = (mano, args, propuesta), tarjeta
             emite(tarjeta)
             return ("NO ESTÁ HECHO. La orden se ha enseñado en la pantalla y espera a que la "
@@ -891,10 +892,38 @@ class Agente:
         tarjeta = self.tarjetas.get(numero) if isinstance(numero, int) else None
         if tarjeta is not None and tarjeta["huella"] != vista:
             raise Fallo("Lo que has visto no es lo que hay ahora. No he hecho nada: míralo otra vez.", "PERMISO_OTRO", 409)
+        self._vio = (numero, vista) if tarjeta is not None else None
         if tarjeta is not None and tarjeta.get("bandeja") and lleva and numero in self.pendientes:
             mano, args, propuesta = self.pendientes[numero]
             if propuesta is not None:
                 self.pendientes[numero] = (mano, args, propuesta.con(lleva=lleva))
+
+    @staticmethod
+    def _por_partes(propuesta) -> dict:
+        """Lo que hace falta para verlo entero y corregirlo en la tarjeta (un correo: sus imagenes y sus partes)."""
+        return {c: propuesta.datos[c] for c in ("fotos", "carta") if propuesta and propuesta.datos.get(c)}
+
+    def corrige(self, numero, vista: str, dato: dict) -> dict:
+        """La persona cambia en la tarjeta lo que se va a hacer. Da la tarjeta nueva, con otra huella: aprobar la de antes ya no vale."""
+        if not self.cerrojo.acquire(timeout=2):
+            raise Fallo("Todavía estoy acabando de contestarte. Prueba otra vez en un momento.", "OCUPADA", 409)
+        try:
+            with hilo.dentro(self.chat):
+                if not isinstance(numero, int) or numero not in self.pendientes:
+                    raise Fallo("Eso ya no está esperando tu permiso.", "PERMISO_NADA", 404)
+                vio = self._vio                   # la de quien este pulsando «hazlo» ahora mismo en otro aparato no se toca
+                self.comprueba(numero, vista)
+                self._vio = vio
+                mano, args, propuesta = self.pendientes[numero]
+                if mano.corrige is None or propuesta is None:
+                    raise Fallo("Esto no se puede corregir aquí: dime qué cambio.", "PERMISO_FIJO", 409)
+                nuevos, propuesta = mano.corrige(copy.deepcopy(args), propuesta, dato)
+                antes = {c: v for c, v in self.tarjetas[numero].items() if c not in ("fotos", "carta")}
+                tarjeta = {**antes, "ve": mano.ve(nuevos), "detalle": propuesta.detalle[:DETALLE], "huella": huella(mano.nombre, nuevos, propuesta), **self._por_partes(propuesta)}
+                self.pendientes[numero], self.tarjetas[numero] = (mano, nuevos, propuesta), tarjeta
+                return tarjeta
+        finally:
+            self.cerrojo.release()
 
     def otra_vez(self, nombre: str, args: dict, emite) -> bool:
         """Volver a ensenar la tarjeta de algo que se aprobo y no llego a salir. Se prepara de nuevo: el dibujo puede ser otro."""
@@ -929,6 +958,9 @@ class Agente:
         except (KeyError, TypeError, ValueError):
             raise Fallo("Eso ya no esta esperando permiso.", "PERMISO_NADA", 404) from None
         ve = mano.ve(args)
+        vio, self._vio = self._vio, None
+        if si and vio and vio[0] == numero and self.tarjetas[numero]["huella"] != vio[1]:       # la ha corregido desde otro aparato entre medias
+            raise Fallo("Lo que has visto no es lo que hay ahora. No he hecho nada: míralo otra vez.", "PERMISO_OTRO", 409)
         if si:
             try:
                 self._entra(mano, args, emite)

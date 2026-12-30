@@ -1952,11 +1952,42 @@ def _con_fotos(texto: str) -> tuple[str, list, list[dict]]:
             una = figuras.metida(hilo.en(), foto[2])
         except Fallo as fallo:
             raise Fallo(f"No puedo poner en el texto la imagen «{pie or foto[2]}»: {str(fallo).rstrip('.')}.", fallo.code, fallo.status) from fallo
-        una |= {"n": len(fotos) + 1, "pie": pie, "marca": f"[Imagen {len(fotos) + 1}" + (f": {pie}]" if pie else "]")}
+        una |= {"n": len(fotos) + 1, "pie": pie, "origen": foto[2], "marca": f"[Imagen {len(fotos) + 1}" + (f": {pie}]" if pie else "]")}
         fotos.append(una)
         lineas.append(una["marca"])
         trozos += [una, ""]
     return "\n".join(lineas), trozos, fotos
+
+
+def corregido(args: dict, vistas: list, dato: dict) -> dict:
+    """Lo que la persona ha cambiado en la tarjeta, puesto en los datos del correo. Las imagenes las dice por su numero y los adjuntos por
+    su sitio: de la ventana no llega nunca una ruta. `vistas`: las que tenia delante; si una ya es otra, no se corrige sobre ella."""
+    _texto_, _trozos_, hay = _con_fotos(str(args.get("texto") or "").replace("\r\n", "\n").strip())
+    if [f["huella"] for f in hay] != [f["k"] for f in vistas]:
+        raise Fallo("Una de las imágenes ha cambiado desde que te enseñé este correo. Pídemelo otra vez.", "PERMISO_OTRO", 409)
+    trozos, partes, puestas = dato.get("trozos"), [], set()
+    if not isinstance(trozos, list) or len(trozos) > 4 * METIDAS:
+        raise Fallo("No he entendido el correo corregido.", "CORREO_TEXTO", 422)
+    for t in trozos:
+        if isinstance(t, str):
+            # Lo que escribe es texto: si parece una imagen, se queda en texto.
+            partes.append(figuras.IMAGEN.sub(lambda m: "! " + m[0][1:], t).strip("\n"))
+            continue
+        n = t.get("foto") if isinstance(t, dict) else None
+        if not isinstance(n, int) or not 1 <= n <= len(hay) or n in puestas:
+            raise Fallo("No he entendido el correo corregido.", "CORREO_TEXTO", 422)
+        puestas.add(n)
+        partes.append(f"![{figuras.pie(t.get('pie'))}]({hay[n - 1]['origen']})")
+    suyos = args.get("adjuntos")
+    suyos = [suyos] if isinstance(suyos, str) else list(suyos or [])
+    deja = dato.get("adjuntos")
+    return {**args, **{c: str(dato.get(c) or "").strip() for c in ("para", "cc", "asunto")}, "texto": "\n\n".join(p for p in partes if p.strip()),
+            "adjuntos": [a for i, a in enumerate(suyos) if not isinstance(deja, list) or i in deja]}
+
+
+def llano(fallo: Fallo) -> Fallo:
+    """Un fallo dicho para la persona: sin lo que solo le sirve a quien escribe el correo por ella."""
+    return Fallo(getattr(fallo, "claro", "") or re.split(r" (?:Si no (?:la )?sabes|Para enviarlo tiene que caber)", str(fallo))[0], fallo.code, fallo.status)
 
 
 def metida(k) -> tuple[bytes, str]:
@@ -2312,8 +2343,7 @@ def escribe(dato: dict) -> dict:
             dice = _sale(listo, _monta(listo), mano=True, visto=None if dato.get("repite") is True else "", envio=str(dato.get("envio") or "")[:64],
                          fijo={"lleva": str(dato["lleva"])[:64]} if dato.get("lleva") else None)
     except Fallo as exc:
-        llano = getattr(exc, "claro", "") or re.split(r" Si no (?:la )?sabes", str(exc))[0]
-        raise Fallo(llano, exc.code, exc.status) from exc
+        raise llano(exc) from exc
     _gasta(listo)
     quienes = ", ".join(d.addr_spec for d in listo["para"])
     return {"dice": dice, "nota": f"[La persona ha {'dejado en borradores' if borra else 'enviado'} ella misma, desde la ventana, un "

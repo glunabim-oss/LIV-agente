@@ -52,7 +52,7 @@ ARCHIVOS = {
         "monday.png", "dalux.png", "bimcollab.png", "cype.png", "openbim.png")},
     "/cuaderno.js": ("cuaderno.js", "text/javascript"), "/monday.js": ("monday.js", "text/javascript"), "/sistema.js": ("sistema.js", "text/javascript"), "/cambios.js": ("cambios.js", "text/javascript"), "/tablon.js": ("tablon.js", "text/javascript"),
     # Las peticiones, las tarjetas que esperan un clic, y seguir donde se estaba si se recarga o se corta.
-    "/red.js": ("red.js", "text/javascript"), "/permisos.js": ("permisos.js", "text/javascript"), "/sesion.js": ("sesion.js", "text/javascript"),
+    "/red.js": ("red.js", "text/javascript"), "/permisos.js": ("permisos.js", "text/javascript"), "/corrige.js": ("corrige.js", "text/javascript"), "/sesion.js": ("sesion.js", "text/javascript"),
     # Los ajustes, la cuenta de correo y su firma, lo que se adjunta, y como oye y habla.
     "/ajustes.js": ("ajustes.js", "text/javascript"), "/buzon.js": ("buzon.js", "text/javascript"), "/adjuntos.js": ("adjuntos.js", "text/javascript"), "/voces.js": ("voces.js", "text/javascript"),
     "/formato.js": ("formato.js", "text/javascript"), "/taller.js": ("taller.js", "text/javascript"), "/para_pc.js": ("para_pc.js", "text/javascript"), "/avisa.js": ("avisa.js", "text/javascript"), "/ahora.js": ("ahora.js", "text/javascript"), "/planos.js": ("planos.js", "text/javascript"), "/compara.js": ("compara.js", "text/javascript"), "/informe.js": ("informe.js", "text/javascript"), "/trabajos.js": ("trabajos.js", "text/javascript"),
@@ -565,6 +565,10 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
                 self._segun_lo_dicho("")
                 return a.agente(self._v.chat).decide(dato.get("n"), bool(dato.get("si")), emite)
             self._fluye(decide, de=de)
+        elif ruta == "permiso_corrige":
+            # Ha cambiado el correo en su tarjeta. No sale nada: vuelve la tarjeta nueva, y es esa la que se aprueba.
+            de = a.de_permiso(dato.get("n"))
+            self._responde(_json({**a.agente(de).corrige(dato.get("n"), str(dato.get("huella") or ""), dato), **({"hilo": de} if de else {})}))
         elif ruta == "sesion":
             # Al abrir, al recargar o si se corto: el turno desde donde se quedo, y lo que espera a la persona.
             self._responde(_json(a.sigue(str(dato.get("turno") or ""), dato.get("sec"), "turno" not in dato, dato.get("hilo"), str(dato.get("pedido") or ""))))

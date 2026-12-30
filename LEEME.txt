@@ -1083,6 +1083,12 @@ Lo que hace y lo que no:
   correo entero: de quién, a quién, el asunto, el texto y los adjuntos. Si
   dices que no, no sale. Un correo de más de 10.000 letras no lo envía,
   porque no cabría entero a la vista: puede dejártelo como borrador.
+- CORREGIRLO TÚ MISMO. En la tarjeta, «Corregir» abre el correo: cambia a quién
+  va, el asunto o el texto, sube, baja o quita una imagen, escribe su pie, o
+  quita un adjunto que puso LIV. «Guardar cambios» no lo envía: te enseña la
+  tarjeta nueva y la apruebas. No gasta Claude, y LIV se entera de lo que
+  cambiaste. Si cierras la hoja con Esc, al volver a «Corregir» sigue igual;
+  «Cancelar» sí descarta lo que hayas cambiado.
 - TU CLIC VALE PARA LO QUE VES. Si un plano adjunto cambia en el disco mientras
   la tarjeta espera, aunque se llame igual, LIV no lo envía: te lo dice y te lo
   vuelve a enseñar. Lo mismo si cambian la cuenta, el texto o tu firma.

@@ -3,6 +3,7 @@
    La ventana ensena y manda el clic; el estado de cada cosa lo sabe el servidor.
      LivPermisos.conecta(manos)     una vez, con lo que presta el puente
      LivPermisos.pon(ev, alDecidir) la tarjeta de un permiso. Si ya esta puesta, no se repite
+     LivPermisos.pon(ev, null, vieja) la misma, corregida: ocupa el sitio de `vieja`
      LivPermisos.quita(n)           ya no vale; devuelve si estaba
      LivPermisos.vista(n)           si ya se ha ensenado alguna vez, aunque ya se haya contestado
      LivPermisos.aclara(o)          un cambio que LIV no sabe como quedo, o que no llego a salir */
@@ -62,8 +63,8 @@ function conFotos(detalle, fotos){
   todo.append(resto);
   return todo;
 }
-function pon(ev, alDecidir){
-  if(!alDecidir && cajas.has(ev.n)) return;
+function pon(ev, alDecidir, vieja){
+  if(!alDecidir && !vieja && cajas.has(ev.n)) return;
   if(!alDecidir) vistas.add(ev.n);
   const caja = crea('div', 'permiso'), claro = ev.claro;
   const partes = [claro ? enClaro(claro, ev.detalle) : crea('p', '', 'LIV pide permiso · ' + ev.ve)];
@@ -95,12 +96,38 @@ function pon(ev, alDecidir){
     if(alDecidir) await alDecidir(quiere); else await manos.decide({n:ev.n, si:quiere, ...(ev.huella ? {huella:ev.huella} : {}),
       ...(quiere && lleva ? {lleva} : {})}, caja.hilo);
   }
+  // Un correo se puede cambiar aqui mismo. Lo cambiado vuelve como tarjeta nueva, y es esa la que se aprueba.
+  const cambia = ev.carta && !alDecidir ? boton('corregir', edita) : null;
+  if(cambia) cambia.title = 'Cambiar el texto, a quién va o las imágenes, sin pedírselo a LIV';
+  let marco = null;
+  function edita(){
+    if(marco){ marco.showModal(); return; }                  // la cerro sin decidir: sigue como la dejo
+    const hoja = LivCorrige.hoja(ev, manos), dice = crea('p', 'pm-ojo'), pie = crea('div', 'pm-acaba');
+    const cierra = () => { marco.close(); marco.remove(); marco = null; };
+    const guarda = boton('Guardar cambios', async () => {
+      guarda.disabled = deja.disabled = true; dice.hidden = true;
+      try{
+        while(manos.ocupada(caja.hilo) && !manos.cerrada()) await new Promise(r => setTimeout(r, 120));
+        const nueva = await manos.corrige({n:ev.n, huella:ev.huella, ...hoja.dato()});
+        if(cajas.get(ev.n) !== caja) return;                 // mientras tanto se ha contestado o ya no vale
+        sueltaTira(); cierra();
+        pon({...nueva, hilo:ev.hilo}, null, caja);
+      }catch(e){ dice.hidden = false; dice.textContent = manos.sinCodigo(e); guarda.disabled = deja.disabled = false; }
+    }), deja = boton('Cancelar', cierra);
+    dice.hidden = true;
+    pie.append(guarda, deja, crea('span', 'pm-nota', 'Aún no se envía: después lo apruebas.'));
+    marco = crea('dialog', 'pm-edita');
+    marco.setAttribute('aria-label', 'Corregir el correo');
+    marco.append(crea('h3', '', 'Corregir el correo'), hoja.caja, dice, pie);
+    caja.append(marco);
+    marco.showModal();
+  }
   // Un codigo se explica largo y hay que recorrerlo: lo que hay que mirar bien va pegado a los botones, siempre a la vista.
   if(claro && claro.codigo && claro.ojo) partes.push(crea('p', 'pm-ojo', claro.ojo.join(' ')));
-  caja.append(...partes, si, no);
+  caja.append(...partes, si, no, ...(cambia ? [cambia] : []));
   if(claro && ev.detalle && !claro.abre) caja.append(laOrden(ev.detalle, false, claro.codigo));      // debajo de los botones: abrirla no los esconde
   if(!alDecidir) cajas.set(ev.n, caja);
-  manos.cuelga(caja, ev.hilo);
+  if(vieja) manos.releva(vieja, caja, ev.hilo); else manos.cuelga(caja, ev.hilo);
 }
 function quita(n){
   const c = cajas.get(n);

@@ -978,6 +978,12 @@ LivPermisos.conecta({
   decide:(cuerpo,hilo)=>turno('permiso',cuerpo,false,{hilo:hilo||(LivEscenas.cual()==='ella'?'liv':'trabajo')}),
   otraVez:cuerpo=>turno('otra_vez',cuerpo,false,{hilo:hiloDeAqui()==='nuevo'?'trabajo':hiloDeAqui()}),aclara:cuerpo=>dame('aclara',{...cuerpo,chat:esChat(hiloDeAqui())?hiloDeAqui():''}),
   dice:t=>di(t,'hace'),
+  corrige:cuerpo=>dame('permiso_corrige',cuerpo),
+  releva(vieja,caja,hilo){
+    if(hilo)deHilo(caja,hilo);
+    vieja.replaceWith(caja);
+    miraHilos();LivAhora.pinta();
+  },
   cuelga(caja,hilo){
     if(hilo)deHilo(caja,hilo);
     // La barra se recoge, si no hay nada a medio escribir: el sitio es para leer lo que se aprueba.

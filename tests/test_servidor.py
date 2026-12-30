@@ -878,6 +878,25 @@ class PiezasDelCorreoTests(Caso):
         self.assertEqual(self.pide("/api/correo_imagen", {"n": 1, "carpeta": self.ENTRADA, "k": 0},
                                    origen="http://malo.test")[0], 403)
 
+    def test_a_mail_is_corrected_in_its_card_and_only_the_corrected_one_goes(self):
+        (self.casa / "Documents" / "planta.png").write_bytes(png(60, 40))
+        foto = str(self.casa / "Documents" / "planta.png")
+        manda = {"type": "tool_use", "id": "toolu_1", "name": "enviar_correo", "input": {"para": "luis@prueba.test", "asunto": "Planta", "texto": f"Hola.\n![Planta]({foto})\nAna"}}
+        fin = respuesta([{"type": "text", "text": "Hecho."}])
+        self.abre(respuesta([manda], "tool_use"), fin, fin)
+        pide = next(e for e in self.turno(dato={"texto": "mándaselo"}) if e["t"] == "permiso")
+        self.assertNotIn(foto, json.dumps(pide), "a la ventana no le llega ninguna ruta")
+        self.assertEqual(self.pide("/api/correo_metida", {"k": pide["fotos"][0]["k"]})[2], png(60, 40))
+        cambio = {"n": pide["n"], "huella": pide["huella"], "para": pide["carta"]["para"], "cc": "", "asunto": "Planta rev. B", "trozos": [{"foto": 1, "pie": "Planta B"}, "Saludos,\nAna"], "adjuntos": []}
+        self.assertEqual(self.dice("permiso_corrige", {**cambio, "para": "nadie"})[1]["codigo"], "CORREO_DIRECCION")
+        codigo, nueva = self.dice("permiso_corrige", cambio)
+        self.assertEqual((codigo, nueva["n"], nueva["carta"]["asunto"]), (200, pide["n"], "Planta rev. B"))
+        self.assertEqual([t["huella"] for t in self.dice("sesion", {})[1]["permisos"]], [nueva["huella"]], "al recargar vuelve la corregida")
+        self.assertEqual(self.dice("permiso", {"n": pide["n"], "si": True, "huella": pide["huella"]})[1]["codigo"], "PERMISO_OTRO")
+        self.assertEqual(self.s.salida.enviados, [])
+        self.pide("/api/permiso", {"n": nueva["n"], "si": True, "huella": nueva["huella"]})
+        self.assertEqual(len(self.s.salida.enviados), 1)
+
     def test_what_she_writes_in_the_window_goes_out_and_claude_only_hears_that_it_did(self):
         self.abre()
         dato = {"para": "luis@acme.test", "asunto": "Rejillas", "texto": "El precio es secreto."}
