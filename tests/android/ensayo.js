@@ -59,7 +59,9 @@ process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a 
   await entra();
   await hasta(() => js(`document.getElementById('hoja')&&!document.getElementById('hoja').hidden`), 'la entrada', 60);
   foto('1-entrada');
-  console.log('     la pantalla, en la entrada:', despierta() ? 'encendida' : 'puede apagarse');
+  // Mirarla por dentro ya la mantiene encendida: para saber lo que hace LIV hay que soltarla.
+  const suelta = async de => { ws.close();adb('forward', '--remove', 'tcp:9333');await pausa(3000);console.log('     la pantalla, ' + de + ', sin mirarla por dentro:', despierta() ? 'encendida' : 'puede apagarse');await entra(); };
+  await suelta('en la entrada');
   await hasta(async () => await js(`document.getElementById('codigo').value`) === CODIGO, 'el codigo', 30);
   exige(true, 'se abre con el codigo puesto');
   // Android la cierra por detras (memoria, un cambio del sistema) y al volver el codigo sigue ahi.
@@ -87,13 +89,27 @@ process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a 
     const r=q=>{const e=document.querySelector(q),b=e&&e.getBoundingClientRect();return b&&[b.top,b.bottom].map(Math.round)};
     return JSON.stringify({dentro:innerHeight,fuera:outerHeight,visual:visualViewport.height,arriba:visualViewport.offsetTop,cliente:document.documentElement.clientHeight,html:r('html'),body:r('body'),escenario:r('.escenario'),temas:r('.temas'),u})})()`);
   console.log('     medidas:', await medidas());
-  console.log('     la pantalla, recien entrada:', despierta() ? 'encendida' : 'puede apagarse');
+  await suelta('en LIV');
   console.log('     dentro de la web:', sh("dumpsys activity top | grep -A12 'webkit.WebView{' | tail -14 || true").replace(/\s+/g, ' ').slice(0, 900));
-  await pausa(4000);foto('f-a');
-  await js(`(async()=>{const s=document.body.style,q=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));s.background='#fff';await q();s.background='';await q()})()`);await pausa(1500);foto('f-b');
-  await js(`(async()=>{const s=document.body.style,q=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));s.paddingBottom='1px';await q();s.paddingBottom='';await q()})()`);await pausa(1500);foto('f-c');
-  await js(`(async()=>{const s=document.documentElement.style;s.display='none';document.body.offsetHeight;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));s.display='';})()`);await pausa(1500);foto('f-d');
-  sh('input keyevent KEYCODE_HOME');await pausa(2500);abre();await pausa(2500);foto('f-e');
+  // La franja de abajo: de que color queda el fondo a cada altura, y que pieza la causa.
+  const colores = () => { const b = execFileSync(ADB, ['exec-out', 'screencap'], {maxBuffer:1 << 26, timeout:60000 * LENTO}), w = b.readUInt32LE(0), h = b.readUInt32LE(4), de = b.length - w * h * 4;
+    return [h - 130, h - 92, h - 2].map(y => { const k = de + (y * w + 30) * 4;return [...b.subarray(k, k + 3)].map(x => x.toString(16).padStart(2, '0')).join(''); }).join(' '); };
+  console.log('     fondo, tal cual:', colores(), '·', await js(`document.elementsFromPoint(15,790).map(e=>e.tagName+'#'+e.id+'.'+e.className).join(' ')+' · '+getComputedStyle(document.body).backgroundImage.slice(0,90)+' · '+[...document.body.children].filter(e=>e.getBoundingClientRect().height).map(e=>e.tagName+'.'+e.className+'#'+e.id+':'+Math.round(e.getBoundingClientRect().bottom)).join(' ')`));
+  for(const q of ['.escenario', '.ella', '.mando', 'main', '.temas', 'header', '.saldos', '#clips', '#nucleo', '#tinta', '.anillos', '.estela']){
+    await js(`document.querySelectorAll(${JSON.stringify(q)}).forEach(e=>{e.style.display='none'})`);await pausa(900);
+    const c = colores();
+    await js(`document.querySelectorAll(${JSON.stringify(q)}).forEach(e=>{e.style.display=''})`);await pausa(500);
+    console.log('     sin', q + ':', c);
+  }
+  for(const [que, regla] of [['sin el plano', '.escenario::before{display:none!important}'], ['sin mascaras', '*,*::before,*::after{mask-image:none!important;-webkit-mask-image:none!important}'],
+    ['sin filtros', '*,*::before,*::after{filter:none!important;backdrop-filter:none!important}'], ['sin movimiento', '*,*::before,*::after{animation:none!important;transition:none!important;will-change:auto!important}'],
+    ['fondo liso', 'body{background:#e2f0fc!important}'], ['fondo de la pagina rojo', 'html{background:#f00!important}']]){
+    await js(`{const h=new CSSStyleSheet();h.replaceSync(${JSON.stringify(regla)});document.adoptedStyleSheets=[h]}`);await pausa(900);
+    console.log('    ', que + ':', colores());
+    await js(`document.adoptedStyleSheets=[];0`);await pausa(400);
+  }
+  await js(`document.body.dataset.escena='agenda'`);await pausa(1200);console.log('     de agenda:', colores());
+  await js(`document.body.dataset.escena='ella'`);await pausa(1200);console.log('     y de vuelta:', colores());
   let google = false;
   if(process.env.CON_GOOGLE !== '0'){
     await pulsa('Sí, avísame');
