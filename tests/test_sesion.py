@@ -176,8 +176,12 @@ class CerradaTests(Caso):
 
         def turno(_texto, emite):
             emite({"t": "accion", "ve": "enviar el correo a Ana Ruiz", "ok": True})
-            time.sleep(0.05)
-            visto.append(lugar.A_MEDIAS.read_bytes())
+            for _ in range(500):                   # lo escribe otro hilo, hasta el disco: en un equipo cargado tarda mas
+                crudo = lugar.insiste(lugar.A_MEDIAS.read_bytes)
+                if b"Ana Ruiz" in crudo:
+                    break
+                time.sleep(0.01)
+            visto.append(crudo)
             return {}
         with mock.patch.object(agente.Agente, "turno", side_effect=turno):
             self.turno(dato={"texto": "avisa a Ana y apunta la visita"})
