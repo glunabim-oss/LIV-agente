@@ -28,7 +28,7 @@ with zipfile.ZipFile(de) as z, zipfile.ZipFile(a, "w") as s:
     for n in sorted(son):
         i = zipfile.ZipInfo(n, (2026, 1, 1, 0, 0, 0))
         i.external_attr, i.create_system = 0o644 << 16, 3
-        i.compress_type = zipfile.ZIP_STORED if n == "resources.arsc" else zipfile.ZIP_DEFLATED
+        i.compress_type = zipfile.ZIP_STORED if n == "resources.arsc" or n.endswith(".ogg") else zipfile.ZIP_DEFLATED
         s.writestr(i, son[n], compresslevel=9)
 PY
 mkdir -p "$(dirname "$SALE")"

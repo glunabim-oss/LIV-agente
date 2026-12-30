@@ -103,7 +103,11 @@ class FirmaTests(unittest.TestCase):
             self.skipTest("sin git")
         sin = subprocess.run(["git", "ls-files", "--others", "--ignored", "--exclude-standard", "android"], cwd=RAIZ, capture_output=True, text=True)
         self.assertEqual(sin.stdout, "")           # una pieza descartada por .gitignore no llega a nadie
-        self.assertIn("res/raw/aviso.ogg", zipfile.ZipFile(RAIZ / "android" / "LIV.apk").namelist())
+
+    def test_android_can_play_her_chime(self):
+        with zipfile.ZipFile(app_android.BASE) as z:      # Android no toca un sonido que va comprimido dentro de la app
+            self.assertEqual(z.getinfo("res/raw/aviso.ogg").compress_type, zipfile.ZIP_STORED)
+            self.assertTrue(z.read("res/raw/aviso.ogg").startswith(b"OggS"))
 
     def test_the_same_version_everywhere(self):
         java = (JAVA / "Ventana.java").read_text(encoding="utf-8")
