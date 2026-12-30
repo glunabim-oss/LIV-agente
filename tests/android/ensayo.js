@@ -9,9 +9,10 @@ const pausa = ms => new Promise(r => setTimeout(r, ms));
 const t0 = Date.now();
 const bien = (...x) => console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(4), 'bien:', ...x);
 function exige(si, que, ...mas){ if(!si){ console.log('MAL:', que, ...mas); process.exitCode = 1; throw Error(que); } bien(que); }
+const viva = () => { try{ return execFileSync(ADB, ['get-state'], {encoding:'utf8', stdio:['ignore', 'pipe', 'ignore']}).includes('device'); }catch(e){ return false; } };
 async function hasta(f, que, s = 30){
   const fin = Date.now() + s * 1000 * LENTO;let u;
-  while(Date.now() < fin){ try{ if(u = await f()) return u; }catch(e){ u = e; } await pausa(400); }
+  while(Date.now() < fin){ try{ if(u = await f()) return u; }catch(e){ u = e; if(!viva()) throw Error('la tablet se ha apagado esperando: ' + que); } await pausa(400); }
   throw Error('no llega: ' + que + ' (' + (u && u.message || u) + ')');
 }
 const servidor = () => fs.existsSync(D + '/servidor.jsonl') ? fs.readFileSync(D + '/servidor.jsonl', 'utf8').trim().split('\n').map(x => JSON.parse(x)) : [];
@@ -57,6 +58,7 @@ process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a 
   await js(`(()=>{const p=document.getElementById('pin'),o=document.getElementById('otro');p.value=o.value='482915';document.getElementById('hoja').requestSubmit()})()`);
   await hasta(() => js(`location.pathname==='/liv'&&document.readyState==='complete'&&typeof LivAvisa==='object'`), 'LIV', 90);
   exige(true, 'entra en LIV');
+  console.log('     3D:', await js(`document.createElement('canvas').getContext('webgl2')?'encendido':'apagado'`));
   const mide = await js(`({ancho:innerWidth*devicePixelRatio,alto:innerHeight*devicePixelRatio,version:LivApp.version(),puede:LivApp.puede(),alta:document.cookie})`);
   const [ancho, alto] = sh('wm size').match(/(\d+)x(\d+)\s*$/).slice(1).map(Number);
   exige(Math.abs(mide.ancho * mide.alto - ancho * alto) < ancho * alto * .02, 'ocupa la pantalla entera', JSON.stringify(mide), ancho, alto);
@@ -149,4 +151,4 @@ process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a 
   console.log('La app funciona en Android.');
   acabado = true;
   process.exit(0);
-})().catch(e => { foto('mal'); try{ fs.writeFileSync(D + '/tablet.log', sh('logcat -d -t 4000')); }catch(x){} console.log('MAL:', e.message); console.log(registro().split('\n').slice(-25).join('\n')); if(consola.length) console.log('consola:', consola); process.exit(1); });
+})().catch(e => { foto('mal'); try{ fs.writeFileSync(D + '/tablet.log', sh('logcat -d -t 4000')); }catch(x){} console.log('MAL:', e.message); try{ console.log(registro().split('\n').slice(-25).join('\n')); }catch(x){} if(consola.length) console.log('consola:', consola); process.exit(1); });

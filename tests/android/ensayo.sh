@@ -22,6 +22,8 @@ CODIGO="$(cd "$R"; "$PY" -E -s -B liv_nube.py codigo | grep -oE '\b[A-Z2-9]{5}-[
 "$ADB" uninstall lab.gela.liv > /dev/null 2>&1 || true
 "$ADB" install "$D/LIV.apk" | tail -1
 "$ADB" push "$D/manda/classes.dex" /data/local/tmp/manda.dex > /dev/null
+# Un emulador sin tarjeta grafica se apaga entero con el cuerpo de LIV en 3D y con sus videos: aqui van sin acelerar. Es lo unico que este ensayo no mira.
+"$ADB" shell "echo '_ --disable-3d-apis --disable-accelerated-video-decode' > /data/local/tmp/webview-command-line; chmod 644 /data/local/tmp/webview-command-line"
 "$ADB" shell pm grant lab.gela.liv android.permission.POST_NOTIFICATIONS || true
 (until [ -e "$D/apaga" ]; do sleep .5; done; kill $C
  until [ -e "$D/enciende" ]; do sleep .5; done; "$CADDY" run --config "$D/Caddyfile" --adapter caddyfile > "$D/caddy-2.log" 2>&1 & echo $! > "$D/otra.pid") &

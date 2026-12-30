@@ -128,7 +128,7 @@ jobs:
         run: |
           mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n liv -k "system-images;android-34;google_apis;x86_64" -d pixel_tablet
-          nohup "$ANDROID_HOME/emulator/emulator" -avd liv -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect -memory 4096 > emulador.txt 2>&1 &
+          nohup bash -c '"$ANDROID_HOME/emulator/emulator" -avd liv -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu software -memory 4096; echo "El emulador ha salido con $?"' > emulador.txt 2>&1 &
           TABLET=$!
           for i in $(seq 200); do
             kill -0 $TABLET 2>/dev/null || { echo "La tablet emulada se ha apagado:"; tail -20 emulador.txt; exit 1; }
