@@ -175,6 +175,37 @@ class DentroTests(ConChat):
         a.decide(pide["n"], True, self.visto.append)
         self.assertEqual(len(self.salida.enviados), 1)
 
+    def test_the_one_done_again_takes_the_place_of_the_other(self):
+        otro = {**self.ARGS, "asunto": "Re: CAMBIOS", "texto": "Más corto.\n![Cocina](enviada:captura 2)\nAna"}
+        a, pide = self.pide()
+        self.corrige(a, pide, trozos=["Hola, Luis, lo cambié yo.", {"foto": 1, "pie": "Baño"}, "Ana"])
+        self.red.respuestas[:] = [respuesta([usa("enviar_correo", otro, "toolu_2")], "tool_use"), T("Listo."), T("Enviado.")]
+        self.visto.clear()
+        a.turno("hazlo más corto", self.visto.append)
+        self.assertEqual([e["n"] for e in self.visto if e["t"] == "retira"], [pide["n"]])
+        self.assertIn("retiro la tarjeta anterior de este correo: vale la nueva", [e.get("ve") for e in self.visto])
+        nueva = next(e for e in self.visto if e["t"] == "permiso")
+        self.assertEqual(list(a.tarjetas), [nueva["n"]])
+        pedido = json.dumps(self.red.pedidos[-2]["messages"][-1], ensure_ascii=False)
+        self.assertIn("lo cambié yo", pedido, "la nueva versión parte de lo que ella dejó")
+        self.assertIn("![Baño](enviada:captura 1)", pedido)
+        self.assertIn("la he retirado", json.dumps(self.red.pedidos[-1]["messages"][-1], ensure_ascii=False))
+        self.falla("PERMISO_NADA", a.decide, pide["n"], True, self.visto.append)
+        a.decide(nueva["n"], True, self.visto.append)
+        self.assertEqual(len(self.salida.enviados), 1)
+
+    def test_two_different_mails_are_two_cards(self):
+        fila = lambda i, **m: usa("enviar_correo", {"para": "luis@prueba.test", "asunto": "Cambios", "texto": "Hola.", **m}, f"toolu_{i}")      # noqa: E731
+        a = self.agente(respuesta([fila(1), fila(2, texto="Otro.")], "tool_use"), T("Dos."),
+                        respuesta([fila(3, asunto="Visita"), fila(4, para="ana@prueba.test"), fila(5, sustituye=False)], "tool_use"), T("Más."),
+                        respuesta([fila(6, asunto="Visita de obra", sustituye=True)], "tool_use"), T("Una menos."))
+        a.turno("dos correos", self.visto.append)
+        self.assertEqual(len(a.tarjetas), 2, "los del mismo turno son distintos")
+        a.turno("otros tres", self.visto.append)
+        self.assertEqual(len(a.tarjetas), 5)
+        a.turno("el último, con otro asunto", self.visto.append)
+        self.assertEqual((sorted(a.tarjetas), [e["n"] for e in self.visto if e["t"] == "retira"]), ([1, 2, 3, 4, 6], [5]))
+
     def test_corrected_from_elsewhere_while_she_clicks_it_does_not_go(self):
         a, pide = self.pide()
         a.comprueba(pide["n"], pide["huella"])

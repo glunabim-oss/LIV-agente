@@ -1089,6 +1089,10 @@ Lo que hace y lo que no:
   tarjeta nueva y la apruebas. No gasta Claude, y LIV se entera de lo que
   cambiaste. Si cierras la hoja con Esc, al volver a «Corregir» sigue igual;
   «Cancelar» sí descarta lo que hayas cambiado.
+- OTRA VERSIÓN DEL MISMO CORREO reemplaza a la que esperaba tu clic: LIV retira
+  la tarjeta anterior y te lo dice. Parte de lo que hayas corregido tú. Es el
+  mismo si contesta al mismo correo, o si va a la misma gente con el mismo
+  asunto. Los correos distintos siguen cada uno con su tarjeta.
 - TU CLIC VALE PARA LO QUE VES. Si un plano adjunto cambia en el disco mientras
   la tarjeta espera, aunque se llame igual, LIV no lo envía: te lo dice y te lo
   vuelve a enseñar. Lo mismo si cambian la cuenta, el texto o tu firma.

@@ -201,6 +201,17 @@ def _carta(listo: dict) -> dict:
             "trozos": [t.strip("\n") if isinstance(t, str) else t["n"] for t in listo["trozos"] or [listo["texto"]]]}
 
 
+def otra_version(args: dict, propuesta: Propuesta, antes: dict, de_antes: Propuesta) -> bool:
+    """Si un correo por aprobar es el de antes, rehecho: contesta al mismo, o va a la misma gente con el mismo asunto."""
+    if args.get("responde_a") and antes.get("responde_a"):
+        a, b = ((str(x["responde_a"]), str(x.get("carpeta") or "").strip().lower()) for x in (args, antes))
+        return a == b
+    def sena(p):
+        carta = p.datos["carta"]
+        return frozenset(d.addr_spec.lower() for d in correo._direcciones(carta["para"], "para")), re.sub(r"(?i)^(?:\s*(?:re|rv|fwd?)\s*:)+", "", carta["asunto"]).strip().lower()
+    return sena(propuesta) == sena(de_antes)
+
+
 def corrige(args: dict, propuesta: Propuesta, dato: dict) -> tuple[dict, Propuesta]:
     """La persona cambia el correo en la tarjeta: los datos nuevos y su propuesta. No sale nada: sigue esperando su clic."""
     try:
@@ -219,9 +230,14 @@ def envia(args: dict, propuesta: Propuesta | None = None) -> str:
                         fijo={**propuesta.datos["fijo"], "lleva": propuesta.datos.get("lleva") or ""})
     if not propuesta.datos.get("corregido"):
         return dicho
+    return dicho + " Ha salido como ELLA LO CORRIGIÓ en la tarjeta, y no como lo escribiste."
+
+
+def corregido(args: dict, propuesta: Propuesta) -> str:
+    """Como ha quedado el correo que ha corregido ella, para quien lo escribio: si le pide otra version, parte de esta."""
     c = propuesta.datos["carta"]
-    texto = "\n".join(t if isinstance(t, str) else f"[imagen {t}]" for t in c["trozos"])
-    return f"{dicho}\nELLA LO CORRIGIÓ en la tarjeta antes de enviarlo: vale esto, y no lo que escribiste. Para: {c['para']}. Asunto: {c['asunto']}.\n{texto[:4000]}"
+    return (f"Ha cambiado ella el correo en su tarjeta, que sigue esperando su clic. Si te pide otra versión, parte de esta y no de la tuya. Para: {c['para']}."
+            + (f" Con copia: {c['cc']}." if c["cc"] else "") + f" Asunto: {c['asunto']}.\n{args['texto'][:4000]}")
 
 
 # ───── Mandarlo ─────

@@ -27,7 +27,7 @@ from collections import deque
 
 from . import herramientas as caja
 from . import diario as _diario
-from . import aprendido, averias, correo, cuaderno, documentos, en_nube, figuras, habilidades, hilo, informes, lugar, manejo, memoria, nube, paginas, personalidad, permiso, programas, reparto, taller, trabajos_vista, vista, vozpro
+from . import aprendido, averias, correo, cuaderno, documentos, ejecuta_correo, en_nube, figuras, habilidades, hilo, informes, lugar, manejo, memoria, nube, paginas, personalidad, permiso, programas, reparto, taller, trabajos_vista, vista, vozpro
 from .errores import Fallo
 from .propuesta import huella
 from .habla import MARCAS, consulta, sin_marcas
@@ -307,6 +307,7 @@ class Agente:
         self.rastro = deque(maxlen=6)      # lo ultimo hablado, para enlazar conversaciones
         self.notas: list[str] = []         # lo que LIV le cuenta al modelo en el proximo turno
         self.pendientes: dict[int, tuple] = {}     # numero -> (herramienta, sus datos, lo que se enseno)
+        self._primero = 0                          # las tarjetas de antes de este turno llegan hasta esta
         self._vio: tuple | None = None             # la tarjeta que tenia delante al pulsar, y su huella
         self.tarjetas: dict[int, dict] = {}        # y su tarjeta, tal como se enseno: al recargar la ventana vuelve igual
         self._numero = 0
@@ -647,6 +648,7 @@ class Agente:
             self.mensajes.append({"role": "user", "content": nuevos})
         hechos, usd, respuesta = [], 0.0, ""
         self.de_mas, primero, tokens = de_leer, self._numero, 0
+        self._primero = primero
         try:
             vueltas, self._en_programa, recado = 0, False, ""
             self._donde = taller.elegido() if donde else ""
@@ -823,6 +825,7 @@ class Agente:
             claro = {} if recelo else permiso.claro(mano.nombre, args, propuesta)
             if args.get("sustituye") is True and mano.nombre == "usar_programa":
                 self._retira(args, emite)
+            releva = self._releva(args, propuesta, emite) if mano.nombre == "enviar_correo" and propuesta is not None else ""
             tarjeta = {**caja.con_tema({"t": "permiso", "n": self._numero, "id": "pr_" + uuid.uuid4().hex[:16], "ve": ve, "detalle": detalle[:DETALLE], "huella": huella(mano.nombre, args, propuesta),
                                         **({"claro": claro} if claro else {}),
                                         **self._por_partes(propuesta)}, mano), "breve": True}
@@ -830,7 +833,7 @@ class Agente:
             emite(tarjeta)
             return ("NO ESTÁ HECHO. La orden se ha enseñado en la pantalla y espera a que la "
                     "persona la apruebe. Dile solo que lo tiene para aprobar, en menos de ocho palabras y sin "
-                    "explicarlo, y termina."), False
+                    "explicarlo, y termina." + releva), False
         if mano.nombre == "informe" and not self.chat and self.lleva_diario:
             # Hablando con ella: el informe se lleva a su propio chat antes de escribirlo, que es donde se ve.
             emite({"t": "accion", "ve": "un informe: le abro su chat en «Trabajar»", "ok": True, "trabaja": True})
@@ -886,6 +889,24 @@ class Agente:
             self.tarjetas.pop(viejas[-1], None)
             emite({"t": "retira", "n": viejas[-1]})
 
+    def _releva(self, args: dict, propuesta, emite) -> str:
+        """Otra version de un correo que esperaba su clic: la tarjeta de antes se retira, para que no pueda aprobar la equivocada.
+        Dos correos preparados en el mismo turno son dos, salvo que el modelo diga que uno va en lugar del otro."""
+        if args.get("sustituye") is False:
+            return ""
+        otros = [(n, suyos, p) for n, (mano, suyos, p) in self.pendientes.items() if mano.nombre == "enviar_correo" and p is not None]
+        viejas = [n for n, suyos, p in otros if n <= self._primero and ejecuta_correo.otra_version(args, propuesta, suyos, p)]
+        if not viejas and args.get("sustituye") is True and otros:
+            viejas = [otros[-1][0]]
+        for n in viejas:
+            self.pendientes.pop(n, None)
+            self.tarjetas.pop(n, None)
+            emite({"t": "retira", "n": n})
+        if not viejas:
+            return ""
+        emite({"t": "accion", "ve": "retiro la tarjeta anterior de este correo: vale la nueva", "ok": True})
+        return " La tarjeta anterior de ese correo la he retirado: solo vale esta."
+
     def comprueba(self, numero, vista: str, lleva: str = "") -> None:
         """Que lo que la persona tenia delante al pulsar es lo que se va a hacer. `lleva`: el sello de los adjuntos suyos que veia, que
         no van en la tarjeta porque los puede cambiar hasta ese momento. Desde el clic, ya no."""
@@ -921,6 +942,9 @@ class Agente:
                 antes = {c: v for c, v in self.tarjetas[numero].items() if c not in ("fotos", "carta")}
                 tarjeta = {**antes, "ve": mano.ve(nuevos), "detalle": propuesta.detalle[:DETALLE], "huella": huella(mano.nombre, nuevos, propuesta), **self._por_partes(propuesta)}
                 self.pendientes[numero], self.tarjetas[numero] = (mano, nuevos, propuesta), tarjeta
+                # Que lo sepa quien lo escribio, por si le pide otra version antes de aprobarlo. De cada tarjeta, solo lo ultimo.
+                marca = f"[Tarjeta {numero}. "
+                self.notas = [x for x in self.notas if not x.startswith(marca)] + [marca + ejecuta_correo.corregido(nuevos, propuesta) + "]"]
                 return tarjeta
         finally:
             self.cerrojo.release()

@@ -659,7 +659,9 @@ CATALOGO = (
         "asunto salen solos. Las direcciones tienen que ser de verdad: sácalas de sus correos o "
         "pregúntaselas, nunca las inventes. Escribe el texto completo, como lo escribiría ella, "
         "y firma con su nombre.",
-        CORREO_ESCRIBE, ejecuta_correo.envia, lambda a: "enviar correo · " + _a_quien(a) + _con_que(a),
+        {**CORREO_ESCRIBE, "sustituye": {"type": "boolean", "description": "true si es otra versión de un correo que ya le enseñaste y aún espera su clic: LIV retira aquella "
+                                                                           "tarjeta. false si es otro correo distinto. Sin decirlo, sustituye al que contesta al mismo correo, o al que va a la misma gente con el mismo asunto."}},
+        ejecuta_correo.envia, lambda a: "enviar correo · " + _a_quien(a) + _con_que(a),
         ("texto",), permiso=True, propone=ejecuta_correo.propone, corrige=ejecuta_correo.corrige),
     Herramienta(
         "guardar_borrador",
