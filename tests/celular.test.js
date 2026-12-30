@@ -9,7 +9,7 @@ function abre({cabe=true,app=true}={}){
   for(const id of ['ajustes','temasMas','correoVuelve','tareaCancela','rCierra'])uno(id);
   const hojas=[], vuelven=[];
   const caja={innerWidth:393,innerHeight:868,visualViewport:{height:868,scale:1,addEventListener(q,f){oye.vista=f}},Event:class{constructor(t){this.type=t}},
-    matchMedia:q=>({matches:q.includes('pointer')?true:cabe,addEventListener:(_,f)=>{oye.cabe=f}}),setTimeout:f=>f(),clearTimeout(){},
+    matchMedia:q=>({matches:q.includes('pointer')?true:cabe,addEventListener:(_,f)=>{oye.cabe=f}}),setTimeout:(f,ms)=>{if(ms<500)f();else oye.luego=f},clearTimeout(){},
     addEventListener:(q,f)=>{oye[q]=f},history:{pushState:()=>historia.push(1)},
     document:{body:{dataset:en},activeElement:null,getElementById:id=>ids[id],addEventListener:(q,f)=>{oye['d-'+q]=f},querySelectorAll:q=>q==='dialog[open]'?hojas:vuelven}};
   if(app)caja.LivApp={};
@@ -17,7 +17,7 @@ function abre({cabe=true,app=true}={}){
   let escena='agenda';
   L.arranca({vuelve:()=>{pasos.push('ella');escena='ella'},escena:()=>escena});
   return {L,en,ids,hojas,vuelven,pulsados,pasos,historia,oye,
-    alto:n=>{caja.visualViewport.height=n;oye.vista()},toca:e=>{caja.document.activeElement=e;oye['d-focusin']()},ve:id=>Object.assign(ids[id],{hidden:false,offsetParent:{}})};
+    alto:n=>{caja.visualViewport.height=n;oye.vista()},calla:(ancho,alto)=>{caja.innerWidth=ancho;caja.visualViewport.height=alto},toca:e=>{caja.document.activeElement=e;oye['d-focusin']()},ve:id=>Object.assign(ids[id],{hidden:false,offsetParent:{}})};
 }
 const CAMPO={tagName:'INPUT',type:'text',id:'tareaTexto',scrollIntoView(){CAMPO.visto=true}};
 
@@ -35,6 +35,20 @@ test('Con el teclado puesto se dice donde se escribe, y al quitarlo se olvida',(
   assert.equal(v.en.teclado,undefined);
   v.toca({tagName:'INPUT',type:'checkbox'});v.alto(500);
   assert.equal(v.en.teclado,undefined,'una casilla no saca el teclado');
+});
+test('El teclado se nota aunque la anchura baile un punto, aunque el aviso llegue tarde, y al girar',()=>{
+  const v=abre();
+  v.toca(CAMPO);
+  v.calla(392,500);v.oye.vista();
+  assert.equal(v.en.teclado,'si','un punto menos de ancho no es girar el telefono');
+  v.alto(868);assert.equal(v.en.teclado,undefined);
+  v.calla(393,500);                                    // nadie avisa
+  assert.equal(v.en.teclado,undefined);
+  v.oye.luego();assert.equal(v.en.teclado,'si','mientras se escribe se vuelve a mirar');
+  v.calla(393,868);v.oye.luego();assert.equal(v.en.teclado,undefined);
+  v.calla(868,393);v.oye.vista();assert.equal(v.en.teclado,undefined,'girado no es tener el teclado');
+  v.alto(190);assert.equal(v.en.teclado,'si');
+  v.calla(393,500);v.oye.vista();assert.equal(v.en.teclado,'si','de vuelta de pie con el teclado puesto: ya se sabia cuanto media');
 });
 test('En una pantalla grande no cambia nada',()=>{
   const v=abre({cabe:false});

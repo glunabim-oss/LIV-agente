@@ -247,9 +247,9 @@ process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a 
   await js(`document.querySelector('#temas [data-escena="agenda"]').click()`);await pausa(1500);foto('7-telefono');
   await js(`document.getElementById('tareaAbre').click()`);await pausa(1200);
   const [x, y] = await js(`(()=>{const r=document.getElementById('tareaNota').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2].map(v=>Math.round(v*devicePixelRatio))})()`);
-  // En una maquina lenta un toque se puede perder: se insiste, como haria una persona.
-  for(let i = 0; i < 4 && !await js(`document.body.dataset.teclado==='si'`); i++){ sh(`input tap ${x} ${y}`);await pausa(4000 * LENTO); }
-  await hasta(() => js(`document.body.dataset.teclado==='si'`), 'el teclado', 30);await pausa(1500);
+  const medidas = () => js(`[innerWidth,innerHeight,visualViewport.height,visualViewport.scale,devicePixelRatio,document.activeElement.id].join(' ')`), sin = await medidas();
+  sh(`input tap ${x} ${y}`);
+  try{ await hasta(() => js(`document.body.dataset.teclado==='si'`), 'el teclado', 30); }finally{ console.log('     medidas sin teclado:', sin, '· con el:', await medidas()); }await pausa(1500);
   foto('8-teclado');
   const cabe = await js(`(()=>{const t=document.getElementById('tAgenda').getBoundingClientRect(),c=document.activeElement.getBoundingClientRect();return {panel:t.height/innerHeight,dentro:c.top>=0&&c.bottom<=innerHeight,alto:innerHeight}})()`);
   console.log('     con el teclado:', JSON.stringify(cabe));

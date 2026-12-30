@@ -10,11 +10,12 @@
    (el resto de los modulos, desplegado) y `ficha`. */
 const LivCelular = (() => {
 const $ = id => document.getElementById(id);
-const CABE = '(max-width:719px),(max-width:959px) and (max-height:480px)', TAPA = 120;      // px: menos que eso no es un teclado
+const CABE = '(max-width:719px),(max-width:959px) and (max-height:480px)', TAPA = 120, GIRO = 40;      // px: menos no es un teclado, ni un giro
 const mide = typeof matchMedia === 'function' ? matchMedia(CABE) : {matches:false};
 const en = document.body && document.body.dataset || {};
 const pon = (que, valor) => { if(valor) en[que] = valor; else delete en[que]; };
-let manos = null, alto = 0, ancho = 0, espera = 0;
+let manos = null, espera = 0, vuelta = 0;
+const posturas = [];                                                                        // de pie, tumbado: lo mas alto que se ha visto en cada una
 
 const si = () => 'celular' in en;
 function ficha(que){ pon('ficha', que); }
@@ -24,9 +25,14 @@ const escribe = e => !!e && (e.isContentEditable || e.tagName === 'TEXTAREA'
   || e.tagName === 'INPUT' && !/^(checkbox|radio|range|button|file|color|submit)$/.test(e.type));
 const queda = () => typeof visualViewport === 'object' && visualViewport ? visualViewport.height*visualViewport.scale : innerHeight;
 function teclado(){
-  if(innerWidth !== ancho){ ancho = innerWidth; alto = 0; }                                 // girado: se vuelve a medir
-  alto = Math.max(alto, queda());
-  const donde = document.activeElement, abierto = si() && escribe(donde) && alto - queda() > TAPA;
+  // La anchura puede bailar un punto al salir el teclado (1080 / 2,75 no es entero): eso no es girarlo.
+  let postura = posturas.find(p => Math.abs(p.ancho - innerWidth) <= GIRO);
+  if(!postura) posturas.push(postura = {ancho:innerWidth, alto:0});
+  postura.alto = Math.max(postura.alto, queda());
+  const donde = document.activeElement, abierto = si() && escribe(donde) && postura.alto - queda() > TAPA;
+  // Mientras se puede escribir se vuelve a mirar: el aviso de que ha cambiado el alto puede llegar antes que el alto.
+  clearTimeout(vuelta);
+  if(si() && escribe(donde)) vuelta = setTimeout(teclado, 500);
   const era = en.teclado;
   pon('teclado', !abierto ? '' : donde.id === 'busca' ? 'busca' : 'si');
   if(!abierto || era === en.teclado) return;
