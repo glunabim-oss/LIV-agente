@@ -299,7 +299,9 @@ public final class Ventana extends Activity {
         @Override
         public void onPageFinished(WebView v, String url) {
             if (fallo) return;
-            if (!url.startsWith(Casa.direccion(Ventana.this) + "/?alta")) pedida = Casa.direccion(Ventana.this) + "/";     // el codigo hace falta hasta entrar
+            String casa = Casa.direccion(Ventana.this);
+            // El codigo hace falta hasta entrar; la pagina lo quita de la direccion en cuanto lo pone en su sitio.
+            if (!pedida.startsWith(casa + "/?alta") || url.startsWith(casa + "/liv")) pedida = casa + "/";
             if (sinRed == null) return;
             marco.removeView(sinRed);
             sinRed = null;
