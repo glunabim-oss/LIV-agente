@@ -73,12 +73,6 @@ process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a 
   const [ancho, alto] = sh('wm size').match(/(\d+)x(\d+)\s*$/).slice(1).map(Number);
   exige(Math.abs(mide.ancho * mide.alto - ancho * alto) < ancho * alto * .02, 'ocupa la pantalla entera', JSON.stringify(mide), ancho, alto);
   exige(mide.alta === '', 'la galleta del aparato no la ve la pagina');
-  await js('LivVela.empieza(()=>{})');
-  const despierta = () => sh('dumpsys window windows').split(/\n\s*Window #/).some(v => /^\d+ Window\{[^}]*lab\.gela\.liv\//.test(v) && v.includes('KEEP_SCREEN_ON'));
-  await hasta(despierta, 'que la pantalla se quede encendida', 10);
-  await js('LivVela.acaba()');
-  await hasta(() => !despierta(), 'que la pantalla pueda apagarse', 10);
-  exige(true, 'mientras se habla con ella la pantalla no se apaga');
   // Los avisos: con Google si el aparato puede. Si no llega hasta el (sin internet), con la ficha puesta a mano: el resto es lo mismo.
   await hasta(() => js(`[...document.querySelectorAll('button')].some(b=>b.offsetParent&&b.textContent.trim()==='Sí, avísame')`), 'el ofrecimiento de avisar', 40);
   foto('2-liv');
@@ -139,6 +133,18 @@ process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a 
     console.log('     GOOGLE:', dicho, '·', JSON.stringify(servidor().filter(x => 'google' in x)), llega ? '· el aviso ha llegado a la tablet por Google' : '· NO ha llegado');
     try{ sh('cmd statusbar expand-notifications');await pausa(2500);foto('5-avisos');sh('cmd statusbar collapse'); }catch(e){}
   }
+
+  const despierta = () => sh('dumpsys window windows').split(/\n\s*Window #/).some(v => /^\d+ Window\{[^}]*lab\.gela\.liv\//.test(v) && v.includes('KEEP_SCREEN_ON'));
+  // Un video a la vista ya la mantiene encendida, aqui y en Chrome: se paran los de LIV para ver solo lo que pide ella.
+  console.log('     la pantalla, con LIV a la vista y sin hablar:', despierta() ? 'encendida por la pagina' : 'puede apagarse');
+  await js(`(()=>{const P=HTMLMediaElement.prototype;window._toca=P.play;P.play=()=>Promise.resolve();document.querySelectorAll('video').forEach(v=>v.pause())})()`);
+  await hasta(() => !despierta(), 'que sin videos la pantalla pueda apagarse', 15);
+  await js('LivVela.empieza(()=>{})');
+  await hasta(despierta, 'que la pantalla se quede encendida', 10);
+  await js('LivVela.acaba()');
+  await hasta(() => !despierta(), 'que la pantalla pueda apagarse', 10);
+  exige(true, 'mientras se habla con ella la pantalla no se apaga');
+  await js('HTMLMediaElement.prototype.play=window._toca;0');
 
   // En silencio no habla.
   sh('cmd audio set-ringer-mode SILENT 2>/dev/null; cmd notification set_dnd priority');
