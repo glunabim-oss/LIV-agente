@@ -456,6 +456,12 @@ tablet», «Avisarme aquí». Con «Mandar uno de prueba» ves si te llegan.
   minutos sin tocar ese PC.
 - De 22:00 a 7:00 esto último espera a la mañana. Se cambia ahí mismo.
 - Puedes elegir que no diga de qué se trata hasta que abras LIV.
+- Con LIV cerrada el aviso suena como los de cualquier app: LIV no puede hablar
+  hasta que se abre. Si lo tocas, te lo dice en voz alta. Con la tablet en
+  silencio o «no molestar», llega sin sonido.
+- Si ya lo has visto en la tablet, el PC no te lo repite al abrirlo.
+- Al tocarlo se abre lo suyo: la tarea, el día de la cita o el chat. Si es algo
+  hecho en tu PC lees el resultado: sus chats no salen de él.
 - Van cifrados: Google o Apple los reparten y saben que hay uno, no qué dice.
 - En iPhone y iPad hace falta tener LIV instalada como app.
 Si no llegan, mira que el aparato no tenga silenciados los avisos de LIV o del

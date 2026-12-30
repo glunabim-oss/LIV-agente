@@ -7,7 +7,8 @@ Que se avisa:
   visto en una ventana. Lo que descubre la LIV del PC llega por `llega`, cuando lleva un rato sin que nadie lo toque
 Lo que LIV descubre sola espera a la manana si es de noche, salvo que diga otra cosa.
 
-Cada cosa lleva su numero, y se manda una vez a cada aparato: lo que falta esta escrito en el disco. Con LIV delante, el aparato no lo
+Cada cosa lleva su numero, y se manda una vez a cada aparato: lo que falta esta escrito en el disco. Al tocarlo, la ventana pregunta con
+ese numero que tiene que abrir (`abre`): en el aviso no viaja nada mas. Con LIV delante, el aparato no lo
 ensena otra vez (ui/avisos-sw.js).
 """
 from __future__ import annotations
@@ -17,7 +18,7 @@ import threading
 import time
 import uuid
 
-from . import agenda, al_terminar, aparatos, averias, avisos, cofre, lugar, recados, tareas, webpush
+from . import agenda, al_terminar, aparatos, averias, avisos, cofre, lugar, recados, tareas, trabajos, webpush
 from .errores import Fallo
 
 CADA = 5.0                       # segundos
@@ -25,9 +26,11 @@ ANTES = 40                       # segundos: cuanto se mira hacia delante, para 
 NADIE_LO_VE = 20                 # segundos sin que una ventana lo confirme
 NOCHE = (22, 7)
 DURA = {"cita": 3600, "": 86400}
+SALIDOS, GUARDA = 100, 3 * 86400  # lo que se guarda de los ya mandados, para abrir lo suyo al tocarlos
 RECUERDA, CABEN = 400, 300       # los que se recuerdan, para no repetirlos; y los que pueden esperar a la vez sin correr prisa
 LETRAS = 300
 TITULOS = {"aviso": "Aviso", "cita": "Agenda", "tarea": "Recordatorio"}
+PANELES = {"pc": "pc_pedido", "reunion": "reuniones", "monday": "monday"}      # lo demas, en la conversacion, que es donde sale
 OCULTO = "Tienes un aviso. Abre LIV para verlo."
 CERROJO = threading.RLock()
 _ARMADOS: dict[str, dict] = {}   # los que estan al caer: {"a": cuando toca, "que", "dato", "clave"}
@@ -38,6 +41,7 @@ def _todo() -> dict:
     got = got if isinstance(got, dict) else {}
     lista = lambda k: got[k] if isinstance(got.get(k), list) else []        # noqa: E731
     return {"v": 1, "llave": got.get("llave"), "noche": got.get("noche") is not False, "hechos": [x for x in lista("hechos") if isinstance(x, str)],
+            "salidos": [x for x in lista("salidos") if isinstance(x, dict) and isinstance(x.get("id"), str) and isinstance(x.get("t"), (int, float))],
             "cola": [x for x in lista("cola") if isinstance(x, dict) and isinstance(x.get("id"), str) and isinstance(x.get("faltan"), list)]}
 
 
@@ -70,6 +74,8 @@ def estado(aparato: str) -> dict:
 def desde_ventana(aparato: str, dato: dict) -> dict:
     """{"pon": lo que da el navegador, "texto"}, {"quita"}, {"prueba"}, {"texto"} o {"noche"}."""
     dice = ""
+    if dato.get("abre"):
+        return {**estado(aparato), "abre": abre(str(dato["abre"]))}
     if isinstance(dato.get("pon"), dict):
         aparatos.pon_aviso(aparato, webpush.vale(dato["pon"]), dato.get("texto") is not False)
     elif dato.get("quita"):
@@ -99,9 +105,9 @@ def desde_ventana(aparato: str, dato: dict) -> dict:
 
 # ───── Lo que hay que avisar ──────────────────────────────────────────────
 
-def _encola(cual: str, titulo: str, texto: str, urge: bool, clase: str = "", mira: bool = False, ahora: float | None = None) -> bool:
+def _encola(cual: str, titulo: str, texto: str, urge: bool, clase: str = "", mira: bool = False, ahora: float | None = None, va: dict | None = None) -> bool:
     """`mira`: si una ventana lo confirma antes de mandarlo, ya no hace falta. False si no cabe: no se apunta como hecho, y quien lo trae
-    lo vuelve a ofrecer. Lo que ya esta esperando no se quita para hacerle sitio."""
+    lo vuelve a ofrecer. `va`: lo que se abre al tocarlo. Lo que ya esta esperando no se quita para hacerle sitio."""
     ahora = time.time() if ahora is None else ahora
     with CERROJO:
         todo = _todo()
@@ -113,8 +119,39 @@ def _encola(cual: str, titulo: str, texto: str, urge: bool, clase: str = "", mir
         todo["hechos"] = [*todo["hechos"], cual][-RECUERDA:]
         if van:
             todo["cola"] = [*todo["cola"], {"id": cual, "titulo": titulo[:60], "texto": _corta(texto), "urge": urge, "mira": mira, "clase": clase, "t": ahora, "faltan": van, "luego": 0, "veces": 0}]
+            todo["salidos"] = [*(x for x in todo["salidos"] if ahora - x["t"] < GUARDA), {"id": cual, "titulo": titulo[:60], "texto": _corta(texto), "va": va or {}, "t": ahora}][-SALIDOS:]
         _guarda(todo)
     return True
+
+
+def abre(cual: str) -> dict | None:
+    """Lo que hay que ensenar al tocar un aviso: {"que": "tarea", "dia", "chat", "pc" o el nombre de un panel, "titulo", "texto"}. Lo que ya no
+    este (la tarea hecha, el chat borrado) se queda en leer el aviso entero."""
+    x = next((x for x in _todo()["salidos"] if x["id"] == cual), None)
+    if x is None:
+        return None
+    va, dicho = x.get("va") or {}, {"titulo": str(x.get("titulo") or "LIV"), "texto": str(x.get("texto") or "")}
+    if va.get("dicho"):                            # un recordatorio suyo: la ventana lo dice en voz alta, y ya no se repite en ningun sitio
+        dicho["di"] = va["dicho"]
+        _visto(cual)
+    if va.get("tarea") is not None and (t := tareas.vista_de(va["tarea"])):
+        return {"que": "tarea", "tarea": t, "di": dicho.get("di", "")}
+    if va.get("dia"):
+        return {"que": "dia", "dia": va["dia"], **dicho}
+    if va.get("chat") and trabajos.hay(va["chat"]):
+        return {"que": "chat", "chat": va["chat"]}
+    return {"que": str(va.get("panel") or "ella"), **dicho}
+
+
+def _visto(cual: str) -> None:
+    """Lo ha tocado: se da por dicho aqui, y de aqui pasa al PC."""
+    este = lambda suyo, _dato, _clave: suyo == cual        # noqa: E731
+    recados.oido([cual])
+    for mira in (avisos.vencidos, agenda.vencidas, tareas.recuerda):
+        try:
+            mira(deja=este)
+        except Exception as exc:                  # noqa: BLE001 - lo peor que pasa es que lo oiga otra vez
+            averias.de_fondo(exc, "avisos en la tablet")
 
 
 def _corta(texto: str) -> str:
@@ -150,15 +187,33 @@ def _suena(ahora: float) -> None:
                 continue
         except Exception as exc:                  # noqa: BLE001 - mejor avisado de mas que callado
             averias.de_fondo(exc, "avisos en la tablet")
-        x["hecho"] = _encola(cual, TITULOS[x["que"]], x["dato"]["texto"], True, "cita" if x["que"] == "cita" else "", ahora=ahora)
+        x["hecho"] = _encola(cual, *_se_lee(x["que"], x["clave"], x["dato"]), True, "cita" if x["que"] == "cita" else "", ahora=ahora, va=_de_su_clave(x["que"], x["clave"]) | {"dicho": x["dato"]["texto"]})
+
+
+def _se_lee(de: str, clave, dato: dict) -> tuple[str, str]:
+    """(titulo, texto) de un aviso de la persona. Lo que se oye es una frase; lo que se lee de un vistazo, no."""
+    try:
+        hay = tareas.en_aviso(clave) if de == "tarea" else agenda.en_aviso(clave, dato) if de in ("cita", "agenda") else None
+    except Exception as exc:                      # noqa: BLE001 - mejor avisado feo que callado
+        averias.de_fondo(exc, "avisos en la tablet")
+        hay = None
+    return hay or (TITULOS.get({"agenda": "cita"}.get(de, de), "Aviso"), str(dato.get("texto") or ""))
+
+
+def _de_su_clave(de: str, clave) -> dict:
+    """Lo que se abre con el aviso de una tarea o una cita, por la clave con que se apunto."""
+    if de not in ("tarea", "cita", "agenda") or not isinstance(clave, (list, tuple)) or len(clave) != 2:
+        return {}
+    return {"tarea": clave[0]} if de == "tarea" else {"dia": str(clave[1])[:10]}
 
 
 def _sin_ver(ahora: float) -> None:
     for x in recados.sin_ver():
         if ahora - x["t"] >= NADIE_LO_VE and x["dato"].get("clase") != "aprende":
             suyo = x["clase"] == "avisos"
-            titulo = TITULOS.get({"agenda": "cita"}.get(x["de"], x["de"]), "Aviso") if suyo else str(x["dato"].get("titulo") or "LIV")
-            _encola(x["id"], titulo[:1].upper() + titulo[1:], x["dato"].get("corto") or x["dato"].get("texto") or "", suyo or x["dato"].get("clase") == "pc", "cita" if x["de"] == "agenda" else "", mira=not suyo, ahora=ahora)
+            titulo, texto = _se_lee(x["de"], x["clave"], x["dato"]) if suyo else (str(x["dato"].get("titulo") or "LIV"), x["dato"].get("corto") or x["dato"].get("texto") or "")
+            _encola(x["id"], titulo[:1].upper() + titulo[1:], texto, suyo or x["dato"].get("clase") == "pc", "cita" if x["de"] == "agenda" else "", mira=not suyo, ahora=ahora,
+                    va=_de_su_clave(x["de"], x["clave"]) | {"dicho": x["dato"].get("texto") or ""} if suyo else {"panel": PANELES.get(x["dato"].get("clase"), "ella")})
 
 
 def llega(dato: dict) -> None:
@@ -222,7 +277,7 @@ def da_vuelta(ahora: float | None = None, quieto=lambda: None) -> None:
     _suena(ahora)
     _sin_ver(ahora)
     for x in al_terminar.salen(quieto, NADIE_LO_VE, ahora):
-        _encola(x["id"], x["titulo"], x["texto"], x["pedido"], ahora=ahora)
+        _encola(x["id"], x["titulo"], x["texto"], x["pedido"], ahora=ahora, va={"chat": x["chat"]})
     reparte(ahora)
 
 

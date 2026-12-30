@@ -2,10 +2,11 @@
 import base64
 import datetime as dt
 import json
+import time
 import unittest
 from unittest import mock
 
-from nucleo import agenda, al_terminar, aparatos, avisos, cofre, empuja, enlace, lugar, pestillo, recados, red, tareas, webpush
+from nucleo import agenda, al_terminar, aparatos, avisos, cofre, empuja, enlace, lugar, pestillo, recados, red, tareas, trabajos, webpush
 from nucleo.errores import Fallo
 from tests.apoyo import casa_de_prueba
 from tests.test_nube import HAY_SERVIDOR, Casa
@@ -105,8 +106,8 @@ class AvisarTests(unittest.TestCase):
         self.assertEqual(len(tareas.recuerda(dt.datetime.fromtimestamp(DIA + 1))), 1)      # la LIV del PC lo da por dicho antes
         for n in range(4):
             empuja.da_vuelta(DIA + 10 + n * 5)
-        self.assertEqual([x["titulo"] for x in self.leidos()], ["Recordatorio"])
-        self.assertIn("Llamar a Marta", self.leidos()[0]["texto"])
+        self.assertEqual(len(self.leidos()), 1)
+        self.assertIn("Llamar a Marta", self.leidos()[0]["titulo"])
         self.assertEqual(self.llegan[0][2]["Urgency"], "high")
         self.assertNotIn(b"Marta", self.llegan[0][1])
 
@@ -225,6 +226,60 @@ class AvisarTests(unittest.TestCase):
         self.assertEqual([(x["titulo"], x["texto"]) for x in self.leidos()], [("LIV ha terminado", "«Limpia el plano»: El plano está limpio.")])
         empuja.da_vuelta(noche + 9 * 3600, lambda: 900.0)
         self.assertEqual(self.leidos()[-1]["texto"], "«Parte de la mañana»: Hoy no hay nada.")
+
+    def test_touching_one_opens_its_own_thing_and_what_is_gone_is_read(self):
+        hoy = dt.datetime.now().replace(second=0, microsecond=0)
+        tareas.pon("Llamar a Marta", hoy.date().isoformat())
+        tarea = tareas.vistas()["pendientes"][0]["n"]
+        chat = trabajos.nuevo("Prepara el informe")["id"]
+        va = {"t": {"tarea": tarea}, "c": empuja._de_su_clave("agenda", [4, "2027-03-10T16:00"]), "h": {"chat": chat}, "p": {"panel": "pc_pedido"}, "pc_9": None}
+        for cual, suyo in va.items():
+            empuja._encola(cual, "LIV ha terminado", "Texto " + cual, True, ahora=time.time(), va=suyo)
+        abre = lambda cual: empuja.desde_ventana(self.tablet[0], {"abre": cual})["abre"]        # noqa: E731
+        self.assertEqual((abre("t")["que"], abre("t")["tarea"]["n"]), ("tarea", tarea))
+        self.assertEqual((abre("c")["que"], abre("c")["dia"]), ("dia", "2027-03-10"))
+        self.assertEqual(abre("h"), {"que": "chat", "chat": chat})
+        self.assertEqual(abre("p")["que"], "pc_pedido")
+        self.assertEqual(abre("pc_9"), {"que": "ella", "titulo": "LIV ha terminado", "texto": "Texto pc_9"}, "lo del PC se lee: su chat no esta aqui")
+        self.assertIsNone(abre("de hace un mes"))
+        tareas.cambia(tarea, hecha=True)
+        trabajos.haz({"hace": "borra", "id": chat})
+        self.assertEqual([(abre(x)["que"], abre(x)["texto"]) for x in "th"], [("ella", "Texto t"), ("ella", "Texto h")])
+        empuja._encola("nuevo", "a", "b", True, ahora=time.time() + empuja.GUARDA + 9)
+        self.assertEqual([x["id"] for x in empuja._todo()["salidos"]], ["nuevo"], "no se guardan para siempre")
+        empuja.reparte()
+        self.assertEqual(set(self.leidos()[0]), {"id", "titulo", "texto"}, "en el aviso no viaja que se abre")
+
+    def test_each_kind_knows_what_it_opens(self):
+        recados.deja("n_1", "novedades", {"clase": "reunion", "titulo": "Obra", "texto": "Ya está el acta."}, t=DIA)
+        recados.deja("tarea_3_x", "avisos", {"tarea": 3, "texto": "Recordatorio: x."}, de="tarea", clave=[3, "2027-03-10T12:00"], t=DIA)
+        recados.deja("cita_3_x", "avisos", {"cita": True, "texto": "En 10 minutos: x."}, de="agenda", clave=[3, "2027-03-10T12:00"], t=DIA)
+        recados.deja("a_1", "avisos", {"texto": "Saca la basura."}, de="aviso", clave=DIA, t=DIA)
+        empuja.da_vuelta(DIA + 25)
+        self.assertEqual({x["id"]: x["va"] for x in empuja._todo()["salidos"]}, {
+            "n_1": {"panel": "reuniones"}, "tarea_3_x": {"tarea": 3, "dicho": "Recordatorio: x."}, "cita_3_x": {"dia": "2027-03-10", "dicho": "En 10 minutos: x."}, "a_1": {"dicho": "Saca la basura."}})
+
+    def test_a_reminder_is_read_at_a_glance_and_said_aloud_when_touched(self):
+        ahora = dt.datetime.now().replace(second=0, microsecond=0)
+        tareas.pon("Llamar a Marta", ahora.date().isoformat(), hora=f"{ahora:%H:%M}", prioridad="alta")
+        t = tareas.una(1)
+        lugar.guarda(lugar.TAREAS, {**tareas._todo(), "tareas": [{**t, "proyecto": "Torre Norte", "aviso": ahora.isoformat(timespec="minutes"), "avisada": False}]})
+        empuja.da_vuelta(time.time())
+        empuja.da_vuelta(time.time() + empuja.ANTES + 1)
+        leido = self.leidos()[0]
+        self.assertEqual((leido["titulo"], leido["texto"]), ("Llamar a Marta", f"Torre Norte · Hoy a las {ahora:%H:%M} · Prioridad alta"))
+        self.assertFalse(tareas.una(1)["avisada"], "mandarlo no es haberlo visto")
+        va = empuja.desde_ventana(self.tablet[0], {"abre": leido["id"]})["abre"]
+        self.assertEqual((va["que"], va["di"][:28]), ("tarea", "Recordatorio: Llamar a Marta"))
+        self.assertTrue(tareas.una(1)["avisada"], "lo ha tocado: ni aqui ni en el PC se repite")
+        self.assertEqual(recados.dame(), [])
+
+    def test_the_words_of_each_kind(self):
+        self.assertEqual(tareas.en_aviso([99, "x"]), None)
+        self.assertEqual(empuja._se_lee("tarea", [99, "x"], {"texto": "Recordatorio: x."}), ("Recordatorio", "Recordatorio: x."))
+        self.assertEqual(empuja._se_lee("aviso", DIA, {"texto": "Saca la basura."}), ("Aviso", "Saca la basura."))
+        agenda.pon("Visita de obra", "2027-03-10", "16:00", donde="Talca")
+        self.assertEqual(empuja._se_lee("cita", [1, "2027-03-10T16:00"], {"texto": "En 10 minutos: Visita de obra, en Talca."}), ("Visita de obra", "En 10 minutos · Talca"))
 
     def test_what_the_pc_sees_goes_out_only_if_nobody_is_there(self):
         with mock.patch.object(enlace, "puesto", lambda: True):

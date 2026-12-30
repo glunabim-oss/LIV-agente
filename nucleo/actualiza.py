@@ -22,7 +22,7 @@ import urllib.error
 import zipfile
 from pathlib import Path, PurePosixPath
 
-from . import BETA, VERSION, almacen, cierre, encargos, historial, lugar, procesa_reunion, red, reunion
+from . import TRAE, BETA, VERSION, almacen, cierre, encargos, historial, lugar, procesa_reunion, red, reunion
 from .errores import Fallo
 
 REPO = "glunabim-oss/LIV-agente"
@@ -315,7 +315,8 @@ def ha_arrancado() -> str:
     recien, fallo, no_puesta = (sitio() / n for n in ("recien.json", "fallo.json", "no_puesta.json"))
     dice = ""
     if recien.is_file():
-        dice = f"Ya tengo la versión {VERSION}."
+        # En el servidor lo dice cada tablet y telefono al abrirse (ui/puente.js): asi no se lo queda el primero.
+        dice = "" if lugar.nube() else f"Ya tengo la versión {VERSION}. {TRAE}".strip()
         recien.unlink(missing_ok=True)
     elif fallo.is_file():
         dato = lugar.lee(fallo, {})

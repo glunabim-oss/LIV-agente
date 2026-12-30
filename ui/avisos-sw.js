@@ -1,6 +1,6 @@
 'use strict';
-/* Lo unico de LIV que el navegador despierta con ella cerrada: ensena el aviso que llega del servidor y, al tocarlo, abre LIV. No guarda
-   nada ni se mete en lo que la pagina pide. */
+/* Lo unico de LIV que el navegador despierta con ella cerrada: ensena el aviso que llega del servidor y, al tocarlo, abre LIV
+   en lo suyo: le dice a la ventana que aviso era, y ella pregunta que ensenar. No guarda nada ni se mete en lo que la pagina pide. */
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 const ventanas = () => self.clients.matchAll({type:'window', includeUncontrolled:true});
@@ -18,5 +18,11 @@ self.addEventListener('push', e => {
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  e.waitUntil(ventanas().then(hay => hay.length ? hay[0].focus() : self.clients.openWindow('/')));
+  const id = String(e.notification.tag || ''), va = /^prueba_|^liv$|^$/.test(id) ? '' : id;
+  e.waitUntil(ventanas().then(hay => {
+    const v = hay.find(x => new URL(x.url).pathname === '/liv') || hay[0];
+    if(!v) return self.clients.openWindow(va ? '/?aviso=' + encodeURIComponent(va) : '/');
+    if(va) v.postMessage({aviso:va});
+    return v.focus();
+  }));
 });

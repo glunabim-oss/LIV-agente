@@ -645,6 +645,12 @@ def tarde(clave, dato: dict, _desde: dt.datetime, ahora: dt.datetime) -> dict | 
     return {**dato, "texto": f"{'Tienes' if inicio > ahora else 'No llegué a avisarte. Tenías'} {dia} a las {inicio:%H:%M}: {_que_y_donde(c)}"}
 
 
+def en_aviso(clave, dato: dict) -> tuple[str, str] | None:
+    """Su aviso para leerlo en la tablet o el telefono: arriba que es, debajo cuando y donde."""
+    c = next((c for c in _todo()["citas"] if c["id"] == clave[0]), None)
+    return (c["titulo"], " · ".join(x for x in (str(dato.get("texto") or "").split(": ", 1)[0], c["lugar"]) if x)) if c else None
+
+
 # ───── El formato de las invitaciones (iCalendar) ─────────────────────────
 
 def _escapa(texto: str) -> str:

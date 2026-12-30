@@ -3680,7 +3680,7 @@ test('Si se bloquea con la ventana abierta, se calla y no pinta lo que traiga es
 });
 
 test('En el servidor la ventana dice si alguien la usa o hay un texto a medias: quieta y vacía no lo impide',async()=>{
-  const v=await abre({},{estado:{nube:true},prepara:c=>{c.document.body.dataset={};c.LivAvisa={conecta(){}}}}), [late]=v.relojes.find(([,ms])=>ms===1500);
+  const v=await abre({},{estado:{nube:true},prepara:c=>{c.document.body.dataset={};c.LivAvisa={conecta(){},tocados:()=>true}}}), [late]=v.relojes.find(([,ms])=>ms===1500);
   const ultimo=()=>v.llamo('pulso').map(c=>c[1]).at(-1).uso;
   await late();assert.equal(ultimo(),undefined,'abierta y quieta');
   v.areas.push({offsetParent:{},value:'Estimados: adjunto'});
@@ -3693,7 +3693,7 @@ test('En el servidor la ventana dice si alguien la usa o hay un texto a medias: 
 
 // ───── Hablar con ella desde la tablet ─────────────────────
 const enTablet=async(rutas={},a=oido(),estado={})=>{
-  const pagina={visibilityState:'visible',oye:[]}, luz={pedidas:0,sueltas:0}, avisos={conecta(){}};
+  const pagina={visibilityState:'visible',oye:[]}, luz={pedidas:0,sueltas:0}, avisos={conecta(){},tocados:()=>true};
   const r=await fluida(rutas,a,{nube:true,...estado},c=>{
     c.document.body.dataset={};c.LivAvisa=avisos;c.LIV_FUERA=30;
     c.matchMedia=q=>({matches:/coarse/.test(q),addEventListener(){}});
@@ -3761,9 +3761,58 @@ test('En la tablet, si el navegador frena el reloj o para la página, el micróf
 });
 
 test('En la tablet aparece «Actualizar», y al ponerla la página espera al servidor en vez de cerrarse',async()=>{
-  const v=await abre({pulso:()=>({version_nueva:'1.5.2'})},{estado:{nube:true},prepara:c=>{c.document.body.dataset={};c.LivAvisa={conecta(){}}}}), [late]=v.relojes.find(([,ms])=>ms===1500);
+  const v=await abre({pulso:()=>({version_nueva:'1.5.2'})},{estado:{nube:true},prepara:c=>{c.document.body.dataset={};c.LivAvisa={conecta(){},tocados:()=>true}}}), [late]=v.relojes.find(([,ms])=>ms===1500);
   await late();assert.equal(v.ids.hayVersion.hidden,false);
   vm.runInContext('seReinicia()',v.caja);
   const van=v.llamo('pulso').length;await late();
   assert.equal(v.llamo('pulso').length,van+1,'sigue preguntando: cuando vuelva, la lleva a poner el PIN');
+});
+
+// Los avisos de la tablet: tocar uno abre lo suyo, y una versión nueva se dice una vez en cada aparato.
+const enNube=async({rutas={},queda={},tocado='',estado={}}={})=>{
+  let abreUno;const fichas=[];
+  const v=await abre(rutas,{estado:{nube:true,version:'1.7.0',trae:'Trae algo.',...estado},prepara:c=>{c.document.body.dataset={};
+    c.LivAvisa={conecta:m=>{c.ofrece=m},tocados:f=>{abreUno=f;if(tocado)f(tocado);return !!tocado}};
+    c.LivTareas={edita:x=>fichas.push(x.n)};
+    c.localStorage={getItem:k=>k in queda?queda[k]:null,setItem:(k,x)=>{queda[k]=x},removeItem(){}}}});
+  return {v,queda,fichas,toca:id=>abreUno(id),dice:()=>v.ids.aviso.hidden?'':v.ids.aviso.textContent};
+};
+test('En la tablet dice una vez que se ha actualizado, y qué trae; recién dada de alta o al volver atrás, no',async()=>{
+  for(const [queda,sale] of [[{},true],[{'liv-version':'1.6.0'},true],[{'liv-version':'1.10.0'},false],[{'liv-version':''},false],[{'liv-version':'1.7.0'},false]]){
+    const t=await enNube({queda});
+    assert.equal(/Me he actualizado a la 1\.7\.0\. Trae algo\./.test(t.dice()),sale,JSON.stringify(queda));
+    assert.equal(t.queda['liv-version'],'1.7.0');
+    const otra=await enNube({queda:t.queda});
+    assert.equal(otra.dice(),'','ya lo dijo');
+  }
+  const pc=await abre({},{estado:{version:'1.7.0'}});
+  assert.doesNotMatch(String(pc.ids.aviso.textContent),/actualizado/,'en el PC lo dice LIV');
+  const t=await enNube();
+  t.v.caja.ofrece.aviso('¿Te aviso?',[{texto:'Sí',hace(){}}]);
+  assert.match(t.dice(),/actualizado/,'lo que se ofrece no lo tapa');
+});
+test('Tocar un aviso abre su panel, y lo que solo se puede leer se lee',async()=>{
+  const CHAT='t_'+'a'.repeat(12);
+  const abren={dia:{que:'dia',dia:'2027-03-10',titulo:'Agenda',texto:'En 10 minutos: Visita.'},pc:{que:'ella',titulo:'LIV ha terminado',texto:'«Limpia el plano»: Está en tu PC.'},
+    pide:{que:'pc_pedido',titulo:'Tu PC',texto:'Hecho.'},chat:{que:'chat',chat:CHAT},tarea:{que:'tarea',tarea:{n:3,para:'2027-03-11'},di:'Recordatorio: Llamar a Marta.'},reu:{que:'reuniones',titulo:'Obra',texto:'Ya está el acta.'},viejo:null};
+  const rutas={nube:c=>({avisos:{abre:abren[c.avisos.abre]}}),trabajo_abre:c=>({id:c.id,antes:0,turnos:[],maquetas:[]})};
+  const t=await enNube({rutas,tocado:'pc'});
+  await new Promise(r=>setTimeout(r,10));
+  assert.match(t.dice(),/LIV ha terminado · «Limpia el plano»/);
+  assert.equal(t.queda['liv-version'],undefined,'lo de la versión, la próxima vez');
+  assert.equal(await t.toca('dia'),true);
+  assert.deepEqual(t.v.escena('paso').at(-1),{ok:true,pedido:true,tema:'agenda',dia:'2027-03-10'});
+  await t.toca('pide');assert.equal(t.v.escena('pon').at(-1),'charla');
+  await t.toca('reu');assert.equal(t.v.escena('pon').at(-1),'reuniones');
+  await t.toca('tarea');assert.deepEqual([t.fichas,t.v.escena('paso').at(-1).dia],[[3],'2027-03-11']);
+  await new Promise(r=>setTimeout(r,20));
+  assert.deepEqual(t.v.dichoSistema,['Recordatorio: Llamar a Marta.'],'se lo dice, aunque solo hable al consultarle');
+  assert.equal(t.dice(),'','lo de antes se quita');
+  await t.toca('tarea');await new Promise(r=>setTimeout(r,20));
+  assert.equal(t.v.dichoSistema.length,1,'una vez');
+  await t.toca('chat');assert.deepEqual([t.v.llamo('trabajo_abre').at(-1)[1].id,t.v.escena('pon').at(-1)],[CHAT,'charla']);
+  const van=t.v.escenas.length;
+  assert.equal(await t.toca('viejo'),true);assert.equal(t.v.escenas.length,van);
+  const fuera=await enNube({rutas:{nube:()=>{throw Object.assign(Error('PIN'),{codigo:'SESION_FUERA'})}}});
+  assert.equal(await fuera.toca('dia'),false,'sin sesión se intenta otra vez tras el PIN');
 });

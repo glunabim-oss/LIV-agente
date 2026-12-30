@@ -394,5 +394,14 @@ class CatalogoTests(unittest.TestCase):
                               ruta.name)
 
 
+class NovedadTests(unittest.TestCase):
+    def test_this_version_says_what_it_brings(self):
+        """Se le dice a la persona al ponerse. Al subir VERSION en nucleo/__init__.py se cambia tambien NUEVO, que esta debajo."""
+        import nucleo
+        self.assertEqual(nucleo.NUEVO[0], nucleo.VERSION, "nucleo/__init__.py: escribe en NUEVO que trae esta version")
+        self.assertTrue(20 < len(nucleo.TRAE) <= 200, nucleo.TRAE)
+
+
+
 if __name__ == "__main__":
     unittest.main()

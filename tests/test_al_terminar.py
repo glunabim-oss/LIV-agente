@@ -67,6 +67,7 @@ class DeVerdadTests(Caso):
         self.turno(dato={"texto": "¿Qué tengo mañana?"})
         hay = salen()
         self.assertEqual([(x["titulo"], x["texto"]) for x in hay], [("LIV ha terminado", "«¿Qué tengo mañana?»: Mañana tienes la visita a las cuatro.")])
+        self.assertEqual(hay[0]["chat"], "", "hablando con ella: se abre su pantalla")
 
     def test_what_was_asked_from_the_tablet_is_told_elsewhere(self):
         for pedido, van in (("", 1), ("p_1", 0)):
@@ -76,7 +77,7 @@ class DeVerdadTests(Caso):
             cuenta._v.sesion.id = "s_" + (pedido or "0")
             from nucleo.turno import Cuenta
             Cuenta._avisa(cuenta, "completo", [], 300)
-            self.assertEqual(len(salen()), van)
+            self.assertEqual([x["chat"] for x in salen()], [chat] * van)
 
 
 class EncargoTests(unittest.TestCase):

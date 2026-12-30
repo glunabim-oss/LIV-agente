@@ -21,7 +21,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import (VERSION, actualiza, agenda, aprendido, aprueba_acta, averias, avisos, cartera, cobros, conectores, control, copia, copia_plano, correo, cuaderno, declara, despacho, diario,
+from . import (TRAE, VERSION, actualiza, agenda, aprendido, aprueba_acta, averias, avisos, cartera, cobros, conectores, control, copia, copia_plano, correo, cuaderno, declara, despacho, diario,
                ejecuta_correo, en_nube, encargos, enlace, entrega, escenas, estante, fluida, gemela, gente, graba_reunion, habilidades, historial, informes, iniciativa, instala, lugar, maquetas, maquina, monday,
                monday_agentes, monday_guia, monday_proyectos, monday_tablero, montaje, nube, oye, para_pc, pc, pedidos, pestillo, procesa_reunion, procesos, programas, proyectos, recados, reunion, reuniones,
                reuniones_vista, rutinas, tablero, taller, tareas, tecla, tiempo, vista_plano, vozpro)
@@ -330,6 +330,8 @@ class Liv(Coordinador):
                             ("agenda", lambda: agenda.vencidas(deja=deja("agenda", lambda d: f"[LIV le ha avisado de una cita de su agenda: {d['texto']}]"))),
                             # Los recordatorios de las tareas: se dicen una vez, y la tarea sigue pendiente.
                             ("tareas", lambda: tareas.recuerda(deja=deja("tarea", lambda d: f"[LIV le ha recordado la tarea n.º {d['tarea']}, diciendo: {d['texto']}]")))):
+            if enlace.por_preguntar():
+                break
             try:
                 mira()
             except Exception as exc:                  # noqa: BLE001 - una agenda rota no tumba la tecla ni los avisos
@@ -391,7 +393,7 @@ class Liv(Coordinador):
 
     def estado(self) -> dict:
         agente = self.agente("")
-        out = {"version": VERSION, "clave": nube.hay_clave(), "paquete": nube.paquete_listo(),
+        out = {"version": VERSION, "trae": TRAE, "clave": nube.hay_clave(), "paquete": nube.paquete_listo(),
                "modelo": agente.elegido, "esfuerzo": agente.esfuerzo,
                "modelos": [{"id": nube.AUTO, "nombre": "Auto"}]
                           + [{"id": m, "nombre": nube.NOMBRES[m]} for m in nube.PRECIOS],

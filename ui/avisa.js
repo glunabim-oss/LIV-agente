@@ -1,6 +1,7 @@
 'use strict';
 /* Los avisos en este aparato con LIV cerrada. Solo en la LIV del servidor: a la del PC no le hacen falta.
      LivAvisa.conecta({pide, aviso})   una vez, al abrir. `pide`: habla con el servidor; `aviso`: ensena algo con botones
+     LivAvisa.tocados(abre)            `abre(id)` con el aviso por el que se ha entrado, y con los que se toquen despues. Da si hay uno ya
      LivAvisa.seccion({pide, crea, uno, avisa})   el apartado en Ajustes, «Nube y tablet» */
 const LivAvisa = (() => {
 const LLAVE = 'liv-avisos';
@@ -48,6 +49,16 @@ async function barre(){
   if(document.visibilityState !== 'visible') return;
   try{ const casa = await navigator.serviceWorker.getRegistration('/'); if(casa) for(const n of await casa.getNotifications()) n.close(); }catch(e){}
 }
+/* Se queda apuntado hasta que se ha abierto: si en medio hay que poner el PIN, se abre despues. */
+const TOCADO = 'liv-abre';
+function tocados(abre){
+  const uno = async id => { try{ sessionStorage.setItem(TOCADO, id); }catch(e){} if(await abre(id)) try{ sessionStorage.removeItem(TOCADO); }catch(e){} };
+  if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if(e.data && typeof e.data.aviso === 'string') uno(e.data.aviso); });
+  let ya = '';
+  try{ ya = sessionStorage.getItem(TOCADO) || ''; }catch(e){}
+  if(ya) uno(ya);
+  return !!ya;
+}
 async function conecta({pide, aviso}){
   if(!puede()) return;
   document.addEventListener('visibilitychange', barre);
@@ -81,5 +92,5 @@ function seccion({estado, crea, uno, haz}){
   s.append(pie);
   return s;
 }
-return Object.freeze({conecta, seccion});
+return Object.freeze({conecta, seccion, tocados});
 })();

@@ -101,7 +101,7 @@ class Cuenta:
         if chat and trabajos.de_la_tablet(chat):   # de esos ya avisa para_pc.py
             return
         al_terminar.acabo(self._v.sesion.id, trabajos.titulo(chat) if chat else al_terminar.corto(self._pedido) or "Lo que me pediste", str(como or "fallo"),
-                          self._cuenta_al_acabar, segundos, espera[0]["ve"] if espera else "")
+                          self._cuenta_al_acabar, segundos, espera[0]["ve"] if espera else "", chat=chat)
 
     def _cuenta(self, trabajo) -> dict:
         """El agente trabaja en su hilo y aqui se va contando lo que pasa. Da lo que lleva el `fin`."""

@@ -12,24 +12,27 @@ function obrero({ventanas=[],agente='Mozilla/5.0 (Linux; Android 16) AppleWebKit
     clients:{claim(){},matchAll:async()=>ventanas,openWindow:async u=>{hizo.push(['abre',u])}}};
   vm.runInNewContext(ui('avisos-sw.js'),{self,URL});
   const llega=async d=>{let p;oye.push({data:d===undefined?null:{json:()=>typeof d==='string'?JSON.parse(d):d},waitUntil:x=>{p=x}});await p};
-  const toca=async()=>{let p;oye.notificationclick({notification:{close(){hizo.push(['cierra'])}},waitUntil:x=>{p=x}});await p};
+  const toca=async(tag='')=>{let p;oye.notificationclick({notification:{tag,close(){hizo.push(['cierra'])}},waitUntil:x=>{p=x}});await p};
   return {llega,toca,hizo,oye};
 }
 test('Con LIV cerrada lo enseña, y al tocarlo la abre',async()=>{
   const o=obrero();
   await o.llega({id:'n_1',titulo:'Recordatorio',texto:'Llamar a Marta'});
-  await o.toca();
-  assert.deepEqual(o.hizo,[['Recordatorio','Llamar a Marta','n_1'],['cierra'],['abre','/']]);
+  await o.toca('n_1');
+  assert.deepEqual(o.hizo,[['Recordatorio','Llamar a Marta','n_1'],['cierra'],['abre','/?aviso=n_1']]);
+  await o.toca('prueba_1');
+  assert.deepEqual(o.hizo.at(-1),['abre','/'],'el de prueba no lleva a ningún sitio');
   assert.equal(o.oye.fetch,undefined,'no se mete en lo que pide la página');
 });
 test('Con LIV delante no lo repite; detrás, o en la página del PIN, sí. Y tocarlo vuelve a la que hay',async()=>{
-  const v=(estado,ruta)=>({visibilityState:estado,url:'https://liv.test'+ruta,focus:async()=>{v.enfoca=(v.enfoca||0)+1}});
+  const v=(estado,ruta)=>({visibilityState:estado,url:'https://liv.test'+ruta,postMessage:m=>{v.dicho=[ruta,m.aviso]},focus:async()=>{v.enfoca=(v.enfoca||0)+1}});
   for(const [ventanas,sale] of [[[v('visible','/liv')],0],[[v('hidden','/liv')],1],[[v('visible','/')],1]]){
     const o=obrero({ventanas});
     await o.llega({id:'n_1',titulo:'A',texto:'b'});
     assert.equal(o.hizo.length,sale);
-    await o.toca();
+    await o.toca('n_1');
     assert.equal(o.hizo.some(h=>h[0]==='abre'),false);
+    assert.deepEqual(v.dicho,[new URL(ventanas[0].url).pathname,'n_1'],'se le dice cuál, también a la del PIN');
   }
   const o=obrero({ventanas:[v('visible','/liv')]});
   await o.llega({id:'prueba_1',titulo:'LIV',texto:'x'});
@@ -93,4 +96,17 @@ test('Al abrir se ponen al día si el navegador cambió de dirección o el servi
   v.pon({llave:'BQQDAgEA'});
   await v.conecta();
   assert.equal(v.cerradas(),1);
+});
+test('El aviso por el que se entra se abre una vez, y si pide el PIN se queda para después',async()=>{
+  const guarda={'liv-abre':'n_1'}, oye={}, vistos=[];let vale=false;
+  const caja={window:{},navigator:{serviceWorker:{addEventListener:(q,f)=>{oye[q]=f}}},sessionStorage:{getItem:k=>guarda[k]||null,setItem:(k,v)=>{guarda[k]=v},removeItem:k=>{delete guarda[k]}},document:{addEventListener(){}},localStorage:{getItem:()=>null}};
+  const L=vm.runInNewContext(ui('avisa.js')+'\n;LivAvisa',caja), abre=async id=>{vistos.push(id);return vale};
+  assert.equal(L.tocados(abre),true);
+  await new Promise(r=>setTimeout(r));
+  assert.equal(guarda['liv-abre'],'n_1','no se ha podido: se conserva');
+  vale=true;
+  oye.message({data:{aviso:'n_2'}});oye.message({data:null});
+  await new Promise(r=>setTimeout(r));
+  assert.deepEqual([vistos,guarda],[['n_1','n_2'],{}]);
+  assert.equal(L.tocados(abre),false);
 });

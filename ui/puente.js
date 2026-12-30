@@ -1614,6 +1614,33 @@ function cuentaNovedad(x){
   if(!ocupada())anuncia(x.texto);
   vigila();
 }
+// Se ha entrado tocando un aviso de la tablet o el teléfono: se abre lo suyo. true si ya está, y no hay que volver a intentarlo.
+async function abreAviso(id){
+  let x;
+  try{x=(await dame('nube',{avisos:{abre:id}})).avisos.abre}
+  catch(e){if(e.codigo==='SESION_FUERA')return false;fallo(e);return true}
+  if(!x)return true;                                 // de hace días: se queda donde estaba
+  LivAjustes.cierra();
+  aviso();
+  // Un recordatorio se dice en voz alta aunque se haya entrado tocándolo. Si además llega por el latido, ya está dicho.
+  if(x.di&&!oidos.has(id)){oidos.add(id);anuncia(x.di,true)}
+  if(x.que==='chat'){await verHilo(x.chat);return true}
+  if(x.que==='tarea'){LivEscenas.paso({ok:true,pedido:true,tema:'agenda',dia:x.tarea.para});LivTareas.edita(x.tarea);return true}
+  if(x.que==='dia')LivEscenas.paso({ok:true,pedido:true,tema:'agenda',dia:x.dia});
+  else if(x.que==='pc_pedido'){await LivTrabajos.abre('');LivEscenas.pon('charla')}
+  else LivEscenas.pon(x.que);
+  aviso(x.titulo+' · '+x.texto,true,[{texto:'Vale',hace:()=>aviso()}],true);
+  return true;
+}
+// En la tablet y el teléfono LIV se actualiza sola en el servidor: cada uno lo dice una vez, al abrirse. En el PC lo dice LIV.
+function estrena(){
+  const partes=v=>String(v).split('.').map(Number), antes=(()=>{try{return localStorage.getItem('liv-version')}catch(e){return estado.version}})();
+  if(antes===estado.version)return;
+  try{localStorage.setItem('liv-version',estado.version)}catch(e){return}
+  if(antes==='')return;                              // recién dado de alta
+  if(antes!==null){const [a,b]=[partes(antes),partes(estado.version)],i=b.findIndex((n,k)=>n!==a[k]);if(!(b[i]>(a[i]||0)))return}
+  aviso('Me he actualizado a la '+estado.version+'. '+(estado.trae||''),true,[{texto:'Vale',hace:()=>aviso()}],true);
+}
 // Algo que ha aprendido sola: se enseña con su vuelta atrás, y no se dice en voz alta.
 function cuentaAprendido(x){
   if(!x.chat)di(x.texto,'hace');
@@ -1901,8 +1928,12 @@ async function arranca(){
     empiezan:()=>{if(avisoDe==='quedan')aviso();return late()},
     taller:()=>LivTaller.trae(),programa:cual=>LivTaller.trae({programa:cual}),
     escribe:frase=>{$('trLista').classList.remove('a-la-vista');LivEscenas.escribir(true);if(frase)$('dicho').value=frase;$('dicho').focus()}});
-  if(estado.nube)LivAvisa.conecta({pide:c=>dame('nube',c),aviso:(texto,botones=[])=>aviso(texto,!!texto,botones,true)});
   await retoma();                                  // después de «reposo»: si LIV seguía trabajando, es lo que se tiene que ver
+  if(estado.nube){
+    if(!LivAvisa.tocados(abreAviso))estrena();
+    // Lo que se ofrece no tapa lo que ya se está diciendo: se ofrecerá la próxima vez.
+    LivAvisa.conecta({pide:c=>dame('nube',c),aviso:(texto,botones=[])=>{if(!botones.length||$('aviso').hidden)aviso(texto,!!texto,botones,true)}});
+  }
   miraMicro();
   setInterval(late,PULSO);
   setInterval(ronda,PANELES);

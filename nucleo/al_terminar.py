@@ -22,7 +22,7 @@ VIEJO = 3600                     # pasado este rato ya no se avisa
 CORTO = 160                      # letras que se dicen, como mucho
 COMO = {"hecho": "LIV ha terminado", "completo": "LIV ha terminado", "medias": "LIV lo ha dejado a medias", "tope": "LIV lo ha dejado a medias"}
 _CERROJO = threading.Lock()
-_ESPERAN: collections.deque = collections.deque(maxlen=20)       # {"id", "titulo", "texto", "pedido", "t"}
+_ESPERAN: collections.deque = collections.deque(maxlen=20)       # {"id", "titulo", "texto", "pedido", "chat", "t"}
 
 
 def corto(dice: str) -> str:
@@ -31,14 +31,14 @@ def corto(dice: str) -> str:
     return primera if len(primera) <= CORTO else primera[:CORTO].rsplit(" ", 1)[0].rstrip(" ,;:") + "…"
 
 
-def acabo(cual: str, que: str, como: str, dice: str, segundos: float, espera: str = "", rutina: bool = False) -> None:
+def acabo(cual: str, que: str, como: str, dice: str, segundos: float, espera: str = "", rutina: bool = False, chat: str = "") -> None:
     """`como`: hecho, completo, medias, tope o fallo. `espera`: lo que se queda pendiente de un clic, si es eso."""
     if como == "parado" or segundos < LARGO and not rutina:
         return
     titulo = "LIV espera tu clic" if espera else COMO.get(como, "LIV no ha podido terminar")
     dicho = corto(re.sub(r"[*_`#]+", "", espera or habla.sin_marcas(dice)))
     with _CERROJO:
-        _ESPERAN.append({"id": "fin_" + cual[:40], "titulo": titulo, "texto": f"«{que[:80]}»" + (f": {dicho}" if dicho else "."), "pedido": not rutina, "t": time.time()})
+        _ESPERAN.append({"id": "fin_" + cual[:40], "titulo": titulo, "texto": f"«{que[:80]}»" + (f": {dicho}" if dicho else "."), "pedido": not rutina, "chat": chat, "t": time.time()})
 
 
 def salen(quieto: Callable[[], float | None], calma: float, ahora: float | None = None) -> list[dict]:

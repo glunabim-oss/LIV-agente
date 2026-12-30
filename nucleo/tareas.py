@@ -596,6 +596,12 @@ def _vista(t: dict, hoy: dt.date) -> dict:
             "dicho": describe(t, hoy, nota=False) + ("\n" + t["nota"] if t["nota"] else "")}
 
 
+def vista_de(numero: int) -> dict | None:
+    """Una, como la ensena la ventana, si sigue pendiente."""
+    t = una(numero)
+    return _vista(t, dt.date.today()) if t and not t["hecha"] else None
+
+
 def vistas(ahora: dt.datetime | None = None) -> dict:
     """Para la tarjeta de la ventana: las pendientes (lo mas urgente primero), las hechas hoy, y las cuentas."""
     ahora = ahora or dt.datetime.now()
@@ -675,6 +681,17 @@ def _recordatorio(t: dict, ahora: dt.datetime) -> dict:
     return {"tarea": t["id"], "texto": suyo or "Recordatorio: " + que(t) + (", de " + t["texto"] if es_titulo(t) else "") + (", " + plazo if plazo else "") + "."
             + (" Es de prioridad alta." if t["prioridad"] == "alta" else ""),
             "tarde": _momento(era, ahora.date()) if (ahora - era).total_seconds() > TARDE else ""}
+
+
+def en_aviso(clave, ahora: dt.datetime | None = None) -> tuple[str, str] | None:
+    """Su recordatorio para leerlo en la tablet o el telefono: arriba lo que hay que hacer, debajo de que obra y cuando."""
+    t, hoy = una(clave[0]), (ahora or dt.datetime.now()).date()
+    if t is None:
+        return None
+    obra = t["texto"] if es_titulo(t) else "" if t["proyecto"] and agenda._plano(t["proyecto"]) in agenda._plano(t["texto"]) else t["proyecto"]
+    cuando = _corto(t["para"], hoy) + (f" a las {t['hora']}" if t["hora"] else "")
+    pie = [obra, cuando[:1].upper() + cuando[1:], "Prioridad alta" if t["prioridad"] == "alta" else ""]
+    return t["mensaje"] or que(t), " · ".join(x for x in pie if x) or "Recordatorio"
 
 
 _OPCIONES = ("hora", "aviso", "mensaje", "prioridad", "repite", "nota", "personal")

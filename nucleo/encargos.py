@@ -236,7 +236,7 @@ def _corre(e: Encargo, obrero) -> None:
             pass
     with CERROJO:
         e.como, e.dice, e.acabo = como, dice[:6000], acabo
-    al_terminar.acabo(e.id, e.titulo, como, dice, acabo - e.empezo, rutina=e.origen == "rutina")
+    al_terminar.acabo(e.id, e.titulo, como, dice, acabo - e.empezo, rutina=e.origen == "rutina", chat=e.chat or "")
 
 
 def _guarda(e: Encargo) -> None:

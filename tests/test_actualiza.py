@@ -142,7 +142,7 @@ class ActualizaTests(unittest.TestCase):
         self.assertEqual(self.cambia().returncode, 0)
         self.assertEqual((self.lee("liv.py"), self.lee("ui/index.html"), self.lee("nucleo/nuevo.py")), ("print(1)", "nueva", "X = 1"))
         self.assertEqual(self.lee("mio.txt"), "de la persona")
-        self.assertIn("Ya tengo la versi", actualiza.ha_arrancado())
+        self.assertEqual(actualiza.ha_arrancado(), f"Ya tengo la versión {actualiza.VERSION}. {actualiza.TRAE}", "y dice que trae")
         self.assertEqual(actualiza.ha_arrancado(), "")
         self.assertEqual(actualiza.anterior(), VERSION)
         actualiza.pide_volver()

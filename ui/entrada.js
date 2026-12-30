@@ -10,6 +10,8 @@ async function pide(ruta, dato = {}){
   try{ r = await fetch('/entra/' + ruta, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(dato)}); }
   catch(e){ throw Error('No llego al servidor. Comprueba que hay internet.'); }
   const d = await r.json().catch(() => ({}));
+  // Recien dado de alta: no hay una version de antes de la que decir que se ha actualizado (puente.js, «estrena»).
+  if(r.ok && ruta === 'alta') try{ localStorage.setItem('liv-version', ''); }catch(e){}
   if(!r.ok){ const mal = Error(d.error || 'No se ha podido.'); mal.codigo = d.codigo; throw mal; }
   return d;
 }
@@ -80,6 +82,11 @@ ofrece();
 $('cambia').onclick = () => { mal(''); pinta(true); };
 
 (async () => {
+  // Se entra tocando un aviso: se deja apuntado cual, y la ventana lo abre al llegar (avisa.js).
+  const deAviso = id => { try{ if(id) sessionStorage.setItem('liv-abre', id); }catch(e){} };
+  deAviso(new URLSearchParams(location.search || '').get('aviso'));
+  if(location.search) history.replaceState(null, '', '/' + location.hash);
+  if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => deAviso(e.data && e.data.aviso));
   const dado = decodeURIComponent(location.hash.slice(1));
   if(dado){ $('codigo').value = dado; history.replaceState(null, '', '/'); }
   try{

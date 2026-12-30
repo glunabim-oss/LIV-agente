@@ -264,6 +264,19 @@ def avisa(novedad: dict) -> None:
     AVISAR.append({"id": "pc_" + uuid.uuid4().hex[:16], "titulo": str(novedad.get("titulo") or "LIV")[:60], "texto": str(novedad.get("corto") or novedad.get("texto") or "")[:1000], "t": time.time()})
 
 
+_AGUARDA = [0.0]                 # desde cuando se espera a saber que se ha oido ya en otro sitio
+
+
+def por_preguntar() -> bool:
+    """Recien abierta, o tras despertar el PC: aun no se sabe si un recordatorio de hace un rato ya lo ha visto en la tablet. Se
+    espera un poco a hablar con el servidor, para no repetirselo; si no contesta, se dice."""
+    if lugar.nube() or not puesto() or _VA["mal"] or time.time() - _VA["bien"] < 60:
+        _AGUARDA[0] = 0.0
+        return False
+    _AGUARDA[0] = _AGUARDA[0] or time.monotonic()
+    return time.monotonic() - _AGUARDA[0] < 12
+
+
 def _manda_avisos() -> None:
     AVISAR.extend({**x, "id": "pc_" + x["id"], "texto": x["texto"].rstrip(".") + ". Está en tu PC."} for x in al_terminar.salen(pestillo.sin_tocar, CALMA))
     while AVISAR:

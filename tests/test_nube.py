@@ -20,7 +20,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
-from nucleo import aparatos, cofre, control, en_nube, enlace, gemela, herramientas, lote, lugar, memoria, mezcla, nube, porton, proyectos, sitios, tareas
+from nucleo import aparatos, avisos, cofre, control, en_nube, enlace, gemela, herramientas, lote, lugar, memoria, mezcla, nube, porton, proyectos, recados, servidor, sitios, tareas
 from nucleo.errores import Fallo
 from tests.apoyo import casa_de_prueba
 
@@ -489,6 +489,41 @@ class GemelaTests(Casa):
         self.assertEqual(base64.b64decode(enlace._al_mio("suelto", {"cual": "reuniones/r8.txt"})["datos"]).decode(), "larga " * 50)
         self.assertEqual(enlace.estado()["grandes"], 0)
         enlace.suelta()
+
+
+class AguardaTests(unittest.TestCase):
+    """Al abrir el PC, un recordatorio de hace un rato espera a saber si ya se ha visto en la tablet. Y si no se sabe, suena."""
+
+    def setUp(self):
+        casa_de_prueba(self)
+        self.reloj = 1000.0
+        for p in (mock.patch.dict(enlace._VA, {"bien": 0.0, "mal": ""}), mock.patch.object(enlace, "_AGUARDA", [0.0]), mock.patch.object(enlace.time, "monotonic", lambda: self.reloj)):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_it_waits_only_a_little_and_only_if_linked(self):
+        self.assertFalse(enlace.por_preguntar(), "sin enlazar no hay a quien preguntar")
+        with mock.patch.object(enlace, "puesto", lambda: True):
+            self.assertTrue(enlace.por_preguntar())
+            self.reloj += 13
+            self.assertFalse(enlace.por_preguntar(), "el servidor no contesta: se dice")
+            enlace._VA["bien"] = time.time()
+            self.assertFalse(enlace.por_preguntar())
+            enlace._VA["bien"] = time.time() - 4000           # el PC ha dormido una hora
+            self.assertTrue(enlace.por_preguntar())
+            enlace._VA["mal"] = "sin red"
+            self.assertFalse(enlace.por_preguntar())
+
+    def test_the_reminder_waits_and_is_not_lost(self):
+        avisos.pon("Saca la basura", en_minutos=0.0001)
+        time.sleep(0.02)
+        liv = servidor.Liv(agente=mock.Mock(), sentidos=mock.Mock())
+        with mock.patch.object(enlace, "puesto", lambda: True):
+            liv.descubre()
+            self.assertEqual(len(avisos._todos()), 1)
+            self.reloj += 13
+            liv.descubre()
+        self.assertEqual((len(avisos._todos()), [x["dato"]["texto"] for x in recados.sin_ver()]), (0, ["Saca la basura"]))
 
 
 class SinRedTests(unittest.TestCase):

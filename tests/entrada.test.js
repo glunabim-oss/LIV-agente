@@ -7,18 +7,19 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const calma=()=>new Promise(r=>setTimeout(r,5));
-async function abre(contesta,{hash='',app=false,agente='Mozilla/5.0 (Linux; Android 15; SM-X710) Chrome/140 Safari'}={}){
-  const ids={},pedido=[],guarda={},ido=[];
+async function abre(contesta,{hash='',search='',app=false,agente='Mozilla/5.0 (Linux; Android 15; SM-X710) Chrome/140 Safari'}={}){
+  const ids={},pedido=[],guarda={},ido=[],queda={},oyeSw={};
   const $=id=>ids[id]||(ids[id]={value:'',textContent:'',hidden:false,disabled:false,focus(){}});
-  const ctx={document:{getElementById:$},navigator:{userAgent:agente,maxTouchPoints:5},location:{hash,replace:a=>ido.push(a)},history:{replaceState:()=>{ctx.location.hash=''}},
-    sessionStorage:{setItem:(k,v)=>{guarda[k]=v}},Intl,Error,JSON,String,decodeURIComponent,
+  const ctx={document:{getElementById:$},navigator:{userAgent:agente,maxTouchPoints:5},location:{hash,search,replace:a=>ido.push(a)},history:{replaceState:()=>{ctx.location.hash=''}},
+    sessionStorage:{setItem:(k,v)=>{guarda[k]=v}},localStorage:{setItem:(k,v)=>{queda[k]=v}},URLSearchParams,Intl,Error,JSON,String,decodeURIComponent,
     fetch:async(ruta,que)=>{pedido.push([ruta,JSON.parse(que.body)]);const r=contesta(ruta,JSON.parse(que.body));if(r instanceof Error)throw r;return {ok:!r.error,json:async()=>r}}};
   const oyen={};
   Object.assign(ctx,{matchMedia:()=>({matches:app}),addEventListener:(q,f)=>{oyen[q]=f}});
+  ctx.navigator.serviceWorker={addEventListener:(q,f)=>{oyeSw[q]=f}};
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../ui/entrada.js'),'utf8'),ctx);
   await calma();
-  return {$,oyen,pedido,guarda,ido,manda:async()=>{await ids.hoja.onsubmit({preventDefault(){}});await calma()}};
+  return {$,queda,oyeSw,oyen,pedido,guarda,ido,manda:async()=>{await ids.hoja.onsubmit({preventDefault(){}});await calma()}};
 }
 
 test('Un aparato nuevo pone código y PIN, y la clave de la sesión no va en la dirección',async()=>{
@@ -31,6 +32,14 @@ test('Un aparato nuevo pone código y PIN, y la clave de la sesión no va en la 
   assert.equal(v.pedido.at(-1)[1].codigo,'ABCDE-FGHJK');
   assert.deepEqual(v.guarda,{'liv-llave':'c-de-esta-vez'});
   assert.deepEqual(v.ido,['/liv']);
+  assert.deepEqual(v.queda,{'liv-version':''},'recién dado de alta: no se ha actualizado de nada');
+});
+test('Tocar un aviso pasa por el PIN sin perderlo',async()=>{
+  const v=await abre(r=>r.endsWith('estado')?{aparato:'Tablet'}:{clave:'c'},{search:'?aviso=fin_tu_1'});
+  assert.equal(v.guarda['liv-abre'],'fin_tu_1');
+  v.oyeSw.message({data:{aviso:'n_2'}});
+  v.$('pin').value='482915';await v.manda();
+  assert.deepEqual([v.guarda['liv-abre'],v.ido,v.queda],['n_2',['/liv'],{}]);
 });
 test('Dos PIN distintos no salen de aquí',async()=>{
   const v=await abre(()=>({}));
