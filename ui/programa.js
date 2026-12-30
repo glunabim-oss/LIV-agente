@@ -44,14 +44,14 @@ async function pinta(manos){
     if(p.nueva){
       const nueva = crea('div', 'pr-nueva');
       nueva.append(crea('b', '', 'Hay una versión nueva: ' + p.nueva.version), crea('p', '', p.nueva.titulo),
-        crea('p', 'callado', 'Se cierra, se cambia y se vuelve a abrir sola: uno o dos minutos. Tus datos no se tocan, y si no arranca vuelve a esta.'),
+        crea('p', 'callado', (p.solo ? 'El servidor la pone y vuelve solo en uno o dos minutos. Después te pide el PIN.' : 'Se cierra, se cambia y se vuelve a abrir sola: uno o dos minutos.') + ' Tus datos no se tocan, y si no arranca vuelve a esta.'),
         uno('Instalar y reiniciar', () => haz('instala', 'Bajando y revisando la versión nueva…'), true));
       version.append(nueva);
-    }else version.append(crea('p', 'callado', p.solo ? 'El servidor se pone al día solo, en cuanto hay una versión comprobada y nadie lo está usando.' : !p.se_puede ? 'Esta LIV no se abrió con su icono ni con INICIAR_LIV.cmd: no puede actualizarse sola.'
+    }else version.append(crea('p', 'callado', p.mal ? p.mal : p.solo ? (p.mirado ? 'Tienes la última. Lo he mirado ' + cuando(p.mirado) + '. ' : '') + 'Si sale otra, aquí aparece «Actualizar». Si nadie usa LIV, el servidor la pone solo.' : !p.se_puede ? 'Esta LIV no se abrió con su icono ni con INICIAR_LIV.cmd: no puede actualizarse sola.'
       : p.mal || (p.mirado ? 'Tienes la última. Lo he mirado ' + cuando(p.mirado) + '.' : 'Todavía no he mirado si hay otra.')));
     const suyos = crea('div', 'pr-botones');
-    if(p.se_puede) suyos.append(uno('Mirar ahora', () => haz('mira', 'Mirando si hay una versión nueva…')));
-    if(p.anterior) suyos.append(dos('vuelve', 'Volver a la ' + p.anterior, 'Pulsa otra vez: vuelvo a la ' + p.anterior + ' y me reinicio', () => haz('vuelve', 'Volviendo a la anterior…')));
+    if(p.se_puede || p.solo) suyos.append(uno('Mirar ahora', () => haz('mira', 'Mirando si hay una versión nueva…')));
+    if(p.anterior && !p.solo) suyos.append(dos('vuelve', 'Volver a la ' + p.anterior, 'Pulsa otra vez: vuelvo a la ' + p.anterior + ' y me reinicio', () => haz('vuelve', 'Volviendo a la anterior…')));
     version.append(suyos);
 
     copia.append(crea('h3', '', 'Copia de seguridad'),

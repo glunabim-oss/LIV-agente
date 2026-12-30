@@ -28,7 +28,7 @@ encargo_para topes cobros pedidos iniciativa aprende programa nube
 SOLO_AQUI = ("al_pc",)                   # las que en el PC no tienen sentido: alli se hace, no se pide
 # De los botones que comparten ruta, los que alli no tienen con que.
 CLASES = ("remoto",)                     # los programas a los que se llega por internet
-VERSION = ("", "mira", "copia")          # del apartado de la version: ponerla la pone el servidor solo
+VERSION = ("", "mira", "copia", "instala")        # del apartado de la version. Poner la nueva, si: siempre es una comprobada
 REUNION_NO = ("empieza", "sube", "termina", "transcribe", "motor", "word")        # grabar, pasar a texto y dejar un Word en una carpeta
 
 ES = ("Ahora mismo no estás en su PC: estás en su servidor, encendida siempre, y te habla desde la tablet o el navegador. Desde aquí llegas a su "

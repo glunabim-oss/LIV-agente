@@ -2,7 +2,9 @@
 import json
 import os
 import threading
+import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from nucleo import agenda, contactos, copia, gemela, lote, lugar, mezcla, proyectos, registro, tareas
@@ -87,7 +89,7 @@ class LoteTests(unittest.TestCase):
             self.assertEqual(self.se_lee(), ("Torre Sur", "Torre Sur"), "quien lee ve lo nuevo de los dos")
             gemela.repasa()
             self.assertTrue(lote.falta())
-            with self.assertRaises(OSError):
+            with self.assertRaises(gemela.Ocupado):
                 gemela.dame_juntos()               # y no se empieza otra cosa encima
         gemela.repasa()
         self.assertEqual((self.en_disco(), lote.falta(), lugar.JUNTANDO.exists()), ((True, True), False, False))
@@ -207,6 +209,46 @@ class LoteTests(unittest.TestCase):
         gemela.pon_varios(van[1:], "pc_1")
         self.assertEqual((self.en_disco(), lote.a_reparar()), ((True, True), None))
         self.assertTrue(all(v is not None for v in gemela.estado("pc_2")["datos"].values()))
+
+    def test_a_repair_that_fails_does_not_lift_the_reservation(self):
+        """La secuencia de la auditoria de la 1.5.1: quien puede repararlo lo intenta, y es el apunte nuevo el que no se deja escribir."""
+        van = self.van()
+        self.a_medias("pc_1")
+        self.dana()
+        lugar.guarda(lugar.TAREAS, json.loads(json.dumps(lugar.lee(lugar.TAREAS, {})).replace("Torre Sur", "Torre Norte")))       # le faltan los dos
+        with self.falla_en(lugar.JUNTANDO), self.assertRaises(OSError):
+            gemela.pon_varios(van, "pc_1")
+        lote.olvida()
+        gemela.recoge()
+        self.assertEqual((self.en_disco(), lote.a_reparar()), ((False, False), "pc_1"))
+        self.assertIsNone(gemela.estado("pc_2")["datos"]["PROYECTOS"])
+        self.a_medias("pc_1")                      # y si se queda a medias otra vez, tampoco
+        with self.falla_en(lugar.PROYECTOS), self.assertRaises(gemela.Ocupado):
+            gemela.dame("PROYECTOS", "pc_1")
+        with self.falla_en(lugar.PROYECTOS):
+            self.assertIsNotNone(gemela.estado("pc_1")["datos"]["MEMORIA"], "lo que no es de esto sigue")
+        self.assertEqual(lugar.JUNTA_DE.read_text(), "pc_1")
+        gemela.repasa()
+        self.assertEqual((self.en_disco(), lote.a_reparar()), ((True, True), None))
+
+    def test_one_by_one_goes_through_the_same_door(self):
+        self.a_medias("pc_1")
+        self.dana()
+        for k in lote.JUNTOS:
+            with self.assertRaises(gemela.Ocupado):
+                gemela.dame(k, "pc_2")
+        gemela.dame("MEMORIA", "pc_2")
+        self.assertEqual(gemela.dame("PROYECTOS", "pc_1"), gemela.dame("PROYECTOS"))
+
+    def test_a_backup_made_meanwhile_says_so_and_keeps_the_good_one(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(copia, "carpeta", lambda: Path(d)):
+            buena = copia.haz()
+            antes = buena.read_bytes()
+            self.a_medias("pc_1")
+            self.dana()
+            otra = copia.haz()
+            self.assertIn("a medias", otra.name)
+            self.assertEqual(buena.read_bytes(), antes)
 
     def test_if_it_was_already_whole_or_its_pc_is_gone_it_goes_on(self):
         for sigue in (lambda: gemela.pon_varios([], "pc_1"), lambda: gemela.olvida("pc_1")):

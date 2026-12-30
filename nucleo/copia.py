@@ -18,7 +18,7 @@ import time
 import zipfile
 from pathlib import Path
 
-from . import almacen, archivos, lugar, pc, por_acabar
+from . import almacen, archivos, lote, lugar, pc, por_acabar
 from .errores import Fallo
 
 ENTRAN = ("MEMORIA", "APRENDIDO", "AVISOS", "AJUSTES", "GASTO", "DIARIO", "RUTINAS", "CORREO", "FIRMA", "AGENDA", "TAREAS", "CONTACTOS",
@@ -104,10 +104,11 @@ def _escribe(nombre: str) -> Path:
 
 
 def haz() -> Path:
-    """La copia de hoy. Si ya habia una de hoy, la nueva ocupa su sitio."""
+    """La copia de hoy. Si ya habia una de hoy, la nueva ocupa su sitio. Con un cambio de varios archivos sin reparar (nucleo/lote.py) lo
+    dice su nombre, y no ocupa el de una buena."""
     with CERROJO:
         try:
-            hecha = _escribe(f"LIV {_este_pc()} {dt.date.today().isoformat()}.zip")
+            hecha = _escribe(f"LIV {_este_pc()} {dt.date.today().isoformat()}{' (con un cambio a medias)' if lote.a_reparar() is not None else ''}.zip")
         except (OSError, ValueError) as exc:
             _MAL[0] = "No he podido guardar la copia de seguridad en " + str(carpeta()) + "."
             raise Fallo(_MAL[0], "COPIA_NO", 500) from exc

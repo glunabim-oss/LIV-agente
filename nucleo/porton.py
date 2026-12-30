@@ -233,7 +233,7 @@ class PuertaNube(Puerta):
             gemela.pon_varios(dato["van"], self._pc["id"])
             self._responde(_json({"vale": True}))
         elif que == "dame":
-            hay = gemela.dame(str(dato.get("cual") or ""))
+            hay = gemela.dame(str(dato.get("cual") or ""), self._pc["id"])
             self._responde(_json({"marca": gemela.marca(hay), "hay": hay is not gemela.mezcla.NADA, "dato": None if hay is gemela.mezcla.NADA else hay}))
         elif que == "pon":
             self._responde(_json({"marca": gemela.pon(str(dato.get("cual") or ""), str(dato.get("era") or ""), dato.get("dato"), self._pc["id"])}))
@@ -254,19 +254,22 @@ class PuertaNube(Puerta):
         elif que == "claves":
             self._responde(_json({"puestas": pon_claves(dato)}))
         elif que == "fuera":                       # el PC se desenlaza
-            aparatos.quita(self._pc["id"])
-            gemela.olvida(self._pc["id"])
+            self._quita(self._pc["id"])
             self._responde(_json({"vale": True}))
         elif que == "aparatos":
             self._responde(_json(self._los_aparatos(dato, self._pc["id"])))
         else:
             raise Fallo("No existe.", "NO_EXISTE", 404)
 
+    def _quita(self, cual: str) -> None:
+        aparatos.quita(cual)
+        if dice := gemela.olvida(cual):
+            self.liv.decir.append(dice)
+
     def _los_aparatos(self, dato: dict, este: str) -> dict:
         nuevo = None
         if dato.get("quita"):
-            aparatos.quita(str(dato["quita"]))
-            gemela.olvida(str(dato["quita"]))
+            self._quita(str(dato["quita"]))
         elif dato.get("nuevo"):
             nuevo = aparatos.codigo(str(dato["nuevo"]))
         return {"aparatos": aparatos.lista(este), "nuevo": nuevo, "direccion": self.direccion}

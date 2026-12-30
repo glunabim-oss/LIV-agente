@@ -2546,6 +2546,12 @@ body[data-ancho] #mFrases{flex-wrap:nowrap}
 .pr-hay{min-height:34px;padding:0 14px;border:0;border-radius:11px;background:var(--degradado);color:var(--sobre-acento);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
 .pr-hay[hidden]{display:none}
 .pr-hay.mal{background:var(--aviso-hondo)}
+/* En un celular no caben el boton, el buscador y los Ajustes: mientras lo hay, cede el buscador. Y de los dos, primero los datos dañados. */
+@media (max-width:719px){
+  header:has(.pr-hay:not([hidden])) .buscador,header:has(#hayDanado:not([hidden])) #hayVersion{display:none}
+  header:has(.pr-hay:not([hidden])) .lado{margin-left:auto;gap:2px}
+  .pr-hay{padding:0 10px;font-size:13px}
+}
 .reloj:has(~ .pr-hay:not([hidden])) #fecha{display:none}      /* el boton ocupa su sitio: si no, el tiempo se mete bajo el buscador */
 .pr-caja{display:flex;flex-direction:column;gap:26px;font-size:15px;line-height:1.5;color:var(--texto)}
 .pr-caja section{display:flex;flex-direction:column;gap:8px}

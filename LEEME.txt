@@ -479,10 +479,11 @@ LO QUE CONVIENE SABER
   los hace el servidor, para que no salgan dos veces.
 - En la tablet no se guardan adjuntos en carpetas, y Gmail o Google Calendar
   no se pueden conectar desde allí.
-- El servidor se actualiza solo, a versiones comprobadas, cuando nadie toca
-  nada en cinco minutos, aunque haya una ventana abierta. Con un texto a medio
-  escribir espera. Después hay que volver a poner el PIN. Si una no arranca,
-  vuelve a la anterior.
+- Cuando hay una versión nueva comprobada, en la tablet y el celular aparece
+  «Actualizar» arriba. También puedes mirarlo en Ajustes, «Versión y copia»,
+  con «Mirar ahora». Si no lo pulsas, el servidor la pone solo cuando nadie
+  toca nada en cinco minutos. Con un texto a medio escribir espera. Después
+  hay que volver a poner el PIN. Si una no arranca, vuelve a la anterior.
 - Con dos PC enlazados, las rutinas, los pagos y lo que llega de Monday los
   hace uno solo: el primero que se encendió. Si lo cierras, sigue el otro.
 - Un comprobante de más de 11 MB se queda en su PC y no se ve en la tablet.

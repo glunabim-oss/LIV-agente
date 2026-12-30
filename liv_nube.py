@@ -62,14 +62,17 @@ def _late(liv: Liv) -> None:
 
 
 def _al_dia(liv: Liv, vez: list) -> bool:
-    """Cada pocos minutos, si nadie la esta usando. True si hay que reiniciar para poner la version nueva."""
+    """Cada pocos minutos se mira si hay otra version, la use alguien o no: asi la ventana ofrece «Actualizar». Si nadie la esta usando,
+    se pone sola. True si hay que reiniciar para ponerla. `vez`: cuando se miro, y si desde entonces ya se intento poner."""
     ahora = time.monotonic()
-    if vez[0] and ahora - vez[0] < actualiza.CADA or sin_tocar() < NADIE or liv.tocada and ahora - liv.tocada < NADIE or liv.ocupada() or not actualiza.se_puede():
+    if not actualiza.se_puede():
         return False
-    vez[0] = ahora                                 # tambien si falla: no se insiste antes
-    actualiza.mira()
-    if actualiza.hay() is None:
+    if not vez[0] or ahora - vez[0] >= actualiza.CADA:
+        vez[:] = [ahora, False]                    # tambien si falla: no se insiste antes
+        actualiza.mira()
+    if vez[1] or actualiza.hay() is None or sin_tocar() < NADIE or liv.tocada and ahora - liv.tocada < NADIE or liv.ocupada():
         return False
+    vez[1] = True
     actualiza.prepara()
     return True
 
@@ -118,7 +121,7 @@ def main() -> int:
             liv.decir.append(dicho)
     except Exception as exc:                      # noqa: BLE001
         averias.de_fondo(exc, "version y copia")
-    vez: list = [0.0]
+    vez: list = [0.0, False]
     while not liv.salir.wait(LATIDO):
         for que, hace in (("latido", lambda: _late(liv)), ("version y copia", lambda: _al_dia(liv, vez))):
             try:

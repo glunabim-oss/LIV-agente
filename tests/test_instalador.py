@@ -98,9 +98,9 @@ class CierraTests(unittest.TestCase):
 class ServidorAlDiaTests(unittest.TestCase):
     """El servidor se pone al dia en minutos, pero no le quita la ventana a quien la esta usando."""
 
-    def mira(self, *, pulso=0.0, tocada=0.0, ocupada=False, hay=True, hace=None, mal=None):
+    def mira(self, *, pulso=0.0, tocada=0.0, ocupada=False, hay=True, hace=None, mal=None, intentado=False):
         liv = mock.Mock(pulso=pulso, tocada=tocada, ocupada=lambda: ocupada)
-        vez = [0.0 if hace is None else time.monotonic() - hace]
+        vez = [0.0 if hace is None else time.monotonic() - hace, intentado]
         with mock.patch.multiple(actualiza, se_puede=lambda: True, mira=mock.DEFAULT, hay=lambda: {"version": "9.0.0"} if hay else None,
                                  prepara=mock.Mock(side_effect=mal)) as m:
             try:
@@ -113,10 +113,12 @@ class ServidorAlDiaTests(unittest.TestCase):
         self.assertEqual(self.mira()[:2], (True, 1))
         self.assertEqual(self.mira(hay=False)[:2], (False, 1))
         self.assertEqual(self.mira(pulso=ahora - 2)[:2], (True, 1), "abierta y quieta: con la tablet encendida no se actualizaba nunca")
-        self.assertEqual(self.mira(pulso=ahora - 2, tocada=ahora - 2)[:2], (False, 0), "alguien la usa, o tiene un texto a medias")
+        self.assertEqual(self.mira(pulso=ahora - 2, tocada=ahora - 2)[:2], (False, 1), "alguien la usa, o tiene un texto a medias: se mira, para ofrecerle «Actualizar», y no se pone sola")
         self.assertEqual(self.mira(pulso=ahora - 2, tocada=ahora - liv_nube.NADIE - 1)[:2], (True, 1))
-        self.assertEqual(self.mira(ocupada=True)[:2], (False, 0))
-        self.assertEqual(self.mira(hace=10)[:2], (False, 0))
+        self.assertEqual(self.mira(ocupada=True)[:2], (False, 1))
+        self.assertEqual(self.mira(hace=10)[:2], (True, 0), "ya se sabia que la hay, y se acaba de dejar de usar")
+        self.assertEqual(self.mira(hace=10, hay=False)[:2], (False, 0))
+        self.assertEqual(self.mira(hace=10, intentado=True)[:2], (False, 0), "no se pudo poner: hasta volver a mirar, no se insiste")
         dicho, _, vez = self.mira(mal=Fallo("no baja", "ACTUALIZA_BAJA", 502))
         self.assertEqual(dicho, "fallo")
         self.assertGreater(vez, 0, "si falla, no insiste a cada latido")

@@ -119,3 +119,11 @@ test('Lo que quedó a medias no se recupera de una copia: se dice qué era, se m
   const w=await abre(PROG(),COP({danados:[ROTO({nombre:'POR_ACABAR',que:'x',copia:0,medias:[]})]}));
   assert.match(w.caja.textContent,/Ya no se lee qué era/);
 });
+
+test('En el servidor también se mira y se pone la nueva, sin ofrecer lo que allí no se puede',async()=>{
+  const v=await abre(PROG({solo:true,se_puede:false,anterior:'1.5.0',nueva:{version:'1.5.2',titulo:'x'}}),COP(),d=>({programa:PROG(),copia:COP(),reinicia:d.que==='instala'}));
+  assert.match(v.caja.textContent,/Después te pide el PIN/);
+  assert.ok(v.boton('Mirar ahora'));assert.equal(v.boton('Volver a la'),undefined);
+  await v.boton('Instalar y reiniciar').onclick();
+  assert.deepEqual([v.pedido.at(-1),v.reinicios.length],[{que:'instala'},1]);
+});

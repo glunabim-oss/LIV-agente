@@ -186,7 +186,7 @@ class EntrarTests(Casa):
 
     def test_what_needs_the_pc_says_so(self):
         n = self.dentro()
-        for ruta, dato in (("archivos", {}), ("tablero_abre", {}), ("sonido", {}), ("maqueta", {}), ("salir", {}), ("correo_adjunto", {}), ("programa", {"que": "instala"}), ("modo", {"modo": "local"}),
+        for ruta, dato in (("archivos", {}), ("tablero_abre", {}), ("sonido", {}), ("maqueta", {}), ("salir", {}), ("correo_adjunto", {}), ("programa", {"que": "vuelve"}), ("modo", {"modo": "local"}),
                            ("conexion", {"programa": "autocad", "hace": "conecta"}), ("no_existe", {})):
             estado, got = n.pide("/api/" + ruta, dato)
             self.assertEqual((estado, got.get("codigo")), (409, "SOLO_EN_EL_PC"), ruta)
@@ -450,6 +450,9 @@ class GemelaTests(Casa):
         self.assertTrue(all(visto["datos"][k] is None for k in gemela.JUNTOS), "al otro PC no se le ofrece medio cambio")
         with self.assertRaises(Fallo) as f:
             otro("pon", van=[])
+        self.assertEqual(f.exception.code, "GEMELA_OCUPADO")
+        with self.assertRaises(Fallo) as f:
+            otro("dame", cual="PROYECTOS")         # por la entrada de antes, de uno en uno, tampoco
         self.assertEqual(f.exception.code, "GEMELA_OCUPADO")
         self.vuelta()
         self.assertEqual(lugar.lee(lugar.PROYECTOS, {})["proyectos"][0]["nombre"], "Torre Sur", "aqui no se ha deshecho")
@@ -734,13 +737,22 @@ class AlDiaTests(unittest.TestCase):
         liv.ocupada.return_value = False
         with mock.patch.object(liv_nube, "actualiza", mock.Mock(CADA=300)) as pone:
             with mock.patch.object(porton, "_TOCADA", [time.monotonic() - 600]):
-                self.assertTrue(liv_nube._al_dia(liv, [0.0]))
+                self.assertTrue(liv_nube._al_dia(liv, [0.0, False]))
                 pone.prepara.assert_called_once_with()
                 liv.ocupada.return_value = True
-                self.assertFalse(liv_nube._al_dia(liv, [0.0]), "trabajando no se reinicia")
+                self.assertFalse(liv_nube._al_dia(liv, [0.0, False]), "trabajando no se reinicia")
                 liv.ocupada.return_value = False
             with mock.patch.object(porton, "_TOCADA", [time.monotonic() - 20]):
-                self.assertFalse(liv_nube._al_dia(liv, [0.0]), "acaba de hacer algo: se espera")
+                pone.mira.reset_mock()
+                vez = [0.0, False]
+                self.assertFalse(liv_nube._al_dia(liv, vez), "acaba de hacer algo: se espera")
+                pone.mira.assert_called_once_with()       # pero se mira, para que la ventana ofrezca «Actualizar»
+            with mock.patch.object(porton, "_TOCADA", [time.monotonic() - 600]):
+                pone.prepara.side_effect = OSError("no baja")
+                with self.assertRaises(OSError):
+                    liv_nube._al_dia(liv, vez)     # en cuanto se deja de tocar, sin esperar a volver a mirar
+                self.assertFalse(liv_nube._al_dia(liv, vez), "si no baja no se insiste cada cinco segundos")
+                pone.mira.assert_called_once_with()
 
 if __name__ == "__main__":
     unittest.main()

@@ -684,6 +684,11 @@ function ensenaMaqueta(m,callado=false){
 // LIV se cierra y se vuelve a abrir en otra ventana: esta ya no sirve. Si el navegador no deja cerrarla, se dice.
 function seReinicia(){
   cuelga();calla();
+  if(estado?.nube){                                   // la página se queda: en cuanto el servidor vuelva, el latido lleva a poner el PIN
+    LivAjustes.cierra();
+    aviso('El servidor está poniendo la versión nueva. En uno o dos minutos te pide el PIN.',true);
+    return;
+  }
   cerrada=true;
   LivAjustes.cierra();
   $('hablado').replaceChildren();

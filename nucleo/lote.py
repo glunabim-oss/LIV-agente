@@ -17,6 +17,10 @@ Un apunte que no se entiende no se da por acabado: se aparta en «dañados», se
 medio cambio. Lo arregla quien lo mando, que lo tiene entero y sabe que no se acabo: al volver a juntar, pone lo que falte. Otro PC no
 sabe eso, y tomaria lo viejo por un cambio nuevo. Por eso antes de empezar se apunta quien lo manda (lugar.JUNTA_DE), y mientras siga
 apuntado sin su lote, con los demas no se junta nada de esto. En el PC no hace falta: solo se junta con el servidor.
+
+Esa reserva empieza al apuntar quien lo manda, y solo acaba de tres maneras: su lote queda escrito, vuelve a juntar quien lo mandaba, o
+se quita ese PC (`gemela.olvida`), y entonces se le dice a la persona. Un intento que falla nunca la quita. A quien se deja pasar lo dice
+`deja()`, y las entradas de los PC pasan todas por `gemela._para`.
 """
 from __future__ import annotations
 
@@ -73,6 +77,11 @@ def a_reparar() -> str | None:
         return ""
 
 
+def deja(pc: str) -> bool:
+    """Si con ese PC se puede juntar ahora. Si no se sabe quien lo mandaba, con cualquiera: esperar a nadie seria no juntar nunca mas."""
+    return a_reparar() in (None, "", pc)
+
+
 def reparado() -> None:
     lugar.insiste(lambda: lugar.JUNTA_DE.unlink(missing_ok=True))
 
@@ -114,14 +123,16 @@ def pon(van: list[dict], de: str = "") -> None:
             lugar.guarda(getattr(lugar, c["cual"]), c["dato"])
         return
     lote = {"id": uuid.uuid4().hex, "van": van}
-    if de:
+    pendiente = a_reparar()                        # este puede ser el que viene a reparar otro anterior
+    if de and de != pendiente:
         lugar.pon(lugar.JUNTA_DE, de.encode("utf-8"))
     with lugar.sin_que_lean():                     # entre apuntarlo y que se lea no cabe nadie
         try:
             lugar.guarda(lugar.JUNTANDO, lote)
         except OSError:
-            with contextlib.suppress(OSError):
-                reparado()                         # no se ha empezado: no hay nada que reparar
+            if pendiente is None:                  # este no ha empezado, y antes no habia nada que reparar
+                with contextlib.suppress(OSError):
+                    reparado()
             raise
         _VA["lote"] = lote
         for c in van:

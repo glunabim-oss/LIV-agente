@@ -3759,3 +3759,11 @@ test('En la tablet, si el navegador frena el reloj o para la página, el micróf
   uno.cambia('hidden');hora+=60000;await espera(5);uno.cambia('visible');await espera(5);
   assert.deepEqual([uno.a.cerrada,uno.v.ver().viva],[1,false]);
 });
+
+test('En la tablet aparece «Actualizar», y al ponerla la página espera al servidor en vez de cerrarse',async()=>{
+  const v=await abre({pulso:()=>({version_nueva:'1.5.2'})},{estado:{nube:true},prepara:c=>{c.document.body.dataset={};c.LivAvisa={conecta(){}}}}), [late]=v.relojes.find(([,ms])=>ms===1500);
+  await late();assert.equal(v.ids.hayVersion.hidden,false);
+  vm.runInContext('seReinicia()',v.caja);
+  const van=v.llamo('pulso').length;await late();
+  assert.equal(v.llamo('pulso').length,van+1,'sigue preguntando: cuando vuelva, la lleva a poner el PIN');
+});

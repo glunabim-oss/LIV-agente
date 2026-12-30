@@ -87,10 +87,11 @@ def _cogido(nombre: str, espera: float = 2):
         suyo.release()
 
 
-def dame(nombre: str):
+def dame(nombre: str, pc: str | None = None):
+    """Uno. `pc`: quien lo pide, si no es para aqui."""
     if nombre not in COMPARTE:
         raise Fallo("Eso no se comparte.", "GEMELA_NO", 403)
-    with _cogido(nombre):
+    with _para(pc) if nombre in JUNTOS and pc is not None else contextlib.nullcontext(), _cogido(nombre):
         return _lee(nombre)
 
 
@@ -128,7 +129,7 @@ def acaba() -> None:
             try:
                 lote.recoge()
                 como = lote.acaba()
-            except lote.Ciego:
+            except (lote.Ciego, OSError):          # el disco no deja: ahora no, y lo demas sigue
                 raise Ocupado("juntos") from None
         if como:
             registro.apunta({"juntos": como})      # que fue de cada uno: nombres de archivo, nunca lo que dicen
@@ -164,18 +165,23 @@ def _leidos() -> dict:
     return sale
 
 
-def _es_quien(pc: str) -> None:
-    """Con un apunte dañado sin reparar, lo de JUNTOS solo se junta con el PC que lo mandaba (nucleo/lote.py)."""
-    if lote.a_reparar() not in (None, "", pc):
-        raise Ocupado("a reparar")
+@contextlib.contextmanager
+def _para(pc: str):
+    """La puerta de los PC a lo de JUNTOS, de uno en uno o varios: se acaba lo que quedo a medias, y si un apunte se daño, solo pasa el que
+    lo mandaba (nucleo/lote.py)."""
+    with _a_solas():
+        acaba()
+        if not lote.deja(pc):
+            raise Ocupado("a reparar")
+        yield
 
 
 def dame_varios(cuales, eran, pc: str = "") -> dict:
     """En el servidor: esos, si todos siguen como el PC los vio en el mismo vistazo."""
     if not isinstance(cuales, list) or not isinstance(eran, dict) or not set(map(str, cuales)) <= set(JUNTOS):
         raise Fallo("Eso no se comparte.", "GEMELA_NO", 403)
-    hay = dame_juntos()
-    _es_quien(pc)
+    with _para(pc):
+        hay = dame_juntos()
     if {k: marca(v) for k, v in hay.items()} != eran:
         raise Fallo("Ha cambiado mientras tanto.", "GEMELA_CAMBIO", 409)
     return {k: {"hay": hay[k] is not mezcla.NADA, "dato": None if hay[k] is mezcla.NADA else hay[k]} for k in cuales}
@@ -187,9 +193,7 @@ def pon_varios(van, pc: str = "") -> None:
         raise Fallo("Eso no se comparte.", "GEMELA_NO", 403)
     for c in van:
         _vale(c["cual"], c.get("dato"))
-    with _a_solas():
-        acaba()
-        _es_quien(pc)
+    with _para(pc):
         with _cogidos({c["cual"] for c in van}):
             if any(marca(_lee(c["cual"])) != c["era"] for c in van):
                 raise Fallo("Ha cambiado mientras tanto.", "GEMELA_CAMBIO", 409)
@@ -240,11 +244,8 @@ def pon(nombre: str, era: str, dato, pc: str = "") -> str:
     """En el servidor: guardar lo que manda el PC, si aqui sigue como el lo vio. Si no, que lo mire otra vez."""
     if nombre not in COMPARTE:
         raise Fallo("Eso no se comparte.", "GEMELA_NO", 403)
-    if nombre in JUNTOS:                           # un PC de antes, que los manda de uno en uno
-        acaba()
-        _es_quien(pc)
     _vale(nombre, dato)
-    with _cogido(nombre):
+    with _para(pc) if nombre in JUNTOS else contextlib.nullcontext(), _cogido(nombre):
         hay = _lee(nombre)
         if marca(hay) != era:
             raise Fallo("Ha cambiado mientras tanto.", "GEMELA_CAMBIO", 409)
@@ -359,8 +360,8 @@ def estado(para: str = "") -> dict:
     """La huella de cada cosa, para ese PC. `None`, que ahora no se puede coger. Los que van juntos se miran en un mismo momento."""
     datos = dict.fromkeys(COMPARTE)
     with contextlib.suppress(Ocupado):
-        hay = dame_juntos()                        # si un apunte esta dañado, se ve aqui
-        _es_quien(para)
+        with _para(para):
+            hay = dame_juntos()
         datos.update({k: marca(v) for k, v in hay.items()})
     for nombre in COMPARTE:
         if nombre not in JUNTOS:
@@ -422,12 +423,20 @@ def oye_cuenta(dicho: dict, de: str = "servidor") -> None:
         _cambia_dichas(lambda todas: {**todas, de: {**todas.get(de, {}), **trae}})
 
 
-def olvida(de: str) -> None:
-    """Ese aparato ya no comparte: lo que tuviera a medias lo aclara el, y aqui no se queda bloqueando nada. Si vuelve, vuelve a contarlo."""
+A_MEDIAS = ("El PC que has quitado tenía un cambio a medio guardar aquí, y ya no lo puede terminar. Sigo con lo que hay: repasa tus proyectos, tareas y "
+            "contactos, por si alguno se ha quedado con un dato viejo.")
+
+
+def olvida(de: str) -> str:
+    """Ese aparato ya no comparte: lo que tuviera a medias lo aclara el, y aqui no se queda bloqueando nada. Si vuelve, vuelve a contarlo.
+    Si era quien podia reparar un cambio, lo que hay que decirle a la persona."""
     _cambia_dichas(lambda todas: {k: v for k, v in todas.items() if k != de})
     pc_vivo(de, False)
-    if lote.a_reparar() == de:
-        lote.reparado()                            # quien podia acabarlo ya no viene: se sigue con lo que hay, y el dañado esta guardado
+    with _a_solas():
+        if not de or lote.a_reparar() != de:
+            return ""
+        lote.reparado()
+    return A_MEDIAS
 
 
 def dudas_del_otro() -> list[dict]:
