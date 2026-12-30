@@ -78,6 +78,7 @@ ARCHIVOS = {
     "/menu.js": ("menu.js", "text/javascript"),            # el boton derecho
     "/marco.js": ("marco.js", "text/javascript"),          # el buscador, la frase de su columna y las pestanas
     "/elige.js": ("elige.js", "text/javascript"),          # que tablero de Monday, y cuales se ocultan
+    "/empresas.js": ("empresas.js", "text/javascript"),    # los proyectos, separados por empresa
     "/cartera.js": ("cartera.js", "text/javascript"),      # los proyectos, en lista y uno entero
     "/entregado.js": ("entregado.js", "text/javascript"),  # y lo que se ha entregado de cada uno
     "/antes.js": ("antes.js", "text/javascript"),          # lo que conviene mirar antes de enviar un correo

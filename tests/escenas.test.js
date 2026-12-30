@@ -30,6 +30,8 @@ class El{
   removeAttribute(k){delete this.attrs[k]}
   blur(){this.fuera=true}
   select(){}
+  showModal(){this.open=true}
+  close(){this.open=false}
   scrollIntoView(){this.visto=true}
   addEventListener(que,fn){(this.oye[que]=this.oye[que]||[]).push(fn)}
   querySelectorAll(){return this.botones||[]}
@@ -109,7 +111,7 @@ function abre(contesta=()=>null,guarda=()=>null,piezas={}){
     setTimeout:(fn,ms)=>relojes.push({fn,ms}),clearTimeout:n=>{if(relojes[n-1])relojes[n-1].fn=null},
   };
   vm.createContext(caja);
-  vm.runInContext('var innerWidth=1400,innerHeight=800,history={pushState(){}},addEventListener=()=>{},matchMedia=()=>({matches:'+!!piezas.celular+'});'+ui('celular.js')+'\n'+ui('menu.js')+'\n'+ui('cita.js')+'\n'+ui('entregado.js')+ui('cobro.js')+ui('cartera.js')+'\n'+ui('gente.js')+ui('antes.js')+ui('equipo.js')+ui('archivos.js')+'\n'+ui('reuniones.js')+'\n'+ui('cuaderno.js')+'\n'+ui('conexiones.js')+'\n'+ui('elige.js')+ui('tablon.js')+'\n'+ui('sistema.js')+'\n'+ui('cambios.js')+'\n'+ui('monday.js')+'\n'+ui('carta.js')+'\n'+ui('semana.js')+'\n'+ui('marco.js')+'\n'+ui('escenas.js')+'\nthis.E=LivEscenas;this.R=LivReuniones;',caja);
+  vm.runInContext('var innerWidth=1400,innerHeight=800,history={pushState(){}},addEventListener=()=>{},matchMedia=()=>({matches:'+!!piezas.celular+'});'+ui('celular.js')+'\n'+ui('menu.js')+'\n'+ui('cita.js')+'\n'+ui('entregado.js')+ui('cobro.js')+ui('empresas.js')+ui('cartera.js')+'\n'+ui('gente.js')+ui('antes.js')+ui('equipo.js')+ui('archivos.js')+'\n'+ui('reuniones.js')+'\n'+ui('cuaderno.js')+'\n'+ui('conexiones.js')+'\n'+ui('elige.js')+ui('tablon.js')+'\n'+ui('sistema.js')+'\n'+ui('cambios.js')+'\n'+ui('monday.js')+'\n'+ui('carta.js')+'\n'+ui('semana.js')+'\n'+ui('marco.js')+'\n'+ui('escenas.js')+'\nthis.E=LivEscenas;this.R=LivReuniones;',caja);
   vm.runInContext('this.LivEquipo=LivEquipo',caja);
   const E=caja.E;
   E.arranca(manos);
@@ -1291,6 +1293,83 @@ test('El panel de proyectos pide la lista al abrirse y la pinta con lo que le fa
   assert.match(v.ids.obraCarpetaDice.textContent,/Sin carpeta todavía/);
   assert.deepEqual([v.ids.obraCarpetaElige.textContent,v.ids.obraCarpetaAbre.hidden,v.ids.obraCarpetaQuita.hidden,v.ids.obraArchivos.hidden,v.ids.obraElige.hidden],
                    ['Elegir carpeta',true,true,true,true]);
+});
+
+// ───── Varias empresas ─────
+const EMP=[{id:'a',nombre:'Hidrotec',color:1},{id:'b',nombre:'<b>Acme</b>',color:2}];
+const conEmpresas=(ficha,mas)=>({...OBRAS([{...NAVE,empresa:'b'},{...HOSPITAL,empresa:''}],ficha),empresas:EMP,empresa_monday:'',con_monday:true,...mas});
+test('Con varias empresas, los proyectos van separados por la suya, y el que no la tiene se la pone con un clic',async()=>{
+  const v=abre(()=>conEmpresas(FICHA(HOSPITAL,{empresa:'',empresa_como:''})));
+  v.pestana('proyectos').onclick();await v.espera();
+  assert.deepEqual(v.ids.caEmpresas.children.map(b=>b.textContent),['Todas2','Hidrotec0','<b>Acme</b>1','Sin empresa1','Empresas…']);
+  assert.deepEqual(v.ids.obras.children.map(li=>li.className.split(' ')[0]),['em-grupo','ca-fila','em-grupo','ca-fila']);
+  assert.deepEqual([v.ids.obras.children[0].textContent,v.ids.obras.children[2].textContent],['<b>Acme</b>1','Sin empresa: di de cuál es1']);
+  assert.ok(!v.ids.obras.etiquetas.includes('script')&&v.ids.obras.children[0].children.length===3,'el nombre va como texto');
+  let quieto=0;
+  v.ids.obras.children[3].children.at(-1).children[0].onclick({stopPropagation(){quieto++}});await v.espera();
+  assert.equal(quieto,1,'no abre además el proyecto');
+  assert.deepEqual(v.hecho.filter(h=>h[0]==='proyecto').at(-1)[1],{empresa:'a',de:HOSPITAL.n,n:HOSPITAL.n});
+  // Solo una; y buscando sigue valiendo.
+  v.ids.caEmpresas.children[2].onclick();
+  assert.deepEqual(v.ids.obras.children.filter(li=>/ca-fila/.test(li.className)).length,1);
+  assert.equal(v.ids.caEmpresas.children[2].attrs['aria-pressed'],'true');
+  v.ids.obrasBusca.value='hospital';v.ids.obrasBusca.oninput();
+  assert.match(v.ids.obras.textContent,/Ninguno encaja/);
+  v.ids.obrasBusca.value='';v.ids.obrasBusca.oninput();
+  v.ids.caEmpresas.children[1].onclick();
+  assert.equal(v.ids.obras.textContent,'Ninguno en esta lista.');
+  // Uno nuevo nace en la que se está mirando.
+  v.ids.obraNueva.onclick();
+  assert.deepEqual([v.ids.oEmpresaFila.hidden,v.ids.oEmpresa.value,v.ids.oEmpresa.children.map(o=>o.value)],[false,'a',['','a','b']]);
+});
+test('La empresa que se sabe por otra cosa se dice por qué, y editar el proyecto no la convierte en algo dicho',async()=>{
+  const v=abre(()=>conEmpresas(FICHA(HOSPITAL,{empresa:'b',suya:'b',empresa_como:'Por la carpeta en la que está.'})));
+  v.pestana('proyectos').onclick();await v.espera();
+  assert.match(v.ids.caPrevia.textContent,/Empresa.*Por la carpeta en la que está\./s);
+  v.ids.obras.children[3].onclick();
+  assert.match(v.ids.obraDe.textContent,/^<b>Acme<\/b> · /);
+  v.ids.obraEdita.onclick();
+  assert.equal(v.ids.oEmpresa.value,'b');
+  v.ids.obraForma.onsubmit({preventDefault(){}});await v.espera();
+  assert.equal('empresa' in v.hecho.filter(h=>h[0]==='proyecto').at(-1)[1].cambia,false);
+});
+test('Un formato no es una empresa más: el proyecto va con la principal, y se dice con qué logo sale',async()=>{
+  const con=[...EMP,{id:'c',nombre:'Estudio Ruiz',color:3,de:'a'}];
+  const v=abre(()=>conEmpresas(FICHA(HOSPITAL,{empresa:'a',suya:'c',empresa_como:'Lo dijiste tú.'}),{empresas:con,proyectos:[{...NAVE,empresa:'',suya:''},{...HOSPITAL,empresa:'a',suya:'c'}]}));
+  v.pestana('proyectos').onclick();await v.espera();
+  assert.deepEqual(v.ids.caEmpresas.children.map(b=>b.textContent),['Todas2','Hidrotec1','<b>Acme</b>0','Sin empresa1','Empresas…']);
+  assert.match(v.ids.obras.children[1].textContent,/formato Estudio Ruiz/);
+  assert.deepEqual(v.ids.obras.children[3].children.at(-1).children.map(b=>b.textContent),['Hidrotec','<b>Acme</b>','Estudio Ruizformato']);
+  v.ids.obras.children[1].onclick();
+  assert.match(v.ids.obraDe.textContent,/^Hidrotec · formato Estudio Ruiz · /);
+  v.ids.obraEdita.onclick();
+  assert.deepEqual([v.ids.oEmpresa.value,v.ids.oEmpresa.children.map(o=>o.textContent)],['c',['Sin empresa','Hidrotec','Hidrotec · formato Estudio Ruiz','<b>Acme</b>']]);
+  v.ids.obraCancela.onclick();v.ids.obraVuelve.onclick();
+  v.ids.caEmpresas.children.at(-1).onclick();
+  const hoja=v.body.children.find(k=>k.className==='pm-edita em-hoja'),es=hoja.lista.children[1].children[2];
+  assert.deepEqual(es.children.map(o=>o.textContent),['Principal','Formato de Hidrotec']);
+  es.value='a';await es.onchange();
+  assert.deepEqual(v.hecho.filter(h=>h[0]==='proyecto').at(-1)[1].empresas,{formato:'b',de:'a'});
+});
+test('Las empresas se ponen de una vez, separadas por comas, y quitar una pide dos clics',async()=>{
+  const v=abre(()=>({...OBRAS([HOSPITAL],FICHA(HOSPITAL,{})),empresas:[]}));
+  v.pestana('proyectos').onclick();await v.espera();
+  assert.deepEqual(v.ids.caEmpresas.children.map(b=>b.textContent),['Separar por empresa']);
+  assert.equal(v.ids.oEmpresaFila.hidden,true);
+  v.ids.caEmpresas.children[0].onclick();
+  const hoja=v.body.children.find(k=>k.className==='pm-edita em-hoja'),nueva=hoja.children.find(k=>k.tag==='form');
+  nueva.children[0].value=' Hidrotec, Acme ,, ';
+  await nueva.onsubmit({preventDefault(){}});
+  assert.deepEqual(v.hecho.filter(h=>h[0]==='proyecto').at(-1)[1].empresas,{pon:['Hidrotec','Acme']});
+  const w=abre(()=>conEmpresas(FICHA(HOSPITAL,{})));
+  w.pestana('proyectos').onclick();await w.espera();
+  w.ids.caEmpresas.children.at(-1).onclick();
+  const otra=w.body.children.find(k=>k.className==='pm-edita em-hoja'),quita=()=>otra.lista.children[0].children[3];
+  const antes=w.hecho.filter(h=>h[0]==='proyecto').length;
+  quita().onclick();
+  assert.deepEqual([quita().textContent,w.hecho.filter(h=>h[0]==='proyecto').length],['¿Quitarla?',antes]);
+  quita().onclick();await w.espera();
+  assert.deepEqual(w.hecho.filter(h=>h[0]==='proyecto').at(-1)[1].empresas,{quita:'a'});
 });
 
 test('Sin ningún proyecto el panel lo dice, y la ficha es el formulario en blanco para apuntar el primero',async()=>{

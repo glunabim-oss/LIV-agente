@@ -999,9 +999,9 @@ function borra_persona(){
 // por su numero. `nueva` es el formulario en blanco; `forma`, el formulario a la vista.
 const obras = {vista:null, elegido:null, vez:null, busca:'', dice:'', forma:false, nueva:false, pintado:'',
                borra:'', reloj:0, pedido:0, pidiendo:0, eligiendo:false, carpetas:null, carpetasDice:'', carpetasPedido:0,
-               gentePintada:'', entera:false, hoja:'resumen', donde:'desarrollo', cliente:'', clientes:'', dinero:null};
+               gentePintada:'', entera:false, hoja:'resumen', donde:'desarrollo', empresa:'', cliente:'', clientes:'', dinero:null};
 const O_CAMPOS = [['oNombre', 'nombre'], ['oCliente', 'cliente'], ['oCodigo', 'codigo'], ['oEntrega', 'entrega'],
-                  ['oEstado', 'estado'], ['oNota', 'nota']];
+                  ['oEstado', 'estado'], ['oNota', 'nota'], ['oEmpresa', 'empresa']];
 // Sin ningun proyecto apuntado, o al pulsar «Nuevo», la ficha es el formulario en blanco.
 const en_blanco = () => obras.nueva || !(obras.vista && obras.vista.ficha);
 const la_obra = () => en_blanco() ? null : obras.vista.ficha;
@@ -1128,7 +1128,7 @@ function fila_obra(t){
 function pinta_ficha(f){
   const dias = typeof f.dias === 'number' ? f.dias : null, vivo = f.estado === 'activo';
   $('obraNombre').textContent = f.nombre;
-  $('obraDe').textContent = [f.cliente, f.codigo].filter(Boolean).join(' · ') || 'Sin cliente apuntado.';
+  $('obraDe').textContent = [LivEmpresas.nombre(f), LivEmpresas.logo(f) && 'formato ' + LivEmpresas.logo(f), f.cliente, f.codigo].filter(Boolean).join(' · ') || 'Sin cliente apuntado.';
   $('obraQue').textContent = f.nota || '';
   $('obraQue').hidden = !f.nota;
   $('obraEstado').textContent = mayuscula(f.estado_dice || '');
@@ -1175,13 +1175,15 @@ function una_reunion(a){
   return li;
 }
 function pinta_forma(f){
-  const firma = f ? JSON.stringify([f.n].concat(O_CAMPOS.map(([, campo]) => f[campo]))) : 'nueva';
+  const firma = f ? JSON.stringify([f.n, f.suya].concat(O_CAMPOS.map(([, campo]) => f[campo]))) : 'nueva';
   // Lo que estas escribiendo no se pisa: el formulario solo se rellena al abrirlo o si el proyecto cambia.
   if(firma !== obras.pintado){
     obras.pintado = firma;
-    for(const [id, campo] of O_CAMPOS) $(id).value = f ? f[campo] || '' : campo === 'estado' ? 'activo' : '';
+    LivEmpresas.elige($('oEmpresa'), '');
+    for(const [id, campo] of O_CAMPOS) $(id).value = f ? f[campo === 'empresa' ? 'suya' : campo] || '' : campo === 'estado' ? 'activo' : campo === 'empresa' && obras.empresa !== LivEmpresas.SIN ? obras.empresa : '';
   }
   $('obraFormaTitulo').textContent = f ? 'Editar «' + f.nombre + '»' : 'Proyecto nuevo';
+  $('oEmpresaFila').hidden = !LivEmpresas.hay();
   $('oEstadoFila').hidden = !f;                  // uno nuevo nace en marcha
   $('obraGuarda').textContent = f ? 'Guardar' : 'Apuntar';
   $('obraCancela').hidden = !(obras.vista && obras.vista.ficha);      // sin ninguno apuntado no hay a donde volver
@@ -1195,6 +1197,7 @@ function guarda_obra(e){
   const f = la_obra(), campos = {};
   for(const [id, campo] of O_CAMPOS) campos[campo] = String($(id).value || '').trim();
   if(!campos.nombre){ obras.dice = 'Hace falta el nombre del proyecto.'; pinta_obra(); $('oNombre').focus(); return; }
+  if(campos.empresa === ((f && f.suya) || '')) delete campos.empresa;        // lo que ya se sabía no pasa a ser algo dicho
   if(f) manda_proyecto({n:f.n, cambia:campos}, true);
   else{ delete campos.estado; manda_proyecto({pon:campos}, true); }
 }
@@ -1527,6 +1530,7 @@ function arranca(m){
   $('obraVuelve').onclick = () => { obras.entera = false; obras.dice = ''; cierra_carpetas(); pinta_proyectos(); };
   $('obraAbre').onclick = async () => { await abre_obra(); if(obras.carpetasDice) hoja_obra('archivos'); };
   $('caTraelo').onclick = () => { const f = la_obra(); if(f && f.solo_monday) manda_proyecto({trae:f.n}); };
+  LivEmpresas.arranca({manda:c => manda_proyecto({...c, n:obras.elegido}), filtra:id => { obras.empresa = id; pinta_proyectos(); }, dice:() => obras.dice});
   LivCartera.arranca({manda:manda_proyecto, chat:manos.chat, chatNuevo:manos.chatNuevo, correo:m => { pon('correo'); trae_correo({abre:m.n, carpeta:m.carpeta}); }, elige:elige_obra, entra:entra_obra, abre:async () => { await abre_obra(); pinta_proyectos(); }, dinero:trae_dinero, tarea:t => fila_obra(t),
     pago:id => manos.cobro({que:'mira', id}), monday:(tablero, tarea) => { pon('monday'); LivMonday.mira(tablero, tarea, true); }, reunion:id => { pon('reuniones'); LivReuniones.elige(id); }});
   LivEntregado.arranca({manda:manda_proyecto, halla:(n, halla) => manos.antes({proyecto:n, halla}), gente:() => ((obras.vista && obras.vista.contactos) || []).map(c => c.nombre),

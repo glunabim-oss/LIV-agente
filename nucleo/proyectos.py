@@ -510,9 +510,11 @@ def _recientes(base: Path, tope: int = ARCHIVOS, segundos: float = SEGUNDOS) -> 
 
 
 # ───── Decirlos ──────────────────────────────────────────────────────────
-def describe(p: dict, hoy: dt.date, cuenta: dict | None = None) -> str:
+def describe(p: dict, hoy: dt.date, cuenta: dict | None = None, empresa: str = "") -> str:
     """Un proyecto en una linea: quien es el cliente, como esta, cuando se entrega y que tiene pendiente."""
     partes = [f"n.º {p['id']}: {p['nombre']}" + (f" ({p['codigo']})" if p["codigo"] else "")]
+    if empresa:
+        partes.append("empresa " + empresa if empresa != "?" else "sin empresa")
     if p["cliente"]:
         partes.append("cliente " + p["cliente"])
     partes.append(ESTADOS[p["estado"]])
@@ -524,12 +526,25 @@ def describe(p: dict, hoy: dt.date, cuenta: dict | None = None) -> str:
     return " · ".join(partes)
 
 
-def mira(cerrados=None, ahora: dt.datetime | None = None) -> str:
+def _su_empresa(p: dict, suyas: dict) -> str:
+    """Como se dice en su renglon: «?» si lleva varias empresas y de este no se sabe."""
+    return (suyas.get(p["id"], ("", ""))[0] or "?") if suyas else ""
+
+
+def mira(cerrados=None, ahora: dt.datetime | None = None, empresa=None) -> str:
     """La lista de proyectos, para decirla: los que estan en marcha primero. Los cerrados, solo si se piden."""
     hoy = (ahora or dt.datetime.now()).date()
     todos = sorted(_todo()["proyectos"], key=_orden)
     if not todos:
         return "No hay ningún proyecto apuntado."
+    from . import empresas
+    suyas, de = empresas.por_proyecto(), ""
+    if str(empresa or "").strip():
+        de = empresas.SIN if agenda._plano(empresa) in ("sin empresa", "ninguna") else empresas.una(empresa)["nombre"]
+        si = {p["id"] for p in todos if _su_empresa(p, suyas) == "?"} if de == empresas.SIN else empresas.de_esa(empresa)
+        todos = [p for p in todos if p["id"] in si]
+        if not todos:
+            return f"No hay ningún proyecto {'' if de == empresas.SIN else 'de '}{de}."
     reparto = _reparto(todos)
     a_la_vista = [p for p in todos if cerrados or p["estado"] != "cerrado"]
     callados = len(todos) - len(a_la_vista)
@@ -540,8 +555,8 @@ def mira(cerrados=None, ahora: dt.datetime | None = None) -> str:
         partes.append(f"{cuantos['pausa']} en pausa")
     if cuantos["cerrado"]:
         partes.append(_numeros(cuantos["cerrado"], "cerrado", "cerrados"))
-    lineas = [", ".join(partes) + f" (hoy es {agenda.fecha_larga(hoy)})" + (":" if a_la_vista else ".")]
-    lineas += ["- " + describe(p, hoy, _cuenta(reparto[p["id"]], hoy)) for p in a_la_vista[:LISTA]]
+    lineas = [(f"{de[:1].upper()}{de[1:]}: " if de else "") + ", ".join(partes) + f" (hoy es {agenda.fecha_larga(hoy)})" + (":" if a_la_vista else ".")]
+    lineas += ["- " + describe(p, hoy, _cuenta(reparto[p["id"]], hoy), "" if de else _su_empresa(p, suyas)) for p in a_la_vista[:LISTA]]
     if len(a_la_vista) > LISTA:
         lineas.append(f"… y {len(a_la_vista) - LISTA} más.")
     if callados:
@@ -560,6 +575,11 @@ def ficha(cual, ahora: dt.datetime | None = None) -> str:
     suyas = _reparto(todo["proyectos"])[p["id"]]
     lineas = [f"Proyecto n.º {p['id']}: {p['nombre']}" + (f" (código {p['codigo']})" if p["codigo"] else "")
               + f" · {ESTADOS[p['estado']]} (hoy es {agenda.fecha_larga(hoy)})"]
+    from . import empresas
+    if suyas_ := empresas.por_proyecto():
+        nombre, como = suyas_.get(p["id"], ("", ""))
+        lineas.append(f"Empresa: {nombre}" + (". El formato es solo el logo con que sale." if ", con el formato de " in nombre else ".") if nombre else "Empresa: no se sabe" + (", su carpeta dice una y Monday otra" if como == "choca" else "")
+                      + ". Son " + empresas.cuales() + ": pregúntaselo antes de darla por sabida.")
     if p["cliente"]:
         lineas.append("Cliente: " + p["cliente"])
     if p["nota"]:
@@ -616,15 +636,18 @@ def ensena(cual) -> str:
     return p["nombre"]
 
 
-def dice(cual=None, cerrados=None) -> str:
+def dice(cual=None, cerrados=None, empresa=None) -> str:
     """Lo que ve Claude: sin decir cual, la lista; con un nombre o un numero, la ficha de ese."""
-    return ficha(cual) if cual not in (None, "") and _palabras(cual) else mira(cerrados)
+    return ficha(cual) if cual not in (None, "") and _palabras(cual) else mira(cerrados, empresa=empresa)
 
 
 # ───── Apuntar, cambiar y borrar ─────────────────────────────────────────
 def pon(nombre, cliente=None, codigo=None, entrega=None, nota=None, carpeta=None, gente=None,
-        ahora: dt.datetime | None = None) -> str:
+        ahora: dt.datetime | None = None, empresa=None) -> str:
     """Apuntar un proyecto nuevo."""
+    from . import empresas
+    if str(empresa or "").strip():
+        empresas.una(empresa)                     # antes de apuntar nada: si no existe, no se queda a medias
     ahora = ahora or dt.datetime.now()
     hoy = ahora.date()
     dicho = _nombre(nombre)
@@ -649,7 +672,11 @@ def pon(nombre, cliente=None, codigo=None, entrega=None, nota=None, carpeta=None
     _apunta_ultimo(nuevo["id"])
     suyas = _reparto(todo["proyectos"])[nuevo["id"]]
     ya = sum(1 for t in suyas if not t["hecha"])
-    return "Proyecto apuntado, " + describe(nuevo, hoy) + "." + (
+    if str(empresa or "").strip():
+        empresas.asigna(nuevo, None, empresa)
+    suya = _su_empresa(nuevo, empresas.por_proyecto())
+    return "Proyecto apuntado, " + describe(nuevo, hoy, empresa=suya) + "." + (
+        " No sé de qué empresa es (" + empresas.cuales() + "): pregúntaselo." if suya == "?" else "") + (
         f" Ya tenía {_numeros(ya, 'tarea pendiente', 'tareas pendientes')} con ese nombre: "
         + ("queda dentro." if ya == 1 else "quedan dentro.") if ya else "")
 
@@ -724,10 +751,13 @@ def de_carpetas(empieza=None, donde=None) -> str:
 
 
 def cambia(cual, nombre=None, cliente=None, codigo=None, entrega=None, estado=None, nota=None, carpeta=None,
-           mas_gente=None, menos_gente=None, ahora: dt.datetime | None = None) -> str:
+           mas_gente=None, menos_gente=None, ahora: dt.datetime | None = None, empresa=None) -> str:
     """Cambiar un proyecto: lo que no se dice (None) se queda como estaba; lo que se dice vacio, se quita."""
     ahora = ahora or dt.datetime.now()
     hoy = ahora.date()
+    from . import empresas, vinculos
+    if str(empresa or "").strip():
+        empresas.una(empresa)
     entran, salen = _personas(mas_gente), _personas(menos_gente)
     sitio = None if carpeta is None else str(_resuelve(carpeta)) if str(carpeta).strip() else ""
     with CERROJO:
@@ -768,7 +798,10 @@ def cambia(cual, nombre=None, cliente=None, codigo=None, entrega=None, estado=No
         else:
             _guarda(todo)
     _apunta_ultimo(p["id"])
-    return "Cambiado, " + describe(p, hoy) + "."
+    if empresa is not None:
+        o = next((o for o in vinculos.obras() if o["p"] and o["p"]["id"] == p["id"]), None)
+        empresas.asigna(p, o["m"] if o else None, empresa)
+    return "Cambiado, " + describe(p, hoy, empresa=_su_empresa(p, empresas.por_proyecto())) + "."
 
 
 def _renombra(d: dict) -> None:
@@ -1048,7 +1081,7 @@ def desde_ventana(dato: dict) -> dict:
     n = dato.get("n")
     if isinstance(dato.get("pon"), dict):
         campos = dato["pon"]
-        pon(*(campos.get(k) for k in _CAMPOS))
+        pon(*(campos.get(k) for k in _CAMPOS), empresa=campos.get("empresa"))
         n = _ULTIMO["n"]
     elif dato.get("quita"):
         quita(_solo_numero(n))
@@ -1057,7 +1090,7 @@ def desde_ventana(dato: dict) -> dict:
         campos = dato["cambia"]
         cambia(_solo_numero(n), *(None if campos.get(k) is None else str(campos[k]) for k in _CAMPOS[:4]),
                None if campos.get("estado") is None else str(campos["estado"]),
-               None if campos.get("nota") is None else str(campos["nota"]))
+               None if campos.get("nota") is None else str(campos["nota"]), empresa=None if campos.get("empresa") is None else str(campos["empresa"]))
     elif dato.get("nota") is not None:
         anota(_solo_numero(n), dato.get("nota"))
     elif dato.get("nota_quita") is not None:

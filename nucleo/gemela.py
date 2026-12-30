@@ -18,7 +18,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import (agenda, almacen, aprendido, avisos, cobros, contactos, correo, en_palabras as palabras, entregado, iniciativa, lote, lugar, memoria, mezcla, monday, monday_agentes, nube, pagado, para_pc, pedidos, por_acabar,
+from . import (agenda, almacen, aprendido, avisos, cobros, contactos, correo, empresas, en_palabras as palabras, entregado, iniciativa, lote, lugar, memoria, mezcla, monday, monday_agentes, nube, pagado, para_pc, pedidos, por_acabar,
                proyectos, registro, reunion, rutinas, sitios, tareas, vinculos)
 from .errores import Fallo
 
@@ -32,7 +32,7 @@ COMPARTE = {"AGENDA": agenda.CERROJO, "TAREAS": tareas.CERROJO, "CONTACTOS": con
             "REUNIONES": reunion.CERROJO, "ACUERDOS": reunion.CERROJO, "ENTREGADO": entregado.CERROJO, "PAGADO": pagado.CERROJO, "COBROS": cobros._CERROJO,
             "PEDIDOS": pedidos._CERROJO, "MEMORIA": memoria.CERROJO, "APRENDIDO": aprendido.CERROJO, "AVISOS": avisos.CERROJO, "RUTINAS": rutinas.CERROJO, "INICIATIVA": iniciativa.CERROJO,
             "MONDAY": monday._CERROJO, "MONDAY_AGENTES": monday_agentes._CERROJO, "MONDAY_GUIA": lugar._ESCRIBE, "PARA_PC": para_pc.CERROJO,
-            "FIRMAS": correo.CERROJO_FIRMA}
+            "FIRMAS": correo.CERROJO_FIRMA, "EMPRESAS": empresas.CERROJO}
 JUNTOS, marca = lote.JUNTOS, lote.marca            # los que hablan unos de otros: llegan juntos o no llegan
 # Los que alguien esta tocando paso a paso: mientras tanto, no se cogen.
 A_MITAD = {"COBROS": ("cobros", ("leyendo", "haciendo")), "PEDIDOS": ("pedidos", ("leyendo", "haciendo"))}

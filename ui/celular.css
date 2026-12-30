@@ -122,6 +122,12 @@ body[data-celular]{--tira:64px}
 [data-celular] .c-cartera .obras ul,[data-celular] .c-gente .gente ul,[data-celular] .bandeja ul{height:auto;max-height:none;overflow:visible}
 /* Se abre lo que se toca: no hay nada «elegido» en la lista. */
 [data-celular] .panel :is(li.ca-fila,li.carta).elegida{background:none;box-shadow:none}
+[data-celular] .em-barra{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+[data-celular] .em-barra button{flex:none;white-space:nowrap;min-height:38px}
+[data-celular] .em-lista li{flex-wrap:wrap}
+[data-celular] .em-lista input{flex:1 1 70%}
+[data-celular] .em-lista select{flex:1;max-width:none}
+[data-celular] .em-di button{min-height:40px}
 [data-celular] .ca-arriba .mo-vistas{gap:16px;overflow-x:auto;scrollbar-width:none}
 [data-celular] .ca-arriba .mo-vistas button{flex:none;white-space:nowrap}
 [data-celular] .c-gente .gente{min-height:0;max-height:none}

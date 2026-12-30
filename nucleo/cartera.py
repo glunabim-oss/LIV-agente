@@ -10,7 +10,7 @@ from __future__ import annotations
 import datetime as dt
 import re
 
-from . import agenda, aprueba_acta, cobros, correo, entregado, monday, monday_api, monday_areas, monday_proyectos, monday_tablero, obra_chats, pagado, pc, proyectos, reunion, reuniones_vista, tareas, vinculos
+from . import agenda, aprueba_acta, cobros, correo, empresas, entregado, monday, monday_api, monday_areas, monday_proyectos, monday_tablero, obra_chats, pagado, pc, proyectos, reunion, reuniones_vista, tareas, vinculos
 from .errores import Fallo
 
 CONGELADO = re.compile(r"congelad|en pausa|pausad|suspendid|paralizad|stand.?by", re.I)
@@ -107,7 +107,8 @@ def viste(base: dict, elegido=None, ahora: dt.datetime | None = None) -> dict:
     hoy, obras = ahora.date(), vinculos.obras()
     reparto = proyectos._reparto([o["p"] for o in obras if o["p"]])
     obras.sort(key=lambda o: proyectos._orden(_como_uno(o)))
-    por = {_clave(o): o for o in obras}
+    por, suyas_de = {_clave(o): o for o in obras}, empresas.viste(obras)
+    es_de = {_clave(o): x for o, x in zip(obras, suyas_de["de"])}
     ficha = base["ficha"]
     o = por.get(ficha["n"]) if ficha else por.get(elegido) or (obras[0] if elegido is None and obras else None)
     if o and o["p"] is None:
@@ -116,7 +117,7 @@ def viste(base: dict, elegido=None, ahora: dt.datetime | None = None) -> dict:
     if ficha and o:
         suyas = _reuniones(o["p"]["id"] if o["p"] else 0)
         pasado = reuniones_vista.eventos(suyas, hoy)
-        ficha = {**ficha, **_fila(o, reparto.get(o["p"]["id"], []) if o["p"] else [], hoy), "solo_monday": o["p"] is None,
+        ficha = {**ficha, **_fila(o, reparto.get(o["p"]["id"], []) if o["p"] else [], hoy), **es_de[_clave(o)], "solo_monday": o["p"] is None,
                  "alli": _alli(o["m"], hoy) if o["m"] else None, "reuniones": _filas_reuniones(suyas, hoy),
                  "bitacora": sorted([*ficha["bitacora"], *pasado], key=lambda a: a["t"], reverse=True), "notas": ficha["notas"] + len(pasado),
                  "acordado": aprueba_acta.de_proyecto(o["p"]["id"] if o["p"] else 0, hoy),
@@ -127,8 +128,8 @@ def viste(base: dict, elegido=None, ahora: dt.datetime | None = None) -> dict:
         otra = o["m"]["dia"] if o["p"] and o["m"] else ""
         ficha["entrega_alli"] = agenda.fecha_larga(dt.date.fromisoformat(otra)) if otra and otra != ficha["entrega"] else ""
     de = monday_proyectos._todo().get("de") or {}
-    return {**base, "proyectos": [_fila(o, reparto.get(o["p"]["id"], []) if o["p"] else [], hoy) for o in obras], "total": len(obras), "ficha": ficha,
-            "origen": de.get("nombre") or "", "con_monday": monday.conectado()}
+    return {**base, "proyectos": [{**_fila(o, reparto.get(o["p"]["id"], []) if o["p"] else [], hoy), **es_de[_clave(o)]} for o in obras], "total": len(obras), "ficha": ficha,
+            "empresas": suyas_de["empresas"], "empresa_monday": suyas_de["monday"], "origen": de.get("nombre") or "", "con_monday": monday.conectado()}
 
 
 def panel(elegido=None, visto=None, ahora: dt.datetime | None = None) -> dict:
@@ -147,6 +148,13 @@ def desde_ventana(dato: dict) -> dict:
         proyectos.pon(nombre, o["cliente"][:proyectos.CLIENTE], o["codigo"][:proyectos.CODIGO])
         vinculos.enlaza(proyectos._ULTIMO["n"], o["m"]["id"])                 # lo trae la persona: no hay nada que adivinar
         return panel(proyectos._ULTIMO["n"], proyectos._ULTIMO["vez"])
+    if dato.get("empresas") or dato.get("empresa") is not None:
+        # Las empresas que lleva, o de cual es uno. Se sigue ensenando el que estaba elegido, sea ese o no.
+        if dato.get("empresas"):
+            empresas.desde_ventana(dato["empresas"] if isinstance(dato["empresas"], dict) else {})
+        else:
+            empresas.asigna_obra(dato.get("de"), dato["empresa"])
+        return panel(dato.get("n"), proyectos._ULTIMO["vez"])
     if dato.get("entrega"):
         entregado.desde_ventana({**dato["entrega"], "n": dato.get("n")} if isinstance(dato["entrega"], dict) else {})
         return panel(proyectos._solo_numero(dato.get("n")), proyectos._ULTIMO["vez"])

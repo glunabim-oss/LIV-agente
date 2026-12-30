@@ -48,6 +48,7 @@
 <script defer src="/monday.js"></script>
 <script defer src="/cita.js"></script>
 <script defer src="/semana.js"></script>
+<script defer src="/empresas.js"></script>
 <script defer src="/cartera.js"></script>
 <script defer src="/entregado.js"></script>
 <script defer src="/gente.js"></script>
@@ -338,6 +339,7 @@
               <button type="button" data-donde="terminado" aria-pressed="false">Terminados <i></i></button>
             </div>
           </div>
+          <div class="em-barra" id="caEmpresas" role="group" aria-label="De qué empresa" hidden></div>
           <div class="busca">
             <input type="search" id="obrasBusca" maxlength="80" autocomplete="off" placeholder="Buscar por nombre, código o cliente" aria-label="Buscar un proyecto por nombre, código o cliente">
             <select id="caCliente" aria-label="De qué cliente" hidden></select>
@@ -508,6 +510,7 @@
             <div class="campos">
               <label>Nombre<input type="text" id="oNombre" maxlength="60" autocomplete="off" placeholder="Hospital de Talca"></label>
               <label>Cliente<input type="text" id="oCliente" maxlength="80" autocomplete="off"></label>
+              <label id="oEmpresaFila">Empresa<select id="oEmpresa"></select></label>
               <label>Código<input type="text" id="oCodigo" maxlength="24" autocomplete="off" spellcheck="false" placeholder="El de expediente, si lo tiene"></label>
               <label>Entrega<input type="date" id="oEntrega"></label>
               <label id="oEstadoFila">Estado<select id="oEstado">

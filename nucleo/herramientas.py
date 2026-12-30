@@ -867,8 +867,9 @@ CATALOGO = (
         "la tiene en pantalla. Las tareas de un proyecto se apuntan con apuntar_tarea diciendo su "
         "nombre en `proyecto`, y sus citas, con apuntar_cita nombrándolo en el título.",
         {"proyecto": {**TEXTO, "description": "Opcional. El nombre, el código o el n.º del proyecto, para ver su ficha."},
+         "empresa": {**TEXTO, "description": "Opcional. Si lleva varias empresas, la lista de solo una: su nombre, o «sin empresa»."},
          "cerrados": {"type": "boolean", "description": "true para que la lista traiga también los cerrados."}},
-        lambda a: proyectos.dice(a.get("proyecto"), a.get("cerrados")) + (vinculos.dice(a["proyecto"]) + aprueba_acta.acordado(a["proyecto"]) + cuaderno.junto(a["proyecto"]) + obra_chats.dice(a["proyecto"]) if a.get("proyecto") else ""),
+        lambda a: proyectos.dice(a.get("proyecto"), a.get("cerrados"), a.get("empresa")) + (vinculos.dice(a["proyecto"]) + aprueba_acta.acordado(a["proyecto"]) + cuaderno.junto(a["proyecto"]) + obra_chats.dice(a["proyecto"]) if a.get("proyecto") else ""),
         lambda a: "proyectos" + (" · " + _corta(a.get("proyecto"), 40) if a.get("proyecto") else ""), sale=True),
     Herramienta(
         "apuntar_proyecto",
@@ -882,12 +883,13 @@ CATALOGO = (
          "entrega": {**TEXTO, "description": "Opcional. La fecha de entrega, como 2027-03-15; también «mañana» o "
                                              "un día de la semana, que es el próximo."},
          "nota": {**TEXTO, "description": "Opcional. Qué es, en una frase: «climatización de quirófanos, 4 plantas»."},
+         "empresa": {**TEXTO, "description": "Opcional. Si lleva varias empresas, de cuál es, solo si lo dice o ya se sabe; si sale con el logo de una subcontratada, el nombre de esa. No lo supongas por el nombre ni por el cliente: pregunta."},
          "carpeta": {**TEXTO, "description": "Opcional. La ruta completa de su carpeta en este PC, tal como la da "
                                              "buscar_archivos. Tiene que existir."},
          "gente": {"type": "array", "items": {**TEXTO, "description": "El nombre de un contacto."},
                    "description": "Opcional. Quién trabaja en él: nombres de personas que ya están en los contactos."}},
         lambda a: proyectos.pon(a.get("nombre"), a.get("cliente"), a.get("codigo"), a.get("entrega"), a.get("nota"),
-                                a.get("carpeta"), a.get("gente")),
+                                a.get("carpeta"), a.get("gente"), empresa=a.get("empresa")),
         lambda a: "apuntar proyecto · " + _corta(a.get("nombre"), 50), ("nombre",), recela=lambda a: True),
     Herramienta(
         "cambiar_proyecto",
@@ -903,6 +905,7 @@ CATALOGO = (
          "estado": {"type": "string", "enum": ["en marcha", "en pausa", "cerrado"],
                     "description": "Cómo está ahora el proyecto."},
          "nota": {**TEXTO, "description": "Qué es, si cambia; vacío lo quita."},
+         "empresa": {**TEXTO, "description": "De qué empresa es, de las que lleva la persona, cuando ella lo diga; si sale con el logo o formato de una subcontratada, el nombre de esa. Vacío olvida lo dicho."},
          "carpeta": {**TEXTO, "description": "La ruta completa de su carpeta nueva; vacío la quita."},
          "mas_gente": {"type": "array", "items": {**TEXTO, "description": "El nombre de un contacto."},
                        "description": "Personas de los contactos que entran en el proyecto."},
@@ -910,7 +913,7 @@ CATALOGO = (
                          "description": "Personas que salen del proyecto. Siguen en los contactos."}},
         lambda a: proyectos.cambia(a.get("proyecto"), a.get("nombre"), a.get("cliente"), a.get("codigo"), a.get("entrega"),
                                    a.get("estado"), a.get("nota"), a.get("carpeta"), a.get("mas_gente"),
-                                   a.get("menos_gente")),
+                                   a.get("menos_gente"), empresa=a.get("empresa")),
         lambda a: "cambiar proyecto · " + _corta(a.get("proyecto"), 40)
         + (" · " + _corta(a.get("estado"), 12) if a.get("estado") else ""),
         ("proyecto",), recela=lambda a: True),

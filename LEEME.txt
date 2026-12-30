@@ -1622,6 +1622,22 @@ Qué es de un proyecto:
   han tocado en ella y un clic los abre. No copia ni mueve nada.
 - LA BITÁCORA es suya: notas con su fecha, lo último arriba.
 
+SI LLEVAS VARIAS EMPRESAS, LIV separa sus proyectos. En «Proyectos» pulsa
+«Separar por empresa» y escribe sus nombres, separados por comas (hasta 8).
+Cada una sale con su color, su grupo y su botón para ver solo lo suyo. LIV no
+adivina de cuál es un proyecto; lo sabe por una de estas tres cosas:
+- Se lo dices tú, con un clic o hablando («la Torre Norte es de Hidrotec»).
+  Eso manda sobre lo demás.
+- Su carpeta está dentro de otra con el nombre de esa empresa. El nombre de la
+  carpeta del proyecto no cuenta, ni el de tu OneDrive o tu usuario.
+- Viene de tu Monday, si dices en «Empresas…» de cuál es lo de Monday.
+Si la carpeta dice una y Monday otra, queda en «Sin empresa» hasta que elijas.
+Si una es subcontratada de otra y solo pone su logo en algunos proyectos, dilo en
+«Empresas…»: «Formato de» la principal. Esos proyectos cuentan como de la
+principal, y en cada uno se lee con qué formato sale. LIV aún no pone el logo
+en los documentos: solo sabe cuál toca.
+Quitar una empresa no borra sus proyectos.
+
 Se ven en la pestaña «Proyectos», en tres listas: en desarrollo, congelados
 y terminados. Salen juntos los de este PC y los de tu Monday; el que está en
 los dos sitios sale una vez (cómo lo sabe LIV, más abajo). De cada

@@ -31,7 +31,7 @@ function barra(a){                               // el avance: la cifra y su bar
 }
 function fila(p, elegido){
   const li = crea('li', 'ca-fila' + (p.n === elegido ? ' elegida' : '') + (p.atencion ? ' urge' : '')), quien = crea('div', 'ca-quien');
-  const debajo = [p.codigo, p.ciudad || p.cliente].filter(Boolean).join(' · ');
+  const logo = LivEmpresas.logo(p), debajo = [p.codigo, p.ciudad || p.cliente, logo && 'formato ' + logo].filter(Boolean).join(' · ');
   quien.append(crea('b', '', p.nombre));
   if(debajo) quien.append(crea('span', '', debajo));
   if(p.pendientes){
@@ -57,15 +57,17 @@ function lista(v, o){
     b.setAttribute('aria-pressed', String(!palabras.length && b.dataset.donde === o.donde));
     if(i) i.textContent = n ? String(n) : '';
   }
-  // Buscando se mira en las tres listas; el cliente elegido vale siempre.
+  LivEmpresas.barra(v, o);
+  // Buscando se mira en las tres listas; el cliente y la empresa elegidos valen siempre.
   const son = todos.filter(p => (palabras.length ? palabras.every(x => llano([p.nombre, p.cliente, p.codigo, p.nota, p.ciudad, p.responsable].join(' ')).includes(x)) : p.donde === o.donde)
-                                && (!o.cliente || p.cliente === o.cliente));
+                                && (!o.cliente || p.cliente === o.cliente) && LivEmpresas.vale(p, o));
   const ul = $('obras'), clientes = [...new Set(todos.map(p => p.cliente).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es')), firma = JSON.stringify([clientes, o.cliente]);
   $('caTitulos').hidden = !son.length;
-  ul.replaceChildren(...(son.length ? son.map(p => fila(p, o.elegido)) : [crea('li', 'vacio', !v ? 'Mirando los proyectos…'
+  ul.replaceChildren(...(son.length ? LivEmpresas.grupos(v, son, p => fila(p, o.elegido)) : [crea('li', 'vacio', !v ? 'Mirando los proyectos…'
     : palabras.length ? 'Ninguno encaja con «' + o.busca.trim() + '».'
     : !todos.length ? 'Aún no hay ninguno. Pulsa «Nuevo proyecto», o dímelo: «apunta el proyecto Hospital de Talca, de Constructora Andes».'
     : o.cliente ? 'Ninguno de ' + o.cliente + ' en esta lista.'
+    : o.empresa ? 'Ninguno en esta lista.'
     : o.donde === 'desarrollo' ? 'Ninguno en desarrollo.' : o.donde === 'congelado' ? 'Ninguno congelado.' : 'Ninguno terminado.')]));
   if(firma !== o.clientes){                      // sin rehacerla mientras se tiene desplegada
     o.clientes = firma;
@@ -100,6 +102,8 @@ function previa(f, o){
   const quedan = (f.tareas || []).length + (f.alli ? Math.max(0, f.alli.total - f.alli.hechas) : 0), van = pendientes(f, 4), ul = crea('ul');
   const partes = [crea('h4', '', f.nombre), crea('p', 'callado', [f.cliente, f.codigo, f.ciudad].filter(Boolean).join(' · ') || 'Sin cliente apuntado')];
   const dato = (n, ...que) => partes.push(crea('h5', '', n), ...que);
+  const suya = LivEmpresas.cual(f);
+  if(suya.length) dato('Empresa', ...suya);
   dato('Próxima entrega', crea('p', f.estado === 'activo' && typeof f.dias === 'number' && f.dias < 0 ? 'tarde' : '', f.entrega ? f.entrega_larga + (typeof f.dias === 'number' ? ' · ' + falta(f.dias) : '') : 'Sin fecha'));
   if(f.fase || f.avance) dato('Cómo va', ...[f.fase && crea('p', '', f.fase), f.avance && barra(f.avance)].filter(Boolean));
   if(f.responsable) dato('Lo lleva', crea('p', '', f.responsable));
@@ -144,7 +148,8 @@ function enlace(f){
   return [caja];
 }
 function resumen(f){
-  const caja = [], a = f.alli;
+  const caja = [], a = f.alli, suya = LivEmpresas.cual(f);
+  if(suya.length) caja.push(crea('h5', '', 'Empresa'), ...suya);
   if(f.avance){
     const arriba = crea('div', 'ca-lleva');
     arriba.append(crea('h5', '', 'Avance del proyecto'), crea('b', '', f.avance.pct + ' %'));
@@ -171,7 +176,7 @@ function resumen(f){
     if(a.tablero) arriba.append(boton('ca-liso', 'Abrir su renglón', () => manos.monday(a.tablero, a.id)));
     caja.push(arriba, ...enlace(f), dl);
   } else if(f.enlace) caja.push(crea('h5', '', 'En Monday'), ...enlace(f));
-  if(!caja.length) caja.push(crea('p', 'callado', 'De este proyecto sé lo que se apunta en LIV. Si está en Monday con el mismo código o el mismo nombre, aquí salen su avance y sus etapas.'));
+  if(caja.length === (suya.length ? 3 : 0)) caja.push(crea('p', 'callado', 'De este proyecto sé lo que se apunta en LIV. Si está en Monday con el mismo código o el mismo nombre, aquí salen su avance y sus etapas.'));
   $('caAvance').replaceChildren(...caja);
   const van = pendientes(f, 5), nota = (f.bitacora || [])[0];
   $('caPendientes').replaceChildren(...(van.length ? van : [crea('li', 'vacio', 'Nada pendiente.')]));
