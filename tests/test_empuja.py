@@ -291,6 +291,12 @@ class AvisarTests(unittest.TestCase):
         t = tareas.una(1)
         falta = (dt.datetime.fromisoformat(t["aviso"]) - antes).total_seconds() / 60
         self.assertTrue(10 <= falta <= 11 and not t["avisada"] and not t["hecha"], (falta, t))
+        # Ni un segundo antes, tampoco recien empezado el minuto; y en punto, no un minuto de mas.
+        for micros, sale in ((980_000, "2026-12-30T10:02"), (0, "2026-12-30T10:01")):
+            guardado = tareas._todo()
+            tareas.aplaza(1, 10, dt.datetime(2026, 12, 30, 9, 51, 0, micros))
+            self.assertEqual(tareas.una(1)["aviso"], sale)
+            lugar.guarda(lugar.TAREAS, guardado)
         empuja.contesta(x["id"], "luego")
         self.assertEqual(tareas.una(1)["aviso"], t["aviso"], "pulsarlo en dos aparatos no lo retrasa mas")
         empuja.contesta(x["id"], "hecha")

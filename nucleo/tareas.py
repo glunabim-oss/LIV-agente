@@ -539,7 +539,7 @@ def aplaza(numero: int, minutos: int, ahora: dt.datetime | None = None) -> None:
         todo = _todo()
         t = _halla(todo, numero, None)
         t["era"] = t["era"] or t["aviso"]
-        t["aviso"], t["avisada"] = (ahora + dt.timedelta(minutes=minutos, seconds=59)).isoformat(timespec="minutes"), False
+        t["aviso"], t["avisada"] = (ahora + dt.timedelta(minutes=minutos, seconds=59, microseconds=999999)).isoformat(timespec="minutes"), False
         _guarda(todo)
 
 
