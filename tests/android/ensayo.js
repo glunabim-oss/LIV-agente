@@ -57,8 +57,8 @@ process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a 
   exige(true, 'se abre con el codigo puesto');
   // Android la cierra por detras (memoria, un cambio del sistema) y al volver el codigo sigue ahi.
   sh('input keyevent KEYCODE_HOME');await pausa(2500 * LENTO);
-  const antes = sh('pidof lab.gela.liv');sh('am kill lab.gela.liv');
-  await hasta(() => { try{ return sh('pidof lab.gela.liv') !== antes; }catch(e){ return true; } }, 'que Android la cierre', 20);
+  const vive = () => sh('pidof lab.gela.liv || true');
+  await hasta(async () => { sh('am kill lab.gela.liv');await pausa(600); return !vive(); }, 'que Android la cierre', 40);
   sh('am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n lab.gela.liv/.Ventana');
   await entra();
   await hasta(async () => await js(`document.getElementById('codigo').value`) === CODIGO, 'el codigo otra vez', 40);
