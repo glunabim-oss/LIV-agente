@@ -50,10 +50,11 @@ def siembra():
     while not aparatos.con_avisos() or not (DONDE / "siembra").exists():
         time.sleep(0.3)
     tareas.pon("Llamar a Marta", dt.date.today().isoformat())
-    empuja._encola("e_tarea", "Llamar a Marta", "Hoy", True, va={"tarea": 1, "dicho": "Recordatorio: Llamar a Marta."})
+    cual = tareas._todo()["tareas"][-1]["id"]            # el servidor no numera desde el uno
+    empuja._encola("e_tarea", "Llamar a Marta", "Hoy", True, va={"tarea": cual, "dicho": "Recordatorio: Llamar a Marta."})
     antes = None
     while True:
-        t = tareas.una(1)
+        t = tareas.una(cual)
         if (ahora := (t["hecha"], t["aviso"])) != antes:
             antes = ahora
             apunta(hecha=t["hecha"], aviso=t["aviso"])
