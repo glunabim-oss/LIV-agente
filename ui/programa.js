@@ -18,7 +18,7 @@ const VUELVE = {CORREO:'Pon otra vez tu cuenta en «Correo».', CONEXIONES:'Cone
 
 async function pinta(manos){
   const caja = crea('div', 'pr-caja');
-  let d = null, dice = '', espera = '', seguro = '', acepta = false;      // acepta: volver aunque quede algo sin aclarar
+  let ronda = 0, d = null, dice = '', espera = '', seguro = '', acepta = false;      // acepta: volver aunque quede algo sin aclarar
   const dos = (cual, texto, pregunta, hace) => {        // un boton que se pulsa dos veces
     const b = crea('button', seguro === cual ? 'seguro' : '', seguro === cual ? pregunta : texto);
     b.type = 'button';
@@ -45,7 +45,7 @@ async function pinta(manos){
       const nueva = crea('div', 'pr-nueva');
       nueva.append(crea('b', '', 'Hay una versión nueva: ' + p.nueva.version), crea('p', '', p.nueva.titulo),
         crea('p', 'callado', (p.solo ? 'El servidor la pone y vuelve solo en uno o dos minutos. Después te pide el PIN.' : 'Se cierra, se cambia y se vuelve a abrir sola: uno o dos minutos.') + ' Tus datos no se tocan, y si no arranca vuelve a esta.'),
-        p.espera ? crea('p', '', 'Ya está preparada. Me reinicio en cuanto acabe lo que tengo en marcha.') : uno('Instalar y reiniciar', () => haz('instala', 'Bajando y revisando la versión nueva…'), true));
+        p.espera ? crea('p', '', 'Ya está preparada. ' + ((p.por || []).length ? 'Me reinicio en cuanto acabe: ' + p.por.join('; ') + '.' : 'Me reinicio enseguida.')) : uno('Instalar y reiniciar', () => haz('instala', 'Bajando y revisando la versión nueva…'), true));
       version.append(nueva);
     }else version.append(crea('p', 'callado', p.mal ? p.mal : p.solo ? (p.mirado ? 'Tienes la última. Lo he mirado ' + cuando(p.mirado) + '. ' : '') + 'Si sale otra, aquí aparece «Actualizar». Si nadie usa LIV, el servidor la pone solo.' : !p.se_puede ? 'Esta LIV no se abrió con su icono ni con INICIAR_LIV.cmd: no puede actualizarse sola.'
       : p.mal || (p.mirado ? 'Tienes la última. Lo he mirado ' + cuando(p.mirado) + '.' : 'Todavía no he mirado si hay otra.')));
@@ -103,6 +103,13 @@ async function pinta(manos){
     abajo.setAttribute('role', 'status');
     if(acepta) abajo.append(uno('Volver igualmente', () => { acepta = false; return haz('vuelve', 'Volviendo a la anterior…', {acepta:true}); }));
     caja.replaceChildren(...((c.danados || []).length ? [rotos] : []), version, copia, ...(a.cuantas ? [fallos] : []), abajo);
+    // Mientras espera se vuelve a preguntar, para que lo que dice que falta sea lo de ahora.
+    clearTimeout(ronda);
+    if(p.espera) ronda = setTimeout(async () => {
+      if(!caja.isConnected) return;
+      if(!espera && !seguro) try{ d = await manos.pide({}); }catch(e){}      // si no contesta, es que ya se reinicia
+      dibuja();
+    }, 5000);
   }
   let elegida = '';
   dibuja();

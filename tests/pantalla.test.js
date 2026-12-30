@@ -2,43 +2,33 @@
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm'), path = require('node:path');
 const crudo = fs.readFileSync(path.join(__dirname, '..', 'ui', 'pantalla.js'), 'utf8');
 
-function abre({tactil = true, app = false, deja = true, guardada = false} = {}){
-  const oyen = {}, caja = guardada ? {'liv-entera':'1'} : {};
-  const b = {contains:x => x === b, setAttribute(k, v){ b[k] = v; }};
-  const document = {fullscreenEnabled:true, fullscreenElement:null, getElementById:id => id === 'entera' ? b : null,
-    addEventListener(n, f, o){ (oyen[n] = oyen[n] || []).push({f, una:o && o.once}); },
-    exitFullscreen:async () => { document.fullscreenElement = null; suena('fullscreenchange'); },
-    documentElement:{requestFullscreen:async () => { if(!deja) throw Error('no'); document.fullscreenElement = {}; suena('fullscreenchange'); }}};
-  const suena = (n, e = {}) => { const l = oyen[n] || []; oyen[n] = l.filter(x => !x.una); l.forEach(x => x.f(e)); };
-  const localStorage = {getItem:k => caja[k] || null, setItem:(k, v) => { caja[k] = v; }, removeItem:k => { delete caja[k]; }};
-  vm.runInNewContext(crudo, {document, localStorage, matchMedia:q => ({matches:/coarse/.test(q) ? tactil : app})});
-  return {b, caja, document, suena};
+function abre({tactil = true, app = '', deja = true, donde = '/liv'} = {}){
+  const oyen = [], pide = [], document = {fullscreenEnabled:true, fullscreenElement:null,
+    documentElement:{requestFullscreen:async o => { pide.push(o); if(!deja) throw Error('no'); document.fullscreenElement = {}; }}};
+  vm.runInNewContext(crudo, {document, location:{pathname:donde}, addEventListener:(n, f) => { assert.equal(n, 'click'); oyen.push(f); },
+    matchMedia:q => ({matches:/coarse/.test(q) ? tactil : q === '(display-mode: ' + app + ')'})});
+  return {document, pide, toca:async () => { oyen.forEach(f => f({})); await new Promise(r => setImmediate(r)); }};
 }
-const espera = () => new Promise(r => setImmediate(r));
 
-test('El botón sale solo donde hay una barra que quitar', () => {
-  assert.equal(abre().b.hidden, false);
-  assert.equal(abre({app:true}).b.hidden, true);
-  assert.equal(abre({tactil:false}).b.hidden, true);
+test('En la tablet se pone sola al tocar, diga la tablet que es una app o no', async () => {
+  for(const app of ['', 'standalone', 'minimal-ui']){
+    const v = abre({app});
+    assert.equal(v.pide.length, 0, 'sin un toque el navegador no lo concede');
+    await v.toca(); assert.ok(v.document.fullscreenElement, app);
+    await v.toca(); assert.equal(v.pide.length, 1, 'ya lo esta');
+  }
 });
-test('Pulsarlo la quita y lo recuerda; pulsarlo otra vez la devuelve y lo olvida', async () => {
+test('Si se sale, vuelve con el toque siguiente, todas las veces', async () => {
   const v = abre();
-  await v.b.onclick();
-  assert.ok(v.document.fullscreenElement); assert.equal(v.caja['liv-entera'], '1'); assert.equal(v.b.hidden, false);
-  await v.b.onclick();
-  assert.equal(v.document.fullscreenElement, null); assert.equal(v.caja['liv-entera'], undefined);
+  for(let n = 1; n < 4; n++){ v.document.fullscreenElement = null; await v.toca(); assert.equal(v.pide.length, n); assert.ok(v.document.fullscreenElement); }
 });
-test('La vez siguiente vuelve con el primer toque, y solo con el primero', async () => {
-  const v = abre({guardada:true});
-  assert.equal(v.document.fullscreenElement, null);
-  v.suena('click', {target:{}}); await espera();
-  assert.ok(v.document.fullscreenElement);
-  v.document.fullscreenElement = null;
-  v.suena('click', {target:{}}); await espera();
-  assert.equal(v.document.fullscreenElement, null);
+test('Si la app ya se abrio asi, o es un ordenador, no pide nada', async () => {
+  for(const o of [{app:'fullscreen'}, {tactil:false}, {tactil:false, app:'standalone'}]){ const v = abre(o); await v.toca(); assert.equal(v.pide.length, 0, JSON.stringify(o)); }
 });
-test('Si el navegador no lo concede, no se recuerda ni se rompe nada', async () => {
-  const v = abre({deja:false});
-  await v.b.onclick();
-  assert.equal(v.caja['liv-entera'], undefined); assert.equal(v.b.hidden, false);
+test('En la entrada, solo dentro de la app: en una pestaña hace falta la barra para instalarla', async () => {
+  const v = abre({donde:'/'}); await v.toca(); assert.equal(v.pide.length, 0);
+  const w = abre({donde:'/', app:'standalone'}); await w.toca(); assert.equal(w.pide.length, 1);
+});
+test('Si el navegador no lo concede no se rompe nada, y se vuelve a pedir', async () => {
+  const v = abre({deja:false}); await v.toca(); await v.toca(); assert.equal(v.pide.length, 2);
 });

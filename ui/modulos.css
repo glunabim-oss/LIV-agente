@@ -712,7 +712,7 @@ summary.icono::-webkit-details-marker{display:none}
 @media (max-width:1279px){.ca-dos{grid-template-columns:minmax(0,1fr);gap:8px}.obra-cabeza{flex-wrap:wrap}}
 @media (max-width:719px){.ca-titulos{display:none}.panel li.ca-fila{grid-template-columns:minmax(0,1fr) auto}.ca-fase,li.ca-fila .ca-avance{display:none}}
 @media (max-width:1499px){.reloj .clima span{max-width:104px;overflow:hidden;text-overflow:ellipsis}}
-@media (max-width:1499px) and (pointer:coarse){.reloj #fecha{display:none}}      /* ahi va tambien el boton de pantalla completa */
+@media (max-width:1499px) and (pointer:coarse){.reloj #fecha{display:none}}      /* en una tablet, lo que falta es sitio para el buscador */
 @media (max-width:1399px){.reloj #fecha{display:none}#mFrases{flex-wrap:nowrap}#mFrases button{white-space:nowrap}#tMonday #mNota{display:none}}
 @media (max-width:899px){.buscador{position:relative;left:auto;transform:none;width:auto;flex:1 1 120px;min-width:0}}
 @media (max-width:719px){.cabeza{flex-wrap:wrap;row-gap:8px}.marca b{display:none}.temas{-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent);padding-right:44px;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;scrollbar-width:none}.temas button{flex:none}.reloj{display:none}}

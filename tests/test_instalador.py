@@ -103,7 +103,7 @@ class ServidorAlDiaTests(unittest.TestCase):
         vez = [0.0 if hace is None else time.monotonic() - hace, intentado]
         with mock.patch.multiple(actualiza, se_puede=lambda: True, mira=mock.DEFAULT, hay=lambda: {"version": "9.0.0"} if hay else None,
                                  preparada=lambda: False, libre=lambda: True, prepara=mock.Mock(side_effect=mal)) as m, \
-                mock.patch.object(liv_nube.cierre, "_VA", {"dentro": 0, "cerrando": False}):
+                mock.patch.object(liv_nube.cierre, "_VA", {"van": {}, "cerrando": False}):
             try:
                 return liv_nube._al_dia(liv, vez), m["mira"].call_count, vez[0]
             except Fallo:

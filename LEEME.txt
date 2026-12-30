@@ -421,12 +421,12 @@ completa:
   pantalla de inicio». Luego ábrela desde su icono.
 - iPhone y iPad (Safari): Compartir, «Añadir a pantalla de inicio». Hazlo antes
   de poner el código: ábrela desde su icono y ponlo ahí.
-Si arriba ves una banda con la dirección, ha quedado como acceso directo y no
-como app. Borra ese icono, abre la dirección en Chrome (o Safari) y repite: en
-Android elige «Instalar», no «Crear acceso directo»; en iPhone y iPad deja
-encendido «Abrir como app web», si te lo pregunta.
-También puedes quitarla sin reinstalar: en Android, el botón de las cuatro
-esquinas, arriba a la derecha, pone LIV a pantalla completa y se acuerda.
+En Android va siempre a pantalla completa. Para ver un momento la batería,
+desliza desde el borde de arriba; al tocar LIV vuelve a ocuparla toda.
+Si al abrirla ves un instante una banda con la dirección, la instalaste antes
+de la 1.5.4. Para no verla nunca, borra el icono, abre la dirección en Chrome
+y elige «Instalar», no «Crear acceso directo». En iPhone y iPad repítelo en
+Safari y deja encendido «Abrir como app web», si te lo pregunta.
 El código vale una sola vez y diez minutos. Para pedir otro desde el servidor:
 liv codigo (para una tablet) o liv codigo pc.
 

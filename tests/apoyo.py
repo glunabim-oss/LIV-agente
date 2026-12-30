@@ -123,7 +123,7 @@ def casa_de_prueba(caso):
     # La copia de seguridad va a Documentos: en las pruebas, a su carpeta, y solo cuando la prueba la pide. Y ninguna
     # pregunta si hay una version nueva.
     for donde, nombre, valor in ((copia, "carpeta", lambda: raiz / "Copias"), (copia, "_MIRADO", [time.monotonic()]), (copia, "_MAL", [""]),
-                                 (actualiza, "_VISTO", [time.monotonic()]), (actualiza, "_VA", {"que": "", "mal": ""}), (cierre, "_VA", {"dentro": 0, "cerrando": False})):
+                                 (actualiza, "_VISTO", [time.monotonic()]), (actualiza, "_VA", {"que": "", "mal": ""}), (cierre, "_VA", {"van": {}, "cerrando": False})):
         parche = mock.patch.object(donde, nombre, valor)
         parche.start()
         caso.addCleanup(parche.stop)

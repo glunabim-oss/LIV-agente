@@ -22,7 +22,7 @@ import urllib.error
 import zipfile
 from pathlib import Path, PurePosixPath
 
-from . import BETA, VERSION, almacen, encargos, historial, lugar, procesa_reunion, red, reunion
+from . import BETA, VERSION, almacen, cierre, encargos, historial, lugar, procesa_reunion, red, reunion
 from .errores import Fallo
 
 REPO = "glunabim-oss/LIV-agente"
@@ -41,6 +41,14 @@ CERROJO = threading.RLock()
 PAUSAS = (2, 6)                 # segundos, cuando GitHub esta saturado
 _VA = {"que": "", "mal": ""}    # lo que se esta haciendo ahora, y por que fallo lo ultimo
 _VISTO = [0.0]                  # la ultima vez que el pulso miro si tocaba
+
+# A que se espera para reiniciar, dicho a la persona. La llave es el nombre con que ese trabajo entro (cierre.py), o su principio.
+ESPERA_A = (("turno", "lo que me has pedido"), ("permiso", "lo que me has pedido"), ("liv-reparto", "un trabajo de «Trabajar»"), ("liv-cola", "un trabajo de «Trabajar»"),
+            ("liv-encargo", "un encargo"), ("liv-pedido", "una petición que llegó por correo"), ("pedidos de correo", "una petición que llegó por correo"),
+            ("liv-cobro", "un pago que llegó por correo"), ("pagos", "un pago que llegó por correo"), ("liv-correo", "mirar tu correo"),
+            ("liv-ensayo-monday", "el ensayo de Monday"), ("liv-monday", "algo de Monday"), ("encargos de Monday", "algo de Monday"),
+            ("liv-conecta", "la conexión con un programa"), ("liv-aprende", "apuntar lo que he aprendido"), ("rutinas", "una rutina"),
+            ("iniciativa", "el resumen del día"))
 
 
 def sitio() -> Path:
@@ -203,7 +211,29 @@ def preparada() -> bool:
 
 def al_acabar() -> None:
     """La persona ha pedido reiniciar y queda algo en marcha: en cuanto acabe."""
+    if not espera():
+        print("Reinicio pendiente. Queda en marcha: " + (", ".join(que for que, _ in cierre.dentro()) or "un encargo o una reunion") + ".", flush=True)
     _VA["espera"] = True
+
+
+def por_que() -> list[str]:
+    """Lo que retrasa el reinicio, de lo que lleva mas a lo que lleva menos, con sus minutos: una espera larga se tiene que poder entender."""
+    ahora, van = time.time(), []
+    for e in list(encargos.TODOS):
+        if e.como == "marcha":
+            van.append((ahora - e.empezo, f"el encargo «{e.titulo}»"))
+    if any(r["estado"] == "grabando" for r in reunion.lee()["reuniones"]):
+        van.append((0.0, "la reunión que se está grabando"))
+    if procesa_reunion.EN_ELLO:
+        van.append((0.0, "pasar una reunión a texto"))
+    for que, lleva in cierre.dentro():
+        if que.startswith("liv-encargo") and any(e.como == "marcha" for e in encargos.TODOS):
+            continue                               # ya esta dicho, con su titulo
+        van.append((lleva, next((dicho for llave, dicho in ESPERA_A if que.startswith(llave)), "algo que has hecho en la ventana")))
+    sale: dict[str, float] = {}
+    for lleva, dicho in sorted(van, reverse=True):
+        sale.setdefault(dicho, lleva)
+    return [dicho + (f", desde hace {int(lleva // 60)} min" if lleva >= 60 else "") for dicho, lleva in sale.items()][:4]
 
 
 def espera() -> bool:
@@ -244,6 +274,7 @@ def prepara() -> dict:
                     "ACTUALIZA_BAJA", 502) from exc
     finally:
         _VA["que"] = ""
+    print(f"Version {nueva['version']} preparada. Se pone al reiniciar.", flush=True)
     return nueva
 
 
@@ -302,4 +333,4 @@ def ha_arrancado() -> str:
 def estado() -> dict:
     nueva = hay()
     return {"version": VERSION, "beta": BETA, "solo": lugar.nube(), "se_puede": se_puede() and not lugar.nube(), "nueva": nueva and {"version": nueva["version"], "titulo": nueva["titulo"]},
-            "mirado": _todo().get("mirado") or 0, "va": _VA["que"], "espera": espera(), "mal": _VA["mal"], "anterior": anterior() if se_puede() else ""}
+            "mirado": _todo().get("mirado") or 0, "va": _VA["que"], "espera": espera(), "por": por_que() if espera() else [], "mal": _VA["mal"], "anterior": anterior() if se_puede() else ""}

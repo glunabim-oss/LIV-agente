@@ -82,7 +82,7 @@ ARCHIVOS = {
     "/semana.js": ("semana.js", "text/javascript"),        # la agenda por horas
     "/modulos.css": ("modulos.css", "text/css; charset=utf-8"),
     "/tinta.js": ("tinta.js", "text/javascript"),          # y como tinta de luz, para quien no la quiere ver como persona
-    "/pantalla.js": ("pantalla.js", "text/javascript"),    # quitar la barra del navegador en tablet y celular
+    "/pantalla.js": ("pantalla.js", "text/javascript"),    # siempre a pantalla completa en tablet y celular
     "/clip-espera.webm": ("clip-espera.webm", "video/webm"), "/clip-oye.webm": ("clip-oye.webm", "video/webm"),
     "/clip-piensa.webm": ("clip-piensa.webm", "video/webm"), "/clip-habla.webm": ("clip-habla.webm", "video/webm"),
     "/clip-espera2.webm": ("clip-espera2.webm", "video/webm"), "/clip-habla2.webm": ("clip-habla2.webm", "video/webm"),
@@ -343,7 +343,7 @@ class Liv(Coordinador):
             if cierre.cerrando():
                 return
             try:
-                with cierre.trabaja():
+                with cierre.trabaja(donde):
                     for novedad in mira():
                         recados.novedad(novedad)
                         enlace.avisa(novedad)
@@ -358,7 +358,7 @@ class Liv(Coordinador):
             for titulo in para_pc.recoge(enlace.coge, lambda van: self.reparte("", van), self.hay_sitio, self.sin_empezar):
                 recados.novedad({"clase": "liv", "titulo": "pedido desde la tablet", "texto": f"He empezado lo que pediste desde la tablet: «{titulo}». Está en «Trabajar»."})
         try:
-            with contextlib.suppress(cierre.Cerrando), cierre.trabaja():
+            with contextlib.suppress(cierre.Cerrando), cierre.trabaja("liv-reparto"):
                 empieza()
             return para_pc.cuenta(lambda: self.trabajos()["chats"], self.que_espera)
         except Exception as exc:                      # noqa: BLE001 - un pedido que falla no para la puesta en comun
@@ -539,7 +539,7 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
         a = self.liv
         en_nube.deja(ruta, dato)
         echado = a.pestillo.deja(ruta)            # con el PIN sin poner no se contesta nada mas
-        with contextlib.nullcontext() if ruta in QUIETAS else cierre.trabaja():
+        with contextlib.nullcontext() if ruta in QUIETAS else cierre.trabaja(ruta):
             self._hace(ruta, dato, cuerpo, en_bytes, echado)
 
     def _hace(self, ruta: str, dato: dict, cuerpo: bytes, en_bytes: bool, echado: bool) -> None:

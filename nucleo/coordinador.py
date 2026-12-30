@@ -202,7 +202,7 @@ class Coordinador:
 
     def _saca(self) -> None:
         """De la cola, los que ya caben. Cerrandose, ninguno: siguen en ella."""
-        with contextlib.suppress(cierre.Cerrando), cierre.trabaja():
+        with contextlib.suppress(cierre.Cerrando), cierre.trabaja("liv-cola"):
             self._empieza_los_que_caben()
 
     def _empieza_los_que_caben(self) -> None:

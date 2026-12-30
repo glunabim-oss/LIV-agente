@@ -8,18 +8,22 @@ Para reiniciarse hay dos pasos. PREPARAR la version (actualiza.py) no pasa por a
 vez: con el cerrojo cogido se mira que no quede nadie, y desde ese instante no entra nadie mas. Si queda alguien no pasa nada: la version
 sigue preparada, y se vuelve a probar. Mirar si se esta ocupada y cerrarse despues, en dos veces, dejaba empezar algo entre medias.
 
+De cada uno que esta dentro se sabe que clase de trabajo es y desde cuando (`dentro`): asi se dice a que se espera, y se distingue lo que
+va de lo que se ha atascado. Nunca lo que se pidio, ni con que: solo su nombre, el que le pone quien lo empieza.
+
 El cerrojo se tiene un momento. Nadie entra teniendo cogido uno de los que mira `libre` (encargos, reuniones): se esperarian uno a otro.
 """
 from __future__ import annotations
 
 import threading
+import time
 from collections.abc import Callable
 from contextlib import contextmanager
 
 from .errores import Fallo
 
 _CERROJO = threading.Lock()
-_VA = {"dentro": 0, "cerrando": False}
+_VA = {"van": {}, "cerrando": False}      # van: una llave por cada uno que esta dentro -> (que es, desde cuando)
 
 
 class Cerrando(Fallo):
@@ -27,43 +31,45 @@ class Cerrando(Fallo):
         super().__init__("Me estoy reiniciando y vuelvo en un minuto. Esto no lo he hecho: pídemelo otra vez entonces.", "CERRANDO", 503)
 
 
-def _entra() -> dict:
+def _entra(que: str) -> tuple[dict, object]:
     with _CERROJO:
-        if _VA["cerrando"]:
-            raise Cerrando
-        _VA["dentro"] += 1
-        return _VA
+        if not _VA["cerrando"]:
+            llave = object()
+            _VA["van"][llave] = (que, time.monotonic())
+            return _VA["van"], llave
+    print(f"No empiezo «{que}»: LIV se esta reiniciando.", flush=True)
+    raise Cerrando
 
 
-def _sale(va: dict) -> None:
+def _sale(van: dict, llave: object) -> None:
     with _CERROJO:
-        va["dentro"] -= 1
+        van.pop(llave, None)
 
 
 @contextmanager
-def trabaja():
+def trabaja(que: str):
     """Lo que se haga aqui dentro no lo corta un reinicio. Si ya se esta cerrando, `Cerrando`, y no se empieza."""
-    va = _entra()
+    mio = _entra(que)
     try:
         yield
     finally:
-        _sale(va)
+        _sale(*mio)
 
 
 def aparte(hace: Callable, *args, nombre: str) -> threading.Thread:
     """En su hilo. Cuenta desde ahora, y no desde que el hilo arranque, hasta que acabe."""
-    va = _entra()
+    mio = _entra(nombre)
 
     def corre():
         try:
             hace(*args)
         finally:
-            _sale(va)
+            _sale(*mio)
     hebra = threading.Thread(target=corre, daemon=True, name=nombre)
     try:
         hebra.start()
     except BaseException:
-        _sale(va)
+        _sale(*mio)
         raise
     return hebra
 
@@ -71,10 +77,18 @@ def aparte(hace: Callable, *args, nombre: str) -> threading.Thread:
 def cierra(libre: Callable[[], bool]) -> bool:
     """Cerrar la puerta, si no hay nadie dentro y `libre` dice que tampoco queda nada en marcha. True, solo a quien la cierra."""
     with _CERROJO:
-        if _VA["cerrando"] or _VA["dentro"] or not libre():
+        if _VA["cerrando"] or _VA["van"] or not libre():
             return False
         _VA["cerrando"] = True
-        return True
+    print("No queda nada en marcha: LIV se cierra para volver a abrirse.", flush=True)
+    return True
+
+
+def dentro() -> list[tuple[str, float]]:
+    """Lo que hay en marcha, de lo mas antiguo a lo mas nuevo: (que es, segundos que lleva)."""
+    with _CERROJO:
+        van = sorted(_VA["van"].values(), key=lambda x: x[1])
+    return [(que, time.monotonic() - desde) for que, desde in van]
 
 
 def cerrando() -> bool:

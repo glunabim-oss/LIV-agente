@@ -225,7 +225,7 @@ def ronda(salir, cada=ASOMA, y_luego=None) -> None:
     while True:
         if asoma() and y_luego is not None:
             try:
-                with cierre.trabaja():
+                with cierre.trabaja("liv-correo"):
                     y_luego()
             except Exception:                     # noqa: BLE001 - sin red, sin Monday: a la siguiente
                 pass

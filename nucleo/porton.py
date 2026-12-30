@@ -31,7 +31,7 @@ ENTRADA = {"/": ("entrada.html", "text/html"), "/entrada.js": ("entrada.js", "te
            "/avisos-sw.js": ("avisos-sw.js", "text/javascript"), "/icono-aviso.png": ("icono-aviso.png", "image/png"),
            "/liv.webmanifest": ("liv.webmanifest", "application/manifest+json"), "/icono-liv.png": ("icono-liv.png", "image/png"),
            "/icono-liv-192.png": ("icono-liv-192.png", "image/png"),
-           **{r: ARCHIVOS[r] for r in ("/icono-liv.svg", "/nombre-liv.svg", "/gela.svg", "/selawik-400.woff2", "/selawik-600.woff2", "/selawik-700.woff2")}}
+           **{r: ARCHIVOS[r] for r in ("/pantalla.js", "/icono-liv.svg", "/nombre-liv.svg", "/gela.svg", "/selawik-400.woff2", "/selawik-600.woff2", "/selawik-700.woff2")}}
 # La misma cabecera que la entrada: si se instala como app estando ya dentro, que tambien sea LIV entera y no una pestana suelta.
 DE_APP = (b'<link rel="icon" href="/icono-liv.svg">', b'<link rel="icon" href="/icono-liv.svg"><link rel="apple-touch-icon" href="/icono-liv.png">'
           b'<link rel="manifest" href="/liv.webmanifest"><meta name="mobile-web-app-capable" content="yes">'

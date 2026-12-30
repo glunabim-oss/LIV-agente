@@ -50,7 +50,7 @@ $('hoja').onsubmit = async e => {
   }
 };
 // Como app: con su icono, a pantalla completa y sin las barras del navegador. Dentro de ella ya no se ofrece.
-const enApp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const enApp = () => ['fullscreen', 'standalone'].some(x => matchMedia('(display-mode: ' + x + ')').matches) || navigator.standalone === true;
 function ofrece(){
   const cual = comoSeLlama();
   if(enApp() || cual === 'Navegador') return;

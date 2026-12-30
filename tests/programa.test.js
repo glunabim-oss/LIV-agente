@@ -20,12 +20,12 @@ const PROG=(mas={})=>({version:'0.46.0',se_puede:true,nueva:null,mirado:Date.now
 const COP=(mas={})=>({carpeta:'C:\\\\Copias',en_nube:true,mal:'',ultima:Date.now()/1000,copias:[{nombre:'LIV PC 2026-12-27.zip',cuando:Date.now()/1000},{nombre:'LIV PC 2026-12-26.zip',cuando:Date.now()/1000-86400}],...mas});
 async function abre(programa,copia,contesta){
   const pedido=[], reinicios=[];let caja=null;
-  const ctx={document:{createElement:t=>new El(t)},Date,Math,String,Object,Promise};
+  const relojes=[];const ctx={document:{createElement:t=>new El(t)},setTimeout:f=>relojes.push(f),clearTimeout(){},Date,Math,String,Object,Promise};
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../ui/programa.js'),'utf8')+'\nthis.P=LivPrograma;',ctx);
   await ctx.P.pinta({pon:c=>{caja=c},reinicia:()=>reinicios.push(1),pide:async d=>{pedido.push(plano(d));const r=contesta&&d.que?contesta(d):null;if(r instanceof Error)throw r;return r||{programa,copia,reinicia:false}}});
   const boton=t=>caja.todos().find(e=>e.tag==='button'&&e.textContent.includes(t));
-  return {caja,pedido,reinicios,boton};
+  return {caja,pedido,reinicios,boton,relojes};
 }
 
 test('Al día: lo dice, y deja mirar otra vez',async()=>{
@@ -130,8 +130,15 @@ test('En el servidor también se mira y se pone la nueva, sin ofrecer lo que all
 
 test('Pedida con un trabajo en marcha, dice que espera y no ofrece pedirla otra vez',async()=>{
   const nueva={version:'1.5.3',titulo:'x'};
-  const v=await abre(PROG({nueva}),COP(),()=>({programa:PROG({nueva,espera:true}),copia:COP(),reinicia:false}));
+  const v=await abre(PROG({nueva}),COP(),()=>({programa:PROG({nueva,espera:true,por:['un pago <b>, desde hace 12 min','lo que me has pedido']}),copia:COP(),reinicia:false}));
+  assert.equal(v.relojes.length,0);
   await v.boton('Instalar y reiniciar').onclick();
-  assert.match(v.caja.textContent,/Me reinicio en cuanto acabe/);
+  assert.match(v.caja.textContent,/Me reinicio en cuanto acabe: un pago <b>, desde hace 12 min; lo que me has pedido\./);
   assert.deepEqual([v.boton('Instalar y reiniciar'),v.reinicios.length],[undefined,0]);
+  const van=v.pedido.length;
+  await v.relojes.at(-1)();
+  assert.equal(v.pedido.length,van,'con Ajustes cerrado ya no pregunta');
+  v.caja.isConnected=true;
+  await v.relojes.at(-1)();
+  assert.deepEqual(v.pedido.slice(van),[{}],'a la vista, lo mira otra vez');
 });

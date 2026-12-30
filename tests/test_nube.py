@@ -119,6 +119,7 @@ class EntrarTests(Casa):
         for pagina in ((RAIZ / "ui" / "entrada.html").read_bytes(), porton.DE_APP[1]):       # sin la barra del navegador, aunque quede como acceso directo
             for lleva in (b'rel="manifest"', b'name="mobile-web-app-capable" content="yes"', b'name="apple-mobile-web-app-capable" content="yes"'):
                 self.assertIn(lleva, pagina)
+        self.assertEqual((manifiesto["display"], n.pide("/pantalla.js", metodo="GET")[0]), ("fullscreen", 200))
         for icono in manifiesto["icons"]:             # sin ellos la tablet no deja instalarla como app
             self.assertEqual(n.pide(icono["src"], metodo="GET")[0], 200, icono["src"])
         for ruta in ("/liv", "/puente.js", "/index.html", "/liv_nube.py", "/../nucleo/lugar.py"):
@@ -735,7 +736,7 @@ class AlDiaTests(unittest.TestCase):
             import liv_nube
         liv = mock.Mock(pulso=time.monotonic(), tocada=0.0)
         liv.ocupada.return_value = False
-        quien = {"dentro": 0, "cerrando": False}
+        quien = {"van": {}, "cerrando": False}
         with mock.patch.object(liv_nube.cierre, "_VA", quien), mock.patch.object(liv_nube, "actualiza", mock.Mock(CADA=300)) as pone:
             pone.preparada.return_value = False
             with mock.patch.object(porton, "_TOCADA", [time.monotonic() - 600]):
