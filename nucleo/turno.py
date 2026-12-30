@@ -9,7 +9,7 @@ import queue
 import threading
 import time
 
-from . import aprende, averias, habla, hilo, lugar, hoja, maquetas, nube, registro, sesion, trabajos_vista
+from . import al_terminar, aprende, averias, habla, hilo, lugar, hoja, maquetas, nube, registro, sesion, trabajos, trabajos_vista
 from .errores import Fallo
 
 
@@ -68,7 +68,8 @@ class Cuenta:
 
     def _entero(self, trabajo):
         a, v = self.liv, self._v
-        self._hay, fin = True, {"como": "fallo"}
+        self._hay, fin, desde = True, {"como": "fallo"}, time.monotonic()
+        self._cuenta_al_acabar = ""                # lo que se dira de como ha ido, si acaba con la persona fuera
         self._a_medias, self._pedido, self._solo_no = [], v.sesion.turno("")["dicho"], False
         self._iba, self._apuntando = [], threading.Lock()      # lo que se ha empezado a cambiar y aun no ha dicho como fue
         if not v.chat and self._pedido:            # sin pedido es un clic: se apunta al saber que ha contestado
@@ -90,8 +91,17 @@ class Cuenta:
                 self._linea({"t": "nota", "d": trabajos_vista.SIN_REGISTRAR})
             self._linea({"t": "fin", **fin})
             sesion.acaba_a_medias(v.sesion.id, self._pedido, self._a_medias, () if v.chat else [x["ve"] for x in espera])
+            self._avisa(fin.get("como"), espera, time.monotonic() - desde)
             if fin.get("como") == "completo":
                 aprende.mira(a.agente(v.chat or ""), v.chat or "")
+
+    def _avisa(self, como, espera: list, segundos: float) -> None:
+        """Si ha sido largo y ya no esta delante, que se entere en la tablet o el telefono."""
+        chat = self._v.chat or ""
+        if chat and trabajos.de_la_tablet(chat):   # de esos ya avisa para_pc.py
+            return
+        al_terminar.acabo(self._v.sesion.id, trabajos.titulo(chat) if chat else al_terminar.corto(self._pedido) or "Lo que me pediste", str(como or "fallo"),
+                          self._cuenta_al_acabar, segundos, espera[0]["ve"] if espera else "")
 
     def _cuenta(self, trabajo) -> dict:
         """El agente trabaja en su hilo y aqui se va contando lo que pasa. Da lo que lleva el `fin`."""
@@ -135,6 +145,7 @@ class Cuenta:
                 oido_s, oyo, audio_s = float(evento.get("s") or 0), evento["d"], evento.get("audio")
             elif tipo == "fallo":
                 fallo, como = evento.get("codigo", ""), "fallo"
+                self._cuenta_al_acabar = str(evento.get("d") or "")
             elif tipo == "parado":
                 como = "parado"
             elif tipo in ("voz", "muda") and voz is None:
@@ -196,6 +207,7 @@ class Cuenta:
                              "oyo": oyo[:200], "dijo": str(fin.get("dijo", ""))[:200],
                              "fallo": fallo, "frases": frases, **({"tropiezos": agente.tropiezos} if agente.tropiezos else {}),
                              **{k + "_estado": v for k, v in a.sentidos.estado().items()}})
+        self._cuenta_al_acabar = self._cuenta_al_acabar or str(fin.get("dijo") or "")
         fin = {k: v for k, v in fin.items() if k != "dijo"}
         if fin:
             fin["tiempos"] = tiempos

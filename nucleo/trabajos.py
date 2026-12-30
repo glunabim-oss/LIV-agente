@@ -137,6 +137,14 @@ def titulo(chat: str) -> str:
         return ""
 
 
+def de_la_tablet(chat: str) -> bool:
+    """Si se hizo para algo pedido desde la tablet a este PC (nucleo/para_pc.py)."""
+    try:
+        return bool(fila(chat).get("pedido"))
+    except Fallo:
+        return False
+
+
 def pon_programa(chat: str, cual: str) -> None:
     _cambia(chat, programa=cual)
 

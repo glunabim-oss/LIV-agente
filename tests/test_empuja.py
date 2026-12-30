@@ -5,7 +5,7 @@ import json
 import unittest
 from unittest import mock
 
-from nucleo import agenda, aparatos, avisos, cofre, empuja, enlace, lugar, pestillo, recados, red, tareas, webpush
+from nucleo import agenda, al_terminar, aparatos, avisos, cofre, empuja, enlace, lugar, pestillo, recados, red, tareas, webpush
 from nucleo.errores import Fallo
 from tests.apoyo import casa_de_prueba
 from tests.test_nube import HAY_SERVIDOR, Casa
@@ -214,6 +214,17 @@ class AvisarTests(unittest.TestCase):
             dicho = lugar.APARATOS.read_text("utf-8") + lugar.EMPUJA.read_text("utf-8")
         for secreto in (a[1], llave, "MDEyMzQ1Njc4OWFiY2RlZg"):
             self.assertNotIn(secreto, dicho)
+
+    def test_a_long_job_that_ends_with_nobody_there_reaches_the_tablet_once_and_also_at_night(self):
+        noche = dt.datetime.fromtimestamp(DIA).replace(hour=23, minute=30).timestamp()
+        with mock.patch.object(al_terminar.time, "time", lambda: noche):
+            al_terminar.acabo("s1", "Limpia el plano", "completo", "El plano está limpio.", 300)
+            al_terminar.acabo("e1", "Parte de la mañana", "hecho", "Hoy no hay nada.", 300, rutina=True)
+        for t in (5, 25, 45):
+            empuja.da_vuelta(noche + t, lambda: 900.0)
+        self.assertEqual([(x["titulo"], x["texto"]) for x in self.leidos()], [("LIV ha terminado", "«Limpia el plano»: El plano está limpio.")])
+        empuja.da_vuelta(noche + 9 * 3600, lambda: 900.0)
+        self.assertEqual(self.leidos()[-1]["texto"], "«Parte de la mañana»: Hoy no hay nada.")
 
     def test_what_the_pc_sees_goes_out_only_if_nobody_is_there(self):
         with mock.patch.object(enlace, "puesto", lambda: True):

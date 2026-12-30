@@ -61,13 +61,18 @@ def _late(liv: Liv) -> None:
     liv.retoma.por_registrar()
 
 
+def _sin_usar(liv: Liv) -> float:
+    """Segundos desde que la persona hizo algo en alguna ventana."""
+    return min(sin_tocar(), time.monotonic() - liv.tocada if liv.tocada else float("inf"))
+
+
 def _al_dia(liv: Liv, vez: list) -> bool:
     """Cada pocos minutos se mira si hay otra version, la use alguien o no: asi la ventana ofrece «Actualizar». Si nadie la esta usando,
     se pone sola. True si hay que reiniciar para ponerla. `vez`: cuando se miro, y si desde entonces ya se intento poner."""
     ahora = time.monotonic()
 
     def quieta() -> bool:
-        return sin_tocar() >= NADIE and not (liv.tocada and time.monotonic() - liv.tocada < NADIE) and not liv.ocupada()
+        return _sin_usar(liv) >= NADIE and not liv.ocupada()
     if actualiza.espera() is True:                 # la ha pedido la persona: en cuanto acabe lo que haya
         return cierre.cierra(actualiza.libre)
     if not actualiza.se_puede():
@@ -121,7 +126,7 @@ def main() -> int:
     # Con el PC encendido, los pagos y los pedidos que llegan por correo los mira el: aqui solo se asoma.
     threading.Thread(target=correo.ronda, args=(liv.salir,), daemon=True, name="liv-correo",
                      kwargs={"y_luego": lambda: ejecuta_correo.ronda(lambda: pedidos.ronda() if gemela.me_toca() else None)}).start()
-    threading.Thread(target=empuja.ronda, args=(liv.salir,), daemon=True, name="liv-avisos").start()
+    threading.Thread(target=empuja.ronda, args=(liv.salir, lambda: _sin_usar(liv)), daemon=True, name="liv-avisos").start()
     print(f"LIV {VERSION} en marcha en el servidor.", flush=True)
     try:
         dicho = actualiza.ha_arrancado()

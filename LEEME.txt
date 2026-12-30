@@ -447,7 +447,10 @@ AVISOS CON LIV CERRADA. La primera vez que abras LIV en la tablet o el
 teléfono te pregunta si quieres que te avise ahí. También en Ajustes, «Nube y
 tablet», «Avisarme aquí». Con «Mandar uno de prueba» ves si te llegan.
 - Recordatorios, avisos y citas suenan a su hora, esté el PC encendido o no.
-- Lo que pediste a tu PC: cuando acaba, o si espera tu clic allí.
+- Lo que pediste a tu PC desde la tablet: cuando acaba, o si espera tu clic.
+- Algo largo que pidas en cualquier LIV, de dos minutos o más: cuando acaba,
+  si falla o si espera tu clic. Solo si ya no estás: si tocas el PC, o LIV en
+  la tablet, después de que acabe, no te avisa. Lo que paras tú, tampoco.
 - Lo que LIV descubre sola (un pago, el resumen del día, una rutina), si no lo
   has visto en una ventana. Si lo ve la LIV del PC, solo cuando llevas tres
   minutos sin tocar ese PC.

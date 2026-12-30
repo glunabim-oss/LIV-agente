@@ -17,12 +17,12 @@ cierra en medio, no se vuelve a empezar solo: al abrirla se dice que quedo hecho
 """
 from __future__ import annotations
 
-import re
 import threading
 import time
 import uuid
 
-from . import averias, cierre, hilo, hoja_encargo, lugar, maquetas, modela, monday, nube, paginas, registro, taller
+from . import al_terminar, averias, cierre, hilo, hoja_encargo, lugar, maquetas, modela, monday, nube, paginas, registro, taller
+from .al_terminar import corto
 from .errores import Fallo
 
 A_LA_VEZ = 2               # encargos en marcha a la vez
@@ -46,7 +46,6 @@ ACABA = ("Al acabar, tu primera frase es lo único que se dirá en voz alta: el 
          "los datos y dónde está el archivo: eso se lee en pantalla.]\n")
 ACABA_RUTINA = ("Al acabar contesta en dos o tres frases cortas, para decirlas en voz alta: solo lo que importa, y dónde "
                 "está el archivo si lo hay. Si no has podido terminar, di qué falta.]\n")
-CORTO = 160                                    # letras que se dicen de un encargo, como mucho
 COMO = {"marcha": "en marcha", "hecho": "terminado", "medias": "a medias", "parado": "parado",
         "tope": "parado por el tope de gasto", "fallo": "ha fallado", "cortado": "cortado al cerrarse LIV"}
 
@@ -237,6 +236,7 @@ def _corre(e: Encargo, obrero) -> None:
             pass
     with CERROJO:
         e.como, e.dice, e.acabo = como, dice[:6000], acabo
+    al_terminar.acabo(e.id, e.titulo, como, dice, acabo - e.empezo, rutina=e.origen == "rutina")
 
 
 def _guarda(e: Encargo) -> None:
@@ -361,12 +361,6 @@ def cierra() -> None:
         quedan = [e for e in TODOS if e.fin and not e.contado]
     for e in quedan:
         _guarda(e)
-
-
-def corto(dice: str) -> str:
-    """Lo que se dice en voz alta de un encargo: su primera frase, y si es larguisima, hasta donde quepa."""
-    primera = re.split(r"(?<=[.!?…])\s+|\n+", str(dice or "").strip(), maxsplit=1)[0]
-    return primera if len(primera) <= CORTO else primera[:CORTO].rsplit(" ", 1)[0].rstrip(" ,;:") + "…"
 
 
 def vistos() -> list[dict]:

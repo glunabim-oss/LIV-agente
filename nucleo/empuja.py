@@ -2,9 +2,10 @@
 
 Que se avisa:
   a su hora, siempre: recordatorios, avisos y citas. Tambien si el PC esta encendido y ya lo ha dicho alli: puede que no este delante
+  algo largo que pidio, cuando acaba o se queda esperando su clic, si ya no esta delante (al_terminar.py)
   lo que hace su PC con lo que le dejo pedido, y lo que LIV descubre sola (un pago, el resumen), si a los veinte segundos nadie lo ha
   visto en una ventana. Lo que descubre la LIV del PC llega por `llega`, cuando lleva un rato sin que nadie lo toque
-Lo segundo espera a la manana si es de noche, salvo que diga otra cosa.
+Lo que LIV descubre sola espera a la manana si es de noche, salvo que diga otra cosa.
 
 Cada cosa lleva su numero, y se manda una vez a cada aparato: lo que falta esta escrito en el disco. Con LIV delante, el aparato no lo
 ensena otra vez (ui/avisos-sw.js).
@@ -16,7 +17,7 @@ import threading
 import time
 import uuid
 
-from . import agenda, aparatos, averias, avisos, cofre, lugar, recados, tareas, webpush
+from . import agenda, al_terminar, aparatos, averias, avisos, cofre, lugar, recados, tareas, webpush
 from .errores import Fallo
 
 CADA = 5.0                       # segundos
@@ -165,7 +166,7 @@ def llega(dato: dict) -> None:
     cual, texto = str(dato.get("id") or ""), dato.get("texto")
     if not cual.startswith("pc_") or len(cual) > 60 or not isinstance(texto, str) or not texto.strip():
         raise Fallo("Ese aviso no viene entero.", "AVISOS_ILEGIBLE", 400)
-    if not _encola(cual, str(dato.get("titulo") or "LIV"), texto, False):
+    if not _encola(cual, str(dato.get("titulo") or "LIV"), texto, dato.get("pedido") is True):
         raise Fallo("Hay muchos avisos esperando a salir.", "AVISOS_LLENO", 503)
 
 
@@ -211,7 +212,8 @@ def reparte(ahora: float | None = None) -> None:
             _guarda(hay)
 
 
-def da_vuelta(ahora: float | None = None) -> None:
+def da_vuelta(ahora: float | None = None, quieto=lambda: None) -> None:
+    """`quieto`: segundos sin que nadie toque ninguna ventana."""
     ahora = time.time() if ahora is None else ahora
     if not aparatos.con_avisos():
         _ARMADOS.clear()
@@ -219,12 +221,14 @@ def da_vuelta(ahora: float | None = None) -> None:
     _arma(ahora)
     _suena(ahora)
     _sin_ver(ahora)
+    for x in al_terminar.salen(quieto, NADIE_LO_VE, ahora):
+        _encola(x["id"], x["titulo"], x["texto"], x["pedido"], ahora=ahora)
     reparte(ahora)
 
 
-def ronda(salir) -> None:
+def ronda(salir, quieto=lambda: None) -> None:
     while not salir.wait(CADA):
         try:
-            da_vuelta()
+            da_vuelta(quieto=quieto)
         except Exception as exc:                  # noqa: BLE001 - un aviso que no sale no tumba el servidor
             averias.de_fondo(exc, "avisos en la tablet")

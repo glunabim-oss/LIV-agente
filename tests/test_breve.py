@@ -152,7 +152,7 @@ class EncargoTests(unittest.TestCase):
     def test_only_the_first_sentence_is_spoken(self):
         self.assertEqual(encargos.corto("El resumen está en Documentos. Lleva 14 páginas y tres tablas."), "El resumen está en Documentos.")
         larga = encargos.corto("ID-0131, " * 60)
-        self.assertLessEqual(len(larga), encargos.CORTO + 1)
+        self.assertLessEqual(len(larga), encargos.al_terminar.CORTO + 1)
         self.assertTrue(larga.endswith("…"))
         self.assertEqual(encargos.corto(""), "")
 

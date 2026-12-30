@@ -57,7 +57,7 @@ async function conecta({pide, aviso}){
   if(!estado) return;
   if(estado.puesto) return repasa(pide, estado).catch(() => {});
   if(guardado() || Notification.permission === 'denied' || !matchMedia('(pointer: coarse)').matches) return;      // se ofrece una vez, y en la tablet o el telefono
-  aviso('¿Te aviso en este aparato aunque LIV esté cerrada? Recordatorios, citas y lo que acabe tu PC.', [
+  aviso('¿Te aviso en este aparato aunque LIV esté cerrada? Recordatorios, citas y cuando acabe algo largo que me pidas.', [
     {texto:'Sí, avísame', hace:async () => { try{ await pon(pide, estado); aviso('Puesto. Se cambia en Ajustes, «Nube y tablet».'); }catch(e){ aviso(e.message); } }},
     {texto:'Ahora no', hace:() => { guarda('0'); aviso(''); }}]);
 }
@@ -68,11 +68,11 @@ function seccion({estado, crea, uno, haz}){
   if(!puede() && !estado.puesto){ s.append(crea('p', 'callado', PORQUE_NO())); return s; }
   const pie = crea('div', 'pr-botones');
   if(!estado.puesto){
-    s.append(crea('p', 'callado', 'Te llegan aunque LIV esté cerrada: recordatorios, citas, y lo que acaba o necesita tu PC. Van cifrados: quien los reparte (Google o Apple) no puede leerlos.'));
+    s.append(crea('p', 'callado', 'Te llegan aunque LIV esté cerrada: recordatorios, citas, y cuando acabo algo largo o necesito tu clic. Van cifrados: quien los reparte (Google o Apple) no puede leerlos.'));
     pie.append(uno('Avisarme aquí', () => haz(p => pon(p, estado), 'Poniéndolos…'), true));
   }else{
     s.append(crea('p', '', estado.texto ? 'Puestos. Se lee de qué se trata, también con el aparato bloqueado si él lo permite.' : 'Puestos, sin decir de qué se trata hasta que abras LIV.'),
-      crea('p', 'callado', estado.noche ? 'De 22:00 a 7:00 solo suenan recordatorios, citas y lo que pediste a tu PC. Lo demás espera a la mañana.' : 'Suenan a cualquier hora.'));
+      crea('p', 'callado', estado.noche ? 'De 22:00 a 7:00 solo suenan recordatorios, citas y lo que me pediste. Lo demás espera a la mañana.' : 'Suenan a cualquier hora.'));
     pie.append(uno('Mandar uno de prueba', () => haz(p => p({avisos:{prueba:true}}), 'Mandándolo…'), true),
       uno(estado.texto ? 'No decir de qué se trata' : 'Decir de qué se trata', () => haz(p => p({avisos:{texto:!estado.texto}}), 'Guardándolo…')),
       uno(estado.noche ? 'Que suenen también de noche' : 'Que de noche esperen', () => haz(p => p({avisos:{noche:!estado.noche}}), 'Guardándolo…')),

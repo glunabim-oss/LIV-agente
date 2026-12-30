@@ -21,7 +21,7 @@ import urllib.error
 import urllib.request
 import uuid
 
-from . import cofre, copia, correo, gemela, llaves, lugar, mezcla, nube, pestillo, vozpro
+from . import al_terminar, cofre, copia, correo, gemela, llaves, lugar, mezcla, nube, pestillo, vozpro
 from .errores import Fallo
 
 CADA, LENTO = 6, 60              # segundos entre dos miradas; y tras un tropiezo
@@ -36,6 +36,7 @@ _VUELTA = threading.Lock()       # una puesta en comun a la vez
 _YA = threading.Event()
 _VA: dict = {"bien": 0.0, "mal": "", "codigo": "", "version": "", "grandes": []}
 FUERA = 180                      # segundos sin tocar el PC para dar por hecho que no hay nadie delante
+CALMA = 60                       # y lo mismo desde que acaba algo largo que ha pedido
 AVISAR: collections.deque = collections.deque(maxlen=20)
 DICE: list[str] = []             # lo que hay que contarle: lo que se cambio a la vez en los dos sitios
 
@@ -264,11 +265,12 @@ def avisa(novedad: dict) -> None:
 
 
 def _manda_avisos() -> None:
+    AVISAR.extend({**x, "id": "pc_" + x["id"], "texto": x["texto"].rstrip(".") + ". Está en tu PC."} for x in al_terminar.salen(pestillo.sin_tocar, CALMA))
     while AVISAR:
         x = AVISAR[0]
         if time.time() - x["t"] < 3600:
             try:
-                _al_mio("avisa", {k: x[k] for k in ("id", "titulo", "texto")})
+                _al_mio("avisa", {k: x[k] for k in ("id", "titulo", "texto", "pedido") if k in x})
             except Fallo as fallo:
                 if fallo.code == "AVISOS_LLENO":
                     return                         # se queda aqui, para la vuelta siguiente
