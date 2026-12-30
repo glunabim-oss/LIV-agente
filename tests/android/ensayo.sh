@@ -4,7 +4,7 @@
 set -euo pipefail
 R="$(cd "$(dirname "$0")/../.." && pwd)"; mkdir -p "$1"; D="$(cd "$1" && pwd)"; ADB="$ANDROID_HOME/platform-tools/adb"; CADDY="${CADDY:-caddy}"; PY="${PYTHON:-python3}"
 export XDG_DATA_HOME="$D/caddy" HOME="$D/casa" LOCALAPPDATA="$D/casa"; mkdir -p "$HOME"
-printf '{\n  auto_https disable_redirects\n  skip_install_trust\n  admin off\n}\nhttps://10.0.2.2:8443 {\n  tls internal\n  reverse_proxy 127.0.0.1:47851\n}\n' > "$D/Caddyfile"
+printf '{\n  auto_https disable_redirects\n  skip_install_trust\n  admin off\n  default_sni 10.0.2.2\n}\nhttps://10.0.2.2:8443 {\n  tls internal\n  reverse_proxy 127.0.0.1:47851\n}\n' > "$D/Caddyfile"
 "$CADDY" run --config "$D/Caddyfile" --adapter caddyfile > "$D/caddy.log" 2>&1 & C=$!
 N=; trap 'kill $C $N $(cat "$D/otra.pid" 2>/dev/null) 2>/dev/null || true' EXIT
 for _ in $(seq 60); do [ -s "$D/caddy/caddy/pki/authorities/local/root.crt" ] && break; sleep .5; done
