@@ -332,6 +332,7 @@ function su_proyecto(v, abierto){
 }
 async function trae_correo(pide){
   const pedido = ++buzon.pedido;
+  if(pide.abre !== undefined) LivCelular.ficha('correo'); else if(pide.sitio) LivCelular.ficha('');
   buzon.quiere = pide.sitio || '';
   if(pide.sitio && buzon.vista && !pide.cuantos && !pide.refresca){
     const ya = buzon.listas[pide.sitio];
@@ -346,6 +347,7 @@ async function trae_correo(pide){
   catch(e){
     if(pedido !== buzon.pedido) return;
     buzon.dice = (e && e.message) || 'No he podido mirar el correo.'; buzon.cae = true;
+    LivCelular.ficha('');                         // lo que ha pasado se dice en la lista
     pinta_correo();
     return;
   }
@@ -851,7 +853,7 @@ async function manda_contacto(cuerpo){
 }
 function elige(n){
   // El segundo clic sobre la que ya se ve abre su ficha entera.
-  if(n && n === gente.elegido && !gente.forma) gente.entera = true;
+  if(n && (n === gente.elegido && !gente.forma || LivCelular.si())){ gente.entera = true; if(n !== gente.elegido) gente.hoja = 'resumen'; }
   else{ gente.entera = false; gente.hoja = 'resumen'; }
   if(!n) gente.antes = gente.elegido;                // «Cancelar» vuelve a quien se estaba viendo
   gente.forma = !n; gente.elegido = n; gente.dice = ''; gente.borra = 0;
@@ -1017,6 +1019,7 @@ function elige_obra(n){
   obras.nueva = false; obras.forma = false; obras.dice = ''; obras.borra = '';
   cierra_carpetas();
   obras.elegido = n;
+  if(LivCelular.si()) obras.entera = true;       // en un telefono no hay sitio al lado: se abre
   if(!ya) obras.hoja = 'resumen';
   pinta_proyectos();                             // el elegido se marca ya; su ficha llega enseguida
   if(!ya) trae_proyectos();
@@ -1414,6 +1417,7 @@ function arranca(m){
   $('tareaAbre').onclick = () => manos.nuevaTarea();
   LivSemana.arranca({escena:manos.escena, cita:manos.cita, tarea:t => manos.editaTarea(t), obra:abre_entrega, mia:a => { pon('monday'); LivMonday.mira(a.t, a.id, true); },
     elige:dia => { const otro = dia.slice(0, 7) !== mes.anio + '-' + dos(mes.mes); al_dia(dia); if(otro) trae_mes(); else pinta_mes(); if(manos.diaElegido) manos.diaElegido(dia, true); }});
+  LivCelular.arranca({vuelve, escena:cual});
   LivMarco.arranca({busca:async texto => (await manos.escena({cual:'busca', texto})).hay, pregunta:manos.di, elige:abre_hallado, haz:haz_apunte});
   LivEquipo.arranca({pide:cuerpo => manos.procesos(cuerpo), resumen:manos.refresca, pantalla:() => manos.di('Mira mi pantalla'), archivo:id => { pon('archivos'); LivArchivos.mira(id); },
     escucha:manos.pruebaVoz, hayVoz:manos.hayVoz, ajuste:manos.ajuste, apunte:d => LivMarco.pinta({equipo:d})});

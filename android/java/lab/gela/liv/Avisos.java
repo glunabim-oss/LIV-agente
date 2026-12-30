@@ -6,6 +6,8 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.media.AudioAttributes;
+import android.media.AudioManager;
 import android.net.Uri;
 import java.util.ArrayList;
 import java.util.List;
@@ -14,7 +16,7 @@ import org.json.JSONObject;
 
 /** Ensenar un aviso, con sus botones. */
 final class Avisos {
-    static final String CANAL = "avisos", CANAL_VOZ = "voz";
+    static final String CANAL = "avisos_2", CANAL_VOZ = "voz";
     private static final int UNO = 1;
 
     private Avisos() {}
@@ -23,10 +25,21 @@ final class Avisos {
         return c.getSystemService(NotificationManager.class);
     }
 
+    static Uri tono(Context c) {
+        return Uri.parse("android.resource://" + c.getPackageName() + "/raw/aviso");
+    }
+
+    /** Sin silencio, sin vibrar y sin «No molestar», pero con el volumen de las notificaciones a cero, que desde Android 14 va aparte del timbre. */
+    static boolean aCero(Context c) {
+        return !Voz.callado(c) && c.getSystemService(AudioManager.class).getStreamVolume(AudioManager.STREAM_NOTIFICATION) == 0;
+    }
+
     static void canales(Context c) {
+        mano(c).deleteNotificationChannel("avisos");       // el de antes sonaba con el tono del aparato, que puede ser «ninguno»; y un canal no se cambia
         NotificationChannel a = new NotificationChannel(CANAL, "Recordatorios y avisos", NotificationManager.IMPORTANCE_HIGH);
         a.setDescription("Tus recordatorios y citas, y cuando LIV acaba algo o necesita tu clic.");
         a.enableVibration(true);
+        a.setSound(tono(c), new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
         NotificationChannel v = new NotificationChannel(CANAL_VOZ, "Mientras LIV habla", NotificationManager.IMPORTANCE_LOW);
         v.setDescription("Android obliga a enseñarlo mientras te dice algo en voz alta.");
         v.setShowBadge(false);
@@ -42,7 +55,8 @@ final class Avisos {
         JSONArray dados = d.optJSONArray("botones");
         for (int k = 0; dados != null && k < dados.length(); k++) botones.add(dados.optString(k));
         ensena(c, id, d.optString("titulo", "LIV"), d.optString("texto", "Tienes un aviso. Abre LIV para verlo."), botones);
-        if (d.optBoolean("voz") && Casa.notas(c).getBoolean("habla", true)) Voz.di(c, id, d.optString("titulo") + ". " + d.optString("texto"));
+        boolean habla = d.optBoolean("voz") && Casa.notas(c).getBoolean("habla", true);
+        if (habla || aCero(c)) Voz.di(c, id, habla ? d.optString("titulo") + ". " + d.optString("texto") : "");
     }
 
     static void ensena(Context c, String id, String titulo, String texto, List<String> botones) {

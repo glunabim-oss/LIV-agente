@@ -73,6 +73,8 @@ ARCHIVOS = {
     "/atuendo.png": ("atuendo.png", "image/png"),
     # LIV en video (ui/video.js): un clip por cada cosa que hace, sacados de su dibujo.
     "/video.js": ("video.js", "text/javascript"),
+    "/celular.js": ("celular.js", "text/javascript"),      # la ventana de un telefono: el teclado, volver y lo que cabe
+    "/celular.css": ("celular.css", "text/css"),
     "/marco.js": ("marco.js", "text/javascript"),          # el buscador, la frase de su columna y las pestanas
     "/elige.js": ("elige.js", "text/javascript"),          # que tablero de Monday, y cuales se ocultan
     "/cartera.js": ("cartera.js", "text/javascript"),      # los proyectos, en lista y uno entero

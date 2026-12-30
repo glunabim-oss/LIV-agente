@@ -38,7 +38,7 @@ import org.json.JSONObject;
 
 /** La ventana de LIV: la misma que en el navegador, servida por su servidor, a pantalla completa y sin navegador alrededor. */
 public final class Ventana extends Activity {
-    static final int VERSION = 3;                          // el mismo numero que APP en nucleo/app_android.py
+    static final int VERSION = 4;                          // el mismo numero que APP en nucleo/app_android.py
     private static final int MICRO = 1, AVISOS = 2, ARCHIVO = 3;
     private static Ventana delante;
 
@@ -216,7 +216,9 @@ public final class Ventana extends Activity {
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
-        moveTaskToBack(true);                              // LIV se queda como estaba, para volver a ella
+        // Primero, un paso atras dentro de LIV. Si no queda ninguno, se queda como estaba, para volver a ella.
+        if (web == null || sinRed != null || !seVe()) moveTaskToBack(true);
+        else web.evaluateJavascript("typeof LivCelular==='object'&&LivCelular.atras()", v -> { if (!"true".equals(v)) moveTaskToBack(true); });
     }
 
     // ───── La pantalla ─────

@@ -212,7 +212,44 @@ process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a 
   sh('cmd audio set-ringer-mode SILENT 2>/dev/null; cmd notification set_dnd priority');
   await hasta(() => js('LivApp.callado()'), 'que sepa que esta en silencio', 15);
   exige(true, 'sabe que el aparato esta en silencio');
-  sh('cmd notification set_dnd off');
+  sh('cmd notification set_dnd off');sh('cmd audio set-ringer-mode NORMAL 2>/dev/null || true');
+
+  // Con el timbre puesto y solo el volumen de las notificaciones a cero, que va aparte, tiene que sonar igual.
+  sh('cmd media_session volume --stream 5 --set 0');await pausa(1500);
+  const mudo = await js('LivApp.mudo()');
+  console.log('     con el volumen de las notificaciones a cero dice:', mudo || 'nada');
+  exige(['volumen', 'vibrar', 'silencio'].includes(mudo), 'sabe que asi no sonaria');
+  if(mudo === 'volumen'){
+    sh('input keyevent KEYCODE_HOME');await pausa(1500 * LENTO);
+    sh('CLASSPATH=/data/local/tmp/manda.dex app_process / Manda /data/local/tmp/aviso.bin');
+    await hasta(() => registro().includes('suena por la alarma'), 'que suene por la alarma', 40);
+    exige(!/sin tono/.test(registro()), 'suena igual, por el volumen de la alarma');
+    await hasta(() => !/ServiceRecord\{[^}]*lab.gela.liv\/.Voz/.test(sh('dumpsys activity services lab.gela.liv')), 'que se calle al acabar', 60);
+    abre();await entra();
+    await js(`LivApp.suena('volumen')`);await pausa(1500);
+    exige(await js('LivApp.mudo()') === '', 'y lo sube cuando se le pide');
+  }
+  sh('cmd media_session volume --stream 5 --set 5');
+
+  // Del tamano de un telefono: con el teclado puesto queda sitio para lo que se escribe, y «atras» va paso a paso.
+  sh('settings put secure show_ime_with_hard_keyboard 1');sh('wm size 1080x2340');sh('wm density 440');await pausa(4000 * LENTO);
+  abre();await entra();
+  await hasta(() => js(`document.body.dataset.celular==='si'`), 'que se ponga para telefono', 40);
+  await js(`document.querySelector('#temas [data-escena="agenda"]').click()`);await pausa(1500);foto('7-telefono');
+  await js(`document.getElementById('tareaAbre').click()`);await pausa(1200);
+  const [x, y] = await js(`(()=>{const r=document.getElementById('tareaNota').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2].map(v=>Math.round(v*devicePixelRatio))})()`);
+  sh(`input tap ${x} ${y}`);
+  await hasta(() => js(`document.body.dataset.teclado==='si'`), 'el teclado', 30);await pausa(1500);
+  foto('8-teclado');
+  const cabe = await js(`(()=>{const t=document.getElementById('tAgenda').getBoundingClientRect(),c=document.activeElement.getBoundingClientRect();return {panel:t.height/innerHeight,dentro:c.top>=0&&c.bottom<=innerHeight,alto:innerHeight}})()`);
+  console.log('     con el teclado:', JSON.stringify(cabe));
+  exige(cabe.panel > .9 && cabe.dentro, 'escribiendo en el telefono, la pantalla es para lo que se escribe');
+  const donde = () => js(`[document.body.dataset.teclado||'',document.getElementById('tareaNueva').dataset.abierta||'',document.body.dataset.escena].join('|')`);
+  const camino = [];
+  for(let i = 0; i < 5 && !camino.at(-1)?.endsWith('||ella'); i++){ sh('input keyevent KEYCODE_BACK');await pausa(1800);camino.push(await donde()); }
+  console.log('     atras:', camino.join('  '));
+  exige(camino.at(-1) === '||ella' && camino.includes('||agenda'), 'atras cierra lo ultimo, y no LIV');
+  sh('wm size reset');sh('wm density reset');await pausa(3000 * LENTO);
 
   // Cerrada del todo por Android, sigue dada de alta; y sin servidor, lo dice.
   sh('input keyevent KEYCODE_HOME');await pausa(1000 * LENTO);sh('am kill lab.gela.liv');sh('am force-stop lab.gela.liv');

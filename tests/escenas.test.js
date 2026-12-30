@@ -109,7 +109,7 @@ function abre(contesta=()=>null,guarda=()=>null,piezas={}){
     setTimeout:(fn,ms)=>relojes.push({fn,ms}),clearTimeout:n=>{if(relojes[n-1])relojes[n-1].fn=null},
   };
   vm.createContext(caja);
-  vm.runInContext(ui('entregado.js')+ui('cobro.js')+ui('cartera.js')+'\n'+ui('gente.js')+ui('antes.js')+ui('equipo.js')+ui('archivos.js')+'\n'+ui('reuniones.js')+'\n'+ui('cuaderno.js')+'\n'+ui('conexiones.js')+'\n'+ui('elige.js')+ui('tablon.js')+'\n'+ui('sistema.js')+'\n'+ui('cambios.js')+'\n'+ui('monday.js')+'\n'+ui('carta.js')+'\n'+ui('semana.js')+'\n'+ui('marco.js')+'\n'+ui('escenas.js')+'\nthis.E=LivEscenas;this.R=LivReuniones;',caja);
+  vm.runInContext('var innerWidth=1400,innerHeight=800,history={pushState(){}},addEventListener=()=>{},matchMedia=()=>({matches:'+!!piezas.celular+'});'+ui('celular.js')+'\n'+ui('entregado.js')+ui('cobro.js')+ui('cartera.js')+'\n'+ui('gente.js')+ui('antes.js')+ui('equipo.js')+ui('archivos.js')+'\n'+ui('reuniones.js')+'\n'+ui('cuaderno.js')+'\n'+ui('conexiones.js')+'\n'+ui('elige.js')+ui('tablon.js')+'\n'+ui('sistema.js')+'\n'+ui('cambios.js')+'\n'+ui('monday.js')+'\n'+ui('carta.js')+'\n'+ui('semana.js')+'\n'+ui('marco.js')+'\n'+ui('escenas.js')+'\nthis.E=LivEscenas;this.R=LivReuniones;',caja);
   vm.runInContext('this.LivEquipo=LivEquipo',caja);
   const E=caja.E;
   E.arranca(manos);
@@ -2219,4 +2219,17 @@ test('Los servicios dicen con qué funciona, y un clic lleva a su ajuste',()=>{
   assert.deepEqual([v.ids.pcVoz.textContent,v.ids.pcEscucha.hidden],['Kate · ElevenLabs',false]);
   v.ids.sentidos.children[0].onclick();v.ids.pcGasto.onclick();v.ids.pcCambiaVoz.onclick();
   assert.deepEqual(v.hecho,[['ajuste','clave'],['ajuste','gasto'],['ajuste','voz']]);
+});
+
+// ───── En un teléfono ─────
+test('En un teléfono, tocar un correo lo abre en el sitio de la lista; cambiar de carpeta la devuelve',async()=>{
+  const lista={sitio:'entrada',carpeta:'INBOX',correos:[{n:3,de:'Luis Ortega',asunto:'Dudas',momento:0,cuando:'ayer',nuevo:true}],total:1,sin_leer:1};
+  const v=abre(p=>p.cual==='correo'?{cuenta:{puesta:true,direccion:'ana@prueba.test'},lista,abierto:null}:null,undefined,{celular:true});
+  assert.equal(v.body.dataset.celular,'si');
+  v.E.pon('correo');await v.espera();
+  assert.equal(v.body.dataset.ficha,undefined);
+  v.ids.correos.children[0].onclick();
+  assert.equal(v.body.dataset.ficha,'correo');
+  v.ids.correoSitios.children[1].onclick();
+  assert.equal(v.body.dataset.ficha,undefined);
 });

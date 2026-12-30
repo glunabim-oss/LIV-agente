@@ -1,0 +1,184 @@
+/* LIV en un telefono. Manda `data-celular`, que pone celular.js: aqui lo que se mira ocupa la pantalla.
+
+   Arriba, un renglon: ella, el buscador (que tambien es donde se le pide), el microfono y los ajustes. Abajo, los modulos
+   que mas se usan y «Mas». En medio, todo para el panel: una lista, o lo que se abre de ella, nunca las dos a la vez.
+   Con el teclado puesto se quita todo lo demas. */
+#temasMas,#correoVuelve{display:none}
+
+body[data-celular]{--tira:64px}
+[data-celular] header{height:54px;padding:0 6px 0 12px;gap:8px}
+[data-celular] .lado{gap:0}
+[data-celular] .lado>.icono[data-escena="charla"]{display:none}
+
+/* ----- los modulos, abajo ----- */
+[data-celular] .temas{
+  display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;width:100%;max-width:none;margin:0;padding:5px 4px calc(5px + env(safe-area-inset-bottom,0px));
+  border:0;border-top:1px solid var(--borde);border-radius:0;background:var(--tarjeta);box-shadow:0 -6px 22px -12px rgba(0,60,140,.22);
+  overflow:visible;-webkit-mask-image:none;mask-image:none;
+}
+[data-celular] .temas button{position:relative;flex-direction:column;justify-content:center;gap:2px;min-width:0;min-height:52px;padding:0;border-radius:12px;font-size:11.5px}
+[data-celular] .temas .dib{display:block;width:23px;height:23px}
+[data-celular] .temas button[aria-pressed="true"]{color:var(--enlace);background:none;box-shadow:none}
+[data-celular] .temas button[aria-pressed="true"] .dib{color:#0a50d8}
+[data-celular] .temas button[aria-pressed="true"]::before{content:"";position:absolute;z-index:-1;top:3px;width:52px;height:29px;border-radius:15px;background:var(--alza)}
+[data-celular] .temas button b,[data-celular] .temas button[data-marcha]::after{position:absolute;top:0;left:calc(50% + 6px);min-width:17px;font-size:10.5px;line-height:17px;background:var(--acento);color:#fff}
+[data-celular] #temasMas{display:flex}
+[data-celular] #temas :is([data-escena="proyectos"],[data-escena="reuniones"],[data-escena="contactos"],[data-escena="archivos"],[data-escena="pc"]){display:none;grid-column:span 2;order:-1}
+[data-celular][data-mas] #temas :is([data-escena="proyectos"],[data-escena="reuniones"],[data-escena="contactos"],[data-escena="archivos"],[data-escena="pc"]):not([hidden]){display:flex}
+[data-celular][data-nube] #temas :is([data-escena="archivos"],[data-escena="pc"]){display:none}
+[data-celular]:not([data-nube]) #temas :is([data-escena="archivos"],[data-escena="pc"]){grid-column:span 3}
+[data-celular][data-mas] .temas{padding-top:12px;border-radius:20px 20px 0 0;box-shadow:0 0 0 100vh rgba(6,24,52,.28);z-index:20;row-gap:8px}
+[data-celular] .temas:has(:is([data-escena="proyectos"],[data-escena="reuniones"],[data-escena="contactos"],[data-escena="archivos"],[data-escena="pc"])[aria-pressed="true"]) #temasMas{color:var(--enlace);font-weight:600}
+/* algo pendiente en lo que no se ve: un punto en «Mas» */
+[data-celular]:not([data-mas]) .temas:has(:is([data-escena="proyectos"],[data-escena="reuniones"],[data-escena="contactos"]) b:not([hidden]):not(:empty)) #temasMas::after{content:"";position:absolute;top:4px;left:calc(50% + 9px);width:8px;height:8px;border-radius:50%;background:var(--acento)}
+
+/* ----- en su pantalla: su nombre, el tiempo y los ajustes ----- */
+[data-celular][data-escena="ella"] .buscador{display:none}
+[data-celular][data-escena="ella"] .reloj{display:flex}
+[data-celular] .reloj :is(#hora,#fecha){display:none}
+[data-celular] .reloj .clima span{display:inline}
+[data-celular] .escenario{padding:0 12px}
+
+/* ----- con un panel ----- */
+[data-celular]:not([data-escena="ella"]){--lente:40px!important}
+[data-celular]:not([data-escena="ella"]) header .marca{visibility:hidden;flex:none;width:40px;height:40px;overflow:hidden}
+[data-celular]:not([data-escena="ella"]) .ella{display:contents}
+[data-celular]:not([data-escena="ella"]) .lente{position:fixed;z-index:6;top:7px;left:12px;pointer-events:none}
+[data-celular]:not([data-escena="ella"]) .anillos{display:none}
+[data-celular]:not([data-escena="ella"]) .buscador{flex:1 1 0;height:40px}
+[data-celular]:not([data-escena="ella"]) .escenario{
+  padding:0 8px;gap:0;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"ella" "dicho" "tema" "mando";
+}
+[data-celular]:not([data-escena="ella"]):not([data-escena="charla"]) .estado{grid-area:ella;min-height:0;padding:0 4px 6px;font-size:13px;text-align:center}
+[data-celular]:not([data-escena="ella"]) .estado.libre{display:none}
+[data-celular]:not([data-escena="ella"]):not([data-escena="charla"]) main{max-height:34vh;padding:2px 6px 10px}
+[data-celular]:not([data-escena="ella"]) .mando{gap:0;padding:0}
+[data-celular]:not([data-escena="ella"]) .aviso{margin:6px 0}
+[data-celular]:not([data-escena="ella"]):not([data-escena="charla"]) :is(.barra,.ver-dicho,.atajo-voz){display:none}
+/* Se le habla desde arriba, al lado de donde se le escribe. */
+[data-celular]:not([data-escena="ella"]):not([data-escena="charla"]) .ajustes{margin-left:46px}
+[data-celular]:not([data-escena="ella"]):not([data-escena="charla"]) .mic{position:fixed;z-index:6;top:7px;right:52px;width:40px;height:40px;box-shadow:none}
+[data-celular]:not([data-escena="ella"]):not([data-escena="charla"]) .mic svg{width:20px;height:20px}
+
+[data-celular] .tema{gap:10px;padding:12px 12px 0;border-width:1px 1px 0;border-radius:18px 18px 0 0;background:var(--tarjeta);box-shadow:none}
+[data-celular] .cabeza{flex-wrap:nowrap;gap:10px;min-height:38px}
+[data-celular] .cabeza h2{font-size:21px}
+[data-celular] .cabeza .mo-vistas{gap:14px;min-width:0;overflow-x:auto;scrollbar-width:none}
+[data-celular] .cabeza .mo-vistas button{flex:none}
+[data-celular] .cabeza :is(h2,.nueva-tarea){flex:none}
+[data-celular] .cabeza .nota{display:none}
+[data-celular] .cabeza .nueva-tarea{min-height:38px;padding:0 13px}
+[data-celular] .nueva-tarea span{display:none}
+/* Una hoja, y no tarjetas dentro de una tarjeta: el borde de cada una se comia el ancho. */
+[data-celular] .cuerpo{gap:0;padding-bottom:14px}
+[data-celular] .cuerpo .panel{padding:0;border:0;border-radius:0;background:none;box-shadow:none}
+[data-celular] .cuerpo .panel+.panel,[data-celular] .cuerpo .panel+.lateral{margin-top:16px;padding-top:16px;border-top:1px solid var(--borde)}
+[data-celular] .cuerpo .lateral{gap:0}
+
+/* ----- la agenda: la semana en una tira, y debajo lo del dia ----- */
+[data-celular] .c-agenda .mes{min-height:0}
+[data-celular] .c-agenda .mes h3{margin-bottom:6px}
+[data-celular] .sem{min-height:0;overflow:visible}
+[data-celular] :is(.sem-horas,.sem-clave,.sem-de),[data-celular] .sem-suelta:not(.elegido),[data-celular] .sem-suelta .ev:not(.entrega){display:none}
+[data-celular] .sem-arriba{position:static}
+[data-celular] .sem-cab{min-width:0;grid-template-columns:repeat(var(--dias,7),minmax(0,1fr))}
+[data-celular] .sem-cab>span{display:none}
+[data-celular] .sem-dia{flex-direction:column;align-items:center;gap:3px;min-height:62px;padding:5px 0 9px;position:relative}
+[data-celular] .sem-dia b{min-width:34px;line-height:34px;font-size:16px}
+[data-celular] .sem-dia.con-algo::after{content:"";position:absolute;bottom:2px;width:5px;height:5px;border-radius:50%;background:var(--acento)}
+[data-celular] .sem-todo{display:block;min-width:0;max-height:none;padding:0;border:0}
+[data-celular] .sem-suelta{padding:6px 0 0}
+/* Lo de ese dia, tus tareas y despues lo demas. */
+[data-celular] .c-agenda .lateral{display:contents}
+[data-celular] .c-agenda .panel:not(.mes){min-height:0;margin-top:14px;padding-top:14px;border-top:1px solid var(--borde)}
+[data-celular] .c-agenda .lateral .panel{order:2}
+[data-celular] .c-agenda .lateral .panel:first-child{order:0;margin-top:8px}
+[data-celular] .c-agenda .tareas{order:1}
+[data-celular] #delDia li{padding:11px 0}
+[data-celular] #delDia li span.que{white-space:normal;overflow-wrap:anywhere}
+[data-celular] #delDia li em{width:auto;min-width:46px}
+/* Apuntar o cambiar una tarea: la hoja entera, con sus botones siempre a mano. */
+[data-celular] .tarea-forma:not([data-abierta="si"]){display:none}
+[data-celular] #tAgenda:has(.tarea-forma[data-abierta="si"]) :is(.cabeza,.mes,.lateral .panel,.tarea-filtro,#tareas){display:none}
+[data-celular] #tAgenda:has(.tarea-forma[data-abierta="si"]) .c-agenda .tareas{margin:0;padding:0;border:0}
+[data-celular] .tarea-forma{margin:0;padding:0;border:0}
+[data-celular] .cuerpo form>.hacer{position:sticky;z-index:2;bottom:-14px;margin:10px -12px -14px;padding:10px 12px 12px;border-top:1px solid var(--borde);background:var(--tarjeta)}
+
+/* ----- proyectos, contactos y reuniones: la lista, o lo abierto ----- */
+[data-celular] #caPrevia{display:none}
+[data-celular] .c-cartera .obras{min-height:0;max-height:none}
+[data-celular] .c-cartera .obras ul,[data-celular] .c-gente .gente ul,[data-celular] .bandeja ul{height:auto;max-height:none;overflow:visible}
+/* Se abre lo que se toca: no hay nada «elegido» en la lista. */
+[data-celular] .panel :is(li.ca-fila,li.carta).elegida{background:none;box-shadow:none}
+[data-celular] .ca-arriba .mo-vistas{gap:16px;overflow-x:auto;scrollbar-width:none}
+[data-celular] .ca-arriba .mo-vistas button{flex:none;white-space:nowrap}
+[data-celular] .c-gente .gente{min-height:0;max-height:none}
+[data-celular] .c-gente:not([data-entera="si"]) .ge-vista{display:none}
+[data-celular] .c-gente[data-entera="si"] .gente,[data-celular] .c-gente:has(#persona:not([hidden])) .gente{display:none}
+[data-celular] .c-gente :is(.ge-vista,.persona){margin-top:0!important;padding-top:0!important;border-top:0!important}
+[data-celular] :is(#tContactos:has(#directorio[data-entera="si"],#persona:not([hidden])),#tProyectos:has(#obraEntera:not([hidden])),#tReuniones:has(#juntaEntera:not([hidden])))>.cabeza{display:none}
+[data-celular] .obra-cabeza{flex-wrap:wrap;gap:8px 10px}
+[data-celular] .obra-cabeza .cu-atras{order:-2;margin-right:auto}
+[data-celular] .obra-cabeza .obra-estado{order:-1}
+[data-celular] .obra-cabeza .obra-quien{flex:1 1 100%}
+[data-celular] .obra-quien h4{white-space:normal;overflow-wrap:anywhere;font-size:19px}
+[data-celular] .ca-hacer{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;scrollbar-width:none}
+[data-celular] .ca-hacer button{flex:none}
+[data-celular] .ca-hojas{flex-wrap:nowrap;gap:20px;overflow-x:auto;scrollbar-width:none}
+[data-celular] .ca-hojas button{flex:none}
+
+/* ----- el correo: la bandeja, el mensaje o la hoja de escribir ----- */
+[data-celular] .bandeja .buzones{min-width:0}
+[data-celular] .buzones button{padding:0 9px;font-size:13px}
+[data-celular] .bandeja .escribe-uno{padding:0 15px}
+[data-celular] .c-correo #abierto,[data-celular] .c-correo[data-hoja="si"] .bandeja,[data-celular][data-ficha="correo"] .c-correo .bandeja{display:none}
+[data-celular][data-ficha="correo"] .c-correo #abierto:not([hidden]){display:block}
+[data-celular][data-ficha="correo"] .c-correo:not([data-hoja="si"]) #correoVuelve{display:inline-flex;justify-self:start;margin-bottom:12px}
+[data-celular] .c-correo .panel+.panel{margin-top:0;padding-top:0;border-top:0}
+[data-celular][data-ficha="correo"] #tCorreo .cabeza,[data-celular] #tCorreo:has(.c-correo[data-hoja="si"]) .cabeza{display:none}
+[data-celular] .c-correo .redacta{min-height:0;overflow:visible}
+[data-celular] .c-correo .hoja-texto{flex:none;min-height:170px;overflow:visible}
+[data-celular] .formatos{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+[data-celular] .formatos>*{flex:none}
+[data-celular] .c-correo[data-hoja="si"] .an-hoja:not([hidden]){margin-top:22px}
+
+/* ----- Monday: las areas de arriba abajo, y del tablero lo que se toca con el pulgar ----- */
+[data-celular] .ar-lista{display:block;columns:1}
+[data-celular] .ar-lista>*{margin-top:0;margin-bottom:20px}
+[data-celular] #tMonday .cuerpo{padding-bottom:12px}
+[data-celular] .mt-barra{gap:8px}
+[data-celular] .mt-barra>.cu-atras{order:-1;max-width:46px;padding:0 14px;color:transparent;white-space:nowrap;overflow:hidden}
+[data-celular] .mt-barra>.cu-atras::before{margin-right:16px;border-color:var(--enlace)}
+[data-celular] .mt-barra>.el-abre{flex:1 1 calc(100% - 60px);max-width:none;min-width:0}
+[data-celular] #mtFuera{display:none}
+[data-celular] #mtForma{flex:1 1 150px}
+[data-celular] #mtForma input{width:100%}
+[data-celular] .mt-ficha{padding:4px 2px;border:0}
+
+/* ----- Trabajar ----- */
+[data-celular][data-escena="charla"] .escenario{grid-template-areas:"cabeza" "taller" "tema" "mando";padding:0 10px}
+[data-celular] #cabezaCharla{width:100%;min-height:40px}
+[data-celular][data-escena="charla"] .mando{gap:8px;padding:6px 0 8px;align-items:center}
+[data-celular][data-escena="charla"] .mic{width:46px;height:46px;box-shadow:none}
+[data-celular] #cabezaCharla h2{font-size:21px}
+
+/* ----- los ajustes y lo que encuentra el buscador, de lado a lado ----- */
+[data-celular] .ajuste[open]{width:100vw;max-width:none;height:100dvh;max-height:none;border:0;border-radius:0}
+[data-celular] .hallado{position:fixed;left:8px;right:8px;top:56px;width:auto;max-width:none}
+
+/* ----- tumbado: hay poco alto ----- */
+@media (max-height:480px){
+  [data-celular]{--tira:48px}
+  [data-celular] .temas button{flex-direction:row;gap:6px;min-height:36px}
+  [data-celular] .temas .dib{width:19px;height:19px}
+  [data-celular] .temas button[aria-pressed="true"]::before{display:none}
+  [data-celular] .cabeza{min-height:34px}
+}
+
+/* ----- escribiendo: todo para lo que se escribe ----- */
+[data-celular][data-teclado]{--tira:0px}
+[data-celular][data-teclado] .temas,[data-celular][data-teclado="si"] header,[data-celular][data-teclado="si"]:not([data-escena="ella"]) .lente,
+[data-celular][data-teclado="si"]:not([data-escena="ella"]):not([data-escena="charla"]) :is(.mic,.aviso,main,.estado),
+[data-celular][data-teclado="si"] .tema>.cabeza,[data-celular][data-teclado="si"][data-escena="charla"] #cabezaCharla{display:none}
+[data-celular][data-teclado="si"] .escenario{padding-top:6px}
+[data-celular][data-teclado="busca"] .hallado{max-height:calc(100vh - 70px)}

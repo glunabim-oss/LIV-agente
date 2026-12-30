@@ -431,6 +431,10 @@ En un aparato nuevo: abre en Chrome la dirección de tu servidor, pulsa
 - La voz es la de LIV, y cada recordatorio gasta de ElevenLabs lo que mide.
   Si no puede, lo dice la voz de Android. Se quita en ese mismo apartado.
 - Con el aparato en silencio, en vibrar o en «no molestar» no habla.
+- Android tiene un volumen solo para las notificaciones, aparte del
+  timbre. Si está a cero, un aviso vibra y no suena aunque no esté en
+  silencio: LIV suena entonces con el volumen de la alarma, y te ofrece
+  subirlo. En Ajustes, «Nube y tablet», dice qué lo está dejando mudo.
 - «Oye LIV» también funciona en la app: Ajustes, «Oye LIV», «Encender». Se
   reconoce en el propio aparato; hasta que oye su nombre no sale nada de él ni
   gasta. Solo escucha con LIV abierta en la pantalla: si vas a otra app, suelta
@@ -459,6 +463,13 @@ y elige «Instalar», no «Crear acceso directo». En iPhone y iPad repítelo en
 Safari y deja encendido «Abrir como app web», si te lo pregunta.
 El código vale una sola vez y diez minutos. Para pedir otro desde el servidor:
 liv codigo (para una tablet) o liv codigo pc.
+
+EN EL CELULAR, cada panel ocupa la pantalla. Arriba, una línea: LIV, dónde
+escribirle o buscar, el micrófono y los ajustes. Abajo, los paneles que más
+se usan; los demás, en «Más». Tocar algo de una lista lo abre entero, y el
+gesto de volver de Android te devuelve a la lista. Al escribir se quita todo
+menos lo que escribes. En la agenda, la semana es una tira de días y debajo
+sale lo del día que toques.
 
 HABLAR CON ELLA DESDE LA TABLET O EL CELULAR. Toca el micrófono y habla. La
 primera vez el navegador pide permiso: acéptalo.

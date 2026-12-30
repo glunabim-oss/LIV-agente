@@ -26,12 +26,12 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /** Decir un recordatorio en voz alta con LIV cerrada. Con la voz de LIV, que da el servidor; si no puede, con la de Android.
- *  Con el aparato en silencio o en «No molestar» no habla. */
+ *  Con el aparato en silencio, en vibrar o en «No molestar» no habla. Con solo el volumen de las notificaciones a cero, el aviso no sonaria:
+ *  suenan ella y su tono por el volumen de la alarma. */
 public final class Voz extends Service {
     private static final int SUYO = 2, LARGO = 40;
-    private static final AudioAttributes COMO = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT)
-        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
     private static volatile CountDownLatch acaba;          // lo que esta diciendo ahora
+    private AudioAttributes como;
     private final ExecutorService cola = Executors.newSingleThreadExecutor();
 
     static void di(Context c, String id, String texto) {
@@ -67,9 +67,15 @@ public final class Voz extends Service {
             PowerManager.WakeLock despierta = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "liv:voz");
             despierta.acquire((LARGO * 2 + 20) * 1000L);
             try {
+                boolean aparte = Avisos.aCero(this);
+                como = new AudioAttributes.Builder().setUsage(aparte ? AudioAttributes.USAGE_ALARM : AudioAttributes.USAGE_NOTIFICATION_EVENT)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
                 acaba = new CountDownLatch(1);
-                acaba.await(1200, TimeUnit.MILLISECONDS);  // que acabe antes el sonido del aviso
-                if (acaba.getCount() > 0 && i != null && !deLiv(i.getStringExtra("id"))) deAndroid(i.getStringExtra("texto"));
+                MediaPlayer tono = aparte ? tono() : null;
+                acaba.await(1500, TimeUnit.MILLISECONDS);  // que acabe antes el sonido del aviso
+                if (tono != null) tono.release();
+                String texto = i == null ? "" : i.getStringExtra("texto");
+                if (acaba.getCount() > 0 && !texto.isEmpty() && !deLiv(i.getStringExtra("id"))) deAndroid(texto);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             } finally {
@@ -88,6 +94,20 @@ public final class Voz extends Service {
         super.onDestroy();
     }
 
+    private MediaPlayer tono() {
+        MediaPlayer m = new MediaPlayer();
+        try {
+            m.setAudioAttributes(como);
+            m.setDataSource(this, Avisos.tono(this));
+            m.prepare();
+            m.start();
+            Log.i("LIV", "suena por la alarma");
+        } catch (IOException | IllegalStateException e) {
+            Log.w("LIV", "sin tono", e);
+        }
+        return m;
+    }
+
     private boolean deLiv(String id) throws InterruptedException {
         File suena = new File(getCacheDir(), "dice.mp3");
         MediaPlayer m = new MediaPlayer();
@@ -98,7 +118,7 @@ public final class Voz extends Service {
             }
             CountDownLatch fin = acaba;
             boolean[] roto = {false};
-            m.setAudioAttributes(COMO);
+            m.setAudioAttributes(como);
             m.setDataSource(suena.getPath());
             m.setOnCompletionListener(x -> fin.countDown());
             m.setOnErrorListener((x, que, mas) -> {
@@ -121,15 +141,15 @@ public final class Voz extends Service {
 
     private void deAndroid(String texto) throws InterruptedException {
         CountDownLatch lista = new CountDownLatch(1), fin = acaba;
-        int[] como = {TextToSpeech.ERROR};
+        int[] abre = {TextToSpeech.ERROR};
         TextToSpeech t = new TextToSpeech(this, x -> {
-            como[0] = x;
+            abre[0] = x;
             lista.countDown();
         });
         try {
-            if (!lista.await(8, TimeUnit.SECONDS) || como[0] != TextToSpeech.SUCCESS) return;
+            if (!lista.await(8, TimeUnit.SECONDS) || abre[0] != TextToSpeech.SUCCESS) return;
             if (t.setLanguage(Locale.forLanguageTag("es-US")) < 0 && t.setLanguage(Locale.forLanguageTag("es")) < 0) return;
-            t.setAudioAttributes(COMO);
+            t.setAudioAttributes(como);
             t.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                 @Override
                 public void onStart(String s) {}

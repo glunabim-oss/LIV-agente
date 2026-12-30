@@ -89,6 +89,25 @@ function vieja(ultima, aviso){               // se dice una vez por cada version
   aviso('Hay una versión nueva de la app de Android. Se baja y se instala encima: no pierdes nada.', [{texto:'Descargarla', hace:() => { deja(); location.href = '/LIV.apk'; }}, {texto:'Ahora no', hace:deja}]);
   return true;
 }
+/* Por que un aviso no sonaria ahora mismo, y el boton que lo arregla. Lo sabe la app; las de antes de la 4 no. */
+const MUDO = {
+  apagados:['Las notificaciones de LIV están apagadas en los ajustes de Android.', 'Abrir ese ajuste'],
+  canal:['El sonido de los avisos de LIV está quitado en los ajustes de Android.', 'Abrir ese ajuste'],
+  silencio:['Este aparato está en silencio: ni suenan ni te los digo.', 'Abrir el sonido'],
+  vibrar:['Este aparato está en vibrar: vibran, pero ni suenan ni te los digo.', 'Abrir el sonido'],
+  molestar:['Este aparato está en «No molestar»: ni suenan ni te los digo.', 'Abrir el sonido'],
+  volumen:['El volumen de las notificaciones está a cero, aunque el aparato no esté en silencio. Mientras siga así, sueno con el volumen de la alarma.', 'Subirlo'],
+};
+const mudo = () => { const que = app && app.mudo ? app.mudo() : ''; return MUDO[que] ? que : ''; };
+const CALLA = 'liv-mudo';
+function sin_sonido(aviso){                  // lo que nadie ha puesto a proposito se dice una vez; el silencio lo pone la persona
+  const que = mudo();
+  let dicho = '';
+  try{ dicho = localStorage.getItem(CALLA) || ''; if(dicho && dicho !== que) localStorage.removeItem(CALLA); }catch(e){}
+  if(!['apagados', 'canal', 'volumen'].includes(que) || dicho === que) return;
+  const deja = () => { try{ localStorage.setItem(CALLA, que); }catch(e){} aviso(''); };
+  aviso(MUDO[que][0], [{texto:MUDO[que][1], hace:() => { deja(); app.suena(que); }}, {texto:'Ahora no', hace:deja}]);
+}
 async function conecta({pide, aviso}){
   if(!puede()) return;
   document.addEventListener('visibilitychange', barre);
@@ -98,7 +117,7 @@ async function conecta({pide, aviso}){
   if(!estado) return;
   // Google ha cambiado la ficha de este aparato: se pide otra sin molestar a la persona, que ya dijo que si.
   if(app && !estado.puesto && guardado() === '1'){ app.olvida(); return suscribe(estado.llave).then(s => pide({avisos:{pon:s.toJSON(), texto:true, app:true}})).catch(() => {}); }
-  if(estado.puesto) return repasa(pide, estado).catch(() => {});
+  if(estado.puesto){ sin_sonido(aviso); return repasa(pide, estado).catch(() => {}); }
   if(guardado() || !app && (Notification.permission === 'denied' || !matchMedia('(pointer: coarse)').matches)) return;      // se ofrece una vez, y en la tablet o el telefono
   aviso('¿Te aviso en este aparato aunque LIV esté cerrada? Recordatorios, citas y cuando acabe algo largo que me pidas.', [
     {texto:'Sí, avísame', hace:async () => { aviso('Un momento: los estoy poniendo. Si acabas de encender el aparato puede tardar un minuto.'); try{ await pon(pide, estado); aviso('Puesto. Se cambia en Ajustes, «Nube y tablet».'); }catch(e){ aviso(e.message); } }},
@@ -122,9 +141,10 @@ function seccion({estado, crea, uno, haz}){
       uno('Quitarlos', () => haz(quita, 'Quitándolos…')));
   }
   if(app && estado.puesto){
-    const si = app.habla();
+    const si = app.habla(), que = mudo();
     s.append(crea('p', 'callado', !si ? 'Los recordatorios suenan, pero no te los digo en voz alta.' : 'Los recordatorios te los digo en voz alta aunque LIV esté cerrada. Con el aparato en silencio, en vibrar o en «No molestar», no.'
-      + (app.callado() ? ' Ahora mismo está así: súbele el sonido para oírme.' : '')));
+      + (!que && app.callado() ? ' Ahora mismo está así: súbele el sonido para oírme.' : '')));
+    if(que){ s.append(crea('p', 'mal', MUDO[que][0])); pie.append(uno(MUDO[que][1], () => app.suena(que))); }
     pie.append(uno(si ? 'No decirlos en voz alta' : 'Decirlos en voz alta', () => haz(p => { app.ponHabla(!si); return p({}); }, 'Guardándolo…')));
   }
   s.append(pie);

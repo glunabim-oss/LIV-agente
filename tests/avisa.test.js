@@ -129,12 +129,12 @@ test('Los botones de un recordatorio se contestan sin abrir LIV; si no llega se 
   assert.deepEqual(bien.hizo.at(-1),['a','b',['Hecha','En 10 minutos']]);
 });
 /* En la app de Android los recibe ella: la ventana se lo pide por «LivApp», y contesta con el suceso «liv-app». */
-function enLaApp({contesta={endpoint:'https://fcm.googleapis.com/fcm/send/f1',keys:{p256dh:'p',auth:'a'}},guardado=null,version=1,ultima=1,callado=false,puede=true}={}){
+function enLaApp({contesta={endpoint:'https://fcm.googleapis.com/fcm/send/f1',keys:{p256dh:'p',auth:'a'}},guardado=null,version=1,ultima=1,callado=false,puede=true,mudo}={}){
   const pedidos=[], avisos=[], hecho=[], oye={}, caja0={'liv-avisos':guardado}, ido=[];let habla=true;
   const caja={navigator:{userAgent:'Mozilla/5.0 (Linux; Android 15) Chrome/140',maxTouchPoints:5},document:{visibilityState:'visible',addEventListener(){}},atob,crypto,TextEncoder,setTimeout,clearTimeout,location:{set href(x){ido.push(x)}},
     localStorage:{getItem:k=>caja0[k]??null,setItem:(k,v)=>{caja0[k]=v}},sessionStorage:{getItem:()=>null,setItem(){},removeItem(){}},matchMedia:()=>({matches:false}),
     addEventListener:(q,f)=>{oye[q]=f},removeEventListener:q=>{delete oye[q]},
-    LivApp:{puede:()=>puede,version:()=>version,callado:()=>callado,habla:()=>habla,ponHabla:x=>{habla=x},olvida:()=>hecho.push('olvida'),barre:()=>hecho.push('barre'),
+    LivApp:{puede:()=>puede,version:()=>version,callado:()=>callado,...(mudo===undefined?{}:{mudo:()=>mudo,suena:q=>{hecho.push(['suena',q]);mudo=''}}),habla:()=>habla,ponHabla:x=>{habla=x},olvida:()=>hecho.push('olvida'),barre:()=>hecho.push('barre'),
       suscribe:(llave,pregunta)=>{hecho.push(['suscribe',llave,pregunta]);setTimeout(()=>oye['liv-app']({detail:contesta}))}}};
   caja.window=caja;
   const L=vm.runInNewContext(ui('avisa.js')+'\n;LivAvisa',caja);
@@ -194,4 +194,23 @@ test('Tocar un aviso con la app ya abierta abre lo suyo',async()=>{
   v.oye['liv-aviso']({detail:'n_9'});
   await new Promise(r=>setTimeout(r));
   assert.deepEqual(vistos,['n_9']);
+});
+test('Si algo que nadie puso a proposito deja mudos los avisos, se dice una vez y se arregla con un toque',async()=>{
+  const v=enLaApp({mudo:'volumen',guardado:'1'});v.pon({puesto:true});
+  await v.conecta();
+  assert.match(v.avisos[0][0],/volumen de las notificaciones está a cero/);
+  v.avisos[0][1][0].hace();
+  assert.deepEqual(v.hecho.filter(Array.isArray).at(-1),['suena','volumen']);
+  const no=enLaApp({mudo:'canal',guardado:'1'});no.pon({puesto:true});
+  await no.conecta();no.avisos[0][1][1].hace();
+  const n=no.avisos.length;await no.conecta();
+  assert.equal(no.avisos.length,n,'dicho que ahora no, no insiste');
+});
+test('En vibrar no insiste, y en Ajustes dice por qué no suena',async()=>{
+  const v=enLaApp({mudo:'vibrar',callado:true,guardado:'1'});v.pon({puesto:true,texto:true});
+  await v.conecta();
+  assert.equal(v.avisos.length,0);
+  assert.match(v.seccion().dice,/está en vibrar: vibran, pero ni suenan/);
+  v.seccion().b['Abrir el sonido']();
+  assert.deepEqual(v.hecho.filter(Array.isArray).at(-1),['suena','vibrar']);
 });

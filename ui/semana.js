@@ -51,7 +51,7 @@ function pinta(){
   if(!d) return;
   const claves = Object.keys(d.dias), entregas = Array.isArray(d.entregas) ? d.entregas : [], tareas = d.tareas || {};
   const algo = k => (d.dias[k] || []).length || (tareas[k] || []).length || entregas.some(e => e.dia === k);
-  const hasta = algo(claves[6]) ? 7 : algo(claves[5]) ? 6 : 5, ve = claves.slice(0, hasta);
+  const hasta = algo(claves[6]) ? 7 : algo(claves[5]) ? 6 : 5, ve = claves.slice(0, LivCelular.si() ? 7 : hasta);      // en un telefono es una tira, y caben los siete
   $('mesNombre').textContent = rotulo(de_iso(ve[0]), de_iso(ve[ve.length - 1]));
   const con_hora = {}, sueltas = {};
   let de = 9, a = 18;
@@ -78,12 +78,12 @@ function pinta(){
   horas.append(regla);
   const ahora = new Date(), hoy = iso(ahora), va = ahora.getHours()*60 + ahora.getMinutes();
   for(const [i, k] of ve.entries()){
-    const f = de_iso(k), c = crea('button', 'sem-dia' + (k === hoy ? ' es-hoy' : '') + (k === dia ? ' elegido' : ''));
+    const f = de_iso(k), c = crea('button', 'sem-dia' + (k === hoy ? ' es-hoy' : '') + (k === dia ? ' elegido' : '') + (algo(k) ? ' con-algo' : ''));
     c.type = 'button'; c.append(crea('span', '', DIAS[i]), crea('b', '', String(f.getDate())));
     c.setAttribute('aria-pressed', String(k === dia));
     c.onclick = () => elige(k);
     cabeza.append(c);
-    const s = crea('div', 'sem-suelta'); s.append(...sueltas[k]); todo.append(s);
+    const s = crea('div', 'sem-suelta' + (k === dia ? ' elegido' : '')); s.append(...sueltas[k]); todo.append(s);
     const col = crea('div', 'sem-col' + (k === hoy ? ' es-hoy' : ''));
     col.style.backgroundSize = '100% ' + 100/(a - de) + '%';
     for(const b of con_hora[k]){
@@ -100,7 +100,7 @@ function pinta(){
   }
   todo.hidden = !ve.some(k => sueltas[k].length);
   const caja = $('semanaRejilla');
-  caja.style.setProperty('--dias', String(hasta));
+  caja.style.setProperty('--dias', String(ve.length));
   caja.style.setProperty('--horas', String(a - de));
   const arriba = crea('div', 'sem-arriba');      // los dias y lo que no tiene hora no se van al bajar
   arriba.append(cabeza, todo);

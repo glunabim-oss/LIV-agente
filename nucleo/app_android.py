@@ -21,7 +21,7 @@ from pathlib import Path
 from . import cofre, lugar, oye
 from .errores import Fallo
 
-VERSION = 3                      # la misma que Ventana.VERSION en android/. Si cambia, la ventana ofrece bajarla otra vez
+VERSION = 4                      # la misma que Ventana.VERSION en android/. Si cambia, la ventana ofrece bajarla otra vez
 BASE = Path(__file__).resolve().parent.parent / "android" / "LIV.apk"
 TIPO = "application/vnd.android.package-archive"
 PAQUETE = "lab.gela.liv"

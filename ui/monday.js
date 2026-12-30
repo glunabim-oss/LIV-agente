@@ -624,7 +624,7 @@ function pinta(fuerza, viene){
   // Con una tarea a medio cambiar, la lista espera: si no, se perderia lo elegido.
   if(e) pinta_cifras();
   if(e || v.mira && v.mira.ver_agente){ if(!(v.toca && $('mCambia') && viene)) pinta_tareas(); }
-  else $('mAtencion').replaceChildren(crea('li', 'vacio', d.va ? 'Mirando tus tableros…' : 'Elige a la derecha los tableros que quieres que vigile.'));
+  else $('mAtencion').replaceChildren(crea('li', 'vacio', d.va ? 'Mirando tus tableros…' : 'Elige en «Tableros» los que quieres que vigile.'));
 }
 
 function arranca(m){

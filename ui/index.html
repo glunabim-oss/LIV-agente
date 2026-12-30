@@ -1,11 +1,13 @@
 <!doctype html>
 <html lang="es">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
 <title>LIV</title>
 <link rel="icon" href="/icono-liv.svg">
 <link rel="stylesheet" href="/cara.css">
 <link rel="stylesheet" href="/modulos.css">
+<link rel="stylesheet" href="/celular.css">
+<script defer src="/celular.js"></script>
 <script defer src="/sonido.js"></script>
 <script defer src="/oido.js"></script>
 <script defer src="/escucha.js"></script>
@@ -218,7 +220,7 @@
           <button type="button" data-vista="semana" aria-pressed="true">Semana</button>
           <button type="button" data-vista="mes" aria-pressed="false">Mes</button>
         </div>
-        <button type="button" class="lleno nueva-tarea" id="tareaAbre">+ Nueva tarea</button>
+        <button type="button" class="lleno nueva-tarea" id="tareaAbre">+ Nueva<span> tarea</span></button>
         <div class="frases">
           <button type="button" data-di="¿Qué tengo mañana?">¿Qué tengo mañana?</button>
           <button type="button" data-di="¿Qué tengo esta semana?">¿Y esta semana?</button>
@@ -322,7 +324,7 @@
           <button type="button" data-escena="proyectos" aria-pressed="true">Cartera</button>
           <button type="button" data-escena="cuaderno" aria-pressed="false">Cuaderno</button>
         </div>
-        <button type="button" class="nueva-tarea" id="obraNueva" title="Apuntar un proyecto nuevo">+ Nuevo proyecto</button>
+        <button type="button" class="nueva-tarea" id="obraNueva" title="Apuntar un proyecto nuevo">+ Nuevo<span> proyecto</span></button>
       </div>
       <div class="cuerpo c-cartera" id="cartera">
         <section class="panel obras" aria-label="Tus proyectos">
@@ -849,6 +851,7 @@
           <!-- Lo que adjuntas al proximo correo: lo pinta el puente. -->
           <div class="lleva" id="correoLleva" hidden></div>
         </section>
+        <button type="button" class="cu-atras" id="correoVuelve">Correo</button>
         <article class="panel lectura" id="abierto" aria-live="polite"></article>
         <!-- Escribir un correo: lo envia tu clic, sin pasar por Claude. -->
         <form class="panel redacta" id="redacta" aria-label="Escribir un correo" autocomplete="off" hidden>
@@ -972,7 +975,7 @@
     <section class="tema" id="tContactos" aria-label="Contactos">
       <div class="cabeza">
         <h2>Contactos</h2>
-        <button type="button" class="nueva-tarea" id="personaNueva" title="Añadir a alguien a tus contactos">+ Nuevo contacto</button>
+        <button type="button" class="nueva-tarea" id="personaNueva" title="Añadir a alguien a tus contactos">+ Nuevo<span> contacto</span></button>
       </div>
       <div class="cuerpo c-gente" id="directorio">
         <section class="panel gente" aria-label="Tus contactos">
@@ -1340,6 +1343,7 @@
     <button type="button" data-escena="contactos" aria-pressed="false"><svg class="dib dos" viewBox="0 0 24 24" aria-hidden="true"><path class="s" d="M3.500 21a8.500 8.500 0 0 1 17 0z"/><circle class="f" cx="12" cy="7.5" r="4.5"/></svg><span>Contactos</span></button>
     <button type="button" data-escena="archivos" aria-pressed="false"><svg class="dib dos" viewBox="0 0 24 24" aria-hidden="true"><path class="s" d="M5 5a2.500 2.500 0 0 1 2.500-2.500H13l6 6V19a2.500 2.500 0 0 1-2.500 2.500h-9A2.500 2.500 0 0 1 5 19z"/><path class="f" d="M13 2.500l6 6h-4.500A1.500 1.500 0 0 1 13 7zM8 12.500h8v1.800H8zM8 16.300h5.500v1.800H8z"/></svg><span>Archivos</span><b id="cArchivos" hidden></b></button>
     <button type="button" data-escena="pc" aria-pressed="false"><svg class="dib dos" viewBox="0 0 24 24" aria-hidden="true"><rect class="s" x="2.5" y="4" width="19" height="13" rx="2.5"/><path class="f" d="M9 19h6l.8 2H8.200zM2.500 13.500h19v1A2.500 2.500 0 0 1 19 17H5a2.500 2.500 0 0 1-2.500-2.500z"/></svg><span>Tu PC</span></button>
+    <button type="button" id="temasMas" aria-expanded="false" aria-controls="temas"><svg class="dib dos" viewBox="0 0 24 24" aria-hidden="true"><rect class="s" x="2" y="7" width="20" height="10" rx="5"/><path class="f" d="M6 10.500a1.500 1.500 0 1 1 0 3 1.500 1.500 0 0 1 0-3zM12 10.500a1.500 1.500 0 1 1 0 3 1.500 1.500 0 0 1 0-3zM18 10.500a1.500 1.500 0 1 1 0 3 1.500 1.500 0 0 1 0-3z"/></svg><span>Más</span></button>
   </nav>
 
   <!-- Una imagen del correo, grande. Se cierra con Esc, con su boton o tocando fuera. -->
