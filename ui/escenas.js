@@ -156,6 +156,7 @@ async function trae_mes(){
   catch(e){ return; }                            // sin respuesta se queda lo que habia
   if(pedido !== mes.pedido || !visto || !visto.mes) return;
   mes.datos = visto.mes;
+  LivCita.cifras(visto.balance);
   mes.tareas = visto.tareas && typeof visto.tareas === 'object' ? visto.tareas : {};
   pinta_mes();
 }
@@ -194,7 +195,7 @@ function fila_tarea(t, en_su_obra){             // en la ficha de su proyecto, r
   }
   li.append(marca, que);
   if(t.nota && !t.hecha && !(en_su_obra && t.titulo)) li.append(crea('span', 'tarea-nota', t.nota));
-  li.opciones = () => [...(que.onclick ? [['Cambiar la tarea', () => manos.editaTarea(t)]] : []), [marca.title, () => manos.tarea({n:t.n, hecha:!t.hecha})]];
+  li.opciones = () => [...(que.onclick ? [['Cambiar la tarea', () => manos.editaTarea(t)], ['Postergarla…', () => manos.veTarea(t)]] : []), [marca.title, () => manos.tarea({n:t.n, hecha:!t.hecha})]];
   return li;
 }
 function fila_del_dia(t){                        // en la lista de un dia: a que hora y si corre prisa
@@ -222,7 +223,7 @@ function pinta_mes(){
       + (tareas.length ? ' · ' + cuantas(tareas.length, 'tarea', 'tareas') : '');
     b.append(crea('b', '', String(d.getDate())));
     // Primero las citas y luego lo que vence ese dia; si no cabe todo, se dice cuanto falta.
-    const todo = [...citas.map(c => crea('span', 'c' + (c.hora ? '' : ' todo') + (c.personal ? ' suya' : ''), (c.hora ? c.hora + ' ' : '') + c.titulo)),
+    const todo = [...citas.map(c => crea('span', 'c' + (c.hora ? '' : ' todo') + (c.personal ? ' suya' : c.entrega ? ' ct-ent' : '') + LivCita.marca({...c, clase:'cita'}), (c.hora ? c.hora + ' ' : '') + c.titulo)),
                   ...tareas.map(t => crea('span', 'c vence' + (t.prioridad === 'alta' ? ' alta' : '') + (t.personal ? ' suya' : ''), (t.hora ? t.hora + ' ' : '') + t.texto))];
     b.append(...todo.slice(0, todo.length > MAS ? MAS - 1 : MAS));
     if(todo.length > MAS) b.append(crea('em', '', '+' + (todo.length - MAS + 1)));      // junto al numero del dia
@@ -249,14 +250,14 @@ function pinta_dia(){
   $('diaCuenta').textContent = [citas.length ? cuantas(citas.length, 'cita', 'citas') : '',
                                 tareas.length ? cuantas(tareas.length, 'tarea', 'tareas') : ''].filter(Boolean).join(' · ');
   $('delDia').replaceChildren(...(citas.length || tareas.length ? [...citas.map(c => {
-    const li = crea('li');
+    const li = crea('li', LivCita.marca({...c, clase:'cita'}).trim());
     li.tabIndex = 0;
-    li.title = 'Clic: abrirla en tu programa de calendario';
+    li.title = 'Clic: abrirla';
     li.append(crea('em', '', c.hora ? c.hora + (c.fin ? '–' + c.fin : '') : 'todo el día'),
               crea('span', 'que', c.titulo + (c.lugar ? ' · ' + c.lugar : '') + (c.repite ? ' · se repite' : '')));
-    li.onclick = () => manos.cita(c.n);
+    li.onclick = () => manos.cita(c.n, c.dia);
     li.onkeydown = e => { if(e.key === 'Enter') li.onclick(); };
-    li.opciones = () => [['Abrir en tu calendario', li.onclick]];
+    li.opciones = () => LivCita.menu({...c, clase:'cita'});
     return li;
   }), ...tareas.map(fila_del_dia)] : [vacio(mes.datos ? 'Nada apuntado este día. Dime «apúntame una reunión el jueves a las 10» y aparecerá aquí.'
                         : 'Mirando la agenda…')]));
@@ -1206,16 +1207,16 @@ async function anade_obra(e, id, que){
 }
 function pinta_lado(f){
   const v = obras.vista;
-  // Las citas que lo nombran. Un clic la abre en tu programa de calendario, como en la agenda.
+  // Las citas que lo nombran. Un clic abre su ficha, como en la agenda.
   const citas = (f && f.citas) || [];
   $('obraCitasCuenta').textContent = citas.length ? String(citas.length) : '';
   $('obraCitas').replaceChildren(...(citas.length ? citas.map(c => {
     const li = crea('li');
     li.tabIndex = 0;
-    li.title = (c.dicho || c.titulo) + ' · clic: abrirla en tu programa de calendario';
+    li.title = (c.dicho || c.titulo) + ' · clic: abrirla';
     li.append(crea('em', '', c.cuando + (c.hora ? ' · ' + c.hora : '')), crea('span', 'que', c.titulo + (c.lugar ? ' · ' + c.lugar : '')));
-    li.onclick = () => manos.cita(c.n);
-    li.onkeydown = e => { if(e.key === 'Enter') manos.cita(c.n); };
+    li.onclick = () => manos.cita(c.n, c.dia);
+    li.onkeydown = e => { if(e.key === 'Enter') li.onclick(); };
     return li;
   }) : [vacio(f ? 'Ninguna cita próxima lo nombra. Si su título dice el proyecto, sale aquí: «apunta una reunión de ' + f.nombre + ' el jueves a las 10».'
                 : 'Las citas que nombren el proyecto saldrán aquí.')]));
@@ -1465,7 +1466,7 @@ function arranca(m){
   $('mesHoy').onclick = () => por_semana() ? LivSemana.mueve(0) : mueve(0);
   for(const b of $('agendaVistas').children) b.onclick = () => vista_agenda(b.dataset.vista);
   $('tareaAbre').onclick = () => manos.nuevaTarea();
-  LivSemana.arranca({escena:manos.escena, cita:manos.cita, tarea:t => manos.editaTarea(t), obra:abre_entrega, mia:a => { pon('monday'); LivMonday.mira(a.t, a.id, true); },
+  LivSemana.arranca({escena:manos.escena, cita:manos.cita, tarea:t => manos.veTarea(t), obra:abre_entrega, mia:a => { pon('monday'); LivMonday.mira(a.t, a.id, true); },
     elige:dia => { const otro = dia.slice(0, 7) !== mes.anio + '-' + dos(mes.mes); al_dia(dia); if(otro) trae_mes(); else pinta_mes(); if(manos.diaElegido) manos.diaElegido(dia, true); }});
   LivCelular.arranca({vuelve, escena:cual});
   LivMenu.arranca({escribe:manos.escribe, pregunta:LivMarco.foco, ajustes:() => { $('ajustes').open = true; }, dice:manos.avisa});
@@ -1508,7 +1509,7 @@ function arranca(m){
     const c = el_elegido(), texto = String($('geNotaTexto').value || '').trim();
     if(c && texto && await manda_contacto({n:c.n, anota:texto})) $('geNotaTexto').value = '';
   };
-  LivGente.arranca({elige, manda:manda_contacto, obra:n => abre_entrega({n}), cita:n => manos.cita(n), reunion:id => { pon('reuniones'); LivReuniones.elige(id); },
+  LivGente.arranca({elige, manda:manda_contacto, obra:n => abre_entrega({n}), cita:(n, dia) => manos.cita(n, dia), reunion:id => { pon('reuniones'); LivReuniones.elige(id); },
     correo:m => { pon('correo'); trae_correo({abre:m.n, carpeta:m.carpeta}); },
     empresa:nombre => { gente.busca = nombre; $('genteBusca').value = nombre; pinta_contactos(); }});
   $('personaCorreos').onclick = () => { const c = el_elegido(); if(c) manos.di('Enséñame los últimos correos de ' + c.nombre); };
@@ -1585,6 +1586,7 @@ function arranca(m){
   pinta_proyectos();
 }
 
-return Object.freeze({alterna, arranca, pon, paso, pinta, vuelve, cual, escribir, responde,
+const refresca_agenda = () => { if(escena === 'agenda') trae_mes(); else if(escena === 'proyectos') trae_proyectos(); };
+return Object.freeze({alterna, arranca, pon, abre_entrega, refresca_agenda, paso, pinta, vuelve, cual, escribir, responde,
                       _:{siglas, llego, mes, buzon, fila_tarea, gente, fotos, visor, obras}});
 })();

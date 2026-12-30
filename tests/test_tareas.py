@@ -152,7 +152,8 @@ class OpcionesTests(Base):
         self.pon("Otra", "mañana")
         self.assertEqual(tareas.recuerda(dt.datetime(2026, 12, 25, 9, 29)), [])
         (r,) = tareas.recuerda(dt.datetime(2026, 12, 25, 9, 30, 20))
-        self.assertEqual(r, {"tarea": 1, "texto": "Recordatorio: Llamar a Luis, para hoy a las 10:00. Es de prioridad alta.", "tarde": ""})
+        self.assertEqual(r, {"tarea": 1, "texto": "Recordatorio: Llamar a Luis, para hoy a las 10:00. Es de prioridad alta.", "tarde": "",
+                             "cual": {"dia": "2026-12-25", "hora": "10:00", "titulo": "Llamar a Luis", "personal": False}})
         self.assertEqual(tareas.recuerda(dt.datetime(2026, 12, 25, 9, 31)), [], "una vez")
         self.assertFalse(self.una()["hecha"])
 
@@ -355,7 +356,7 @@ class VentanaTests(Base):
         self.pon("Vencida", "2026-12-22")
         self.pon("Sin fecha")
         visto = tareas.vistas(AHORA)
-        nada = {"hora": "", "prioridad": "", "aviso": "", "mensaje": "", "salta": "", "repite": "", "cada": "", "nota": "", "titulo": False, "personal": False}
+        nada = {"hora": "", "prioridad": "", "aviso": "", "mensaje": "", "salta": "", "repite": "", "cada": "", "nota": "", "titulo": False, "personal": False, "movida": 0}
         self.assertEqual([t.pop("que") for t in visto["pendientes"]], ["Vencida", "Para hoy", "Sin fecha"])
         self.assertEqual(visto["pendientes"], [
             {"n": 2, "texto": "Vencida", "para": "2026-12-22", "dias": -2, "plazo": "hace 2 días", "proyecto": "",

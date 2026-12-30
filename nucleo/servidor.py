@@ -21,7 +21,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import (MOVIL, TRAE, VERSION, actualiza, agenda, aprendido, aprueba_acta, averias, avisos, cartera, cobros, conectores, control, copia, copia_plano, correo, cuaderno, declara, despacho, diario,
+from . import (MOVIL, TRAE, VERSION, actualiza, agenda, aprendido, aprueba_acta, averias, avisos, balance, cartera, cobros, conectores, control, copia, copia_plano, correo, cuaderno, declara, despacho, diario,
                ejecuta_correo, en_nube, encargos, enlace, entrega, escenas, estante, fluida, gemela, gente, graba_reunion, habilidades, historial, informes, iniciativa, instala, lugar, maquetas, maquina, monday,
                monday_agentes, monday_guia, monday_proyectos, monday_tablero, montaje, nube, obra_chats, oye, para_pc, pc, papelera, pedidos, pestillo, procesa_reunion, procesos, programas, proyectos, recados, reunion, reuniones,
                reuniones_vista, rutinas, tablero, taller, tareas, tecla, tiempo, vista_plano, vozpro)
@@ -37,7 +37,7 @@ ARCHIVOS = {
     "/puente.js": ("puente.js", "text/javascript"), "/tablero.js": ("tablero.js", "text/javascript"), "/equipo.js": ("equipo.js", "text/javascript"),
     "/escenas.js": ("escenas.js", "text/javascript"), "/tareas.js": ("tareas.js", "text/javascript"),
     "/carta.js": ("carta.js", "text/javascript"), "/programa.js": ("programa.js", "text/javascript"), "/nube.js": ("nube.js", "text/javascript"), "/pestillo.js": ("pestillo.js", "text/javascript"), "/vela.js": ("vela.js", "text/javascript"),
-    "/parte.js": ("parte.js", "text/javascript"), "/atenta.js": ("atenta.js", "text/javascript"),
+    "/parte.js": ("parte.js", "text/javascript"), "/cita.js": ("cita.js", "text/javascript"), "/atenta.js": ("atenta.js", "text/javascript"),
     "/gasto.js": ("gasto.js", "text/javascript"), "/aprende.js": ("aprende.js", "text/javascript"), "/maqueta.js": ("maqueta.js", "text/javascript"), "/cielo.js": ("cielo.js", "text/javascript"), "/cobro.js": ("cobro.js", "text/javascript"), "/pedido.js": ("pedido.js", "text/javascript"),
     # Las reuniones: grabarlas con el microfono de la ventana, y su panel.
     "/graba.js": ("graba.js", "text/javascript"), "/reuniones.js": ("reuniones.js", "text/javascript"),
@@ -924,6 +924,9 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
             self._responde(_json({"nueva": True}))
         elif ruta == "agenda_abre":
             self._responde(_json({"dice": agenda.al_calendario(dato.get("n"), tablero.anota_archivo)}))
+        elif ruta == "balance":
+            # Los clics en una cita o una tarea (verla, completarla, posponerla) y como ha ido el dia. No pasa por Claude.
+            self._responde(_json(balance.desde_ventana(dato)))
         elif ruta == "rutina_quita":
             rutinas.quita(dato.get("n"))
             self._responde(_json(tablero.vivo()))

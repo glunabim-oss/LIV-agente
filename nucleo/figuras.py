@@ -11,8 +11,10 @@ from __future__ import annotations
 import hashlib
 import io
 import re
+import shutil
 import tempfile
 import threading
+import time
 from pathlib import Path
 
 from . import archivos, documentos, lugar, miniatura, pc
@@ -21,7 +23,10 @@ from .errores import Fallo
 LADO = 2000                    # puntos del lado largo: en 16 cm de papel se lee
 PESO = 3 * 1024 * 1024
 TOPE = 40                      # figuras en un informe
-RECUERDA = 12                  # imagenes mandadas que se tienen a mano en cada chat
+RECUERDA = 12                  # imagenes mandadas a ella, fuera de un chat, que se tienen a mano
+CUANTAS, PESAN = 60, 150 * 1024 * 1024      # las que guarda un chat: al pasar de ahi se van las primeras
+ENVIADA = "enviada:"            # asi las nombra Claude, en un informe, al mirarlas otra vez o al adjuntarlas
+DE_CLASE = {"image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".gif", "image/webp": ".webp"}
 IMAGEN = re.compile(r"!\[([^\]\n]*)\]\(((?:[^()\n]|\([^()\n]*\))*)\)")
 FIGURA = re.compile(r"^\s*!\[([^\]\n]*)\]\(fig:(\d+)\)\s*$")
 FALTA = "Imagen: "
@@ -33,40 +38,129 @@ _CERROJO = threading.Lock()
 
 # ───── Las que manda la persona ─────
 
-def mandadas(chat: str, van) -> None:
-    """Las imagenes que van con lo que acaba de pedir. Solo en memoria, y solo mientras LIV esta abierta."""
+def _archivo(f: dict) -> str:
+    """Como se llama su archivo: su nombre, con la terminacion que le toca."""
+    clase = documentos._clase(f["datos"])
+    fin = DE_CLASE.get(clase[0], "") if clase else ""
+    propia = Path(f["nombre"]).suffix.lower()
+    return f["nombre"] if not fin or propia == fin or (propia, fin) == (".jpeg", ".jpg") else f["nombre"] + fin
+
+
+def _del_chat(chat: str) -> list[dict]:
+    """Las guardadas de un chat, de la primera a la ultima. Cada una en su carpeta, «orden-tanda», para que conserve su nombre."""
+    if not re.fullmatch(r"t_[0-9a-f]{12}", chat):
+        return []
+    out = []
+    try:
+        for sitio in sorted((lugar.MANDADAS / chat).iterdir()):
+            orden, _, tanda = sitio.name.partition("-")
+            dentro = next(iter(sitio.iterdir()), None) if orden.isdigit() and tanda.isdigit() else None
+            if dentro is not None:
+                out.append({"nombre": dentro.name, "ruta": dentro, "orden": int(orden), "tanda": int(tanda), "pesa": dentro.stat().st_size})
+    except OSError:
+        pass
+    return [{**f, "ultima": f["tanda"] == out[-1]["tanda"]} for f in out]
+
+
+def _hay(chat: str) -> list[dict]:
+    return [*_del_chat(chat), *_MANDADAS.get(chat, [])]
+
+
+def _se_llama(f: dict, cual: str) -> bool:
+    return cual.lower() in (f["nombre"].lower(), Path(f["nombre"]).stem.lower())
+
+
+def _guarda_mandadas(chat: str, tanda: list[dict]) -> bool:
+    antes = _del_chat(chat)
+    primera = orden = antes[-1]["orden"] + 1 if antes else 1
+    try:
+        for f in tanda:
+            sitio = lugar.MANDADAS / chat / f"{orden:05d}-{primera:05d}"
+            sitio.mkdir(parents=True, exist_ok=True)
+            (sitio / _archivo(f)).write_bytes(f["datos"])
+            orden += 1
+    except OSError:
+        return False
+    hay = _del_chat(chat)
+    while len(hay) > len(tanda) and (len(hay) > CUANTAS or sum(f["pesa"] for f in hay) > PESAN):
+        shutil.rmtree(hay.pop(0)["ruta"].parent, ignore_errors=True)
+    return True
+
+
+def mandadas(chat: str, van) -> list[dict]:
+    """Las imagenes que van con lo que acaba de pedir. Las de un chat se guardan con el, hasta que se borre; las de hablar con ella, solo
+    en memoria. Devuelve `van` con el nombre con que quedan: dos distintas no se llaman igual."""
     with _CERROJO:
-        tanda = [{"nombre": f["nombre"], "datos": f["datos"]} for f in van if str(f.get("tipo", "")).startswith("image/")]
-        if tanda:
+        hay, van, tanda = _hay(chat), [dict(f) for f in van], []
+        for f in van:
+            if not str(f.get("tipo", "")).startswith("image/"):
+                continue
+            base, n = archivos.limpio(f["nombre"], "imagen"), 1
+            f["nombre"] = base
+            while any(_se_llama(x, f["nombre"]) and (x.get("datos") or x["ruta"].read_bytes()) != f["datos"] for x in [*hay, *tanda]):
+                n += 1
+                f["nombre"] = f"{Path(base).stem} ({n}){Path(base).suffix}"
+            tanda.append({"nombre": f["nombre"], "datos": f["datos"], "ultima": True})
+        if tanda and not (chat and _guarda_mandadas(chat, tanda)):
             antes = [{**f, "ultima": False} for f in _MANDADAS.pop(chat, [])]
-            _MANDADAS[chat] = [*antes, *({**f, "ultima": True} for f in tanda)][-RECUERDA:]
+            _MANDADAS[chat] = [*antes, *tanda][-RECUERDA:]
             while len(_MANDADAS) > 6:
                 _MANDADAS.pop(next(iter(_MANDADAS)))
+        return van
 
 
 def hereda(chat: str) -> None:
     """Lo que se hablaba con ella ha pasado a su chat, con sus imagenes."""
     with _CERROJO:
-        if "" in _MANDADAS:
-            _MANDADAS[chat] = [*_MANDADAS.get(chat, []), *_MANDADAS.pop("")][-RECUERDA:]
+        suyas = _MANDADAS.pop("", [])
+    for tanda in ([f for f in suyas if not f["ultima"]], [f for f in suyas if f["ultima"]]):
+        mandadas(chat, [{**f, "tipo": "image/"} for f in tanda])
 
 
 def nombres(chat: str) -> list[str]:
     with _CERROJO:
-        return list(dict.fromkeys(f["nombre"] for f in _MANDADAS.get(chat, [])))
+        return list(dict.fromkeys(f["nombre"] for f in _hay(chat)))
 
 
 def _mandada(chat: str, cual: str) -> dict:
     with _CERROJO:
-        hay = list(_MANDADAS.get(chat, []))
-    una = next((f for f in reversed(hay) if f["nombre"].lower() == cual.lower()), None)
+        hay = _hay(chat)
+    una = next((f for f in reversed(hay) if _se_llama(f, cual)), None)
     ultimas = [f for f in hay if f["ultima"]]
     if una is None and cual.isdigit() and 1 <= int(cual) <= len(ultimas):
         una = ultimas[int(cual) - 1]
     if una is None:
         raise Fallo("no tengo a mano esa imagen: " + (f"las mandadas aquí son {', '.join(nombres(chat))}" if hay else "pídele que la vuelva a mandar en este chat"),
                     "FIGURA_MANDADA", 404)
-    return una
+    return una if "datos" in una else {**una, "datos": una["ruta"].read_bytes()}
+
+
+def enviada(origen) -> str | None:
+    """El nombre, si lo que se pide es una imagen de las que ha mandado: «enviada:captura 1»."""
+    dicho = str(origen or "").strip().strip("<>\"'").strip()
+    return dicho[len(ENVIADA):].strip() if dicho.lower().startswith(ENVIADA) else None
+
+
+def ruta(chat: str, cual: str) -> Path:
+    """Su archivo, para adjuntarla o mirarla otra vez. La de fuera de un chat solo esta en memoria: se deja un dia en el disco."""
+    una = _mandada(chat, cual)
+    if "ruta" in una:
+        return una["ruta"]
+    sueltas = lugar.MANDADAS / "sueltas"
+    try:
+        for vieja in sueltas.iterdir() if sueltas.is_dir() else ():
+            if time.time() - vieja.stat().st_mtime > 86400:
+                shutil.rmtree(vieja, ignore_errors=True)
+        sitio = sueltas / hashlib.sha256(una["datos"]).hexdigest()[:16] / _archivo(una)
+        sitio.parent.mkdir(parents=True, exist_ok=True)
+        sitio.write_bytes(una["datos"])
+    except OSError:
+        raise Fallo("no he podido guardarla en el disco", "FIGURA_DISCO", 500) from None
+    return sitio
+
+
+def es_mandada(donde) -> bool:
+    return lugar.MANDADAS in Path(donde).parents
 
 
 # ───── Sacar la copia ─────
@@ -149,8 +243,8 @@ def _del_pdf(real: Path, pagina: int, recorte: str) -> bytes:
 def _trae(chat: str, origen: str) -> tuple[bytes, str]:
     """(imagen, de donde es) a partir de lo que ha escrito LIV."""
     origen = origen.strip().strip("<>\"'").strip()
-    if origen.lower().startswith("enviada:"):
-        una = _mandada(chat, origen[8:].strip())
+    if (cual := enviada(origen)) is not None:
+        una = _mandada(chat, cual)
         return una["datos"], una["nombre"]
     if re.match(r"(?i)(?:https?|data|file):", origen):
         raise Fallo("de internet no pongo imágenes: tiene que ser un archivo suyo o una que haya mandado", "FIGURA_WEB", 400)
@@ -205,6 +299,8 @@ def saca(chat: str, d: dict, n) -> tuple[bytes, str]:
 
 
 def borra(chat: str) -> None:
+    if re.fullmatch(r"t_[0-9a-f]{12}", chat):
+        shutil.rmtree(lugar.MANDADAS / chat, ignore_errors=True)
     for ruta in lugar.INFORMES.glob(f"{chat}-*.*") if lugar.INFORMES.is_dir() else ():
         lugar.insiste(lambda r=ruta: r.unlink(missing_ok=True))
 

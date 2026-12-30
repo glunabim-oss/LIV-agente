@@ -802,3 +802,132 @@ body[data-nube] .tr-atajos,body[data-nube][data-trabajo=""] .taller{display:none
 .oc-menu button:hover,.oc-menu button:focus-visible{background:var(--alza);outline:none}
 .oc-menu em{font-style:normal;font-size:12px;color:var(--apagado);white-space:nowrap}
 .oc-menu hr{height:1px;margin:5px 8px;border:0;background:var(--borde)}
+
+/* ===== La agenda viva: la ficha de una cita, su aviso y como ha ido el dia (cita.js) ===== */
+.ct-hoja{width:min(620px,94vw);max-height:88vh;margin:auto;padding:0;box-sizing:border-box;border:0;border-radius:20px;background:var(--tarjeta);color:var(--texto);box-shadow:var(--sombra-hoja);overflow:auto}
+.ct-hoja.ct-balance{width:min(760px,94vw)}
+.ct-hoja::backdrop{background:rgba(6,24,52,.45)}
+.ct-dentro{padding:22px 26px 24px}
+.ct-hoja h2{font-size:22px;line-height:1.25;font-weight:600;margin:0;overflow-wrap:anywhere}
+.ct-alto{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.ct-alto>:last-child{margin-left:auto}
+.ct-alto h2{flex:1;min-width:0}
+.ct-alto .tr-liso{flex:none}
+.ct-clase{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:var(--suave)}
+.ct-clase::before,.ct-punto{content:"";flex:none;width:10px;height:10px;border-radius:3px;background:var(--acento)}
+.ct-clase.hacer-ya::before,.ct-punto.hacer-ya{background:#7a5bd0}
+.ct-clase.entrega::before,.ct-punto.entrega{background:#d98a00}
+.ct-clase.suya::before,.ct-punto.suya{background:#14966b}
+.ct-sello{padding:3px 10px;border-radius:999px;background:var(--hueco);font-size:12.5px;font-weight:600;color:var(--suave)}
+.ct-sello.si{background:#def5ec;color:#0b6b4b}
+.ct-sello.no{background:#fdeaea;color:#a3211c}
+.ct-cuando{margin:6px 0 16px;font-size:15px;color:var(--suave)}
+.ct-datos{display:flex;flex-direction:column;gap:12px}
+.ct-linea{display:grid;grid-template-columns:92px minmax(0,1fr);gap:4px 14px;font-size:14.5px;line-height:1.45}
+.ct-linea>span{color:var(--apagado);font-size:13px;padding-top:1px}
+.ct-linea>:not(span){grid-column:2;margin:0;overflow-wrap:anywhere}
+.ct-notas{white-space:pre-line}
+.ct-hoja :is(.ct-trabajo,.ct-obra){font:inherit;text-align:left;cursor:pointer;color:var(--texto);background:var(--hueco);border:1px solid var(--borde);border-radius:12px;padding:10px 14px}
+.ct-hoja .ct-obra{justify-self:start;padding:5px 12px;color:var(--enlace);font-weight:600}
+.ct-hoja :is(.ct-trabajo,.ct-obra):hover{border-color:var(--acento-claro);background:var(--alza)}
+.ct-trabajo b,.ct-trabajo small,.ct-trabajo i{display:block}
+.ct-trabajo small{margin-top:3px;font-size:13px;color:var(--suave);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.ct-trabajo i{margin-top:6px;font-style:normal;font-size:13px;font-weight:600;color:var(--enlace)}
+.ct-pie,.ct-pospon,.ct-hace{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ct-pie{margin-top:20px}
+.ct-pospon[hidden],.ct-otro[hidden],.ct-avisos[hidden]{display:none}
+:is(.ct-pie,.ct-pospon,.ct-hace) button{min-height:38px;padding:0 15px;border:1px solid var(--borde-vivo);border-radius:11px;background:var(--tarjeta);color:var(--texto);font:inherit;font-size:14px;cursor:pointer;white-space:nowrap}
+:is(.ct-pie,.ct-pospon,.ct-hace) button:hover{border-color:var(--acento-claro);background:var(--alza)}
+.ct-pie .lleno{border:0;background:var(--degradado);color:var(--sobre-acento);font-weight:600}
+.ct-pie .lleno:hover{background:var(--degradado);filter:brightness(1.05)}
+.ct-pie button[aria-expanded="true"]{border-color:var(--acento);color:var(--enlace)}
+.ct-pie .ct-fuera{margin-left:auto;border-color:transparent;color:var(--enlace)}
+:is(.ct-pie,.ct-pospon,.ct-hace) button:disabled{opacity:.55;cursor:default}
+.ct-pospon{margin-top:10px;padding:12px;border-radius:14px;background:var(--hueco)}
+.ct-otro{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px}
+.ct-otro input,.ct-forma :is(input:not([type=checkbox]),select,textarea){min-height:38px;box-sizing:border-box;padding:7px 11px;border:1px solid var(--borde-vivo);border-radius:10px;background:var(--tarjeta);color:var(--texto);font:inherit;font-size:14.5px}
+.ct-pospon .ct-si{border-color:var(--acento);color:var(--enlace);font-weight:600}
+.ct-dice{margin:10px 0 0;font-size:13.5px;color:var(--suave)}
+.ct-dice:empty{display:none}
+.ct-dice.mal{color:var(--alta)}
+.ct-forma{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:16px}
+.ct-forma .ancha{grid-column:1/-1}
+.ct-forma label{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--apagado)}
+.ct-forma label[hidden]{display:none}
+.ct-forma .ct-casilla{flex-direction:row-reverse;justify-content:flex-end;align-items:center;gap:9px;font-size:14.5px;color:var(--texto)}
+.ct-casilla input{width:18px;height:18px;accent-color:var(--acento)}
+
+/* los recordatorios que han sonado, uno encima de otro, abajo a la derecha */
+.ct-avisos{position:fixed;right:24px;bottom:88px;z-index:40;width:min(400px,calc(100vw - 24px));max-height:calc(100vh - 180px);overflow-y:auto;display:flex;flex-direction:column;gap:12px}
+.ct-aviso{flex:none;padding:16px 18px;border:1px solid var(--borde-vivo);border-left:5px solid var(--acento);border-radius:16px;background:var(--tarjeta);box-shadow:var(--sombra-hoja);animation:asoma .35s ease both}
+.ct-aviso.hacer-ya{border-left-color:#7a5bd0}.ct-aviso.entrega{border-left-color:#d98a00}.ct-aviso.suya{border-left-color:#14966b}
+.ct-aviso .ct-alto{margin-bottom:4px;flex-wrap:nowrap}
+.ct-aviso h3{margin:0;font-size:17px;line-height:1.3;font-weight:600;color:var(--texto);overflow-wrap:anywhere}
+.ct-aviso .ct-hora{font-size:14px;font-variant-numeric:tabular-nums}
+.ct-aviso .ct-texto{margin:3px 0 0;font-size:13.5px;color:var(--suave);overflow-wrap:anywhere}
+.ct-aviso .ct-pie{margin-top:12px}
+.ct-quita{width:34px;height:34px;border:0;border-radius:10px;background:none;color:var(--apagado);font-size:20px;line-height:1;cursor:pointer}
+.ct-quita:hover{background:var(--alza);color:var(--texto)}
+
+/* como va, en los bloques y en las listas */
+.ev.ct-hecha{opacity:.62}
+.ev.ct-hecha b,.dia .c.ct-hecha,#delDia .ct-hecha .que{text-decoration:line-through;text-decoration-thickness:1px}
+.ev.ct-hecha b::before,.dia .c.ct-hecha::before,#delDia .ct-hecha .que::before{content:"✓";margin-right:4px;font-weight:700;color:#0b6b4b;display:inline-block;text-decoration:none}
+.ev.ct-tarde,.dia .c.ct-tarde{outline:1.5px dashed var(--alta);outline-offset:-2px}
+.ev.ct-movida b::after,.dia .c.ct-movida::after,#delDia .ct-movida .que::after{content:" ↷";font-weight:700;color:var(--apagado)}
+.dia .c.ct-ent{background:#fdf0d9;color:#7a4e00}
+#delDia .ct-tarde .que::before{content:"sin hacer";margin-right:7px;padding:1px 7px;border-radius:999px;background:#fdeaea;color:#a3211c;font-size:11.5px;font-weight:600}
+.sem-clave{flex-wrap:wrap;row-gap:4px}
+.sem-clave em{font-style:normal}
+.sem-clave .ct-hecha{margin-left:auto;color:#0b6b4b}
+.sem-clave .ct-movida::before{content:"↷ ";font-weight:700}
+.sem-clave .ct-tarde::before{content:"";display:inline-block;width:11px;height:8px;margin-right:6px;border-radius:3px;outline:1.5px dashed var(--alta)}
+
+/* como va hoy, en la cabecera de la agenda */
+.ct-boton{margin-left:auto;display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 14px;border:1px solid var(--borde-vivo);border-radius:12px;background:var(--tarjeta);color:var(--texto);font:inherit;font-size:14px;white-space:nowrap;cursor:pointer}
+.ct-boton:hover{border-color:var(--acento-claro);background:var(--alza)}
+.ct-boton+.nueva-tarea{margin-left:0}
+.ct-boton i{font-style:normal;font-size:12.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--hueco)}
+.ct-boton .si{background:#def5ec;color:#0b6b4b}.ct-boton .luego{background:#fdf0d9;color:#7a4e00}.ct-boton .no{background:#fdeaea;color:#a3211c}
+
+/* el balance */
+.ct-mandos{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.ct-cuenta{padding:18px 20px;border-radius:16px;background:var(--hueco)}
+.ct-grande{display:flex;align-items:baseline;gap:9px;margin:0 0 12px;font-size:15px;color:var(--suave)}
+.ct-grande b{font-size:38px;line-height:1;font-weight:600;color:var(--texto)}
+.ct-barra{display:flex;gap:3px;height:12px}
+.ct-barra i,.ct-torre i{display:block;flex:1 1 0;border-radius:4px;background:var(--borde-vivo)}
+:is(.ct-barra,.ct-torre) .si{background:#17a673}:is(.ct-barra,.ct-torre) .luego{background:#e59a1a}:is(.ct-barra,.ct-torre) .no{background:#d8453e}:is(.ct-barra,.ct-torre) .duda{background:#9db0cb}:is(.ct-barra,.ct-torre) .queda{background:#a9cdfb}:is(.ct-barra,.ct-torre) .nada{background:var(--borde)}
+.ct-cifras{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px;font-size:13.5px;color:var(--suave)}
+.ct-cifras span::before{content:"";display:inline-block;width:9px;height:9px;margin-right:6px;border-radius:3px;background:#9db0cb}
+.ct-cifras .si::before{background:#17a673}.ct-cifras .luego::before{background:#e59a1a}.ct-cifras .no::before{background:#d8453e}.ct-cifras .queda::before{background:#a9cdfb}
+.ct-dias{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-top:16px}
+.ct-dias button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;border:1px solid transparent;border-radius:12px;background:none;color:var(--texto);font:inherit;font-size:13px;cursor:pointer}
+.ct-dias button:hover{background:var(--alza)}
+.ct-dias .es-hoy{border-color:var(--borde-vivo);background:var(--hueco)}
+.ct-dias small{color:var(--apagado);font-size:12px}
+.ct-pozo{display:flex;align-items:flex-end;height:74px}
+.ct-torre{display:flex;flex-direction:column-reverse;gap:2px;width:20px;min-height:5px}
+.ct-grupo{margin-top:20px}
+.ct-grupo h3{margin:0 0 6px;font-size:14px;font-weight:600;color:var(--suave)}
+.ct-grupo h3 i{font-style:normal;font-weight:400;color:var(--apagado)}
+.ct-grupo.no h3{color:#a3211c}
+.ct-grupo ul{list-style:none;margin:0;padding:0}
+.ct-fila{display:flex;align-items:center;gap:12px;padding:4px 0;border-top:1px solid var(--borde)}
+.ct-fila>button{flex:1;min-width:0;display:grid;grid-template-columns:10px minmax(0,1fr);align-items:center;gap:0 11px;padding:8px 6px;border:0;border-radius:10px;background:none;color:var(--texto);font:inherit;font-size:14.5px;text-align:left;cursor:pointer}
+.ct-fila>button:hover{background:var(--alza)}
+.ct-fila b{font-weight:500;overflow-wrap:anywhere}
+.ct-fila small{grid-column:2;font-size:12.5px;color:var(--apagado)}
+.ct-fila small:empty{display:none}
+.ct-grupo.si .ct-fila b{color:var(--suave)}
+.ct-grupo.si .ct-fila b::before{content:"✓ ";color:#17a673;font-weight:700}
+.ct-fila .ct-hace button{min-height:34px;padding:0 12px;font-size:13px}
+@media (max-width:719px){
+  .ct-dentro{padding:18px 16px 20px}
+  .ct-fila{flex-wrap:wrap;gap:0;padding-bottom:8px}
+  .ct-fila>button{flex-basis:100%}
+  .ct-fila .ct-hace{padding-left:27px}
+  .ct-linea{grid-template-columns:minmax(0,1fr)}
+  .ct-linea>:not(span){grid-column:1}
+  .ct-avisos{left:12px;right:12px;width:auto;bottom:84px}
+}

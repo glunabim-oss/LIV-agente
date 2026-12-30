@@ -2,7 +2,7 @@
 
 Las imagenes las pega o las arrastra ella en la ventana, y van con lo siguiente que diga, hablando o
 escribiendo. Hasta entonces viven en memoria. Las que van con un encargo de «Trabajar» se guardan con el
-mientras no acaba (nucleo/cola.py); las de hablar con ella, no. A Claude le llegan antes que sus palabras.
+mientras no acaba (nucleo/cola.py), y con su chat hasta que se borre (nucleo/figuras.py); las de hablar con ella, no. A Claude le llegan antes que sus palabras.
 
 El programa elegido se le dice a Claude una vez, y otra si cambia: asi «mueve ese ducto» no necesita
 decir en cual.

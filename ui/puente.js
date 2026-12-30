@@ -1572,6 +1572,7 @@ async function late(){
   $('hayVersion').hidden=!d.version_nueva;
   cuentaDanados(d.danados||[]);
   cuentaEnlace(d.enlace);
+  LivCita.repasa();
   // LIV ha pedido grabar una reunión, o cerrar la que se graba: el micrófono lo tiene esta ventana.
   if(d.graba){if(d.graba.termina)LivGraba.termina();else grabaPedida(d.graba)}
   if(d.llamada&&!viva){sinEscucha=false;conversa()}
@@ -1593,14 +1594,27 @@ function llegan(listas){
   if(ids.length)dame('oido',{ids}).catch(()=>{});     // sin confirmar, LIV lo vuelve a dar
 }
 function cuentaAviso(a){
-  di((a.cita?'agenda':a.tarea?'recordatorio':'aviso')+(a.tarde?' · era para '+a.tarde:''),'hace');
-  di(a.texto,'dice');
+  // Una cita o una tarea tiene su tarjeta, que se contesta ahí mismo: no se mete en la conversación. Lo demás, sí.
+  const tarjeta=(a.cita||a.tarea)&&LivCita.avisa(a);
+  if(!tarjeta){
+    di((a.cita?'agenda':a.tarea?'recordatorio':'aviso')+(a.tarde?' · era para '+a.tarde:''),'hace');
+    di(a.texto,'dice');
+  }
   if(!ocupada())anuncia(a.cita||a.tarea?a.texto:'Aviso. '+a.texto,true);
+  if(tarjeta)LivParte.fuera(a.texto);
   if(a.cita||a.tarea)vigila();
 }
 // Lo que hace sola: un archivo que llega a una carpeta vigilada, o una rutina que no ha podido saltar.
 function cuentaNovedad(x){
   if(x.resumen||x.asuntos){cuentaSola(x);return}
+  if(x.balance){                                     // cómo ha ido el día, o la semana
+    di('tu agenda','hace');di(x.texto,'dice');
+    const que=x.balance.tramo==='semana'?'El balance de tu semana está listo.':'El balance de tu día está listo.';
+    aviso(que,true,[{texto:'Ver',hace:()=>{aviso();LivCita.balance(x.balance.tramo)}},{texto:'Luego',hace:()=>aviso()}],true);
+    LivParte.fuera(que);
+    if(!ocupada())anuncia(x.texto);
+    return;
+  }
   if(x.cobro){ensenaCobro(x.cobro,x.texto);return}
   if(x.clase==='pedido'){cuentaPedido(x);return}
   if(x.clase==='aprende'){cuentaAprendido(x);return}
@@ -1627,7 +1641,9 @@ async function abreAviso(id){
   // Un recordatorio se dice en voz alta aunque se haya entrado tocándolo. Si además llega por el latido, ya está dicho.
   if(x.di&&!oidos.has(id)){oidos.add(id);anuncia(x.di,true)}
   if(x.que==='chat'){await verHilo(x.chat);return true}
-  if(x.que==='tarea'){LivEscenas.paso({ok:true,pedido:true,tema:'agenda',dia:x.tarea.para});LivTareas.edita(x.tarea);return true}
+  if(x.que==='tarea'){LivEscenas.paso({ok:true,pedido:true,tema:'agenda',dia:x.tarea.para});await LivCita.abre({clase:'tarea',n:x.tarea.n,dia:x.tarea.para});return true}
+  if(x.que==='cita'){LivEscenas.paso({ok:true,pedido:true,tema:'agenda',dia:x.dia});await LivCita.abre({clase:'cita',n:x.n,dia:x.dia});return true}
+  if(x.que==='balance'){LivEscenas.pon('agenda');await LivCita.balance('dia');return true}
   if(x.que==='dia')LivEscenas.paso({ok:true,pedido:true,tema:'agenda',dia:x.dia});
   else if(x.que==='pc_pedido'){await LivTrabajos.abre('');LivEscenas.pon('charla')}
   else LivEscenas.pon(x.que);
@@ -1809,8 +1825,9 @@ const MANOS={
   grabaDescarta:()=>LivGraba.descarta(),
   traeAudio:(archivo,proyecto,avance)=>LivGraba.trae(archivo,proyecto,avance),
   actaCorreo:(n,titulo)=>actaCorreo(n,titulo),
-  // Un clic en una cita de la agenda: se abre en el programa de calendario de este PC, para guardarla allí.
-  cita:async n=>{try{await dame('agenda_abre',{n});di('cita n.º '+n+' · abierta en tu calendario','hace')}catch(e){fallo(e)}},
+  // Un clic en una cita o en una tarea de la agenda: su ficha, con el trabajo donde se pidió, y completarla o postergarla.
+  cita:(n,dia)=>LivCita.abre({clase:'cita',n,dia}),
+  veTarea:t=>LivCita.abre({clase:'tarea',n:t.n,dia:t.para}),
   // Lo que pide el panel de un tema: el mes de la agenda o el buzón. Va del PC a la ventana, no al modelo.
   escena:cuerpo=>dame('escena',cuerpo),
   llega:cual=>{LivPermisos.escena(cual);miraHilos();miraTurno();if(cual==='charla'){LivTrabajos.trae();if(LivTrabajos.abierto()==='otras'&&!hayDe('trabajo'))LivTrabajos.abre('')}if(avisoDe==='trabajo'&&cual==='charla')aviso()},
@@ -1864,6 +1881,10 @@ async function arranca(){
   });
   LivTablero.arranca(MANOS);
   LivEscenas.arranca(MANOS);
+  LivCita.arranca({pide:datos=>dame('balance',datos),cambia:()=>{LivEscenas.refresca_agenda();vigila()},
+    chat:id=>MANOS.chat(id),obra:o=>LivEscenas.abre_entrega(o),edita:t=>MANOS.editaTarea(t),dice:(texto,botones)=>aviso(texto,false,botones,true),
+    // La cita, en el programa de calendario de este PC, para guardarla allí.
+    calendario:async n=>{try{await dame('agenda_abre',{n});aviso('Abierta en tu programa de calendario: pulsa guardar allí para que quede.',false,[],true)}catch(e){fallo(e)}}});
   LivSonido.arranca({nivel:v=>LivTablero.micro(v),ocupado:()=>!!(viva||abriendo||LivGraba.activa())}).catch(()=>{});
   LivAtenta.arranca({
     pregunta:async(pcm,empieza)=>LivAtenta.deApp?LivAtenta.deApp.pregunta(pcm,empieza):(await pide('oye',pcm,'application/octet-stream',empieza?{'X-Empieza':'1'}:{})).json(),

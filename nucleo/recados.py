@@ -30,7 +30,7 @@ _DICHOS: set[str] = set()       # confirmados desde que se abrio LIV: si alguien
 _FALTA = [False]                # hay algo que el disco no ha dejado escribir
 
 # Como se dice ahora algo que llega tarde. None: ya no hace falta decirlo. Lo que no esta aqui se dice igual.
-AHORA = {"aviso": avisos.tarde, "agenda": agenda.tarde, "tarea": tareas.tarde, "resumen": iniciativa.tarde, "ojo": iniciativa.tarde,
+AHORA = {"aviso": avisos.tarde, "agenda": agenda.tarde, "tarea": tareas.tarde, "resumen": iniciativa.tarde, "ojo": iniciativa.tarde, "balance": iniciativa.tarde_balance,
          "cobro": cobros.tarde, "pedido": pedidos.tarde}
 
 
@@ -78,7 +78,7 @@ def novedad(dato: dict) -> None:
     """Algo que ha visto LIV sola."""
     dato = dict(dato)
     nota, clase = dato.pop("nota", ""), dato.get("clase")
-    de = clase if clase in ("resumen", "ojo", "cobro") or clase == "pedido" and dato.get("pedido") else ""
+    de = clase if clase in ("resumen", "ojo", "cobro", "balance") or clase == "pedido" and dato.get("pedido") else ""
     clave = dato[clase]["id"] if de in ("cobro", "pedido") else None
     deja("n_" + uuid.uuid4().hex[:12], "novedades", dato, nota or f"[LIV le ha dicho por su cuenta: {dato['texto']}]", de, clave)
 

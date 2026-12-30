@@ -74,6 +74,7 @@ OPERACIONES = AGENTE / "operaciones.db"   # los cambios que ha hecho en tus plan
 REVISAR = AGENTE / "planos-por-revisar.marca"   # si existe, aunque no se entienda, LIV no cambia nada en AutoCAD
 A_MEDIAS = AGENTE / "a-medias.json"       # lo que se le ha pedido hablando con ella y aun no ha acabado. Al acabar se borra
 TRABAJOS = AGENTE / "trabajos.json"       # las carpetas y los chats de «Trabajar»: sus nombres, no lo hablado
+MANDADAS = AGENTE / "mandadas"            # las imagenes que manda en cada chat: se borran con el
 INFORMES = AGENTE / "informes"            # el borrador del informe que lleva cada chat, y sus versiones
 CHATS = AGENTE / "chats"                  # y lo hablado y hecho en cada uno, un archivo por chat
 COLA = AGENTE / "en-cola"                 # los trabajos repartidos que aun no han empezado, un archivo por cada uno

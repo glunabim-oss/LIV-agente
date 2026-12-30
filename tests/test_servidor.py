@@ -372,7 +372,7 @@ class PulsoTests(Caso):
         agenda.pon("La de mañana", "mañana", "10:00")
         (aviso,) = json.loads(self.pide("/api/pulso")[2])["avisos"]
         self.assertRegex(aviso.pop("texto"), r"^En [45] minutos: Reunión de obra, en Sala 2\.$")
-        self.assertEqual(aviso, {"tarde": "", "cita": True, "id": f"cita_1_{empieza:%Y-%m-%dT%H:%M}"})
+        self.assertEqual(aviso, {"tarde": "", "cita": {"n": 1, "dia": f"{empieza:%Y-%m-%d}", "hora": f"{empieza:%H:%M}", "titulo": aviso["cita"]["titulo"], "entrega": False, "personal": False}, "id": f"cita_1_{empieza:%Y-%m-%dT%H:%M}"})
         self.assertEqual(json.loads(self.pide("/api/pulso")[2])["avisos"], [], "una vez")
         codigo, visto = self.dice("tablero")
         self.assertEqual([(c["n"], c["titulo"], c["hora"]) for c in visto["agenda"]],

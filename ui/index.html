@@ -46,6 +46,7 @@
 <script defer src="/sistema.js"></script>
 <script defer src="/cambios.js"></script>
 <script defer src="/monday.js"></script>
+<script defer src="/cita.js"></script>
 <script defer src="/semana.js"></script>
 <script defer src="/cartera.js"></script>
 <script defer src="/entregado.js"></script>
@@ -221,10 +222,10 @@
           <button type="button" data-vista="semana" aria-pressed="true">Semana</button>
           <button type="button" data-vista="mes" aria-pressed="false">Mes</button>
         </div>
+        <button type="button" class="ct-boton" id="agBalance"></button>
         <button type="button" class="lleno nueva-tarea" id="tareaAbre">+ Nueva<span> tarea</span></button>
         <div class="frases">
           <button type="button" data-di="¿Qué tengo mañana?">¿Qué tengo mañana?</button>
-          <button type="button" data-di="¿Qué tengo esta semana?">¿Y esta semana?</button>
           <button type="button" data-di="¿Qué tareas tengo pendientes?">¿Qué tengo pendiente?</button>
         </div>
       </div>
@@ -239,7 +240,7 @@
           <div class="semana" id="mesSemana" aria-hidden="true"><span>lun</span><span>mar</span><span>mié</span><span>jue</span><span>vie</span><span>sáb</span><span>dom</span></div>
           <div class="cal" id="calendario"></div>
           <div class="sem" id="semanaRejilla" hidden></div>
-          <p class="sem-clave" id="semanaClave" hidden><span class="cita">Cita</span><span class="hacer-ya">Tarea</span><span class="entrega">Entrega</span><span class="suya">Personal</span></p>
+          <p class="sem-clave" id="semanaClave" hidden><span class="cita">Cita</span><span class="hacer-ya">Tarea</span><span class="entrega">Entrega</span><span class="suya">Personal</span><em class="ct-hecha">✓ completada</em><em class="ct-movida">postergada</em><em class="ct-tarde">sin hacer</em></p>
         </section>
         <section class="panel tareas" id="pTareas" aria-label="Tareas">
           <h3>Tareas <i id="nTareas"></i></h3>
@@ -1364,6 +1365,20 @@
   <!-- Una imagen del correo, grande. Se cierra con Esc, con su boton o tocando fuera. -->
   <!-- Los ajustes que son un formulario: se abren aqui encima, en su apartado, y no en la conversacion. -->
   <dialog class="amplia" id="tGrande" aria-label="Lo que ha enseñado el programa, en grande"><button type="button" id="tEncoge" title="Clic o Esc para cerrar"><img id="tFotoGrande" alt=""></button></dialog>
+  <!-- Los recordatorios que han sonado, cada uno con su «Completada» y su «Postergar». Se quedan hasta que se contestan. -->
+  <div class="ct-avisos" id="citaAvisos" hidden></div>
+  <dialog class="ct-hoja" id="citaHoja" aria-labelledby="citaTitulo"><div class="ct-dentro" id="citaDentro"></div></dialog>
+  <dialog class="ct-hoja ct-balance" id="balHoja" aria-labelledby="balTitulo">
+    <div class="ct-dentro">
+      <div class="ct-alto"><h2 id="balTitulo">Cómo ha ido</h2><button type="button" class="tr-liso" id="balCierra">Cerrar</button></div>
+      <div class="ct-mandos">
+        <div class="mo-vistas" id="balTramos" role="group" aria-label="Qué tramo ver"><button type="button" data-tramo="dia" aria-pressed="true">Día</button><button type="button" data-tramo="semana" aria-pressed="false">Semana</button></div>
+        <span class="mueve"><button type="button" id="balAntes" aria-label="Anterior">‹</button><button type="button" id="balHoy">Hoy</button><button type="button" id="balDespues" aria-label="Siguiente">›</button></span>
+      </div>
+      <p class="ct-dice mal" id="balDice" role="status"></p>
+      <div id="balDentro"></div>
+    </div>
+  </dialog>
   <dialog class="cv-hoja" id="mqHoja" aria-labelledby="mqTitulo">
     <div class="cv-arriba"><h2 id="mqTitulo"></h2><span>Arrastra para girarlo, rueda para acercar, pulsa una pieza para saber cuál es</span><button type="button" class="tr-liso" id="mqCierra">Cerrar</button></div>
     <div class="mq-dentro" id="mqDentro"></div>

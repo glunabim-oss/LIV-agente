@@ -17,8 +17,8 @@ from typing import Callable
 
 from .errores import Fallo
 from .propuesta import Propuesta
-from . import (agenda, aprendido, aprueba_acta, archivos, avisos, cobros, consumo, contactos, correo, cuaderno, declara, diario, edita, ejecuta_correo, encargos, entrega, entregado, gemela,
-               graba_reunion, habilidades, historial, informes, iniciativa, manejo, memoria, monday, monday_agentes, monday_tablero, obra_chats, pagado, paginas, pantallas, para_pc, pc,
+from . import (agenda, aprendido, aprueba_acta, archivos, avisos, balance, cobros, consumo, contactos, correo, cuaderno, declara, diario, documentos, edita, ejecuta_correo, encargos, entrega, entregado, figuras, gemela,
+               graba_reunion, habilidades, hilo, historial, informes, iniciativa, manejo, memoria, monday, monday_agentes, monday_tablero, obra_chats, pagado, paginas, pantallas, para_pc, pc,
                pedidos, personalidad, plano, programas, proyectos, repartir, reuniones, reuniones_vista, rutinas, tablero, taller, tareas, tiempo, vinculos, vista, whatsapp)
 
 
@@ -238,6 +238,15 @@ _DE_TAREA = {
 }
 
 
+def _mira_archivo(a: dict) -> list:
+    if (mandada := figuras.enviada(a.get("ruta"))) is None:
+        return archivos.mirar(a.get("ruta", ""), a.get("paginas", ""), _leido)
+    try:
+        return documentos.mira(figuras.ruta(hilo.en(), mandada))
+    except Fallo as fallo:
+        raise Fallo(f"No puedo mirarla: {fallo}.", fallo.code, 404) from fallo
+
+
 def _suyo(a) -> dict:
     """Las opciones de una tarea, con los nombres de `tareas`. Las que no se dicen no van."""
     return {b: a[k] for k, b in (("hora", "hora"), ("recordar", "aviso"), ("mensaje", "mensaje"), ("prioridad", "prioridad"),
@@ -248,12 +257,13 @@ CORREO_ESCRIBE = {
     "para": {**TEXTO, "description": "A quién va: una dirección o varias separadas por comas. Al contestar "
                                      "con `responde_a` no hace falta."},
     "asunto": {**TEXTO, "description": "El asunto. Al contestar no hace falta: sale «Re: …»."},
-    "texto": {**TEXTO, "description": "El correo entero, con saludo y despedida, en texto llano."},
+    "texto": {**TEXTO, "description": "El correo entero, con saludo y despedida, en texto llano. Si te ha mandado imágenes para él, cuenta lo que muestran con lo que "
+                                      "de verdad se lee en ellas (qué cambia, medidas, equipos) y ponlas en `adjuntos`."},
     "cc": {**TEXTO, "description": "Opcional. Direcciones en copia, separadas por comas."},
     "responde_a": {"type": "integer", "description": "Opcional. El n.º del correo al que se contesta."},
     "carpeta": {**TEXTO, "description": "Opcional. La carpeta de ese correo, si no es la bandeja de entrada."},
-    "adjuntos": {"type": "array", "items": {**TEXTO, "description": "Ruta completa de un archivo."},
-                 "description": "Opcional. Archivos de su PC que se adjuntan, por su ruta completa."}}
+    "adjuntos": {"type": "array", "items": {**TEXTO, "description": "Ruta completa de un archivo, o «enviada:nombre» si es una imagen que te ha mandado aquí."},
+                 "description": "Opcional. Lo que se adjunta: archivos de su PC por su ruta completa, e imágenes que te ha mandado en esta conversación como «enviada:nombre»."}}
 
 
 def _escribe(hace):
@@ -276,20 +286,29 @@ CITA = {
     "hasta": {**TEXTO, "description": "Si se repite, el último día, como 2027-06-30."},
     "avisa": {"type": "integer", "description": "Cuántos minutos antes la avisa LIV en voz alta. Si no lo dice, "
                                                 "10; con 0 no avisa."},
-    "personal": _DE_TAREA["personal"]}
+    "personal": _DE_TAREA["personal"],
+    "entrega": {"type": "boolean", "description": "true si es un plazo: algo que hay que entregar o enviar a esa hora, y no un rato ocupado."},
+    "proyecto": {**TEXTO, "description": "Opcional. El proyecto al que pertenece, si lo dice. En un chat de proyecto no hace falta."}}
 
 
 def _cita(hace, *antes):
     """Una orden de la agenda: lo que el modelo no dice llega como None, que es «no lo se» o «no lo toques»."""
-    return lambda a: hace(*(a.get(c) for c in antes), a.get("titulo"), a.get("dia"), a.get("hora"), a.get("dura"),
-                          a.get("dias"), a.get("lugar"), a.get("notas"), a.get("repite"), a.get("hasta"),
-                          a.get("avisa"), a.get("personal"))
+    def va(a):
+        suyo = {"entrega": a.get("entrega"), "proyecto": None if a.get("proyecto") is None else proyectos.para_tarea(a["proyecto"], estricto=False)}
+        if antes:
+            suyo |= {"chat": hilo.en(), "hecha": a.get("hecha"), "pospone": a.get("postergada")}
+        else:
+            suyo |= balance.de_aqui(suyo["proyecto"])
+        return hace(*(a.get(c) for c in antes), a.get("titulo"), a.get("dia"), a.get("hora"), a.get("dura"),
+                    a.get("dias"), a.get("lugar"), a.get("notas"), a.get("repite"), a.get("hasta"),
+                    a.get("avisa"), a.get("personal"), **suyo)
+    return va
 
 
 def _con_que(a: dict) -> str:
     """Los archivos que LIV pone en el correo, para el titulo de la tarjeta: el detalle puede no caber a la vista."""
     son = a.get("adjuntos")
-    son = [re.split(r"[\\/]", str(r).strip())[-1] for r in (son if isinstance(son, list) else [son] if son else [])]
+    son = [figuras.enviada(r) or re.split(r"[\\/]", str(r).strip())[-1] for r in (son if isinstance(son, list) else [son] if son else [])]
     return "" if not son else f" · con {son[0]}" + (f" y {len(son) - 1} más" if len(son) > 1 else "")
 
 
@@ -576,9 +595,9 @@ CATALOGO = (
         "cuando leer_archivo diga que el PDF no trae texto, cuando una tabla haya salido "
         "descolocada o cuando el usuario te pida mirar una foto o un plano. Como mucho 8 páginas "
         "por llamada, y cuesta bastante más que leer el texto: pide solo las que hagan falta.",
-        {"ruta": {**TEXTO, "description": "Ruta completa, tal como la da buscar_archivos."},
+        {"ruta": {**TEXTO, "description": "Ruta completa, tal como la da buscar_archivos; o «enviada:nombre», una imagen que te mandó en este chat y ya no ves."},
          "paginas": {**TEXTO, "description": "Solo PDF: qué páginas, por ejemplo «12» o «3-6»."}},
-        lambda a: archivos.mirar(a.get("ruta", ""), a.get("paginas", ""), _leido),
+        _mira_archivo,
         lambda a: "archivo enseñado a Claude · " + _corta(a.get("ruta"), 60)
                   + (" · pág. " + _corta(a.get("paginas"), 12) if a.get("paginas") else ""),
         ("ruta",), sale=True),
@@ -642,8 +661,9 @@ CATALOGO = (
         "guardar_borrador",
         "Deja un correo escrito en los borradores de su correo, sin enviarlo, para que lo revise y "
         "lo mande ella desde su programa de correo. Mismos datos que enviar_correo. Úsala cuando "
-        "pida «prepárame», «déjame escrito» o «redáctame» un correo sin decir que lo envíes.",
-        CORREO_ESCRIBE, _escribe(correo.borrador), lambda a: "borrador de correo · " + _a_quien(a),
+        "pida «prepárame», «déjame escrito» o «redáctame» un correo sin decir que lo envíes. Un borrador no se cambia: si lo rehaces "
+        "(para añadirle las imágenes, por ejemplo) queda otro, y le dices que borre el anterior.",
+        CORREO_ESCRIBE, _escribe(correo.borrador), lambda a: "borrador de correo · " + _a_quien(a) + _con_que(a),
         ("texto",)),
     Herramienta(
         "agenda",
@@ -652,11 +672,13 @@ CATALOGO = (
         "`desde` y `hasta`, ese tramo; con `busca`, las citas que tengan esa palabra. Úsala antes "
         "de contestar qué tiene, si está libre o cuándo es algo, y antes de cambiar, borrar o "
         "enviar una cita, para saber su número. Los avisos sueltos («recuérdame en 20 minutos») "
-        "no están aquí: son avisos_puestos.",
+        "no están aquí: son avisos_puestos. Con `balance`, cómo ha ido un día o su semana: qué se cumplió, qué se "
+        "postergó y qué quedó sin hacer, citas y tareas juntas.",
         {"desde": {**TEXTO, "description": "Primer día, como 2026-12-31, o «hoy», «mañana», «lunes»."},
          "hasta": {**TEXTO, "description": "Último día, igual."},
-         "busca": {**TEXTO, "description": "Una palabra del título, del lugar o de las notas."}},
-        lambda a: agenda.mira(a.get("desde"), a.get("hasta"), a.get("busca")),
+         "busca": {**TEXTO, "description": "Una palabra del título, del lugar o de las notas."},
+         "balance": {**TEXTO, "enum": ["dia", "semana"], "description": "El balance del día `desde`, o de su semana. Sin `desde`, hoy."}},
+        lambda a: balance.mira(a) if a.get("balance") else agenda.mira(a.get("desde"), a.get("hasta"), a.get("busca")),
         lambda a: "agenda" + (" · " + _corta(a.get("busca") or a.get("desde"), 30)
                               if (a.get("busca") or a.get("desde")) else ""), sale=True),
     Herramienta(
@@ -671,9 +693,14 @@ CATALOGO = (
     Herramienta(
         "cambiar_cita",
         "Cambia una cita de la agenda. Da su número, que sale de agenda, y solo lo que cambia: lo "
-        "que no digas se queda como estaba. Si es de las que se repiten, cambian todas.",
-        {"numero": {"type": "integer", "description": "El n.º de la cita."}, **CITA},
-        _cita(agenda.cambia, "numero"), lambda a: "cambiar la cita n.º " + str(a.get("numero")),
+        "que no digas se queda como estaba. Si es de las que se repiten, cambian todas. Si dice que "
+        "ya la hizo o la entregó, márcala con `hecha`. Si la deja para más tarde porque no le da "
+        "tiempo, da el `dia` o la `hora` nuevos con `postergada`: queda contado en su balance. Si solo "
+        "corrige un dato que estaba mal, no es postergar.",
+        {"numero": {"type": "integer", "description": "El n.º de la cita."}, **CITA,
+         "hecha": {"type": "boolean", "description": "true si ya se hizo o se entregó; false para quitar la marca. En una que se repite, `dia` dice qué vez."},
+         "postergada": {"type": "boolean", "description": "true si la aplaza a otro momento, con `dia`, `hora` o los dos."}},
+        _cita(agenda.cambia, "numero"), lambda a: ("cita completada" if a.get("hecha") else "postergar la cita" if a.get("postergada") else "cambiar la cita") + " n.º " + str(a.get("numero")),
         ("numero",), recela=lambda a: True),
     Herramienta(
         "borrar_cita",
@@ -734,7 +761,7 @@ CATALOGO = (
                                           "un día de la semana, que es el próximo."},
          "proyecto": {**TEXTO, "description": "Opcional. El proyecto u obra al que pertenece, si lo dice."},
          **_DE_TAREA},
-        lambda a: tareas.pon(a.get("texto"), a.get("para"), proyectos.para_tarea(a.get("proyecto")), **_suyo(a)),
+        lambda a: tareas.pon(a.get("texto"), a.get("para"), proyectos.para_tarea(a.get("proyecto")), chat=hilo.en(), **_suyo(a)),
         lambda a: "apuntar tarea · " + _corta(a.get("texto")), ("texto",), recela=lambda a: True),
     Herramienta(
         "cambiar_tarea",
@@ -743,15 +770,17 @@ CATALOGO = (
         "`recordar`. Di cuál por "
         "su `numero` o, si no lo sabes, con unas palabras de su texto en `busca`: si solo una "
         "encaja, es esa, y no hace falta mirar antes la lista. Lo que no digas se queda como "
-        "estaba. Cuando diga que ya hizo algo que tenía apuntado, márcalo con `hecha`.",
+        "estaba. Cuando diga que ya hizo algo que tenía apuntado, márcalo con `hecha`. Si la deja para "
+        "otro día u otra hora porque no le da tiempo, da `para` o `hora` con `postergada`.",
         {"numero": {"type": "integer", "description": "El n.º de la tarea, si lo sabes."},
          "busca": {**TEXTO, "description": "Si no sabes el número: unas palabras de la tarea."},
          "hecha": {"type": "boolean", "description": "true si ya está hecha; false para volver a dejarla pendiente."},
          "texto": {**TEXTO, "description": "El título nuevo, breve, si cambia; el desglose va en `nota`."},
          "para": {**TEXTO, "description": "La fecha límite nueva, como 2026-12-31; «sin fecha» la quita."},
          "proyecto": {**TEXTO, "description": "El proyecto nuevo; vacío lo quita."},
+         "postergada": {"type": "boolean", "description": "true si la aplaza, y no si corrige un dato: queda contado en su balance."},
          **_DE_TAREA},
-        lambda a: tareas.cambia(a.get("numero"), a.get("busca"), a.get("texto"), a.get("para"),
+        lambda a: tareas.pospon(a.get("numero"), a.get("busca"), None, a.get("para"), a.get("hora")) if a.get("postergada") is True and not a.get("hecha") else tareas.cambia(a.get("numero"), a.get("busca"), a.get("texto"), a.get("para"),
                                 proyectos.para_tarea(a.get("proyecto")), a.get("hecha"), **_suyo(a)),
         lambda a: ("tarea hecha · " if a.get("hecha") else "cambiar tarea · ")
         + (_corta(a.get("busca"), 40) if a.get("numero") in (None, "") else "n.º " + str(a.get("numero"))),
@@ -1276,9 +1305,12 @@ CATALOGO = (
         "El resumen del día de la persona (citas, lo que vence, proyectos que se entregan o llevan días parados, Monday y el "
         "correo sin leer), hecho en este PC sin gastar nada, y cómo está puesto. LIV lo enseña sola al empezar el día y, "
         "después, avisa de lo importante con medida. Sin nada, lo lee. Úsala también para cambiarlo cuando lo pida: «dámelo "
-        "a las 7:30», «no me avises más de eso», «no me molestes hasta el lunes», «también los sábados».",
+        "a las 7:30», «no me avises más de eso», «no me molestes hasta el lunes», «también los sábados». Al acabar el día "
+        "le enseña su balance: qué cumplió, qué postergó y qué quedó sin hacer; el último día de su semana, el de la semana.",
         {"resumen": {"type": "boolean", "description": "Encender o apagar el resumen del día."},
          "avisos": {"type": "boolean", "description": "Encender o apagar los avisos de lo importante."},
+         "cierre": {"type": "boolean", "description": "Encender o apagar el balance del final del día."},
+         "cierre_hora": {**TEXTO, "description": "A qué hora sale el balance: «18:30»."},
          "hora": {**TEXTO, "description": "Desde qué hora: «7:30»."},
          "hasta": {**TEXTO, "description": "Hasta qué hora avisa: «18:00»."},
          "dias": {**TEXTO, "description": "«todos», «laborables» o días sueltos: «lunes, jueves»."},

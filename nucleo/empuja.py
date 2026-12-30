@@ -31,7 +31,7 @@ SALIDOS, GUARDA = 100, 3 * 86400  # lo que se guarda de los ya mandados, para ab
 RECUERDA, CABEN = 400, 300       # los que se recuerdan, para no repetirlos; y los que pueden esperar a la vez sin correr prisa
 LETRAS = 300
 TITULOS = {"aviso": "Aviso", "cita": "Agenda", "tarea": "Recordatorio"}
-PANELES = {"pc": "pc_pedido", "reunion": "reuniones", "monday": "monday"}      # lo demas, en la conversacion, que es donde sale
+PANELES = {"pc": "pc_pedido", "reunion": "reuniones", "monday": "monday", "balance": "balance"}      # lo demas, en la conversacion, que es donde sale
 OCULTO = "Tienes un aviso. Abre LIV para verlo."
 CERROJO = threading.RLock()
 _CONTESTA = threading.Lock()
@@ -138,7 +138,7 @@ def _encola(cual: str, titulo: str, texto: str, urge: bool, clase: str = "", mir
 
 def _botones(va: dict) -> list[str]:
     """Con que se puede contestar desde el propio aviso."""
-    return ["hecha", "luego"] if va.get("tarea") is not None else ["luego"] if va.get("dicho") else []
+    return ["hecha", "luego"] if va.get("tarea") is not None or va.get("cita") is not None else ["luego"] if va.get("dicho") else []
 
 
 def contesta(cual: str, que: str) -> None:
@@ -158,6 +158,8 @@ def contesta(cual: str, que: str) -> None:
                 raise Fallo("Esa tarea ya no está.", "TAREA_NADA", 404)
             if not t["hecha"]:
                 tareas.cambia(va["tarea"], hecha=True) if que == "hecha" else tareas.aplaza(va["tarea"], UN_RATO)
+        elif va.get("cita") is not None:
+            agenda.marca(va["cita"], va.get("dia")) if que == "hecha" else agenda.recuerda_en(va["cita"], va.get("dia"), UN_RATO)
         else:
             avisos.pon(va["dicho"].split(": ", 1)[-1] if va.get("dia") else va["dicho"], en_minutos=UN_RATO)
         with CERROJO:
@@ -199,6 +201,8 @@ def abre(cual: str) -> dict | None:
         _visto(cual)
     if va.get("tarea") is not None and (t := tareas.vista_de(va["tarea"])):
         return {"que": "tarea", "tarea": t, "di": dicho.get("di", "")}
+    if va.get("cita") is not None and agenda.una(va["cita"]):
+        return {"que": "cita", "n": va["cita"], "dia": va.get("dia") or "", **dicho}
     if va.get("dia"):
         return {"que": "dia", "dia": va["dia"], **dicho}
     if va.get("chat") and trabajos.hay(va["chat"]):
@@ -267,7 +271,7 @@ def _de_su_clave(de: str, clave) -> dict:
     """Lo que se abre con el aviso de una tarea o una cita, por la clave con que se apunto."""
     if de not in ("tarea", "cita", "agenda") or not isinstance(clave, (list, tuple)) or len(clave) != 2:
         return {}
-    return {"tarea": clave[0]} if de == "tarea" else {"dia": str(clave[1])[:10]}
+    return {"tarea": clave[0]} if de == "tarea" else {"cita": clave[0], "dia": str(clave[1])[:10]}
 
 
 def _sin_ver(ahora: float) -> None:

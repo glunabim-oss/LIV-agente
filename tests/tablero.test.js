@@ -136,7 +136,7 @@ test('Pendientes y accesos: lo que hay, y un clic pide abrir justo eso',()=>{
   assert.deepEqual(v.hecho,[['abre','acceso',1,'Proyectos']]);
 });
 
-test('La agenda: lo próximo, con su día y su hora, y un clic la abre en el calendario del PC',()=>{
+test('La agenda: lo próximo, con su día y su hora, y un clic abre su ficha',()=>{
   const v=abre();
   const hoy=new Date(),dia=n=>{const d=new Date(hoy.getFullYear(),hoy.getMonth(),hoy.getDate()+n);
     return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
@@ -153,7 +153,7 @@ test('La agenda: lo próximo, con su día y su hora, y un clic la abre en el cal
   assert.deepEqual(v.textos('agenda').slice(0,6),['●Vacacioneshoy','●Reunión de obraahora','●Dentistahoy 12:30',
     '○Visitahoy 19:00','○Entregamañana','○Revisiónmañana 09:00']);
   assert.equal(v.textos('agenda')[6],'○Lejana'+lejos[2]+'/'+lejos[1]+' 08:15');
-  assert.match(v.ids.agenda.children[1].title,/^hoy, de 10:00 a 11:00 · «Reunión de obra» · clic: abrirla en tu programa de calendario$/);
+  assert.match(v.ids.agenda.children[1].title,/^hoy, de 10:00 a 11:00 · «Reunión de obra» · clic: abrirla$/);
   v.ids.agenda.children[1].onclick();
   v.ids.agenda.children[4].onkeydown({key:'Enter'});
   v.ids.agenda.children[4].onkeydown({key:'a'});

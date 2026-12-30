@@ -232,7 +232,7 @@ Esc), vuelve con ella sola:
 - Agenda: la semana por horas, con las citas en azul, las tareas en morado,
   las entregas de tus proyectos en ámbar y lo personal en verde; o el mes
   entero (se elige arriba y se queda como lo dejes). Un clic en un día enseña
-  lo que tiene; un clic en una cita la abre en tu programa de calendario. Al
+  lo que tiene; un clic en una cita o una tarea abre su ficha. Al
   lado, tus tareas: cada una se marca hecha con su casilla, se borra con su ×
   y se añade con «+ Nueva tarea». Y lo que llevas tú en Monday: un clic abre
   la tarea. Y lo próximo, los avisos pendientes, las rutinas y las carpetas
@@ -338,6 +338,10 @@ encima o una automatización que falla.
   notificación cuando estás en otro programa. El navegador te pide permiso.
 - Con tu propia rutina de la mañana puesta, el resumen no sale, para no
   repetirse.
+
+Al acabar el día, a las 18:30, te cuenta cómo ha ido: lo cumplido, lo
+postergado y lo que quedó sin hacer. El último de tus días de trabajo cuenta la
+semana entera. Si no hay nada que contar, no dice nada.
 
 La hora, los días y de qué avisa se cambian en Ajustes, «Resumen y avisos», o
 diciéndoselo: «dame el resumen a las 7:30», «no me avises más de Monday», «no
@@ -1082,6 +1086,12 @@ Lo que hace y lo que no:
 - TU CLIC VALE PARA LO QUE VES. Si un plano adjunto cambia en el disco mientras
   la tarjeta espera, aunque se llame igual, LIV no lo envía: te lo dice y te lo
   vuelve a enseñar. Lo mismo si cambian la cuenta, el texto o tu firma.
+- LAS IMÁGENES QUE LE MANDAS en el chat se pueden usar: «adjunta las imágenes»,
+  «incorpora estas modificaciones en la respuesta». LIV las lee, cuenta en el
+  correo lo que muestran y las pone adjuntas; no hace falta que las guardes tú.
+  Con el cerebro en «Automático», el Claude capaz las mira una vez con detalle
+  (planos y letra pequeña) y el trabajo sigue con el económico. Un borrador no
+  se puede cambiar: si pides añadirle algo, LIV deja otro y te lo dice.
 - «Déjalo en borradores» lo guarda en tu carpeta de borradores sin enviar.
 - NINGÚN CORREO SE ENVÍA DOS VECES SOLO. LIV apunta cada uno antes de que
   salga. Si se corta la conexión antes de entregarlo, te dice que no ha salido.
@@ -1209,9 +1219,38 @@ tiene que estar abierta.
 Las citas pueden repetirse: cada día, de lunes a viernes, cada semana, cada
 mes o cada año. De una que se repite puedes quitar un solo día.
 
+CUANDO TE AVISA sale una tarjeta que se queda hasta que contestas, y vale igual
+para una cita, una entrega o una tarea:
+- COMPLETADA: queda cumplida.
+- POSTERGAR: en 10 minutos te lo vuelve a decir, sin moverlo de su hora; en 1
+  hora, mañana u otro momento lo cambian de sitio y cuentan como postergado.
+- VER: abre su ficha.
+Si contestas en el celular o en la tablet, la tarjeta se quita sola aquí. En la
+notificación de esos aparatos los botones son «Hecha» y «En 10 minutos»; para lo
+demás, tócala y se abre la ficha.
+
+LA FICHA se abre con un clic en una cita o una tarea, y dice cuándo es, de qué
+proyecto y EN QUÉ CHAT SE PIDIÓ: un clic te lleva a ese trabajo, y otro al
+proyecto. Ahí también la completas, la postergas, la cambias o la borras (se
+puede deshacer). El chat se abre en el aparato donde está; desde otro te lo dice.
+De algo apuntado antes de esta versión solo aparece si se sabe con seguridad.
+
+EN EL CALENDARIO SE DISTINGUE: lo completado, tachado y con un ✓; lo postergado,
+con una flecha; lo que pasó sin hacerse, con el borde rojo a rayas. Una ENTREGA
+(«tengo que entregar los planos a las 4») se marca como tal: es un plazo, no
+ocupa una hora ni choca con otra cita.
+
+CÓMO VA, el botón de arriba en la Agenda, enseña el día o la semana: cuántas
+cosas cumpliste, cuáles postergaste y a cuándo, cuáles quedaron sin hacer y lo
+que falta. Puedes ir a los días y semanas de antes, y mandar para mañana lo que
+quedó sin hacer. También se lo puedes preguntar: «¿qué cumplí esta semana?».
+De una reunión que pasó sin marcar, LIV no sabe si se hizo: te lo pregunta, no
+la cuenta como incumplida. Hablando, vale con «ya entregué los planos»,
+«posterga la entrega una hora» o «déjala para el lunes».
+
 PARA TENERLA EN OUTLOOK hay tres caminos, y ninguno necesita cuenta de
 Microsoft:
-- Un clic en la cita, en el panel (o «ponla en mi Outlook»): se abre en
+- «Pasarla a Outlook», en su ficha (o «ponla en mi Outlook»): se abre en
   el programa de calendario de tu PC y tú pulsas guardar.
 - «Mándamela al correo»: te llega como cita para añadir, también desde el
   móvil.
@@ -1280,8 +1319,8 @@ tarea»:
   proyecto, y lo que hay que hacer va debajo, en la nota. Si no tiene ID, el
   título es algo breve. Las que ya tenías se ordenan solas al abrir LIV: lo
   que decían pasa a la nota, no se pierde nada.
-Un clic en una tarea la abre para cambiarla. La casilla la marca hecha (otro
-clic lo deshace) y la × la borra. Primero va lo vencido y lo de hoy, luego lo
+Un clic en una tarea de la lista la abre para cambiarla; en el calendario, abre
+su ficha. La casilla la marca hecha (otro clic lo deshace) y la × la borra. Primero va lo vencido y lo de hoy, luego lo
 de prioridad alta y luego lo demás por fecha. Las que tienen fecha salen
 también en el calendario, y las de un proyecto, en su ficha.
 
@@ -1558,7 +1597,8 @@ Qué es de un proyecto:
   («…en el hospital») LIV le pone el nombre tal como está apuntado; y si
   le cambias el nombre al proyecto, sus tareas le siguen.
 - SUS CITAS son las de tu agenda que lo nombran, por su nombre o por su
-  código, en el título, el lugar o las notas. No hay que marcarlas.
+  código, en el título, el lugar o las notas, y las que pides en un chat que
+  está en su carpeta. No hay que marcarlas.
 - SU GENTE son contactos tuyos. Quitar a alguien del proyecto no lo borra
   de tus contactos.
 - SU CARPETA es una de tu PC. LIV enseña los ocho últimos archivos que se
@@ -2180,8 +2220,9 @@ Con la voz profesional puesta, lo que LIV dice (su texto, no tu voz) viaja a
 ElevenLabs para volver en audio.
 En el modo "fluida" van a ElevenLabs tu voz, para volver en texto, y lo que
 LIV dice, para volver en audio. Nada más: lo que mira y lo que hace lo lee
-Claude, como en los otros modos. Las imágenes que le mandas en «Trabajar» van
-a Claude con tu mensaje; no se guardan en el disco.
+Claude, como en los otros modos. Las imágenes que le mandas van a Claude con tu
+mensaje. Las de un chat de «Trabajar» se guardan en este aparato con él, para
+poder usarlas después, y se borran al borrar el chat.
 A Claude (Anthropic) va el texto de lo que dices y lo que LIV le enseña para
 contestarte: una captura de pantalla cuando le pides que mire, o un archivo
 cuando le pides que lo lea (su texto) o que lo mire (la imagen, o las

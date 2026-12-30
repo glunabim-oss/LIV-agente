@@ -148,11 +148,11 @@ function agenda(lista, ahora){
   $('agenda').replaceChildren(...(lista.length ? lista.map(c => {
     // Lo que ya ha empezado o empieza en menos de una hora va encendido.
     const li = crea('li'), ya = c.cuando <= ahora, cerca = ya || (c.hora && c.cuando - ahora < 3600);
-    li.title = c.dicho + ' · clic: abrirla en tu programa de calendario';
+    li.title = c.dicho + ' · clic: abrirla';
     li.tabIndex = 0;
     li.append(crea('span', cerca ? 'ya' : 'p', cerca ? '●' : '○'), crea('span', 'que', c.titulo),
               crea('em', '', ya && c.hora ? 'ahora' : cuando_cita(c, ahora)));
-    li.onclick = () => manos.cita(c.n);
+    li.onclick = () => manos.cita(c.n, c.dia);
     li.onkeydown = e => { if(e.key === 'Enter') li.onclick(); };
     return li;
   }) : [vacio('Nada apuntado. Dime «apúntame una reunión el jueves a las 10» o «recuérdame en 20 minutos…» y lo verás aquí.')]));

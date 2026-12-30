@@ -51,7 +51,7 @@ from email.headerregistry import Address
 from email.message import EmailMessage
 from pathlib import Path
 
-from . import agenda, archivos, cierre, cofre, formato, lugar, pc, red
+from . import agenda, archivos, cierre, cofre, figuras, formato, hilo, lugar, pc, red
 from .diario import DIAS, MESES
 from .errores import Fallo
 
@@ -2069,6 +2069,12 @@ def _prepara(para="", asunto="", texto="", cc="", responde_a=None, carpeta="", a
         adjuntos = [adjuntos]
     archivos_ = []
     for ruta in adjuntos or []:
+        if (mandada := figuras.enviada(ruta)) is not None:         # una imagen que ha mandado en este chat
+            try:
+                archivos_.append(figuras.ruta(hilo.en(), mandada))
+            except Fallo as fallo:
+                raise Fallo(f"No puedo adjuntar «{mandada}»: {fallo}.", fallo.code, 404) from fallo
+            continue
         real = archivos._dentro(Path(str(ruta or "").strip().strip('"')))
         if not real.is_file():
             raise Fallo(f"No existe el archivo «{real.name}» que querías adjuntar.", "ADJUNTO_NADA", 404)

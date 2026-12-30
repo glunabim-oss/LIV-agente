@@ -101,6 +101,10 @@ async function abre(rutas={},{llave='#llave',estado={},prepara=()=>{}}={}){
       espera:()=>si?new Promise(r=>van.push(r)):Promise.resolve()}})(),
     LivAntes:{arranca(){},abre(){},mira(){},cierra(){},elegido:()=>({})},
     LivCielo:{arranca:m=>{caja.cielo=m}},
+    LivParte:{fuera:t=>{(caja.enWindows=caja.enWindows||[]).push(t)}},
+    // La agenda viva, fingida: `caja.citas` es lo que se le pide; una tarjeta sale si se sabe de qué cita o tarea es.
+    LivCita:new Proxy({},{get:(_,cual)=>cual==='arranca'?m=>{caja.agendaViva=m}:cual==='repasa'?()=>{}
+      :(...datos)=>{(caja.citas=caja.citas||[]).push([cual,...JSON.parse(JSON.stringify(datos))]);return cual!=='avisa'||!!(datos[0].cual||datos[0].cita&&datos[0].cita.titulo)}}),
     LivReuniones:new Proxy({},{get:(_,cual)=>(...datos)=>{reuniones.push([cual,...datos])}}),
     // El sitio de trabajo, fingido: `caja.fotos` son las imágenes puestas para mandarle.
     LivInforme:{arranca(){},pinta(...a){(caja.informes=caja.informes||[]).push(a)},fuera(){},ve(){},turno(){}},
@@ -651,25 +655,37 @@ test('Un aviso que salta se ve y se dice en voz alta',async()=>{
   assert.deepEqual(dichos,['Aviso. Llamar a Hidrotec']);
 });
 
-test('Una cita de la agenda que está al caer se ve y se dice, sin el «Aviso» delante',async()=>{
-  const dichos=[];
-  const v=await abre({pulso:()=>({llamada:false,avisos:[{texto:'En 10 minutos: Reunión de obra, en Sala 2.',tarde:'',cita:true}]}),
+test('Una cita que está al caer se dice y saca su tarjeta para contestarla, sin meterse en la conversación',async()=>{
+  const dichos=[],cita={n:3,dia:'2026-12-30',hora:'16:00',titulo:'Reunión de obra',entrega:false};
+  const v=await abre({pulso:()=>({llamada:false,avisos:[{texto:'En 10 minutos: Reunión de obra, en Sala 2.',tarde:'',cita}]}),
                       di:c=>{dichos.push(c.texto);return wav()}});
   await v.relojes.find(([,ms])=>ms===1500)[0]();
   await new Promise(r=>setTimeout(r,20));
-  assert.deepEqual(v.lineas(),[['hace','agenda'],['dice','En 10 minutos: Reunión de obra, en Sala 2.']]);
+  assert.deepEqual(v.lineas(),[]);assert.deepEqual(v.caja.enWindows,['En 10 minutos: Reunión de obra, en Sala 2.']);
+  assert.deepEqual(v.caja.citas.at(-1),['avisa',{texto:'En 10 minutos: Reunión de obra, en Sala 2.',tarde:'',cita}]);
   assert.deepEqual(dichos,['En 10 minutos: Reunión de obra, en Sala 2.']);
 });
 
-test('Un clic en una cita del panel la abre en el calendario del PC, y si no puede lo dice',async()=>{
+test('Un clic en una cita abre su ficha aquí; pasarla al calendario del PC es otro botón, y si no puede lo dice',async()=>{
   const pedidos=[];
   const v=await abre({agenda_abre:c=>{pedidos.push(c);if(c.n===9)throw Object.assign(new Error('No hay ninguna cita con el número 9.'),{codigo:'AGENDA_NADA'});
                                       return {dice:'Abierta.'}}});
-  await v.manos().cita(3);
+  await v.manos().cita(3,'2026-12-30');v.manos().veTarea({n:5,para:'2026-12-31'});
+  assert.deepEqual(v.caja.citas,[['abre',{clase:'cita',n:3,dia:'2026-12-30'}],['abre',{clase:'tarea',n:5,dia:'2026-12-31'}]]);
+  assert.deepEqual(pedidos,[]);
+  await v.caja.agendaViva.calendario(3);
   assert.deepEqual(pedidos,[{n:3}]);
-  assert.deepEqual(v.lineas().at(-1),['hace','cita n.º 3 · abierta en tu calendario']);
-  await v.manos().cita(9);
+  await v.caja.agendaViva.calendario(9);
   assert.match(v.ids.aviso.textContent,/No hay ninguna cita con el número 9/);
+});
+
+test('El balance del día llega solo: se lee, y «Ver» lo abre',async()=>{
+  const v=await abre({pulso:()=>({llamada:false,avisos:[],novedades:[{id:'n_1',clase:'balance',titulo:'cómo ha ido',texto:'Hoy: 2 cosas cumplidas.',balance:{tramo:'semana'}}]}),oido:()=>({}),di:()=>wav()});
+  await v.relojes.find(([,ms])=>ms===1500)[0]();
+  assert.deepEqual(v.lineas(),[['hace','tu agenda'],['dice','Hoy: 2 cosas cumplidas.']]);
+  assert.match(v.ids.aviso.textContent,/balance de tu semana/);
+  v.ids.aviso.children.filter(x=>x.onclick)[0].onclick();
+  assert.deepEqual(v.caja.citas.at(-1),['balance','semana']);
 });
 
 test('El panel dice desde cuándo recuerda lo hablado, y nada si aún no hay diario',async()=>{
@@ -3802,7 +3818,7 @@ test('En la tablet dice una vez que se ha actualizado, y qué trae; recién dada
 });
 test('Tocar un aviso abre su panel, y lo que solo se puede leer se lee',async()=>{
   const CHAT='t_'+'a'.repeat(12);
-  const abren={dia:{que:'dia',dia:'2027-03-10',titulo:'Agenda',texto:'En 10 minutos: Visita.'},pc:{que:'ella',titulo:'LIV ha terminado',texto:'«Limpia el plano»: Está en tu PC.'},
+  const abren={cita:{que:'cita',n:4,dia:'2027-03-12',di:''},bal:{que:'balance',titulo:'Cómo ha ido',texto:'x'},dia:{que:'dia',dia:'2027-03-10',titulo:'Agenda',texto:'En 10 minutos: Visita.'},pc:{que:'ella',titulo:'LIV ha terminado',texto:'«Limpia el plano»: Está en tu PC.'},
     pide:{que:'pc_pedido',titulo:'Tu PC',texto:'Hecho.'},chat:{que:'chat',chat:CHAT},tarea:{que:'tarea',tarea:{n:3,para:'2027-03-11'},di:'Recordatorio: Llamar a Marta.'},reu:{que:'reuniones',titulo:'Obra',texto:'Ya está el acta.'},viejo:null};
   const rutas={nube:c=>({avisos:{abre:abren[c.avisos.abre]}}),trabajo_abre:c=>({id:c.id,antes:0,turnos:[],maquetas:[]})};
   const t=await enNube({rutas,tocado:'pc'});
@@ -3813,7 +3829,9 @@ test('Tocar un aviso abre su panel, y lo que solo se puede leer se lee',async()=
   assert.deepEqual(t.v.escena('paso').at(-1),{ok:true,pedido:true,tema:'agenda',dia:'2027-03-10'});
   await t.toca('pide');assert.equal(t.v.escena('pon').at(-1),'charla');
   await t.toca('reu');assert.equal(t.v.escena('pon').at(-1),'reuniones');
-  await t.toca('tarea');assert.deepEqual([t.fichas,t.v.escena('paso').at(-1).dia],[[3],'2027-03-11']);
+  await t.toca('tarea');assert.deepEqual([t.v.caja.citas.at(-1),t.v.escena('paso').at(-1).dia],[['abre',{clase:'tarea',n:3,dia:'2027-03-11'}],'2027-03-11']);
+  await t.toca('cita');assert.deepEqual([t.v.caja.citas.at(-1),t.v.escena('paso').at(-1).dia],[['abre',{clase:'cita',n:4,dia:'2027-03-12'}],'2027-03-12']);
+  await t.toca('bal');assert.deepEqual(t.v.caja.citas.at(-1),['balance','dia']);
   await new Promise(r=>setTimeout(r,20));
   assert.deepEqual(t.v.dichoSistema,['Recordatorio: Llamar a Marta.'],'se lo dice, aunque solo hable al consultarle');
   assert.equal(t.dice(),'','lo de antes se quita');

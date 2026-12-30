@@ -377,7 +377,7 @@ def _citas(p: dict, ahora: dt.datetime, tope: int = CITAS) -> list[tuple]:
             continue
         dichas = _palabras(" ".join((c["titulo"], c["lugar"], c["notas"])))
         nombrado = (_seguidas(clave, [w for w in dichas if w not in _RELLENO]) if clave else _seguidas(todas, dichas))
-        if nombrado or _seguidas(codigo, dichas):
+        if nombrado or _seguidas(codigo, dichas) or c["proyecto"] and agenda._plano(c["proyecto"]) == agenda._plano(p["nombre"]):
             vistas.add(c["id"])
             out.append((inicio, fin, c))
             if len(out) >= tope:
@@ -784,6 +784,7 @@ def _renombra(d: dict) -> None:
         _guarda(todo)
     if p["nombre"] == d["despues"]:
         tareas.renombra_proyecto(d["antes"], d["despues"])
+        agenda.renombra_proyecto(d["antes"], d["despues"])
 
 
 def _acaba() -> None:

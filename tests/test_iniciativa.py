@@ -71,6 +71,7 @@ class ResumenTests(Caso):
 
     def test_only_on_its_days_and_hours_and_never_very_late(self):
         tareas.pon("Mandar planos", "2026-12-28", ahora=LUNES)
+        iniciativa.cambia(cierre=False, ahora=LUNES)               # el de la tarde tiene sus pruebas en test_balance
         self.assertEqual(self.toca(en("07:59")), [])
         self.assertEqual(self.toca(en("08:05", dt.datetime(2026, 12, 27))), [], "domingo")
         self.assertEqual(self.toca(en("14:00")), [], "a esas horas ya no es el resumen de la mañana")

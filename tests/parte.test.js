@@ -79,16 +79,17 @@ test('La notificación de Windows, solo con permiso y si LIV no está delante',a
   assert.equal(p.P.resumen(R(),monta({permiso:'denied'}).manos)===undefined,false);
 });
 test('Los ajustes cambian una cosa cada vez, y dicen si algo no vale',async()=>{
-  const D={resumen:true,avisos:true,hora:'08:00',hasta:'19:00',dias:[0,1,2,3,4],tope:3,callados:['monday'],pausa:'2027-01-04',rutina:true,tipos:[{t:'tarea',n:'Tareas tuyas'},{t:'monday',n:'Tareas de Monday'}]};
+  const D={resumen:true,avisos:true,hora:'08:00',hasta:'19:00',cierre:true,cierre_hora:'18:30',dias:[0,1,2,3,4],tope:3,callados:['monday'],pausa:'2027-01-04',rutina:true,tipos:[{t:'tarea',n:'Tareas tuyas'},{t:'monday',n:'Tareas de Monday'}]};
   const {P,manos,visto}=monta({contesta:d=>d.hora?new Error('No entiendo esa hora. [H_I]'):d.que==='ver'?{ver:R()}:D});
   await P.ajustes(manos);
   const caja=visto.caja,casillas=()=>caja.todos().filter(e=>e.type==='checkbox');
-  assert.deepEqual(casillas().map(c=>c.checked),[true,true,true,false]);
+  assert.deepEqual(casillas().map(c=>c.checked),[true,true,true,true,false]);
   assert.match(caja.textContent,/Ya tienes una rutina/);
   assert.match(caja.textContent,/En pausa hasta el 4\/1\/2027/);
   const de=async hace=>{hace();await new Promise(r=>setImmediate(r));return visto.pedido.at(-1)};
   assert.deepEqual(await de(()=>{const c=casillas()[0];c.checked=false;c.onchange()}),{que:'cambia',resumen:false});
-  assert.deepEqual(await de(()=>{const c=casillas()[3];c.checked=true;c.onchange()}),{que:'cambia',vuelve:'monday'});
+  assert.deepEqual(await de(()=>{const c=casillas()[2];c.checked=false;c.onchange()}),{que:'cambia',cierre:false});
+  assert.deepEqual(await de(()=>{const c=casillas()[4];c.checked=true;c.onchange()}),{que:'cambia',vuelve:'monday'});
   assert.deepEqual(await de(()=>caja.todos().find(e=>e.ariaLabel==='sábado').onclick()),{que:'cambia',dias:[0,1,2,3,4,5]});
   assert.deepEqual(await de(()=>caja.boton('Volver a avisarme').onclick()),{que:'cambia',pausa:''});
   await de(()=>{const h=caja.todos().find(e=>e.type==='time');h.value='07:00';h.onchange()});

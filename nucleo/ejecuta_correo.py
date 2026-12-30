@@ -26,7 +26,7 @@ import re
 import time
 import uuid
 
-from . import almacen, control, correo, despacho, en_palabras, entregado, operaciones as op
+from . import almacen, control, correo, despacho, en_palabras, entregado, figuras, operaciones as op
 from .camino import lleva
 from .errores import Fallo
 from .propuesta import Propuesta
@@ -78,7 +78,7 @@ def _gente(listo: dict) -> list[dict]:
 def _lo_que_lleva(listo: dict, mensaje) -> tuple[list[dict], int | None, str, str]:
     """Los documentos que van dentro del correo de verdad (no lo que habia en el disco), su proyecto, como se sabe y la conversacion."""
     piezas = list(mensaje.iter_attachments())
-    rutas = [str(r) for r in listo["adjuntos"]] + [str(a.get("ruta") or "") for a in listo.get("bandeja") or ()]
+    rutas = ["" if figuras.es_mandada(r) else str(r) for r in listo["adjuntos"]] + [str(a.get("ruta") or "") for a in listo.get("bandeja") or ()]
     rutas = rutas if len(rutas) == len(piezas) else [""] * len(piezas)
     hilo = correo._hilo(mensaje, {})["hilo"]
     obra, de = despacho.obra_de(hilo, listo["asunto"], [q["correo"] for q in _gente(listo)], rutas, listo.get("proyecto"))

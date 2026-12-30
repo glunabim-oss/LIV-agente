@@ -8,7 +8,7 @@ por el modelo ni se guarda.
 """
 from __future__ import annotations
 
-from . import agenda, busca, cartera, cobros, contactos, correo, cuaderno, despacho, estante, gente, monday, monday_areas, pedidos, programas, proyectos, reuniones_vista, tareas
+from . import agenda, balance, busca, cartera, cobros, contactos, correo, cuaderno, despacho, estante, gente, monday, monday_areas, pedidos, programas, proyectos, reuniones_vista, tareas
 from .errores import Fallo
 
 DE_UNA = 25                      # correos que trae la ventana de una vez
@@ -21,7 +21,7 @@ def datos(dato: dict) -> dict:
     cual = str(dato.get("cual") or "")
     if cual == "agenda":
         # Con las citas del mes van las tareas que vencen en el: el calendario ensena las dos cosas.
-        return {"mes": agenda.del_mes(dato.get("anio"), dato.get("mes")),
+        return {"mes": agenda.del_mes(dato.get("anio"), dato.get("mes")), "balance": balance.breve(),
                 "tareas": tareas.del_mes(dato.get("anio"), dato.get("mes"))}
     if cual == "semana":
         # La misma agenda por horas: las citas, las tareas y las entregas de esos siete dias, y lo que lleva en Monday.

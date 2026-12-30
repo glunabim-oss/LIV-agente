@@ -24,7 +24,7 @@ from .errores import Fallo
 ENTRAN = ("MEMORIA", "APRENDIDO", "AVISOS", "AJUSTES", "GASTO", "DIARIO", "RUTINAS", "CORREO", "FIRMA", "FIRMAS", "AGENDA", "TAREAS", "CONTACTOS",
           "PROYECTOS", "VINCULOS", "REUNIONES", "ACUERDOS", "POR_ACABAR", "ENTREGADO", "PAGADO", "REVISIONES", "PERSONALIDAD", "MONDAY", "MONDAY_GUIA", "MONDAY_AGENTES", "MONDAY_PROYECTOS",
           "MONDAY_SISTEMA", "MONDAY_ENSAYO", "MONDAY_ESTADO", "ACTOS", "TABLERO", "COBROS", "PEDIDOS", "OPERACIONES", "TRABAJOS")
-NO_ENTRAN = {"ENSAYO": "copias de un plano para ensayar", "CLAVE": "es una clave", "CLAVE_VOZ": "es una clave", "CONEXIONES": "lleva las llaves de los programas",
+NO_ENTRAN = {"MANDADAS": "son las imagenes de tus chats, y pesan", "ENSAYO": "copias de un plano para ensayar", "CLAVE": "es una clave", "CLAVE_VOZ": "es una clave", "CONEXIONES": "lleva las llaves de los programas",
              "BIMCOLLAB": "es un permiso de entrada", "MCP": "puede llevar claves escritas a mano",
              "INICIATIVA": "solo dice que se ha contado ya", "COBROS_HOJAS": "siguen en el correo", "PAGADO_PAPELES": "estan subidos a Monday",
              "REVISAR": "es de lo que pasó en este PC", "A_MEDIAS": "solo vale hasta que acaba", "COLA": "solo vale hasta que empieza",

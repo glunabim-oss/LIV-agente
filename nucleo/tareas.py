@@ -78,6 +78,7 @@ def _sana(t) -> dict | None:
             "nota": agenda._texto(t.get("nota"), NOTA, lineas=True),
             "proyecto": agenda._texto(t.get("proyecto"), PROYECTO), "personal": t.get("personal") is True,
             "era": str(t["era"]) if aviso and isinstance(t.get("era"), str) and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d", t["era"]) else "",
+            "chat": agenda._chat(t.get("chat")), "movidas": agenda.movidas(t.get("movidas")),
             "origen": _origen(t.get("origen")), "hecha": bool(t.get("hecha")), "creada": numero_o(t.get("creada")) or 0.0,
             "acabada": numero_o(t.get("acabada")) if t.get("hecha") else None}
 
@@ -389,6 +390,8 @@ def describe(t: dict, hoy: dt.date | None = None, nota: bool = True) -> str:
         partes.append("personal")
     if t["proyecto"] and not solo_proyecto:
         partes.append(f"proyecto «{t['proyecto']}»")
+    if t["movidas"]:
+        partes.append(agenda.veces(len(t["movidas"])))
     return " · ".join(partes)
 
 
@@ -437,12 +440,12 @@ def una(numero: int) -> dict | None:
     return next((t for t in _todo()["tareas"] if t["id"] == numero), None)
 
 
-def pon(texto, para=None, proyecto=None, ahora: dt.datetime | None = None, mano: bool = False, **suyo) -> str:
+def pon(texto, para=None, proyecto=None, ahora: dt.datetime | None = None, mano: bool = False, chat: str = "", **suyo) -> str:
     """Apuntar una tarea y decirlo."""
-    return apunta(texto, para, proyecto, ahora, mano, **suyo)[0]
+    return apunta(texto, para, proyecto, ahora, mano, chat=chat, **suyo)[0]
 
 
-def apunta(texto, para=None, proyecto=None, ahora: dt.datetime | None = None, mano: bool = False, origen: dict | None = None, **suyo) -> tuple[str, dict, dict]:
+def apunta(texto, para=None, proyecto=None, ahora: dt.datetime | None = None, mano: bool = False, origen: dict | None = None, chat: str = "", **suyo) -> tuple[str, dict, dict]:
     """Apuntar una tarea. En `suyo`: hora, aviso, mensaje, prioridad, repite y nota. Con hora y sin decir nada del
     recordatorio, avisa a su hora. `mano`: la ha escrito la persona en la ventana. `origen`: de que punto de que acta sale;
     si la de ese punto ya esta, es esa, diga lo que diga. Devuelve lo que se dice, la tarea, y como se pedia."""
@@ -452,7 +455,7 @@ def apunta(texto, para=None, proyecto=None, ahora: dt.datetime | None = None, ma
         raise Fallo("La tarea no dice nada.", "TAREA_VACIA", 400)
     nueva = {"id": 0, "texto": dicho, "para": "", "hora": "", "aviso": "", "avisada": False, "mensaje": "",
              "prioridad": "", "repite": "", "dia": 0, "sigue": 0, "nota": "", "proyecto": agenda._texto(proyecto, PROYECTO), "personal": False, "origen": _origen(origen), "hecha": False,
-             "creada": time.time(), "acabada": None}
+             "creada": time.time(), "acabada": None, "chat": agenda._chat(chat), "movidas": []}
     _aplica(nueva, ahora, para=para if para not in (None, "") else None, **suyo)
     _ordena(nueva, mano)
     with CERROJO:
@@ -511,7 +514,7 @@ def cambia(numero=None, busca=None, texto=None, para=None, proyecto=None, hecha=
             t["acabada"] = time.time() if t["hecha"] else None
             if t["hecha"] and t["repite"]:
                 dia = _siguiente(t, ahora.date())
-                nueva = dict(t, id=todo["siguiente"], para=dia, origen=None, hecha=False, acabada=None, creada=time.time(), avisada=False, era="",
+                nueva = dict(t, id=todo["siguiente"], para=dia, origen=None, hecha=False, acabada=None, creada=time.time(), avisada=False, era="", movidas=[],
                              aviso=_mueve(t["era"] or t["aviso"], (t["para"], t["hora"]), (dia, t["hora"])) if t["aviso"] else "")
                 todo["tareas"].append(nueva)
                 todo["siguiente"] += 1
@@ -541,6 +544,35 @@ def aplaza(numero: int, minutos: int, ahora: dt.datetime | None = None) -> None:
         t["era"] = t["era"] or t["aviso"]
         t["aviso"], t["avisada"] = (ahora + dt.timedelta(minutes=minutos, seconds=59, microseconds=999999)).isoformat(timespec="minutes"), False
         _guarda(todo)
+
+
+def pospon(numero=None, busca=None, minutos: int | None = None, para=None, hora=None, ahora: dt.datetime | None = None) -> str:
+    """Dejarla para mas tarde: un rato, o el dia y la hora que se digan. Se mueve con su recordatorio, y queda contado que se postergó."""
+    ahora = ahora or dt.datetime.now()
+    with CERROJO:
+        todo = _todo()
+        t = _halla(todo, numero, busca)
+        if t["hecha"]:
+            raise Fallo("Esa tarea ya está hecha.", "TAREA_HECHA", 409)
+        de = t["para"] + ("T" + t["hora"] if t["hora"] else "")
+        if minutos is not None:
+            if not t["hora"]:
+                raise Fallo("Esa no tiene hora: dime para qué día la dejo.", "TAREA_POSTERGAR", 400)
+            nuevo = agenda.mas_tarde(dt.datetime.fromisoformat(de), minutos, ahora)
+            para, hora = nuevo.date().isoformat(), f"{nuevo:%H:%M}"
+        elif para in (None, "") and hora in (None, ""):
+            raise Fallo("Falta decir para cuándo la dejo.", "TAREA_POSTERGAR", 400)
+        dia = agenda._dia(para, ahora.date()) if para not in (None, "") else dt.date.fromisoformat(t["para"] or ahora.date().isoformat())
+        suya = agenda._hora(hora) if hora not in (None, "") else t["hora"]
+        if dt.datetime.combine(dia, dt.time.fromisoformat(suya)) <= ahora if suya else dia < ahora.date():
+            raise Fallo("Ese momento ya ha pasado. Di uno de más adelante.", "TAREA_POSTERGAR", 409)
+        _aplica(t, ahora, para=dia.isoformat(), hora=suya)
+        if t["hora"] and not t["aviso"]:
+            t["aviso"], t["avisada"] = f"{t['para']}T{t['hora']}", False
+        t["movidas"] = [*t["movidas"], {"de": de or ahora.date().isoformat(), "a": t["para"] + ("T" + t["hora"] if t["hora"] else ""), "t": time.time()}][-agenda.MOVIDAS:]
+        _guarda(todo)
+    vista.dia(t["para"])
+    return "Postergada, " + describe(t, ahora.date()) + "."
 
 
 def quita(numero=None, busca=None) -> str:
@@ -605,7 +637,7 @@ def _vista(t: dict, hoy: dt.date) -> dict:
     return {"n": t["id"], "texto": t["texto"], "para": t["para"], "hora": t["hora"], "dias": dias,
             "plazo": (_corto(t["para"], hoy) + " " + t["hora"]).strip(), "prioridad": t["prioridad"], "personal": t["personal"], "aviso": aviso,
             "salta": salta, "mensaje": t["mensaje"] if aviso else "", "repite": t["repite"], "cada": REPITE.get(t["repite"], ""), "nota": t["nota"],
-            "proyecto": t["proyecto"], "hecha": t["hecha"], "que": que(t), "titulo": es_titulo(t),
+            "proyecto": t["proyecto"], "hecha": t["hecha"], "que": que(t), "titulo": es_titulo(t), "movida": len(t["movidas"]),
             "dicho": describe(t, hoy, nota=False) + ("\n" + t["nota"] if t["nota"] else "")}
 
 
@@ -648,12 +680,22 @@ def del_mes(anio=None, mes=None, ahora: dt.datetime | None = None) -> dict:
     return dias
 
 
+def su_dia(t: dict) -> str:
+    """El dia en que se ensena: el suyo, o en una hecha que no lo tenia, el que se hizo."""
+    return t["para"] or (dt.datetime.fromtimestamp(t["acabada"]).date().isoformat() if t["hecha"] and t["acabada"] else "")
+
+
+def pasada(t: dict, ahora: dt.datetime) -> bool:
+    """Si ya se le paso el dia, o la hora."""
+    return bool(t["para"]) and (t["para"] < ahora.date().isoformat() or bool(t["hora"]) and f"{t['para']}T{t['hora']}" <= ahora.isoformat(timespec="minutes"))
+
+
 def entre(desde: str, hasta: str, ahora: dt.datetime | None = None) -> dict:
-    """Las pendientes que vencen de un dia a otro, los dos incluidos: dia -> tareas. Es la semana de la ventana."""
-    hoy = (ahora or dt.datetime.now()).date()
+    """Las de un dia a otro, los dos incluidos, con las hechas: dia -> tareas. Es la semana de la ventana."""
+    ahora = ahora or dt.datetime.now()
     dias: dict[str, list] = {}
-    for t in sorted((t for t in _todo()["tareas"] if not t["hecha"] and desde <= t["para"] <= hasta), key=lambda t: (t["para"], t["hora"] or "99", PESO[t["prioridad"]], t["id"])):
-        dias.setdefault(t["para"], []).append(_vista(t, hoy))
+    for t in sorted((t for t in _todo()["tareas"] if desde <= su_dia(t) <= hasta), key=lambda t: (su_dia(t), t["hora"] or "99", PESO[t["prioridad"]], t["id"])):
+        dias.setdefault(su_dia(t), []).append(_vista(t, ahora.date()) | {"pasada": pasada(t, ahora)})
     return dias
 
 
@@ -691,7 +733,7 @@ def _recordatorio(t: dict, ahora: dt.datetime) -> dict:
     plazo += f" a las {t['hora']}" if t["hora"] else ""
     # Si la persona escribio lo que quiere oir, se dice eso y nada mas.
     suyo = t["mensaje"] and t["mensaje"] + ("" if t["mensaje"][-1] in ".!?…" else ".")
-    return {"tarea": t["id"], "texto": suyo or "Recordatorio: " + que(t) + (", de " + t["texto"] if es_titulo(t) else "") + (", " + plazo if plazo else "") + "."
+    return {"tarea": t["id"], "cual": {"dia": t["para"], "hora": t["hora"], "titulo": que(t), "personal": t["personal"]}, "texto": suyo or "Recordatorio: " + que(t) + (", de " + t["texto"] if es_titulo(t) else "") + (", " + plazo if plazo else "") + "."
             + (" Es de prioridad alta." if t["prioridad"] == "alta" else ""),
             "tarde": _momento(era, ahora.date()) if (ahora - era).total_seconds() > TARDE else ""}
 

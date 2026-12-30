@@ -87,7 +87,7 @@ def casa_de_prueba(caso):
                           ("MONDAY", raiz / "monday.json"), ("MONDAY_ESTADO", raiz / "monday-estado.json"), ("MONDAY_SISTEMA", raiz / "monday-sistema.json"), ("MONDAY_ENSAYO", raiz / "monday-ensayo.json"),
                           ("MONDAY_AGENTES", raiz / "monday-agentes.json"), ("MONDAY_PROYECTOS", raiz / "monday-proyectos.json"), ("MONDAY_GUIA", raiz / "monday-guia.json"),
                           ("ACTOS", raiz / "conexiones.jsonl"), ("OPERACIONES", raiz / "operaciones.db"), ("REVISAR", raiz / "planos-por-revisar.marca"), ("A_MEDIAS", raiz / "a-medias.json"), ("PROGRAMAS", raiz / "programas"),
-                          ("TRABAJOS", raiz / "trabajos.json"), ("CHATS", raiz / "chats"), ("COLA", raiz / "en-cola"), ("ENCARGOS", raiz / "encargos"), ("RECADOS", raiz / "recados.json"), ("AVERIAS", raiz / "averias.jsonl"), ("INFORMES", raiz / "informes"), ("MAQUETAS", raiz / "maquetas"), ("PLANOS_VISTOS", raiz / "planos-vistos"),
+                          ("TRABAJOS", raiz / "trabajos.json"), ("CHATS", raiz / "chats"), ("COLA", raiz / "en-cola"), ("ENCARGOS", raiz / "encargos"), ("RECADOS", raiz / "recados.json"), ("AVERIAS", raiz / "averias.jsonl"), ("INFORMES", raiz / "informes"), ("MANDADAS", raiz / "mandadas"), ("MAQUETAS", raiz / "maquetas"), ("PLANOS_VISTOS", raiz / "planos-vistos"),
                           ("BIMCOLLAB", raiz / "bimcollab.json"),
                           ("CAPTURAS", raiz / "capturas"), ("ENSAYO", raiz / "ensayo"), ("DANADOS", raiz / "danados"), ("VENTANA", raiz / "ventana"),
                           ("TABLERO", raiz / "tablero.json"), ("REVISIONES", raiz / "revisiones.json"),

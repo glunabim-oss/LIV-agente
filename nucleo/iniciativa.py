@@ -16,14 +16,16 @@ import re
 import threading
 import time
 
-from . import agenda, correo, entregado, lugar, monday, pc, proyectos, reunion, rutinas, tareas, tiempo
+from . import agenda, balance, correo, entregado, lugar, monday, pc, proyectos, reunion, rutinas, tareas, tiempo
 from .errores import Fallo
 
 TIPOS = {"tarea": "Tareas tuyas que vencen", "entrega": "Proyectos a punto de entregar", "parado": "Proyectos sin movimiento",
          "revision": "Revisiones nuevas sin mandar a quien tiene la anterior",
          "monday": "Tareas de Monday que se pasan de fecha", "monday_sin": "Tareas de Monday que vencen y no lleva nadie",
          "monday_fallan": "Automatizaciones de Monday que fallan"}
-FABRICA = {"resumen": True, "avisos": True, "hora": "08:00", "hasta": "19:00", "dias": [0, 1, 2, 3, 4], "tope": 3, "callados": [], "pausa": ""}
+FABRICA = {"resumen": True, "avisos": True, "hora": "08:00", "hasta": "19:00", "dias": [0, 1, 2, 3, 4], "tope": 3, "callados": [], "pausa": "",
+           "cierre": True, "cierre_hora": "18:30"}
+CIERRA = 5 * 3600               # segundos despues de su hora en los que aun sale el balance del dia
 TARDE = 5 * 3600                # abierta mas tarde que esto, el resumen del dia ya no sale
 SEPARA = 90 * 60                # segundos entre dos avisos
 JUNTOS = 3                      # cosas en un mismo aviso
@@ -55,7 +57,8 @@ def ajustes() -> dict:
     """Los de la persona sobre los de fabrica. Lo que venga roto del disco no cuenta."""
     got = lugar.ajustes().get("iniciativa")
     got = got if isinstance(got, dict) else {}
-    out = {**FABRICA, **{k: got[k] for k in ("resumen", "avisos") if isinstance(got.get(k), bool)}}
+    out = {**FABRICA, **{k: got[k] for k in ("resumen", "avisos", "cierre") if isinstance(got.get(k), bool)}}
+    out["cierre_hora"] = _hora(got.get("cierre_hora") or FABRICA["cierre_hora"], FABRICA["cierre_hora"])
     out["hora"], out["hasta"] = _hora(got.get("hora") or FABRICA["hora"], FABRICA["hora"]), _hora(got.get("hasta") or FABRICA["hasta"], FABRICA["hasta"])
     if out["hora"] >= out["hasta"]:
         out["hora"], out["hasta"] = FABRICA["hora"], FABRICA["hasta"]
@@ -75,12 +78,12 @@ def ajustes() -> dict:
 def cambia(ahora: dt.datetime | None = None, **pide) -> dict:
     """Guardar lo que se ha cambiado, comprobado. Lo que no viene se queda como estaba."""
     ahora, now = ahora or dt.datetime.now(), ajustes()
-    for k in ("resumen", "avisos"):
+    for k in ("resumen", "avisos", "cierre"):
         if pide.get(k) is not None:
             if not isinstance(pide[k], bool):
                 raise Fallo("Eso se enciende o se apaga.", "INICIATIVA_DATO", 400)
             now[k] = pide[k]
-    for k in ("hora", "hasta"):
+    for k in ("hora", "hasta", "cierre_hora"):
         if pide.get(k):
             now[k] = _hora(pide[k])
     if now["hora"] >= now["hasta"]:
@@ -112,7 +115,7 @@ def _todo() -> dict:
     got = lugar.lee(lugar.INICIATIVA, {})
     got = got if isinstance(got, dict) else {}
     dichos = got["dichos"] if isinstance(got.get("dichos"), dict) else {}
-    return {"dia": str(got.get("dia") or ""), "dichos": {str(k): str(v) for k, v in dichos.items()}, "luego": {
+    return {"dia": str(got.get("dia") or ""), "cierre": str(got.get("cierre") or ""), "dichos": {str(k): str(v) for k, v in dichos.items()}, "luego": {
                 str(k): str(v) for k, v in (got["luego"] if isinstance(got.get("luego"), dict) else {}).items()},
             "hoy": str(got.get("hoy") or ""), "van": got["van"] if type(got.get("van")) is int else 0,
             "ultimo": got["ultimo"] if isinstance(got.get("ultimo"), (int, float)) else 0.0}
@@ -330,6 +333,8 @@ def toca(ahora: dt.datetime | None = None, ocupada: bool = False, mira: bool | N
             return []
     ahora, c = ahora or dt.datetime.now(), ajustes()
     hoy = ahora.date().isoformat()
+    if cierra := _cierre(ahora, c, ocupada):
+        return cierra
     if not (c["resumen"] or c["avisos"]) or ahora.weekday() not in c["dias"] or hoy < c["pausa"]:
         return []
     if not c["hora"] <= f"{ahora:%H:%M}" < c["hasta"] or ocupada or _con_otra_cosa(ahora):
@@ -372,6 +377,34 @@ def toca(ahora: dt.datetime | None = None, ocupada: bool = False, mira: bool | N
     texto = ". ".join(a["texto"] for a in van) + "."
     return [{"clase": "ojo", "titulo": "por si no lo has visto", "texto": texto, "nota": _nota("un aviso", texto),
              "asuntos": [{k: a[k] for k in ("clave", "tipo", "texto", "va")} for a in van], "mas": max(0, resto)}]
+
+
+def _cierre(ahora: dt.datetime, c: dict, ocupada: bool) -> list[dict]:
+    """Al acabar el dia, como ha ido: una vez. El ultimo de los dias que tiene puestos, el de la semana entera."""
+    hoy = ahora.date().isoformat()
+    pasado = (ahora - dt.datetime.combine(ahora.date(), dt.time.fromisoformat(c["cierre_hora"]))).total_seconds()
+    if not c["cierre"] or ahora.weekday() not in c["dias"] or hoy < c["pausa"] or not 0 <= pasado <= CIERRA or ocupada or _con_otra_cosa(ahora):
+        return []
+    if any(lugar.danado(n) for n in ("AGENDA", "TAREAS")):
+        return []
+    with CERROJO:
+        todo = _todo()
+        if todo["cierre"] == hoy:
+            return []
+        b = balance.cuenta("semana" if ahora.weekday() == max(c["dias"]) else "dia", None, ahora)
+        todo["cierre"] = hoy
+        _guarda(todo, ahora.date())
+    if not balance.hay(b):
+        return []
+    return [{"clase": "balance", "titulo": "cómo ha ido", "texto": b["dice"], "balance": b, "nota": _nota("el balance de su agenda", b["dice"])}]
+
+
+def tarde_balance(_clave, dato: dict, desde: dt.datetime, ahora: dt.datetime) -> dict | None:
+    """Un balance que no llego a ensenarse: el del mismo dia se hace de nuevo; el de otro, ya no."""
+    if desde.date() != ahora.date():
+        return None
+    b = balance.cuenta((dato.get("balance") or {}).get("tramo") or "dia", None, ahora)
+    return {**dato, "texto": b["dice"], "balance": b}
 
 
 def tarde(_clave, dato: dict, desde: dt.datetime, ahora: dt.datetime) -> dict | None:
@@ -419,7 +452,7 @@ def desde_ventana(dato: dict) -> dict:
     if que == "luego":
         luego(dato.get("claves"))
     elif que == "cambia":
-        cambia(**{k: dato.get(k) for k in ("resumen", "avisos", "hora", "hasta", "dias", "tope", "calla", "vuelve", "pausa")})
+        cambia(**{k: dato.get(k) for k in ("resumen", "avisos", "cierre", "cierre_hora", "hora", "hasta", "dias", "tope", "calla", "vuelve", "pausa")})
     elif que:
         raise Fallo("No se entiende qué hacer con los avisos.", "INICIATIVA_ORDEN", 400)
     return estado()
@@ -432,6 +465,7 @@ def dice(args: dict | None = None) -> str:
         cambia(**args)
     c = ajustes()
     como = [f"resumen del día a las {c['hora']}" if c["resumen"] else "resumen del día apagado",
+            f"balance del día a las {c['cierre_hora']}" if c["cierre"] else "balance del día apagado",
             f"avisos de lo importante hasta las {c['hasta']}, {c['tope']} al día como mucho" if c["avisos"] else "avisos apagados", rutinas._dichos(c["dias"])]
     if c["callados"]:
         como.append("no avisa de: " + ", ".join(TIPOS[t].lower() for t in c["callados"]))

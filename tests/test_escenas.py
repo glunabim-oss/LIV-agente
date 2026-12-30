@@ -106,7 +106,8 @@ class MesTests(unittest.TestCase):
         self.assertEqual(list(mes["dias"]), ["2026-12-28"])
         con_hora = [c for c in mes["dias"]["2026-12-28"] if c["hora"]]
         self.assertEqual(con_hora, [{"n": 1, "titulo": "Reunión de obra", "hora": "10:00", "fin": "11:00",
-                                     "lugar": "Sala 2", "repite": False, "personal": False}])
+                                     "lugar": "Sala 2", "repite": False, "personal": False, "dia": "2026-12-28",
+                                     "entrega": False, "hecha": False, "movida": 0, "pasada": False}])
         self.assertEqual([c["titulo"] for c in mes["dias"]["2026-12-28"] if not c["hora"]], ["Entrega de planos"])
         self.assertEqual(list(agenda.del_mes(2027, 1, ahora=AHORA)["dias"]), ["2027-01-04"])
 

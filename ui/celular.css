@@ -77,6 +77,10 @@ body[data-celular]{--tira:64px}
 [data-celular] .cabeza .nota{display:none}
 [data-celular] .cabeza .nueva-tarea{min-height:38px;padding:0 13px}
 [data-celular] .nueva-tarea span{display:none}
+[data-celular] .ct-boton{min-height:38px;padding:0 10px;gap:5px}
+[data-celular] #tAgenda .cabeza{flex-wrap:wrap}
+[data-celular] #tAgenda .cabeza .ct-boton{order:3;flex:1 0 100%;min-height:36px;justify-content:flex-start;margin:0}
+[data-celular] #tAgenda .cabeza .nueva-tarea{margin-left:auto}
 /* Una hoja, y no tarjetas dentro de una tarjeta: el borde de cada una se comia el ancho. */
 [data-celular] .cuerpo{gap:0;padding-bottom:14px}
 [data-celular] .cuerpo .panel{padding:0;border:0;border-radius:0;background:none;box-shadow:none}

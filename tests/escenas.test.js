@@ -84,7 +84,7 @@ function abre(contesta=()=>null,guarda=()=>null,piezas={}){
     antes:async dato=>{hecho.push(['antes',plano(dato)]);const r=piezas.antes?await piezas.antes(plano(dato)):null;if(r instanceof Error)throw r;return r},
     adjuntosDe:async(n,c)=>{hecho.push(['adjuntosDe',n,c]);return piezas.fuera?{fuera:piezas.fuera}:{fuera:[]}},
     quitaAdjunto:async n=>{hecho.push(['quitaAdjunto',n])},lleva:async()=>{hecho.push(['lleva'])},
-    editaTarea:t=>hecho.push(['edita',t.n]),nuevaTarea:o=>hecho.push(o?['nueva',plano(o)]:['nueva']),abre:(...x)=>hecho.push(['abre',...x]),
+    editaTarea:t=>hecho.push(['edita',t.n]),veTarea:t=>hecho.push(['ve-tarea',t.n]),nuevaTarea:o=>hecho.push(o?['nueva',plano(o)]:['nueva']),abre:(...x)=>hecho.push(['abre',...x]),
     adjunto:async dato=>{
       hecho.push(['adjunto',plano(dato)]);
       const r=piezas.adjunto?await piezas.adjunto(plano(dato)):{nombre:'planos.pdf',ruta:DONDE+'\\planos.pdf',carpeta:DONDE,peso:'1,2 MB',estaba:false,abierto:!!dato.abre};
@@ -109,7 +109,7 @@ function abre(contesta=()=>null,guarda=()=>null,piezas={}){
     setTimeout:(fn,ms)=>relojes.push({fn,ms}),clearTimeout:n=>{if(relojes[n-1])relojes[n-1].fn=null},
   };
   vm.createContext(caja);
-  vm.runInContext('var innerWidth=1400,innerHeight=800,history={pushState(){}},addEventListener=()=>{},matchMedia=()=>({matches:'+!!piezas.celular+'});'+ui('celular.js')+'\n'+ui('menu.js')+'\n'+ui('entregado.js')+ui('cobro.js')+ui('cartera.js')+'\n'+ui('gente.js')+ui('antes.js')+ui('equipo.js')+ui('archivos.js')+'\n'+ui('reuniones.js')+'\n'+ui('cuaderno.js')+'\n'+ui('conexiones.js')+'\n'+ui('elige.js')+ui('tablon.js')+'\n'+ui('sistema.js')+'\n'+ui('cambios.js')+'\n'+ui('monday.js')+'\n'+ui('carta.js')+'\n'+ui('semana.js')+'\n'+ui('marco.js')+'\n'+ui('escenas.js')+'\nthis.E=LivEscenas;this.R=LivReuniones;',caja);
+  vm.runInContext('var innerWidth=1400,innerHeight=800,history={pushState(){}},addEventListener=()=>{},matchMedia=()=>({matches:'+!!piezas.celular+'});'+ui('celular.js')+'\n'+ui('menu.js')+'\n'+ui('cita.js')+'\n'+ui('entregado.js')+ui('cobro.js')+ui('cartera.js')+'\n'+ui('gente.js')+ui('antes.js')+ui('equipo.js')+ui('archivos.js')+'\n'+ui('reuniones.js')+'\n'+ui('cuaderno.js')+'\n'+ui('conexiones.js')+'\n'+ui('elige.js')+ui('tablon.js')+'\n'+ui('sistema.js')+'\n'+ui('cambios.js')+'\n'+ui('monday.js')+'\n'+ui('carta.js')+'\n'+ui('semana.js')+'\n'+ui('marco.js')+'\n'+ui('escenas.js')+'\nthis.E=LivEscenas;this.R=LivReuniones;',caja);
   vm.runInContext('this.LivEquipo=LivEquipo',caja);
   const E=caja.E;
   E.arranca(manos);
@@ -1817,7 +1817,7 @@ test('La entrega se dice entera: cuánto falta, si ya pasó, y sin alarma en lo 
   assert.deepEqual(listaObras(w),[[['Hospital de Talca','2 pendientes'],'','','15 mar 2027']]);
 });
 
-test('Los botones de la ficha dicen la frase o la dejan empezada con el nombre del proyecto, y una cita se abre en tu calendario',async()=>{
+test('Los botones de la ficha dicen la frase o la dejan empezada con el nombre del proyecto, y una cita abre su ficha',async()=>{
   const v=abre(()=>OBRAS([HOSPITAL],FICHA(HOSPITAL,{citas:[{n:3,titulo:'Reunión de obra',dia:'2026-12-28',hora:'',lugar:'',cuando:'lun 28',dicho:''}]})));
   v.E.pon('proyectos');await v.espera();
   v.ids.obraCuenta.onclick();v.ids.obraCorreos.onclick();v.ids.obraCita.onclick();
@@ -1827,7 +1827,7 @@ test('Los botones de la ficha dicen la frase o la dejan empezada con el nombre d
   assert.deepEqual(v.hecho,[['di','¿Cómo va el proyecto «Hospital de Talca»?'],['di','Busca en mi correo lo último sobre «Hospital de Talca»'],
                             ['escribe','Apunta una reunión de Hospital de Talca el '],['cita',3],['cita',3]]);
   assert.deepEqual(filas(v.ids.obraCitas),[['lun 28','Reunión de obra']]);
-  assert.match(v.ids.obraCitas.children[0].title,/abrirla en tu programa de calendario/);
+  assert.match(v.ids.obraCitas.children[0].title,/clic: abrirla$/);
 });
 
 test('La pestaña de proyectos cuenta los que piden que se les mire',()=>{
@@ -2046,7 +2046,7 @@ test('La agenda por semanas pone cada cosa en su día y a su hora, y lo que se p
   assert.deepEqual(citas.map(b=>[b.style.left,b.style.width]),[['0%','50%'],['50%','50%']]);
   assert.equal(citas[0].style.top,3/11*100+'%','de 7 a 18: las 10 son la cuarta hora');
   assert.equal(r.etiquetas.includes('i')&&!dentro(r,'sem-ahora').length,false,'lo que dice una cita no crea nada');
-  dentro(r,'hacer-ya')[0].onclick();assert.deepEqual(v.hecho.at(-1),['edita',8]);
+  dentro(r,'hacer-ya')[0].onclick();assert.deepEqual(v.hecho.at(-1),['ve-tarea',8]);
   dentro(r,'entrega')[0].onclick();assert.equal(v.E.cual(),'proyectos');
   assert.equal(v.ids.mesNombre.textContent,'28 dic – 1 ene 2027');
 });

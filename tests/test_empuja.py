@@ -257,7 +257,7 @@ class AvisarTests(unittest.TestCase):
         recados.deja("a_1", "avisos", {"texto": "Saca la basura."}, de="aviso", clave=DIA, t=DIA)
         empuja.da_vuelta(DIA + 25)
         self.assertEqual({x["id"]: x["va"] for x in empuja._todo()["salidos"]}, {
-            "n_1": {"panel": "reuniones"}, "tarea_3_x": {"tarea": 3, "dicho": "Recordatorio: x."}, "cita_3_x": {"dia": "2027-03-10", "dicho": "En 10 minutos: x."}, "a_1": {"dicho": "Saca la basura."}})
+            "n_1": {"panel": "reuniones"}, "tarea_3_x": {"tarea": 3, "dicho": "Recordatorio: x."}, "cita_3_x": {"cita": 3, "dia": "2027-03-10", "dicho": "En 10 minutos: x."}, "a_1": {"dicho": "Saca la basura."}})
 
     def test_a_reminder_is_read_at_a_glance_and_said_aloud_when_touched(self):
         ahora = dt.datetime.now().replace(second=0, microsecond=0)
