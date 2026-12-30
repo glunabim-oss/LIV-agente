@@ -34,8 +34,8 @@ def paquete(version="9.9.9", sha=A, **mas) -> bytes:
 
 class GitHub:
     """La red de mentira: que versiones hay y cuales han pasado sus pruebas."""
-    def __init__(self, *versiones, zip_=None):
-        self.versiones, self.zip, self.pide = versiones, zip_, []
+    def __init__(self, *versiones, zip_=None, entregada="", trae=""):
+        self.versiones, self.zip, self.pide, self.entregada, self.trae = versiones, zip_, [], entregada, trae
 
     def baja(self, direccion, tope, acepta="*/*", espera=10, plazo=60):
         self.pide.append(direccion)
@@ -43,11 +43,16 @@ class GitHub:
             if f"/{sha}/check-runs" in direccion:
                 return json.dumps({"check_runs": [{"conclusion": e} for e in estado]}).encode(), "", direccion
             if f"/{sha}/nucleo/__init__.py" in direccion:
-                return f'VERSION = "{version}"\n'.encode(), "", direccion
+                return (f'VERSION = "{version}"\n' + (f'NUEVO = ("{version}", "{self.trae}")\n' if self.trae else "")).encode(), "", direccion
             if direccion.endswith("/zip/" + sha):
                 return self.zip if self.zip is not None else paquete(version, sha), "", direccion
         if "/commits?" in direccion:
-            return json.dumps([{"sha": s, "commit": {"message": f"Cosas nuevas ({v})\n\nmas"}} for s, v, _ in self.versiones]).encode(), "", direccion
+            cuantas = int(direccion.rsplit("per_page=", 1)[1])
+            return json.dumps([{"sha": s, "commit": {"message": f"Cosas nuevas ({v})\n\nmas"}} for s, v, _ in self.versiones[:cuantas]]).encode(), "", direccion
+        if direccion.endswith("/releases/latest"):
+            if not self.entregada:
+                raise urllib.error.HTTPError(direccion, 404, "no", {}, io.BytesIO())
+            return json.dumps({"tag_name": "v1", "target_commitish": self.entregada}).encode(), "", direccion
         raise OSError(direccion)
 
 
@@ -90,10 +95,30 @@ class ActualizaTests(unittest.TestCase):
         return ruta.read_text(encoding="utf-8") if ruta.is_file() else None
 
     def test_only_a_version_that_passed_everything(self):
-        self.red((A, "9.9.9", ["success", "success", None]), (B, "9.9.8", ["success", "failure", "success"]), (C, "9.9.7", BIEN))
+        self.red((A, "9.9.9", ["success", "success", None]), (B, "9.9.8", BIEN))
         actualiza.mira()
-        self.assertEqual(actualiza.hay()["version"], "9.9.7")
+        self.assertEqual(actualiza.hay()["version"], "9.9.8")
         self.assertEqual(actualiza.estado()["nueva"]["titulo"], "Cosas nuevas")
+
+    def test_a_streak_of_red_ones_does_not_hide_the_last_one_delivered(self):
+        mal = ["success", "failure", "success"]
+        rojas = (("d" * 40, "9.9.9", mal), ("e" * 40, "9.9.9", mal), ("f" * 40, "9.9.9", mal))
+        self.red(*rojas, (C, "9.9.7", BIEN), entregada=C, trae="Lo que trae, dicho para la persona.")
+        actualiza.mira()
+        self.assertEqual((actualiza.hay()["version"], actualiza.hay()["sha"]), ("9.9.7", C))
+        self.assertEqual(actualiza.estado()["nueva"]["titulo"], "Lo que trae, dicho para la persona.")
+        # La entregada tambien tiene que haberlo pasado todo, y ser mas nueva que esta.
+        for ultima in ((C, "9.9.7", mal), (C, VERSION, BIEN)):
+            with self.subTest(ultima=ultima):
+                self.red(*rojas, ultima, entregada=C)
+                actualiza.mira()
+                self.assertIsNone(actualiza.hay())
+                self.assertEqual(actualiza._VA["mal"], "")
+        # La que se puso y no arranco no se vuelve a ofrecer por este lado.
+        lugar.guarda(actualiza.sitio() / "estado.json", {"rota": C})
+        self.red(*rojas, (C, "9.9.7", BIEN), entregada=C)
+        actualiza.mira()
+        self.assertIsNone(actualiza.hay())
 
     def test_when_github_is_saturated_it_asks_again_and_with_anything_else_it_does_not(self):
         falsa = GitHub((A, "9.9.9", BIEN))
@@ -248,8 +273,12 @@ class ActualizaTests(unittest.TestCase):
             self.assertEqual(hilo.call_count, veces, hace)
 
     def test_it_never_asks_github_more_than_it_allows(self):
-        # Sin cuenta, GitHub deja 60 preguntas a la hora. Lo peor: la lista y las comprobaciones de todas las versiones que se miran.
-        self.assertLessEqual(3600 / actualiza.CADA * (1 + actualiza.MIRADAS), 60)
+        # Sin cuenta, GitHub deja 60 preguntas a la hora. Lo peor: la lista, las comprobaciones de las que se miran, y la entregada con las suyas.
+        self.assertLessEqual(3600 / actualiza.CADA * (1 + actualiza.MIRADAS + 2), 60)
+        mal = ["failure"]
+        red = self.red(*((x * 40, "9.9.9", mal) for x in "def"), (C, "9.9.7", BIEN), entregada=C)
+        actualiza.mira()
+        self.assertEqual(len([d for d in red.pide if d.startswith(actualiza.API)]), 1 + actualiza.MIRADAS + 2)
 
 
 LIV = """import os, sys

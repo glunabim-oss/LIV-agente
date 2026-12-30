@@ -30,12 +30,13 @@ API = f"https://api.github.com/repos/{REPO}/"
 CODIGO = f"https://codeload.github.com/{REPO}/zip/"
 RAMA = "main"
 CADA = 5 * 60                   # segundos entre dos miradas: que una version nueva se sepa enseguida. GitHub deja sesenta a la hora
-MIRADAS = 4                     # versiones hacia atras en las que se busca una comprobada
+MIRADAS = 2                     # subidas hacia atras en las que se busca una comprobada; si no la hay, la ultima entregada
 COMPROBACIONES = 3              # las que tiene que haber pasado: Windows, Linux y un Windows sin nada
 PESA, SUELTO = 150_000_000, 600_000_000
 REINICIA = 75                   # con este codigo de salida, INICIAR_LIV.cmd pone lo que haya y vuelve a abrir LIV
 PROGRAMA = Path(__file__).resolve().parent.parent
 _VERSION = re.compile(r'^VERSION = "(\d+\.\d+\.\d+)"', re.M)
+_TRAE = re.compile(r'^NUEVO = \("(\d+\.\d+\.\d+)", "([^"\\\n]*)"\)', re.M)
 
 CERROJO = threading.RLock()
 PAUSAS = (2, 6)                 # segundos, cuando GitHub esta saturado
@@ -89,10 +90,24 @@ def _comprobada(sha: str) -> bool:
     return len(pruebas) >= COMPROBACIONES and all(p.get("conclusion") == "success" for p in pruebas)
 
 
-def _version_de(sha: str) -> str:
+def _version_de(sha: str) -> tuple[str, str]:
+    """Que version es, y lo que trae dicho para la persona."""
     crudo, _, _ = _baja(f"https://raw.githubusercontent.com/{REPO}/{sha}/nucleo/__init__.py", 20_000, plazo=20)
-    hay = _VERSION.search(crudo.decode("utf-8", "replace"))
-    return hay[1] if hay else ""
+    texto = crudo.decode("utf-8", "replace")
+    hay, trae = _VERSION.search(texto), _TRAE.search(texto)
+    return (hay[1] if hay else ""), (trae[2][:200] if hay and trae and trae[1] == hay[1] else "")
+
+
+def _entregada() -> str:
+    """La ultima version entregada (la que lleva instalador). Asi unas subidas seguidas en rojo no tapan la ultima buena."""
+    try:
+        sha = str(_json("releases/latest").get("target_commitish") or "")
+    except urllib.error.HTTPError as exc:
+        if exc.code != 404:                        # todavia no hay ninguna
+            raise
+        exc.close()
+        return ""
+    return sha if re.fullmatch(r"[0-9a-f]{40}", sha) else ""
 
 
 def busca() -> dict | None:
@@ -101,13 +116,17 @@ def busca() -> dict | None:
         sha = str(c.get("sha") or "")
         if not re.fullmatch(r"[0-9a-f]{40}", sha):
             continue
-        version = _version_de(sha)
+        version, trae = _version_de(sha)
         if not version or _numero(version) <= _numero(VERSION):
             return None                            # de aqui hacia atras, todo es esto o mas viejo
         if sha != _todo().get("rota") and _comprobada(sha):
             titulo = str((c.get("commit") or {}).get("message") or "").split("\n")[0]
-            return {"version": version, "sha": sha, "titulo": re.sub(r"\s*\(\d[\d.]*\)\s*$", "", titulo)[:140]}
-    return None
+            return {"version": version, "sha": sha, "titulo": trae or re.sub(r"\s*\(\d[\d.]*\)\s*$", "", titulo)[:140]}
+    sha = _entregada()
+    if not sha or sha == _todo().get("rota"):
+        return None
+    version, trae = _version_de(sha)
+    return {"version": version, "sha": sha, "titulo": trae} if version and _numero(version) > _numero(VERSION) and _comprobada(sha) else None
 
 
 def mira() -> None:

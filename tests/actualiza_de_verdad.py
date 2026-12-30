@@ -47,7 +47,7 @@ def main() -> int:
     (programa / "liv.py").write_text("vieja", encoding="utf-8")
     shutil.copy(RAIZ / "instalar/cambia.py", programa / "instalar/cambia.py")
     with mock.patch.object(actualiza, "VERSION", "0.1.0"), mock.patch.object(actualiza, "PROGRAMA", programa), \
-            mock.patch.object(actualiza, "MIRADAS", 12), con_nombres_de_fuera():
+            con_nombres_de_fuera():
         try:
             nueva = actualiza.busca()
         except urllib.error.HTTPError as exc:

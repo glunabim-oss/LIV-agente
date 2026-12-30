@@ -52,11 +52,14 @@ let acabado = false;
 process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a medias'); process.exitCode = 1; } });
 (async () => {
   sh('logcat -G 16M');sh('logcat -b all -c');sh('settings put secure immersive_mode_confirmations confirmed');
+  const linea = () => sh('dumpsys window windows').split(/\n\s*Window #/).filter(v => /^\d+ Window\{[^}]*lab\.gela\.liv\//.test(v)).map(v => v.split('\n').filter(x => /KEEP_SCREEN_ON|fl=/.test(x)).map(x => x.trim()).join(' ')).join(' || ').slice(0, 500);
+  const despierta = () => sh('dumpsys window windows').split(/\n\s*Window #/).some(v => /^\d+ Window\{[^}]*lab\.gela\.liv\//.test(v) && v.includes('KEEP_SCREEN_ON'));
   // La persona la abre desde LIV en el navegador, con el codigo puesto.
   sh(`am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d liv://alta --es codigo ${CODIGO}`);
   await entra();
   await hasta(() => js(`document.getElementById('hoja')&&!document.getElementById('hoja').hidden`), 'la entrada', 60);
   foto('1-entrada');
+  console.log('     la pantalla, en la entrada:', despierta() ? 'encendida' : 'puede apagarse');
   await hasta(async () => await js(`document.getElementById('codigo').value`) === CODIGO, 'el codigo', 30);
   exige(true, 'se abre con el codigo puesto');
   // Android la cierra por detras (memoria, un cambio del sistema) y al volver el codigo sigue ahi.
@@ -84,7 +87,13 @@ process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a 
     const r=q=>{const e=document.querySelector(q),b=e&&e.getBoundingClientRect();return b&&[b.top,b.bottom].map(Math.round)};
     return JSON.stringify({dentro:innerHeight,fuera:outerHeight,visual:visualViewport.height,arriba:visualViewport.offsetTop,cliente:document.documentElement.clientHeight,html:r('html'),body:r('body'),escenario:r('.escenario'),temas:r('.temas'),u})})()`);
   console.log('     medidas:', await medidas());
-  console.log('     la web en Android:', sh('dumpsys activity top').split('\n').filter(x => /WebView|FrameLayout\{/.test(x)).slice(-4).map(x => x.trim()).join(' | ').slice(0, 500));
+  console.log('     la pantalla, recien entrada:', despierta() ? 'encendida' : 'puede apagarse');
+  console.log('     dentro de la web:', sh("dumpsys activity top | grep -A12 'webkit.WebView{' | tail -14 || true").replace(/\s+/g, ' ').slice(0, 900));
+  await pausa(4000);foto('f-a');
+  await js(`(async()=>{const s=document.body.style,q=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));s.background='#fff';await q();s.background='';await q()})()`);await pausa(1500);foto('f-b');
+  await js(`(async()=>{const s=document.body.style,q=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));s.paddingBottom='1px';await q();s.paddingBottom='';await q()})()`);await pausa(1500);foto('f-c');
+  await js(`(async()=>{const s=document.documentElement.style;s.display='none';document.body.offsetHeight;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));s.display='';})()`);await pausa(1500);foto('f-d');
+  sh('input keyevent KEYCODE_HOME');await pausa(2500);abre();await pausa(2500);foto('f-e');
   let google = false;
   if(process.env.CON_GOOGLE !== '0'){
     await pulsa('Sí, avísame');
@@ -146,8 +155,6 @@ process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a 
     try{ sh('cmd statusbar expand-notifications');await pausa(2500);foto('5-avisos');sh('cmd statusbar collapse'); }catch(e){}
   }
 
-  const linea = () => sh('dumpsys window windows').split(/\n\s*Window #/).filter(v => /^\d+ Window\{[^}]*lab\.gela\.liv\//.test(v)).map(v => v.split('\n').filter(x => /KEEP_SCREEN_ON|fl=/.test(x)).map(x => x.trim()).join(' ')).join(' || ').slice(0, 500);
-  const despierta = () => sh('dumpsys window windows').split(/\n\s*Window #/).some(v => /^\d+ Window\{[^}]*lab\.gela\.liv\//.test(v) && v.includes('KEEP_SCREEN_ON'));
   // Lo que se exige: mientras se habla no se apaga, y al colgar LIV la deja como estaba. Los videos de ella tambien pueden tenerla encendida: se cuenta.
   const quien = async de => console.log('     la pantalla,', de + ':', despierta() ? 'encendida' : 'puede apagarse', '·', sh("dumpsys power | grep -iE 'WAKE_LOCK.*(ON|screen|liv|video)' | head -4 || true").replace(/\s+/g, ' ').slice(0, 300), '·',
     await js(`JSON.stringify([...document.querySelectorAll('video')].filter(v=>!v.paused).map(v=>'anda '+v.style.opacity+' '+Math.round(v.getBoundingClientRect().width)))`), '·', linea());
