@@ -243,6 +243,20 @@ def fila(r: dict, hoy: dt.date) -> dict:
             "fallo": bool(r["fallo"]) and r["estado"] != "lista", "avance": _avance(r), "aprobada": r["aprobada"]}
 
 
+def eventos(suyas: list[dict], hoy: dt.date) -> list[dict]:
+    """Las reuniones con acta de un proyecto, como un hecho mas de su bitacora: con su dia, quien estuvo y el resumen. Se sacan de la
+    reunion cada vez: si cambia de proyecto o se corrige su acta, aqui tambien; y si se borra, no queda nada suyo."""
+    salen = []
+    for r in suyas:
+        if r["acta"]:
+            a = r["acta"]
+            pie = "" if r["aprobada"] else "Acta sin revisar todavía."
+            con = "Con " + ", ".join(a["asistentes"]) + "." if a.get("asistentes") else ""
+            salen.append({"k": 0, "reunion": r["id"], "titulo": r["titulo"], "t": r["cuando"], "cuando": reunion.dia_corto(r, hoy),
+                          "texto": " ".join(x for x in (a.get("resumen") or "", con, pie) if x)})
+    return salen
+
+
 def _de_contactos(asistentes: list[str]) -> list[dict]:
     """Los asistentes, y cual de los contactos es cada uno, si su nombre entero esta."""
     from . import contactos

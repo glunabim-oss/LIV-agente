@@ -370,6 +370,7 @@
             </div>
             <div class="mo-vistas ca-hojas" id="caHojas" role="group" aria-label="Qué ver del proyecto">
               <button type="button" data-hoja="resumen" aria-pressed="true">Resumen</button>
+              <button type="button" data-hoja="chats" aria-pressed="false">Chats</button>
               <button type="button" data-hoja="tareas" aria-pressed="false">Tareas</button>
               <button type="button" data-hoja="archivos" aria-pressed="false">Archivos</button>
               <button type="button" data-hoja="reuniones" aria-pressed="false">Reuniones</button>
@@ -384,11 +385,24 @@
                 <p class="callado" id="caOtra" hidden></p>
                 <h5>Pendiente</h5>
                 <ul id="caPendientes"></ul>
+                <h5>Lo último en «Trabajar»</h5>
+                <ul id="caLoUltimo"></ul>
                 <h5>Última nota</h5>
                 <p id="caUltima"></p>
                 <h5>Gente <i id="obraGenteCuenta"></i></h5>
                 <ul class="obra-gente" id="obraGente"></ul>
                 <select class="obra-mas" id="obraGenteMas" aria-label="Añadir al proyecto a alguien de tus contactos"></select>
+              </section>
+            </div>
+            <div class="ca-hoja ca-dos" id="caChats" hidden>
+              <section aria-label="Chats de Trabajar de este proyecto">
+                <h5>Chats de «Trabajar» <i id="caChatsCuenta"></i></h5>
+                <ul id="caChatsLista"></ul>
+                <button type="button" class="ca-liso" id="caChatNuevo">Nuevo chat de este proyecto</button>
+              </section>
+              <section aria-label="Archivos que salieron en esos chats">
+                <h5>Archivos usados y hechos en ellos</h5>
+                <ul id="caChatsArchivos"></ul>
               </section>
             </div>
             <div class="ca-hoja ca-dos" id="caTareas" hidden>

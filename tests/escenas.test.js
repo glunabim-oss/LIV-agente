@@ -56,7 +56,7 @@ function abre(contesta=()=>null,guarda=()=>null,piezas={}){
   for(const x of ['resumen','procesos','voz']){const b=new El('button');b.dataset.ver=x;ids.pcVer.append(b)}
   for(const x of ['cpu','mem','gpu']){const b=new El('button');b.dataset.orden=x;ids.pcOrden.append(b)}
   for(const x of ['recientes','proyecto','favoritos']){const b=new El('button');b.dataset.ver=x;ids.fiVer.append(b)}
-  for(const x of ['resumen','tareas','archivos','reuniones','finanzas','actividad']){const b=new El('button');b.dataset.hoja=x;ids.caHojas.append(b)}
+  for(const x of ['resumen','chats','tareas','archivos','reuniones','finanzas','actividad']){const b=new El('button');b.dataset.hoja=x;ids.caHojas.append(b)}
   for(const x of ['personas','empresas','sugeridos']){const b=new El('button');b.dataset.ver=x;ids.geVer.append(b)}
   for(const x of ['resumen','proyectos','correos','reuniones','notas']){const b=new El('button');b.dataset.hoja=x;ids.geHojas.append(b)}
   for(const x of ['semana','mes']){const b=new El('button');b.dataset.vista=x;ids.agendaVistas.append(b)}
@@ -2259,4 +2259,22 @@ test('Borrar un correo: se va de la lista con un clic, y «Deshacer» lo devuelv
   assert.equal(li().opciones().at(-1)[0],'Borrar la conversación (2)','ha vuelto a la lista');
   falla=true;await li().opciones().at(-1)[1]();
   assert.match(avisos[2][0],/no ha aceptado/);assert.equal(li().opciones().at(-1)[0],'Borrar la conversación (2)','sin poder, sigue ahí');
+});
+
+test('La ficha de un proyecto enseña lo trabajado: sus chats y sus archivos, y las reuniones con su día entre las notas',async()=>{
+  const raro='<img src=x onerror=alert(1)>', fue=[];
+  const f=FICHA(HOSPITAL,{notas:2,
+    bitacora:[{k:0,reunion:3,titulo:raro,t:2,cuando:'ayer',texto:'Se revisó la enfriadora.'},{k:1,t:1,cuando:'21 dic',texto:'Arranca la obra.'}],
+    trabajado:{de:'1',total:1,chats:[{id:'t_1',titulo:raro,programa:'AutoCAD',cuando:'10:20',avance:'Hecho: 12 bloques.'}],archivos:[{nombre:'caudales.xlsx',hecho:false,chat:'t_1',en:'Caudales'}]}});
+  const v=abre(()=>OBRAS([HOSPITAL],f));
+  v.manos.chat=id=>fue.push(id);v.manos.chatNuevo=de=>fue.push('nuevo '+de);
+  v.E.pon('proyectos');await v.espera();
+  assert.deepEqual([v.ids.caChatsCuenta.textContent,v.ids.caLoUltimo.children.length],['1',1]);
+  assert.match(v.ids.caChatsLista.textContent,/Hecho: 12 bloques/);
+  assert.match(v.ids.caChatsArchivos.textContent,/caudales\.xlsx.*leído en «Caudales»/);
+  const notas=v.ids.obraNotas.children;
+  assert.match(notas[0].textContent,/ayer.*Reunión: <img.*enfriadora/);
+  assert.ok(!notas[0].children.some(k=>k.className.includes('quita')),'una reunión no se quita desde aquí');
+  assert.match(v.ids.caUltima.textContent,/Reunión: /);
+  for(const id of ['obraNotas','caChatsLista','caLoUltimo'])assert.ok(!v.ids[id].etiquetas.includes('img'),'lo escrito por otros entra como texto');
 });

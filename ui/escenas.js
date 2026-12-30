@@ -1151,6 +1151,7 @@ function pinta_ficha(f){
   const notas = f.bitacora || [];
   $('obraNotasCuenta').textContent = f.notas ? String(f.notas) : '';
   const filas = notas.map(a => {
+    if(a.reunion) return una_reunion(a);
     const llave = 'nota' + a.k, seguro = obras.borra === llave;
     const li = crea('li', 'apunte'), quita = boton('quita' + (seguro ? ' seguro' : ''), seguro ? '¿quitar?' : '×');
     quita.title = 'Quitar esta nota de la bitácora';
@@ -1162,6 +1163,15 @@ function pinta_ficha(f){
   if(f.notas > notas.length) filas.push(vacio('y ' + (f.notas - notas.length) + ' más antiguas, guardadas'));
   $('obraNotas').replaceChildren(...(filas.length ? filas
     : [vacio('Lo que pasa y lo que se decide, con su fecha. Escríbelo arriba, o dímelo: «apunta en la bitácora de ' + f.nombre + ' que el cliente aprobó el cambio».')]));
+}
+// Una reunion grabada, entre las notas y con su dia: al pulsarla se abre su acta.
+function una_reunion(a){
+  const li = crea('li', 'apunte de-reunion'), b = boton('', undefined);
+  b.append(crea('b', '', 'Reunión: ' + a.titulo), crea('span', '', a.texto));
+  b.title = 'Abrir su acta';
+  b.onclick = () => { pon('reuniones'); LivReuniones.elige(a.reunion); };
+  li.append(crea('em', '', a.cuando), b);
+  return li;
 }
 function pinta_forma(f){
   const firma = f ? JSON.stringify([f.n].concat(O_CAMPOS.map(([, campo]) => f[campo]))) : 'nueva';
@@ -1516,7 +1526,7 @@ function arranca(m){
   $('obraVuelve').onclick = () => { obras.entera = false; obras.dice = ''; cierra_carpetas(); pinta_proyectos(); };
   $('obraAbre').onclick = async () => { await abre_obra(); if(obras.carpetasDice) hoja_obra('archivos'); };
   $('caTraelo').onclick = () => { const f = la_obra(); if(f && f.solo_monday) manda_proyecto({trae:f.n}); };
-  LivCartera.arranca({manda:manda_proyecto, correo:m => { pon('correo'); trae_correo({abre:m.n, carpeta:m.carpeta}); }, elige:elige_obra, entra:entra_obra, abre:async () => { await abre_obra(); pinta_proyectos(); }, dinero:trae_dinero, tarea:t => fila_obra(t),
+  LivCartera.arranca({manda:manda_proyecto, chat:manos.chat, chatNuevo:manos.chatNuevo, correo:m => { pon('correo'); trae_correo({abre:m.n, carpeta:m.carpeta}); }, elige:elige_obra, entra:entra_obra, abre:async () => { await abre_obra(); pinta_proyectos(); }, dinero:trae_dinero, tarea:t => fila_obra(t),
     pago:id => manos.cobro({que:'mira', id}), monday:(tablero, tarea) => { pon('monday'); LivMonday.mira(tablero, tarea, true); }, reunion:id => { pon('reuniones'); LivReuniones.elige(id); }});
   LivEntregado.arranca({manda:manda_proyecto, halla:(n, halla) => manos.antes({proyecto:n, halla}), gente:() => ((obras.vista && obras.vista.contactos) || []).map(c => c.nombre),
     // El correo con la revision nueva: se abre escrito a medias, con el archivo puesto. Lo envia la persona.

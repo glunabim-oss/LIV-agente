@@ -175,7 +175,7 @@ function resumen(f){
   $('caAvance').replaceChildren(...caja);
   const van = pendientes(f, 5), nota = (f.bitacora || [])[0];
   $('caPendientes').replaceChildren(...(van.length ? van : [crea('li', 'vacio', 'Nada pendiente.')]));
-  $('caUltima').textContent = nota ? nota.cuando + ' · ' + nota.texto : 'Nada apuntado todavía.';
+  $('caUltima').textContent = nota ? nota.cuando + ' · ' + (nota.reunion ? 'Reunión: ' + nota.titulo + '. ' : '') + nota.texto : 'Nada apuntado todavía.';
 }
 function en_monday(f){
   const a = f.alli, hay = (a && a.tareas) || [], quedan = a ? a.total - a.hechas : 0;
@@ -209,6 +209,27 @@ function reunidas(f){
     li.append(b);
     return li;
   }) : [crea('li', 'vacio', 'Ninguna grabada. Al grabar una, elige este proyecto y saldrá aquí.')]));
+}
+// Lo hecho en «Trabajar»: sus chats, y los archivos que salieron en ellos. Un clic abre el chat.
+function un_chat(c, texto, debajo){
+  const li = crea('li', 'ca-alli'), b = boton('', undefined, () => manos.chat(c));
+  b.append(crea('b', '', texto), crea('span', '', debajo));
+  b.title = 'Abrir el chat';
+  li.append(b);
+  return li;
+}
+function trabajado(f){
+  const t = f.trabajado || {chats:[], archivos:[], total:0}, de = c => {
+    const li = un_chat(c.id, c.titulo, [c.programa, c.cuando].filter(Boolean).join(' · '));
+    if(c.avance) li.children[0].append(crea('span', 'ca-avance', c.avance));
+    return li;
+  };
+  $('caChatsCuenta').textContent = t.total ? String(t.total) : '';
+  $('caChatsLista').replaceChildren(...(t.chats.length ? t.chats.map(de) : [crea('li', 'vacio', 'Ninguno todavía. Empieza uno aquí, o en un chat dile a LIV «este chat es de este proyecto».')]));
+  $('caChatsArchivos').replaceChildren(...(t.archivos.length ? t.archivos.map(a => un_chat(a.chat, a.nombre, (a.hecho ? 'hecho en ' : 'leído en ') + '«' + a.en + '»'))
+    : [crea('li', 'vacio', 'Aquí salen los archivos que LIV lee o hace en esos chats.')]));
+  $('caLoUltimo').replaceChildren(...(t.chats.length ? t.chats.slice(0, 3).map(de) : [crea('li', 'vacio', 'Nada todavía.')]));
+  $('caChatNuevo').onclick = () => manos.chatNuevo(t.de);
 }
 function actividad(f){
   const correos = f.correos || [], cambios = f.cambios || [];
@@ -249,7 +270,7 @@ function dinero(f, o){
   if(!d.falta) partes.push(crea('p', 'callado', 'Tal como está en Monday ahora. Yo no sumo ni calculo nada aquí.'), boton('ca-liso', 'Volver a mirar', () => manos.dinero(f.n)));
   caja.replaceChildren(...partes);
 }
-const HOJAS = {resumen:'caResumen', tareas:'caTareas', archivos:'caArchivos', reuniones:'caReuniones', finanzas:'caFinanzas', actividad:'caActividad'};
+const HOJAS = {resumen:'caResumen', chats:'caChats', tareas:'caTareas', archivos:'caArchivos', reuniones:'caReuniones', finanzas:'caFinanzas', actividad:'caActividad'};
 function ficha(f, o){
   for(const b of $('caHojas').children){
     b.setAttribute('aria-pressed', String(b.dataset.hoja === o.hoja));
@@ -262,7 +283,7 @@ function ficha(f, o){
   $('obraAbre').hidden = !(f.carpeta && f.carpeta_vale);
   $('caOtra').textContent = f.entrega_alli ? 'En Monday pone otra fecha: ' + f.entrega_alli + '.' : '';
   $('caOtra').hidden = !f.entrega_alli;
-  resumen(f); en_monday(f); acordado(f); reunidas(f); actividad(f); dinero(f, o); LivEntregado.pinta(f);
+  resumen(f); en_monday(f); acordado(f); reunidas(f); trabajado(f); actividad(f); dinero(f, o); LivEntregado.pinta(f);
   $('caPagos').replaceChildren(...LivCobro.registrados(f, {manda:manos.manda, monday:manos.monday, abre:manos.pago}));
 }
 function arranca(m){ manos = m; }

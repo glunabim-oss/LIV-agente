@@ -71,8 +71,15 @@ process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a 
   await hasta(async () => await js(`document.getElementById('hoja').hidden?'':document.getElementById('codigo').value`) === CODIGO, 'el codigo otra vez', 40);
   exige(true, 'si Android la rehace, el codigo no se pierde');
   exige(await js(`document.getElementById('app').hidden`), 'dentro de la app no se ofrece instalarla');
-  await js(`(()=>{const p=document.getElementById('pin'),o=document.getElementById('otro');p.value=o.value='482915';document.getElementById('hoja').requestSubmit()})()`);
-  await hasta(() => js(`location.pathname==='/liv'&&document.readyState==='complete'&&typeof LivAvisa==='object'`), 'LIV', 90);
+  // Si la red del emulador se corta al pulsar, la ventana lo dice y borra el PIN: se vuelve a poner, como haria una persona.
+  const alta = () => js(`(()=>{const p=document.getElementById('pin'),o=document.getElementById('otro');if(!p||p.value)return;p.value=o.value='482915';document.getElementById('hoja').requestSubmit()})()`);
+  await alta();
+  let cortes = 0;
+  await hasta(async () => {
+    if(await js(`location.pathname==='/liv'&&document.readyState==='complete'&&typeof LivAvisa==='object'`)) return true;
+    if(cortes < 3 && await js(`/No llego al servidor/.test(document.body.innerText)`)){ cortes++;console.log('     la red del emulador se corto al dar de alta: otra vez');await pausa(3000 * LENTO);await alta(); }
+    return false;
+  }, 'LIV', 90);
   exige(true, 'entra en LIV');
   console.log('     motor web:', (await js('navigator.userAgent')).match(/Chrome\/\S+/)[0], '· tactil:', await js(`matchMedia('(pointer: coarse)').matches`));
   console.log('     3D:', await js(`document.createElement('canvas').getContext('webgl2')?'encendido':'apagado'`));
@@ -233,13 +240,15 @@ process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a 
   sh('cmd media_session volume --stream 5 --set 5');
 
   // Del tamano de un telefono: con el teclado puesto queda sitio para lo que se escribe, y «atras» va paso a paso.
+  sh('settings put global hide_error_dialogs 1');                  // el cuelgue de otra app del emulador no tapa la nuestra
   sh('settings put secure show_ime_with_hard_keyboard 1');sh('wm size 1080x2340');sh('wm density 440');await pausa(4000 * LENTO);
   abre();await entra();
   await hasta(() => js(`document.body.dataset.celular==='si'`), 'que se ponga para telefono', 40);
   await js(`document.querySelector('#temas [data-escena="agenda"]').click()`);await pausa(1500);foto('7-telefono');
   await js(`document.getElementById('tareaAbre').click()`);await pausa(1200);
   const [x, y] = await js(`(()=>{const r=document.getElementById('tareaNota').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2].map(v=>Math.round(v*devicePixelRatio))})()`);
-  sh(`input tap ${x} ${y}`);
+  // En una maquina lenta un toque se puede perder: se insiste, como haria una persona.
+  for(let i = 0; i < 4 && !await js(`document.body.dataset.teclado==='si'`); i++){ sh(`input tap ${x} ${y}`);await pausa(4000 * LENTO); }
   await hasta(() => js(`document.body.dataset.teclado==='si'`), 'el teclado', 30);await pausa(1500);
   foto('8-teclado');
   const cabe = await js(`(()=>{const t=document.getElementById('tAgenda').getBoundingClientRect(),c=document.activeElement.getBoundingClientRect();return {panel:t.height/innerHeight,dentro:c.top>=0&&c.bottom<=innerHeight,alto:innerHeight}})()`);

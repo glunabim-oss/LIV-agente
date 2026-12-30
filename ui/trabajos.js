@@ -5,6 +5,7 @@
      LivTrabajos.trae()          volver a pedir la lista
      LivTrabajos.abre(cual)      un chat por su id, «otras» (lo pedido desde otras pestanas) o «» (empezar uno)
      LivTrabajos.nace(chat)      ha empezado uno: queda abierto
+     LivTrabajos.deProyecto(de)  empezar uno en la carpeta de un proyecto, que se hace si no estaba
      LivTrabajos.abierto()       cual se tiene delante
      LivTrabajos.carpeta()       donde ira el proximo
      LivTrabajos.titulo(cual)    como se llama
@@ -69,6 +70,11 @@ async function abre(cual,todo=false){
 function nuevo(donde=''){
   abre('');carpeta=donde;pinta();
   manos.escribe('');
+}
+async function deProyecto(de){
+  const x=await manda({hace:'a_proyecto',proyecto:de});
+  if(x)nuevo(x.carpeta);
+  return !!x;
 }
 function nace(chat){
   pedido++;lista++;
@@ -192,6 +198,8 @@ function pinta_cabeza(){
   if(!c)return;
   const lugar=$('trMueve'), op=(v,t)=>{const o=crea('option','',t);o.value=v;return o};
   lugar.replaceChildren(op('','Sin carpeta'),...d.carpetas.map(x=>op(x.id,x.nombre)));
+  // Un proyecto que aun no tiene carpeta: al elegirlo se hace, con su ID, y el chat queda en ella.
+  if((d.obras||[]).length){const g=crea('optgroup');g.label='Proyectos sin carpeta';g.append(...d.obras.map(o=>op('de:'+o.de,o.nombre)));lugar.append(g)}
   lugar.value=en?en.id:'';
   $('trBorra').textContent=borra===c.id?'¿Borrarlo del todo?':'Borrar';
   $('trBorra').classList.toggle('tr-seguro',borra===c.id);
@@ -220,7 +228,7 @@ function arranca(m){
   $('trNuevo').onclick=()=>nuevo();
   $('trVuelve').onclick=()=>nuevo();
   $('trCarpeta').onclick=()=>{edita=edita==='nueva'?'':'nueva';pinta();foco('trNombre')};
-  $('trMueve').onchange=()=>manda({hace:'mueve',id:abierto,carpeta:$('trMueve').value});
+  $('trMueve').onchange=()=>{const v=$('trMueve').value;manda(v.startsWith('de:')?{hace:'a_proyecto',id:abierto,proyecto:v.slice(3)}:{hace:'mueve',id:abierto,carpeta:v})};
   $('trRenombra').onclick=()=>{nombra=true;$('trNuevoNombre').value=titulo(abierto);pinta();foco('trNuevoNombre')};
   $('trPonNombre').onsubmit=async e=>{
     e.preventDefault();
@@ -240,6 +248,6 @@ function arranca(m){
   pinta();
   return trae();
 }
-return Object.freeze({arranca,trae,abre,nace,nuevo,titulo,empieza,sale,como:cual=>(suyo(cual)||{}).como||'',marchan:()=>d.chats.filter(c=>c.como==='marcha').map(c=>c.id),abierto:()=>abierto,carpeta:()=>carpeta,
+return Object.freeze({arranca,trae,abre,nace,nuevo,deProyecto,titulo,empieza,sale,como:cual=>(suyo(cual)||{}).como||'',marchan:()=>d.chats.filter(c=>c.como==='marcha').map(c=>c.id),abierto:()=>abierto,carpeta:()=>carpeta,
   otras(hay){if(hay===hayOtras)return;hayOtras=hay;if(!hay&&abierto==='otras')abierto='';pinta()}});
 })();

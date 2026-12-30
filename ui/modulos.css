@@ -313,6 +313,7 @@ summary.icono::-webkit-details-marker{display:none}
 .ca-alli button:disabled{cursor:default}
 .panel .ca-alli b{font-size:14px;font-weight:600;white-space:normal;overflow-wrap:anywhere;color:var(--texto)}
 .ca-alli span{font-size:12.5px;color:var(--apagado);overflow-wrap:anywhere}
+.ca-alli span.ca-avance{color:var(--suave);line-height:1.4;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .ca-alli span.tarde{color:var(--aviso-hondo)}
 
 /* ----- un proyecto entero, por hojas ----- */
@@ -321,6 +322,10 @@ summary.icono::-webkit-details-marker{display:none}
 .ca-hoja .obra-botones .mas:not(:disabled){color:var(--enlace)}
 .ca-hoja .busca{margin:0 0 8px}
 .ca-hacer{flex:none;padding-top:0;justify-content:flex-end}
+.panel li.apunte.de-reunion button{grid-column:1/-1;grid-row:2;display:flex;flex-direction:column;gap:2px;width:100%;padding:8px 10px;border:0;border-left:3px solid var(--acento);border-radius:0 8px 8px 0;background:var(--hueco);font:inherit;text-align:left;cursor:pointer}
+.panel li.apunte.de-reunion button:hover{background:var(--alza)}
+.panel li.apunte.de-reunion b{font-size:14px;font-weight:600;white-space:normal;overflow-wrap:anywhere;color:var(--texto)}
+.panel li.apunte.de-reunion button span{font-size:13px;line-height:1.45;white-space:normal;overflow-wrap:anywhere;color:var(--suave)}
 .ca-hojas{flex:none;flex-wrap:wrap;gap:6px 22px;padding-bottom:2px;border-bottom:1px solid var(--borde)}
 .ca-hojas button[hidden]{display:none}
 .ca-hoja{flex:1;min-height:0;overflow-y:auto;padding-right:6px;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}

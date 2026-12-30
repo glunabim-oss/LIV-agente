@@ -86,6 +86,16 @@ def leido(ruta) -> None:
         pass
 
 
+def de_chat(chat: str) -> list[tuple[str, bool]]:
+    """Los de ese chat por su nombre: los que se hicieron en el (True) y los que se leyeron, el ultimo primero."""
+    try:
+        d = _lee(chat)
+    except Fallo:
+        return []
+    nombre = lambda r: re.split(r"[\\/]", str(r))[-1]                                                     # noqa: E731
+    return [(nombre(d[k]["ruta"]), True) for k in ("word", "pdf") if (d.get(k) or {}).get("ruta")] + [(nombre(r), False) for r in reversed(d.get("leidos", []))]
+
+
 def hereda() -> None:
     """Lo que se hablaba con ella acaba de pasar a su chat: lo que leyo antes es de este trabajo."""
     sueltos, _SUELTOS[:] = list(_SUELTOS), []

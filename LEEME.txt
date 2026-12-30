@@ -767,7 +767,13 @@ recibe lo hablado en ese, no lo de los demás.
 - «+ Carpeta» crea una. Al escribir te ofrece tus proyectos; también puede ser
   cualquier otro nombre. El «+» de una carpeta empieza un chat dentro de ella.
 - Si al empezar nombras un proyecto que ya tiene carpeta, el chat va a ella.
-- Para moverlo a otra carpeta, elígela arriba, junto a su nombre.
+- Para moverlo a otra carpeta, elígela arriba, junto a su nombre. Ahí salen
+  también tus proyectos sin carpeta, los de Monday incluidos: al elegir uno se
+  crea la suya, con su ID y su nombre.
+- O díselo a LIV en el chat: «crea la carpeta de este proyecto y mete este chat»
+  o «este chat es del ID-014». Es al momento y no pide permiso. Si encajan
+  varios proyectos, pregunta. Si ya sabe de cuál es, lo pone ella sola.
+- Lo de esos chats sale en la ficha del proyecto, en «Chats».
 - Para cambiar el nombre de una carpeta o quitarla, pasa el ratón por ella y
   pulsa los tres puntos. Al quitarla, sus chats se quedan, en «Sin carpeta».
 - «Borrar» quita ese chat del todo (pide dos clics). No deshace nada de lo que
@@ -1572,6 +1578,13 @@ enseña al lado; «Ver proyecto», o un segundo clic, abre su ficha:
 - Finanzas: sus renglones en tus tableros de Finanzas de Monday, tal como
   están: LIV no suma ni calcula. Se miran al abrir esta hoja. Qué tableros
   son de Finanzas lo dice tu guía («Área: Finanzas»).
+- Chats: los de «Trabajar» que están en su carpeta, con los archivos que LIV leyó
+  o hizo en ellos. Un clic abre el chat, y se puede empezar uno nuevo. Una
+  carpeta tuya se reconoce por el ID que lleve delante, o por llamarse igual.
+- Las reuniones grabadas entran solas en la bitácora, con su día, quién estuvo y
+  el resumen, en cuanto LIV sabe de qué proyecto son: por su título o porque el
+  acta nombra uno solo. Si no está claro, te lo dice y lo eliges en Reuniones.
+  Los acuerdos y las tareas siguen esperando a que apruebes el acta.
 - Actividad: la bitácora (una nota se quita con dos clics), sus correos y lo
   que LIV ha cambiado en sus planos y en sus tareas de Monday.
 Uno que solo está en Monday se ve igual; «Traerlo a LIV» lo apunta también

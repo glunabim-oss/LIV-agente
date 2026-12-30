@@ -10,7 +10,7 @@ from __future__ import annotations
 import datetime as dt
 import re
 
-from . import agenda, aprueba_acta, cobros, correo, entregado, monday, monday_api, monday_areas, monday_proyectos, monday_tablero, pagado, pc, proyectos, reunion, reuniones_vista, tareas, vinculos
+from . import agenda, aprueba_acta, cobros, correo, entregado, monday, monday_api, monday_areas, monday_proyectos, monday_tablero, obra_chats, pagado, pc, proyectos, reunion, reuniones_vista, tareas, vinculos
 from .errores import Fallo
 
 CONGELADO = re.compile(r"congelad|en pausa|pausad|suspendid|paralizad|stand.?by", re.I)
@@ -93,8 +93,11 @@ def _alli(m: dict, hoy: dt.date) -> dict:
             "hechas": suyo.get("hechas") or 0, "tareas": abiertas, "etapas": _etapas(m), "actual": _actual(_etapas(m))}
 
 
-def _reuniones(n: int, hoy: dt.date) -> list[dict]:
-    suyas = [r for r in reunion.lee()["reuniones"] if n and r["proyecto"] == n]
+def _reuniones(n: int) -> list[dict]:
+    return [r for r in reunion.lee()["reuniones"] if n and r["proyecto"] == n]
+
+
+def _filas_reuniones(suyas: list[dict], hoy: dt.date) -> list[dict]:
     return [reuniones_vista.fila(r, hoy) for r in sorted(suyas, key=lambda r: (r["cuando"], r["id"]), reverse=True)[:30]]
 
 
@@ -111,11 +114,15 @@ def viste(base: dict, elegido=None, ahora: dt.datetime | None = None) -> dict:
         uno = _como_uno(o)
         ficha = proyectos._ficha_vista(uno, [], ahora)
     if ficha and o:
+        suyas = _reuniones(o["p"]["id"] if o["p"] else 0)
+        pasado = reuniones_vista.eventos(suyas, hoy)
         ficha = {**ficha, **_fila(o, reparto.get(o["p"]["id"], []) if o["p"] else [], hoy), "solo_monday": o["p"] is None,
-                 "alli": _alli(o["m"], hoy) if o["m"] else None, "reuniones": _reuniones(o["p"]["id"] if o["p"] else 0, hoy),
+                 "alli": _alli(o["m"], hoy) if o["m"] else None, "reuniones": _filas_reuniones(suyas, hoy),
+                 "bitacora": sorted([*ficha["bitacora"], *pasado], key=lambda a: a["t"], reverse=True), "notas": ficha["notas"] + len(pasado),
                  "acordado": aprueba_acta.de_proyecto(o["p"]["id"] if o["p"] else 0, hoy),
                  "entregado": entregado.vista(o["p"], hoy), "pagos": pagado.vista(o["p"], cobros.siguen()),
-                 "enlace": vinculos.enlace(o, obras), "correos": vinculos.correos(o, obras, correo.visto().get("lista")), "cambios": vinculos.cambios(o, obras)}
+                 "enlace": vinculos.enlace(o, obras), "correos": vinculos.correos(o, obras, correo.visto().get("lista")), "cambios": vinculos.cambios(o, obras),
+                 "trabajado": obra_chats.vista(o, obras)}
         ficha["entrega_larga"] = agenda.fecha_larga(dt.date.fromisoformat(ficha["entrega"])) if ficha["entrega"] else ""
         otra = o["m"]["dia"] if o["p"] and o["m"] else ""
         ficha["entrega_alli"] = agenda.fecha_larga(dt.date.fromisoformat(otra)) if otra and otra != ficha["entrega"] else ""

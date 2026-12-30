@@ -77,7 +77,7 @@ def titulo_de(dicho) -> str:
 def _nombrada(dicho, carpetas: list) -> str:
     """La carpeta de proyecto que se nombra al pedir algo, con su ID o sin el. Si encajan varias, ninguna: no se adivina."""
     dichas = proyectos._palabras(dicho)
-    son = [c["id"] for c in carpetas if c.get("proyecto")
+    son = [c["id"] for c in carpetas if (c.get("proyecto") or proyectos.ID_DELANTE.match(c["nombre"]))
            and proyectos._seguidas(proyectos._palabras(proyectos.ID_DELANTE.sub("", c["nombre"]) or c["nombre"]), dichas)]
     return son[0] if len(son) == 1 else ""
 
@@ -193,16 +193,16 @@ def _libre(carpetas: list, nombre: str, menos: str = "") -> None:
         raise Fallo(f"Ya tienes una carpeta «{nombre}».", "CARPETA_REPETIDA", 409)
 
 
-def carpeta_nueva(nombre) -> str:
-    """Una carpeta. Si se llama como un proyecto apuntado, queda unida a el."""
+def carpeta_nueva(nombre, proyecto: int = 0) -> str:
+    """Una carpeta. Si se llama como un proyecto apuntado, o se dice cual, queda unida a el y lleva su ID delante."""
     with hoja.CERROJO:
         todo, nombre = _todo(), _texto(nombre, NOMBRE, "la carpeta")
         if len(todo["carpetas"]) >= CARPETAS:
             raise Fallo("Hay demasiadas carpetas.", "CARPETAS_LLENO", 409)
         suyo = agenda._plano(nombre)
-        p = next((p for p in proyectos._todo()["proyectos"] if suyo in (agenda._plano(p["nombre"]), agenda._plano(p["codigo"]))), None)
+        p = next((p for p in proyectos._todo()["proyectos"] if p["id"] == proyecto or not proyecto and suyo in (agenda._plano(p["nombre"]), agenda._plano(p["codigo"]))), None)
         if p:
-            nombre = p["nombre"][:NOMBRE]
+            nombre = (proyectos.con_id(p["nombre"])[0] or p["nombre"])[:NOMBRE].strip()
         _libre(todo["carpetas"], nombre)
         una = {"id": "c_" + uuid.uuid4().hex[:12], "nombre": nombre, "proyecto": p["id"] if p else 0}
         todo["carpetas"].append(una)

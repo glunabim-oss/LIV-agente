@@ -353,10 +353,16 @@ def _abrible(clase, nombre, donde) -> str:
     return ""
 
 
+LA_MIA = re.compile(r"\b(ventana|panel|columna|pantalla|pestaña|programa|app)\s+de\s+LIV\b", re.I)
+
+
 def tarea_de(a: dict) -> str:
     tarea = str(a.get("tarea") or "").strip()
     if len(tarea) < 8:
         raise Fallo("No dice qué hay que hacer.", "MANEJO_VACIO", 400)
+    if LA_MIA.search(tarea):                      # no puede tocarla: se sabe antes de gastar nada
+        raise Fallo("La ventana de LIV no se maneja con el ratón. Sus chats y carpetas se ordenan con ordenar_chats; lo demás, con la herramienta de cada cosa. Si no la hay, "
+                    "dile a la persona dónde se hace.", "MANEJO_MIA", 409)
     return tarea[:LARGO]
 
 
@@ -366,7 +372,7 @@ def detalle(a: dict) -> str:
         raise Fallo("Manejar el PC solo funciona en Windows.", "SOLO_WINDOWS", 501)
     return (tarea_de(a) + "\n\nLIV usará el ratón y el teclado, y Claude verá tu pantalla mientras dure. "
             "Mueve el ratón o pulsa Esc y lo suelta todo. "
-            f"Como mucho gastará {TOPE_USD:.2f} $.")
+            f"No puede gastar más de {TOPE_USD:.2f} $: si llegara ahí, se para sola.".replace(".", ",", 1))
 
 
 def usa(a: dict, cliente, modelo: str, para=None, avisa=None, dicen=None, mesa=None, cartel=None) -> tuple[str, float]:

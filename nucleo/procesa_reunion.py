@@ -116,12 +116,33 @@ def _trabaja(n: int) -> None:
     titulo = propuesto if propuesto and not r["a_mano"] else r["titulo"]
     gasto = {"usd": round(r["gasto"]["usd"] + usd, 5), "creditos": r["gasto"]["creditos"]}
     hecha = reunion.cambia(n, estado="lista", acta=acta, titulo=titulo, gasto=gasto, fallo=r["fallo"] if r["a_medias"] else "",
-                    proyecto=r["proyecto"] or proyectos.de_texto(titulo))
+                    proyecto=r["proyecto"] or _de_cual(titulo, acta))
     registro.apunta({"reunion": hecha["titulo"], "fin": "acta", "usd": round(usd, 5), "motor": hecha["motor"],
                      "segundos": round(time.time() - empezo, 1)})
     cuantos = [f"{len(acta['acuerdos'])} acuerdo" + ("s" if len(acta["acuerdos"]) != 1 else ""),
                f"{len(acta['pendientes'])} pendiente" + ("s" if len(acta["pendientes"]) != 1 else "")]
-    _cuenta(hecha, f"Ya tengo el acta de «{hecha['titulo']}»: {cuantos[0]} y {cuantos[1]}. Está en la pestaña Reuniones.")
+    _cuenta(hecha, f"Ya tengo el acta de «{hecha['titulo']}»: {cuantos[0]} y {cuantos[1]}. {_donde(hecha)}")
+
+
+def _de_cual(titulo: str, acta: dict) -> int:
+    """El proyecto de una reunion que no lo tenia dicho: el que nombra su titulo; si no, el unico del resumen; si no, el unico de
+    toda el acta. Con varios en el mismo sitio no se sigue buscando ni se adivina: 0."""
+    todo = [acta.get("resumen"), *(x for t in acta.get("temas") or [] for x in (t.get("tema"), t.get("dicho"))), *(a if isinstance(a, str) else a.get("que") for a in acta.get("acuerdos") or [])]
+    for texto in (titulo, acta.get("resumen"), "\n".join(str(x) for x in todo if x)):
+        n = proyectos.de_texto(texto)
+        if n:
+            return n
+    return 0
+
+
+def _donde(r: dict) -> str:
+    """Donde ha quedado el resumen, o que falta para que quede en su proyecto."""
+    suyo = reunion.nombre_proyecto(r)
+    if suyo:
+        return f"Su resumen ya sale en la ficha de «{suyo}», con la fecha de la reunión. Si no es de ese proyecto, cámbialo en la pestaña Reuniones."
+    if proyectos._todo()["proyectos"]:
+        return "No tengo claro de qué proyecto es: elígelo en la pestaña Reuniones y su resumen quedará en la ficha."
+    return "Está en la pestaña Reuniones."
 
 
 def _pasa_a_texto(r: dict) -> bool:

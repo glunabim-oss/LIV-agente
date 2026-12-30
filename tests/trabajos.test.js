@@ -258,3 +258,14 @@ test('Si no se pudo pedir, lo escrito se queda; y lo que ya hace el PC no se qui
   assert.match(v.ids.trTodo.children[0].textContent,/uno te necesita en el PC/);
   assert.match(v.ids.trParaPc.textContent,/<b>3<\/b> capas/,'lo que contestó, como texto');
 });
+
+test('Un chat se pone en un proyecto que aún no tiene carpeta, y desde el proyecto se empieza uno',async()=>{
+  const v=await abre({...PANEL(),obras:[{de:'m9',nombre:'ID-031 Clínica Sur'}]},{dame:(ruta,c,d)=>c.hace==='a_proyecto'?{...d,id:c.id||'',carpeta:C1}:undefined});
+  await v.T.abre(B);
+  const g=v.ids.trMueve.children.at(-1);
+  assert.deepEqual([g.label,g.children.map(o=>[o.value,o.textContent])],['Proyectos sin carpeta',[['de:m9','ID-031 Clínica Sur']]]);
+  v.ids.trMueve.value='de:m9';await v.ids.trMueve.onchange();
+  assert.deepEqual(v.pedidos.at(-1),['trabajo',{hace:'a_proyecto',id:B,proyecto:'m9'}]);
+  assert.equal(await v.T.deProyecto('m9'),true);
+  assert.deepEqual([v.pedidos.at(-1)[1],v.T.abierto(),v.T.carpeta()],[{hace:'a_proyecto',proyecto:'m9'},'',C1]);
+});

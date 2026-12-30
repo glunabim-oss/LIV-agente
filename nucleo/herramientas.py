@@ -18,7 +18,7 @@ from typing import Callable
 from .errores import Fallo
 from .propuesta import Propuesta
 from . import (agenda, aprendido, aprueba_acta, archivos, avisos, cobros, consumo, contactos, correo, cuaderno, declara, diario, edita, ejecuta_correo, encargos, entrega, entregado, gemela,
-               graba_reunion, habilidades, historial, informes, iniciativa, manejo, memoria, monday, monday_agentes, monday_tablero, pagado, paginas, pantallas, para_pc, pc,
+               graba_reunion, habilidades, historial, informes, iniciativa, manejo, memoria, monday, monday_agentes, monday_tablero, obra_chats, pagado, paginas, pantallas, para_pc, pc,
                pedidos, personalidad, plano, programas, proyectos, repartir, reuniones, reuniones_vista, rutinas, tablero, taller, tareas, tiempo, vinculos, vista, whatsapp)
 
 
@@ -833,7 +833,7 @@ CATALOGO = (
         "nombre en `proyecto`, y sus citas, con apuntar_cita nombrándolo en el título.",
         {"proyecto": {**TEXTO, "description": "Opcional. El nombre, el código o el n.º del proyecto, para ver su ficha."},
          "cerrados": {"type": "boolean", "description": "true para que la lista traiga también los cerrados."}},
-        lambda a: proyectos.dice(a.get("proyecto"), a.get("cerrados")) + (vinculos.dice(a["proyecto"]) + aprueba_acta.acordado(a["proyecto"]) + cuaderno.junto(a["proyecto"]) if a.get("proyecto") else ""),
+        lambda a: proyectos.dice(a.get("proyecto"), a.get("cerrados")) + (vinculos.dice(a["proyecto"]) + aprueba_acta.acordado(a["proyecto"]) + cuaderno.junto(a["proyecto"]) + obra_chats.dice(a["proyecto"]) if a.get("proyecto") else ""),
         lambda a: "proyectos" + (" · " + _corta(a.get("proyecto"), 40) if a.get("proyecto") else ""), sale=True),
     Herramienta(
         "apuntar_proyecto",
@@ -1465,6 +1465,18 @@ CATALOGO = (
          "fotos": {"type": "boolean", "description": "Opcional. Verdadero si necesita las imágenes que acaba de mandar la persona."},
          "pedido": {**TEXTO, "description": "Para quitar: su identificador, el que sale en `ver`."}},
         lambda a: para_pc.usa(a, gemela.lo_lleva_el_pc(), taller.ultimas), para_pc.ve, ("accion",), detalle=para_pc.detalle, recela=lambda a: a.get("accion") != "ver"),
+    Herramienta(
+        "ordenar_chats",
+        "Ordena los chats de «Trabajar», los de la columna de la izquierda: pone uno en la carpeta de su proyecto (la crea si no está, con su ID y su nombre) y así sale en la ficha "
+        "del proyecto con lo que se haga en él; o en una carpeta cualquiera, o le cambia el título. Es al momento y no gasta: no uses el ratón para esto. Si estás en un chat de "
+        "«Trabajar» y ya se sabe de qué proyecto es, ponlo tú sin preguntar, una vez. No es para carpetas del disco. Lo que se acabe o se decida en un proyecto se apunta "
+        "además en su bitácora, en una línea, con anotar_proyecto.",
+        {"proyecto": {**TEXTO, "description": "El proyecto: su ID, su nombre o los dos («ID-0160 Loteo Norte»)."},
+         "carpeta": {**TEXTO, "description": "Solo si no es de un proyecto: el nombre de la carpeta."},
+         "titulo": {**TEXTO, "description": "Opcional. Cómo se llama ahora el chat, de dos a seis palabras."},
+         "chat": {**TEXTO, "description": "Opcional. El título de otro chat. Sin él, este en el que estáis."}},
+        # A un proyecto que ya existe, sin mas; un nombre libre, si antes se ha leido algo de otros, con un clic: queda guardado.
+        obra_chats.usa, obra_chats.ve, (), recela=lambda a: bool(a.get("carpeta") or a.get("titulo"))),
 )
 
 # La busqueda en internet la hace Anthropic en sus servidores: aqui solo se pide.
@@ -1498,7 +1510,7 @@ SIN_TEMA = ("recordar", "olvidar", "habilidad", "guardar_habilidad", "borrar_hab
             "modelar_aparte", "colocar_ventana",
             # Abrir AutoCAD o mirar la pantalla no es querer ver «Tu PC»: la ventana se queda donde esta.
             "abrir", "ver_pantalla", "ejecutar", "usar_el_pc", "plano_autocad",
-            "cambios_en_planos", "repartir", "informe", "lo_aprendido", "al_pc")
+            "cambios_en_planos", "repartir", "informe", "lo_aprendido", "al_pc", "ordenar_chats")
 # Con estas se esta trabajando: la ventana pasa a «Trabajar», que es donde se ve lo que se va haciendo.
 TRABAJA = ("usar_programa", "usar_el_pc", "modelar_aparte", "plano_autocad", "informe")
 _TEMA = {nombre: tema_ for tema_, nombres in TEMAS.items() for nombre in nombres}

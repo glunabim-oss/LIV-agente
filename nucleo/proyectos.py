@@ -961,7 +961,7 @@ def _ficha_vista(p: dict, suyas: list[dict], ahora: dt.datetime) -> dict:
                       for inicio, _fin, c in _citas(p, ahora)],
             "gente": [{"n": c["id"], "nombre": c["nombre"], "empresa": c["empresa"], "nota": c["nota"],
                        "correo": c["correo"], "telefono": c["telefono"]} for c in _gente(p)],
-            "bitacora": [{"k": a["id"], "cuando": _cuando_nota(a["cuando"], hoy), "texto": a["texto"]}
+            "bitacora": [{"k": a["id"], "t": a["cuando"], "cuando": _cuando_nota(a["cuando"], hoy), "texto": a["texto"]}
                          for a in notas[:A_LA_VISTA]],
             "notas": len(notas),
             "carpeta": str(base) if base is not None else p["carpeta"], "carpeta_vale": base is not None,

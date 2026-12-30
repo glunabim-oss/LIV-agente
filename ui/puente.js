@@ -1816,6 +1816,7 @@ const MANOS={
   llega:cual=>{LivPermisos.escena(cual);miraHilos();miraTurno();if(cual==='charla'){LivTrabajos.trae();if(LivTrabajos.abierto()==='otras'&&!hayDe('trabajo'))LivTrabajos.abre('')}if(avisoDe==='trabajo'&&cual==='charla')aviso()},
   esTrabajo:()=>esTrabajo(),
   // Dejar una frase empezada en la barra, para que la acabes tú.
+  chat:id=>{LivEscenas.pon('charla');LivTrabajos.abre(id)},chatNuevo:async de=>{if(await LivTrabajos.deProyecto(de))LivEscenas.pon('charla')},
   avisa:(texto,botones)=>aviso(texto,false,botones,!!botones),
   escribe:texto=>{LivEscenas.escribir(true);$('dicho').value=texto;$('dicho').focus()},
   calla:()=>callaYa(),

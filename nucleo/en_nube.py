@@ -14,7 +14,7 @@ recordar olvidar avisar avisos_puestos quitar_aviso habilidad guardar_habilidad 
 pensar_a_fondo lo_hablado borrar_lo_hablado rutina rutinas correo leer_correo enviar_correo guardar_borrador agenda apuntar_cita cambiar_cita borrar_cita
 enviar_cita tareas apuntar_tarea cambiar_tarea borrar_tarea contactos apuntar_contacto cambiar_contacto borrar_contacto proyectos apuntar_proyecto
 cambiar_proyecto anotar_proyecto borrar_proyecto reuniones usar_acta programas usar_programa leer_pagina mostrar monday monday_anotar monday_agente
-monday_responder consumo mirar_web resumen_y_avisos registrar_pago pedido_de_correo repartir entregas apuntar_entrega pagos lo_aprendido al_pc
+monday_responder consumo mirar_web resumen_y_avisos registrar_pago pedido_de_correo repartir entregas apuntar_entrega pagos lo_aprendido al_pc ordenar_chats
 """.split())
 
 RUTAS = frozenset("""

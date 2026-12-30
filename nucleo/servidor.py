@@ -23,7 +23,7 @@ from pathlib import Path
 
 from . import (MOVIL, TRAE, VERSION, actualiza, agenda, aprendido, aprueba_acta, averias, avisos, cartera, cobros, conectores, control, copia, copia_plano, correo, cuaderno, declara, despacho, diario,
                ejecuta_correo, en_nube, encargos, enlace, entrega, escenas, estante, fluida, gemela, gente, graba_reunion, habilidades, historial, informes, iniciativa, instala, lugar, maquetas, maquina, monday,
-               monday_agentes, monday_guia, monday_proyectos, monday_tablero, montaje, nube, oye, para_pc, pc, papelera, pedidos, pestillo, procesa_reunion, procesos, programas, proyectos, recados, reunion, reuniones,
+               monday_agentes, monday_guia, monday_proyectos, monday_tablero, montaje, nube, obra_chats, oye, para_pc, pc, papelera, pedidos, pestillo, procesa_reunion, procesos, programas, proyectos, recados, reunion, reuniones,
                reuniones_vista, rutinas, tablero, taller, tareas, tecla, tiempo, vista_plano, vozpro)
 from .coordinador import Coordinador
 from .errores import Fallo
@@ -670,7 +670,7 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
             else:
                 self._responde(_json({"planos": historial.por_plano(), "guarda": copia_plano.GUARDA, "donde": copia_plano.DONDE}))
         elif ruta == "trabajos":
-            self._responde(_json({**a.trabajos(), **_para_su_pc()}))
+            self._responde(_json({**obra_chats.por_poner(a.trabajos()), **_para_su_pc()}))
         elif ruta == "trabajo_abre":
             # Un chat entero: lo que se pidio y lo que paso. El turno en marcha no va: lo cuenta la sesion.
             chat = str(dato.get("id") or "")
@@ -690,13 +690,15 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
                 tocado = {"pedido": para_pc.pide(dato.get("que"), programa=dato.get("programa"))["id"]}
             elif dato.get("hace") == "quita_pc":
                 tocado = {"pedido": para_pc.quita(str(dato.get("id") or ""))["id"]}
+            elif dato.get("hace") == "a_proyecto":  # a la carpeta de su proyecto, que se hace si no estaba
+                tocado = obra_chats.a_proyecto(dato.get("proyecto"), dato.get("id") or "")
             else:
                 tocado = trabajos.haz(dato, a.en_marcha())
             if dato.get("hace") == "borra":
                 a.olvida_trabajo(tocado["id"])
                 informes.borra(tocado["id"])
                 maquetas.borra_chat(tocado["id"])
-            self._responde(_json({**a.trabajos(), **_para_su_pc(), **tocado}))
+            self._responde(_json({**obra_chats.por_poner(a.trabajos()), **_para_su_pc(), **tocado}))
         elif ruta == "taller_imagen":
             # Una imagen para LIV, en el cuerpo; o quitar una (`quita`) o todas.
             puesta = 0
