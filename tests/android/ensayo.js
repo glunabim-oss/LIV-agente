@@ -53,7 +53,16 @@ process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a 
   await entra();
   await hasta(() => js(`document.getElementById('hoja')&&!document.getElementById('hoja').hidden`), 'la entrada', 60);
   foto('1-entrada');
-  exige(await js(`document.getElementById('codigo').value`) === CODIGO, 'se abre con el codigo puesto');
+  await hasta(async () => await js(`document.getElementById('codigo').value`) === CODIGO, 'el codigo', 30);
+  exige(true, 'se abre con el codigo puesto');
+  // Android la cierra por detras (memoria, un cambio del sistema) y al volver el codigo sigue ahi.
+  sh('input keyevent KEYCODE_HOME');await pausa(2500 * LENTO);
+  const antes = sh('pidof lab.gela.liv');sh('am kill lab.gela.liv');
+  await hasta(() => { try{ return sh('pidof lab.gela.liv') !== antes; }catch(e){ return true; } }, 'que Android la cierre', 20);
+  sh('am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n lab.gela.liv/.Ventana');
+  await entra();
+  await hasta(async () => await js(`document.getElementById('codigo').value`) === CODIGO, 'el codigo otra vez', 40);
+  exige(true, 'si Android la rehace, el codigo no se pierde');
   exige(await js(`document.getElementById('app').hidden`), 'dentro de la app no se ofrece instalarla');
   await js(`(()=>{const p=document.getElementById('pin'),o=document.getElementById('otro');p.value=o.value='482915';document.getElementById('hoja').requestSubmit()})()`);
   await hasta(() => js(`location.pathname==='/liv'&&document.readyState==='complete'&&typeof LivAvisa==='object'`), 'LIV', 90);

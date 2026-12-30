@@ -68,7 +68,15 @@ public final class Ventana extends Activity {
                 return i;
             });
         }
-        abre(getIntent());
+        // Si Android la rehace, sigue por donde iba: lo que trajo la orden que la abrio ya se uso.
+        if (guardado != null) pedida = guardado.getString("pedida", "");
+        abre(guardado == null ? getIntent() : new Intent());
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle guarda) {
+        super.onSaveInstanceState(guarda);
+        guarda.putString("pedida", pedida);
     }
 
     @Override
@@ -88,7 +96,7 @@ public final class Ventana extends Activity {
         if (nueva) pinta();
         if (aviso != null) Voz.calla();
         if (codigo != null && codigo.matches("[A-Za-z0-9-]{8,20}")) pide(casa + "/?alta#" + codigo);
-        else if (nueva || aviso != null && sinRed != null) pide(aviso == null ? casa + "/" : casa + "/?aviso=" + Uri.encode(aviso));
+        else if (nueva || aviso != null && sinRed != null) pide(aviso != null ? casa + "/?aviso=" + Uri.encode(aviso) : pedida.isEmpty() ? casa + "/" : pedida);
         else if (aviso != null) dice("liv-aviso", JSONObject.quote(aviso));
         i.removeExtra("aviso");
         i.removeExtra("codigo");
@@ -291,7 +299,7 @@ public final class Ventana extends Activity {
         @Override
         public void onPageFinished(WebView v, String url) {
             if (fallo) return;
-            pedida = Casa.direccion(Ventana.this) + "/";
+            if (!url.startsWith(Casa.direccion(Ventana.this) + "/?alta")) pedida = Casa.direccion(Ventana.this) + "/";     // el codigo hace falta hasta entrar
             if (sinRed == null) return;
             marco.removeView(sinRed);
             sinRed = null;
@@ -309,12 +317,11 @@ public final class Ventana extends Activity {
 
         @Override
         public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail que) {
-            String antes = esta;
             marco.removeView(web);                         // Android le quito la memoria: se vuelve a abrir, en vez de cerrarse la app
             web.destroy();
             esta = "";
             pinta();
-            pide(antes.startsWith(Casa.direccion(Ventana.this) + "/?alta") ? antes : Casa.direccion(Ventana.this) + "/");
+            pide(pedida);
             return true;
         }
     }
