@@ -774,6 +774,7 @@ def cambia(cual, nombre=None, cliente=None, codigo=None, entrega=None, estado=No
 def _renombra(d: dict) -> None:
     """El proyecto toma su nombre nuevo, y las tareas que decian el de antes pasan a decir ese: siguen siendo suyas."""
     todo = _todo()
+    por_acabar.se_ha_leido("PROYECTOS")
     p = next((p for p in todo["proyectos"] if p["creado"] == d["creado"]), None)
     if p is None:
         return                                   # lo ha borrado

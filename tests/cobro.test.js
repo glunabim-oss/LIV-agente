@@ -136,6 +136,15 @@ test('A medias se vuelve a mirar, y luego se ofrece solo lo que falta',async()=>
   assert.equal(t.querySelectorAll('select').length,1,'la cuota ya no se elige');
   assert.ok(t.boton('Registrar lo que falta')&&t.boton('Dejarlo así')&&!t.boton('Descartar'));
 });
+test('Lo que LIV no sabe comparar lo cierra la persona, y solo entonces se le ofrece',async()=>{
+  const {C,manos,visto}=monta(()=>LISTO({como:'hecho',texto:'Está en Monday.',a_mirar:[]}));
+  const t=C.tarjeta(LISTO({como:'medias',texto:'No sé comparar «Medio»: míralo tú.',a_mirar:['Medio']}),manos);
+  t.boton('Lo he mirado y está bien').onclick();
+  await pausa();
+  assert.deepEqual(visto.pedido,[{que:'visto',id:'a1'}]);
+  assert.match(t.textContent,/Registrado en Monday/);
+  assert.equal(C.tarjeta(LISTO({como:'medias',texto:'Falta algo'}),manos).boton('Lo he mirado y está bien'),undefined);
+});
 test('En la ficha del proyecto salen sus pagos, cómo están en Monday y los que no tienen proyecto',()=>{
   const uno=(mas={})=>({uid:'u1',importe:'1250000',moneda:'CLP',fecha:'23/12/2026',apuntado:'29/12/2026',quien:'Hidrotec <b>',cuota:{id:'30001',nombre:'Nave',senas:'N° Cuota: 1'},tablero:{id:'301',nombre:'Pagos clientes'},
     papel:'c.pdf',correo:null,como:'bien',dice:'Comprobado en Monday: está como se pidió.',visto:'29/12/2026 a las 16:40',cobro:'',...mas});

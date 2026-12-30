@@ -25,13 +25,15 @@ from .errores import Fallo
 FORMATO = 1                      # si cambia lo que hay dentro de estos archivos, sube: dos LIV con otro formato no se mezclan
 VIVO = 90                        # segundos sin noticias del PC para darlo por apagado
 CALLADO = 45                     # segundos sin llegar al servidor para que el PC suelte lo de fondo: bastantes menos, para que no coincidan
-PESA = 6 * 1024 * 1024           # lo mas que pesa un archivo suelto que se comparte
+PESA = 11 * 1024 * 1024          # lo mas que pesa un archivo suelto que se comparte: en base64 cabe en lo que acepta la puerta
 
 # Cada archivo y el cerrojo de quien lo lleva: nadie lee, cambia y guarda mientras se pone lo del otro.
 COMPARTE = {"AGENDA": agenda.CERROJO, "TAREAS": tareas.CERROJO, "CONTACTOS": contactos.CERROJO, "PROYECTOS": proyectos.CERROJO, "VINCULOS": vinculos.CERROJO,
             "REUNIONES": reunion.CERROJO, "ACUERDOS": reunion.CERROJO, "ENTREGADO": entregado.CERROJO, "PAGADO": pagado.CERROJO, "COBROS": cobros._CERROJO,
             "PEDIDOS": pedidos._CERROJO, "MEMORIA": memoria.CERROJO, "APRENDIDO": aprendido.CERROJO, "AVISOS": avisos.CERROJO, "RUTINAS": rutinas.CERROJO, "INICIATIVA": iniciativa.CERROJO,
             "MONDAY": monday._CERROJO, "MONDAY_AGENTES": monday_agentes._CERROJO, "MONDAY_GUIA": lugar._ESCRIBE, "PARA_PC": para_pc.CERROJO}
+# Los que hablan unos de otros (una tarea dice el nombre de su proyecto; un vinculo, el numero de un contacto): llegan juntos o no llegan.
+JUNTOS = ("AGENDA", "TAREAS", "CONTACTOS", "PROYECTOS", "VINCULOS", "REUNIONES", "ACUERDOS", "ENTREGADO", "PAGADO")
 # Los que alguien esta tocando paso a paso: mientras tanto, no se cogen.
 A_MITAD = {"COBROS": ("cobros", ("leyendo", "haciendo")), "PEDIDOS": ("pedidos", ("leyendo", "haciendo"))}
 VARIOS = ("REUNIONES", "ACUERDOS", "TAREAS", "PROYECTOS")           # los que cambian juntos (nucleo/por_acabar.py)
@@ -47,6 +49,10 @@ class Ocupado(Exception):
     """Ahora no: alguien lo esta tocando. A la vuelta siguiente."""
 
 
+class Danado(Ocupado):
+    """Este no se puede compartir hasta que la persona elija que hacer con el. Los demas, si."""
+
+
 def marca(dato) -> str:
     return "" if dato is mezcla.NADA else hashlib.sha256(mezcla._marca(dato).encode("utf-8")).hexdigest()
 
@@ -55,7 +61,9 @@ def _lee(nombre: str):
     """Como esta aqui, o NADA si aun no existe."""
     ruta = getattr(lugar, nombre)
     dato = lugar.lee(ruta, mezcla.NADA)
-    if lugar.danado(nombre) or lugar.sin_leer(ruta):
+    if lugar.danado(nombre):
+        raise Danado(nombre)
+    if lugar.sin_leer(ruta):
         raise Ocupado(nombre)
     if dato is mezcla.NADA:
         return dato
@@ -67,10 +75,10 @@ def _lee(nombre: str):
 
 
 @contextlib.contextmanager
-def _cogido(nombre: str):
+def _cogido(nombre: str, espera: float = 2):
     """Con el cerrojo de quien lo lleva, sin esperar mucho: si esta trabajando con el, ya se volvera."""
     suyo = COMPARTE[nombre]
-    if not suyo.acquire(timeout=2):
+    if not suyo.acquire(timeout=espera):
         raise Ocupado(nombre)
     try:
         if nombre in VARIOS:
@@ -89,6 +97,116 @@ def dame(nombre: str):
         raise Fallo("Eso no se comparte.", "GEMELA_NO", 403)
     with _cogido(nombre):
         return _lee(nombre)
+
+
+# ───── Los que van juntos ─────────────────────────────────────────────────
+#
+# Guardar un archivo es todo o nada; guardar cuatro, no. Se apunta antes lo que se va a poner, y si se corta se acaba al abrir. Al
+# acabarlo solo se pone el que siga como estaba: si entretanto alguien lo cambio, gana eso, y la vuelta siguiente lo junta.
+
+def _a_medias() -> Path:
+    return lugar.GEMELA / "juntos.json"
+
+
+@contextlib.contextmanager
+def _cogidos(nombres):
+    """Todos a la vez, o ninguno. Con esperas cortas: quien tenga uno y espere otro no se queda parado por esto."""
+    with contextlib.ExitStack() as pila:
+        for nombre in COMPARTE:                    # siempre en el mismo orden
+            if nombre in nombres:
+                pila.enter_context(_cogido(nombre, 0.5))
+        yield
+
+
+def acaba() -> None:
+    """Lo que se quedo a medio poner, si se corto."""
+    quedo = lugar.lee(_a_medias(), None)
+    if quedo is None:
+        if lugar.sin_leer(_a_medias()):
+            raise Ocupado("juntos")
+        return
+    son = [c for c in quedo.get("van") or [] if isinstance(c, dict) and c.get("cual") in JUNTOS] if isinstance(quedo, dict) else []
+    with _cogidos({c["cual"] for c in son}):
+        _escribe(son)
+
+
+def _escribe(van: list[dict]) -> None:
+    """Con todos cogidos y ya apuntado."""
+    for c in van:
+        try:
+            if marca(_lee(c["cual"])) == c["era"]:
+                _pon(c["cual"], c["dato"])
+        except Danado:
+            pass
+    lugar.insiste(lambda: _a_medias().unlink(missing_ok=True))
+
+
+def _pon_juntos(van: list[dict]) -> None:
+    if len(van) > 1:
+        lugar.guarda(_a_medias(), {"van": van})
+    _escribe(van)
+
+
+def dame_juntos() -> dict:
+    """Como estan todos en un mismo momento. El dañado no viene; si otro esta ocupado, no viene ninguno."""
+    acaba()
+    with _cogidos(JUNTOS):
+        return _leidos()
+
+
+def _leidos() -> dict:
+    sale = {}
+    for nombre in JUNTOS:
+        with contextlib.suppress(Danado):
+            sale[nombre] = _lee(nombre)
+    return sale
+
+
+def dame_varios(cuales, eran) -> dict:
+    """En el servidor: esos, si todos siguen como el PC los vio en el mismo vistazo."""
+    if not isinstance(cuales, list) or not isinstance(eran, dict) or not set(map(str, cuales)) <= set(JUNTOS):
+        raise Fallo("Eso no se comparte.", "GEMELA_NO", 403)
+    hay = dame_juntos()
+    if {k: marca(v) for k, v in hay.items()} != eran:
+        raise Fallo("Ha cambiado mientras tanto.", "GEMELA_CAMBIO", 409)
+    return {k: {"hay": hay[k] is not mezcla.NADA, "dato": None if hay[k] is mezcla.NADA else hay[k]} for k in cuales}
+
+
+def pon_varios(van) -> None:
+    """En el servidor: guardar lo que manda el PC, todo o nada."""
+    if not isinstance(van, list) or not all(isinstance(c, dict) and c.get("cual") in JUNTOS and isinstance(c.get("era"), str) for c in van) or len({c["cual"] for c in van}) != len(van):
+        raise Fallo("Eso no se comparte.", "GEMELA_NO", 403)
+    for c in van:
+        _vale(c["cual"], c.get("dato"))
+    acaba()
+    with _cogidos({c["cual"] for c in van}):
+        if any(marca(_lee(c["cual"])) != c["era"] for c in van):
+            raise Fallo("Ha cambiado mientras tanto.", "GEMELA_CAMBIO", 409)
+        _pon_juntos([{k: c[k] for k in ("cual", "era", "dato")} for c in van])
+
+
+def junta_varios(aqui: dict, antes: dict, alli: dict) -> tuple[dict, dict]:
+    """En el PC: poner aqui lo de los dos en los que hayan cambiado, de una vez. `aqui`, como estaban al empezar la vuelta: si alguno ha
+    cambiado desde entonces, a la siguiente."""
+    with _cogidos(JUNTOS):
+        if {k: marca(v) for k, v in _leidos().items()} != {k: marca(v) for k, v in aqui.items()}:
+            raise Ocupado("juntos")
+        quedan, choques, van = {}, {}, []
+        for nombre, suyo in alli.items():
+            choques[nombre] = []
+            quedan[nombre] = queda = _de_los_dos(antes[nombre], aqui[nombre], suyo, choques[nombre])
+            if queda is not mezcla.NADA and not mezcla.igual(queda, aqui[nombre]):
+                _vale(nombre, queda)
+                van.append({"cual": nombre, "era": marca(aqui[nombre]), "dato": queda})
+        _pon_juntos(van)
+    return quedan, choques
+
+
+def _de_los_dos(antes, aqui, alli, choques: list):
+    """Que a un lado le falte el archivo entero no es que se haya borrado todo: es que aun no lo tiene."""
+    if aqui is mezcla.NADA or alli is mezcla.NADA:
+        return alli if aqui is mezcla.NADA else aqui
+    return mezcla.junta(antes, aqui, alli, choques)
 
 
 def _vale(nombre: str, dato) -> None:
@@ -116,15 +234,11 @@ def pon(nombre: str, era: str, dato) -> str:
 
 
 def junta(nombre: str, antes, alli) -> tuple[object, list]:
-    """En el PC: poner aqui lo de los dos. Da como queda y lo que los dos habian cambiado a cosas distintas.
-    Que a un lado le falte el archivo entero no es que se haya borrado todo: es que aun no lo tiene."""
+    """En el PC: poner aqui lo de los dos. Da como queda y lo que los dos habian cambiado a cosas distintas."""
     choques: list = []
     with _cogido(nombre):
         aqui = _lee(nombre)
-        if aqui is mezcla.NADA or alli is mezcla.NADA:
-            queda = alli if aqui is mezcla.NADA else aqui
-        else:
-            queda = mezcla.junta(antes, aqui, alli, choques)
+        queda = _de_los_dos(antes, aqui, alli, choques)
         if queda is not mezcla.NADA and not mezcla.igual(queda, aqui):
             _vale(nombre, queda)
             _pon(nombre, queda)
@@ -176,9 +290,9 @@ def _huella(ruta: Path) -> str:
     return sabida[2]
 
 
-def sueltos() -> dict[str, str]:
-    """Los que hay aqui, con la huella de cada uno."""
-    sale = {}
+def sueltos() -> tuple[dict[str, str], list[str]]:
+    """Los que hay aqui, con la huella de cada uno; y los que tambien estan, pero pesan demasiado para compartirse. Esos no son borrados."""
+    sale, grandes = {}, []
     for clase, (donde, forma) in SUELTOS.items():
         carpeta = getattr(lugar, donde)
         try:
@@ -189,9 +303,11 @@ def sueltos() -> dict[str, str]:
             try:
                 if r.stat().st_size <= PESA:
                     sale[f"{clase}/{r.name}"] = _huella(r)
+                else:
+                    grandes.append(f"{clase}/{r.name}")
             except OSError:
                 raise Ocupado(clase) from None          # si no se sabe si esta, no se da por borrado
-    return sale
+    return sale, sorted(grandes)
 
 
 def lee_suelto(cual: str) -> str:
@@ -220,19 +336,20 @@ def pon_suelto(cual: str, era: str, datos: str | None) -> None:
 
 # ───── Lo que ve el otro de un vistazo ────────────────────────────────────
 
-def estado() -> dict:
-    """La huella de cada cosa. `None`, que ahora no se puede coger."""
-    datos = {}
+def estado(para: str = "") -> dict:
+    """La huella de cada cosa, para ese PC. `None`, que ahora no se puede coger. Los que van juntos se miran en un mismo momento."""
+    datos = dict.fromkeys(COMPARTE)
+    with contextlib.suppress(Ocupado):
+        datos.update({k: marca(v) for k, v in dame_juntos().items()})
     for nombre in COMPARTE:
-        try:
-            datos[nombre] = marca(dame(nombre))
-        except Ocupado:
-            datos[nombre] = None
+        if nombre not in JUNTOS:
+            with contextlib.suppress(Ocupado):
+                datos[nombre] = marca(dame(nombre))
     try:
-        son = sueltos()
+        son, grandes = sueltos()
     except Ocupado:
-        son = None
-    return {"formato": FORMATO, "datos": datos, "sueltos": son, **cuenta()}
+        son, grandes = None, []
+    return {"formato": FORMATO, "datos": datos, "juntos": True, "sueltos": son, "grandes": grandes, **_con_los_demas(cuenta(), para)}
 
 
 def cuenta() -> dict:
@@ -244,18 +361,62 @@ def cuenta() -> dict:
     return {"gasto": {k: nube.gasto_de_aqui().get(k) for k in ("mes", "usd")}, "dudas": dudas}
 
 
-def oye_cuenta(dicho: dict) -> None:
-    _gasto_del_otro(dicho.get("gasto"))
-    dudas, ruta = dicho.get("dudas"), lugar.GEMELA / "dudas-del-otro.json"
+# Cada uno por su lado: con dos PC, lo que cuenta uno no borra lo que habia contado el otro. En un PC, el otro es el servidor, que ya
+# trae sumado lo de los demas.
+_CUENTAS = threading.RLock()
+
+
+def _dichas() -> dict[str, dict]:
+    got = lugar.lee(lugar.GEMELA / "los-otros.json", {})
+    return {str(k): v for k, v in got.items() if isinstance(v, dict)} if isinstance(got, dict) else {}
+
+
+def _cambia_dichas(como) -> None:
+    with _CUENTAS:
+        antes = _dichas()
+        if lugar.sin_leer(lugar.GEMELA / "los-otros.json"):
+            return
+        ahora = como(dict(antes))
+        if ahora != antes:
+            lugar.guarda(lugar.GEMELA / "los-otros.json", ahora)
+        suma = _suma(ahora.values())
+        if lugar.lee(lugar.GEMELA / "gasto-del-otro.json", {}) != suma:      # el total, que es lo que mira `nube.gasto`
+            lugar.guarda(lugar.GEMELA / "gasto-del-otro.json", suma)
+
+
+def _suma(dichas) -> dict:
+    gastos = [d["gasto"] for d in dichas if d.get("gasto")]
+    mes = max((g["mes"] for g in gastos), default="")
+    return {"mes": mes, "usd": round(sum(g["usd"] for g in gastos if g["mes"] == mes), 6)}
+
+
+def oye_cuenta(dicho: dict, de: str = "servidor") -> None:
+    g, dudas = dicho.get("gasto"), dicho.get("dudas")
+    trae = {}
+    if isinstance(g, dict) and isinstance(g.get("mes"), str) and isinstance(g.get("usd"), (int, float)):
+        trae["gasto"] = {"mes": g["mes"], "usd": g["usd"]}
     if isinstance(dudas, list):
-        nuevas = {"dudas": [{"recursos": [str(r) for r in d["recursos"]], "dice": str(d.get("dice") or "")} for d in dudas if isinstance(d, dict) and isinstance(d.get("recursos"), list)][:200]}
-        if lugar.lee(ruta, {}) != nuevas:
-            lugar.guarda(ruta, nuevas)
+        trae["dudas"] = [{"recursos": [str(r) for r in d["recursos"]], "dice": str(d.get("dice") or "")} for d in dudas if isinstance(d, dict) and isinstance(d.get("recursos"), list)][:200]
+    if trae:
+        _cambia_dichas(lambda todas: {**todas, de: {**todas.get(de, {}), **trae}})
+
+
+def olvida(de: str) -> None:
+    """Ese aparato ya no comparte: lo que tuviera a medias lo aclara el, y aqui no se queda bloqueando nada. Si vuelve, vuelve a contarlo."""
+    _cambia_dichas(lambda todas: {k: v for k, v in todas.items() if k != de})
+    pc_vivo(de, False)
 
 
 def dudas_del_otro() -> list[dict]:
-    got = lugar.lee(lugar.GEMELA / "dudas-del-otro.json", {})
-    return [d for d in got.get("dudas") or [] if isinstance(d, dict) and d.get("recursos")] if isinstance(got, dict) else []
+    return [d for suyo in _dichas().values() for d in suyo.get("dudas") or [] if isinstance(d, dict) and d.get("recursos")]
+
+
+def _con_los_demas(suyo: dict, para: str) -> dict:
+    """En el servidor: a cada PC se le cuenta tambien lo de los otros."""
+    otros = [v for k, v in _dichas().items() if k != para]
+    dudas = suyo["dudas"]
+    return {**suyo, "gasto": _suma([suyo, *otros]) if suyo["gasto"].get("mes") else suyo["gasto"],
+            "dudas": None if dudas is None else dudas + [d for o in otros for d in o.get("dudas") or []]}
 
 
 def vacio() -> bool:
@@ -267,46 +428,67 @@ def vacio() -> bool:
     return True
 
 
-def _gasto_del_otro(g) -> None:
-    if isinstance(g, dict) and isinstance(g.get("mes"), str) and isinstance(g.get("usd"), (int, float)):
-        ruta = lugar.GEMELA / "gasto-del-otro.json"
-        if lugar.lee(ruta, {}) != {"mes": g["mes"], "usd": g["usd"]}:
-            lugar.guarda(ruta, {"mes": g["mes"], "usd": g["usd"]})
-
-
 # ───── Quien hace el trabajo de fondo ─────────────────────────────────────
 
-_PC = {"vez": 0.0}               # en el servidor: la ultima vez que llamo el PC
-_MIO = {"si": False, "vez": 0.0}  # en el PC: si comparte con un servidor, y la ultima vez que contesto
+# Uno solo, y por su nombre. Lo reparte el servidor: se lo da al primer PC que llama, y es suyo mientras siga llamando. A otro PC solo se
+# lo da si ese se despide o lleva `VIVO` segundos callado; y ese, por su parte, lo deja a los `CALLADO` sin llegar al servidor, que son la mitad.
+# Queda apuntado para que al reiniciarse el servidor no crea que no hay nadie. Asi no coinciden dos; no es un registro de cada vez que se
+# hace algo: si un PC se apaga justo tras hacer una rutina y antes de contarlo, el siguiente puede repetirla.
+_PC: dict = {"de": "", "vivos": {}}               # en el servidor: de quien es, y la ultima vez que llamo cada PC
+_MIO = {"si": False, "vez": 0.0, "toca": False}   # en el PC: si comparte con un servidor, la ultima vez que contesto y si dijo que le toca
 _OJO = threading.Lock()
+
+
+def _turno() -> Path:
+    return lugar.GEMELA / "turno.json"
+
+
+def recupera_turno() -> None:
+    """Al arrancar el servidor: el que lo llevaba lo sigue llevando hasta que se vea que no esta."""
+    got = lugar.lee(_turno(), {})
+    de = str(got.get("de") or "") if isinstance(got, dict) else ""
+    with _OJO:
+        _PC.update(de=de, vivos={de: time.monotonic()} if de else {})
 
 
 def enlazado(si: bool) -> None:
     with _OJO:
-        _MIO.update(si=si, vez=time.monotonic() if si else 0.0)
+        _MIO.update(si=si, vez=time.monotonic() if si else 0.0, toca=False)
 
 
-def contacto() -> None:
+def contacto(toca: bool) -> None:
     with _OJO:
-        _MIO["vez"] = time.monotonic()
+        _MIO.update(vez=time.monotonic(), toca=toca)
 
 
 def me_toca() -> bool:
-    """Si las rutinas, los encargos de Monday y los pagos del correo los hace esta LIV. En el servidor, cuando el PC no esta. En el PC,
-    siempre, salvo que este enlazado y haga rato que no llega al servidor: entonces ya los esta haciendo el, y dos veces no se hace nada."""
+    """Si las rutinas, los encargos de Monday y los pagos del correo los hace esta LIV. En el servidor, cuando no hay ningun PC. En un PC,
+    siempre, salvo que este enlazado: entonces, si el servidor se lo ha dado y hace poco que lo ha dicho."""
     if lugar.nube():
         return not lo_lleva_el_pc()
     with _OJO:
-        return not _MIO["si"] or time.monotonic() - _MIO["vez"] < CALLADO
+        return not _MIO["si"] or _MIO["toca"] and time.monotonic() - _MIO["vez"] < CALLADO
 
 
-def pc_vivo(si: bool = True) -> None:
-    """El PC acaba de llamar, o avisa de que se cierra."""
+def pc_vivo(cual: str, si: bool = True) -> bool:
+    """Ese PC acaba de llamar, o avisa de que se cierra. True si lo de fondo le toca a el."""
     with _OJO:
-        _PC["vez"] = time.monotonic() if si else 0.0
+        antes, ahora = _PC["de"], time.monotonic()
+        if si:
+            _PC["vivos"][cual] = ahora
+        else:
+            _PC["vivos"].pop(cual, None)
+        _PC["vivos"] = {k: v for k, v in _PC["vivos"].items() if ahora - v < VIVO}
+        if _PC["de"] not in _PC["vivos"]:
+            _PC["de"] = cual if si else ""
+        de = _PC["de"]
+        if de != antes:
+            with contextlib.suppress(OSError):
+                lugar.guarda(_turno(), {"de": de})
+        return de == cual
 
 
 def lo_lleva_el_pc() -> bool:
-    """Las rutinas, lo que llega de Monday y los pagos del correo los hace uno solo: el PC si esta encendido, y si no el servidor."""
+    """Si hay algun PC encendido con LIV abierta."""
     with _OJO:
-        return bool(_PC["vez"]) and time.monotonic() - _PC["vez"] < VIVO
+        return any(time.monotonic() - v < VIVO for v in _PC["vivos"].values())

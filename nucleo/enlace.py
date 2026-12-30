@@ -10,6 +10,7 @@ una copia de seguridad.
 from __future__ import annotations
 
 import collections
+import contextlib
 import json
 import platform
 import re
@@ -34,7 +35,7 @@ AJUSTES = ("modelo", "esfuerzo", "internet", "tope_mes", "tope_encargo", "tope_r
 _CERROJO = threading.RLock()     # los datos del enlace
 _VUELTA = threading.Lock()       # una puesta en comun a la vez
 _YA = threading.Event()
-_VA = {"bien": 0.0, "mal": "", "codigo": "", "version": ""}
+_VA: dict = {"bien": 0.0, "mal": "", "codigo": "", "version": "", "grandes": []}
 FUERA = 180                      # segundos sin tocar el PC para dar por hecho que no hay nadie delante
 AVISAR: collections.deque = collections.deque(maxlen=20)
 DICE: list[str] = []             # lo que hay que contarle: lo que se cambio a la vez en los dos sitios
@@ -121,7 +122,12 @@ def _un_archivo(nombre: str, alli_es: str | None) -> bool:
     if alli_es == era:
         alli = antes
     else:
-        got = _al_mio("dame", {"cual": nombre})
+        try:
+            got = _al_mio("dame", {"cual": nombre})
+        except Fallo as fallo:
+            if fallo.code == "GEMELA_OCUPADO":
+                return False
+            raise
         alli, alli_es = (got["dato"] if got["hay"] else mezcla.NADA), got["marca"]
         if gemela.marca(alli) != alli_es:
             raise Fallo("Lo que ha llegado del servidor no viene entero.", "SERVIDOR_OTRO", 502)
@@ -134,16 +140,59 @@ def _un_archivo(nombre: str, alli_es: str | None) -> bool:
                 return False                       # alguien ha tocado eso alli entretanto: a la siguiente
             raise
     _acuerda(nombre, queda)
-    DICE.extend("Se cambió a la vez aquí y en la tablet: " + x + ". He dejado lo que pusiste en este PC." for x in gemela.en_palabras(nombre, queda, choques))
+    DICE.extend(_a_la_vez(x) for x in gemela.en_palabras(nombre, queda, choques))
     return True
 
 
-def _los_sueltos(alli: dict | None) -> bool:
+def _los_que_van_juntos(alli_es: dict) -> bool:
+    """Los que hablan unos de otros, en una sola operacion por cada lado: nadie ve una tarea con el nombre nuevo de un proyecto que aun
+    tiene el viejo. False si se quedan para la vuelta siguiente."""
+    aqui = gemela.dame_juntos()
+    if not (alli_es := {k: v for k, v in alli_es.items() if v is not None}):
+        return False
+    antes = {k: _antes(k) for k in aqui}
+    cambian = [k for k in aqui if k in alli_es and gemela.marca(aqui[k]) != alli_es[k]]
+    for k in aqui:
+        if k in alli_es and k not in cambian and gemela.marca(antes[k]) != alli_es[k]:
+            _acuerda(k, aqui[k])
+    entero = len(alli_es) == len(gemela.JUNTOS) == len(aqui)
+    if not cambian:
+        return entero
+    try:
+        faltan = [k for k in cambian if alli_es[k] != gemela.marca(antes[k])]
+        got = _al_mio("dame", {"cuales": faltan, "eran": alli_es})["datos"] if faltan else {}
+        alli = {k: (got[k]["dato"] if got[k]["hay"] else mezcla.NADA) if k in faltan else antes[k] for k in cambian}
+        if any(gemela.marca(alli[k]) != alli_es[k] for k in cambian):
+            raise Fallo("Lo que ha llegado del servidor no viene entero.", "SERVIDOR_OTRO", 502)
+        quedan, choques = gemela.junta_varios(aqui, antes, alli)
+        van = [{"cual": k, "era": alli_es[k], "dato": v} for k, v in quedan.items() if gemela.marca(v) != alli_es[k]]
+        if van:
+            _al_mio("pon", {"van": van})
+    except Fallo as fallo:
+        if fallo.code in ("GEMELA_CAMBIO", "GEMELA_OCUPADO"):
+            return False
+        raise
+    for k, v in quedan.items():
+        _acuerda(k, v)
+        DICE.extend(_a_la_vez(x) for x in gemela.en_palabras(k, v, choques[k]))
+    return entero
+
+
+def _a_la_vez(que: str) -> str:
+    return "Se cambió a la vez aquí y en la tablet: " + que + ". He dejado lo que pusiste en este PC."
+
+
+def _los_sueltos(alli: dict | None, grandes_alli=()) -> bool:
     if alli is None:
         return False
     ruta = lugar.GEMELA / "sueltos.json"
-    aqui, antes = gemela.sueltos(), lugar.lee(ruta, {})
-    antes = {k: str(v) for k, v in antes.items()} if isinstance(antes, dict) else {}
+    (aqui, grandes), antes = gemela.sueltos(), lugar.lee(ruta, {})
+    _VA["grandes"] = grandes
+    # El que pesa demasiado en un lado esta, pero no viaja: ni se manda ni se da por borrado. Se deja como estaba en el otro.
+    aparte = {*grandes, *(str(x) for x in grandes_alli or ())}
+    apartados = {k: str(v) for k, v in antes.items() if k in aparte} if isinstance(antes, dict) else {}
+    aqui, alli = ({k: v for k, v in x.items() if k not in aparte} for x in (aqui, alli))
+    antes = {k: str(v) for k, v in antes.items() if k not in aparte} if isinstance(antes, dict) else {}
     # Que falten muchos de golpe es una carpeta que no esta (un disco, una copia recuperada), no alguien que ha ido borrando.
     faltan_aqui, faltan_alli = sum(k not in aqui for k in antes), sum(k not in alli for k in antes)
     queda, entero = {}, True
@@ -158,14 +207,14 @@ def _los_sueltos(alli: dict | None) -> bool:
             else:                                  # ha cambiado aqui, o en los dos
                 _al_mio("suelto", {"cual": cual, "era": b, "datos": gemela.lee_suelto(cual) if a else None})
         except Fallo as fallo:
-            if fallo.code not in ("GEMELA_CAMBIO", "GEMELA_NADA", "GRANDE"):
+            if fallo.code not in ("GEMELA_CAMBIO", "GEMELA_OCUPADO", "GEMELA_NADA", "GRANDE"):
                 raise
             entero = False
             a = c
         if a:
             queda[cual] = a
-    if queda != antes:
-        lugar.guarda(ruta, queda)
+    if queda != antes or apartados:
+        lugar.guarda(ruta, {**queda, **apartados})
     return entero
 
 
@@ -181,16 +230,23 @@ def vuelta() -> bool:
         _VA["version"] = str(alli.get("version") or "")
         if alli.get("formato") != gemela.FORMATO:
             raise Fallo(f"El servidor tiene la versión {_VA['version']} de LIV y este PC otra que guarda los datos de otra manera. Actualiza los dos y siguen solos.", "SERVIDOR_VERSION", 409)
-        gemela.contacto()
+        gemela.contacto(alli.get("te_toca", True) is True)      # un servidor de antes no lo dice: solo sabia de un PC
         gemela.oye_cuenta(alli)
-        entero = True
-        for nombre in gemela.COMPARTE:
+        entero, datos = True, alli.get("datos") or {}
+        if alli.get("juntos"):
             try:
-                entero = _un_archivo(nombre, (alli.get("datos") or {}).get(nombre)) and entero
+                entero = _los_que_van_juntos({k: datos.get(k) for k in gemela.JUNTOS})
+            except gemela.Ocupado:
+                entero = False
+        for nombre in gemela.COMPARTE:
+            if alli.get("juntos") and nombre in gemela.JUNTOS:
+                continue
+            try:
+                entero = _un_archivo(nombre, datos.get(nombre)) and entero
             except gemela.Ocupado:
                 entero = False
         try:
-            entero = _los_sueltos(alli.get("sueltos")) and entero
+            entero = _los_sueltos(alli.get("sueltos"), alli.get("grandes")) and entero
         except gemela.Ocupado:
             entero = False
         return entero
@@ -213,6 +269,8 @@ def _manda_avisos() -> None:
             try:
                 _al_mio("avisa", {k: x[k] for k in ("id", "titulo", "texto")})
             except Fallo as fallo:
+                if fallo.code == "AVISOS_LLENO":
+                    return                         # se queda aqui, para la vuelta siguiente
                 if fallo.code not in ("NO_EXISTE", "AVISOS_ILEGIBLE"):      # un servidor de antes no sabe de esto
                     raise
         AVISAR.popleft()
@@ -317,16 +375,19 @@ def suelta() -> None:
         pass                                      # sin red, o ya lo habian quitado alli
     with _CERROJO:
         lugar.ENLACE.unlink(missing_ok=True)
-        for de_el in ("gasto-del-otro.json", "dudas-del-otro.json"):
+        for de_el in ("gasto-del-otro.json", "dudas-del-otro.json", "los-otros.json"):
             (lugar.GEMELA / de_el).unlink(missing_ok=True)
-    _VA.update(bien=0.0, mal="", codigo="", version="")
+    _VA.update(bien=0.0, mal="", codigo="", version="", grandes=[])
     arranca()
 
 
 def arranca() -> None:
     """Al abrir LIV y al cambiar el enlace: que numeros le tocan a este sitio y quien hace lo de fondo."""
+    with contextlib.suppress(gemela.Ocupado, OSError):
+        gemela.acaba()                             # antes de que nadie lea nada: lo que se corto a medio llegar
     if lugar.nube():
         lugar.hueco(0)
+        gemela.recupera_turno()
         return
     e = _todo()
     # El hueco se conserva mientras haya habido enlace: si vuelve, lo apuntado entretanto no choca.
@@ -374,7 +435,7 @@ def estado() -> dict | None:
     e = _todo()
     if not e:
         return None
-    return {"direccion": e["direccion"], "lista": bool(e.get("lista")), "bien": _VA["bien"], "mal": _VA["mal"], "codigo": _VA["codigo"], "version": _VA["version"]}
+    return {"direccion": e["direccion"], "lista": bool(e.get("lista")), "bien": _VA["bien"], "mal": _VA["mal"], "codigo": _VA["codigo"], "version": _VA["version"], "grandes": len(_VA["grandes"])}
 
 
 def _claves_dichas() -> list[str]:

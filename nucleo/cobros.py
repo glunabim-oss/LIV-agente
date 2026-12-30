@@ -669,7 +669,7 @@ def de_captura(fotos: list[dict], dicho="") -> dict:
 def vista_de(c: dict) -> dict:
     """Lo que ve la ventana. Los textos los han escrito otros: alli van siempre como texto."""
     v = {k: c[k] for k in ("id", "n", "carpeta", "quien", "direccion", "asunto", "cuando", "como", "texto", "usd", "dice", "tablero", "cuota", "cambios", "faltas",
-                           "dudas", "otras", "podrian", "archivo", "despues", "obra", "resto", "subido") if k in c}
+                           "dudas", "otras", "podrian", "archivo", "despues", "obra", "resto", "subido", "a_mirar") if k in c}
     if c["como"] in ("listo", "falta", "hecho", "medias"):
         suyas = proyectos._todo()["proyectos"]
         v["obras"] = [{"n": p["id"], "nombre": p["nombre"]} for p in sorted(suyas, key=proyectos._orden) if p["estado"] != "cerrado" or p["id"] == c.get("obra")]
@@ -842,6 +842,8 @@ def _acaba(c: dict, p: dict, hecho: str, fallo: Fallo | None) -> dict:
         return _hecho(c, texto) if entero else {"como": "medias", "texto": texto}
     if v["como"] == pagado.BIEN:
         return _hecho(c, (hecho.split(". ")[0] + ". " if hecho else "") + v["texto"])
+    if v["como"] == pagado.PARTE:
+        return {"como": "medias", "texto": v["texto"], "a_mirar": v["sin_ver"]}
     if fallo is not None and v["como"] == pagado.FALTA and v["viva"] and not v["puestas"] and not c.get("resto"):
         pagado.olvida(p["cobro"])                  # consta que no se hizo nada: vuelve a estar como antes del clic
         return {"como": "listo", "dudas": _con_ojos(c, p)}
@@ -862,7 +864,7 @@ def _con_ojos(c: dict, p: dict) -> list[str]:
 
 def _hecho(c: dict, texto: str) -> dict:
     _tira_hoja(c["id"])
-    return {"como": "hecho", "texto": texto, "resto": False}
+    return {"como": "hecho", "texto": texto, "resto": False, "a_mirar": []}
 
 
 def revisa(cual) -> dict:
@@ -877,6 +879,9 @@ def revisa(cual) -> dict:
     v = pagado.mira(r["uid"])
     if v["como"] == pagado.BIEN:
         return vista_de(_cambia(c["id"], **_hecho(c, v["texto"])))
+    if v["como"] == pagado.PARTE:
+        return vista_de(_cambia(c["id"], como="medias", texto=v["texto"], a_mirar=v["sin_ver"]))
+    _cambia(c["id"], a_mirar=[])
     if v["como"] == pagado.DUDA or not v["viva"]:
         cola = " Si lo miras tú y no está, dilo en su tarjeta de «Trabajar»." if v["como"] == pagado.DUDA else ""
         return vista_de(_cambia(c["id"], como="medias", texto=v["texto"] + cola))
@@ -895,6 +900,14 @@ def revisa(cual) -> dict:
     if not p["cambios"] and not papel:            # solo falta un porcentaje que alguien ha cambiado alli: ese no se toca
         return vista_de(_cambia(c["id"], como="medias", texto=v["texto"]))
     return vista_de(_cambia(c["id"], **{**_apunta_plan(c, p, faltas), "como": "listo", "resto": True, "subido": v["papel"], "texto": v["texto"], "dudas": _con_ojos(c, p)}))
+
+
+def visto(cual) -> dict:
+    """La persona ha mirado en Monday lo que LIV no sabe comparar, y esta bien. Antes se vuelve a leer: si ahora falta algo, no se cierra."""
+    c = revisa(cual)
+    if c["como"] != "medias" or not c.get("a_mirar"):
+        return c
+    return vista_de(_cambia(c["id"], **_hecho(c, pagado.lo_miro_ella(pagado.de_cobro(c["id"])["uid"]))))
 
 
 def pon_obra(cual, obra) -> dict:
@@ -994,6 +1007,8 @@ def desde_ventana(dato: dict) -> dict:
         return hazlo(cual, dato.get("valores"), dato.get("obra"))
     if que == "mira":
         return revisa(cual)
+    if que == "visto":
+        return visto(cual)
     if que == "obra":
         return pon_obra(cual, dato.get("obra"))
     if que == "fuera":

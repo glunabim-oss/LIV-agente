@@ -2,6 +2,7 @@
 
 El servidor es el de verdad, en otro proceso y con su propia carpeta; el PC es esta prueba. Lo que no hay es HTTPS: eso lo pone Caddy.
 """
+import base64
 import json
 import os
 import re
@@ -208,7 +209,7 @@ class GemelaTests(Casa):
         self.addCleanup(enlace.DICE.clear)
         n = self.dentro()
         for a in n.pide("/api/nube")[1]["aparatos"]:
-            if a["clase"] == "pc":
+            if not a["este"]:
                 n.pide("/api/nube", {"quita": a["id"]})
         self.n = n
         for nombre in gemela.COMPARTE:             # cada prueba, con el servidor sin nada de la anterior
@@ -345,6 +346,8 @@ class GemelaTests(Casa):
     def test_one_of_the_two_does_the_background_work(self):
         self.assertTrue(gemela.me_toca())
         self.enlaza()
+        self.assertFalse(gemela.me_toca(), "hasta que el servidor no se lo da, no")
+        self.vuelta()
         self.assertTrue(gemela.me_toca())
         with mock.patch.object(gemela, "CALLADO", 0):
             self.assertFalse(gemela.me_toca(), "sin llegar al servidor, ya lo hace el")
@@ -353,9 +356,147 @@ class GemelaTests(Casa):
         self.assertTrue(gemela.me_toca())
 
 
+    def otro_pc(self):
+        """La llave de un segundo PC, con la que llamar como si fuera el."""
+        got = enlace._pide(self.base, "entra", {"codigo": self.codigo("pc"), "nombre": "Portátil"})
+        return lambda que, **dato: enlace._pide(self.base, que, dato, got["llave"])
+
+    def test_two_pcs_on_at_once_and_only_one_does_the_background_work(self):
+        self.enlaza()
+        self.vuelta()
+        otro = self.otro_pc()
+        self.assertFalse(otro("estado", lleva=True)["te_toca"])
+        self.vuelta()
+        self.assertTrue(gemela.me_toca())
+        otro("adios")                              # se va el que no lo llevaba: no cambia nada
+        self.vuelta()
+        self.assertTrue(gemela.me_toca())
+        self.assertFalse(otro("estado", lleva=True)["te_toca"])
+        enlace._al_mio("adios")                    # se va el que lo llevaba: el siguiente que llame
+        self.assertTrue(otro("estado", lleva=True)["te_toca"])
+        enlace.vuelta()
+        self.assertFalse(gemela.me_toca())
+        enlace.suelta()
+
+    def test_what_one_pc_has_unresolved_is_not_erased_by_the_other(self):
+        self.enlaza()
+        self.vuelta()
+        otro = self.otro_pc()
+        suya = [{"recursos": ["monday::55"], "dice": "pasar a Pagado"}]
+        otro("estado", dudas=suya, gasto={"mes": "2027-01", "usd": 2.5})
+        self.vuelta()                              # este no tiene ninguna, y lo dice
+        self.assertEqual(gemela.dudas_del_otro(), suya, "y ademas se entera de la del otro PC")
+        self.assertEqual(otro("estado")["dudas"], [], "a cada uno, lo de los demas")
+        otro("estado", dudas=[])
+        self.vuelta()
+        self.assertEqual(gemela.dudas_del_otro(), [], "la quita quien la puso")
+        otro("estado", dudas=suya)
+        otro("fuera")
+        self.vuelta()
+        self.assertEqual(gemela.dudas_del_otro(), [])
+        enlace.suelta()
+
+    def test_a_renamed_project_and_its_tasks_arrive_together_or_not_at_all(self):
+        proyectos.pon("Torre Norte", "", "")
+        tareas.pon("Confirmar cotas", proyecto="Torre Norte")
+        self.enlaza()
+        self.vuelta()
+        proyectos.cambia("Torre Norte", nombre="Torre Sur")
+        de_verdad, manda = enlace._al_mio, []
+
+        def cae(que, dato=None, *a, **k):
+            manda.append((que, sorted(c["cual"] for c in dato["van"]) if que == "pon" and "van" in dato else (dato or {}).get("cual")))
+            if que == "pon":
+                raise Fallo("No llego al servidor.", "SERVIDOR_NO", 502)
+            return de_verdad(que, dato, *a, **k)
+        with mock.patch.object(enlace, "_al_mio", cae), self.assertRaises(Fallo):
+            enlace.vuelta()
+        self.assertEqual([x for x in manda if x[0] == "pon"], [("pon", ["PROYECTOS", "TAREAS"])], "en una sola orden")
+        self.assertEqual((self.alli("PROYECTOS")["proyectos"][0]["nombre"], self.alli("TAREAS")["tareas"][0]["proyecto"]), ("Torre Norte", "Torre Norte"))
+        self.vuelta()
+        self.assertEqual((self.alli("PROYECTOS")["proyectos"][0]["nombre"], self.alli("TAREAS")["tareas"][0]["proyecto"]), ("Torre Sur", "Torre Sur"))
+        # Y al reves: si uno de los dos ya no esta como se vio, no se pone ninguno.
+        van = [{"cual": "TAREAS", "era": gemela.marca(self.alli("TAREAS")), "dato": {"tareas": []}}, {"cual": "PROYECTOS", "era": "otra", "dato": {"proyectos": []}}]
+        with self.assertRaises(Fallo) as mal:
+            de_verdad("pon", {"van": van})
+        self.assertEqual(mal.exception.code, "GEMELA_CAMBIO")
+        self.assertEqual(len(self.alli("TAREAS")["tareas"]), 1)
+        with self.assertRaises(Fallo):
+            de_verdad("pon", {"van": [{"cual": "CLAVE", "era": "", "dato": {}}]})
+        enlace.suelta()
+
+    def test_with_a_server_from_before_it_goes_on_one_by_one(self):
+        tareas.pon("Confirmar cotas")
+        self.enlaza()
+        de_verdad = enlace._al_mio
+        viejo = lambda que, dato=None, *a, **k: {x: y for x, y in de_verdad(que, dato, *a, **k).items() if x not in ("juntos", "te_toca", "grandes")}   # noqa: E731
+        with mock.patch.object(enlace, "_al_mio", viejo):
+            self.vuelta()
+            self.assertTrue(gemela.me_toca())
+        self.assertEqual(len(self.alli("TAREAS")["tareas"]), 1)
+        enlace.suelta()
+
+    def test_a_file_that_grew_too_big_is_not_a_deleted_one(self):
+        lugar.SALA.mkdir(parents=True)
+        for n in (8, 16):
+            (lugar.SALA / f"r{n}.txt").write_text(f"acta {n}", encoding="utf-8")
+        self.enlaza()
+        self.vuelta()
+        (lugar.SALA / "r8.txt").write_text("larga " * 50, encoding="utf-8")
+        with mock.patch.object(gemela, "PESA", 100):
+            self.vuelta()
+            self.assertEqual(enlace.estado()["grandes"], 1)
+        self.assertEqual(sorted(enlace._al_mio("estado", {})["sueltos"]), ["reuniones/r16.txt", "reuniones/r8.txt"], "alli sigue la de antes")
+        self.assertTrue((lugar.SALA / "r8.txt").exists())
+        self.vuelta()                              # vuelve a caber: viaja, porque se recordaba como estaba
+        self.assertEqual(base64.b64decode(enlace._al_mio("suelto", {"cual": "reuniones/r8.txt"})["datos"]).decode(), "larga " * 50)
+        self.assertEqual(enlace.estado()["grandes"], 0)
+        enlace.suelta()
+
+
 class SinRedTests(unittest.TestCase):
     def setUp(self):
         casa_de_prueba(self)
+
+    def test_the_server_restarting_does_not_take_the_work_from_the_pc(self):
+        self.addCleanup(gemela._PC.update, {"de": "", "vivos": {}})
+        gemela._PC.update(de="", vivos={})
+        self.assertTrue(gemela.pc_vivo("a_1"))
+        gemela._PC.update(de="", vivos={})         # se reinicia
+        gemela.recupera_turno()
+        with mock.patch.object(lugar, "nube", lambda: True):
+            self.assertFalse(gemela.me_toca(), "hasta ver que no esta")
+        self.assertFalse(gemela.pc_vivo("a_2"), "ni se lo queda otro por llamar antes")
+        self.assertTrue(gemela.pc_vivo("a_1"))
+        with mock.patch.object(gemela, "VIVO", 0):
+            gemela.pc_vivo("a_2", False)
+        self.assertTrue(gemela.pc_vivo("a_2"), "callado demasiado rato: el siguiente")
+        self.assertFalse(gemela.pc_vivo("a_1"))
+
+    def test_what_arrives_together_is_finished_if_the_light_goes_out(self):
+        class Luz(BaseException):
+            pass
+        proyectos.pon("Torre Norte", "", "")
+        tareas.pon("Confirmar cotas", proyecto="Torre Norte")
+        van = [{"cual": k, "era": gemela.marca(v), "dato": json.loads(json.dumps(v).replace("Torre Norte", "Torre Sur"))}
+               for k, v in gemela.dame_juntos().items() if k in ("TAREAS", "PROYECTOS")]
+        guarda, veces = gemela._pon, []
+
+        def corta(*a):
+            veces.append(a[0])
+            if len(veces) == 2:
+                raise Luz
+            guarda(*a)
+        with mock.patch.object(gemela, "_pon", corta), self.assertRaises(Luz):
+            gemela.pon_varios(van)
+        enlace.arranca()                           # se vuelve a abrir
+        suyos = gemela.dame_juntos()
+        self.assertEqual((suyos["TAREAS"]["tareas"][0]["proyecto"], suyos["PROYECTOS"]["proyectos"][0]["nombre"]), ("Torre Sur", "Torre Sur"))
+        self.assertFalse(gemela._a_medias().exists())
+        # Si entretanto la persona cambio uno, no se le pisa.
+        lugar.guarda(gemela._a_medias(), {"van": [{"cual": "TAREAS", "era": "otra", "dato": {"tareas": []}}]})
+        gemela.acaba()
+        self.assertEqual(len(tareas._todo()["tareas"]), 1)
 
     def test_every_tool_and_route_of_the_server_exists_and_none_reaches_the_pc(self):
         hay = {h.nombre for h in herramientas.CATALOGO}

@@ -182,7 +182,10 @@ class PuertaNube(Puerta):
         if self.path.startswith("/entra/"):
             self._entra(self.path[len("/entra/"):], dato)
         else:
-            self._gemela(self.path[len("/gemela/"):], dato)
+            try:
+                self._gemela(self.path[len("/gemela/"):], dato)
+            except gemela.Ocupado as exc:          # no es un fallo: el PC vuelve en unos segundos
+                raise Fallo("Ahora mismo se está tocando eso.", "GEMELA_OCUPADO", 409) from exc
 
     # ───── Entrar ─────
 
@@ -221,10 +224,14 @@ class PuertaNube(Puerta):
             return
         aparatos.visto(self._pc["id"])
         if que == "estado":
-            if dato.get("lleva"):                  # el PC esta encendido y se ocupa el de lo de fondo
-                gemela.pc_vivo()
-            gemela.oye_cuenta(dato)
-            self._responde(_json({**gemela.estado(), "casa": aparatos.casa(), "version": VERSION}))
+            toca = bool(dato.get("lleva")) and gemela.pc_vivo(self._pc["id"])       # esta encendido: lo de fondo lo hace un PC, uno solo
+            gemela.oye_cuenta(dato, self._pc["id"])
+            self._responde(_json({**gemela.estado(self._pc["id"]), "te_toca": toca, "casa": aparatos.casa(), "version": VERSION}))
+        elif que == "dame" and "cuales" in dato:
+            self._responde(_json({"datos": gemela.dame_varios(dato["cuales"], dato.get("eran"))}))
+        elif que == "pon" and "van" in dato:
+            gemela.pon_varios(dato["van"])
+            self._responde(_json({"vale": True}))
         elif que == "dame":
             hay = gemela.dame(str(dato.get("cual") or ""))
             self._responde(_json({"marca": gemela.marca(hay), "hay": hay is not gemela.mezcla.NADA, "dato": None if hay is gemela.mezcla.NADA else hay}))
@@ -242,13 +249,13 @@ class PuertaNube(Puerta):
             empuja.llega(dato)
             self._responde(_json({"vale": True}))
         elif que == "adios":
-            gemela.pc_vivo(False)
+            gemela.pc_vivo(self._pc["id"], False)
             self._responde(_json({"vale": True}))
         elif que == "claves":
             self._responde(_json({"puestas": pon_claves(dato)}))
         elif que == "fuera":                       # el PC se desenlaza
             aparatos.quita(self._pc["id"])
-            gemela.pc_vivo(False)
+            gemela.olvida(self._pc["id"])
             self._responde(_json({"vale": True}))
         elif que == "aparatos":
             self._responde(_json(self._los_aparatos(dato, self._pc["id"])))
@@ -259,6 +266,7 @@ class PuertaNube(Puerta):
         nuevo = None
         if dato.get("quita"):
             aparatos.quita(str(dato["quita"]))
+            gemela.olvida(str(dato["quita"]))
         elif dato.get("nuevo"):
             nuevo = aparatos.codigo(str(dato["nuevo"]))
         return {"aparatos": aparatos.lista(este), "nuevo": nuevo, "direccion": self.direccion}

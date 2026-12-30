@@ -24,7 +24,7 @@ ANTES = 40                       # segundos: cuanto se mira hacia delante, para 
 NADIE_LO_VE = 20                 # segundos sin que una ventana lo confirme
 NOCHE = (22, 7)
 DURA = {"cita": 3600, "": 86400}
-RECUERDA, CABEN = 400, 60
+RECUERDA, CABEN = 400, 300       # los que se recuerdan, para no repetirlos; y los que pueden esperar a la vez sin correr prisa
 LETRAS = 300
 TITULOS = {"aviso": "Aviso", "cita": "Agenda", "tarea": "Recordatorio"}
 OCULTO = "Tienes un aviso. Abre LIV para verlo."
@@ -98,18 +98,22 @@ def desde_ventana(aparato: str, dato: dict) -> dict:
 
 # ───── Lo que hay que avisar ──────────────────────────────────────────────
 
-def _encola(cual: str, titulo: str, texto: str, urge: bool, clase: str = "", mira: bool = False, ahora: float | None = None) -> None:
-    """`mira`: si una ventana lo confirma antes de mandarlo, ya no hace falta."""
+def _encola(cual: str, titulo: str, texto: str, urge: bool, clase: str = "", mira: bool = False, ahora: float | None = None) -> bool:
+    """`mira`: si una ventana lo confirma antes de mandarlo, ya no hace falta. False si no cabe: no se apunta como hecho, y quien lo trae
+    lo vuelve a ofrecer. Lo que ya esta esperando no se quita para hacerle sitio."""
     ahora = time.time() if ahora is None else ahora
     with CERROJO:
         todo = _todo()
         if cual in todo["hechos"] or any(x["id"] == cual for x in todo["cola"]):
-            return
+            return True
+        if len(todo["cola"]) >= (RECUERDA if urge else CABEN):
+            return False
         van = [a["id"] for a in aparatos.con_avisos()]
         todo["hechos"] = [*todo["hechos"], cual][-RECUERDA:]
         if van:
-            todo["cola"] = [*todo["cola"], {"id": cual, "titulo": titulo[:60], "texto": _corta(texto), "urge": urge, "mira": mira, "clase": clase, "t": ahora, "faltan": van, "luego": 0, "veces": 0}][-CABEN:]
+            todo["cola"] = [*todo["cola"], {"id": cual, "titulo": titulo[:60], "texto": _corta(texto), "urge": urge, "mira": mira, "clase": clase, "t": ahora, "faltan": van, "luego": 0, "veces": 0}]
         _guarda(todo)
+    return True
 
 
 def _corta(texto: str) -> str:
@@ -145,7 +149,7 @@ def _suena(ahora: float) -> None:
                 continue
         except Exception as exc:                  # noqa: BLE001 - mejor avisado de mas que callado
             averias.de_fondo(exc, "avisos en la tablet")
-        _encola(cual, TITULOS[x["que"]], x["dato"]["texto"], True, "cita" if x["que"] == "cita" else "", ahora=ahora)
+        x["hecho"] = _encola(cual, TITULOS[x["que"]], x["dato"]["texto"], True, "cita" if x["que"] == "cita" else "", ahora=ahora)
 
 
 def _sin_ver(ahora: float) -> None:
@@ -161,7 +165,8 @@ def llega(dato: dict) -> None:
     cual, texto = str(dato.get("id") or ""), dato.get("texto")
     if not cual.startswith("pc_") or len(cual) > 60 or not isinstance(texto, str) or not texto.strip():
         raise Fallo("Ese aviso no viene entero.", "AVISOS_ILEGIBLE", 400)
-    _encola(cual, str(dato.get("titulo") or "LIV"), texto, False)
+    if not _encola(cual, str(dato.get("titulo") or "LIV"), texto, False):
+        raise Fallo("Hay muchos avisos esperando a salir.", "AVISOS_LLENO", 503)
 
 
 # ───── Mandarlo ───────────────────────────────────────────────────────────

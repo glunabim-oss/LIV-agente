@@ -110,6 +110,21 @@ class AvisarTests(unittest.TestCase):
         self.assertEqual(self.llegan[0][2]["Urgency"], "high")
         self.assertNotIn(b"Marta", self.llegan[0][1])
 
+    def test_a_full_queue_throws_nothing_away(self):
+        self.contesta = 503                        # el servicio no va
+        with mock.patch.object(empuja, "CABEN", 3), mock.patch.object(empuja, "RECUERDA", 5):
+            self.assertEqual([empuja._encola(f"n_{i}", "LIV", f"aviso {i}", False, ahora=DIA) for i in range(5)], [True, True, True, False, False])
+            self.assertTrue(empuja._encola("n_0", "LIV", "aviso 0", False, ahora=DIA), "ese ya estaba")
+            self.assertTrue(empuja._encola("urge", "Agenda", "Visita de obra", True, ahora=DIA), "lo que tiene hora entra antes")
+            with self.assertRaises(Fallo) as mal:
+                empuja.llega({"id": "pc_1", "titulo": "LIV", "texto": "x"})
+            self.assertEqual(mal.exception.code, "AVISOS_LLENO")
+            self.assertEqual([x["id"] for x in empuja._todo()["cola"]], ["n_0", "n_1", "n_2", "urge"])
+            self.contesta = 201
+            empuja.reparte(DIA + 5)
+            self.assertEqual(empuja._todo()["cola"], [])
+            self.assertTrue(empuja._encola("n_3", "LIV", "aviso 3", False, ahora=DIA), "no se dio por hecho: vuelve a ofrecerse y entra")
+
     def test_an_appointment_deleted_meanwhile_does_not_ring(self):
         dia = dt.datetime.fromtimestamp(DIA)
         agenda.pon("Visita de obra", dia.date().isoformat(), "12:15", avisa=15, ahora=dia - dt.timedelta(hours=2))

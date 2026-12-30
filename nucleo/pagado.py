@@ -24,7 +24,7 @@ from . import almacen, ejecuta_monday, evidencia_monday as ev, lugar, pc, proyec
 from .errores import Fallo
 
 CERROJO = threading.RLock()
-BIEN, FALTA, DUDA = "bien", "falta", "nose"
+BIEN, FALTA, DUDA, PARTE = "bien", "falta", "nose", "parte"      # PARTE: nada esta mal, pero hay algo que LIV no sabe comparar
 ENSENA, SUELTOS, CUENTA = 40, 10, 30
 DATOS = ("importe", "moneda", "fecha", "quien_paga", "medio", "referencia")
 # Solo lo que Windows ensena sin ejecutar nada. Un comprobante no es otra cosa.
@@ -46,7 +46,7 @@ def _sano(r) -> dict | None:
                 "papel": {"nombre": str(papel.get("nombre") or ""), "huella": str(papel.get("huella") or ""), "tipo": str(papel.get("tipo") or "")} if papel.get("huella") else None,
                 "correo": {"n": int(correo["n"]), "carpeta": str(correo.get("carpeta") or ""), "asunto": str(correo.get("asunto") or "")} if correo.get("n") else None,
                 "partes": [p for p in partes if isinstance(p, dict) and p.get("clase")] if isinstance(partes, list) else [], "antes": antes if isinstance(antes, list) else [],
-                "quedo": r["quedo"] if r.get("quedo") in (BIEN, FALTA, DUDA) else "", "visto": {"cuando": float(visto.get("cuando") or 0), "dice": str(visto.get("dice") or "")}}
+                "quedo": r["quedo"] if r.get("quedo") in (BIEN, FALTA, DUDA, PARTE) else "", "visto": {"cuando": float(visto.get("cuando") or 0), "dice": str(visto.get("dice") or "")}}
     except (KeyError, TypeError, ValueError):
         return None
 
@@ -225,7 +225,7 @@ def mira(uid: str) -> dict:
             pass
     v, dudas = _compara(r, ejecuta_monday.como_esta(r["partes"])), _dudosas(uid)
     entero = v["papel"] and not v["faltan"]
-    v["como"] = DUDA if dudas and (not entero or v["sin_ver"]) else BIEN if entero else FALTA
+    v["como"] = DUDA if dudas and (not entero or v["sin_ver"]) else FALTA if not entero else PARTE if v["sin_ver"] else BIEN
     v["texto"] = _en_claro(v)
     _apunta(uid, v["como"], v["texto"])
     return v
@@ -234,7 +234,9 @@ def mira(uid: str) -> dict:
 def _en_claro(v: dict) -> str:
     sin = f" No sé comparar {', '.join(f'«{x}»' for x in v['sin_ver'])}: míralo tú." if v["sin_ver"] else ""
     if v["como"] == BIEN:
-        return "Comprobado en Monday: está como se pidió." + sin
+        return "Comprobado en Monday: está como se pidió."
+    if v["como"] == PARTE:
+        return "Está en Monday, pero no lo he podido comprobar entero." + sin
     ahora = "; ".join(v["dice"])
     if v["como"] == DUDA:
         return "Monday no me confirmó una parte" + (f", y ahora mismo {ahora}" if ahora else "") + ". Todavía podría llegar: no lo repito." + sin
@@ -247,6 +249,13 @@ def _apunta(uid: str, quedo: str, dice: str) -> None:
         r = _uno(todo, uid)
         r.update(quedo=quedo, visto={"cuando": time.time(), "dice": dice})
         _guarda(todo)
+
+
+def lo_miro_ella(uid: str) -> str:
+    """Lo que LIV no sabe comparar lo ha mirado la persona, y lo dice con su clic."""
+    dice = "Está en Monday. Lo que yo no sé comparar lo miraste tú."
+    _apunta(uid, BIEN, dice)
+    return dice
 
 
 def sin_mirar(uid: str, entero: bool, dice: str) -> None:

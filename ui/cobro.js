@@ -129,7 +129,7 @@ function tarjeta(c, manos){
     haciendo:() => [[crea('p', 'co-leyendo', 'Lo estoy registrando en Monday…')], []],
     hecho:() => [[crea('p', 'co-bien', 'Registrado en Monday.'), c.texto ? crea('p', 'callado', c.texto) : null, obra(true), c.despues ? crea('p', '', 'Después: ' + c.despues) : null],
       [boton('lleno', 'Listo', manos.quita), monday()]],
-    medias:() => [[crea('p', 'co-mal', c.texto || 'Se ha quedado a medias. Míralo en Monday.')], [boton('lleno', 'Volver a mirarlo', () => manda({que:'mira', id:c.id})), monday(), correo(), boton('', 'Dejarlo así', () => quita(false))]],
+    medias:() => [[crea('p', 'co-mal', c.texto || 'Se ha quedado a medias. Míralo en Monday.')], [boton('lleno', 'Volver a mirarlo', () => manda({que:'mira', id:c.id})), (c.a_mirar || []).length ? boton('', 'Lo he mirado y está bien', () => manda({que:'visto', id:c.id})) : null, monday(), correo(), boton('', 'Dejarlo así', () => quita(false))]],
     no:() => [[crea('p', '', (c.n ? 'No es un pago recibido. ' : 'Ahí no veo un pago recibido. ') + (c.texto || ''))], [boton('lleno', 'Vale', () => quita(false)), correo(), c.n ? boton('', 'No avisar de este remitente', () => quita(true)) : null]],
     mal:() => [[crea('p', 'co-mal', c.texto || 'No he podido leerlo.')], [boton('lleno', 'Volver a probar', () => manda({que:'prepara', id:c.id})), correo(), boton('', 'Descartar', () => quita(false))]],
   };
@@ -151,7 +151,7 @@ function tarjeta(c, manos){
 }
 
 /* ---------- los registrados de un proyecto ---------- */
-const COMO = {bien:'rg-bien', falta:'rg-mal', nose:'rg-mal'};
+const COMO = {bien:'rg-bien', falta:'rg-mal', nose:'rg-mal', parte:'rg-mal'};
 function uno(r, n, manos){
   const li = crea('li', 'rg-uno'), cabeza = crea('p', 'rg-cuanto'), pie = crea('p', 'rg-pie');
   cabeza.append(crea('b', '', [cifra(r.importe), r.moneda].filter(Boolean).join(' ') || 'Sin importe'), crea('span', '', [r.fecha || 'registrado el ' + r.apuntado, r.quien].filter(Boolean).join(' · ')));

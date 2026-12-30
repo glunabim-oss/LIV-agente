@@ -93,6 +93,7 @@ async function ajustes(manos){
       const s = crea('section'), cual = crea('p', 'callado', e.direccion);
       s.append(crea('h3', '', 'Enlazado con tu servidor'), cual, crea('p', e.mal ? 'pr-mal' : '', e.mal || (e.bien ? 'Al día, ' + hace(e.bien) + '.' : 'Poniendo los datos en común por primera vez…')));
       s.append(botones(uno('Poner al día ahora', () => haz({hace:'ya'}, 'Poniendo al día…'))));
+      if(e.grandes) s.append(crea('p', 'callado', (e.grandes === 1 ? 'Hay un comprobante que pesa' : 'Hay ' + e.grandes + ' comprobantes que pesan') + ' más de 11 MB: se queda' + (e.grandes === 1 ? '' : 'n') + ' en este PC y no se ve' + (e.grandes === 1 ? '' : 'n') + ' desde la tablet.'));
       const claves = d.claves || [], c = crea('section');
       c.append(crea('h3', '', 'Tus claves'), crea('p', 'callado', claves.length ? 'Para trabajar sin este PC, el servidor necesita las claves de ' + claves.join(', de ').replace(/, de (?!.*, de )/, ' y de ') + '. Van por la conexión cifrada y allí se guardan cerradas. Con ellas, quien controle ese servidor podría usar esas cuentas.'
         : 'En este PC no hay ninguna clave puesta que mandar.'));

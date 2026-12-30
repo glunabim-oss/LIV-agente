@@ -25,6 +25,8 @@ from .errores import Fallo
 
 CERROJO = threading.RLock()
 QUEDA = "Está decidido y apuntado, pero el disco no me ha dejado terminarlo. Lo acabo yo en cuanto pueda: no hace falta que lo repitas."
+NO_SE_LEE = "Está decidido y apuntado, pero uno de los archivos que cambia no se deja leer ahora. Lo acabo yo en cuanto se pueda: no hace falta que lo repitas."
+TOCA = ("REUNIONES", "ACUERDOS", "TAREAS", "PROYECTOS")      # lo que cambian estos cambios
 
 
 def vale(dato) -> bool:
@@ -79,13 +81,26 @@ def de(clase: str, sobre: int | None = None) -> list[dict]:
     return [c for c in _todo() if c["clase"].startswith(clase) and sobre in (None, c["sobre"])]
 
 
+def se_ha_leido(*nombres: str) -> None:
+    """Que la ultima lectura de esos archivos fue de verdad. Una que falla da lo mismo que un archivo vacio, y «no esta» seria mentira:
+    el cambio se quitaria sin hacerlo. Que el archivo no exista si es una respuesta."""
+    if any(lugar.danado(n) or lugar.sin_leer(getattr(lugar, n)) for n in nombres or TOCA):
+        raise Fallo(NO_SE_LEE, "POR_ACABAR_LEER", 503)
+
+
 def corre(cambio: dict, como):
     """Hacer lo que falta, con el cerrojo de lo que se cambia ya cogido. Con un fallo del disco se queda apuntado, y se dice asi; con otro, el cambio no vale y se quita."""
+    for n in TOCA:
+        lugar.lee(getattr(lugar, n), None)
+    se_ha_leido()
     try:
         sale = como(cambio["datos"])
+        se_ha_leido()
     except OSError as exc:
         raise Fallo(QUEDA, "POR_ACABAR", 507) from exc
     except Fallo as exc:
+        if exc.code == "POR_ACABAR_LEER":
+            raise
         if exc.status >= 500:
             raise Fallo(QUEDA, "POR_ACABAR", 507) from exc
         acabado(cambio)

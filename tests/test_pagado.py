@@ -197,6 +197,28 @@ class QuedarTests(ConRegistro):
         self.assertEqual(cobros.revisa(c["id"])["como"], "hecho")
         self.assertEqual([f for f in almacen.lista(20, solo_abiertas=True) if f.op.estado == "incierta"], [], "y la tarjeta de «Trabajar» se cierra")
 
+    def test_a_column_that_cannot_be_compared_does_not_close_the_payment(self):
+        from nucleo import evidencia_monday as ev
+        c, compara = self.con_uno(), ev.celda
+        with mock.patch.object(ev, "celda", lambda quiso, hay: None if "Transferencia" in str(quiso) else compara(quiso, hay)):
+            cobros.hazlo(c["id"])
+            for f in almacen.lista(20, solo_abiertas=True):      # como si Monday lo hubiera confirmado: no queda nada en duda
+                almacen.pasa(f.op.id, "comprobada", "") if hasattr(almacen, "pasa") else None
+            with mock.patch.object(pagado, "_dudosas", lambda _uid: []):
+                d = cobros.revisa(c["id"])
+                self.assertEqual((d["como"], len(d["a_mirar"])), ("medias", 1), d)
+                self.assertIn("no lo he podido comprobar entero", d["texto"])
+                self.assertEqual(self.ficha()["lista"][0]["como"], "parte")
+                self.assertIn(c["id"], [x["id"] for x in cobros.pendientes()])
+                # Lo mira la persona. Pero si mientras tanto falta algo, su clic no lo tapa.
+                puesto = self.fila()["est"]
+                self.fila()["est"] = "Pendiente"
+                self.assertNotEqual(cobros.desde_ventana({"que": "visto", "id": c["id"]})["como"], "hecho")
+                self.fila()["est"] = puesto
+                cobros._cambia(c["id"], como="medias")
+                self.assertEqual(cobros.desde_ventana({"que": "visto", "id": c["id"]})["como"], "hecho")
+        self.assertEqual((self.ficha()["lista"][0]["como"], self.ficha()["lista"][0]["dice"]), ("bien", "Está en Monday. Lo que yo no sé comparar lo miraste tú."))
+
     def test_if_it_cannot_be_looked_at_again_that_is_what_it_says(self):
         c = self.con_uno()
         with mock.patch.object(pagado, "mira", side_effect=Fallo("No he podido leer.", "MONDAY_SIN_LEER", 504)):

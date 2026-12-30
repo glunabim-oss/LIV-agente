@@ -467,8 +467,13 @@ LO QUE CONVIENE SABER
 - En la tablet no se guardan adjuntos en carpetas, y Gmail o Google Calendar
   no se pueden conectar desde allí.
 - El servidor se actualiza solo, a versiones comprobadas, cuando nadie toca
-  nada en cinco minutos, aunque haya una ventana abierta. Después hay que volver a poner el PIN. Si una no arranca,
+  nada en cinco minutos, aunque haya una ventana abierta. Con un texto a medio
+  escribir espera. Después hay que volver a poner el PIN. Si una no arranca,
   vuelve a la anterior.
+- Con dos PC enlazados, las rutinas, los pagos y lo que llega de Monday los
+  hace uno solo: el primero que se encendió. Si lo cierras, sigue el otro.
+- Un comprobante de más de 11 MB se queda en su PC y no se ve en la tablet.
+  Te lo dice en «Nube y tablet».
 
 SI SE CIERRA O SE RECARGA A MITAD
 - Recargar la ventana (F5) no pierde nada: vuelve lo último que hablaste, y
@@ -1058,6 +1063,8 @@ al lado.
   falta» pone solo eso: no sube el comprobante dos veces.
 - Si Monday no contesta o LIV se cierra a la mitad, no lo repite sola. La
   tarjeta vuelve al abrir LIV: «Volver a mirarlo».
+- Si una columna no la sabe comparar, no da el pago por comprobado: te dice
+  cuál es, la miras tú en Monday y pulsas «Lo he mirado y está bien».
 - Si ese comprobante, o uno con los mismos datos, ya lo registraste, te avisa
   antes, aunque uno viniera por correo y el otro por WhatsApp.
 - En la ficha del proyecto, «Finanzas», quedan los pagos registrados desde LIV:

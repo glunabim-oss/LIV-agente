@@ -349,4 +349,5 @@ def acaba(n: int | None = None, calla: bool = False) -> None:
 def _la_misma(n: int, d: dict) -> dict | None:
     """La reunion de ese cambio, si sigue: el numero lo puede haber heredado otra."""
     r = next((r for r in reunion.lee()["reuniones"] if r["id"] == n), None)
+    por_acabar.se_ha_leido("REUNIONES")            # si no se ha podido leer, no es que ya no este
     return r if r and r["acta"] and r["creado"] == d["creado"] else None

@@ -164,6 +164,29 @@ class AMediasTests(Actas):
                 self.falla("POR_ACABAR", hace)
             self.assertTrue(reuniones_vista.panel(self.n)["ficha"])                  # verla, siempre
 
+    def test_what_could_not_be_read_is_not_taken_for_gone(self):
+        """Una lectura que falla da una lista vacia: con eso «la reunion ya no esta», y el cambio se quitaba sin hacerlo."""
+        self.muda_a_medias()
+        p = next(p for p in proyectos._todo()["proyectos"] if p["nombre"] == "Nave Hidrotec")
+        por_acabar.empieza("proyecto_nombre", p["id"], {"creado": p["creado"], "antes": "Nave Hidrotec", "despues": "Nave Sur", "pon": {"nombre": "Nave Sur", "codigo": p["codigo"]}})
+        antes, lee = [c["id"] for c in por_acabar.de("")], Path.read_bytes
+        for nombre in por_acabar.TOCA:
+            with self.subTest(nombre):
+                ruta = getattr(lugar, nombre)
+
+                def no_se_deja(s, ruta=ruta):
+                    if s == ruta:
+                        raise PermissionError
+                    return lee(s)
+                with mock.patch.object(lugar, "PAUSA", 0), mock.patch.object(Path, "read_bytes", no_se_deja):
+                    aprueba_acta.acaba(calla=True)
+                    proyectos.acaba(calla=True)
+                self.assertEqual([c["id"] for c in por_acabar.de("")], antes)
+        aprueba_acta.acaba()
+        proyectos.acaba()
+        self.assertEqual(por_acabar.de(""), [])
+        self.assertEqual({t["proyecto"] for t in tareas._todo()["tareas"]}, {"Nave Sur"})
+
     def test_what_cannot_be_written_down_is_not_started(self):
         self.aprueba_todo()
         de_verdad = lugar.guarda
