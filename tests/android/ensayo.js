@@ -47,7 +47,7 @@ const abre = mas => sh('am start -W -n lab.gela.liv/.Ventana ' + (mas || ''));
 let acabado = false;
 process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a medias'); process.exitCode = 1; } });
 (async () => {
-  sh('logcat -c');sh('settings put secure immersive_mode_confirmations confirmed');
+  sh('logcat -G 16M');sh('logcat -b all -c');sh('settings put secure immersive_mode_confirmations confirmed');
   // La persona la abre desde LIV en el navegador, con el codigo puesto.
   sh(`am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d liv://alta --es codigo ${CODIGO}`);
   await entra();
@@ -160,4 +160,4 @@ process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a 
   console.log('La app funciona en Android.');
   acabado = true;
   process.exit(0);
-})().catch(e => { foto('mal'); try{ fs.writeFileSync(D + '/tablet.log', sh('logcat -d -t 4000')); }catch(x){} console.log('MAL:', e.message); try{ console.log(registro().split('\n').slice(-25).join('\n')); }catch(x){} if(consola.length) console.log('consola:', consola); process.exit(1); });
+})().catch(e => { foto('mal'); try{ fs.writeFileSync(D + '/tablet.log', sh('dumpsys activity exit-info lab.gela.liv') + '\n\n' + sh('dumpsys meminfo -s 2>/dev/null | tail -20') + '\n\n' + sh("logcat -d -b main,system,crash,events | grep -E 'gela|chromium|cr_|LIV|DEBUG|libc|lmk|lowmemory|am_kill|am_proc_died|am_low_memory|wm_'")); }catch(x){} console.log('MAL:', e.message); try{ console.log(registro().split('\n').slice(-25).join('\n')); }catch(x){} if(consola.length) console.log('consola:', consola); process.exit(1); });
