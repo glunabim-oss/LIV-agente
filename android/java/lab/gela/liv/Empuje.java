@@ -39,7 +39,7 @@ final class Empuje {
     private static final List<String> SIN_RED = Arrays.asList("SERVICE_NOT_AVAILABLE", "TIMEOUT", "RETRY_LATER", "INTERNAL_SERVER_ERROR", "LINEA_CORTADA");
     private static Dice espera;
     private static final List<Linea> LINEAS = new ArrayList<>();     // abiertas hasta acabar: con mala conexion la respuesta llega tarde
-    private static int vez;
+    private static int vez, vueltas;
     private static boolean directo;                          // por donde va el intento de ahora
     private static String motivo = "";                       // lo ultimo que ha dicho Google
     private static boolean noDirecto, noSuelto;
@@ -83,11 +83,18 @@ final class Empuje {
         motivo = "";
         noDirecto = noSuelto = false;
         directo = false;
+        vueltas = 0;
         prueba(app, ++vez, VECES);
     }
 
     private static void prueba(Context app, int esta, int quedan) {
         if (esta != vez || espera == null) return;
+        if (quedan > 0 && noDirecto && noSuelto && "AUTHENTICATION_FAILED".equals(motivo) && vueltas < 3) {
+            // Recien encendido el aparato, Google contesta esto por los dos sitios hasta que se pone en marcha: se le vuelve a preguntar.
+            noDirecto = noSuelto = directo = false;
+            MANO.postDelayed(() -> prueba(app, esta, quedan), ++vueltas * 10000L);
+            return;
+        }
         if (quedan == 0 || noDirecto && noSuelto) {
             acaba(mal(porque(app)));
             return;
