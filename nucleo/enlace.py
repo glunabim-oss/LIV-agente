@@ -235,6 +235,8 @@ def vuelta() -> bool:
         if alli.get("juntos"):
             try:
                 entero = _los_que_van_juntos({k: datos.get(k) for k in gemela.JUNTOS})
+                if entero and alli.get("repara"):
+                    _al_mio("pon", {"van": []})    # se le daño algo que mando este PC, y ya vuelve a estar todo
             except gemela.Ocupado:
                 entero = False
         for nombre in gemela.COMPARTE:

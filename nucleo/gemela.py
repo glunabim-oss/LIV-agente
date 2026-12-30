@@ -164,28 +164,39 @@ def _leidos() -> dict:
     return sale
 
 
-def dame_varios(cuales, eran) -> dict:
+def _es_quien(pc: str) -> None:
+    """Con un apunte dañado sin reparar, lo de JUNTOS solo se junta con el PC que lo mandaba (nucleo/lote.py)."""
+    if lote.a_reparar() not in (None, "", pc):
+        raise Ocupado("a reparar")
+
+
+def dame_varios(cuales, eran, pc: str = "") -> dict:
     """En el servidor: esos, si todos siguen como el PC los vio en el mismo vistazo."""
     if not isinstance(cuales, list) or not isinstance(eran, dict) or not set(map(str, cuales)) <= set(JUNTOS):
         raise Fallo("Eso no se comparte.", "GEMELA_NO", 403)
     hay = dame_juntos()
+    _es_quien(pc)
     if {k: marca(v) for k, v in hay.items()} != eran:
         raise Fallo("Ha cambiado mientras tanto.", "GEMELA_CAMBIO", 409)
     return {k: {"hay": hay[k] is not mezcla.NADA, "dato": None if hay[k] is mezcla.NADA else hay[k]} for k in cuales}
 
 
-def pon_varios(van) -> None:
-    """En el servidor: guardar lo que manda el PC, todo o nada."""
+def pon_varios(van, pc: str = "") -> None:
+    """En el servidor: guardar lo que manda el PC, todo o nada. Si vuelve, esta escrito. Ninguno: que ya estan igual."""
     if not isinstance(van, list) or not all(isinstance(c, dict) and c.get("cual") in JUNTOS and isinstance(c.get("era"), str) for c in van) or len({c["cual"] for c in van}) != len(van):
         raise Fallo("Eso no se comparte.", "GEMELA_NO", 403)
     for c in van:
         _vale(c["cual"], c.get("dato"))
     with _a_solas():
         acaba()
+        _es_quien(pc)
         with _cogidos({c["cual"] for c in van}):
             if any(marca(_lee(c["cual"])) != c["era"] for c in van):
                 raise Fallo("Ha cambiado mientras tanto.", "GEMELA_CAMBIO", 409)
-            lote.pon([{k: c[k] for k in ("cual", "era", "dato")} for c in van])
+            lote.pon([{k: c[k] for k in ("cual", "era", "dato")} for c in van], pc)
+        if lote.falta():
+            raise Ocupado("sin escribir")          # se acabara, pero el PC no puede apuntar aun que estan de acuerdo
+        lote.reparado()
 
 
 def junta_varios(aqui: dict, antes: dict, alli: dict) -> tuple[dict, dict]:
@@ -202,6 +213,8 @@ def junta_varios(aqui: dict, antes: dict, alli: dict) -> tuple[dict, dict]:
                 _vale(nombre, queda)
                 van.append({"cual": nombre, "era": marca(aqui[nombre]), "dato": queda})
         lote.pon(van)
+        if lote.falta():
+            raise Ocupado("sin escribir")
     return quedan, choques
 
 
@@ -223,10 +236,13 @@ def _pon(nombre: str, dato) -> None:
         rutinas.relee()
 
 
-def pon(nombre: str, era: str, dato) -> str:
+def pon(nombre: str, era: str, dato, pc: str = "") -> str:
     """En el servidor: guardar lo que manda el PC, si aqui sigue como el lo vio. Si no, que lo mire otra vez."""
     if nombre not in COMPARTE:
         raise Fallo("Eso no se comparte.", "GEMELA_NO", 403)
+    if nombre in JUNTOS:                           # un PC de antes, que los manda de uno en uno
+        acaba()
+        _es_quien(pc)
     _vale(nombre, dato)
     with _cogido(nombre):
         hay = _lee(nombre)
@@ -343,7 +359,9 @@ def estado(para: str = "") -> dict:
     """La huella de cada cosa, para ese PC. `None`, que ahora no se puede coger. Los que van juntos se miran en un mismo momento."""
     datos = dict.fromkeys(COMPARTE)
     with contextlib.suppress(Ocupado):
-        datos.update({k: marca(v) for k, v in dame_juntos().items()})
+        hay = dame_juntos()                        # si un apunte esta dañado, se ve aqui
+        _es_quien(para)
+        datos.update({k: marca(v) for k, v in hay.items()})
     for nombre in COMPARTE:
         if nombre not in JUNTOS:
             with contextlib.suppress(Ocupado):
@@ -352,7 +370,7 @@ def estado(para: str = "") -> dict:
         son, grandes = sueltos()
     except Ocupado:
         son, grandes = None, []
-    return {"formato": FORMATO, "datos": datos, "juntos": True, "sueltos": son, "grandes": grandes, **_con_los_demas(cuenta(), para)}
+    return {"formato": FORMATO, "datos": datos, "juntos": True, "repara": lote.a_reparar() is not None, "sueltos": son, "grandes": grandes, **_con_los_demas(cuenta(), para)}
 
 
 def cuenta() -> dict:
@@ -408,6 +426,8 @@ def olvida(de: str) -> None:
     """Ese aparato ya no comparte: lo que tuviera a medias lo aclara el, y aqui no se queda bloqueando nada. Si vuelve, vuelve a contarlo."""
     _cambia_dichas(lambda todas: {k: v for k, v in todas.items() if k != de})
     pc_vivo(de, False)
+    if lote.a_reparar() == de:
+        lote.reparado()                            # quien podia acabarlo ya no viene: se sigue con lo que hay, y el dañado esta guardado
 
 
 def dudas_del_otro() -> list[dict]:

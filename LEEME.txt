@@ -438,8 +438,9 @@ primera vez el navegador pide permiso: acéptalo.
 - Para callarla, toca su cara o «Callar». Lo que esté haciendo sigue.
 - Contesta en voz alta según «Cuándo hablo», igual que en el PC. De fábrica,
   solo cuando empiezas por «consulta»; lo demás lo hace y te lo escribe.
-- Mientras hablas, la pantalla no se apaga. Si sales de LIV unos segundos o
-  apagas la pantalla, el micrófono se cierra solo.
+- Mientras hablas, la pantalla no se apaga. Si sales de LIV o apagas la
+  pantalla, el micrófono se cierra solo a los 15 segundos, o antes si el
+  navegador para la página. Si quieres estar seguro, tócalo antes de salir.
 - «Oye LIV» no funciona ahí: el micrófono se abre con un toque.
 
 AVISOS CON LIV CERRADA. La primera vez que abras LIV en la tablet o el

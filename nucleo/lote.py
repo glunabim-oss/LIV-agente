@@ -10,8 +10,13 @@ Quien guarde uno de ellos entretanto lo hace partiendo de lo nuevo, asi que lo s
 Solo puede haber uno a la vez: quien empieza, quien acaba y quien lo recoge tienen cogido CERROJO de principio a fin. Va antes que
 el de cada archivo, y siempre en ese orden (nucleo/gemela.py).
 
-Un apunte que no se entiende no se da por acabado: se aparta entero en «dañados» y se le dice a la persona. No se pierde nada: hasta
-que los dos sitios no terminan, ninguno apunta que estan de acuerdo, y a la vuelta siguiente se vuelven a juntar.
+DECIDIDO no es ESCRITO. Al otro lado se le dice que vale solo cuando esta escrito (`falta()`): hasta entonces no apunta que estan de
+acuerdo, y conserva entero lo que mando. De eso depende lo siguiente.
+
+Un apunte que no se entiende no se da por acabado: se aparta en «dañados», se le dice a la persona, y lo que hay en el disco puede ser
+medio cambio. Lo arregla quien lo mando, que lo tiene entero y sabe que no se acabo: al volver a juntar, pone lo que falte. Otro PC no
+sabe eso, y tomaria lo viejo por un cambio nuevo. Por eso antes de empezar se apunta quien lo manda (lugar.JUNTA_DE), y mientras siga
+apuntado sin su lote, con los demas no se junta nada de esto. En el PC no hace falta: solo se junta con el servidor.
 """
 from __future__ import annotations
 
@@ -58,6 +63,20 @@ def cuales() -> set[str]:
     return {c["cual"] for c in _VA["lote"]["van"]} if _VA["lote"] else set()
 
 
+def a_reparar() -> str | None:
+    """Si un apunte se daño y aun no se ha vuelto a juntar, el PC que lo mandaba. Vacio, si no se sabe cual."""
+    if falta() or lugar.JUNTANDO.exists() or not lugar.JUNTA_DE.exists():
+        return None
+    try:
+        return lugar.insiste(lambda: lugar.JUNTA_DE.read_text(encoding="utf-8")).strip()
+    except (OSError, ValueError):
+        return ""
+
+
+def reparado() -> None:
+    lugar.insiste(lambda: lugar.JUNTA_DE.unlink(missing_ok=True))
+
+
 def recoge() -> None:
     """Si quedo uno a medias, que desde ya se lea entero. Al abrir, antes de que nadie lea nada, o con el cerrojo de todos."""
     if _VA["lote"]:
@@ -87,15 +106,23 @@ def _coloca(c: dict) -> None:
         lugar.encima(ruta, c["dato"])
 
 
-def pon(van: list[dict]) -> None:
-    """Con CERROJO y los de esos archivos cogidos, y sin otro a medias."""
+def pon(van: list[dict], de: str = "") -> None:
+    """Con CERROJO y los de esos archivos cogidos, y sin otro a medias. `de`: el PC que lo manda. Al volver esta decidido; si ademas esta
+    escrito, lo dice `falta()`."""
     if len(van) < 2:
         for c in van:
             lugar.guarda(getattr(lugar, c["cual"]), c["dato"])
         return
     lote = {"id": uuid.uuid4().hex, "van": van}
+    if de:
+        lugar.pon(lugar.JUNTA_DE, de.encode("utf-8"))
     with lugar.sin_que_lean():                     # entre apuntarlo y que se lea no cabe nadie
-        lugar.guarda(lugar.JUNTANDO, lote)
+        try:
+            lugar.guarda(lugar.JUNTANDO, lote)
+        except OSError:
+            with contextlib.suppress(OSError):
+                reparado()                         # no se ha empezado: no hay nada que reparar
+            raise
         _VA["lote"] = lote
         for c in van:
             lugar.encima(getattr(lugar, c["cual"]), c["dato"])
@@ -126,6 +153,7 @@ def acaba() -> dict[str, str]:
             como[cual] = "ya" if marca(lugar.del_disco(ruta, mezcla.NADA)) == marca(c["dato"]) else "despues"
     suyo = lugar.lee(lugar.JUNTANDO, None)
     if isinstance(suyo, dict) and suyo.get("id") == lote.get("id"):
+        reparado()                                 # antes que el apunte: si se corta aqui, el apunte sigue y no parece dañado
         lugar.insiste(lambda: lugar.JUNTANDO.unlink(missing_ok=True))
     elif lugar.sin_leer(lugar.JUNTANDO):
         raise Ciego

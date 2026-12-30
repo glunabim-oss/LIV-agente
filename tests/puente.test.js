@@ -3749,3 +3749,13 @@ test('En la tablet, cómo callarla y cómo dar permiso se dicen para una tablet'
   assert.doesNotMatch(sin.v.ids.aviso.textContent,/Windows|candado/);
   assert.equal(sin.luz.pedidas,0);
 });
+
+test('En la tablet, si el navegador frena el reloj o para la página, el micrófono se cierra igual',async()=>{
+  const uno=await enTablet();
+  let hora=1e12;uno.v.caja.Date=class extends Date{static now(){return hora}};
+  uno.v.caja.LIV_FUERA=1e9;
+  uno.v.ids.mic.onclick();await espera();
+  const {setTimeout:de}=uno.v.caja;uno.v.caja.setTimeout=(f,ms)=>ms>=30&&ms<1000?0:de(f,ms);      // dormida: no corre
+  uno.cambia('hidden');hora+=60000;await espera(5);uno.cambia('visible');await espera(5);
+  assert.deepEqual([uno.a.cerrada,uno.v.ver().viva],[1,false]);
+});

@@ -352,7 +352,7 @@ def _ordena(t: dict, mano: bool = False) -> None:
 def ordena_viejas() -> int:
     """Una sola vez: las pendientes apuntadas antes de esta regla, con un proyecto con ID y sin nota, pasan a tenerla.
     No se pierde nada: lo que decian queda en su nota. Devuelve cuantas."""
-    if not lugar.TAREAS.exists():
+    if not lugar.existe(lugar.TAREAS):
         return 0
     with CERROJO:
         todo = _todo()
@@ -644,7 +644,7 @@ def recuerda(ahora: dt.datetime | None = None, deja=None) -> list[dict]:
     ahora = ahora or dt.datetime.now()
     toca = lambda t: (t["aviso"] and not t["avisada"] and not t["hecha"]        # noqa: E731
                       and dt.datetime.fromisoformat(t["aviso"]) <= ahora)
-    if not lugar.TAREAS.exists():
+    if not lugar.existe(lugar.TAREAS):
         return []
     with CERROJO:
         todo = _todo()

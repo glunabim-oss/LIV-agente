@@ -90,7 +90,7 @@ def casa_de_prueba(caso):
                           ("BIMCOLLAB", raiz / "bimcollab.json"),
                           ("CAPTURAS", raiz / "capturas"), ("ENSAYO", raiz / "ensayo"), ("DANADOS", raiz / "danados"), ("VENTANA", raiz / "ventana"),
                           ("TABLERO", raiz / "tablero.json"), ("REVISIONES", raiz / "revisiones.json"),
-                          ("APARATOS", raiz / "aparatos.json"), ("PESTILLO", raiz / "pestillo.json"), ("ENLACE", raiz / "enlace.json"), ("PARA_PC", raiz / "para-pc.json"), ("EMPUJA", raiz / "empuja.json"), ("PARA_PC_FOTOS", raiz / "para-pc"), ("JUNTANDO", raiz / "gemela" / "juntos.json"), ("GEMELA", raiz / "gemela"),
+                          ("APARATOS", raiz / "aparatos.json"), ("PESTILLO", raiz / "pestillo.json"), ("ENLACE", raiz / "enlace.json"), ("PARA_PC", raiz / "para-pc.json"), ("EMPUJA", raiz / "empuja.json"), ("PARA_PC_FOTOS", raiz / "para-pc"), ("JUNTANDO", raiz / "gemela" / "juntos.json"), ("JUNTA_DE", raiz / "gemela" / "juntos-de.txt"), ("GEMELA", raiz / "gemela"),
                           ("PAQUETES", raiz / "paquetes")):
         parche = mock.patch.object(lugar, nombre, valor)
         parche.start()

@@ -228,15 +228,15 @@ class PuertaNube(Puerta):
             gemela.oye_cuenta(dato, self._pc["id"])
             self._responde(_json({**gemela.estado(self._pc["id"]), "te_toca": toca, "casa": aparatos.casa(), "version": VERSION}))
         elif que == "dame" and "cuales" in dato:
-            self._responde(_json({"datos": gemela.dame_varios(dato["cuales"], dato.get("eran"))}))
+            self._responde(_json({"datos": gemela.dame_varios(dato["cuales"], dato.get("eran"), self._pc["id"])}))
         elif que == "pon" and "van" in dato:
-            gemela.pon_varios(dato["van"])
+            gemela.pon_varios(dato["van"], self._pc["id"])
             self._responde(_json({"vale": True}))
         elif que == "dame":
             hay = gemela.dame(str(dato.get("cual") or ""))
             self._responde(_json({"marca": gemela.marca(hay), "hay": hay is not gemela.mezcla.NADA, "dato": None if hay is gemela.mezcla.NADA else hay}))
         elif que == "pon":
-            self._responde(_json({"marca": gemela.pon(str(dato.get("cual") or ""), str(dato.get("era") or ""), dato.get("dato"))}))
+            self._responde(_json({"marca": gemela.pon(str(dato.get("cual") or ""), str(dato.get("era") or ""), dato.get("dato"), self._pc["id"])}))
         elif que == "suelto":
             if "era" in dato:
                 gemela.pon_suelto(str(dato.get("cual") or ""), str(dato["era"] or ""), dato.get("datos"))

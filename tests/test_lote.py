@@ -39,6 +39,10 @@ class LoteTests(unittest.TestCase):
             de_verdad(de, a)
         return mock.patch.object(lugar.os, "replace", cambia)
 
+    def a_medias(self, pc=""):
+        with self.falla_en(lugar.PROYECTOS), self.assertRaises(gemela.Ocupado):
+            gemela.pon_varios(self.van(), pc)
+
     def test_two_at_once_do_not_share_a_journal(self):
         """El caso de la auditoria: dos peticiones con archivos distintos. La segunda no empieza hasta que la primera ha quitado su apunte."""
         agenda.pon("Visita", "2030-01-02", "10:00")
@@ -69,8 +73,7 @@ class LoteTests(unittest.TestCase):
         self.assertEqual((self.en_disco(), lugar.JUNTANDO.exists(), lote.falta()), ((True, True), False, False))
 
     def test_only_its_own_journal_is_removed(self):
-        with self.falla_en(lugar.PROYECTOS):
-            gemela.pon_varios(self.van())
+        self.a_medias()
         ajeno = {"id": "de otra", "van": [{"cual": "AGENDA", "era": "", "dato": {"citas": []}}]}
         lugar.guarda(lugar.JUNTANDO, ajeno)
         gemela.acaba()
@@ -78,7 +81,8 @@ class LoteTests(unittest.TestCase):
 
     def test_a_disk_that_fails_halfway_never_shows_half(self):
         with self.falla_en(lugar.PROYECTOS):
-            gemela.pon_varios(self.van())          # decidido: vale, aunque al disco le falte uno
+            with self.assertRaises(gemela.Ocupado):          # decidido, pero sin escribir: al PC no se le dice aun que vale
+                gemela.pon_varios(self.van())
             self.assertEqual(self.en_disco(), (True, False))
             self.assertEqual(self.se_lee(), ("Torre Sur", "Torre Sur"), "quien lee ve lo nuevo de los dos")
             gemela.repasa()
@@ -90,8 +94,8 @@ class LoteTests(unittest.TestCase):
 
     def test_if_the_journal_cannot_be_written_nothing_changes(self):
         with self.falla_en(lugar.JUNTANDO), self.assertRaises(OSError):
-            gemela.pon_varios(self.van())
-        self.assertEqual((self.se_lee(), lote.falta()), (("Torre Norte", "Torre Norte"), False))
+            gemela.pon_varios(self.van(), "pc_1")
+        self.assertEqual((self.se_lee(), lote.falta(), lugar.JUNTA_DE.exists()), (("Torre Norte", "Torre Norte"), False, False))
 
     def test_after_the_light_goes_out_the_first_read_is_already_whole(self):
         with self.falla_en(lugar.PROYECTOS, Luz()), self.assertRaises(Luz):
@@ -104,8 +108,7 @@ class LoteTests(unittest.TestCase):
         self.assertEqual((self.en_disco(), lugar.JUNTANDO.exists()), ((True, True), False))
 
     def test_what_someone_saves_meanwhile_is_kept_and_says_so(self):
-        with self.falla_en(lugar.PROYECTOS):
-            gemela.pon_varios(self.van())
+        self.a_medias()
         proyectos.pon("Nave Hidrotec", "", "")     # parte de lo nuevo, asi que no lo pierde
         with mock.patch.object(registro, "apunta") as apunta:
             gemela.repasa()
@@ -162,10 +165,63 @@ class LoteTests(unittest.TestCase):
         self.assertEqual(self.se_lee(), ("Torre Sur", "Torre Sur"))
 
     def test_the_backup_takes_the_whole_thing(self):
-        with self.falla_en(lugar.PROYECTOS):
-            gemela.pon_varios(self.van())
-            datos, _ = copia._dentro()
+        self.a_medias()
+        datos, _ = copia._dentro()
         self.assertTrue(all(b"Torre Sur" in datos[r.name] for r in (lugar.TAREAS, lugar.PROYECTOS)))
+
+    def test_the_backup_takes_what_is_new_and_not_yet_on_disk(self):
+        """La primera vez que se junta, el archivo aun no existe: sin escribir no es «no hay»."""
+        van = self.van()
+        for r in (lugar.TAREAS, lugar.PROYECTOS):
+            r.unlink()
+        with self.falla_en(lugar.PROYECTOS), self.assertRaises(gemela.Ocupado):
+            gemela.pon_varios([{**c, "era": ""} for c in van])
+        self.assertFalse(lugar.PROYECTOS.exists())
+        datos, _ = copia._dentro()
+        self.assertIn(b"Torre Sur", datos[lugar.PROYECTOS.name])
+        self.assertEqual(self.se_lee(), ("Torre Sur", "Torre Sur"))
+        lugar.tapa(lugar.PROYECTOS)                # y si no se sabe que dice, no hay copia a la que le falte algo sin decirlo
+        with self.assertRaises(Fallo) as f:
+            copia.haz()
+        self.assertEqual(f.exception.code, "COPIA_NO")
+
+    def dana(self):
+        lugar.JUNTANDO.write_bytes(lugar.JUNTANDO.read_bytes()[:-40])
+        lote.olvida()                              # y se reinicia
+        gemela.recoge()
+
+    def test_a_damaged_journal_is_only_mended_by_who_sent_it(self):
+        """La secuencia de la auditoria: escrito a medias, el apunte se daña y se reinicia. Otro PC no puede tomar lo viejo por nuevo."""
+        van = self.van()
+        self.a_medias("pc_1")
+        self.dana()
+        self.assertEqual((self.se_lee(), lote.a_reparar()), (("Torre Sur", "Torre Norte"), "pc_1"))
+        del_otro = gemela.estado("pc_2")
+        self.assertTrue(all(del_otro["datos"][k] is None for k in lote.JUNTOS))
+        self.assertIsNotNone(del_otro["datos"]["MEMORIA"], "lo demas sigue")
+        for pide in (lambda: gemela.dame_varios(["PROYECTOS"], {}, "pc_2"), lambda: gemela.pon_varios([], "pc_2"), lambda: gemela.pon("PROYECTOS", van[1]["era"], van[1]["dato"], "pc_2")):
+            with self.assertRaises(gemela.Ocupado):
+                pide()
+        suyo = gemela.estado("pc_1")
+        self.assertEqual((suyo["repara"], suyo["datos"]["PROYECTOS"]), (True, van[1]["era"]))
+        gemela.pon_varios(van[1:], "pc_1")
+        self.assertEqual((self.en_disco(), lote.a_reparar()), ((True, True), None))
+        self.assertTrue(all(v is not None for v in gemela.estado("pc_2")["datos"].values()))
+
+    def test_if_it_was_already_whole_or_its_pc_is_gone_it_goes_on(self):
+        for sigue in (lambda: gemela.pon_varios([], "pc_1"), lambda: gemela.olvida("pc_1")):
+            self.a_medias("pc_1")
+            self.dana()
+            self.assertEqual(lote.a_reparar(), "pc_1")
+            sigue()
+            self.assertIsNone(lote.a_reparar())
+            lugar.guarda(lugar.TAREAS, json.loads(json.dumps(lugar.lee(lugar.TAREAS, {})).replace("Torre Sur", "Torre Norte")))
+
+    def test_the_pc_does_not_go_on_with_half_of_it(self):
+        viejo, nuevo = gemela.dame_juntos(), {c["cual"]: c["dato"] for c in self.van()}
+        with self.falla_en(lugar.PROYECTOS), self.assertRaises(gemela.Ocupado):
+            gemela.junta_varios(gemela.dame_juntos(), viejo, nuevo)
+        self.assertEqual(self.se_lee(), ("Torre Sur", "Torre Sur"))
 
     def test_a_turn_that_cannot_be_written_down_is_not_given(self):
         with mock.patch.object(lugar, "guarda", side_effect=OSError):

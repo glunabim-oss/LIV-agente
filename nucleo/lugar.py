@@ -94,6 +94,7 @@ PARA_PC = AGENTE / "para-pc.json"         # lo pedido desde la tablet que tiene 
 PARA_PC_FOTOS = AGENTE / "para-pc"        # en el servidor: sus fotos, hasta que un PC lo empieza
 EMPUJA = AGENTE / "empuja.json"           # en el servidor: los avisos por mandar a la tablet y el telefono
 JUNTANDO = AGENTE / "gemela" / "juntos.json"      # lo que se esta poniendo de una vez en varios (nucleo/lote.py)
+JUNTA_DE = AGENTE / "gemela" / "juntos-de.txt"      # y que PC lo mando. Si esta y lo otro no, es que se daño
 GEMELA = AGENTE / "gemela"                # y como estaba cada archivo la ultima vez que los dos estuvieron de acuerdo
 # El paquete de la nube va en una carpeta propia, una por version de Python:
 # LIV arranca sin mirar los paquetes del usuario, y un paquete compilado para
@@ -225,6 +226,12 @@ def destapa(ruta: Path | None = None) -> None:
 def sin_que_lean():
     """Para cambiar varias cosas sin que nadie lea ni guarde entre medias."""
     return _ESCRIBE
+
+
+def existe(ruta: Path) -> bool:
+    """Si ese dato esta, haya llegado al disco o no. Uno que no se deja leer tambien esta: leerlo dara un fallo, no «no hay»."""
+    with _ESCRIBE:
+        return ruta in _ENCIMA or ruta.is_file()
 
 
 def crudo(ruta: Path) -> bytes:

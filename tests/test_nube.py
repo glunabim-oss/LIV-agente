@@ -425,6 +425,39 @@ class GemelaTests(Casa):
             de_verdad("pon", {"van": [{"cual": "CLAVE", "era": "", "dato": {}}]})
         enlace.suelta()
 
+    def test_half_a_change_left_by_a_damaged_journal_never_undoes_the_good_one(self):
+        """La secuencia de la auditoria de la 1.5.0, entera: el servidor escribe las tareas, no los proyectos, y su apunte se daña."""
+        proyectos.pon("Torre Norte", "", "")
+        tareas.pon("Confirmar cotas", proyecto="Torre Norte")
+        self.enlaza()
+        self.vuelta()
+        otro, suya = self.otro_pc(), next(self.dir.rglob("tareas.json")).parent
+        este = [a["id"] for a in enlace._al_mio("aparatos")["aparatos"] if a.get("este")][0]
+        proyectos.cambia("Torre Norte", nombre="Torre Sur")
+        de_verdad = enlace._al_mio
+
+        def a_medias(que, dato=None, *a, **k):
+            if que != "pon" or "van" not in dato:
+                return de_verdad(que, dato, *a, **k)
+            (suya / "tareas.json").write_text(json.dumps(next(c["dato"] for c in dato["van"] if c["cual"] == "TAREAS")), encoding="utf-8")
+            (suya / "gemela").mkdir(exist_ok=True)
+            (suya / "gemela" / "juntos-de.txt").write_text(este, encoding="utf-8")
+            (suya / "gemela" / "juntos.json").write_text('{"id": "x", "van": [{"cual": "TAR', encoding="utf-8")
+            raise Fallo("Ahora mismo se está tocando eso.", "GEMELA_OCUPADO", 409)
+        with mock.patch.object(enlace, "_al_mio", a_medias):
+            self.assertFalse(enlace.vuelta(), "no esta escrito: no se apunta que estan de acuerdo")
+        visto = otro("estado")
+        self.assertTrue(all(visto["datos"][k] is None for k in gemela.JUNTOS), "al otro PC no se le ofrece medio cambio")
+        with self.assertRaises(Fallo) as f:
+            otro("pon", van=[])
+        self.assertEqual(f.exception.code, "GEMELA_OCUPADO")
+        self.vuelta()
+        self.assertEqual(lugar.lee(lugar.PROYECTOS, {})["proyectos"][0]["nombre"], "Torre Sur", "aqui no se ha deshecho")
+        self.assertEqual((self.alli("PROYECTOS")["proyectos"][0]["nombre"], self.alli("TAREAS")["tareas"][0]["proyecto"]), ("Torre Sur", "Torre Sur"))
+        self.assertFalse((suya / "gemela" / "juntos-de.txt").exists())
+        self.assertTrue(otro("estado")["datos"]["PROYECTOS"])
+        enlace.suelta()
+
     def test_with_a_server_from_before_it_goes_on_one_by_one(self):
         tareas.pon("Confirmar cotas")
         self.enlaza()

@@ -310,9 +310,9 @@ def _sello_datos() -> tuple:
     def de(ruta):
         try:
             st = ruta.stat()
-            return st.st_mtime_ns, st.st_size
+            return st.st_mtime_ns, st.st_size, lugar.esta_encima(ruta)
         except OSError:
-            return None
+            return lugar.esta_encima(ruta)
     return tuple(map(de, (lugar.PROYECTOS, lugar.TAREAS, lugar.CONTACTOS, lugar.REUNIONES, lugar.MONDAY_PROYECTOS, lugar.VINCULOS))) + (str(carpeta()),)
 
 

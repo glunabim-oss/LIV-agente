@@ -9,7 +9,7 @@
 const LivVela = (() => {
 const FUERA = window.LIV_FUERA || 15000;      // contestar un aviso y volver no la corta; irse, si
 const deMano = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-let vez = 0, seFue = null, luz = null, reloj = null;
+let vez = 0, seFue = null, luz = null, reloj = null, desde = 0;
 
 const apaga = () => { if(luz){ luz.release().catch(() => {}); luz = null; } };
 // El navegador la suelta solo al esconder la pagina: por eso se vuelve a pedir al volver.
@@ -21,17 +21,23 @@ function enciende(){
 function mira(){
   if(!seFue) return;
   clearTimeout(reloj);
-  if(document.visibilityState === 'hidden') reloj = setTimeout(() => { const f = seFue; if(f) f(); }, FUERA);
-  else enciende();
+  if(document.visibilityState === 'hidden'){ desde = desde || Date.now(); reloj = setTimeout(fuera, FUERA); }
+  // Con la pagina escondida el navegador puede frenar el reloj: al volver se echa la cuenta.
+  else if(desde && Date.now() - desde >= FUERA) fuera();
+  else { desde = 0; enciende(); }
 }
+function fuera(){ const f = seFue; if(f) f(); }
 function empieza(alIrse){
   acaba();
   if(!deMano()) return;
   seFue = alIrse;
   mira();
 }
-function acaba(){ vez++; seFue = null; clearTimeout(reloj); apaga(); }
-document.addEventListener && document.addEventListener('visibilitychange', mira);
+function acaba(){ vez++; seFue = null; desde = 0; clearTimeout(reloj); apaga(); }
+if(document.addEventListener){
+  document.addEventListener('visibilitychange', mira);
+  document.addEventListener('freeze', fuera);           // la va a parar del todo: ahora o nunca
+}
 
 const sinMicro = () => deMano()
   ? 'No tengo permiso para usar el micrófono. En Chrome: ⋮, Configuración, Configuración de sitios, Micrófono, y permite la dirección de LIV. Si ya está permitida, '
