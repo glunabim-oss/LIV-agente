@@ -41,7 +41,8 @@ public final class Ventana extends Activity {
     private FrameLayout marco;
     private WebView web;
     private View sinRed;
-    private String esta = "", firma = "";
+    private String esta = "", pedida = "", firma = "";
+    private final Runnable otraVez = this::prueba;
     private boolean fallo;
     private PermissionRequest micro;
     private ValueCallback<Uri[]> archivos;
@@ -86,11 +87,22 @@ public final class Ventana extends Activity {
         boolean nueva = web == null;
         if (nueva) pinta();
         if (aviso != null) Voz.calla();
-        if (codigo != null && codigo.matches("[A-Za-z0-9-]{8,20}")) web.loadUrl(casa + "/?alta#" + codigo);
-        else if (nueva) web.loadUrl(aviso == null ? casa + "/" : casa + "/?aviso=" + Uri.encode(aviso));
+        if (codigo != null && codigo.matches("[A-Za-z0-9-]{8,20}")) pide(casa + "/?alta#" + codigo);
+        else if (nueva || aviso != null && sinRed != null) pide(aviso == null ? casa + "/" : casa + "/?aviso=" + Uri.encode(aviso));
         else if (aviso != null) dice("liv-aviso", JSONObject.quote(aviso));
         i.removeExtra("aviso");
         i.removeExtra("codigo");
+    }
+
+    private void pide(String url) {
+        pedida = url;
+        web.loadUrl(url);
+    }
+
+    /** Sin conexion se vuelve a probar sola mientras la persona la tenga delante: la red de una tablet tarda en volver al despertarla. */
+    private void prueba() {
+        marco.removeCallbacks(otraVez);
+        if (sinRed != null && web != null && delante == this) web.loadUrl(pedida);
     }
 
     private void pinta() {
@@ -157,6 +169,7 @@ public final class Ventana extends Activity {
         delante = this;
         if (web != null) web.onResume();
         entera();
+        prueba();
     }
 
     @Override
@@ -174,6 +187,7 @@ public final class Ventana extends Activity {
 
     @Override
     protected void onDestroy() {
+        marco.removeCallbacks(otraVez);
         if (web != null) web.destroy();
         super.onDestroy();
     }
@@ -253,7 +267,7 @@ public final class Ventana extends Activity {
             Button b = new Button(this);
             b.setText("Volver a probar");
             b.setAllCaps(false);
-            b.setOnClickListener(v -> web.loadUrl(Casa.direccion(this) + "/"));
+            b.setOnClickListener(v -> prueba());
             caja.addView(b, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
         sinRed = caja;
@@ -276,7 +290,9 @@ public final class Ventana extends Activity {
 
         @Override
         public void onPageFinished(WebView v, String url) {
-            if (fallo || sinRed == null) return;
+            if (fallo) return;
+            pedida = Casa.direccion(Ventana.this) + "/";
+            if (sinRed == null) return;
             marco.removeView(sinRed);
             sinRed = null;
         }
@@ -285,6 +301,9 @@ public final class Ventana extends Activity {
         public void onReceivedError(WebView v, WebResourceRequest que, WebResourceError mal) {
             if (!que.isForMainFrame()) return;
             fallo = true;
+            android.util.Log.w("LIV", "no llego: " + mal.getErrorCode() + " " + mal.getDescription());
+            marco.removeCallbacks(otraVez);
+            marco.postDelayed(otraVez, 4000);
             avisaRed("No llego a tu LIV.\nComprueba que hay internet.");
         }
 
@@ -295,7 +314,7 @@ public final class Ventana extends Activity {
             web.destroy();
             esta = "";
             pinta();
-            web.loadUrl(antes.startsWith(Casa.direccion(Ventana.this) + "/?alta") ? antes : Casa.direccion(Ventana.this) + "/");
+            pide(antes.startsWith(Casa.direccion(Ventana.this) + "/?alta") ? antes : Casa.direccion(Ventana.this) + "/");
             return true;
         }
     }

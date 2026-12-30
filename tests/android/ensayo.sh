@@ -6,7 +6,7 @@ R="$(cd "$(dirname "$0")/../.." && pwd)"; mkdir -p "$1"; D="$(cd "$1" && pwd)"; 
 export XDG_DATA_HOME="$D/caddy" HOME="$D/casa" LOCALAPPDATA="$D/casa"; mkdir -p "$HOME"
 printf '{\n  auto_https disable_redirects\n  skip_install_trust\n  admin off\n}\nhttps://10.0.2.2:8443 {\n  tls internal\n  reverse_proxy 127.0.0.1:47851\n}\n' > "$D/Caddyfile"
 "$CADDY" run --config "$D/Caddyfile" --adapter caddyfile > "$D/caddy.log" 2>&1 & C=$!
-N=; trap 'kill $C $N 2>/dev/null || true' EXIT
+N=; trap 'kill $C $N $(cat "$D/otra.pid" 2>/dev/null) 2>/dev/null || true' EXIT
 for _ in $(seq 60); do [ -s "$D/caddy/caddy/pki/authorities/local/root.crt" ] && break; sleep .5; done
 bash "$R/android/construye.sh" "$D/ensayo.apk" "$D/caddy/caddy/pki/authorities/local/root.crt" > "$D/construye.log" 2>&1 || { cat "$D/construye.log"; exit 1; }
 mkdir -p "$D/manda"
@@ -23,5 +23,6 @@ CODIGO="$(cd "$R"; "$PY" -E -s -B liv_nube.py codigo | grep -oE '\b[A-Z2-9]{5}-[
 "$ADB" install "$D/LIV.apk" | tail -1
 "$ADB" push "$D/manda/classes.dex" /data/local/tmp/manda.dex > /dev/null
 "$ADB" shell pm grant lab.gela.liv android.permission.POST_NOTIFICATIONS || true
-(until [ -e "$D/apaga" ]; do sleep .5; done; kill $C) &
+(until [ -e "$D/apaga" ]; do sleep .5; done; kill $C
+ until [ -e "$D/enciende" ]; do sleep .5; done; "$CADDY" run --config "$D/Caddyfile" --adapter caddyfile > "$D/caddy-2.log" 2>&1 & echo $! > "$D/otra.pid") &
 node "$R/tests/android/ensayo.js" "$D" "$CODIGO"

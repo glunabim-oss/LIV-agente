@@ -46,7 +46,7 @@ const abre = mas => sh('am start -W -n lab.gela.liv/.Ventana ' + (mas || ''));
 let acabado = false;
 process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a medias'); process.exitCode = 1; } });
 (async () => {
-  sh('logcat -c');
+  sh('logcat -c');sh('settings put secure immersive_mode_confirmations confirmed');
   // La persona la abre desde LIV en el navegador, con el codigo puesto.
   sh(`am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d liv://alta --es codigo ${CODIGO}`);
   await entra();
@@ -139,9 +139,14 @@ process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a 
   await hasta(() => { sh('uiautomator dump /data/local/tmp/v.xml'); return sh('cat /data/local/tmp/v.xml').includes('No llego a tu LIV'); }, 'la pantalla de sin conexion', 60);
   foto('4-sin-red');
   exige(true, 'sin servidor lo dice, con un boton para volver a probar');
+  fs.writeFileSync(D + '/enciende', '');
+  await entra();
+  await hasta(() => js(`location.pathname==='/liv'||!document.getElementById('hoja').hidden`), 'que vuelva sola', 60);
+  await hasta(() => { sh('uiautomator dump /data/local/tmp/v.xml'); return !sh('cat /data/local/tmp/v.xml').includes('No llego a tu LIV'); }, 'que se quite el aviso', 30);
+  exige(true, 'cuando vuelve la conexion entra ella sola, sin tocar nada');
   exige(!/FATAL EXCEPTION/.test(registro()), 'no se ha caido ninguna vez');
   exige(!consola.length, 'sin errores en la pagina', consola.join(' | '));
   console.log('La app funciona en Android.');
   acabado = true;
   process.exit(0);
-})().catch(e => { foto('mal'); console.log('MAL:', e.message); console.log(registro().split('\n').slice(-25).join('\n')); if(consola.length) console.log('consola:', consola); process.exit(1); });
+})().catch(e => { foto('mal'); try{ fs.writeFileSync(D + '/tablet.log', sh('logcat -d -t 4000')); }catch(x){} console.log('MAL:', e.message); console.log(registro().split('\n').slice(-25).join('\n')); if(consola.length) console.log('consola:', consola); process.exit(1); });
