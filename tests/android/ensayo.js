@@ -145,11 +145,16 @@ process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a 
   await entra();
   await hasta(() => js(`document.body.dataset.escena==='agenda'`), 'la agenda', 40);
   exige(await js(`!sessionStorage.getItem('liv-abre')`), 'tocar el aviso abre la tarea en la agenda');
+  await hasta(() => js(`document.getElementById('citaHoja').open`), 'la ficha de la tarea', 20);
+  exige(await js(`[...document.querySelectorAll('#citaDentro button')].some(b=>b.textContent==='Postergar')`), 'y con ella su ficha, para contestarla');
   foto('3-tocado');
   exige(servidor().filter(x => x.voz).length === 1, 'y no lo dice dos veces');
   boton('hecha');
   await hasta(() => tarea().hecha === true, 'que quede hecha');
   exige(true, '«Hecha» la da por hecha');
+  await hasta(() => js(`/Completada/.test(document.querySelector('#citaDentro .ct-alto').textContent)`), 'que la ficha abierta se entere', 40);
+  await js(`[...document.querySelectorAll('#citaDentro button')].find(b=>b.textContent==='Cerrar').click()`);
+  exige(await js(`!document.getElementById('citaHoja').open`), 'la ficha se entera y se cierra');
 
   // Y con los servicios de Google de verdad, de punta a punta, si este Android los tiene. Depende de ellos: se cuenta, y no decide el examen.
   if(google){

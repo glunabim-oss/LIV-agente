@@ -43,7 +43,7 @@ let manos = null, escena = 'ella', previa = 'ella';      // `previa`: de donde s
 function pon(nombre, callada){                   // `callada`: el correo se va a pedir aparte, con lo que hay que abrir
   if(!ESCENAS.includes(nombre)) return false;
   const cambia = nombre !== escena;
-  if(cambia){ cierra_visor(); previa = escena; }
+  if(cambia){ cierra_visor(); LivCita.aparta(); previa = escena; }
   escena = nombre;
   document.body.dataset.escena = nombre;
   if(nombre !== 'monday') delete document.body.dataset.ancho;      // el ancho entero es solo de los tableros

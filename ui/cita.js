@@ -22,7 +22,7 @@ const dos = n => String(n).padStart(2, '0');
 const iso = d => d.getFullYear() + '-' + dos(d.getMonth() + 1) + '-' + dos(d.getDate());
 const CADA = 15000;                              // milisegundos entre dos repasos de las tarjetas
 const AVISA = [[0, 'Sin aviso'], [5, '5 minutos antes'], [10, '10 minutos antes'], [30, '30 minutos antes'], [60, '1 hora antes'], [1440, 'El día antes']];
-let manos = null, vista = null, pedido = 0, ultimo = 0, bal = {tramo:'dia', dia:'', d:null, pedido:0};
+let manos = null, vista = null, cambiando = false, pedido = 0, ultimo = 0, bal = {tramo:'dia', dia:'', d:null, pedido:0};
 const avisos = new Map();                        // clave -> {x, nodo}
 
 const color = x => x.personal ? 'suya' : x.clase === 'tarea' ? 'hacer-ya' : x.entrega ? 'entrega' : 'cita';
@@ -72,6 +72,7 @@ function el_trabajo(f){
 function pinta(dice, mal){
   const f = vista, caja = $('citaDentro');
   if(!f) return;
+  cambiando = false;
   const alto = crea('div', 'ct-alto'), sello = crea('span', 'ct-clase ' + color(f), que_es(f)), h = crea('h2', '', f.titulo);
   h.id = 'citaTitulo';
   alto.append(sello);
@@ -119,6 +120,7 @@ async function borra(){
   }}]);
 }
 function pinta_forma(dice){
+  cambiando = true;
   const f = vista, forma = crea('form', 'ct-forma'), campos = {};
   const pon = (texto, cual, tipo, valor, mas) => {
     const l = crea('label', mas && mas.clase || '', texto), i = crea(tipo === 'textarea' ? 'textarea' : 'input');
@@ -170,6 +172,11 @@ async function abre(x){
   return true;
 }
 function cierra(){ vista = null; pedido++; const d = $('citaHoja'); if(d.open) d.close(); }
+/* Se va a ver otra cosa: lo que tapa se quita, menos lo que se esta escribiendo. */
+function aparta(){
+  if($('citaHoja').open && !cambiando) cierra();
+  if($('balHoja').open) $('balHoja').close();
+}
 
 /* ---------- la tarjeta de un recordatorio ---------- */
 function quita_aviso(k){
@@ -206,12 +213,18 @@ function avisa(a){
   return true;
 }
 async function repasa(ahora = Date.now()){
-  if(!avisos.size || ahora - ultimo < CADA) return;
+  const f = vista && !vista.hecha && !cambiando ? vista : null;       // la ficha abierta tambien se puede contestar en otro aparato
+  if(!avisos.size && !f || ahora - ultimo < CADA) return;
   ultimo = ahora;
   const van = [...avisos];
   let r;
-  try{ r = await manos.pide({que:'siguen', son:van.map(([, a]) => de(a.x))}); }catch(e){ return; }
+  try{ r = await manos.pide({que:'siguen', son:[...van.map(([, a]) => a.x), ...(f ? [f] : [])].map(de)}); }catch(e){ return; }
   van.forEach(([k, a], i) => { if(r.siguen[i] === false && avisos.get(k) === a) quita_aviso(k); });
+  if(!f || r.siguen[van.length] !== false || vista !== f || cambiando) return;
+  let nueva = null;
+  try{ nueva = (await manos.pide({...de(f), que:'ver'})).ficha; }catch(e){ /* ya no esta */ }
+  if(vista !== f || cambiando) return;
+  if(nueva){ vista = nueva; pinta(); }else cierra();
 }
 
 /* ---------- como ha ido ---------- */
@@ -329,5 +342,5 @@ function arranca(m){
   $('agBalance').onclick = () => balance('dia');
   cifras(null);
 }
-return Object.freeze({arranca, abre, avisa, repasa, balance, cifras, marca, menu, color});
+return Object.freeze({arranca, abre, aparta, avisa, repasa, balance, cifras, marca, menu, color});
 })();

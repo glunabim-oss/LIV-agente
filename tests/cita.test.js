@@ -96,6 +96,20 @@ test('Lo que ya se contestó en otro aparato se quita solo, sin preguntar a cada
   caja.children[0].boton('Completada').onclick();await espera();
   assert.equal(caja.children.length,1);assert.match(caja.children[0].textContent,/No llego a LIV/);assert.equal(caja.children[0].boton('Completada').disabled,false);
 });
+test('La ficha abierta se pone al día si se contesta en otro aparato, y no tapa lo que se va a ver; lo que se escribe no se pierde',async()=>{
+  let hecha=false,esta=true;
+  const v=monta(d=>d.que==='siguen'?{siguen:d.son.map(()=>!hecha)}:esta?{ficha:FICHA({hecha})}:new Error('Esa cita ya no está.')), d=v.ids.citaDentro;
+  await v.L.abre({clase:'cita',n:3});
+  await v.L.repasa(1e6);assert.ok(d.boton('Completada'));
+  hecha=true;await v.L.repasa(2e6);
+  assert.match(d.textContent,/✓ Completada/);
+  const van=v.pedidos.length;await v.L.repasa(3e6);assert.equal(v.pedidos.length,van,'cumplida, ya no se pregunta');
+  v.L.aparta();assert.equal(v.ids.citaHoja.open,false);
+  hecha=false;await v.L.abre({clase:'cita',n:3});d.boton('Cambiar').onclick();
+  v.L.aparta();assert.equal(v.ids.citaHoja.open,true,'lo que está escribiendo sigue');
+  await v.L.abre({clase:'cita',n:3});hecha=true;esta=false;await v.L.repasa(4e6);
+  assert.equal(v.ids.citaHoja.open,false,'borrada en otro sitio');
+});
 test('El balance del día: cuántas, cuáles y qué hacer con las que faltan',async()=>{
   const b=BAL({cumplido:[X({n:1,titulo:'Llamar'})],postergado:[X({n:2,titulo:'Visita',a:'mañana a las 10:00',movida:1})],sin_hacer:[X()],atrasadas:2});
   const v=monta(()=>b), d=v.ids.balDentro;
