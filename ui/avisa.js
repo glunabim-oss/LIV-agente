@@ -101,7 +101,7 @@ async function conecta({pide, aviso}){
   if(estado.puesto) return repasa(pide, estado).catch(() => {});
   if(guardado() || !app && (Notification.permission === 'denied' || !matchMedia('(pointer: coarse)').matches)) return;      // se ofrece una vez, y en la tablet o el telefono
   aviso('¿Te aviso en este aparato aunque LIV esté cerrada? Recordatorios, citas y cuando acabe algo largo que me pidas.', [
-    {texto:'Sí, avísame', hace:async () => { try{ await pon(pide, estado); aviso('Puesto. Se cambia en Ajustes, «Nube y tablet».'); }catch(e){ aviso(e.message); } }},
+    {texto:'Sí, avísame', hace:async () => { aviso('Un momento: los estoy poniendo. Si acabas de encender el aparato puede tardar un minuto.'); try{ await pon(pide, estado); aviso('Puesto. Se cambia en Ajustes, «Nube y tablet».'); }catch(e){ aviso(e.message); } }},
     {texto:'Ahora no', hace:() => { guarda('0'); aviso(''); }}]);
 }
 

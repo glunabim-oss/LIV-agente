@@ -22,7 +22,7 @@ final class Empuje {
     }
 
     private static final String GOOGLE = "com.google.android.gms";
-    private static final int ESPERA = 12000, VECES = 3;
+    private static final int ESPERA = 12000, VECES = 8;      // recien encendida, Google tarda mas de un minuto
     private static final Handler MANO = new Handler(Looper.getMainLooper());
     private static Dice espera;
     private static int vez;
