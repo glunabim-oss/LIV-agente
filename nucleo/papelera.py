@@ -9,7 +9,7 @@ from __future__ import annotations
 import imaplib
 import re
 
-from . import correo
+from . import buzones, correo
 from .errores import Fallo
 
 VARIOS = 50                       # correos de una conversacion que se llevan de una vez, como mucho
@@ -72,9 +72,8 @@ def _lleva(buzon, sabe: set[str], numeros: list[int], destino: dict) -> list[int
 
 
 def _traslada(numeros: list[int], de: str, a: str) -> tuple[list[int], list[int], dict]:
-    with correo._buzon() as buzon:
-        origen = correo._elige(buzon, de)
-        destino = correo._elige(buzon, a)
+    with correo._visita(de) as (buzon, origen):
+        destino = correo._elige(buzon, a)          # la de esa misma cuenta
         if origen["crudo"] == destino["crudo"]:
             raise Fallo("Ya está en la Papelera. Desde LIV no se borra nada para siempre: eso se hace en tu programa de correo.",
                         "PAPELERA_YA", 409)
@@ -104,13 +103,14 @@ def _traslada(numeros: list[int], de: str, a: str) -> tuple[list[int], list[int]
 def borra(numeros, carpeta) -> dict:
     """A la Papelera. `vuelve`: lo que hace falta para deshacerlo, si el servidor ha dicho donde han quedado."""
     hechos, nuevos, origen = _traslada(_numeros(numeros), str(carpeta or ""), "papelera")
-    vuelve = {"n": nuevos, "carpeta": "" if origen["crudo"] == "INBOX" else origen["lee"]} if nuevos else None
+    vuelve = {"n": nuevos, "carpeta": buzones.marca(origen["cuenta"], "") if origen["crudo"] == "INBOX" else origen["lee"]} if nuevos else None
     return {"hechos": len(hechos), "vuelve": vuelve,
             "nota": f"[La persona ha mandado a la Papelera {len(hechos)} correo{'' if len(hechos) == 1 else 's'} de «{origen['lee']}» con su clic.]"}
 
 
 def devuelve(numeros, carpeta) -> dict:
     """De la Papelera a la carpeta de la que salieron."""
-    hechos, _, _ = _traslada(_numeros(numeros), "papelera", str(carpeta or ""))
+    de_quien, sola = buzones.separa(carpeta)        # con varias cuentas, de la Papelera de la suya
+    hechos, _, _ = _traslada(_numeros(numeros), buzones.marca(de_quien, "papelera"), sola)
     return {"hechos": len(hechos), "vuelve": None,
             "nota": f"[La persona ha sacado de la Papelera {len(hechos)} correo{'' if len(hechos) == 1 else 's'} con su clic.]"}

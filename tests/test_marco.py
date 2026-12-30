@@ -130,6 +130,14 @@ if __name__ == "__main__":
 
 
 class EstilosTests(unittest.TestCase):
+    def test_a_card_waiting_in_another_chat_does_not_blank_the_panels(self):
+        """Una tarjeta de un chat de «Trabajar» se oculta en los demas paneles: los estilos no pueden contarla como visible."""
+        for nombre in ("cara.css", "modulos.css"):
+            texto = (Path(__file__).resolve().parent.parent / "ui" / nombre).read_text(encoding="utf-8")
+            for selector in re.findall(r"[^{},]*:has\(#hablado [^{},]*(?:,[^{},]*\)[^{},]*)?(?=[{,])", re.sub(r"/\*.*?\*/", "", texto, flags=re.S)):
+                if ".permiso" in selector and "[data-escena=\"charla\"]:has" not in selector.replace(":not([data-escena=\"charla\"])", ""):
+                    self.assertIn('[data-hilo^="t_"]', selector, nombre)
+
     def test_her_lens_leaves_room_for_what_is_said(self):
         """Con ella arriba (el rostro o la tinta), la lente se encoge al hablar y al abrir la barra: el texto acababa detras del microfono."""
         css = (Path(__file__).parent.parent / "ui" / "cara.css").read_text(encoding="utf-8")

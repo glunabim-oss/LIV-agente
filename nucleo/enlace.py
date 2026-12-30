@@ -21,7 +21,7 @@ import urllib.error
 import urllib.request
 import uuid
 
-from . import al_terminar, cofre, copia, correo, gemela, llaves, lugar, mezcla, nube, pestillo, vozpro
+from . import al_terminar, buzones, cofre, copia, correo, gemela, llaves, lugar, mezcla, nube, pestillo, vozpro
 from .errores import Fallo
 
 CADA, LENTO = 6, 60              # segundos entre dos miradas; y tras un tropiezo
@@ -421,9 +421,9 @@ def _que_claves() -> dict:
         sale["clave"] = ("Claude", cofre.lee_suelta(lugar.CLAVE))
     if vozpro.hay_clave():
         sale["voz"] = ("ElevenLabs", cofre.lee_suelta(lugar.CLAVE_VOZ))
-    cuenta = correo.cuenta()
-    if cuenta:
-        sale["correo"] = ("tu correo", {**{k: v for k, v in cuenta.items() if k != "secreto"}, "clave": cofre.abre(cuenta["secreto"])})
+    hay = [{**{k: v for k, v in c.items() if k != "secreto"}, "clave": cofre.abre(c["secreto"])} for c in buzones.cuentas()]
+    if hay:
+        sale["correo"] = ("tu correo" if len(hay) == 1 else f"tus {len(hay)} correos", hay[0])
     if llaves.hay("monday", "token"):
         sale["monday"] = ("Monday", llaves.saca("monday", "token"))
     return sale
@@ -440,7 +440,8 @@ def manda_claves() -> str:
     if not van:
         raise Fallo("En este PC no hay ninguna clave puesta.", "CLAVES_NINGUNA", 409)
     suyos = {k: v for k, v in lugar.ajustes().items() if k in AJUSTES}
-    puestas = _al_mio("claves", {**{k: v[1] for k, v in van.items()}, "ajustes": suyos}).get("puestas") or []
+    demas = [{**{k: v for k, v in c.items() if k != "secreto"}, "clave": cofre.abre(c["secreto"])} for c in buzones.cuentas()[1:]]
+    puestas = _al_mio("claves", {**{k: v[1] for k, v in van.items()}, "ajustes": suyos, **({"correos": demas} if "correo" in van else {})}).get("puestas") or []
     return ("Tu servidor ya tiene " + ", ".join(str(x) for x in puestas) + ".") if puestas else "El servidor no ha aceptado ninguna clave."
 
 

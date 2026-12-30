@@ -26,7 +26,7 @@ import re
 import time
 import uuid
 
-from . import almacen, control, correo, despacho, en_palabras, entregado, figuras, operaciones as op
+from . import almacen, buzones, control, correo, despacho, en_palabras, entregado, figuras, operaciones as op, remite
 from .camino import lleva
 from .errores import Fallo
 from .propuesta import Propuesta
@@ -179,12 +179,14 @@ def _si_habia(dibujo: dict, parametros: dict) -> None:
 
 def propone(args: dict, **mas) -> Propuesta:
     """La tarjeta: el correo entero. Si es repetir uno que ya salio, lo dice arriba, y el clic es para repetir ESE."""
+    args = remite.completa(args)
     listo, texto = correo.para_aprobar(args)
     mensaje = correo._monta(listo) if listo["adjuntos"] or listo["bandeja"] else None
     dibujo, parametros = _sitio(listo), _parametros(listo, "", mensaje)
     _si_habia(dibujo, parametros)
     antes = _ultimo(almacen.lista(1000, accion=ACCION), dibujo, parametros)
-    ojo = f"OJO: este mismo correo ya lo mandé el {en_palabras.fecha(antes.op.creada)}. {en_palabras.como_quedo(antes.op)} Si lo apruebas, sale otra vez.\n\n" if antes else ""
+    ojo = remite.ojo(listo, args)
+    ojo += f"OJO: este mismo correo ya lo mandé el {en_palabras.fecha(antes.op.creada)}. {en_palabras.como_quedo(antes.op)} Si lo apruebas, sale otra vez.\n\n" if antes else ""
     tienen = []
     if mensaje is not None:
         docs, obra, _de, _hilo = _lo_que_lleva(listo, mensaje)
@@ -192,19 +194,21 @@ def propone(args: dict, **mas) -> Propuesta:
     ojo += "".join(("OJO: " if a["ojo"] else "") + f"{a['que']}. {a['dice']}\n" for a in tienen) + ("\n" if tienen else "")
     return Propuesta.de(ojo + texto, visto=antes.op.id if antes else "", envio=uuid.uuid4().hex, fijo=_fija(listo, mensaje),
                         **({"fotos": [{"k": f["huella"], "marca": f["marca"], "pie": f["pie"]} for f in listo["fotos"]]} if listo["fotos"] else {}),
-                        carta=_carta(listo), **mas)
+                        carta=_carta(listo), **({"cuenta": listo["cuenta"]["direccion"]} if buzones.varias() else {}), **mas)
 
 
 def _carta(listo: dict) -> dict:
     """El correo por partes, para que lo corrija en la tarjeta: cada imagen, por su numero."""
     return {"para": correo._quienes(listo["para"]), "cc": correo._quienes(listo["cc"]), "asunto": listo["asunto"], "adjuntos": [a.name for a in listo["adjuntos"]],
-            "trozos": [t.strip("\n") if isinstance(t, str) else t["n"] for t in listo["trozos"] or [listo["texto"]]]}
+            "trozos": [t.strip("\n") if isinstance(t, str) else t["n"] for t in listo["trozos"] or [listo["texto"]]],
+            # Con varias cuentas, desde cual sale; si es una respuesta, no se elige.
+            **({"cuenta": listo["cuenta"]["direccion"], "cuentas": [] if listo["original"] else [c["direccion"] for c in buzones.cuentas()]} if buzones.varias() else {})}
 
 
 def otra_version(args: dict, propuesta: Propuesta, antes: dict, de_antes: Propuesta) -> bool:
     """Si un correo por aprobar es el de antes, rehecho: contesta al mismo, o va a la misma gente con el mismo asunto."""
     if args.get("responde_a") and antes.get("responde_a"):
-        a, b = ((str(x["responde_a"]), str(x.get("carpeta") or "").strip().lower()) for x in (args, antes))
+        a, b = ((str(x["responde_a"]), buzones.donde(x.get("cuenta"), x.get("carpeta")).strip().lower()) for x in (args, antes))
         return a == b
     def sena(p):
         carta = p.datos["carta"]
@@ -216,6 +220,8 @@ def corrige(args: dict, propuesta: Propuesta, dato: dict) -> tuple[dict, Propues
     """La persona cambia el correo en la tarjeta: los datos nuevos y su propuesta. No sale nada: sigue esperando su clic."""
     try:
         nuevos = correo.corregido(args, propuesta.datos.get("fotos") or [], dato)
+        if propuesta.datos.get("cuenta"):          # la que se eligio no vuelve a decidirse porque cambie el asunto: la cambia ella
+            nuevos["cuenta"] = str(dato.get("cuenta") or propuesta.datos["cuenta"])
         nuevas = propuesta.datos.get("nuevas") or any(isinstance(t, dict) and "nueva" in t for t in dato["trozos"])
         return nuevos, propone(nuevos, corregido=True, **({"nuevas": True} if nuevas else {}))
     except Fallo as fallo:
@@ -228,7 +234,7 @@ def envia(args: dict, propuesta: Propuesta | None = None) -> str:
         raise Fallo("Un correo no sale sin que la persona lo apruebe.", "CORREO_PERMISO", 403)
     dicho = correo.envia(args.get("para", ""), args.get("asunto", ""), args.get("texto", ""), args.get("cc", ""), args.get("responde_a"), args.get("carpeta", ""),
                         args.get("adjuntos"), visto=propuesta.datos["visto"], envio=propuesta.datos["envio"],
-                        fijo={**propuesta.datos["fijo"], "lleva": propuesta.datos.get("lleva") or ""})
+                        fijo={**propuesta.datos["fijo"], "lleva": propuesta.datos.get("lleva") or ""}, cuenta_=propuesta.datos.get("cuenta") or args.get("cuenta") or "")
     if not propuesta.datos.get("corregido"):
         return dicho
     return dicho + " Ha salido como ELLA LO CORRIGIÓ en la tarjeta, y no como lo escribiste."
@@ -298,16 +304,21 @@ def hace(listo: dict, mensaje, clase: str = "", mano: bool = False, visto: str |
     raise _duda(listo["cuenta"], a_quien + sin_anotar()) from hecho.fallo
 
 
+def _su_cuenta(prueba: dict | None) -> dict | None:
+    """La cuenta desde la que se mando, si sigue puesta. En el historial solo queda su huella."""
+    return next((c for c in buzones.cuentas() if _huella(c["direccion"].lower()) == (prueba or {}).get("cuenta")), None)
+
+
 def _busca(prueba: dict, esperas: tuple = (0.0,)) -> tuple[str, dict]:
     """Buscar en el buzon la seña de un correo. Solo vale en la cuenta desde la que se mando."""
     que = op.ILEGIBLE
-    cuenta = correo.cuenta()
-    if cuenta is None or _huella(cuenta["direccion"].lower()) != prueba["cuenta"]:
+    cuenta = _su_cuenta(prueba)
+    if cuenta is None:
         return que, {}
     for espera in esperas:
         time.sleep(espera)
         try:
-            donde = correo.consta(prueba["sena"])
+            donde = correo.consta(prueba["sena"], cuenta["direccion"])
         except Fallo:
             continue
         if donde:
@@ -342,7 +353,7 @@ def comprueba(cual: str) -> str:
     queda = _mira(control.busca(cual), {})
     if queda.ocupa:
         raise _claro(Fallo("Lo he buscado y no consta que saliera, pero eso no prueba que no saliera.", "CORREO_SIN_ACLARAR", 409),
-                     "Lo he buscado y no lo encuentro, ni nadie lo ha contestado aún. " + _como_saberlo(correo.cuenta()))
+                     "Lo he buscado y no lo encuentro, ni nadie lo ha contestado aún. " + _como_saberlo(_su_cuenta(almacen.evidencia(cual)) or correo.cuenta()))
     return en_palabras.como_quedo(queda)
 
 

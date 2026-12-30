@@ -26,6 +26,7 @@ class El{
   }
   get textContent(){return this._texto+this.children.map(k=>typeof k==='string'?k:k.textContent).join('')}
   set textContent(v){this._texto=String(v);this.children=[]}
+  prepend(...kids){for(const k of kids)k.parent=this;this.children.unshift(...kids)}
   append(...kids){for(const k of kids){if(typeof k!=='string')k.parent=this;this.children.push(k)}}
   remove(){if(this.parent)this.parent.children=this.parent.children.filter(k=>k!==this)}
   replaceChildren(...kids){this._texto='';this.children=[];this.append(...kids)}
@@ -2934,6 +2935,33 @@ test('Sin correo puesto, soltar un archivo dice qué falta y no sube nada',async
 });
 
 
+test('El aviso con que empieza un correo por aprobar va junto a los botones, y uno escrito dentro del texto se queda en él',async()=>{
+  const detalle='OJO: sale desde la cuenta de Hidrotec.\n\nOJO: ya lo mandé.\n\nDe: Ana\n\nHola:\nOJO: es urgente.';
+  const v=await abre({turno:()=>[{...PIDE_CORREO,detalle},FIN],correo_bandeja:()=>LLEVA()},{estado:CON_CORREO});
+  await v.escribe('mándaselo');
+  const caja=v.ids.hablado.children.find(k=>k.className==='permiso');
+  assert.deepEqual(caja.children.map(k=>k.tag+(k.className?'.'+k.className:'')),['p','pre','div.lleva','p.pm-ojo','button','button']);
+  assert.equal(caja.children[1].textContent,'De: Ana\n\nHola:\nOJO: es urgente.');
+  assert.equal(caja.children[3].textContent,'OJO: sale desde la cuenta de Hidrotec.\nOJO: ya lo mandé.');
+});
+test('Al corregir un correo se cambia desde qué cuenta sale; una respuesta no lo ofrece',async()=>{
+  const van=[], CARTA={para:'l@prueba.test',cc:'',asunto:'Cambios',adjuntos:[],trozos:['Hola'],cuenta:'a@acme.test',cuentas:['a@acme.test','a@hidrotec.test']};
+  const corrige=async carta=>{
+    const v=await abre({turno:()=>[{t:'permiso',n:7,huella:'h1',ve:'enviar correo',detalle:'Asunto: Cambios\n\nHola',carta},FIN],permiso_corrige:c=>{van.push(c);return {t:'permiso',n:7,huella:'h2',ve:'enviar correo',detalle:'x',carta}}});
+    await v.escribe('mándaselo');
+    const caja=v.ids.hablado.children.find(k=>k.className==='permiso');
+    caja.children.find(k=>k.textContent==='corregir').onclick();
+    const marco=caja.children.at(-1), sel=marco.children[1].children.flatMap(k=>k.children).find(k=>k.tag==='select');
+    if(sel)sel.value='a@hidrotec.test';
+    await marco.children.at(-1).children.find(k=>k.textContent==='Guardar cambios').onclick();
+    return !!sel;
+  };
+  assert.equal(await corrige(CARTA),true);
+  assert.equal(van[0].cuenta,'a@hidrotec.test');
+  assert.equal(await corrige({...CARTA,cuentas:[]}),false);
+  assert.equal('cuenta' in van[1],false);
+});
+
 // ───── La imagen de la firma ────────────────────────────────────────
 const FIRMA={ancho:640,alto:200,muestra:400,peso:'18 KB'};
 const conFirma=firma=>({...ESTADO,correo:{...CON_CORREO.correo,firma}});
@@ -3050,6 +3078,45 @@ test('Con una firma ya puesta, la caja la enseña al abrirse; una imagen pequeñ
   assert.equal(v.llamo('correo_firma_ve').length,1);
   assert.deepEqual([firma.children[1].src,firma.children[1].width],['blob:firma-5',200]);
   assert.deepEqual(firma.children[2].children.map(b=>[b.textContent,b.title]),[['pequeña','240 píxeles de ancho'],['mediana','400 píxeles de ancho']]);
+});
+
+// ───── Varias cuentas ─────
+const DOS_CUENTAS=(mas={})=>({...ESTADO,correo:{...CON_CORREO.correo,puesta:true,direccion:'ana@acme.test',varias:true,caben:4,empresas:[{id:'e1',nombre:'Acme',color:1},{id:'e2',nombre:'Hidrotec',color:2}],
+  cuentas:[{direccion:'ana@acme.test',empresa:{id:'e1',nombre:'Acme',color:1},firma:FIRMA},{direccion:'ana@hidrotec.test',empresa:null,firma:null}],...mas}});
+const cuentasDe=v=>v.ids.ajusteCuerpo.children.at(-1).children.filter(k=>k.className==='bz-cuenta');
+test('Con dos cuentas, cada una tiene su empresa, su firma y su «quitar», y nada de una toca a la otra',async()=>{
+  const v=await abre({correo_empresa:()=>DOS_CUENTAS(),correo_firma:()=>DOS_CUENTAS(),correo_quita:()=>DOS_CUENTAS(),correo_firma_ve:()=>new Blob(['x']),correo_bandeja:()=>LLEVA()},
+    {estado:DOS_CUENTAS(),prepara:c=>{lienzos(c);c.URL={createObjectURL:()=>'blob:1',revokeObjectURL(){}}}});
+  v.ids.correo.onclick();await espera();
+  const [acme,hidro]=cuentasDe(v);
+  assert.match(acme.textContent,/ana@acme\.test/);
+  assert.deepEqual(v.llamo('correo_firma_ve').map(c=>c[1]),[{cuenta:'ana@acme.test'}],'solo la que tiene imagen');
+  const sel=hidro.children.find(k=>k.className==='bz-de').children.find(k=>k.tag==='select');
+  assert.deepEqual([sel.value,sel.children.map(o=>o.textContent)],['',['Sin decir','Acme','Hidrotec']]);
+  sel.value='e2';await sel.onchange();
+  assert.deepEqual(v.llamo('correo_empresa')[0][1],{cuenta:'ana@hidrotec.test',empresa:'e2'});
+  const firma=hidro.children.find(k=>k.className==='firma');
+  await eligeFirma(firma,{name:'logo.png',size:1000,type:'image/png'});
+  assert.equal(decodeURIComponent(v.cabeceras.find(c=>c[0]==='correo_firma')[1]['X-Cuenta']),'ana@hidrotec.test');
+  await hidro.children.find(k=>k.tag==='button'&&k.textContent==='quitar esta cuenta').onclick();
+  assert.deepEqual(v.llamo('correo_quita')[0][1],{cuenta:'ana@hidrotec.test'});
+});
+test('«añadir otra cuenta» la pone como otra, sin tocar la que ya está; llena, no se ofrece',async()=>{
+  const una=DOS_CUENTAS();una.correo.cuentas.pop();una.correo.varias=false;
+  const v=await abre({correo_pon:()=>DOS_CUENTAS(),correo_firma_ve:()=>new Blob(['x']),correo_bandeja:()=>LLEVA()},{estado:una,prepara:c=>{c.URL={createObjectURL:()=>'blob:1',revokeObjectURL(){}}}});
+  v.ids.correo.onclick();await espera();
+  const forma=()=>v.ids.ajusteCuerpo.children.at(-1);
+  forma().children.find(k=>k.textContent==='añadir otra cuenta').onclick();
+  assert.match(forma().textContent,/Pon la otra cuenta\./);
+  const [direccion,clave]=forma().children.filter(k=>k.tag==='input');
+  direccion.value='ana@hidrotec.test';clave.value='secreta';
+  await forma().onsubmit({preventDefault(){}});await espera();
+  const fue=v.llamo('correo_pon')[0][1];
+  assert.deepEqual([fue.direccion,fue.otra],['ana@hidrotec.test',true]);
+  assert.equal(cuentasDe(v).length,2,'y se ven las dos');
+  const llena=await abre({correo_firma_ve:()=>new Blob(['x'])},{estado:DOS_CUENTAS({caben:2}),prepara:c=>{c.URL={createObjectURL:()=>'blob:1',revokeObjectURL(){}}}});
+  llena.ids.correo.onclick();
+  assert.equal(llena.ids.ajusteCuerpo.children.at(-1).children.some(k=>k.textContent==='añadir otra cuenta'),false);
 });
 
 // ───── La voz de LIV, puesta de fábrica ─────────────────────────────

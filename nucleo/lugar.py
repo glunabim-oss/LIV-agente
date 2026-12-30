@@ -42,6 +42,7 @@ INICIATIVA = AGENTE / "iniciativa.json"   # lo que ya ha contado sin que le preg
 APRENDIDO = AGENTE / "aprendido.json"    # lo que LIV ha aprendido sola: nucleo/aprendido.py
 RUTINAS = AGENTE / "rutinas.json"         # lo que hace sola a su hora, y las carpetas que vigila
 CORREO = AGENTE / "correo.json"           # la cuenta de correo; la contrasena va cifrada por Windows
+CORREOS = AGENTE / "correos.json"         # las demas, si hay mas de una (nucleo/buzones.py)
 FIRMA = AGENTE / "firma.json"             # la imagen que va al pie de los correos, como se guardaba hasta la 1.12
 FIRMAS = AGENTE / "firmas.json"           # las de ahora: una por cuenta, con la imagen dentro
 AGENDA = AGENTE / "agenda.json"           # las citas de la persona
@@ -137,7 +138,7 @@ SUYO = {"POR_ACABAR": "lo que se quedó a medias de guardar", "MEMORIA": "lo que
         "TAREAS": "tus tareas", "CONTACTOS": "tus contactos", "PROYECTOS": "tus proyectos", "VINCULOS": "los enlaces de tus proyectos", "EMPRESAS": "tus empresas", "REUNIONES": "tus reuniones y sus actas", "ACUERDOS": "lo que has aprobado de tus actas", "ENTREGADO": "lo que has entregado",
         "FIRMA": "la firma de tus correos", "FIRMAS": "la firma de tus correos", "COBROS": "los pagos que llegan", "PAGADO": "los pagos registrados", "PEDIDOS": "lo que piden por correo", "MONDAY": "tus notas sobre Monday",
         "MONDAY_GUIA": "tu guía de Monday", "MONDAY_AGENTES": "los encargos de Monday", "TRABAJOS": "tus carpetas y chats de «Trabajar»"}
-SIGUE = {"AJUSTES": "tus ajustes", "PARA_PC": "lo que has pedido para tu PC", "EMPUJA": "los avisos que mando a tus aparatos", "APP_FIRMA": "la firma de la app de Android", "GASTO": "la cuenta de lo gastado", "CORREO": "tu cuenta de correo", "CONEXIONES": "los programas conectados",
+SIGUE = {"AJUSTES": "tus ajustes", "PARA_PC": "lo que has pedido para tu PC", "EMPUJA": "los avisos que mando a tus aparatos", "APP_FIRMA": "la firma de la app de Android", "GASTO": "la cuenta de lo gastado", "CORREO": "tu cuenta de correo", "CORREOS": "tus otras cuentas de correo", "CONEXIONES": "los programas conectados",
          "BIMCOLLAB": "el permiso de BIMcollab", "A_MEDIAS": "lo que estaba haciendo al cerrarme", "INICIATIVA": "lo que ya te he contado", "RECADOS": "lo que me quedaba por decirte", "REVISIONES": "las revisiones que he guardado",
          "TABLERO": "tus accesos y favoritos", "MONDAY_PROYECTOS": "los proyectos de Monday", "MONDAY_SISTEMA": "el diagnóstico de Monday", "MONDAY_ENSAYO": "el ensayo de Monday",
          "MONDAY_ESTADO": "el estado de Monday", "ENLACE": "el enlace con tu servidor", "APARATOS": "los aparatos que pueden entrar",

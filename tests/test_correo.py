@@ -130,8 +130,8 @@ class CuentaTests(Caso):
     def test_a_mailbox_hosted_at_hostinger_is_known_by_its_servers_whatever_the_domain(self):
         self.buzon.usuario = self.salida.usuario = "ana@estudio-clima.test"
         hecho = correo.pon("ana@estudio-clima.test", CLAVE, "Ana Ruiz", "imap.hostinger.com", "smtp.hostinger.com")
-        self.assertEqual(hecho, {"puesta": True, "direccion": "ana@estudio-clima.test", "proveedor": "Hostinger",
-                                 "firma": None})
+        self.assertEqual({k: hecho[k] for k in ("puesta", "direccion", "proveedor", "firma", "varias")},
+                         {"puesta": True, "direccion": "ana@estudio-clima.test", "proveedor": "Hostinger", "firma": None, "varias": False})
         self.assertEqual(self.s.pedidas[-2:], [("imap", "imap.hostinger.com", 993), ("smtp", "smtp.hostinger.com", 465, "ssl")])
         guardado = correo.cuenta()
         self.assertEqual((guardado["usuario"], guardado["copia"]), ("ana@estudio-clima.test", True))
@@ -182,8 +182,9 @@ class CuentaTests(Caso):
         crudo = lugar.CORREO.read_text(encoding="utf-8")
         self.assertNotIn(CLAVE, crudo)
         self.assertEqual(correo._clave(correo.cuenta()), CLAVE)
-        self.assertEqual(correo.estado(), {"puesta": True, "direccion": "ana@prueba.test", "proveedor": "prueba.test",
-                                           "firma": None})
+        self.assertEqual(correo.estado(), {
+            "puesta": True, "direccion": "ana@prueba.test", "proveedor": "prueba.test", "firma": None, "varias": False, "caben": 4, "empresas": [],
+            "cuentas": [{"direccion": "ana@prueba.test", "proveedor": "prueba.test", "firma": None, "empresa": None, "sin_leer": None, "entrada": "entrada"}]})
         if os.name == "posix":
             self.assertEqual(lugar.CORREO.stat().st_mode & 0o777, 0o600)
 
@@ -392,10 +393,11 @@ class MirarTests(Caso):
         correo.lee(1)
         self.assertEqual(len(self.buzon.pidio("LOGIN")), 1, "una sola entrada para tres clics")
         self.assertEqual(len(self.buzon.pidio("LIST ")), 1)
-        correo._ABIERTO["buzon"].sock.shutdown(2)               # el servidor la ha colgado
+        abierto, = correo._ABIERTO.values()
+        abierto["buzon"].sock.shutdown(2)               # el servidor la ha colgado
         self.assertIn("3 correos", correo.mira())
         self.assertEqual(len(self.buzon.pidio("LOGIN")), 2)
-        correo._ABIERTO["hasta"] = 0                         # caducada
+        next(iter(correo._ABIERTO.values()))["hasta"] = 0                         # caducada
         correo.mira()
         self.assertEqual(len(self.buzon.pidio("LOGIN")), 3)
 

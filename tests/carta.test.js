@@ -159,3 +159,38 @@ test('Un borrador con formato vuelve a la hoja con él, sin imágenes ni direcci
   assert.deepEqual([ids.rTexto.children[3].style.color,ids.rTexto.children[3].style.fontSize],['#c01c28','20px']);
   assert.equal(ids.rTexto.children[2].href,undefined);
 });
+
+// ───── Con varias cuentas ─────
+const SUYAS=[{direccion:'ana@acme.test',empresa:{id:'e1',nombre:'Acme',color:1}},{direccion:'ana@hidrotec.test',empresa:null}];
+test('Con una sola cuenta no se pregunta desde cuál, ni se manda',async()=>{
+  const {C,ids,hecho,manda}=abre();
+  C.cuentas([SUYAS[0]],'');
+  C.abre({para:'luis@acme.test',texto:'Van.'});
+  assert.equal(ids.rDesdeFila.hidden,true);
+  await manda();
+  assert.equal('cuenta' in hecho.find(h=>h[0]==='envia')[1],false);
+});
+test('Uno nuevo sale desde la cuenta que se mira, se puede cambiar, y mirar otra después no lo cambia',async()=>{
+  const {C,ids,hecho,manda}=abre();
+  C.cuentas(SUYAS,'ana@hidrotec.test');
+  C.abre({para:'luis@acme.test',texto:'Van.'});
+  assert.deepEqual([ids.rDesdeFila.hidden,ids.rDesde.disabled,ids.rDesde.value],[false,false,'ana@hidrotec.test']);
+  assert.deepEqual(ids.rDesde.children.map(o=>[o.value,o.textContent]),[['ana@acme.test','Acme · ana@acme.test'],['ana@hidrotec.test','ana@hidrotec.test']]);
+  assert.equal(C.escrito().cuenta,'ana@hidrotec.test','«Antes de enviar» mira esa');
+  C.desde('ana@acme.test');
+  assert.equal(ids.rDesde.value,'ana@acme.test');
+  C.cuentas(SUYAS,'ana@hidrotec.test');
+  assert.equal(ids.rDesde.value,'ana@acme.test');
+  await manda();
+  assert.equal(hecho.find(h=>h[0]==='envia')[1].cuenta,'ana@acme.test');
+});
+test('Una respuesta sale desde la que recibió el correo, y no se puede cambiar',async()=>{
+  const {C,ids,hecho,manda}=abre();
+  C.cuentas(SUYAS,'ana@acme.test');
+  C.abre({para:'luis@acme.test',texto:'Recibido.',responde_a:1,carpeta:'ana@hidrotec.test: Bandeja de entrada',cuenta:'ana@hidrotec.test'});
+  assert.deepEqual([ids.rDesde.disabled,ids.rDesde.value],[true,'ana@hidrotec.test']);
+  C.desde('ana@acme.test');
+  await manda();
+  const {cuenta,responde_a,carpeta}=hecho.find(h=>h[0]==='envia')[1];
+  assert.deepEqual([cuenta,responde_a,carpeta],['ana@hidrotec.test',1,'ana@hidrotec.test: Bandeja de entrada']);
+});

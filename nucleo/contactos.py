@@ -15,7 +15,7 @@ import re
 import threading
 import time
 
-from . import agenda, correo, lugar
+from . import agenda, buzones, correo, lugar
 from .errores import Fallo
 
 CERROJO = threading.Lock()
@@ -394,8 +394,7 @@ def remitente(abierto: dict | None) -> dict | None:
     if not abierto:
         return None
     nombre, direccion_ = email.utils.parseaddr(str(abierto.get("de") or ""))
-    propia = str((correo.cuenta() or {}).get("direccion") or "").lower()
-    if not correo.DIRECCION.fullmatch(direccion_) or direccion_.lower() == propia:
+    if not correo.DIRECCION.fullmatch(direccion_) or direccion_.lower() in buzones.propias():
         return None
     conocido = conoce(direccion_)
     return {"nombre": conocido["nombre"] if conocido else _como_se_llama(nombre, direccion_), "correo": direccion_,
@@ -411,12 +410,12 @@ def _vista(c: dict) -> dict:
 def sugeridos(lista: list[dict] | None = None) -> list[dict]:
     """Quien te ha escrito y aun no esta entre los contactos, sacado de la ultima mirada al correo.
     No toca la red, y se salta a los programas que escriben solos."""
-    visto = correo.visto()["lista"]
+    visto = correo.a_mano()
     if not visto or visto.get("suyos"):
         return []
     lista = _todo()["contactos"] if lista is None else lista
     sabidas = {c["correo"].lower() for c in lista if c["correo"]}
-    sabidas.add(str((correo.cuenta() or {}).get("direccion") or "").lower())
+    sabidas |= buzones.propias()
     nombres = [_palabras(c["nombre"]) for c in lista]
     out = []
     for carta in visto.get("correos") or []:
@@ -438,14 +437,14 @@ def sugeridos(lista: list[dict] | None = None) -> list[dict]:
 def _suyos() -> dict:
     """Lo ultimo que ha escrito cada direccion, de la ultima mirada al correo: no toca la red.
     De cada correo, lo justo para ensenarlo en una linea y abrirlo con un clic."""
-    visto = correo.visto()["lista"]
+    visto = correo.a_mano()
     if not visto or visto.get("suyos"):
         return {}
     out: dict = {}
     for carta in visto.get("correos") or []:
         suyos = out.setdefault(str(carta.get("direccion") or "").strip().lower(), [])
         if len(suyos) < SUYOS:
-            suyos.append({"n": carta.get("n"), "carpeta": visto.get("carpeta"), "asunto": carta.get("asunto"),
+            suyos.append({"n": carta.get("n"), "carpeta": carta.get("carpeta") or visto.get("carpeta"), "asunto": carta.get("asunto"),
                           "cuando": carta.get("cuando"), "momento": carta.get("momento"), "leido": bool(carta.get("leido"))})
     return out
 

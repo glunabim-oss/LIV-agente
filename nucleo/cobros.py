@@ -27,7 +27,7 @@ import secrets
 import threading
 import time
 
-from . import averias, cierre, contactos, correo, ejecuta_monday, encargos, iniciativa, lugar, monday, monday_api, monday_guia, monday_reglas, nube, pagado, pc, proyectos
+from . import averias, buzones, cierre, contactos, correo, ejecuta_monday, encargos, iniciativa, lugar, monday, monday_api, monday_guia, monday_reglas, nube, pagado, pc, proyectos
 from . import monday_tablero as mt
 from . import taller, vista
 from .errores import Fallo
@@ -64,6 +64,8 @@ def _todo() -> dict:
            "visto": got["visto"] if isinstance(got.get("visto"), dict) else {},
            "cobros": [c for c in got.get("cobros") or [] if isinstance(c, dict) and c.get("id") and c.get("como")] if isinstance(got.get("cobros"), list) else []}
     for c in out["cobros"]:                       # LIV se cerro a medias
+        if c.get("n"):
+            c["carpeta"] = buzones.de_llave(c.get("llave"), str(c.get("carpeta") or ""))
         if c["id"] in _VIVOS:
             continue
         if c["como"] == "leyendo":
@@ -225,21 +227,21 @@ def parece(mensaje) -> bool:
 
 
 def _es_mio(mensaje) -> bool:
-    propia = (correo.cuenta() or {}).get("direccion", "").lower()
-    return propia in correo._cabecera(mensaje, "From").lower() if propia else False
+    de = correo._cabecera(mensaje, "From").lower()
+    return any(propia in de for propia in buzones.propias())
 
 
 def _ficha(numero: int, carpeta: str, mensaje, llego: str) -> dict:
     nombre, direccion = correo.email.utils.parseaddr(correo._cabecera(mensaje, "From"))
-    return {"id": secrets.token_hex(6), "llave": f"{(correo.cuenta() or {}).get('direccion', '')}|{carpeta}|{numero}", "n": numero, "carpeta": carpeta,
+    return {"id": secrets.token_hex(6), "llave": buzones.llave(carpeta, numero), "n": numero, "carpeta": carpeta,
             "quien": correo._corta(nombre or direccion, 90) or "(nadie)", "direccion": direccion.lower()[:200],
             "asunto": correo._corta(correo._cabecera(mensaje, "Subject"), 160) or "(sin asunto)", "hilo": correo._hilo(mensaje, {})["hilo"],
             "cuando": correo._fecha_corta(correo._cuando(mensaje, llego)), "como": "asoma", "vez": time.time()}
 
 
-def desde():
-    """Por que correo se va, para mirar solo los nuevos. None si no se vigila o es la primera vez."""
-    todo, quien = _todo(), correo.cuenta()
+def desde(de: str | None = None):
+    """Por que correo se va en una cuenta, para mirar solo los nuevos. None si no se vigila o es la primera vez."""
+    todo, quien = _todo(), correo.cuenta(de)
     return todo["visto"].get(quien["direccion"]) if todo["avisa"] and quien and tablero() is not None else None
 
 
@@ -248,14 +250,14 @@ def vigila(llegados: dict | None = None) -> int:
     todo = _todo()
     if not todo["avisa"] or correo.cuenta() is None or tablero() is None:
         return 0
-    antes = desde()
+    antes = desde(llegados["cuenta"] if llegados else None)
     llegados = llegados or correo.recien(antes)
     cuenta, ultimo = llegados["cuenta"], llegados["ultimo"]
     hallados = [_ficha(x["n"], llegados["carpeta"], x["mensaje"], x["llego"]) for x in llegados["correos"]
                 if isinstance(antes, int) and x["n"] > antes and not _es_mio(x["mensaje"]) and parece(x["mensaje"])]
     with _CERROJO:
         todo = _todo()
-        todo["visto"] = {cuenta: ultimo}
+        todo["visto"] = {**{k: v for k, v in todo["visto"].items() if k.lower() in buzones.propias()}, cuenta: ultimo}
         ya = {c.get("llave") for c in todo["cobros"]}
         van = [c for c in hallados if c["llave"] not in ya and c["direccion"] not in todo["callados"]]
         todo["cobros"] += van
@@ -948,7 +950,7 @@ def del_abierto(abierto: dict | None) -> dict | None:
     """Si el correo que se mira huele a pago, o ya se esta con el: para el boton de la ventana."""
     if not abierto or tablero() is None:
         return None
-    llave = f"{(correo.cuenta() or {}).get('direccion', '')}|{abierto.get('carpeta')}|{abierto.get('n')}"
+    llave = buzones.llave(abierto.get("carpeta"), abierto.get("n"))
     c = next((c for c in _todo()["cobros"] if c.get("llave") == llave), None)
     if c is not None and c["como"] not in ("fuera", "no"):
         return {"id": c["id"], "como": c["como"]}

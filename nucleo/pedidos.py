@@ -20,7 +20,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import agenda, averias, cierre, cobros, contactos, correo, documentos, encargos, iniciativa, lugar, nube, pc, proyectos, tareas
+from . import agenda, averias, buzones, cierre, cobros, contactos, correo, documentos, encargos, iniciativa, lugar, nube, pc, proyectos, tareas
 from .errores import Fallo
 
 CLASES = ("observaciones", "presupuesto")
@@ -46,6 +46,7 @@ def _todo() -> dict:
            "pedidos": [p for p in got.get("pedidos") or [] if isinstance(p, dict) and p.get("id") and p.get("como") and p.get("clase") in CLASES]
            if isinstance(got.get("pedidos"), list) else []}
     for p in out["pedidos"]:                      # LIV se cerro mientras lo leia
+        p["carpeta"] = buzones.de_llave(p.get("llave"), str(p.get("carpeta") or ""))
         if p["como"] == "leyendo" and p["id"] not in _VIVOS:
             p["como"] = "asoma"
     return out
@@ -123,7 +124,7 @@ def vigila(llegados: dict | None = None) -> int:
     todo = _todo()
     if not todo["avisa"] or correo.cuenta() is None:
         return 0
-    antes = desde()
+    antes = desde(llegados["cuenta"] if llegados else None)
     llegados = llegados or correo.recien(antes)
     hallados = []
     for x in llegados["correos"] if isinstance(antes, int) else []:
@@ -131,7 +132,7 @@ def vigila(llegados: dict | None = None) -> int:
             hallados.append(_ficha(x["n"], llegados["carpeta"], x["mensaje"], x["llego"], que))
     with _CERROJO:
         todo = _todo()
-        todo["visto"] = {llegados["cuenta"]: llegados["ultimo"]}
+        todo["visto"] = {**{k: v for k, v in todo["visto"].items() if k.lower() in buzones.propias()}, llegados["cuenta"]: llegados["ultimo"]}
         ya = {p.get("llave") for p in todo["pedidos"]}
         van = [p for p in hallados if p["llave"] not in ya and p["direccion"] not in todo["callados"]]
         todo["pedidos"] += van
@@ -144,17 +145,26 @@ def vigila(llegados: dict | None = None) -> int:
     return len(van)
 
 
-def desde():
-    todo, quien = _todo(), correo.cuenta()
+def desde(de: str | None = None):
+    todo, quien = _todo(), correo.cuenta(de)
     return todo["visto"].get(quien["direccion"]) if todo["avisa"] and quien else None
 
 
 def ronda() -> None:
     """Lo que ha entrado, una sola vez para los dos que lo miran. La llama la ronda del correo."""
-    if correo.cuenta() is None:
-        return
-    de = [n for n in (desde(), cobros.desde()) if isinstance(n, int)]
-    llegados = correo.recien(min(de) if de else None)
+    falla = None
+    for una in buzones.cuentas():                 # que una cuenta no conteste no deja a la otra sin mirar
+        try:
+            _de_una(una["direccion"])
+        except Exception as exc:                  # noqa: BLE001 - se dice al acabar las demas
+            falla = exc
+    if falla is not None:
+        raise falla
+
+
+def _de_una(cuenta: str) -> None:
+    de = [n for n in (desde(cuenta), cobros.desde(cuenta)) if isinstance(n, int)]
+    llegados = correo.recien(min(de) if de else None, de=cuenta)
     try:
         cobros.vigila(llegados)
     finally:                                      # que uno falle no deja al otro sin mirar
@@ -434,7 +444,7 @@ def del_abierto(abierto: dict | None) -> dict | None:
     """Si el correo que se mira pide algo, o ya se esta con el: para el boton de la ventana."""
     if not abierto:
         return None
-    llave = f"{(correo.cuenta() or {}).get('direccion', '')}|{abierto.get('carpeta')}|{abierto.get('n')}"
+    llave = buzones.llave(abierto.get("carpeta"), abierto.get("n"))
     p = next((p for p in _todo()["pedidos"] if p.get("llave") == llave), None)
     if p is not None and p["como"] not in ("fuera", "no"):
         return {"id": p["id"], "clase": p["clase"], "como": p["como"]}

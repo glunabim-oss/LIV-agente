@@ -1067,6 +1067,24 @@ hablar con LIV, y sin gastar créditos:
   correo. No se copian a ninguna carpeta: se quitan solos cuando el correo
   sale, o al cerrar LIV.
 
+DOS CORREOS O MÁS, UNO POR EMPRESA. En "Ajustes", "Correo y firma", con
+"añadir otra cuenta" (hasta 4). Cada una dice de qué empresa es, y en Correo
+sale una pestaña por cuenta, con su color y sus correos sin leer.
+- Una respuesta sale siempre desde la cuenta que recibió el correo.
+- Un correo nuevo de LIV sale desde la cuenta de la empresa del proyecto. Si
+  una empresa es solo el formato de otra, desde la de la principal.
+- Si LIV no lo sabe, o hay dos posibles, te lo pregunta. Nunca lo supone.
+- Antes de tu clic la tarjeta dice desde cuál sale. Si no es la del proyecto,
+  avisa junto a los botones, y con "corregir" la cambias.
+- Al escribir tú, "Desde" lleva la cuenta que estás mirando. Si el asunto
+  nombra un proyecto de otra empresa, te avisa al lado.
+- Cada cuenta tiene su firma: la imagen de una no va en la otra.
+- Los pagos, las observaciones y los presupuestos se buscan en todas.
+- Para tenerlas en la tablet y el celular, vuelve a mandar tus claves al
+  servidor: "Ajustes", "Nube y tablet".
+- Las empresas se ponen en "Proyectos", con "Separar por empresa". Si el
+  correo lleva el nombre de una de ellas detrás de la @, LIV la elige sola.
+
 TU FIRMA CON IMAGEN. En "Ajustes", "Correo y firma", "poner imagen de firma":
 elige tu logo o tu firma escaneada (PNG, JPG o GIF). Va al pie de cada correo
 que LIV envía por ti o deja en borradores, y la caja de permiso lo avisa.
@@ -2497,7 +2515,8 @@ entregado y a quién (entregado.json), lo que se quedó a medias de guardar
 sus comprobantes (comprobantes, que no van en la copia: están en Monday), tus
 reuniones (reuniones.json y la carpeta reuniones, con el audio y el texto de
 cada una), las rutinas, su carácter, tus habilidades y tus conectores. También
-la cuenta de correo (correo.json), con su contraseña cifrada por Windows para
+la cuenta de correo (correo.json; si hay más, correos.json, que no entra en la
+copia de seguridad), con su contraseña cifrada por Windows para
 tu usuario: copiada a otro PC no sirve. Y la imagen de tu firma (firmas.json).
 El cuaderno no está aquí, sino en
 Documentos\LIV\Cuaderno. Las llaves de tus programas (conexiones.json),

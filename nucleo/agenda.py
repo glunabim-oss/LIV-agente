@@ -164,6 +164,7 @@ def _sana(c) -> dict | None:
                 "sec": max(int(c.get("sec") or 0), 0),
                 "invitados": [str(i) for i in c.get("invitados") or [] if isinstance(i, str)][:50],
                 "entrega": c.get("entrega") is True, "proyecto": _texto(c.get("proyecto"), PROYECTO), "chat": _chat(c.get("chat")),
+                **({"desde": str(c["desde"])[:200]} if c.get("desde") else {}),        # la cuenta de correo que la envio, si hay varias
                 "hechas": _hechas(c.get("hechas")), "movidas": movidas(c.get("movidas")),
                 **dict(zip(("suena", "suena_de"), _suena(c.get("suena"), c.get("suena_de"))))}
     except (KeyError, TypeError, ValueError, AttributeError):
@@ -1116,13 +1117,12 @@ def al_calendario(numero, al_tocar=None) -> str:
             f"archivo de la cita está en {destino}.")
 
 
-def _invitacion(numero, para, mensaje, anula) -> dict:
+def _invitacion(numero, para, mensaje, anula, cuenta="") -> dict:
     """Todo lo que hace falta para mandar una cita por correo, comprobado y sin enviar nada."""
-    from . import correo
+    from . import buzones, correo, remite
     todo = _todo()
     c = _busca(todo, numero, borradas=bool(anula))
-    cuenta = correo.cuenta()
-    if cuenta is None:
+    if correo.cuenta() is None:
         raise Fallo("Para enviar una cita hace falta tener el correo puesto: se pone con el botón «correo» de la "
                     "pantalla.", "CORREO_SIN_CUENTA", 409)
     if anula:
@@ -1137,6 +1137,7 @@ def _invitacion(numero, para, mensaje, anula) -> dict:
         destinos = para if (isinstance(para, list) and para) or str(para or "").strip() else c["invitados"]
         if not destinos:
             raise Fallo("Falta a quién enviar la cita: sus direcciones de correo.", "CORREO_DIRECCION", 422)
+    cuenta = buzones.elige(remite.de_cita(c, cuenta))
     nota = _texto(mensaje, 2000, lineas=True)
     cuando = describe(c).split(" · «")[0]
     cada = (" (" + REPITE[c["repite"]] + ")") if c["repite"] else ""
@@ -1145,18 +1146,21 @@ def _invitacion(numero, para, mensaje, anula) -> dict:
         f"{c['titulo']}\nCuándo: {cuando}{cada}" + (f"\nDónde: {c['lugar']}" if c["lugar"] else ""))
     asunto = ("Anulada: " if anula else "Invitación: ") + c["titulo"]
     propio = cuenta["direccion"].lower()
-    solo_yo = not anula and all(d.lower() == propio for d in correo.sobre(destinos, "x", "x")["para"])
-    sobre = correo.sobre(destinos, ("Cita: " + c["titulo"]) if solo_yo else asunto, cuerpo)
+    solo_yo = not anula and all(d.lower() == propio for d in correo.sobre(destinos, "x", "x", cuenta["direccion"])["para"])
+    sobre = correo.sobre(destinos, ("Cita: " + c["titulo"]) if solo_yo else asunto, cuerpo, cuenta["direccion"])
     invitados = [d for d in sobre["para"] if d.lower() != propio]
     if anula and not invitados:
         raise Fallo("No hay a quién avisar de que se anula: solo estabas tú.", "AGENDA_SIN_INVITADOS", 409)
     return {"cita": c, "sobre": sobre, "invitados": invitados, "nota": nota, "anula": bool(anula),
-            "organiza": (cuenta.get("nombre") or "", cuenta["direccion"])}
+            "organiza": (cuenta.get("nombre") or "", cuenta["direccion"]), "desde": cuenta["direccion"] if buzones.varias() else ""}
 
 
 def detalle_invita(args: dict) -> str:
     """La invitacion tal como va a salir, para la pantalla. Lo que no se podria enviar falla aqui."""
-    listo = _invitacion(args.get("numero"), args.get("para"), args.get("mensaje"), args.get("anula"))
+    return _detalle_invita(_invitacion(args.get("numero"), args.get("para"), args.get("mensaje"), args.get("anula"), args.get("cuenta")))
+
+
+def _detalle_invita(listo: dict) -> str:
     c, sobre = listo["cita"], listo["sobre"]
     lineas = ["De: " + sobre["de"], "Para: " + ", ".join(sobre["para"]), "Asunto: " + sobre["asunto"],
               "Va como " + ("anulación: a quien la tenía apuntada se le quita del calendario." if listo["anula"]
@@ -1171,20 +1175,21 @@ def detalle_invita(args: dict) -> str:
 
 def propone_invita(args: dict) -> Propuesta:
     """La tarjeta de una invitacion. Su clic vale para un envio, y no para dos."""
-    return Propuesta.de(detalle_invita(args), envio=uuid.uuid4().hex)
+    listo = _invitacion(args.get("numero"), args.get("para"), args.get("mensaje"), args.get("anula"), args.get("cuenta"))
+    return Propuesta.de(_detalle_invita(listo), envio=uuid.uuid4().hex, **({"cuenta": listo["desde"]} if listo["desde"] else {}))
 
 
-def invita(numero, para=None, mensaje=None, anula=None, envio: str = "") -> str:
+def invita(numero, para=None, mensaje=None, anula=None, envio: str = "", cuenta="") -> str:
     """Mandar la cita por correo como invitacion, o avisar de que se anula. Solo con el clic de la persona."""
     from . import correo
-    listo = _invitacion(numero, para, mensaje, anula)
+    listo = _invitacion(numero, para, mensaje, anula, cuenta)
     c = listo["cita"]
     metodo = "CANCEL" if listo["anula"] else "REQUEST" if listo["invitados"] else "PUBLISH"
     enviar = c | {"sec": c["sec"] + 1} if listo["anula"] else c
     calendario = ics(enviar, metodo, listo["organiza"] if listo["invitados"] else None, listo["invitados"],
                      listo["nota"])
     dicho = correo.envia_cita(listo["sobre"]["para"], listo["sobre"]["asunto"], listo["sobre"]["texto"], calendario,
-                              metodo, envio)
+                              metodo, envio, listo["organiza"][1])
     with CERROJO:
         todo = _todo()
         viva = next((o for o in todo["citas"] if o["id"] == c["id"]), None)
@@ -1197,6 +1202,8 @@ def invita(numero, para=None, mensaje=None, anula=None, envio: str = "") -> str:
                 if vieja["id"] == c["id"]:
                     vieja["invitados"] = []
         elif viva is not None:
+            if listo["desde"]:
+                viva["desde"] = listo["desde"]
             viva["invitados"] = sorted(set(viva["invitados"]) | {d.lower() for d in listo["invitados"]})[:50]
         _guarda(todo)
     return ("Anulación enviada. " if listo["anula"] else "Invitación enviada. " if listo["invitados"]

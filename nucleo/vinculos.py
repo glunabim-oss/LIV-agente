@@ -20,7 +20,7 @@ import threading
 import time
 import uuid
 
-from . import agenda, historial, lugar, monday_proyectos, proyectos
+from . import agenda, buzones, historial, lugar, monday_proyectos, proyectos
 from .errores import Fallo
 
 CERROJO = threading.RLock()
@@ -224,7 +224,7 @@ def pon_correo(abierto: dict | None, n) -> None:
         todo, uid = _todo(), ""
         if n:
             uid, _r = _marca(todo, proyectos.uno(n))
-        todo["hilos"][hilo] = {"uid": uid, "cuando": int(time.time()), "n": abierto["n"], "carpeta": abierto["carpeta"], "asunto": str(abierto["asunto"])[:160],
+        todo["hilos"][hilo] = {"uid": uid, "cuando": int(time.time()), "n": abierto["n"], "carpeta": abierto["carpeta"], "cuenta": str(abierto.get("cuenta") or ""), "asunto": str(abierto["asunto"])[:160],
                                "quien": str(abierto["de"])[:90], "fecha": str(abierto["fecha"])[:60]}
         _guarda(todo)
 
@@ -237,11 +237,11 @@ def correos(o: dict, todas: list[dict], a_la_vista: dict | None) -> list[dict]:
     for c in (a_la_vista or {}).get("correos") or []:
         n, _como = de_correo(c.get("hilo") or "", c["asunto"], None, todo, lista)
         if n == o["p"]["id"]:
-            salen.setdefault(c.get("hilo") or f"n{c['n']}", {"n": c["n"], "carpeta": a_la_vista["carpeta"], "asunto": c["asunto"], "quien": c["quien"], "cuando": c["cuando"]})
+            salen.setdefault(c.get("hilo") or f"n{c['n']}", {"n": c["n"], "carpeta": c.get("carpeta") or a_la_vista["carpeta"], "asunto": c["asunto"], "quien": c["quien"], "cuando": c["cuando"]})
     uid, _r = _suyo(todo, o["p"])
     for hilo, h in sorted(todo["hilos"].items(), key=lambda x: x[1].get("cuando") or 0, reverse=True):
         if uid and h.get("uid") == uid:
-            salen.setdefault(hilo, {"n": h.get("n"), "carpeta": h.get("carpeta") or "", "asunto": h.get("asunto") or "", "quien": h.get("quien") or "", "cuando": h.get("fecha") or ""})
+            salen.setdefault(hilo, {"n": h.get("n"), "carpeta": buzones.guardada(h.get("cuenta"), h.get("carpeta")), "asunto": h.get("asunto") or "", "quien": h.get("quien") or "", "cuando": h.get("fecha") or ""})
     return list(salen.values())[:CORREOS]
 
 

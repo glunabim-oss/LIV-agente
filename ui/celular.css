@@ -179,7 +179,12 @@ body[data-celular]{--tira:64px}
 [data-celular] #cabezaCharla{width:100%;min-height:40px}
 [data-celular][data-escena="charla"] .mando{gap:8px;padding:6px 0 8px;align-items:center}
 [data-celular][data-escena="charla"] .mic{width:46px;height:46px;box-shadow:none}
-[data-celular] #cabezaCharla h2{font-size:21px}
+[data-celular] #cabezaCharla h2{flex:1;font-size:21px}
+/* Lo de un chat (su carpeta, cambiarle el nombre, borrarlo) va debajo, en su renglon: al lado del titulo se encimaba. */
+[data-celular] #cabezaCharla{flex-wrap:wrap;gap:6px 12px;padding-bottom:8px}
+[data-celular] #trAcciones{order:9;flex:1 1 100%;min-width:0;margin:0}
+[data-celular] #trAcciones select{flex:1 1 auto;width:auto;min-width:0;max-width:none}
+[data-celular] #trAcciones button{flex:none;white-space:nowrap}
 
 /* ----- los ajustes y lo que encuentra el buscador, de lado a lado ----- */
 [data-celular] .ajuste[open]{width:100vw;max-width:none;height:100dvh;max-height:none;border:0;border-radius:0}

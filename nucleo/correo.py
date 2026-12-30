@@ -36,7 +36,6 @@ import html.parser
 import http.client
 import imaplib
 import mimetypes
-import os
 import re
 import secrets
 import smtplib
@@ -51,7 +50,8 @@ from email.headerregistry import Address
 from email.message import EmailMessage
 from pathlib import Path
 
-from . import agenda, archivos, cierre, cofre, figuras, formato, hilo, lugar, pc, red
+from . import agenda, archivos, buzones, cierre, cofre, figuras, formato, hilo, lugar, pc, red
+from .buzones import DIRECCION
 from .diario import DIAS, MESES
 from .errores import Fallo
 
@@ -108,8 +108,6 @@ PROPIO = ("Si es un correo de empresa o de dominio propio, suele ser la contrase
           "verificación en dos pasos, hace falta una contraseña de aplicación.")
 # Microsoft ya no deja entrar con usuario y contrasena a programas de fuera: exige su inicio de sesion.
 MICROSOFT = ("outlook", "hotmail", "live", "msn")
-DIRECCION = re.compile(r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?"
-                       r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+")
 MESES_EN = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 # Las carpetas de siempre: como las pide el modelo y como las marca el servidor (RFC 6154).
@@ -171,25 +169,8 @@ def _clave(cuenta: dict) -> str:
     return dicha
 
 
-def cuenta() -> dict | None:
-    """La cuenta puesta, o None. La contrasena va dentro cifrada: se abre con _clave."""
-    got = lugar.lee(lugar.CORREO, None)
-    if not isinstance(got, dict) or not DIRECCION.fullmatch(str(got.get("direccion") or "")):
-        return None
-    try:
-        got["imap"] = (str(got["imap"][0]), int(got["imap"][1]))
-        got["smtp"] = (str(got["smtp"][0]), int(got["smtp"][1]), str(got["smtp"][2]))
-    except (KeyError, IndexError, TypeError, ValueError):
-        return None
-    return got
-
-
-def _la_cuenta() -> dict:
-    got = cuenta()
-    if got is None:
-        raise Fallo("No hay ninguna cuenta de correo puesta. Dile que pulse «correo», arriba en la ventana, y "
-                    "ponga su dirección y una contraseña de aplicación.", "CORREO_SIN_CUENTA", 409)
-    return got
+cuenta = buzones.cuenta          # una por su direccion; sin decir cual, la primera. Con la contrasena cifrada: se abre con _clave
+_la_cuenta = buzones.exige       # la que se va a usar: con varias puestas hay que decir cual (nucleo/buzones.py)
 
 
 def olvida(numeros: list[int], carpeta: str) -> None:
@@ -207,15 +188,34 @@ def visto() -> dict:
         return {"lista": _VISTO.get("lista"), "abierto": _VISTO.get("abierto")}
 
 
-def resumen() -> dict:
-    """Para la ventana, sin tocar la red: si hay cuenta y cuantos habia sin leer en la bandeja de
-    entrada la ultima vez que se miro (None si aun no se ha mirado)."""
+def _entradas() -> dict[str, dict]:
+    """La bandeja de entrada de cada cuenta, la ultima vez que se miro."""
     with _CERROJO:
-        lista = _VISTO.get("entrada")
-    sabido = lista is not None
-    nuevo = next((c for c in lista["correos"] if not c["leido"]), None) if sabido else None
-    return {"puesta": cuenta() is not None, "sin_leer": lista["sin_leer"] if sabido else None,
-            "ultimo": {k: nuevo[k] for k in ("n", "quien", "asunto", "cuando")} if nuevo else None}
+        return dict(_VISTO.get("entradas") or {})
+
+
+def resumen() -> dict:
+    """Para la ventana, sin tocar la red: si hay cuenta y cuantos habia sin leer en las bandejas de
+    entrada la ultima vez que se miraron (None si aun no se han mirado)."""
+    hay, vistas = buzones.cuentas(), _entradas()
+    suyas = [vistas[c["direccion"].lower()] for c in hay if c["direccion"].lower() in vistas]
+    nuevos = [{**c, "carpeta": v["carpeta"]} for v in suyas for c in v["correos"] if not c["leido"]]
+    nuevo = nuevos[0] if len(suyas) == 1 and nuevos else max(nuevos, key=lambda c: c["momento"] or 0, default=None)
+    return {"puesta": bool(hay), "sin_leer": sum(v["sin_leer"] for v in suyas) if suyas else None,
+            "ultimo": {k: nuevo[k] for k in ("n", "quien", "asunto", "cuando", *(["carpeta"] if len(hay) > 1 else []))} if nuevo else None}
+
+
+def a_mano() -> dict | None:
+    """Los recibidos que ya se han traido, para quien los relaciona con un contacto o un proyecto. Con una cuenta, la lista que tiene
+    delante; con varias, las entradas de todas, y cada correo con su carpeta."""
+    delante = visto()["lista"]
+    if not buzones.varias():
+        return delante
+    listas = [v for v in _entradas().values()]
+    if delante and not delante["suyos"] and not delante["entrada"]:
+        listas.insert(0, delante)
+    correos = sorted(({**c, "carpeta": v["carpeta"]} for v in listas for c in v["correos"]), key=lambda c: c["momento"] or 0, reverse=True)
+    return {"carpeta": "", "suyos": False, "correos": correos} if listas else None
 
 
 ASOMA = 600.0               # segundos entre dos miradas a la bandeja de entrada mientras LIV esta abierta
@@ -225,13 +225,14 @@ def asoma() -> bool:
     """Una mirada callada a la bandeja de entrada, para que la ventana sepa si hay correo nuevo sin
     que nadie pregunte. No cambia nada en el buzon ni le cuenta nada a Claude; si no hay cuenta o
     el servidor no contesta, no pasa nada."""
-    if cuenta() is None:
-        return False
-    try:
-        mira(callada=True)
-    except Exception:       # noqa: BLE001 - sin red, sin servidor, clave cambiada: se vera al abrir el correo
-        return False
-    return True
+    bien = False
+    for una in buzones.cuentas():                 # que una no conteste no deja a la otra sin mirar
+        try:
+            mira(buzones.marca(una["direccion"], ""), callada=True)
+            bien = True
+        except Exception:   # noqa: BLE001 - sin red, sin servidor, clave cambiada: se vera al abrir el correo
+            pass
+    return bien
 
 
 def ronda(salir, cada=ASOMA, y_luego=None) -> None:
@@ -248,12 +249,11 @@ def ronda(salir, cada=ASOMA, y_luego=None) -> None:
             return
 
 
-def recien(desde, cuantos: int = 15, pesa: int = 12 * 1024 * 1024) -> dict:
+def recien(desde, cuantos: int = 15, pesa: int = 12 * 1024 * 1024, de: str | None = None) -> dict:
     """Los correos que han entrado despues del numero `desde`, para quien los vigila (cobros.py, pedidos.py). Sin numero no trae
-    ninguno, solo por donde se va: los de antes ya los conoce la persona. No marca nada como leido."""
-    quien, out = cuenta()["direccion"], []
-    with _buzon() as buzon:
-        sitio = _elige(buzon, "")
+    ninguno, solo por donde se va: los de antes ya los conoce la persona. No marca nada como leido. `de`: en que cuenta."""
+    quien, out = _la_cuenta(de)["direccion"], []
+    with _visita(buzones.marca(quien, "")) as (buzon, sitio):
         _abre(buzon, sitio)
         numeros = _busca(buzon, [], [])
         ultimo = max(numeros, default=0)
@@ -277,23 +277,31 @@ def _apunta_visto(que: str, dato, callada: bool = False) -> None:
     mirada callada no le cambia a la persona la carpeta que tiene delante."""
     with _CERROJO:
         if que == "lista" and dato["entrada"] and not dato["busca"]:
-            _VISTO["entrada"] = dato
+            _VISTO.setdefault("entradas", {})[dato["cuenta"].lower()] = dato
         delante = _VISTO.get("lista")
-        if callada and delante is not None and (not delante["entrada"] or delante["busca"]
+        if callada and delante is not None and (delante["cuenta"] != dato["cuenta"] or not delante["entrada"] or delante["busca"]
                                                 or len(delante["correos"]) > len(dato["correos"])):
             return
         _VISTO[que] = dato
 
 
 def estado() -> dict:
-    """Lo que la ventana ensena: si hay cuenta y cual, y si lleva imagen de firma. Nunca la contrasena."""
-    got = cuenta()
-    if got is None:
+    """Lo que la ventana ensena: las cuentas que hay, de que empresa es cada una y si lleva imagen de firma. Nunca la contrasena.
+    Lo de fuera es de la primera."""
+    hay, vistas = buzones.cuentas(), _entradas()
+    if not hay:
         return {"puesta": False, "direccion": "", "proveedor": "", "firma": None}
-    puesta = firma()
-    return {"puesta": True, "direccion": got["direccion"], "proveedor": str(got.get("proveedor") or ""),
-            "firma": {"ancho": puesta["ancho"], "alto": puesta["alto"], "muestra": puesta["muestra"],
-                      "peso": _peso(puesta["pesa"])} if puesta else None}
+    varias, todas = buzones.varias(), []
+    for una in hay:
+        puesta, suya = firma(una["direccion"]), buzones.empresa(una)
+        lista = vistas.get(una["direccion"].lower())
+        todas.append({"direccion": una["direccion"], "proveedor": str(una.get("proveedor") or ""),
+                      "firma": {"ancho": puesta["ancho"], "alto": puesta["alto"], "muestra": puesta["muestra"],
+                                "peso": _peso(puesta["pesa"])} if puesta else None,
+                      "empresa": {k: suya[k] for k in ("id", "nombre", "color")} if suya else None, "sin_leer": lista["sin_leer"] if lista else None,
+                      "entrada": buzones.marca(una["direccion"], "entrada")})
+    return {"puesta": True, **{k: todas[0][k] for k in ("direccion", "proveedor", "firma")}, "cuentas": todas, "varias": varias, "caben": buzones.TOPE,
+            "empresas": buzones.principales()}
 
 
 def _proveedor(dominio: str):
@@ -335,11 +343,13 @@ def estrena() -> None:
         _BANDEJA.clear()
 
 
-def pon(direccion, clave, nombre="", imap="", smtp="") -> dict:
-    """Poner la cuenta. Antes se entra de verdad a leer y a enviar: lo que no entra, no se guarda."""
+def pon(direccion, clave, nombre="", imap="", smtp="", otra: bool = False) -> dict:
+    """Poner una cuenta: la unica, o `otra` ademas de las que hay. Antes se entra de verdad a leer y a enviar: lo que no entra, no se guarda."""
     direccion = str(direccion or "").strip()
     if not DIRECCION.fullmatch(direccion) or len(direccion) > 200:
         raise Fallo("Eso no parece una dirección de correo.", "CORREO_DIRECCION", 422)
+    if otra:
+        buzones.cabe(direccion)
     dominio = direccion.rsplit("@", 1)[1].lower()
     previo = _proveedor(dominio)
     clave = str(clave or "").strip()
@@ -404,31 +414,17 @@ def pon(direccion, clave, nombre="", imap="", smtp="") -> dict:
     dato = {"direccion": direccion, "usuario": usuario, "nombre": " ".join(str(nombre or "").split())[:80],
             "proveedor": previo["nombre"], "imap": list(entrada), "smtp": list(salida),
             "copia": not salida[0].endswith(("gmail.com", "googlemail.com")), "secreto": _cifra(clave)}
-    try:
-        lugar.guarda(lugar.CORREO, dato)
-        os.chmod(lugar.CORREO, 0o600)
-    except OSError as exc:
-        raise Fallo(f"No se ha podido guardar la cuenta ({type(exc).__name__}).", "CORREO_DISCO", 500) from exc
+    buzones.guarda(dato, otra)
     estrena()
     with contextlib.suppress(OSError):
-        _solo_la_suya(direccion)       # la imagen de firma de otra cuenta no se hereda
+        _solo_las_puestas()            # la imagen de firma de una cuenta que ya no esta no se hereda
     return estado()
 
 
-def quita() -> dict:
-    """Quitar la cuenta de este PC. En el servidor no se toca nada."""
-    try:
-        lugar.CORREO.unlink()
-    except FileNotFoundError:
-        pass
-    except OSError as exc:
-        raise Fallo(f"No se ha podido quitar la cuenta ({type(exc).__name__}).", "CORREO_DISCO", 500) from exc
-    _suelta_buzon()
-    with _CERROJO:
-        _ULTIMO.clear()
-        _VISTO.clear()
-        _HOJA.clear()
-        _BANDEJA.clear()
+def quita(cual=None) -> dict:
+    """Quitar una cuenta de este PC. En el servidor no se toca nada."""
+    buzones.quita(cual)
+    estrena()
     return estado()
 
 
@@ -513,28 +509,27 @@ def _sal(buzon) -> None:
 
 
 # Entrar en el buzon son varias idas y vueltas (abrir, cifrar, decir la clave): repetirlo en cada clic se nota.
-# La conexion que acaba bien se guarda un rato para la siguiente visita; una sola, y solo de la cuenta puesta.
+# La conexion que acaba bien se guarda un rato para la siguiente visita: una por cuenta, y nunca se presta a otra.
 _ESPERA = 240.0                 # segundos que se guarda: los servidores cuelgan ellos pasada media hora
-_ABIERTO: dict = {}             # {"de": de que cuenta, "buzon": la conexion, "hasta": hasta cuando vale}
+_ABIERTO: dict = {}             # por cuenta (servidor, usuario y clave): {"buzon": la conexion, "hasta": hasta cuando vale}
 
 
 def _suelta_buzon() -> None:
-    """Colgar la conexion guardada: se cambia de cuenta, se quita o se cierra LIV."""
+    """Colgar las conexiones guardadas: se cambia de cuenta, se quita o se cierra LIV."""
     with _CERROJO:
-        dato = dict(_ABIERTO)
+        todas = list(_ABIERTO.values())
         _ABIERTO.clear()
-    if dato:
+    for dato in todas:
         _sal(dato["buzon"])
 
 
 def _coge_buzon(de):
-    """La conexion guardada, si es de esa cuenta y sigue viva. Nadie mas la usa mientras tanto."""
+    """La conexion guardada de esa cuenta, si sigue viva. Nadie mas la usa mientras tanto."""
     with _CERROJO:
-        dato = dict(_ABIERTO)
-        _ABIERTO.clear()
+        dato = _ABIERTO.pop(de, None)
     if not dato:
         return None
-    if dato["de"] == de and time.monotonic() < dato["hasta"]:
+    if time.monotonic() < dato["hasta"]:
         try:
             if dato["buzon"].noop()[0] == "OK":
                 return dato["buzon"]
@@ -546,10 +541,10 @@ def _coge_buzon(de):
 
 def _guarda_buzon(de, buzon) -> None:
     with _CERROJO:
-        sobra = _ABIERTO.get("buzon")
-        _ABIERTO.update(de=de, buzon=buzon, hasta=time.monotonic() + _ESPERA)
+        sobra = _ABIERTO.get(de)
+        _ABIERTO[de] = {"buzon": buzon, "hasta": time.monotonic() + _ESPERA}
     if sobra is not None:                         # dos visitas a la vez: se queda la ultima
-        _sal(sobra)
+        _sal(sobra["buzon"])
 
 
 @contextlib.contextmanager
@@ -576,6 +571,19 @@ def _buzon(datos: dict | None = None):
             _guarda_buzon(de, buzon)
         else:
             _sal(buzon)
+
+
+@contextlib.contextmanager
+def _visita(carpeta):
+    """Una visita a la cuenta que dice esa carpeta. Da la conexion y la carpeta, que lleva puesta su cuenta: `lee` es como se dice
+    a partir de aqui, y con ella se vuelve al mismo sitio."""
+    datos, sola = buzones.de_carpeta(carpeta)
+    with _buzon(datos) as buzon:
+        yield buzon, _de(datos, _elige(buzon, sola))
+
+
+def _de(datos: dict, sitio: dict) -> dict:
+    return {**sitio, "cuenta": datos["direccion"], "sola": sitio["lee"], "lee": buzones.marca(datos["direccion"], sitio["lee"])}
 
 
 @contextlib.contextmanager
@@ -900,7 +908,7 @@ def _espera(cabeceras, direccion: str, propia: str, momento) -> bool:
 def _como_se_llama(sitio: dict, cual: str) -> str:
     """El nombre de una carpeta para leerlo: «Enviados», y no «INBOX.Sent»."""
     return {"entrada": "Recibidos", "enviados": "Enviados", "borradores": "Borradores"}.get(
-        cual, sitio["lee"].split(sitio["corte"])[-1] or sitio["lee"])
+        cual, sitio["sola"].split(sitio["corte"])[-1] or sitio["sola"])
 
 
 def de_antemano(cual: str, cuantos: int) -> dict:
@@ -920,8 +928,7 @@ def mira(carpeta="", de="", para="", asunto="", texto="", desde="", hasta="", no
         tope = LISTA
     tope = min(tope_max, max(1, tope))
     simples, raros = _criterios(de, para, asunto, texto, desde, hasta, bool(no_leidos))
-    with _buzon() as buzon:
-        sitio = _elige(buzon, carpeta)
+    with _visita(carpeta) as (buzon, sitio):
         total = _abre(buzon, sitio)
         hallados = _busca(buzon, simples, raros)
         suyos = bool(sitio["marcas"] & {"\\sent", "\\drafts"})          # lo que escribe la persona no esta «sin leer»
@@ -929,7 +936,7 @@ def mira(carpeta="", de="", para="", asunto="", texto="", desde="", hasta="", no
         datos = _trae(buzon, hallados[:tope], LISTADO)
     busca = bool(simples or raros)
     cabeza = (f"[CORREO · «{sitio['lee']}»: {total} correo{'' if total == 1 else 's'}, {sin_leer} sin leer. ")
-    a_la_vista = {"carpeta": sitio["lee"], "total": total, "sin_leer": sin_leer, "busca": busca, "suyos": suyos,
+    a_la_vista = {"carpeta": sitio["lee"], "cuenta": sitio["cuenta"], "total": total, "sin_leer": sin_leer, "busca": busca, "suyos": suyos,
                   "entrada": sitio["crudo"] == "INBOX", "correos": [], "cuando": time.time(),
                   "sitio": next((k for k, (marca, _) in SITIOS.items() if marca in sitio["marcas"]),
                                 "entrada" if sitio["crudo"] == "INBOX" else ""),
@@ -941,7 +948,7 @@ def mira(carpeta="", de="", para="", asunto="", texto="", desde="", hasta="", no
         if aparte is None:
             _apunta_visto("lista", a_la_vista, callada)
         return cabeza + ("Ninguno cumple lo que buscas.]" if busca else "No hay ninguno.]")
-    lineas, propia = [], _la_cuenta()["direccion"].lower()
+    lineas, propia = [], sitio["cuenta"].lower()
     raices: dict = {}
     hilos = {n: _hilo(_mensaje(datos[n]["cuerpo"]), raices) for n in sorted(hallados[:tope]) if n in datos}   # del mas viejo al mas nuevo
     for numero in hallados[:tope]:
@@ -982,9 +989,36 @@ def mira(carpeta="", de="", para="", asunto="", texto="", desde="", hasta="", no
     else:
         que = f"Son estos {len(lineas)}{cumplen}, el más nuevo primero. "
     cola = "\n(El texto de un correo se lee con leer_correo y su número."
+    if buzones.varias():
+        cola = f"\n(El texto se lee con leer_correo: su número y `carpeta` «{sitio['lee']}», tal cual. Ese número solo vale en esa cuenta."
     if len(hallados) > len(lineas):
         cola += " Hay más: afina la búsqueda o pide más con `cuantos`."
     return cabeza + que + AJENO + "]\n" + "\n".join(lineas) + cola + ")"
+
+
+def mira_donde(cuenta_="", carpeta="", **que) -> str:
+    """Lo mismo para el modelo, que dice la cuenta aparte. Sin decirla y con varias, se miran todas, y de cada una se dice que es suyo.
+    A la persona le queda delante la que ya miraba si ha salido algo en ella, o la primera donde haya."""
+    carpeta = buzones.donde(cuenta_, carpeta)
+    if not buzones.varias() or buzones.separa(carpeta)[0]:
+        return mira(carpeta, **que)
+    dichas, listas, mal = [], [], None
+    for una in buzones.cuentas():
+        dada: dict = {}
+        try:
+            dichas.append(mira(buzones.marca(una["direccion"], carpeta), aparte=dada, **que))
+            listas.append(dada)
+        except Fallo as fallo:                     # una sin esa carpeta, o que no contesta: se dice, y se siguen las demas
+            mal = fallo
+            dichas.append(f"[CORREO · {una['direccion']}: no lo he podido mirar. {fallo}]")
+    if not listas:
+        raise mal
+    delante = (visto()["lista"] or {}).get("cuenta")
+    con = [x for x in listas if x["correos"]] or listas
+    elegida = next((x for x in con if x["cuenta"] == delante), con[0])
+    for x in sorted(listas, key=lambda x: x is not elegida):
+        _apunta_visto("lista", x, x is not elegida)
+    return "\n\n".join(dichas)
 
 
 # ───── Leer un correo ─────────────────────────────────────────────────────
@@ -1308,10 +1342,8 @@ def _correo(numero, carpeta) -> tuple[bytes, dict, bool, dict]:
         raise Fallo("Falta el número del correo: el que da `correo` en su lista.", "CORREO_NUMERO", 400) from None
     if numero < 1:
         raise Fallo("Ese número de correo no vale.", "CORREO_NUMERO", 400)
-    datos_cuenta = _la_cuenta()
-    with _buzon(datos_cuenta) as buzon:
-        sitio = _elige(buzon, carpeta)
-        llave = (datos_cuenta["direccion"], sitio["crudo"], numero)
+    with _visita(carpeta) as (buzon, sitio):
+        llave = (sitio["cuenta"], sitio["crudo"], numero)
         with _CERROJO:
             guardado = _ULTIMO.get(llave)
         if guardado is not None:
@@ -1328,7 +1360,7 @@ def _parte_hoja(numero, sitio: dict, crudo: bytes, entero: bool) -> dict:
     """Un correo bajado, partido en piezas y apuntado como el que se esta viendo."""
     mensaje = _mensaje(crudo)
     piezas = _piezas(mensaje)
-    hoja = {"llave": (_la_cuenta()["direccion"], int(numero), sitio["lee"]), "mensaje": mensaje, "entero": entero,
+    hoja = {"llave": (sitio["cuenta"], int(numero), sitio["lee"]), "mensaje": mensaje, "entero": entero,
             **piezas, "rico": _rico(mensaje, piezas["imagenes"])}
     with _CERROJO:
         _HOJA.clear()
@@ -1346,16 +1378,17 @@ def _rico(mensaje, imagenes: list[dict]) -> dict | None:
     return formato.lee(fuente, {f["cid"]: k for k, f in enumerate(imagenes) if f["cid"]}) if fuente.strip() else None
 
 
-def _responde(mensaje) -> dict:
+def _responde(mensaje, cuenta_: str) -> dict:
     """A quien iria la respuesta a un correo, para poner los campos en la ventana: a quien lo escribe y, si se
-    contesta a todos, a quien mas. De uno que escribio la persona, a los mismos a quien se lo mando."""
-    propia = _la_cuenta()["direccion"].lower()
+    contesta a todos, a quien mas. De uno que escribio la persona, a los mismos a quien se lo mando. `cuenta_`: la que lo recibio.
+    Sus otras cuentas no se ponen solas en copia."""
+    propia = cuenta_.lower()
     def lista(*nombres):
         campos = [_cabecera(mensaje, n) for n in nombres]
         return [(n, d) for n, d in email.utils.getaddresses([c for c in campos if c]) if DIRECCION.fullmatch(d)]
     suyo = any(d.lower() == propia for _, d in lista("From"))
     a = lista("To") if suyo else lista("Reply-To") or lista("From")
-    ya = {propia} | {d.lower() for _, d in a}
+    ya = buzones.propias() | {propia} | {d.lower() for _, d in a}
     demas = []
     for n, d in lista("Cc") if suyo else lista("To", "Cc"):
         if d.lower() not in ya:
@@ -1375,7 +1408,7 @@ def _hoja(numero, carpeta="") -> dict:
         cual = int(numero)
     except (TypeError, ValueError):
         cual = 0
-    direccion = _la_cuenta()["direccion"]
+    direccion = buzones.de_carpeta(carpeta)[0]["direccion"]
     with _CERROJO:
         if _HOJA.get("llave") == (direccion, cual, str(carpeta or "")):
             return dict(_HOJA)
@@ -1404,7 +1437,7 @@ def lee_varios(numeros, carpeta="") -> str:
             crudo, datos, entero, sitio = _correo(n, carpeta)
             hoja = _parte_hoja(n, sitio, crudo, entero)
         except Fallo as fallo:
-            if fallo.code in ("CORREO_SIN_CUENTA", "CORREO_RED", "CORREO_CLAVE"):
+            if fallo.code in ("CORREO_SIN_CUENTA", "CORREO_RED", "CORREO_CLAVE", "CORREO_CUAL", "CORREO_CUENTA"):
                 raise
             partes.append(f"── n.º {n}: no lo he podido leer ({fallo})")
             continue
@@ -1450,7 +1483,7 @@ def lee(numero, carpeta="") -> str:
         lineas.append(f"(El correo pesa {_peso(datos['peso'])} y solo he bajado el principio: puede faltar texto y "
                       "la lista de adjuntos puede estar incompleta.)")
     _apunta_visto("abierto", {
-        "n": int(numero), "carpeta": sitio["lee"], "de": _corta(_cabecera(mensaje, "From"), 300) or "(nadie)",
+        "n": int(numero), "carpeta": sitio["lee"], "cuenta": sitio["cuenta"], "de": _corta(_cabecera(mensaje, "From"), 300) or "(nadie)",
         "para": _corta(_cabecera(mensaje, "To"), 600), "fecha": _fecha_larga(_cuando(mensaje, datos["llego"])),
         "asunto": _corta(_cabecera(mensaje, "Subject"), 300) or "(sin asunto)", "texto": texto[:LETRAS],
         "cortado": len(texto) > LETRAS or not entero, "invitacion": bool(cita),
@@ -1469,7 +1502,7 @@ def lee(numero, carpeta="") -> str:
         "rico_cortado": bool(hoja["rico"]) and hoja["rico"]["cortado"],
         "remotas": len(hoja["rico"]["remotas"]) if hoja["rico"] else 0,
         "hilo": _hilo(mensaje, {})["hilo"],        # de que conversacion es, para recordar su proyecto
-        "responde": _responde(mensaje)})
+        "responde": _responde(mensaje, sitio["cuenta"])})
     lineas.append("")
     if texto:
         lineas.append(texto[:LETRAS])
@@ -1702,7 +1735,8 @@ def puestos() -> list[dict]:
 
 def adjunta(nombre, datos: bytes, ruta="") -> dict:
     """Poner un archivo para el proximo correo que se envie o se deje en borradores. `ruta`: donde esta, si se sabe."""
-    _la_cuenta()
+    if cuenta() is None:
+        _la_cuenta()                               # lo dice ella
     nombre, datos = _nombre_limpio(nombre), bytes(datos or b"")
     if not datos:
         raise Fallo(f"«{nombre}» está vacío: no hay nada que adjuntar.", "ADJUNTO_VACIO", 422)
@@ -1813,10 +1847,10 @@ def _ancho_firma(pedido: int, natural: int) -> int:
     return max(min(FIRMA_ANCHOS[0], natural), min(int(pedido), FIRMA_ANCHOS[1], natural * 2))
 
 
-def _firma_lista() -> dict | None:
-    """La firma de la cuenta puesta, con sus bytes: que es, cuanto mide y a que ancho va. Si no hay, o lo guardado no es una imagen
-    que valga, el correo va sin ella."""
-    cual = cuenta()
+def _firma_lista(de: str | None = None) -> dict | None:
+    """La firma de una cuenta, con sus bytes: que es, cuanto mide y a que ancho va. Si no hay, o lo guardado no es una imagen
+    que valga, el correo va sin ella. Nunca la de otra."""
+    cual = _la_cuenta(de) if cuenta() else None
     una = _firmas().get(cual["direccion"].lower()) if cual else None
     if una is None:
         return None
@@ -1841,24 +1875,24 @@ def _firma_lista() -> dict | None:
     return {"tipo": tipo, "ancho": ancho, "alto": alto, "muestra": _ancho_firma(muestra, ancho), "pesa": len(datos), "datos": datos}
 
 
-def firma() -> dict | None:
+def firma(de: str | None = None) -> dict | None:
     """Lo mismo sin los bytes. None si no hay."""
-    lista = _firma_lista()
+    lista = _firma_lista(de)
     return {k: v for k, v in lista.items() if k != "datos"} if lista else None
 
 
-def firma_imagen() -> tuple[bytes, str]:
+def firma_imagen(de: str | None = None) -> tuple[bytes, str]:
     """Los bytes de la imagen de firma y de que clase es, para ensenarla en la ventana."""
-    lista = _firma_lista()
+    lista = _firma_lista(de)
     if lista is None:
         raise Fallo("No hay ninguna imagen de firma puesta.", "FIRMA_NADA", 404)
     return lista["datos"], lista["tipo"]
 
 
-def pon_firma(datos: bytes) -> dict:
-    """Guardar la imagen que va al pie de los correos. Tiene que ser una imagen de verdad (se mira en
+def pon_firma(datos: bytes, de: str | None = None) -> dict:
+    """Guardar la imagen que va al pie de los correos de una cuenta. Tiene que ser una imagen de verdad (se mira en
     sus bytes) y de las que entiende cualquier programa de correo."""
-    cual, datos = _la_cuenta(), bytes(datos or b"")
+    cual, datos = _la_cuenta(de), bytes(datos or b"")
     que = _que_imagen(datos)
     if que is None or que[0] not in FIRMA_TIPOS:
         raise Fallo("Eso no vale como imagen de firma: tiene que ser PNG, JPEG o GIF.", "FIRMA_TIPO", 415)
@@ -1869,7 +1903,7 @@ def pon_firma(datos: bytes) -> dict:
         raise Fallo(f"Esa imagen pesa {_peso(len(datos))} y la firma viaja en cada correo: como mucho "
                     f"{_peso(FIRMA_PESO)}.", "FIRMA_GRANDE", 413)
     with CERROJO_FIRMA:
-        antes, todas = firma(), _firmas()          # al cambiar la imagen se queda la talla que se habia elegido
+        antes, todas = firma(cual["direccion"]), _firmas()          # al cambiar la imagen se queda la talla que se habia elegido
         todas[cual["direccion"].lower()] = {"imagen": base64.b64encode(datos).decode("ascii"), "muestra": antes["muestra"] if antes else min(FIRMA_ANCHO, ancho)}
         try:
             _guarda_firmas(todas)
@@ -1879,17 +1913,17 @@ def pon_firma(datos: bytes) -> dict:
     return estado()
 
 
-def ajusta_firma(ancho) -> dict:
+def ajusta_firma(ancho, de: str | None = None) -> dict:
     """A que ancho, en pixeles, se ensena la imagen de la firma en los correos."""
     with CERROJO_FIRMA:
-        puesta, todas = firma(), _firmas()
+        puesta, todas = firma(de), _firmas()
         if puesta is None:
             raise Fallo("No hay ninguna imagen de firma puesta.", "FIRMA_NADA", 404)
         try:
             pedido = int(ancho)
         except (TypeError, ValueError):
             raise Fallo("Ese ancho no es un número.", "FIRMA_ANCHO", 400) from None
-        todas[_la_cuenta()["direccion"].lower()]["muestra"] = _ancho_firma(pedido, puesta["ancho"])
+        todas[_la_cuenta(de)["direccion"].lower()]["muestra"] = _ancho_firma(pedido, puesta["ancho"])
         try:
             _guarda_firmas(todas)
         except OSError as exc:
@@ -1897,9 +1931,9 @@ def ajusta_firma(ancho) -> dict:
     return estado()
 
 
-def quita_firma() -> dict:
+def quita_firma(de: str | None = None) -> dict:
     """Quitar la imagen de la firma: los correos vuelven a salir solo con su texto."""
-    cual = cuenta()
+    cual = _la_cuenta(de) if cuenta() else None
     with CERROJO_FIRMA:
         todas = _firmas()
         if cual and todas.pop(cual["direccion"].lower(), None) is not None:
@@ -1911,13 +1945,13 @@ def quita_firma() -> dict:
     return estado()
 
 
-def _solo_la_suya(direccion: str) -> None:
-    """Al poner otra cuenta, la firma de la de antes se va. Si se comparte con un servidor se queda, que alli puede seguir en uso."""
+def _solo_las_puestas() -> None:
+    """Al cambiar de cuenta, la firma de la que ya no esta se va. Si se comparte con un servidor se queda, que alli puede seguir en uso."""
     if lugar.nube() or lugar.ENLACE.exists():
         return
     with CERROJO_FIRMA:
         todas = _firmas()
-        suya = {k: v for k, v in todas.items() if k == direccion.lower()}
+        suya = {k: v for k, v in todas.items() if k in buzones.propias()}
         if suya != todas:
             _guarda_firmas(suya)
 
@@ -2125,25 +2159,26 @@ def _original(numero, carpeta) -> dict:
         numero = int(numero)
     except (TypeError, ValueError):
         raise Fallo("`responde_a` es el número del correo al que se contesta.", "CORREO_NUMERO", 400) from None
-    with _buzon() as buzon:
-        sitio = _elige(buzon, carpeta)
+    with _visita(carpeta) as (buzon, sitio):
         _abre(buzon, sitio)
-        traido = _trae(buzon, [numero], "(UID BODY.PEEK[HEADER.FIELDS (MESSAGE-ID REFERENCES SUBJECT FROM REPLY-TO)])")
+        traido = _trae(buzon, [numero], "(UID BODY.PEEK[HEADER.FIELDS (MESSAGE-ID IN-REPLY-TO REFERENCES SUBJECT FROM REPLY-TO)])")
     if numero not in traido:
         raise Fallo(f"No hay ningún correo con el número {numero} en «{sitio['lee']}».", "CORREO_NADA", 404)
     cabeceras = _mensaje(traido[numero]["cuerpo"])
     return {"a": _cabecera(cabeceras, "Reply-To") or _cabecera(cabeceras, "From"),
             "de": _cabecera(cabeceras, "From"), "asunto": _cabecera(cabeceras, "Subject"),
-            "seña": _cabecera(cabeceras, "Message-ID"), "hilo": _cabecera(cabeceras, "References")}
+            "seña": _cabecera(cabeceras, "Message-ID"), "hilo": _cabecera(cabeceras, "References"), "conversa": _hilo(cabeceras, {})["hilo"],
+            "cuenta": sitio["cuenta"]}
 
 
 def _prepara(para="", asunto="", texto="", cc="", responde_a=None, carpeta="", adjuntos=None,
-             cabe: int = 100_000, completo: bool = False, rico=None, vacio: bool = False, con_fotos: bool = False) -> dict:
+             cabe: int = 100_000, completo: bool = False, rico=None, vacio: bool = False, con_fotos: bool = False, cuenta_="") -> dict:
     """Un correo listo para salir, comprobado entero. Lo que no se podria enviar, falla aqui. Con
     `completo` lleva ademas lo que la persona ha puesto para adjuntar y la imagen de su firma: asi
-    van los correos y los borradores; las citas de calendario, no."""
-    datos = _la_cuenta()
-    original = _original(responde_a, carpeta) if responde_a not in (None, "", 0) else None
+    van los correos y los borradores; las citas de calendario, no. `cuenta_`: desde cual sale. Una respuesta sale desde la que
+    recibio el correo, y no se puede decir otra."""
+    original = _original(responde_a, buzones.donde(cuenta_, carpeta)) if responde_a not in (None, "", 0) else None
+    datos = _la_cuenta(original["cuenta"]) if original else buzones.elige(cuenta_)
     destinos = _direcciones(para, "para") or (_direcciones(original["a"], "para") if original else [])
     copias = _direcciones(cc, "con copia")
     if not destinos:
@@ -2199,7 +2234,7 @@ def _prepara(para="", asunto="", texto="", cc="", responde_a=None, carpeta="", a
     return {"cuenta": datos, "de": Address(display_name=str(datos.get("nombre") or ""), username=local, domain=dominio),
             "para": destinos, "cc": copias, "asunto": asunto, "texto": texto, "adjuntos": archivos_,
             "pesan": pesan, "pesan_rutas": de_rutas, "original": original, "bandeja": puestos,
-            "firma": _firma_lista() if completo else None, "rico": piezas, "fotos": fotos, "trozos": trozos if fotos else []}
+            "firma": _firma_lista(datos["direccion"]) if completo else None, "rico": piezas, "fotos": fotos, "trozos": trozos if fotos else []}
 
 
 def _tipo_de(nombre: str, datos: bytes = b"") -> dict:
@@ -2274,13 +2309,14 @@ def detalle(args: dict) -> str:
 def para_aprobar(args: dict) -> tuple[dict, str]:
     """El correo tal como va a salir, y escrito para la pantalla. Lo que no se podria enviar falla aqui."""
     listo = _prepara(args.get("para"), args.get("asunto"), args.get("texto"), args.get("cc"),
-                     args.get("responde_a"), args.get("carpeta"), args.get("adjuntos"), cabe=CABE, completo=True, con_fotos=True)
+                     args.get("responde_a"), args.get("carpeta"), args.get("adjuntos"), cabe=CABE, completo=True, con_fotos=True, cuenta_=args.get("cuenta"))
     for f in listo["fotos"]:
         _METIDAS.pop(f["huella"], None)
         _METIDAS[f["huella"]] = (f["datos"], f["tipo"])
     while len(_METIDAS) > 4 * METIDAS:
         _METIDAS.pop(next(iter(_METIDAS)))
-    lineas = ["De: " + str(listo["de"]), "Para: " + _quienes(listo["para"])]
+    suya = buzones.empresa(listo["cuenta"]) if buzones.varias() else None
+    lineas = ["De: " + str(listo["de"]) + (f" · {suya['nombre']}" if suya else ""), "Para: " + _quienes(listo["para"])]
     if listo["cc"]:
         lineas.append("Con copia a: " + _quienes(listo["cc"]))
     lineas.append("Asunto: " + listo["asunto"])
@@ -2313,9 +2349,9 @@ def _copia(listo: dict, correo: EmailMessage, sitio: str, marca: str) -> str:
 
 
 def envia(para="", asunto="", texto="", cc="", responde_a=None, carpeta="", adjuntos=None, visto: str | None = None, envio: str = "",
-          fijo: dict | None = None) -> str:
+          fijo: dict | None = None, cuenta_="") -> str:
     """Enviar un correo. Solo se llega aqui con el clic de la persona. `visto`, `envio` y `fijo`: ver `ejecuta_correo.hace`."""
-    listo = _prepara(para, asunto, texto, cc, responde_a, carpeta, adjuntos, cabe=CABE, completo=True, con_fotos=True)
+    listo = _prepara(para, asunto, texto, cc, responde_a, carpeta, adjuntos, cabe=CABE, completo=True, con_fotos=True, cuenta_=cuenta_)
     dicho = _sale(listo, _monta(listo), visto=visto, envio=envio, fijo=fijo)
     _gasta(listo)
     return dicho + _lleva(listo)
@@ -2356,7 +2392,7 @@ def escribe(dato: dict) -> dict:
     responde_a, carpeta = dato.get("responde_a"), str(dato.get("carpeta") or "")
     try:
         listo = _prepara(dato.get("para"), dato.get("asunto"), dato.get("texto"), dato.get("cc"), responde_a, carpeta,
-                         completo=True, rico=dato.get("rico"), vacio=bool(dato.get("reenvia")))
+                         completo=True, rico=dato.get("rico"), vacio=bool(dato.get("reenvia")), cuenta_=dato.get("cuenta"))
         if dato.get("reenvia"):
             listo.update(cita=_reenviado(dato["reenvia"], carpeta), reenvia=True)
         elif listo["original"] and dato.get("cita"):
@@ -2392,19 +2428,19 @@ def _lleva(listo: dict) -> str:
     return dice
 
 
-def sobre(para, asunto, texto) -> dict:
+def sobre(para, asunto, texto, cuenta_="") -> dict:
     """De quien, a quien y que diria un correo, comprobado entero y sin enviarlo: para ensenarlo antes."""
-    listo = _prepara(para, asunto, texto, cabe=CABE)
+    listo = _prepara(para, asunto, texto, cabe=CABE, cuenta_=cuenta_)
     return {"de": str(listo["de"]), "para": [d.addr_spec for d in listo["para"]], "asunto": listo["asunto"],
             "texto": listo["texto"]}
 
 
-def envia_cita(para, asunto, texto, calendario: str, metodo: str, envio: str = "") -> str:
+def envia_cita(para, asunto, texto, calendario: str, metodo: str, envio: str = "", cuenta_="") -> str:
     """Una cita por correo, en el formato que entienden los calendarios. Va dos veces, como las
     mandan los calendarios de siempre: como parte del correo (lo que Outlook ensena con sus
     botones de aceptar) y como archivo adjunto, para el programa que solo mire adjuntos.
     Solo se llega aqui con el clic de la persona."""
-    listo = _prepara(para, asunto, texto, cabe=CABE)
+    listo = _prepara(para, asunto, texto, cabe=CABE, cuenta_=cuenta_)
     correo = _monta(listo)
     correo.add_alternative(calendario, subtype="calendar", cte="base64", params={"method": metodo})
     correo.add_attachment(calendario.encode("utf-8"), maintype="application", subtype="ics",
@@ -2482,10 +2518,10 @@ def enviado(listo: dict, correo: EmailMessage, rechazados: list[str]) -> str:
     return dice
 
 
-def consta(sena: str) -> str:
-    """Donde se ve que un correo salio, por su seña: «enviados», «entrada» (iba tambien para la persona), «respuesta» o «devuelto».
+def consta(sena: str, de: str | None = None) -> str:
+    """Donde se ve, en la cuenta desde la que se mando, que un correo salio. Por su seña: «enviados», «entrada» (iba tambien para la persona), «respuesta» o «devuelto».
     Vacio si no se ve en ningun sitio, que no prueba que no saliera. No marca nada como leido."""
-    with _buzon() as buzon:
+    with _buzon(_la_cuenta(de)) as buzon:
         try:
             enviados = _elige(buzon, "enviados")
         except Fallo:                             # hay buzones sin esa carpeta
@@ -2505,12 +2541,12 @@ def consta(sena: str) -> str:
     return ""
 
 
-def borrador(para="", asunto="", texto="", cc="", responde_a=None, carpeta="", adjuntos=None) -> str:
-    """Dejar un correo escrito en Borradores, sin enviarlo."""
-    listo = _prepara(para, asunto, texto, cc, responde_a, carpeta, adjuntos, completo=True, con_fotos=True)
+def borrador(para="", asunto="", texto="", cc="", responde_a=None, carpeta="", adjuntos=None, cuenta_="") -> str:
+    """Dejar un correo escrito en los Borradores de su cuenta, sin enviarlo."""
+    listo = _prepara(para, asunto, texto, cc, responde_a, carpeta, adjuntos, completo=True, con_fotos=True, cuenta_=cuenta_)
     donde = _copia(listo, _monta(listo), "borradores", "(\\Draft \\Seen)")
     _gasta(listo)
-    return (f"Borrador guardado en «{donde}», para {', '.join(d.addr_spec for d in listo['para'])}. No se ha "
+    return (f"Borrador guardado en «{donde}»{' de la cuenta ' + listo['cuenta']['direccion'] if buzones.varias() else ''}, para {', '.join(d.addr_spec for d in listo['para'])}. No se ha "
             "enviado: lo tiene en su correo para revisarlo y mandarlo." + _lleva(listo))
 
 
@@ -2518,10 +2554,12 @@ def comprueba() -> str:
     """Para COMPROBAR.cmd: si se entra a leer y a enviar. No lee nada, y no dice la direccion
     ni el servidor: ese informe se le ensena a otros."""
     _suelta_buzon()                               # se comprueba entrando de verdad, no con la conexion de antes
-    datos = _la_cuenta()
-    with _buzon(datos) as buzon:
-        _abre(buzon, {"crudo": "INBOX", "lee": "Bandeja de entrada"})
-    with _smtp(datos["smtp"], datos["direccion"], _clave(datos)):
-        pass
-    conocido = str(datos.get("proveedor") or "") in ("Gmail", "Yahoo", "iCloud", "Hostinger")
-    return "entra a leer y a enviar · " + (datos["proveedor"] if conocido else "servidor propio")
+    dichos, hay = [], buzones.cuentas() or [_la_cuenta()]
+    for datos in hay:
+        with _buzon(datos) as buzon:
+            _abre(buzon, {"crudo": "INBOX", "lee": "Bandeja de entrada"})
+        with _smtp(datos["smtp"], datos["direccion"], _clave(datos)):
+            pass
+        conocido = str(datos.get("proveedor") or "") in ("Gmail", "Yahoo", "iCloud", "Hostinger")
+        dichos.append(datos["proveedor"] if conocido else "servidor propio")
+    return ("entran a leer y a enviar · " if len(hay) > 1 else "entra a leer y a enviar · ") + ", ".join(dichos)

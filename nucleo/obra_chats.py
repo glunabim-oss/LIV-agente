@@ -163,6 +163,16 @@ def dice(cual) -> str:
         + (f" y {len(chats) - CUENTA} más" if len(chats) > CUENTA else "") + ". Lo hablado en ellos se busca con lo_hablado."
 
 
+def en_curso(obras: list[dict]) -> dict | None:
+    """El proyecto del chat donde se trabaja ahora, si esta en la carpeta de uno."""
+    aqui = hilo.en()
+    if not aqui or not trabajos.hay(aqui):
+        return None
+    suya = str(trabajos.fila(aqui).get("carpeta") or "")
+    c = next((c for c in trabajos._todo()["carpetas"] if c["id"] == suya), None) if suya else None
+    return _de(c, obras) if c else None
+
+
 def _cual(dicho) -> dict:
     """El chat del que se habla: este, o uno por su titulo."""
     if not str(dicho or "").strip():

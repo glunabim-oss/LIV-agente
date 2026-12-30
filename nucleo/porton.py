@@ -20,7 +20,7 @@ import urllib.parse
 import zoneinfo
 from http.cookies import CookieError, SimpleCookie
 
-from . import VERSION, aparatos, app_android, cierre, cofre, correo, empuja, enlace, gemela, llaves, lugar, nube, para_pc, pc
+from . import VERSION, aparatos, app_android, buzones, cierre, cofre, correo, empuja, enlace, gemela, llaves, lugar, nube, para_pc, pc
 from .errores import Fallo
 from .servidor import ARCHIVOS, SOLAS, WEB, Puerta, _json
 
@@ -329,8 +329,12 @@ def pon_claves(dato: dict) -> list[str]:
     cuenta = dato.get("correo")
     if isinstance(cuenta, dict) and cuenta.get("clave") and correo.DIRECCION.fullmatch(str(cuenta.get("direccion") or "")):
         lugar.guarda(lugar.CORREO, {**{k: v for k, v in cuenta.items() if k != "clave"}, "secreto": cofre.cifra(str(cuenta["clave"]))})
+        # Las demas, si el PC las dice: una LIV de antes no sabe de ellas, y entonces se dejan las que haya.
+        demas = dato.get("correos")
+        if isinstance(demas, list):
+            buzones.pon_las_demas([{**{k: v for k, v in c.items() if k != "clave"}, "secreto": cofre.cifra(str(c["clave"]))} for c in demas if isinstance(c, dict) and c.get("clave")])
         correo.estrena()
-        puestas.append("el correo")
+        puestas.append(f"los {len(buzones.cuentas())} correos" if buzones.varias() else "el correo")
     if dato.get("monday"):
         llaves.pon("monday", "token", str(dato["monday"]))
         llaves.guarda("monday", puesta=True)

@@ -360,6 +360,8 @@ body.hablando .saludo,body[data-escena="ella"] .saludo{display:none}
 /* Cada hilo en su sitio: en su pantalla, lo que se charla con ella; en «Trabajar», el chat abierto o lo de otras pestanas. */
 body[data-escena="ella"] #hablado>[data-hilo]:not([data-hilo="liv"]),body:not([data-escena="ella"]) #hablado>[data-hilo="liv"],
 body[data-escena="charla"]:not([data-trabajo="otras"]) #hablado>[data-hilo="trabajo"]{display:none}
+/* La tarjeta de un chat solo se ve en el suyo: en otro panel no cuenta ni ocupa sitio (de ahi los «t_» de mas abajo). */
+body:not([data-escena="charla"]) #hablado>[data-hilo^="t_"]{display:none}
 body:not(.hablando) main{display:none}
 main{
   min-height:0;overflow-y:auto;width:min(900px,100%);padding:10px 8px 14px;
@@ -552,7 +554,7 @@ body[data-escena="ella"]:not([data-escribe]) .barra{display:none}
 .permiso .pm-para{font-size:14.5px;color:var(--texto)}
 .pm-puntos{margin:2px 0;padding:10px 14px 10px 30px;display:grid;gap:4px;background:var(--hueco);border-radius:10px;font-size:14.5px;line-height:1.45;color:var(--texto);
   max-height:30vh;overflow:auto;overflow-wrap:anywhere}
-.permiso .pm-ojo{padding:8px 12px;border-radius:10px;font-size:14px;color:var(--aviso);background:var(--alza)}
+.permiso .pm-ojo{white-space:pre-line;padding:8px 12px;border-radius:10px;font-size:14px;color:var(--aviso);background:var(--alza)}
 .permiso .pm-vuelta{font-size:13.5px;color:var(--suave)}
 .permiso .pm-rotulo{margin:6px 0 -2px;font-size:12.5px;font-weight:600;color:var(--suave)}
 .permiso .pm-leido{padding:8px 12px;border-radius:10px;font-size:14px;color:var(--texto);background:var(--alza)}
@@ -587,6 +589,7 @@ body:not([data-escena="charla"]) main>.permiso>:is(p,pre,.lleva,.pm-todo,.pm-mas
 /* En la columna de al lado lo que se recorre es el texto: los botones no se van nunca de la vista. */
 body:not([data-escena="charla"]) main>.permiso:has(>.pm-todo){grid-template-rows:auto minmax(80px,1fr) auto auto;min-height:min(300px,100%);max-height:100%}
 body:not([data-escena="charla"]) main>.permiso:has(>.pm-ojo){grid-template-rows:auto minmax(48px,1fr) auto auto auto}
+body:not([data-escena="charla"]) main>.permiso:has(>pre):has(>.pm-ojo){grid-template-rows:auto auto minmax(56px,1fr) auto auto auto}
 body:not([data-escena="charla"]) main>.permiso>.pm-todo{align-self:stretch;min-height:0;overflow-y:auto;align-content:start;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
 body:not([data-escena="charla"]) main>.permiso .pm-puntos{max-height:none;overflow:visible}
 body:not([data-escena="charla"]) main>.permiso .pm-mas pre{max-height:16vh}
@@ -619,7 +622,7 @@ body.hablando[data-escena="ella"][data-escribe]:not([data-lado]){--lente:clamp(1
 body.lee[data-escena="ella"]:not([data-lado]){--lente:clamp(130px,26vh,300px)}
 body.mucha[data-escena="ella"]:not([data-lado]){--lente:clamp(110px,18vh,220px)}
 body.lee[data-escena="ella"][data-escribe]:not([data-lado]){--lente:clamp(90px,14vh,170px)}
-body[data-escena="ella"]:has(#hablado .permiso){--lente:clamp(96px,16vh,220px)}
+body[data-escena="ella"]:has(#hablado .permiso:where(:not([data-hilo^="t_"]))){--lente:clamp(96px,16vh,220px)}
 body[data-escena="ella"]:has(#hablado .llave){--lente:clamp(96px,12vh,124px)}
 /* Con un formulario abierto solo cuenta el formulario: fuera la onda, el estado y las fichas de los lados. */
 body:has(#hablado .llave) .onda,body:has(#hablado .llave) .estado,body:has(#hablado .llave) .flota,
@@ -688,7 +691,7 @@ body:not([data-escena="ella"]) .envia{width:34px;height:34px;border-radius:10px}
 body:not([data-escena="ella"]) .envia .dib{width:17px;height:17px}
 /* En los paneles no se ve la conversacion: de ella solo asoma lo que espera tu clic. Lo dicho se lee en «Trabajar». */
 body:not([data-escena="ella"]):not([data-escena="charla"]) main>:not(.permiso){display:none!important}
-body:not([data-escena="ella"]):not([data-escena="charla"]):not(:has(#hablado .permiso)) main{display:none}
+body:not([data-escena="ella"]):not([data-escena="charla"]):not(:has(#hablado .permiso:where(:not([data-hilo^="t_"])))) main{display:none}
 .ver-dicho{
   align-self:center;border:0;background:none;padding:4px 8px;cursor:pointer;font-size:13px;font-weight:600;color:var(--enlace);text-align:center;
 }
@@ -696,9 +699,11 @@ body:not([data-escena="ella"]):not([data-escena="charla"]):not(:has(#hablado .pe
 body:is([data-escena="ella"],[data-escena="charla"]) .ver-dicho{display:none}
 /* Lo que espera tu permiso, o algo que rellenar, se tiene que ver entero, con sus botones: la hoja se ensancha,
    ella se encoge y la ficha de lo que hace, que diria lo mismo, se quita. */
-body:not([data-escena="ella"]):not([data-escena="charla"]):not([data-ancho]):has(#hablado :is(.permiso,.llave)){--riel:clamp(330px,25vw,460px);--lente:62px}
-body:not([data-escena="ella"]):has(#hablado .permiso) .onda,
-body:not([data-escena="ella"]):has(#hablado .permiso) #fichaAhora{display:none}
+body:not([data-escena="ella"]):not([data-escena="charla"]):not([data-ancho]):has(#hablado :is(.permiso:where(:not([data-hilo^="t_"])),.llave)){--riel:clamp(330px,25vw,460px);--lente:62px}
+body[data-escena="charla"]:has(#hablado .permiso) .onda,
+body:not([data-escena="ella"]):has(#hablado .permiso:where(:not([data-hilo^="t_"]))) .onda,
+body[data-escena="charla"]:has(#hablado .permiso) #fichaAhora,
+body:not([data-escena="ella"]):has(#hablado .permiso:where(:not([data-hilo^="t_"]))) #fichaAhora{display:none}
 body:not([data-escena="ella"]) .permiso{padding:14px 16px}
 .permiso-luego,body[data-escena="charla"] .permiso .pm-luego{display:none}
 @media (min-width:1100px){
@@ -709,7 +714,7 @@ body:not([data-escena="ella"]) .permiso{padding:14px 16px}
   body:not([data-escena="ella"]) .ella{padding:18px 14px 0}
   body:not([data-escena="ella"]):not([data-escena="charla"]) main{padding:10px 16px 14px}
   /* Con algo que aprobar o rellenar, ella y lo que hace van en un renglon, para dejarle el sitio. */
-  body:not([data-escena="ella"]):not([data-escena="charla"]):not([data-ancho]):has(#hablado :is(.permiso,.llave)) .ella{flex-direction:row;gap:12px;padding:16px 16px 0}
+  body:not([data-escena="ella"]):not([data-escena="charla"]):not([data-ancho]):has(#hablado :is(.permiso:where(:not([data-hilo^="t_"])),.llave)) .ella{flex-direction:row;gap:12px;padding:16px 16px 0}
   body:not([data-escena="ella"]) #fichaAhora{
     position:static;transform:none;width:auto;grid-area:ahora;margin:0 14px;padding:12px 14px;gap:8px;
     background:var(--hueco);border:0;border-radius:14px;box-shadow:none;
@@ -2413,8 +2418,9 @@ body[data-ancho] #mFrases{flex-wrap:nowrap}
   body:not([data-escena="ella"]) .barra{flex:1;width:auto}
   body:not([data-escena="ella"]) .aviso{order:-1}
   /* Lo que espera tu permiso ocupa el sitio del panel: se tiene que ver entero. */
-  body:not([data-escena="ella"]):has(#hablado .permiso) .tema{display:none}
-  body:not([data-escena="ella"]):not([data-escena="charla"]):has(#hablado .permiso) main{
+  body[data-escena="charla"]:has(#hablado .permiso) .tema,
+  body:not([data-escena="ella"]):has(#hablado .permiso:where(:not([data-hilo^="t_"]))) .tema{display:none}
+  body:not([data-escena="ella"]):not([data-escena="charla"]):has(#hablado .permiso:where(:not([data-hilo^="t_"]))) main{
     grid-area:tema;max-height:none;justify-self:center;align-self:stretch;align-items:center;width:min(680px,100%);
   }
   .c-agenda,.c-correo,.c-archivos,.c-pc{grid-template-columns:minmax(0,1fr);overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
@@ -2489,9 +2495,9 @@ body[data-ancho] #mFrases{flex-wrap:nowrap}
 }
 @media (max-height:880px){
   /* Aprobar algo con poca altura: ella y lo que hace, en un renglon, y el sitio para lo que se aprueba. */
-  body[data-escena="ella"]:has(#hablado .permiso){--lente:62px}
-  body[data-escena="ella"]:has(#hablado .permiso) .ella{flex-direction:row;gap:12px;padding-top:8px}
-  body[data-escena="ella"]:has(#hablado .permiso) :is(.onda,#fichaAhora){display:none}
+  body[data-escena="ella"]:has(#hablado .permiso:where(:not([data-hilo^="t_"]))){--lente:62px}
+  body[data-escena="ella"]:has(#hablado .permiso:where(:not([data-hilo^="t_"]))) .ella{flex-direction:row;gap:12px;padding-top:8px}
+  body[data-escena="ella"]:has(#hablado .permiso:where(:not([data-hilo^="t_"]))) :is(.onda,#fichaAhora){display:none}
 }
 @media (max-height:720px){
   .saludo p:not(.hola){display:none}

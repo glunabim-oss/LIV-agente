@@ -792,8 +792,10 @@ class CorreoTests(Caso):
         self.assertEqual(json.loads(crudo)["correo"], {"puesta": False, "direccion": "", "proveedor": "", "firma": None})
         codigo, _, crudo = self.pide("/api/correo_pon", {"direccion": "ana@gmail.com", "clave": self.CLAVE, "nombre": "Ana Ruiz"})
         self.assertEqual(codigo, 200, crudo)
-        self.assertEqual(json.loads(crudo)["correo"], {"puesta": True, "direccion": "ana@gmail.com", "proveedor": "Gmail",
-                                                       "firma": None})
+        suyo = json.loads(crudo)["correo"]
+        self.assertEqual({k: suyo[k] for k in ("puesta", "direccion", "proveedor", "firma", "varias")},
+                         {"puesta": True, "direccion": "ana@gmail.com", "proveedor": "Gmail", "firma": None, "varias": False})
+        self.assertEqual([c["direccion"] for c in suyo["cuentas"]], ["ana@gmail.com"])
         self.assertEqual(self.s.salida.entradas, [("ana@gmail.com", "abcdefghijklmnop")], "se entró de verdad a enviar")
         for respuesta_ in (crudo, self.pide("/api/estado")[2]):
             for secreto in (self.CLAVE, "abcdefghijklmnop", "secreto"):

@@ -2,7 +2,7 @@
 /* La columna «Antes de enviar» de la hoja del correo: de que proyecto es, los avisos, los archivos de su carpeta
    para adjuntarlos y, si se contesta, lo que pedian.
 
-     LivAntes.arranca(manos)   una vez. manos = {antes(cuerpo), puesto(), quita(nombre), escrito()}
+     LivAntes.arranca(manos)   una vez. manos = {antes(cuerpo), puesto(), quita(nombre), escrito(), desde(cuenta)}
      LivAntes.abre(original)   con la hoja recien abierta. original = {asunto, de, texto} del correo al que se contesta, o nada
      LivAntes.mira(ya)         algo ha cambiado en la hoja o en los adjuntos: se vuelve a mirar, sin prisa
      LivAntes.elegido()        {proyecto} si la persona lo ha elegido aqui; si no, nada: lo que se dedujo no es lo que dijo ella
@@ -52,6 +52,13 @@ function pinta(){
     }
     return caja;
   });
+  // La cuenta desde la que sale no es la de la empresa del proyecto: lo primero que hay que ver.
+  if(d.desde){
+    const caja = crea('div', 'an-aviso');
+    caja.append(crea('b', '', 'Mira desde qué cuenta sale'), crea('p', '', d.desde.dice));
+    if(d.desde.cuenta){ const cambia = boton('ca-liso', 'Enviar desde ' + d.desde.cuenta); cambia.onclick = () => manos.desde(d.desde.cuenta); caja.append(cambia); }
+    filas.unshift(caja);
+  }
   // Lo que ya tiene esa gente de lo que va: no es un error, es para saberlo.
   for(const t of d.tienen || []){ const p = crea('p', 'an-sabe'); p.append(crea('b', '', t.que + '. '), t.dice); filas.push(p); }
   if(!filas.length && d.adjuntos) filas.push(crea('p', d.con_revision ? 'an-bien' : 'callado', d.con_revision ? 'Las revisiones de los adjuntos cuadran, según sus nombres.' : 'Los adjuntos no dicen su revisión en el nombre.'));

@@ -69,8 +69,11 @@ function pon(ev, alDecidir, vieja){
   const caja = crea('div', 'permiso'), claro = ev.claro;
   const partes = [claro ? enClaro(claro, ev.detalle) : crea('p', '', 'LIV pide permiso · ' + ev.ve)];
   const si = boton(claro && claro.si || 'hazlo', () => decide(true)), no = boton(claro ? 'No, déjalo como está' : 'déjalo', () => decide(false));
+  // Los avisos con que empieza un correo por aprobar van pegados a los botones: arriba se los lleva el texto al recorrerlo.
+  const avisos = ev.bandeja && !claro ? (/^(?:OJO: [^\n]*\n+)+/.exec(ev.detalle || '') || [''])[0] : '';
+  const detalle = (ev.detalle || '').slice(avisos.length);
   // La orden exacta, entera: lo que apruebas es lo que se ejecuta.
-  if(ev.detalle && !claro) partes.push(ev.fotos ? conFotos(ev.detalle, ev.fotos) : crea('pre', '', ev.detalle));
+  if(detalle && !claro) partes.push(ev.fotos ? conFotos(detalle, ev.fotos) : crea('pre', '', detalle));
   let sueltaTira = () => {};
   if(ev.bandeja){
     // Un correo: lo que tu adjuntas se ve aqui, vivo, y sale con el. Mientras sube un archivo no se puede aprobar.
@@ -140,6 +143,7 @@ function pon(ev, alDecidir, vieja){
   }
   // Un codigo se explica largo y hay que recorrerlo: lo que hay que mirar bien va pegado a los botones, siempre a la vista.
   if(claro && claro.codigo && claro.ojo) partes.push(crea('p', 'pm-ojo', claro.ojo.join(' ')));
+  if(avisos) partes.push(crea('p', 'pm-ojo', avisos.trim().replace(/\n+/g, '\n')));
   caja.append(...partes, si, no, ...(cambia ? [cambia] : []));
   if(claro && ev.detalle && !claro.abre) caja.append(laOrden(ev.detalle, false, claro.codigo));      // debajo de los botones: abrirla no los esconde
   if(!alDecidir) cajas.set(ev.n, caja);

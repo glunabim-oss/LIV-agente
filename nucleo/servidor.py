@@ -27,7 +27,7 @@ from . import (MOVIL, TRAE, VERSION, actualiza, agenda, aprendido, aprueba_acta,
                reuniones_vista, rutinas, tablero, taller, tareas, tecla, tiempo, vista_plano, vozpro)
 from .coordinador import Coordinador
 from .errores import Fallo
-from . import cierre, habla, hilo, trabajos, trabajos_vista, turno
+from . import buzones, cierre, habla, hilo, remite, trabajos, trabajos_vista, turno
 from .habla import nombra, sin_marcas
 
 WEB = Path(__file__).resolve().parent.parent / "ui"
@@ -839,10 +839,14 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
         elif ruta == "correo_pon":
             # Se entra de verdad a leer y a enviar antes de guardar: lo que no entra, no se guarda.
             correo.pon(dato.get("direccion"), dato.get("clave"), dato.get("nombre"),
-                       dato.get("imap"), dato.get("smtp"))
+                       dato.get("imap"), dato.get("smtp"), otra=dato.get("otra") is True)
             self._responde(_json(a.estado()))
         elif ruta == "correo_quita":
-            correo.quita()
+            correo.quita(dato.get("cuenta"))
+            self._responde(_json(a.estado()))
+        elif ruta == "correo_empresa":
+            # De que empresa es una cuenta: con eso se sabe desde cual sale cada correo.
+            buzones.pon_empresa(dato.get("cuenta"), dato.get("empresa"))
             self._responde(_json(a.estado()))
         elif ruta == "correo_imagen":
             # Una imagen del correo que se esta viendo, para pintarla. Va a la ventana y no al modelo;
@@ -893,7 +897,7 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
             elif dato.get("pon"):
                 self._responde(_json(despacho.pon(dato.get("proyecto"), dato["pon"])))
             else:
-                self._responde(_json(despacho.antes(dato)))
+                self._responde(_json({**despacho.antes(dato), **remite.al_escribir(dato)}))
         elif ruta == "correo_carpeta":
             self._responde(_json(correo.abre_carpeta()))
         elif ruta == "correo_bandeja":
@@ -913,15 +917,16 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
         elif ruta == "correo_firma":
             # La imagen que va al pie de los correos. Con la imagen en el cuerpo, se pone; con `ancho`,
             # se cambia a que ancho se ensena; con `quita`, se quita.
+            # `cuenta`, o su cabecera: de cual es, si hay varias.
             if en_bytes:
-                correo.pon_firma(cuerpo)
+                correo.pon_firma(cuerpo, urllib.parse.unquote(self.headers.get("X-Cuenta") or "") or None)
             elif dato.get("quita"):
-                correo.quita_firma()
+                correo.quita_firma(dato.get("cuenta"))
             elif dato.get("ancho") is not None:
-                correo.ajusta_firma(dato.get("ancho"))
+                correo.ajusta_firma(dato.get("ancho"), dato.get("cuenta"))
             self._responde(_json(a.estado()))
         elif ruta == "correo_firma_ve":
-            imagen, clase = correo.firma_imagen()
+            imagen, clase = correo.firma_imagen(dato.get("cuenta"))
             self._responde(imagen, clase)
         elif ruta == "modelo":
             a.cambia(str(dato.get("modelo") or ""), str(dato.get("esfuerzo") or ""))

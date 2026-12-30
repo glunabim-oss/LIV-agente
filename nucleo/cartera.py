@@ -122,7 +122,7 @@ def viste(base: dict, elegido=None, ahora: dt.datetime | None = None) -> dict:
                  "bitacora": sorted([*ficha["bitacora"], *pasado], key=lambda a: a["t"], reverse=True), "notas": ficha["notas"] + len(pasado),
                  "acordado": aprueba_acta.de_proyecto(o["p"]["id"] if o["p"] else 0, hoy),
                  "entregado": entregado.vista(o["p"], hoy), "pagos": pagado.vista(o["p"], cobros.siguen()),
-                 "enlace": vinculos.enlace(o, obras), "correos": vinculos.correos(o, obras, correo.visto().get("lista")), "cambios": vinculos.cambios(o, obras),
+                 "enlace": vinculos.enlace(o, obras), "correos": vinculos.correos(o, obras, correo.a_mano()), "cambios": vinculos.cambios(o, obras),
                  "trabajado": obra_chats.vista(o, obras)}
         ficha["entrega_larga"] = agenda.fecha_larga(dt.date.fromisoformat(ficha["entrega"])) if ficha["entrega"] else ""
         otra = o["m"]["dia"] if o["p"] and o["m"] else ""

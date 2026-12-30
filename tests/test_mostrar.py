@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from nucleo import agenda, agente, contactos, correo, escenas, herramientas, proyectos, vista
+from nucleo import buzones, agenda, agente, contactos, correo, escenas, herramientas, proyectos, vista
 from tests.apoyo import Red, casa_de_prueba, respuesta
 
 UI = Path(__file__).resolve().parent.parent / "ui"
@@ -91,7 +91,7 @@ class MostrarTests(Caso):
 
     def test_a_mail_is_opened_by_its_number_and_never_guessed(self):
         self.assertIn("El correo no está puesto", self.usa("mostrar", panel="correo")[1])
-        with mock.patch.object(correo, "estado", return_value={"puesta": True}):
+        with mock.patch.object(correo, "estado", return_value={"puesta": True}), mock.patch.object(buzones, "cuentas", lambda: [{"direccion": "ana@prueba.test"}]):
             ev, dicho = self.usa("mostrar", panel="correo", cual="n.º 12")
             self.assertEqual(ev["correo"], {"abre": 12, "carpeta": ""})
             self.assertEqual(self.usa("mostrar", panel="correo", cual="Enviados")[0]["correo"], {"sitio": "enviados"})
@@ -99,7 +99,7 @@ class MostrarTests(Caso):
 
     def test_opening_one_without_the_list_brings_the_list_too(self):
         visto = {"lista": None, "abierto": {"n": 12, "carpeta": "INBOX"}}
-        with mock.patch.multiple(correo, estado=lambda: {"puesta": True}, lee=mock.DEFAULT, mira=mock.DEFAULT, visto=lambda: visto) as hace:
+        with mock.patch.object(buzones, "cuentas", lambda: [{"direccion": "ana@prueba.test"}]), mock.patch.multiple(correo, estado=lambda: {"puesta": True}, lee=mock.DEFAULT, mira=mock.DEFAULT, visto=lambda: visto) as hace:
             escenas.datos({"cual": "correo", "abre": 12})
         hace["lee"].assert_called_once_with(12, "")
         hace["mira"].assert_called_once()

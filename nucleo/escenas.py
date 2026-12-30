@@ -8,7 +8,7 @@ por el modelo ni se guarda.
 """
 from __future__ import annotations
 
-from . import agenda, balance, busca, cartera, cobros, contactos, correo, cuaderno, despacho, estante, gente, monday, monday_areas, pedidos, programas, proyectos, reuniones_vista, tareas
+from . import agenda, balance, busca, buzones, cartera, cobros, contactos, correo, cuaderno, despacho, estante, gente, monday, monday_areas, pedidos, programas, proyectos, reuniones_vista, tareas
 from .errores import Fallo
 
 DE_UNA = 25                      # correos que trae la ventana de una vez
@@ -42,16 +42,19 @@ def datos(dato: dict) -> dict:
             return {"cuenta": cuenta, "lista": None, "abierto": None}
         if dato.get("de_antemano"):
             # Las otras carpetas, traidas antes de que las pida: asi cambiar de una a otra es inmediato.
-            return {"de_antemano": correo.de_antemano(str(dato["de_antemano"]), DE_UNA)}
+            return {"de_antemano": correo.de_antemano(_su_sitio(dato, "de_antemano"), DE_UNA)}
         if dato.get("abre") is not None:
             # Un clic en un correo de la lista: se baja y se ensena. No se marca como leido.
             correo.lee(dato.get("abre"), str(dato.get("carpeta") or ""))
-            if correo.visto()["lista"] is None:   # lo ha abierto LIV sin que nadie mirase antes el buzon
+            visto = correo.visto()
+            if visto["lista"] is None:            # lo ha abierto LIV sin que nadie mirase antes el buzon
                 correo.mira(str(dato.get("carpeta") or ""), cuantos=DE_UNA, tope_max=correo.LISTA_VENTANA)
-        elif dato.get("sitio") or dato.get("refresca") or correo.visto()["lista"] is None:
+            elif visto["lista"]["cuenta"] != visto["abierto"]["cuenta"]:       # al lado, la lista de su misma cuenta
+                correo.mira(buzones.marca(visto["abierto"]["cuenta"], ""), cuantos=DE_UNA, tope_max=correo.LISTA_VENTANA)
+        elif dato.get("sitio") or dato.get("refresca") or dato.get("cuenta") or correo.visto()["lista"] is None:
             # Otra carpeta (recibidos, enviados, borradores), mas correos de la misma o los que hayan llegado.
-            correo.mira(str(dato.get("sitio") or ""), cuantos=dato.get("cuantos") or DE_UNA, tope_max=correo.LISTA_VENTANA)
-        visto = correo.visto()
+            correo.mira(_su_sitio(dato, "sitio"), cuantos=dato.get("cuantos") or DE_UNA, tope_max=correo.LISTA_VENTANA)
+        visto, cuenta = correo.visto(), correo.estado()
         # Con el correo abierto va quien lo escribe y si ya es un contacto: la ventana ofrece guardarlo.
         return {"cuenta": cuenta, **visto, "remitente": contactos.remitente(visto.get("abierto")),
                 "pago": cobros.del_abierto(visto.get("abierto")), "pagos": cobros.pendientes(),
@@ -66,6 +69,15 @@ def datos(dato: dict) -> dict:
     if cual == "reuniones":
         return reuniones_vista.panel(dato.get("n"), dato.get("visto"))
     raise Fallo("Ese panel no tiene datos aparte.", "ESCENA", 400)
+
+
+def _su_sitio(dato: dict, que: str) -> str:
+    """La carpeta que pide la ventana, con su cuenta: la que dice, la que tiene delante o la primera. Es solo para mirar."""
+    sitio = str(dato.get(que) or "")
+    if not buzones.varias() or buzones.separa(sitio)[0]:
+        return sitio
+    cual = dato.get("cuenta") or (correo.visto()["lista"] or {}).get("cuenta") or correo.cuenta()["direccion"]
+    return buzones.marca(buzones.exige(cual)["direccion"], sitio)
 
 
 def nota_de_abierto(vista: dict) -> str:

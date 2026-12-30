@@ -8,6 +8,8 @@
      LivCarta.arranca({envia, pon, cierra})                    una vez, al abrir
      LivCarta.abre({para, cc, asunto, texto, responde_a, carpeta, dice})   abre la hoja
      LivCarta.gente(lista)                                     los contactos que se ofrecen
+     LivCarta.cuentas(lista, delante)                          las cuentas de correo, si hay varias, y la que se esta mirando
+     LivCarta.desde(direccion)                                 cambiar desde cual sale lo que se escribe
      LivCarta.abierta()  LivCarta.a_medias()                   si se esta escribiendo, y si hay algo escrito */
 const LivCarta = (() => {
   const $ = id => document.getElementById(id);
@@ -68,6 +70,18 @@ const LivCarta = (() => {
 
   /* ---------- escribir uno ---------- */
   let manos = null, hilo = null, reenvia = null, contactos = [], va = false;
+  // Con varias cuentas, desde cual sale: una respuesta, desde la que recibio el correo; uno nuevo, desde la que se mira, y se puede cambiar.
+  let suyas = [], delante = '', cuenta = '', fija = false;
+  function pinta_desde(){
+    const son = suyas.length > 1, sel = $('rDesde');
+    $('rDesdeFila').hidden = !son;
+    if(!son) return;
+    sel.replaceChildren(...suyas.map(c => { const o = crea('option', '', (c.empresa ? c.empresa.nombre + ' · ' : '') + c.direccion); o.value = c.direccion; return o; }));
+    if(!suyas.some(c => c.direccion === cuenta)) cuenta = delante || suyas[0].direccion;
+    sel.value = cuenta;
+    sel.disabled = fija;
+    sel.title = fija ? 'Se contesta desde la cuenta que recibió el correo' : 'Desde qué cuenta sale este correo';
+  }
   const campo = id => String($(id).value || '');
   // El texto se escribe en una hoja con formato (contenteditable): lo que se lee de ella es su texto, y su
   // pagina solo cuando de verdad lleva formato. El servidor la vuelve a leer pieza a pieza antes de enviarla.
@@ -89,7 +103,7 @@ const LivCarta = (() => {
   function vacia(){
     for(const id of ['rPara', 'rCc', 'rAsunto']) $(id).value = '';
     $('rTexto').replaceChildren();
-    hilo = null; reenvia = null;
+    hilo = null; reenvia = null; cuenta = ''; fija = false;
     $('rCc').parentNode.hidden = true;
     $('rVerCc').hidden = false;
     seguro(false);
@@ -172,11 +186,13 @@ const LivCarta = (() => {
       $('rTexto').replaceChildren(...(o.trozos ? para_editar(o.trozos) : o.texto ? [document.createTextNode(o.texto)] : []));
       hilo = o.responde_a ? {responde_a:o.responde_a, carpeta:o.carpeta || ''} : null;
       reenvia = o.reenvia ? {reenvia:o.reenvia, carpeta:o.carpeta || ''} : null;
+      cuenta = o.cuenta || delante; fija = !!o.responde_a;
       original = o.original || null;
       tira = o.tira || null;
       if(o.cc) ver_cc();
       dice(o.dice || '');
     }
+    pinta_desde();
     $('rTitulo').textContent = hilo ? 'Responder' : reenvia ? 'Reenviar' : 'Correo nuevo';
     $('rCitaFila').hidden = !hilo;
     $('rCita').checked = true;
@@ -217,7 +233,8 @@ const LivCarta = (() => {
     dice(borrador ? 'Guardando el borrador…' : 'Enviando…');
     ocupa(true);
     const dato = {para:campo('rPara').replace(/[,;\s]+$/, ''), cc:campo('rCc').replace(/[,;\s]+$/, ''), asunto:campo('rAsunto'),
-                  texto:texto(), ...(rico() ? {rico:rico()} : {}), ...(borrador ? {borrador:true} : {envio, ...(repite ? {repite:true} : {})}), ...LivAntes.elegido(), ...(hilo ? {...hilo, cita:!!$('rCita').checked} : {}), ...(reenvia || {})};
+                  texto:texto(), ...(rico() ? {rico:rico()} : {}), ...(borrador ? {borrador:true} : {envio, ...(repite ? {repite:true} : {})}), ...LivAntes.elegido(), ...de_donde(), ...(hilo ? {...hilo, cita:!!$('rCita').checked} : {}), ...(reenvia || {})};
+    const sale = cuenta;
     let hecho;
     try{ hecho = await manos.envia(dato); }
     catch(e){ ocupa(false); if(e && e.codigo === 'CORREO_REPETIDO') otra(true); dice(String((e && e.message) || 'No ha salido.').replace(/\s*\[[A-Z][A-Z0-9_]+\]$/, ''), true); return; }
@@ -227,7 +244,7 @@ const LivCarta = (() => {
     tira = null;
     $('redacta').hidden = true;
     LivAntes.cierra();
-    manos.hecho(hecho.dice, borrador);
+    manos.hecho(hecho.dice, borrador, sale);
   }
 
   function arranca(m){
@@ -236,6 +253,7 @@ const LivCarta = (() => {
     $('rBorrador').onclick = () => manda(true);
     $('rVerCc').onclick = () => { ver_cc(); $('rCc').focus(); };
     $('rCierra').onclick = cierra;
+    $('rDesde').onchange = () => { cuenta = $('rDesde').value; LivAntes.mira(true); if(repite) otra(false); };
     $('rDescarta').onclick = () => {
       if(a_medias() && !pregunta){ seguro(true); return; }
       if(tira) Promise.resolve(tira()).catch(() => {});       // los adjuntos del que se iba a reenviar no se quedan puestos
@@ -264,6 +282,9 @@ const LivCarta = (() => {
       document.execCommand('insertText', false, datos.getData('text/plain'));
     };
   }
-  const escrito = () => ({para:campo('rPara') + ', ' + campo('rCc'), asunto:campo('rAsunto'), texto:texto(), ...(hilo || {})});
-  return {pinta, arranca, abre, abierta, a_medias, cierra, escrito, dice, gente:lista => { contactos = Array.isArray(lista) ? lista : []; }};
+  const de_donde = () => suyas.length > 1 && cuenta ? {cuenta} : {};
+  const escrito = () => ({...de_donde(), para:campo('rPara') + ', ' + campo('rCc'), asunto:campo('rAsunto'), texto:texto(), ...(hilo || {})});
+  return {pinta, arranca, abre, abierta, a_medias, cierra, escrito, dice, gente:lista => { contactos = Array.isArray(lista) ? lista : []; },
+          cuentas:(lista, cual) => { suyas = Array.isArray(lista) ? lista : []; delante = cual || ''; if(abierta()) pinta_desde(); },
+          desde:direccion => { if(fija) return; cuenta = direccion; pinta_desde(); LivAntes.mira(true); }};
 })();

@@ -2357,3 +2357,52 @@ test('La ficha de un proyecto enseña lo trabajado: sus chats y sus archivos, y 
   assert.match(v.ids.caUltima.textContent,/Reunión: /);
   for(const id of ['obraNotas','caChatsLista','caLoUltimo'])assert.ok(!v.ids[id].etiquetas.includes('img'),'lo escrito por otros entra como texto');
 });
+
+// ───── Varias cuentas de correo ─────
+const A='ana@acme.test', H='ana@hidrotec.test';
+const DOS={puesta:true,direccion:A,varias:true,cuentas:[{direccion:A,empresa:{id:'e1',nombre:'Acme',color:1},sin_leer:1},{direccion:H,empresa:{id:'e2',nombre:'Hidrotec',color:2},sin_leer:3}]};
+const buzonDe=d=>{
+  const cuenta=d.cuenta||(String(d.carpeta||'').startsWith(H)?H:A), sitio=d.sitio||'entrada', titulo={entrada:'Bandeja de entrada',enviados:'Enviados'}[sitio];
+  const lista=LISTA([{...CORREO(1,cuenta===A?'Luis':'Marta','De '+cuenta),carpeta:cuenta+': '+titulo}],{carpeta:cuenta+': '+titulo,titulo,cuenta,sitio});
+  return {cuenta:DOS,lista,...(d.abre?{abierto:ABIERTO({n:1,carpeta:cuenta+': '+titulo,cuenta,asunto:'De '+cuenta,responde:{a:'x@obra.test',asunto:'Re: De '+cuenta}})}:{})};
+};
+test('Con dos cuentas hay una pestaña por cada una, y las carpetas son siempre de la que se mira',async()=>{
+  const v=abre(buzonDe);
+  v.E.pon('correo');await v.espera();
+  const pestanas=()=>v.ids.correoCuentas.children.map(b=>[b.textContent,b.attrs['aria-pressed']]);
+  assert.equal(v.ids.correoCuentas.hidden,false);
+  assert.deepEqual(pestanas(),[['Acme'+A+'1','true'],['Hidrotec'+H+'3','false']]);
+  await v.ids.correoCuentas.children[1].onclick();
+  assert.deepEqual(v.pedido.at(-1),{cual:'correo',sitio:'entrada',cuenta:H});
+  assert.deepEqual(pestanas().map(p=>p[1]),['false','true']);
+  assert.match(v.ids.correos.textContent,/De ana@hidrotec\.test/);
+  v.ids.correoSitios.children[1].onclick();await v.espera();
+  assert.deepEqual(v.pedido.at(-1),{cual:'correo',sitio:'enviados',cuenta:H},'Enviados, de esa misma');
+  assert.equal(v.ids.correoDe.textContent,H);
+});
+test('Al cambiar de cuenta no se ve ni un momento lo de la otra en su sitio',async()=>{
+  let suelta;
+  const v=abre(d=>d.cuenta===H?new Promise(r=>{suelta=()=>r(buzonDe(d))}):buzonDe(d));
+  v.E.pon('correo');await v.espera();
+  const va=v.ids.correoCuentas.children[1].onclick();await v.espera();
+  assert.doesNotMatch(v.ids.correos.textContent,/acme/,'mientras llega la suya, vacía');
+  suelta();await va;
+  assert.match(v.ids.correos.textContent,/hidrotec/);
+  await v.ids.correoCuentas.children[0].onclick();
+  assert.match(v.ids.correos.textContent,/acme/);
+});
+test('Responder abre la hoja desde la cuenta que recibió ese correo',async()=>{
+  const v=abre(buzonDe);
+  v.E.pon('correo');await v.espera();
+  await v.ids.correoCuentas.children[1].onclick();
+  v.ids.correos.children[0].onclick();await v.espera();
+  assert.deepEqual(v.pedido.at(-1),{cual:'correo',abre:1,carpeta:H+': Bandeja de entrada'});
+  const busca=(e,t)=>e.tag==='button'&&e.textContent===t?e:e.children.map(k=>busca(k,t)).find(Boolean);
+  busca(v.ids.abierto,'Responder').onclick();
+  assert.deepEqual([v.ids.rDesdeFila.hidden,v.ids.rDesde.value,v.ids.rDesde.disabled],[false,H,true]);
+});
+test('Con una sola cuenta no hay pestañas',async()=>{
+  const v=abre(()=>({cuenta:{...CUENTA,cuentas:[{direccion:'ana@prueba.test',empresa:null}]},lista:LISTA([CORREO(1,'Luis','Hola')])}));
+  v.E.pon('correo');await v.espera();
+  assert.equal(v.ids.correoCuentas.hidden,true);
+});

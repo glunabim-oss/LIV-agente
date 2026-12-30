@@ -851,6 +851,7 @@
       </div>
       <div class="cuerpo c-correo" id="correoCuerpo">
         <section class="panel bandeja">
+          <div class="co-cuentas" id="correoCuentas" role="group" aria-label="Cuenta de correo" hidden></div>
           <button type="button" class="escribe-uno" id="correoEscribe" hidden>Redactar</button>
           <div class="buzones" id="correoSitios" role="group" aria-label="Carpeta" hidden>
             <button type="button" data-sitio="entrada" aria-pressed="true">Recibidos</button>
@@ -876,6 +877,7 @@
         <!-- Escribir un correo: lo envia tu clic, sin pasar por Claude. -->
         <form class="panel redacta" id="redacta" aria-label="Escribir un correo" autocomplete="off" hidden>
           <div class="redacta-cabeza"><h4 id="rTitulo">Correo nuevo</h4><button type="button" class="mas" id="rCierra" title="Lo escrito se queda aquí">Cerrar</button></div>
+          <label class="redacta-fila" id="rDesdeFila" hidden><span>Desde</span><select id="rDesde"></select></label>
           <label class="redacta-fila"><span>Para</span><input type="text" id="rPara" maxlength="4000" spellcheck="false" placeholder="Un contacto o una dirección"><button type="button" class="mas" id="rVerCc">Añadir copia</button></label>
           <label class="redacta-fila" hidden><span>Copia</span><input type="text" id="rCc" maxlength="4000" spellcheck="false" placeholder="A quién más"></label>
           <div class="redacta-gente" id="rGente" hidden></div>

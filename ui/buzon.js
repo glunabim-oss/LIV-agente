@@ -1,7 +1,7 @@
 'use strict';
-/* La cuenta de correo y la imagen de la firma, en Ajustes.
+/* Las cuentas de correo, de que empresa es cada una y su firma, en Ajustes.
      LivBuzon.conecta(manos)   una vez, con lo que presta el puente
-     LivBuzon.pide()           ponerla, o lo que se puede cambiar si ya esta puesta */
+     LivBuzon.pide()           poner la primera, o lo que se puede cambiar si ya hay */
 const LivBuzon = (() => {
 const $ = id => document.getElementById(id);
 let m = null;
@@ -42,10 +42,13 @@ async function paraFirma(archivo){
   }
   throw Error('No he podido dejar esa imagen en menos de 1 MB. Prueba con una más pequeña.');
 }
-let firmaVista='';                     // la direccion (blob:) de la imagen de firma que se esta ensenando
-function sueltaFirmaVista(){if(firmaVista){try{URL.revokeObjectURL(firmaVista)}catch(e){}firmaVista=''}}
+const vistas=new Map();                 // por cuenta, la direccion (blob:) de la imagen de firma que se esta ensenando
+function suelta(cual){if(vistas.has(cual)){try{URL.revokeObjectURL(vistas.get(cual))}catch(e){}vistas.delete(cual)}}
+const cuentas=()=>{const c=m.estado().correo;return !c||!c.puesta?[]:c.cuentas||[c]};
 const compartida=()=>{const e=m.estado();return !!(e.nube||e.enlace&&e.enlace.lista)};
-function cajaFirma(){
+function cajaFirma(cuenta){
+  const de=cuentas().length>1?{cuenta}:{};
+  const suya=()=>(cuentas().find(c=>c.direccion===cuenta)||{}).firma;
   const caja=document.createElement('div');
   caja.className='firma';
   const elige=document.createElement('input');
@@ -53,12 +56,12 @@ function cajaFirma(){
   elige.setAttribute('aria-label','Imagen de firma');
   let vez=0;
   const pinta=async(dicho='')=>{
-    const mio=++vez, f=m.estado().correo&&m.estado().correo.firma;
+    const mio=++vez, f=suya();
     const dice=document.createElement('p'), pon=document.createElement('button');
     pon.type='button';pon.textContent=f?'cambiar la imagen':'poner imagen de firma';
     pon.onclick=()=>elige.click();
     if(!f){
-      sueltaFirmaVista();
+      suelta(cuenta);
       dice.textContent=dicho||'Firma: sin imagen. Puedes poner una —tu logo, tu firma escaneada— y la pondré al pie de cada correo que envíe por ti.';
       caja.replaceChildren(dice,pon,elige);
       return;
@@ -75,7 +78,7 @@ function cajaFirma(){
       b.type='button';b.textContent=nombre;b.title=queda+' píxeles de ancho';
       if(f.muestra===queda)b.className='anchoactivo';
       b.onclick=async()=>{
-        try{m.cambia(await m.dame('correo_firma',{ancho:queda}))}catch(err){m.fallo(err)}
+        try{m.cambia(await m.dame('correo_firma',{ancho:queda,...de}))}catch(err){m.fallo(err)}
         pinta();
       };
       tallas.append(b);
@@ -83,16 +86,16 @@ function cajaFirma(){
     const quita=document.createElement('button');
     quita.type='button';quita.textContent='quitar la imagen';
     quita.onclick=async()=>{
-      try{m.cambia(await m.dame('correo_firma',{quita:true}))}catch(err){m.fallo(err)}
+      try{m.cambia(await m.dame('correo_firma',{quita:true,...de}))}catch(err){m.fallo(err)}
       pinta();
     };
     caja.replaceChildren(dice,img,tallas,pon,quita,elige);
     try{
-      const blob=await(await m.pide('correo_firma_ve',{})).blob();
+      const blob=await(await m.pide('correo_firma_ve',de)).blob();
       if(mio!==vez)return;
-      sueltaFirmaVista();
-      firmaVista=URL.createObjectURL(blob);
-      img.src=firmaVista;
+      suelta(cuenta);
+      vistas.set(cuenta,URL.createObjectURL(blob));
+      img.src=vistas.get(cuenta);
     }catch(err){if(mio===vez)dice.textContent='La imagen de la firma no se puede leer: ponla otra vez.'}
   };
   elige.onchange=async()=>{
@@ -103,7 +106,7 @@ function cajaFirma(){
     let dicho='';
     try{
       const lista=await paraFirma(archivo);
-      m.cambia(await(await m.pide('correo_firma',lista,'application/octet-stream')).json());
+      m.cambia(await(await m.pide('correo_firma',lista,'application/octet-stream',de.cuenta?{'X-Cuenta':encodeURIComponent(cuenta)}:{})).json());
     }catch(err){dicho='No se ha puesto: '+m.sinCodigo(err)}
     pinta(dicho);
   };
@@ -113,18 +116,63 @@ function cajaFirma(){
   return caja;
 }
 
-function pideCorreo(){
+// Una cuenta puesta: cual es, de que empresa y su firma. Con varias, de la empresa sale desde cual se escribe.
+function cajaCuenta(c,rehaz){
+  const caja=document.createElement('div'), titulo=document.createElement('p'), fuerte=document.createElement('b');
+  const correo=m.estado().correo, empresas=correo.empresas||[], quita=document.createElement('button');
+  caja.className='bz-cuenta';
+  if(c.empresa){const p=document.createElement('i');p.className='em-punto';p.setAttribute('data-color',String(c.empresa.color));titulo.append(p,' ')}
+  fuerte.textContent=c.direccion;
+  titulo.append(fuerte);
+  caja.append(titulo);
+  if(empresas.length){
+    const fila=document.createElement('label'), sel=document.createElement('select'), dice=document.createElement('span');
+    const una=(valor,texto)=>{const o=document.createElement('option');o.value=valor;o.textContent=texto;return o};
+    dice.textContent='Es de';
+    sel.append(una('','Sin decir'),...empresas.map(e=>una(e.id,e.nombre)));
+    sel.value=c.empresa?c.empresa.id:'';
+    sel.setAttribute('aria-label','De qué empresa es '+c.direccion);
+    sel.onchange=async()=>{
+      try{m.cambia(await m.dame('correo_empresa',{cuenta:c.direccion,empresa:sel.value}))}catch(err){m.fallo(err)}
+      rehaz();
+    };
+    fila.className='bz-de';
+    fila.append(dice,sel);
+    caja.append(fila);
+  }
+  quita.type='button';quita.textContent='quitar esta cuenta';
+  quita.onclick=async()=>{
+    quita.disabled=true;
+    try{m.cambia(await m.dame('correo_quita',{cuenta:c.direccion}));m.pintaEstado();LivAdjuntos.mira();LivAjustes.dice('He quitado '+c.direccion+' de LIV. En tu buzón no cambia nada.','hace')}
+    catch(err){m.fallo(err)}
+    finally{quita.disabled=false}
+    rehaz();
+  };
+  caja.append(cajaFirma(c.direccion),quita);
+  return caja;
+}
+function pideCorreo(otra){
   const vieja=$('buzon');
   if(vieja)vieja.remove();
-  sueltaFirmaVista();
-  const puesto=m.estado().correo&&m.estado().correo.puesta;
+  for(const cual of [...vistas.keys()])suelta(cual);
+  const puesto=!otra&&m.estado().correo&&m.estado().correo.puesta;
   const caja=document.createElement('form');
   caja.className='llave';caja.id='buzon';
   const texto=document.createElement('p');
   const fuerte=document.createElement('b');
-  const cierra=()=>LivAjustes.quita(caja);
+  const cierra=()=>LivAjustes.quita(caja,!!otra);
   const deja=document.createElement('button');
   deja.type='button';deja.textContent='cerrar';deja.className='sobra';deja.onclick=cierra;
+  if(puesto&&cuentas().length>1){
+    const correo=m.estado().correo, sin=(correo.empresas||[]).length&&cuentas().some(c=>!c.empresa);
+    fuerte.textContent='Tienes '+cuentas().length+' cuentas.';
+    texto.append(fuerte,' Cada una tiene su bandeja y su firma. Una respuesta sale siempre desde la cuenta que recibió el correo; uno nuevo, desde la de la empresa del proyecto. '
+      +'Si no está claro, LIV te lo pregunta, y la tarjeta te enseña desde cuál sale antes de tu clic.'
+      +(!(correo.empresas||[]).length?' Para que sepa de qué empresa es cada una, pon tus empresas en «Proyectos», con «Separar por empresa».':sin?' Di de qué empresa es la que falta.':''));
+    caja.append(texto,...cuentas().map(c=>cajaCuenta(c,()=>LivAjustes.quita(caja,true))),...masCuentas(),deja);
+    LivAjustes.pon(caja);
+    return;
+  }
   if(puesto){
     fuerte.textContent='Correo puesto: '+m.estado().correo.direccion+'.';
     texto.append(fuerte,' LIV puede mirarlo, leerlo y prepararte respuestas. Enviar un correo espera siempre tu clic, '
@@ -137,11 +185,11 @@ function pideCorreo(){
       catch(err){m.fallo(err)}
       finally{quita.disabled=false}
     };
-    caja.append(texto,cajaFirma(),quita,deja);
+    caja.append(texto,cajaFirma(m.estado().correo.direccion),quita,...masCuentas(),deja);
     LivAjustes.pon(caja);
     return;
   }
-  fuerte.textContent='Pon tu correo.';
+  fuerte.textContent=otra?'Pon la otra cuenta.':'Pon tu correo.';
   texto.append(fuerte,' LIV lo leerá y te preparará respuestas; ningún correo sale sin tu clic. Da igual con qué '
     +'programa lo leas (Outlook, el móvil, la web): LIV habla con el servidor de tu correo. Con un correo de tu '
     +'dominio o de tu empresa (Hostinger y parecidos) vale la contraseña de ese buzón. Con Gmail, Yahoo e iCloud no vale '
@@ -177,10 +225,12 @@ function pideCorreo(){
     try{
       // LIV entra a leer y a enviar antes de guardar. Si no entra, el motivo sale aqui y no se guarda nada.
       m.cambia(await m.dame('correo_pon',{direccion:direccion.value,clave:clave.value,nombre:nombre.value,
-        imap:entra.hidden?'':entra.value,smtp:sale.hidden?'':sale.value}));
+        imap:entra.hidden?'':entra.value,smtp:sale.hidden?'':sale.value,...(otra?{otra:true}:{})}));
       clave.value='';
       LivAjustes.quita(caja,true);m.aviso();m.pintaEstado();
-      LivAjustes.dice('Correo puesto: he entrado a leer y a enviar. Ya puedes preguntarme qué correo tienes.','hace');
+      LivAjustes.dice(otra?'Ya tengo las dos: he entrado a leer y a enviar.'.replace('las dos',cuentas().length>2?'las '+cuentas().length:'las dos')
+        +(m.estado().enlace&&m.estado().enlace.lista?' Para tenerla en la tablet y el celular, manda otra vez tus claves al servidor, en Ajustes, «Nube y tablet».':'')
+        :'Correo puesto: he entrado a leer y a enviar. Ya puedes preguntarme qué correo tienes.','hace');
       LivAdjuntos.mira();
     }catch(err){m.fallo(err)}
     finally{boton.disabled=false;boton.textContent='entrar y guardar'}
@@ -189,5 +239,14 @@ function pideCorreo(){
   direccion.focus();
 }
 
-return { conecta, pide: pideCorreo };
+// Poner otra, si cabe.
+function masCuentas(){
+  if(cuentas().length>=(m.estado().correo.caben||1))return [];
+  const mas=document.createElement('button');
+  mas.type='button';mas.className='bz-mas';mas.textContent='añadir otra cuenta';
+  mas.onclick=()=>pideCorreo(true);
+  return [mas];
+}
+
+return { conecta, pide: () => pideCorreo(false) };
 })();

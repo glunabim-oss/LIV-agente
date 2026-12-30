@@ -46,6 +46,14 @@ function hoja(ev, manos){
     fila.append(crea('span', '', dice), x);
     caja.append(fila);
   }
+  // Con varias cuentas se puede cambiar desde cual sale. Una respuesta no: sale desde la que recibio el correo.
+  if((c.cuentas || []).length > 1){
+    const fila = crea('label', 'pm-campo'), x = campos.cuenta = crea('select');
+    x.append(...c.cuentas.map(d => { const o = crea('option', '', d); o.value = d; return o; }));
+    x.value = c.cuenta;
+    fila.append(crea('span', '', 'Desde'), x);
+    caja.prepend(fila);
+  }
   // La imagen se pide una vez, y se queda aunque cambie de sitio.
   const dibujo = n => {
     if(!vistas.has(n)){
@@ -114,7 +122,7 @@ function hoja(ev, manos){
   }
   pinta(); pintaLleva();
   caja.append(cuerpo, lleva);
-  return {caja, recibe, subiendo:() => suben > 0, dato:() => ({para:campos.para.value, cc:campos.cc.value, asunto:campos.asunto.value,
+  return {caja, recibe, subiendo:() => suben > 0, dato:() => ({para:campos.para.value, cc:campos.cc.value, asunto:campos.asunto.value, ...(campos.cuenta ? {cuenta:campos.cuenta.value} : {}),
     trozos:partes.map(p => typeof p === 'string' ? p : p.nueva ? {nueva:p.nueva, pie:p.pie} : {foto:p.foto, pie:p.pie}), adjuntos:adjuntos.map(a => a.i)})};
 }
 return Object.freeze({hoja, sube, baja, quita, pon});

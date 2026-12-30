@@ -156,7 +156,7 @@ summary.icono::-webkit-details-marker{display:none}
 @media (min-width:1100px){
   body:not([data-escena="ella"]):not([data-escena="charla"]):not([data-ancho]) #apunte:not([hidden]){display:block;grid-area:apunte;margin:0 18px;padding-top:16px;border-top:1px solid var(--borde)}
   body:not([data-escena="ella"]):not([data-escena="charla"]):not([data-ancho]) .escenario{grid-template-rows:auto auto minmax(0,1fr) auto auto;grid-template-areas:"ella tema" "apunte tema" "dicho tema" "ahora tema" "mando tema"}
-  body:not([data-escena="ella"]):not([data-escena="charla"]):has(#hablado .permiso) #apunte,body.activa #apunte{display:none!important}
+  body:not([data-escena="ella"]):not([data-escena="charla"]):has(#hablado .permiso:where(:not([data-hilo^="t_"]))) #apunte,body.activa #apunte{display:none!important}
   body:not([data-escena="ella"]) .tecla span{display:none}
   body:not([data-escena="ella"]):not([data-ancho]) .barra{order:-1}
   body:not([data-escena="ella"]) .tecla{min-height:44px;min-width:44px;padding:0}
@@ -517,6 +517,24 @@ summary.icono::-webkit-details-marker{display:none}
 /* ----- el correo ----- */
 .c-correo[data-hoja="si"]{grid-template-columns:minmax(0,1.7fr) minmax(280px,.9fr)}
 .c-correo[data-hoja="si"] .bandeja{display:none}
+/* Las cuentas de correo: una pestana por cada una, con el color de su empresa. */
+.co-cuentas{flex:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:0 0 12px}
+.co-cuentas[hidden]{display:none}
+.co-cuentas button{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:1px 8px;min-width:0;padding:8px 11px;border:1px solid var(--borde);border-radius:12px;background:var(--tarjeta);font:inherit;text-align:left;color:var(--suave);cursor:pointer}
+.co-cuentas button:hover{border-color:var(--borde-vivo)}
+.co-cuentas button[aria-pressed="true"]{border-color:var(--acento);background:#eef6fe;color:var(--texto)}
+.co-cuentas b,.co-cuentas span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.co-cuentas b{font-size:14px;font-weight:600}
+.co-cuentas span{grid-column:2/-1;grid-row:2;font-size:12px;color:var(--apagado)}
+.co-cuentas em{grid-column:3;grid-row:1;padding:0 7px;border-radius:999px;background:var(--degradado);font-size:12px;font-style:normal;font-weight:600;line-height:20px;color:var(--sobre-acento)}
+.redacta-fila select{flex:1;min-width:0;margin:6px 0;padding:6px 8px;border:1px solid var(--borde);border-radius:9px;background:var(--tarjeta);font:inherit;font-size:14.5px;color:var(--texto)}
+.redacta-fila select:disabled{border-color:transparent;padding-left:0;background:transparent;color:var(--texto);opacity:1;appearance:none}
+/* Y en Ajustes, cada una con su empresa y su firma. */
+.llave .bz-cuenta{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px 16px;border:1px solid var(--borde);border-radius:14px}
+.llave .bz-cuenta>p{flex:1 1 auto;overflow-wrap:anywhere}
+.llave .bz-cuenta .em-punto{display:inline-block}
+.llave .bz-de{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--suave)}
+.llave .bz-de select{flex:none;width:auto;min-width:130px;min-height:36px;padding:4px 10px}
 .co-filtros{flex:none;display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
 .co-filtros[hidden]{display:none}
 .co-filtros button{padding:5px 13px;border:1px solid var(--borde-vivo);border-radius:999px;background:var(--tarjeta);font:inherit;font-size:13px;color:var(--suave);cursor:pointer}
@@ -973,9 +991,9 @@ body[data-nube] .tr-atajos,body[data-nube][data-trabajo=""] .taller{display:none
 .pm-edita>:is(h3,.pm-ojo,.pm-acaba){flex:none}
 .pm-campos{flex:0 1 auto;display:grid;gap:9px;align-content:start;min-height:0;overflow:auto;padding:2px 6px 2px 2px;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
 .pm-campo{display:grid;grid-template-columns:82px minmax(0,1fr);align-items:center;gap:8px;font-size:13px;color:var(--suave)}
-.pm-edita :is(input,textarea){width:100%;min-width:0;padding:8px 11px;font:14.5px/1.5 var(--letra);color:var(--texto);background:var(--tarjeta);border:1px solid var(--borde-vivo);border-radius:9px}
+.pm-edita :is(input,textarea,select){width:100%;min-width:0;padding:8px 11px;font:14.5px/1.5 var(--letra);color:var(--texto);background:var(--tarjeta);border:1px solid var(--borde-vivo);border-radius:9px}
 .pm-edita textarea{display:block;resize:vertical;field-sizing:content;min-height:40px}
-.pm-edita :is(input,textarea):focus{outline:none;border-color:var(--acento)}
+.pm-edita :is(input,textarea,select):focus{outline:none;border-color:var(--acento)}
 .pm-partes{display:grid;gap:9px}
 .pm-fila{display:grid;grid-template-columns:200px minmax(0,1fr) auto;align-items:center;gap:12px;padding:9px;background:var(--hueco);border-radius:10px}
 .pm-fila img{display:block;max-width:100%;max-height:130px;border:1px solid var(--borde-vivo);border-radius:6px;background:#fff}
@@ -988,7 +1006,7 @@ body[data-nube] .tr-atajos,body[data-nube][data-trabajo=""] .taller{display:none
   .pm-edita{width:100vw;height:100dvh;max-height:none;padding:16px 14px;border:0;border-radius:0}
   .pm-campos{flex:1 1 auto}
   .pm-campo{grid-template-columns:1fr;gap:3px}
-  .pm-edita :is(input,textarea){font-size:16px}
+  .pm-edita :is(input,textarea,select){font-size:16px}
   .pm-fila{grid-template-columns:112px minmax(0,1fr)}
   .pm-manda{grid-column:1/-1}
   .permiso .pm-manda button{min-height:42px}
