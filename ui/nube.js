@@ -5,6 +5,8 @@
    Lo que quita o manda algo pide dos clics. */
 const LivNube = (() => {
 const crea = (tag, clase, texto) => { const e = document.createElement(tag); if(clase) e.className = clase; if(texto) e.textContent = texto; return e; };
+/* En una pantalla grande Chrome se presenta como un ordenador con Linux: lo delata que se toca con el dedo. */
+const deAndroid = () => /Android/.test(navigator.userAgent) || /X11; Linux/.test(navigator.userAgent) && navigator.maxTouchPoints > 0;
 const llano = e => String((e && e.message) || 'No se ha podido hacer.').replace(/\s*\[[A-Z][A-Z0-9_]+\]$/, '');
 function hace(s){
   const d = Math.max(0, Date.now()/1000 - s);
@@ -92,7 +94,7 @@ async function ajustes(manos){
     if(d.servidor){
       if(d.avisos) van.push(LivAvisa.seccion({estado:d.avisos, crea, uno, haz:(que, texto) => haz(que, texto)}));
       const app = typeof LivApp === 'undefined' ? null : LivApp;
-      if(d.app && !app && /Android/.test(navigator.userAgent)) van.push(laApp());
+      if(d.app && !app && deAndroid()) van.push(laApp());
       if(d.app && app && app.version() < d.app){
         const s = crea('section');
         s.append(crea('h3', '', 'Hay una versión nueva de la app'), crea('p', 'callado', 'Se instala encima de la que tienes. No pierdes nada ni hay que poner otro código.'), botones(uno('Descargarla', () => { location.href = '/LIV.apk'; }, true)));

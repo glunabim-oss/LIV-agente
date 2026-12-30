@@ -108,6 +108,8 @@ test('En Android ofrece la app de este servidor en vez de la del navegador; dent
   for(const x of [{nuestra:true},{agente:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0) Mobile Safari'},{agente:'Mozilla/5.0 (Windows NT 10.0) Chrome/140'}]){
     assert.equal((await abre(con,x)).$('tituloApp').textContent,'',JSON.stringify(x));
   }
+  // En una tablet grande Chrome dice que es un ordenador con Linux.
+  assert.equal((await abre(con,{agente:'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36'})).$('tituloApp').textContent,'LIV para Android');
   const d=await abre(r=>r.endsWith('estado')?{aparato:'Tablet',app:1}:{clave:'c'},{nuestra:true});
   d.oyen['liv-aviso']({detail:'n_3'});
   assert.equal(d.guarda['liv-abre'],'n_3','tocar un aviso con la app abierta en el PIN');

@@ -97,7 +97,7 @@ process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a 
   if(process.env.CON_GOOGLE !== '0'){
     await pulsa('Sí, avísame');
     try{ await hasta(() => sh('cat /data/data/lab.gela.liv/shared_prefs/liv.xml').includes('name="ficha"'), 'la ficha de Google', 45);google = true; }catch(e){}
-    console.log('     GOOGLE:', google ? 'da la ficha de este aparato' : 'no contesta aqui');
+    console.log('     GOOGLE:', google ? 'da la ficha de este aparato' : 'no contesta aqui', '·', (registro().match(/Google(?: da la ficha|, (?:directo|suelto)): \S+/g) || []).join(' · '));
   }
   if(!google){
     if(process.env.CON_GOOGLE === '0') await pulsa('Sí, avísame');

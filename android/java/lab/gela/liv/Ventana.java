@@ -34,7 +34,7 @@ import org.json.JSONObject;
 
 /** La ventana de LIV: la misma que en el navegador, servida por su servidor, a pantalla completa y sin navegador alrededor. */
 public final class Ventana extends Activity {
-    static final int VERSION = 1;                          // el mismo numero que APP en nucleo/app_android.py
+    static final int VERSION = 2;                          // el mismo numero que APP en nucleo/app_android.py
     private static final int MICRO = 1, AVISOS = 2, ARCHIVO = 3;
     private static Ventana delante;
 

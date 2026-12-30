@@ -431,7 +431,8 @@ En un aparato nuevo: abre en Chrome la dirección de tu servidor, pulsa
 - La voz es la de LIV, y cada recordatorio gasta de ElevenLabs lo que mide.
   Si no puede, lo dice la voz de Android. Se quita en ese mismo apartado.
 - Con el aparato en silencio, en vibrar o en «no molestar» no habla.
-- Necesita los servicios de Google del aparato para recibir los avisos.
+- Necesita los servicios de Google del aparato para recibir los avisos. Si no
+  se dejan, LIV te dice el motivo entre paréntesis: mándalo tal cual.
 - Lo que cambia en LIV le llega solo, sin instalar nada. Si algún día cambia
   la app, te lo dice y se instala encima.
 - Si cambias de servidor sin llevarte sus datos, quítala y vuelve a ponerla.

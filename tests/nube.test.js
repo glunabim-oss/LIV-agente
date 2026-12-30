@@ -98,4 +98,8 @@ test('En el navegador de una tablet se ofrece la app y se pasa el aparato con el
   assert.equal(v.caja.todos().filter(e=>e.textContent==='ABCDE-FGHJK').length,1,'el código sale una vez');
   for(const [mas,sale] of [[{navigator,LivApp:{version:()=>2}},/^((?!app).)*$/s],[{navigator,LivApp:{version:()=>1}},/versión nueva de la app/],[{navigator:{userAgent:'Mozilla/5.0 (Windows NT 10.0) Chrome/140'}},/^((?!app).)*$/s]])
     assert.match((await abre(con,null,mas)).caja.textContent,sale);
+  // En una pantalla grande Chrome dice que es un ordenador con Linux. Un PC con Linux, sin tocar la pantalla, no.
+  const grande='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36';
+  assert.match((await abre(con,null,{navigator:{userAgent:grande,maxTouchPoints:10}})).caja.textContent,/LIV para Android/);
+  assert.doesNotMatch((await abre(con,null,{navigator:{userAgent:grande,maxTouchPoints:0}})).caja.textContent,/LIV para Android/);
 });

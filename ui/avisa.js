@@ -14,7 +14,7 @@ const deApp = (llave, pregunta) => new Promise((bien, mal) => {
     removeEventListener('liv-app', acaba); clearTimeout(tarda);
     if(!e || e.detail.error) mal(Error(e ? e.detail.error : 'Android no contesta. Vuelve a probar.')); else bien({...e.detail, toJSON:() => e.detail});
   };
-  const tarda = setTimeout(acaba, 120000);
+  const tarda = setTimeout(acaba, 170000);
   addEventListener('liv-app', acaba);
   app.suscribe(llave, pregunta);
 });

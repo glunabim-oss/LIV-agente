@@ -82,7 +82,7 @@ addEventListener('appinstalled', () => { $('instala').hidden = true; $('comoApp'
 ofrece();
 /* La app de Android de este servidor: un programa, no el navegador. Se ofrece en lugar de la otra. */
 function deAndroid(suyo){
-  if(enApp() || !/Android/.test(navigator.userAgent)) return;
+  if(enApp() || !/Teléfono|Tablet/.test(comoSeLlama())) return;       // en una tablet, Chrome puede presentarse como un ordenador
   dada = true; puesta = null; $('instala').hidden = true;
   $('tituloApp').textContent = 'LIV para Android';
   $('comoApp').textContent = 'Se instala como un programa: sin navegador alrededor, y te dice los recordatorios en voz alta aunque esté cerrada. Descárgala, abre el archivo y pulsa «Instalar». La primera vez Android te pide permiso para instalar desde el navegador. '
