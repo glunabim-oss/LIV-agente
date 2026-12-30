@@ -22,7 +22,7 @@ import threading
 import time
 import uuid
 
-from . import averias, hilo, hoja_encargo, lugar, maquetas, modela, monday, nube, paginas, registro, taller
+from . import averias, cierre, hilo, hoja_encargo, lugar, maquetas, modela, monday, nube, paginas, registro, taller
 from .errores import Fallo
 
 A_LA_VEZ = 2               # encargos en marcha a la vez
@@ -302,7 +302,7 @@ def encarga(encargo: str, titulo: str = "", origen: str = "", al_acabar=None, to
         with CERROJO:
             TODOS.remove(e)
         raise
-    threading.Thread(target=_corre, args=(e, obrero), daemon=True, name=f"liv-encargo-{e.numero}").start()
+    cierre.aparte(_corre, e, obrero, nombre=f"liv-encargo-{e.numero}")
     return (f"Encargo {e.numero} en marcha: «{titulo}». Se hace aparte y la persona se enterará cuando "
             "acabe. Dile en una frase que te pones con ello y sigue atendiéndola.")
 

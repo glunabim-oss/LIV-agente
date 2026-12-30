@@ -27,7 +27,7 @@ import secrets
 import threading
 import time
 
-from . import averias, contactos, correo, ejecuta_monday, encargos, iniciativa, lugar, monday, monday_api, monday_guia, monday_reglas, nube, pagado, pc, proyectos
+from . import averias, cierre, contactos, correo, ejecuta_monday, encargos, iniciativa, lugar, monday, monday_api, monday_guia, monday_reglas, nube, pagado, pc, proyectos
 from . import monday_tablero as mt
 from . import taller, vista
 from .errores import Fallo
@@ -617,7 +617,7 @@ def prepara(cual: str, pedido: bool = True) -> dict:
             return vista_de(c)
         _VIVOS.add(cual)
         c = _cambia(cual, como="leyendo", texto="")
-    threading.Thread(target=_corre, args=(cual, principal, pedido), daemon=True, name="liv-cobro").start()
+    cierre.aparte(_corre, cual, principal, pedido, nombre="liv-cobro")
     return vista_de(c)
 
 

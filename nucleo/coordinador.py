@@ -13,11 +13,12 @@ escrito antes de dar el siguiente:
 """
 from __future__ import annotations
 
+import contextlib
 import threading
 import time
 from collections.abc import Callable
 
-from . import almacen, conectores, hilo, historial, hoja, maquetas, repartir, sesion, taller, trabajos, trabajos_vista
+from . import almacen, cierre, conectores, hilo, historial, hoja, maquetas, repartir, sesion, taller, trabajos, trabajos_vista
 from .agente import Agente
 from .errores import Fallo
 from .retoma import Retoma, aviso
@@ -200,7 +201,11 @@ class Coordinador:
         return set(self.retoma.en_cola()), set(self.retoma.no_guardados())
 
     def _saca(self) -> None:
-        """De la cola, los que ya caben."""
+        """De la cola, los que ya caben. Cerrandose, ninguno: siguen en ella."""
+        with contextlib.suppress(cierre.Cerrando), cierre.trabaja():
+            self._empieza_los_que_caben()
+
+    def _empieza_los_que_caben(self) -> None:
         salen = []
         with self._reparto:
             while self._cabe() and not self.salir.is_set():      # cerrandose, no se empieza nada: se quedaria a medias
@@ -219,7 +224,7 @@ class Coordinador:
     def hay_sitio(self) -> bool:
         """Si uno mas empezaria ya, sin hacer cola."""
         with self._reparto:
-            return self._cabe() and not self.retoma.en_cola() and not self.salir.is_set()
+            return self._cabe() and not self.retoma.en_cola() and not self.salir.is_set() and not cierre.cerrando()
 
     def sin_empezar(self, chat: str) -> bool:
         """Si ese chat se hizo para un encargo y LIV se cerro antes de ponerlo en la cola: nadie lo lleva, y seguro que no empezo."""

@@ -12,7 +12,7 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
-from nucleo import VERSION, actualiza, encargos, lugar
+from nucleo import VERSION, actualiza, cierre, encargos, lugar
 from nucleo.errores import Fallo
 
 from tests.apoyo import casa_de_prueba
@@ -217,10 +217,13 @@ class ActualizaTests(unittest.TestCase):
         self.red((A, "9.9.9", BIEN))
         actualiza.mira()
         encargos.TODOS.append(mock.Mock(como="marcha"))
-        with self.assertRaises(Fallo) as mal:
-            actualiza.prepara()
-        self.assertEqual(mal.exception.code, "OCUPADA")
+        self.addCleanup(encargos.TODOS.clear)
+        self.assertFalse(actualiza.preparada())
+        actualiza.prepara()                        # bajarla y revisarla no molesta a nadie
+        self.assertTrue(actualiza.preparada())
+        self.assertFalse(cierre.cierra(actualiza.libre), "pero no se reinicia")
         encargos.TODOS.clear()
+        self.assertTrue(cierre.cierra(actualiza.libre))
 
     def test_the_folder_of_who_writes_it_is_never_touched(self):
         self.red((A, "9.9.9", BIEN))

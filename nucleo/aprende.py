@@ -18,7 +18,7 @@ import re
 import threading
 import time
 
-from . import aprendido, averias, habilidades, nube, pc, recados
+from . import aprendido, averias, cierre, habilidades, nube, pc, recados
 
 AL_DIA = 20                    # repasos como mucho
 FRASES, LARGO = 8, 500         # lo ultimo hablado que se mira, y letras de cada cosa
@@ -197,6 +197,4 @@ def mira(agente, chat: str = "") -> threading.Thread | None:
     agente.pedido = ""                            # un clic que no llega a Claude no repasa otra vez lo mismo
     if caso is None:
         return None
-    hebra = threading.Thread(target=_repasa, args=(agente, caso, chat), daemon=True, name="liv-aprende")
-    hebra.start()
-    return hebra
+    return cierre.aparte(_repasa, agente, caso, chat, nombre="liv-aprende")

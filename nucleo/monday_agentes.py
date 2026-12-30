@@ -17,7 +17,7 @@ import re
 import threading
 import time
 
-from . import ejecuta_monday, llaves, lugar, monday, monday_api, pc, programas
+from . import cierre, ejecuta_monday, llaves, lugar, monday, monday_api, pc, programas
 from .errores import Fallo
 
 NOMBRE = "LIV"
@@ -555,7 +555,7 @@ def _mira_aparte() -> bool:
         finally:
             _VA.pop("liv", None)
             _UNO.release()
-    threading.Thread(target=va, name="liv-monday-encargos", daemon=True).start()
+    cierre.aparte(va, nombre="liv-monday-encargos")
     return True
 
 

@@ -735,10 +735,13 @@ class AlDiaTests(unittest.TestCase):
             import liv_nube
         liv = mock.Mock(pulso=time.monotonic(), tocada=0.0)
         liv.ocupada.return_value = False
-        with mock.patch.object(liv_nube, "actualiza", mock.Mock(CADA=300)) as pone:
+        quien = {"dentro": 0, "cerrando": False}
+        with mock.patch.object(liv_nube.cierre, "_VA", quien), mock.patch.object(liv_nube, "actualiza", mock.Mock(CADA=300)) as pone:
+            pone.preparada.return_value = False
             with mock.patch.object(porton, "_TOCADA", [time.monotonic() - 600]):
                 self.assertTrue(liv_nube._al_dia(liv, [0.0, False]))
                 pone.prepara.assert_called_once_with()
+                quien["cerrando"] = False
                 liv.ocupada.return_value = True
                 self.assertFalse(liv_nube._al_dia(liv, [0.0, False]), "trabajando no se reinicia")
                 liv.ocupada.return_value = False

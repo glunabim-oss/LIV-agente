@@ -45,7 +45,7 @@ async function pinta(manos){
       const nueva = crea('div', 'pr-nueva');
       nueva.append(crea('b', '', 'Hay una versión nueva: ' + p.nueva.version), crea('p', '', p.nueva.titulo),
         crea('p', 'callado', (p.solo ? 'El servidor la pone y vuelve solo en uno o dos minutos. Después te pide el PIN.' : 'Se cierra, se cambia y se vuelve a abrir sola: uno o dos minutos.') + ' Tus datos no se tocan, y si no arranca vuelve a esta.'),
-        uno('Instalar y reiniciar', () => haz('instala', 'Bajando y revisando la versión nueva…'), true));
+        p.espera ? crea('p', '', 'Ya está preparada. Me reinicio en cuanto acabe lo que tengo en marcha.') : uno('Instalar y reiniciar', () => haz('instala', 'Bajando y revisando la versión nueva…'), true));
       version.append(nueva);
     }else version.append(crea('p', 'callado', p.mal ? p.mal : p.solo ? (p.mirado ? 'Tienes la última. Lo he mirado ' + cuando(p.mirado) + '. ' : '') + 'Si sale otra, aquí aparece «Actualizar». Si nadie usa LIV, el servidor la pone solo.' : !p.se_puede ? 'Esta LIV no se abrió con su icono ni con INICIAR_LIV.cmd: no puede actualizarse sola.'
       : p.mal || (p.mirado ? 'Tienes la última. Lo he mirado ' + cuando(p.mirado) + '.' : 'Todavía no he mirado si hay otra.')));

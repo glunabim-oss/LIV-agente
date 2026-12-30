@@ -34,7 +34,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
 
-from . import averias, bimcollab, dalux_mcp, en_nube, enlaces, fichas, google, hilo, llaves, lugar, maquetas, paquetes, pc, proyectos
+from . import averias, bimcollab, cierre, dalux_mcp, en_nube, enlaces, fichas, google, hilo, llaves, lugar, maquetas, paquetes, pc, proyectos
 from .errores import Fallo
 from .propuesta import Propuesta
 
@@ -805,7 +805,7 @@ def _aparte(p: Programa, haciendo: str, trabajo) -> None:
             _FALLO[p.id] = averias.frase(exc, "conectar", programa=p.id)
         finally:
             _HACE.pop(p.id, None)
-    threading.Thread(target=corre, daemon=True, name="liv-conecta-" + p.id).start()
+    cierre.aparte(corre, nombre="liv-conecta-" + p.id)
 
 
 def _cuando_acabe(p: Programa) -> None:

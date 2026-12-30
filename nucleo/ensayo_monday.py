@@ -16,7 +16,7 @@ import time
 import zlib
 from pathlib import Path
 
-from . import almacen, declara, ejecuta_monday as em, lugar, monday_agentes as ma, monday_api, monday_tablero as mt, pc, programas, sitios
+from . import almacen, cierre, declara, ejecuta_monday as em, lugar, monday_agentes as ma, monday_api, monday_tablero as mt, pc, programas, sitios
 from .errores import Fallo
 
 NOMBRE = sitios.PRUEBA
@@ -268,7 +268,7 @@ def empieza() -> None:
         finally:
             _VA.clear()
             _UNO.release()
-    threading.Thread(target=sola, daemon=True, name="liv-ensayo-monday").start()
+    cierre.aparte(sola, nombre="liv-ensayo-monday")
 
 
 def informe() -> str:

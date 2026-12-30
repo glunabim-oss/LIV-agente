@@ -13,7 +13,7 @@ import zlib
 from pathlib import Path
 from unittest import mock
 
-from nucleo import (actualiza, aprende, autocad, averias, bimcollab, bimcollab_mcp, cobros, contactos, copia, copia_plano, correo, cuaderno, dalux_mcp, ejecuta_monday, encargos, enlaces, google, lote,
+from nucleo import (actualiza, aprende, autocad, averias, bimcollab, bimcollab_mcp, cierre, cobros, contactos, copia, copia_plano, correo, cuaderno, dalux_mcp, ejecuta_monday, encargos, enlaces, google, lote,
                     graba_reunion, hilo, iniciativa, lugar, monday_api, monday_proyectos, montaje, paginas, pedidos, plano, procesa_reunion, programas, proyectos, reunion, rutinas, taller,
                     tiempo, transcribe)
 
@@ -123,7 +123,7 @@ def casa_de_prueba(caso):
     # La copia de seguridad va a Documentos: en las pruebas, a su carpeta, y solo cuando la prueba la pide. Y ninguna
     # pregunta si hay una version nueva.
     for donde, nombre, valor in ((copia, "carpeta", lambda: raiz / "Copias"), (copia, "_MIRADO", [time.monotonic()]), (copia, "_MAL", [""]),
-                                 (actualiza, "_VISTO", [time.monotonic()]), (actualiza, "_VA", {"que": "", "mal": ""})):
+                                 (actualiza, "_VISTO", [time.monotonic()]), (actualiza, "_VA", {"que": "", "mal": ""}), (cierre, "_VA", {"dentro": 0, "cerrando": False})):
         parche = mock.patch.object(donde, nombre, valor)
         parche.start()
         caso.addCleanup(parche.stop)

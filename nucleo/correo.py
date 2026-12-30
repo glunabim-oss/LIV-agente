@@ -51,7 +51,7 @@ from email.headerregistry import Address
 from email.message import EmailMessage
 from pathlib import Path
 
-from . import agenda, archivos, cofre, formato, lugar, pc, red
+from . import agenda, archivos, cierre, cofre, formato, lugar, pc, red
 from .diario import DIAS, MESES
 from .errores import Fallo
 
@@ -225,7 +225,8 @@ def ronda(salir, cada=ASOMA, y_luego=None) -> None:
     while True:
         if asoma() and y_luego is not None:
             try:
-                y_luego()
+                with cierre.trabaja():
+                    y_luego()
             except Exception:                     # noqa: BLE001 - sin red, sin Monday: a la siguiente
                 pass
         if salir.wait(cada):

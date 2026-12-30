@@ -18,7 +18,7 @@ import time
 
 os.environ["LIV_SERVIDOR"] = "1"
 
-from nucleo import (VERSION, actualiza, aparatos, averias, copia, correo, ejecuta_correo, empuja, enlace, gemela, lugar, montaje, nube, pedidos,  # noqa: E402
+from nucleo import (VERSION, actualiza, aparatos, averias, cierre, copia, correo, ejecuta_correo, empuja, enlace, gemela, lugar, montaje, nube, pedidos,  # noqa: E402
                     personalidad, unica)
 from nucleo.errores import Fallo                  # noqa: E402
 from nucleo.porton import PuertaNube, sin_tocar              # noqa: E402
@@ -65,16 +65,24 @@ def _al_dia(liv: Liv, vez: list) -> bool:
     """Cada pocos minutos se mira si hay otra version, la use alguien o no: asi la ventana ofrece «Actualizar». Si nadie la esta usando,
     se pone sola. True si hay que reiniciar para ponerla. `vez`: cuando se miro, y si desde entonces ya se intento poner."""
     ahora = time.monotonic()
+
+    def quieta() -> bool:
+        return sin_tocar() >= NADIE and not (liv.tocada and time.monotonic() - liv.tocada < NADIE) and not liv.ocupada()
+    if actualiza.espera() is True:                 # la ha pedido la persona: en cuanto acabe lo que haya
+        return cierre.cierra(actualiza.libre)
     if not actualiza.se_puede():
         return False
     if not vez[0] or ahora - vez[0] >= actualiza.CADA:
         vez[:] = [ahora, False]                    # tambien si falla: no se insiste antes
         actualiza.mira()
-    if vez[1] or actualiza.hay() is None or sin_tocar() < NADIE or liv.tocada and ahora - liv.tocada < NADIE or liv.ocupada():
+    if vez[1] or actualiza.hay() is None or not quieta():
         return False
-    vez[1] = True
-    actualiza.prepara()
-    return True
+    if not actualiza.preparada():
+        vez[1] = True
+        actualiza.prepara()
+        vez[1] = False
+    # Bajarla lleva un rato, y en el puede haber vuelto alguien: se mira otra vez al cerrar. Si no, se queda preparada.
+    return cierre.cierra(lambda: quieta() and actualiza.libre())
 
 
 def main() -> int:

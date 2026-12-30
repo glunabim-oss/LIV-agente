@@ -483,7 +483,8 @@ LO QUE CONVIENE SABER
   «Actualizar» arriba. También puedes mirarlo en Ajustes, «Versión y copia»,
   con «Mirar ahora». Si no lo pulsas, el servidor la pone solo cuando nadie
   toca nada en cinco minutos. Con un texto a medio escribir espera. Después
-  hay que volver a poner el PIN. Si una no arranca, vuelve a la anterior.
+  hay que volver a poner el PIN. No se reinicia con un trabajo en marcha: deja
+  la versión preparada y espera a que acabe. Si una no arranca, vuelve a la anterior.
 - Con dos PC enlazados, las rutinas, los pagos y lo que llega de Monday los
   hace uno solo: el primero que se encendió. Si lo cierras, sigue el otro.
 - Un comprobante de más de 11 MB se queda en su PC y no se ve en la tablet.

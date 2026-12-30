@@ -20,7 +20,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import agenda, averias, cobros, contactos, correo, documentos, encargos, iniciativa, lugar, nube, pc, proyectos, tareas
+from . import agenda, averias, cierre, cobros, contactos, correo, documentos, encargos, iniciativa, lugar, nube, pc, proyectos, tareas
 from .errores import Fallo
 
 CLASES = ("observaciones", "presupuesto")
@@ -289,7 +289,7 @@ def prepara(cual: str, pedido: bool = True) -> dict:
             return vista_de(p)
         _VIVOS.add(cual)
         p = _cambia(cual, como="leyendo", texto="")
-    threading.Thread(target=_corre, args=(cual, principal, pedido), daemon=True, name="liv-pedido").start()
+    cierre.aparte(_corre, cual, principal, pedido, nombre="liv-pedido")
     return vista_de(p)
 
 

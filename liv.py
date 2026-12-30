@@ -7,7 +7,7 @@ import threading
 import time
 import webbrowser
 
-from nucleo import VERSION, actualiza, averias, cofre, conectores, copia, correo, ejecuta_correo, enlace, gemela, instala, limpia, lugar, montaje, nube, pc, pedidos, personalidad, programas, tareas, tecla, unica, ventana, vozpro
+from nucleo import VERSION, actualiza, averias, cierre, cofre, conectores, copia, correo, ejecuta_correo, enlace, gemela, instala, limpia, lugar, montaje, nube, pc, pedidos, personalidad, programas, tareas, tecla, unica, ventana, vozpro
 from nucleo.errores import Fallo
 from nucleo.servidor import Liv, Servidor
 
@@ -118,7 +118,10 @@ def main() -> int:
                     liv.pulso, marca = time.monotonic(), 0
                     liv.pestillo.echa()           # ventana nueva: si hay PIN, se pide
                     vigia = ventana.Vigia(ventana.abre(servidor.enlace, lugar.VENTANA), servidor.enlace, lugar.VENTANA)
-            if unica.piden_cerrar() and not liv.ocupada() and actualiza.libre():
+            if actualiza.espera() and cierre.cierra(actualiza.libre):      # pidio la version nueva trabajando, y ya ha acabado
+                liv.reinicia = True
+                break
+            if unica.piden_cerrar() and cierre.cierra(lambda: not liv.ocupada() and actualiza.libre()):
                 print("El instalador pide que me cierre.", flush=True)
                 fuera = True
                 break

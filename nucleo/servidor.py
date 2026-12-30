@@ -9,6 +9,7 @@ servidor en una peticion de pagina—, y solo sirve los archivos de una lista.
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import secrets
@@ -26,7 +27,7 @@ from . import (VERSION, actualiza, agenda, aprendido, aprueba_acta, averias, avi
                reuniones_vista, rutinas, tablero, taller, tareas, tecla, tiempo, vista_plano, vozpro)
 from .coordinador import Coordinador
 from .errores import Fallo
-from . import habla, hilo, trabajos, trabajos_vista, turno
+from . import cierre, habla, hilo, trabajos, trabajos_vista, turno
 from .habla import nombra, sin_marcas
 
 WEB = Path(__file__).resolve().parent.parent / "ui"
@@ -117,6 +118,9 @@ ARCHIVOS = {
 NORMA = ("default-src 'self'; frame-ancestors 'none'; base-uri 'none'; "
          "form-action 'none'; media-src blob:; img-src 'self' blob:; object-src 'none'; "
          "connect-src 'self' wss://api.elevenlabs.io")
+SOLAS = ("pulso", "estado", "tablero", "sesion", "oido", "trabajos", "taller", "voz_consumo")      # lo que la ventana pide sin que nadie toque nada
+# Lo que no es trabajo que un reinicio pueda cortar, o es justo para parar o reiniciar.
+QUIETAS = (*SOLAS, "programa", "para", "calla", "salir", "nube", "pestillo")
 CABE = 8 * 1024 * 1024     # lo mas que se acepta en una peticion
 SUBE = correo.ENVIA + 4096 # ...salvo un archivo para adjuntar a un correo: lo que cabe en un correo
 MICROS = ("granted", "prompt", "denied")       # lo que un navegador dice de un permiso
@@ -250,7 +254,7 @@ class Liv(Coordinador):
     """Lo que vive mientras LIV esta abierta: los agentes y sus trabajos (nucleo/coordinador.py), los audios listos y la tecla."""
 
     def __init__(self, agente=None, sentidos=None):
-        super().__init__(lambda v: threading.Thread(target=turno.SinVentana(self, v).haz, daemon=True, name="liv-reparto").start(), agente)
+        super().__init__(lambda v: cierre.aparte(turno.SinVentana(self, v).haz, nombre="liv-reparto"), agente)
         self.clave = secrets.token_urlsafe(32)
         self.sentidos = sentidos or Sentidos()
         self.audios: dict[int, bytes] = {}
@@ -336,18 +340,26 @@ class Liv(Coordinador):
         sola = (("rutinas", rutinas.toca), ("encargos de Monday", monday_agentes.toca), ("iniciativa", lambda: iniciativa.toca(ocupada=self.ocupada())),
                 ("pagos", cobros.toca), ("pedidos de correo", pedidos.toca)) if gemela.me_toca() else ()
         for donde, mira in (*sola, ("reuniones", procesa_reunion.acabadas), ("gasto", tope)):
+            if cierre.cerrando():
+                return
             try:
-                for novedad in mira():
-                    recados.novedad(novedad)
-                    enlace.avisa(novedad)
+                with cierre.trabaja():
+                    for novedad in mira():
+                        recados.novedad(novedad)
+                        enlace.avisa(novedad)
+            except cierre.Cerrando:
+                return
             except Exception as exc:                  # noqa: BLE001 - lo que hace sola no tumba la tecla ni los avisos
                 averias.de_fondo(exc, donde)
 
     def de_la_tablet(self) -> bool:
         """En el PC, cada vez que se habla con el servidor: empezar lo que se ha pedido desde la tablet, y contar alli como va lo demas."""
-        try:
+        def empieza() -> None:
             for titulo in para_pc.recoge(enlace.coge, lambda van: self.reparte("", van), self.hay_sitio, self.sin_empezar):
                 recados.novedad({"clase": "liv", "titulo": "pedido desde la tablet", "texto": f"He empezado lo que pediste desde la tablet: «{titulo}». Está en «Trabajar»."})
+        try:
+            with contextlib.suppress(cierre.Cerrando), cierre.trabaja():
+                empieza()
             return para_pc.cuenta(lambda: self.trabajos()["chats"], self.que_espera)
         except Exception as exc:                      # noqa: BLE001 - un pedido que falla no para la puesta en comun
             averias.de_fondo(exc, "pedidos de la tablet")
@@ -527,6 +539,11 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
         a = self.liv
         en_nube.deja(ruta, dato)
         echado = a.pestillo.deja(ruta)            # con el PIN sin poner no se contesta nada mas
+        with contextlib.nullcontext() if ruta in QUIETAS else cierre.trabaja():
+            self._hace(ruta, dato, cuerpo, en_bytes, echado)
+
+    def _hace(self, ruta: str, dato: dict, cuerpo: bytes, en_bytes: bool, echado: bool) -> None:
+        a = self.liv
         if ruta == "turno":
             self._turno(cuerpo if en_bytes else None, str(dato.get("texto") or ""))
         elif ruta == "permiso":
@@ -1008,12 +1025,13 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
         elif ruta == "programa":
             # La version de LIV y su copia de seguridad. Lo que cambia algo de verdad pide reiniciar.
             que, reinicia = str(dato.get("que") or ""), False
-            if que in ("instala", "vuelve", "recupera") and a.ocupada():
+            if que in ("vuelve", "recupera") and a.ocupada():
                 raise Fallo("Espera a que termine lo que estoy haciendo.", "OCUPADA", 409)
             if que == "mira":
                 actualiza.mira()
             elif que == "instala":
-                actualiza.prepara()
+                if not actualiza.preparada():      # trabajando tambien: solo la baja y la revisa
+                    actualiza.prepara()
                 reinicia = True
             elif que == "vuelve":
                 actualiza.pide_volver(dato.get("acepta") is True)
@@ -1039,12 +1057,17 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
                 pc._lanza(str(destino), "el informe de averías")
             elif que:
                 raise Fallo("No se entiende qué hacer con la versión.", "PROGRAMA_ORDEN", 400)
-            if reinicia:
-                a.reinicia = True
-                self._despide()
-            self._responde(_json({"programa": actualiza.estado(), "copia": copia.estado(), "averias": averias.estado(), "reinicia": reinicia}))
-            if reinicia:
-                a.salir.set()
+            if reinicia and not cierre.cierra(actualiza.libre):      # queda algo en marcha: cuando acabe (liv.py, liv_nube.py)
+                actualiza.al_acabar()
+                reinicia = False
+            try:
+                if reinicia:
+                    a.reinicia = True
+                    self._despide()
+                self._responde(_json({"programa": actualiza.estado(), "copia": copia.estado(), "averias": averias.estado(), "reinicia": reinicia}))
+            finally:
+                if reinicia:                       # la puerta ya esta cerrada: aunque la ventana no llegue a oirlo, hay que salir
+                    a.salir.set()
         elif ruta == "salir":
             self._despide()
             self._responde(_json({"adios": True}))

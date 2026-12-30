@@ -22,7 +22,7 @@ from http.cookies import CookieError, SimpleCookie
 
 from . import VERSION, aparatos, cofre, correo, empuja, enlace, gemela, llaves, lugar, nube, para_pc, pc
 from .errores import Fallo
-from .servidor import ARCHIVOS, WEB, Puerta, _json
+from .servidor import ARCHIVOS, SOLAS, WEB, Puerta, _json
 
 QUIETA = 2 * 3600                # segundos sin que la persona toque nada para volver a pedir el PIN
 ANYO = 366 * 86400
@@ -36,7 +36,6 @@ ENTRADA = {"/": ("entrada.html", "text/html"), "/entrada.js": ("entrada.js", "te
 DE_APP = (b'<link rel="icon" href="/icono-liv.svg">', b'<link rel="icon" href="/icono-liv.svg"><link rel="apple-touch-icon" href="/icono-liv.png">'
           b'<link rel="manifest" href="/liv.webmanifest"><meta name="mobile-web-app-capable" content="yes">'
           b'<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="LIV">')
-SOLAS = ("pulso", "estado", "tablero", "sesion", "oido", "trabajos", "taller", "voz_consumo")      # lo que la ventana pide sin que nadie toque nada
 CABE_ENTRADA, CABE_GEMELA = 4096, 16 * 1024 * 1024
 
 _SESIONES: dict[str, dict] = {}  # huella de la sesion -> {aparato, vez}. Solo en memoria: al reiniciarse el servidor se pide el PIN

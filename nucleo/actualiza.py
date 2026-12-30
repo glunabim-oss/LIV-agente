@@ -22,7 +22,7 @@ import urllib.error
 import zipfile
 from pathlib import Path, PurePosixPath
 
-from . import BETA, VERSION, almacen, encargos, historial, lugar, red, reunion
+from . import BETA, VERSION, almacen, encargos, historial, lugar, procesa_reunion, red, reunion
 from .errores import Fallo
 
 REPO = "glunabim-oss/LIV-agente"
@@ -173,6 +173,8 @@ def _libre() -> None:
         raise Fallo("Tengo un encargo en marcha. Cuando acabe, o si lo paras, me reinicio.", "OCUPADA", 409)
     if any(r["estado"] == "grabando" for r in reunion.lee()["reuniones"]):
         raise Fallo("Estoy grabando una reunión. Termínala y me reinicio.", "OCUPADA", 409)
+    if procesa_reunion.EN_ELLO:
+        raise Fallo("Estoy pasando una reunión a texto. Cuando acabe, o si lo paras, me reinicio.", "OCUPADA", 409)
 
 
 def libre() -> bool:
@@ -193,14 +195,28 @@ def _escribible() -> None:
                     "por ejemplo a Documentos, y ábrela desde ahí.", "ACTUALIZA_CARPETA", 409) from exc
 
 
+def preparada() -> bool:
+    """Si la que se ofrece ya esta bajada y revisada, a falta de reiniciar."""
+    lista, nueva = lugar.lee(sitio() / "lista.json", {}), hay()
+    return bool(nueva) and isinstance(lista, dict) and lista.get("sha") == nueva["sha"] and lista.get("programa") == str(PROGRAMA)
+
+
+def al_acabar() -> None:
+    """La persona ha pedido reiniciar y queda algo en marcha: en cuanto acabe."""
+    _VA["espera"] = True
+
+
+def espera() -> bool:
+    return bool(_VA.get("espera"))
+
+
 def prepara() -> dict:
-    """Bajar la version nueva, revisarla y dejarla al lado. Al reiniciar se pone."""
+    """Bajar la version nueva, revisarla y dejarla al lado. Al reiniciar se pone. Se puede trabajando: cerrarse es otro paso (cierre.py)."""
     nueva = hay()
     if not se_puede():
         raise Fallo("Esta LIV no se abrió con su icono ni con INICIAR_LIV.cmd, así que no puedo cambiarla yo.", "ACTUALIZA_NO", 409)
     if nueva is None:
         raise Fallo("No hay una versión más nueva.", "ACTUALIZA_NADA", 409)
-    _libre()
     _escribible()
     with CERROJO:
         if _VA["que"]:
@@ -212,6 +228,7 @@ def prepara() -> dict:
             raise ValueError("pesa demasiado")
         archivos = _revisa(crudo, nueva)
         destino = sitio() / "nueva"
+        (sitio() / "lista.json").unlink(missing_ok=True)           # la de otra preparada antes: ya no vale
         shutil.rmtree(destino, ignore_errors=True)
         for nombre, dentro in archivos.items():
             ruta = destino / nombre
@@ -285,4 +302,4 @@ def ha_arrancado() -> str:
 def estado() -> dict:
     nueva = hay()
     return {"version": VERSION, "beta": BETA, "solo": lugar.nube(), "se_puede": se_puede() and not lugar.nube(), "nueva": nueva and {"version": nueva["version"], "titulo": nueva["titulo"]},
-            "mirado": _todo().get("mirado") or 0, "va": _VA["que"], "mal": _VA["mal"], "anterior": anterior() if se_puede() else ""}
+            "mirado": _todo().get("mirado") or 0, "va": _VA["que"], "espera": espera(), "mal": _VA["mal"], "anterior": anterior() if se_puede() else ""}

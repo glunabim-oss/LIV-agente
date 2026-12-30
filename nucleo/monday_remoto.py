@@ -27,7 +27,7 @@ import urllib.parse
 import urllib.request
 import uuid
 
-from . import averias, correo, documentos, hilo, monday, monday_agentes as ma, monday_api, monday_guia, monday_reglas, monday_tablero as mt, nube, pc, registro
+from . import averias, cierre, correo, documentos, hilo, monday, monday_agentes as ma, monday_api, monday_guia, monday_reglas, monday_tablero as mt, nube, pc, registro
 from .errores import Fallo
 
 CADA = 3 * 60                    # cada cuanto se mira si hay algo nuevo, encendido
@@ -188,7 +188,7 @@ def toca() -> None:
             _SIGUIENTE[0] = time.time() + CADA
         finally:
             _UNO.release()
-    threading.Thread(target=va, name="liv-monday-remoto", daemon=True).start()
+    cierre.aparte(va, nombre="liv-monday-remoto")
 
 
 def vuelta() -> None:

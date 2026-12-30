@@ -127,3 +127,11 @@ test('En el servidor también se mira y se pone la nueva, sin ofrecer lo que all
   await v.boton('Instalar y reiniciar').onclick();
   assert.deepEqual([v.pedido.at(-1),v.reinicios.length],[{que:'instala'},1]);
 });
+
+test('Pedida con un trabajo en marcha, dice que espera y no ofrece pedirla otra vez',async()=>{
+  const nueva={version:'1.5.3',titulo:'x'};
+  const v=await abre(PROG({nueva}),COP(),()=>({programa:PROG({nueva,espera:true}),copia:COP(),reinicia:false}));
+  await v.boton('Instalar y reiniciar').onclick();
+  assert.match(v.caja.textContent,/Me reinicio en cuanto acabe/);
+  assert.deepEqual([v.boton('Instalar y reiniciar'),v.reinicios.length],[undefined,0]);
+});
