@@ -14,6 +14,8 @@ __pycache__/
 !ui/clip-*.webm
 !taller/clips/*.webm
 *.ogg
+# El tono de los avisos de la app: sintetico, parte del programa.
+!android/res/raw/aviso.ogg
 *.flac
 # Lo que LIV guarda vive en %LOCALAPPDATA%\GELA\LIV, nunca en esta carpeta.
 clave.txt

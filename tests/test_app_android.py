@@ -98,6 +98,13 @@ class FirmaTests(unittest.TestCase):
         with mock.patch.object(cofre, "abre", side_effect=ValueError):
             self.assertNotEqual(comprueba(app_android.entrega(CASA)), uno, "de otro servidor: no tiene arreglo, y hace falta una")
 
+    def test_every_piece_of_the_app_is_in_the_repository(self):
+        if not shutil.which("git") or not (RAIZ / ".git").exists():
+            self.skipTest("sin git")
+        sin = subprocess.run(["git", "ls-files", "--others", "--ignored", "--exclude-standard", "android"], cwd=RAIZ, capture_output=True, text=True)
+        self.assertEqual(sin.stdout, "")           # una pieza descartada por .gitignore no llega a nadie
+        self.assertIn("res/raw/aviso.ogg", zipfile.ZipFile(RAIZ / "android" / "LIV.apk").namelist())
+
     def test_the_same_version_everywhere(self):
         java = (JAVA / "Ventana.java").read_text(encoding="utf-8")
         self.assertEqual(int(re.search(r"static final int VERSION = (\d+);", java)[1]), app_android.VERSION)
