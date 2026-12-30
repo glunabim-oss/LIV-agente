@@ -41,6 +41,13 @@ CABE_ENTRADA, CABE_GEMELA = 4096, 16 * 1024 * 1024
 
 _SESIONES: dict[str, dict] = {}  # huella de la sesion -> {aparato, vez}. Solo en memoria: al reiniciarse el servidor se pide el PIN
 _OJO = threading.Lock()
+_TOCADA = [0.0]                  # la ultima vez que la persona hizo algo en alguna ventana
+
+
+def sin_tocar() -> float:
+    """Segundos desde que la persona hizo algo. Una ventana abierta que nadie toca no cuenta: pregunta sola, y no es ella."""
+    with _OJO:
+        return time.monotonic() - _TOCADA[0] if _TOCADA[0] else float("inf")
 
 
 def _huella(x: str) -> str:
@@ -68,7 +75,7 @@ def sesion(dicha: str, toca: bool = False) -> str:
             del _SESIONES[_huella(dicha)]
             return ""
         if toca:
-            s["vez"] = time.monotonic()
+            s["vez"] = _TOCADA[0] = time.monotonic()
         return s["aparato"]
 
 

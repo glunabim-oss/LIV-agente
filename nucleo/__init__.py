@@ -5,5 +5,5 @@ hace con herramientas. Todo lo demas son sus manos (`pc`, `archivos`), su
 memoria (`memoria`, `avisos`) y la puerta por la que habla con la pantalla
 (`servidor`). El oido y la voz viven aparte, en `sentidos`, y no salen del PC.
 """
-VERSION = "1.3.0"
+VERSION = "1.3.1"
 BETA = True                     # se ensena junto a la version, no va dentro: las versiones se comparan por sus numeros

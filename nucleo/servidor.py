@@ -259,6 +259,7 @@ class Liv(Coordinador):
         self._contando = threading.Lock()          # dos latidos a la vez no apuntan dos veces lo mismo
         self.llamada = threading.Event()
         self.pulso, self.repaso = 0.0, -60.0
+        self.tocada = 0.0                          # la ultima vez que la ventana dijo que alguien la usa
         self.pestillo = pestillo.Pestillo()
         self.reinicia = False                      # si al cerrar hay que volver a abrir
         self.decir: list[str] = []                 # lo que LIV tiene que contar al arrancar
@@ -278,13 +279,13 @@ class Liv(Coordinador):
                 try:
                     if suyo:
                         trabajos.llega(suyo, [{"t": "accion", "ve": f"encargo · {e.titulo}", "ok": bien, **({} if bien else {"dice": encargos.COMO[e.como]})},
-                                              {"t": "texto", "d": encargos.corto(e.dice) or e.dice}, *([{"t": "nota", "d": e.ojo}] if e.ojo else [])], round(e.usd, 5), e.id)
+                                              {"t": "texto", "d": e.dice}, *([{"t": "nota", "d": e.ojo}] if e.ojo else [])], round(e.usd, 5), e.id)
                 except OSError:
                     continue
                 except Fallo:                      # la hoja del chat no se puede leer: la ventana lo ensena igual
                     pass
                 que = f"La rutina «{e.titulo}» ha saltado" if e.origen == "rutina" else f"El encargo {e.numero} «{e.titulo}» ha acabado"
-                self.agente(suyo).anota(f"[{que} ({encargos.COMO[e.como]}) y LIV ya se lo ha dicho: {e.dice[:340]}]")
+                self.agente(suyo).anota(f"[{que} ({encargos.COMO[e.como]}) y LIV ya se lo ha dicho: {e.dice[:3000 if e.chat else 340]}]")
                 encargos.apuntados([e])
 
     def cuida(self) -> None:
@@ -730,6 +731,8 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
             self._responde(_json(tablero.vivo()))
         elif ruta == "pulso":
             a.pulso = time.monotonic()
+            if dato.get("uso") is True:
+                a.tocada = a.pulso                 # hay alguien, no solo una ventana abierta
             if dato.get("mic") in MICROS:
                 a.micro = dato["mic"]              # el permiso de microfono que ve la ventana
             llamada = a.llamada.is_set()

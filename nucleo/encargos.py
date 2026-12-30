@@ -28,6 +28,7 @@ from .errores import Fallo
 A_LA_VEZ = 2               # encargos en marcha a la vez
 PASOS = 30                 # vueltas de herramientas por encargo, como mucho
 TOPE = 1.00                # dolares por encargo, si la persona no ha dicho otro
+PASADO = 1.25              # y hasta donde puede llegar para entregar lo que lleva, en vez de tirarlo
 OTRA_VEZ = 6                               # segundos sin confirmar, y se vuelve a dar a la ventana
 GUARDA = 12                # encargos de los que se acuerda la sesion
 LARGO = 4000               # letras de un encargo
@@ -35,8 +36,10 @@ PUEDE = ("buscar_archivos", "leer_archivo", "mirar_archivo", "escribir_archivo",
          "avisos_puestos", "correo", "leer_correo", "agenda", "tareas", "leer_pagina")
 ANTES = ("[ENCARGO APARTE. La persona te lo ha encargado y sigue con otra cosa: no puedes "
          "preguntarle ni pedirle permiso, y no puedes abrir programas ni ejecutar órdenes. Hazlo "
-         "entero con las herramientas que tienes. Si el resultado es largo (un resumen, una lista, "
-         "un informe), déjalo en un archivo con escribir_archivo. ")
+         "entero con las herramientas que tienes. Tienes un presupuesto corto: lee varias cosas de una vez (`numeros` en leer_correo) y no "
+         "abras lo que ya se ve en el asunto que no hace falta. ")
+A_UN_ARCHIVO = "Si el resultado es largo (un resumen, una lista, un informe), déjalo en un archivo con escribir_archivo. "
+EN_PANTALLA = "Da el resultado entero en tu respuesta final, con sus títulos o su lista si hacen falta: se lee en la pantalla. "
 # Lo que se oye al acabar un encargo es su primera frase; lo que dice una rutina se oye entero.
 ACABA = ("Al acabar, tu primera frase es lo único que se dirá en voz alta: el resultado, en menos de veinte palabras, "
          "sin contar los pasos ni repetir el encargo. Si no has podido, esa frase dice por qué. Detrás, si hace falta, "
@@ -179,7 +182,8 @@ def _corre(e: Encargo, obrero) -> None:
         elif que == "sigue":
             with CERROJO:
                 e.usd = max(e.usd, float(ev.get("usd") or 0.0))
-            if e.usd >= e.tope:
+            # Al acercarse al tope el mismo deja de mirar y entrega lo que lleva (agente.CIERRA): para eso tiene un poco mas.
+            if e.usd >= e.tope * (PASADO if getattr(obrero, "acabando", False) else 1):
                 raise Fallo("Tope de gasto.", "ENCARGO_TOPE", 402)
         elif que == "nota":
             e.nota = str(ev.get("d") or "")
@@ -189,7 +193,7 @@ def _corre(e: Encargo, obrero) -> None:
     try:
         with hilo.ejecuta(e.id, apunta, e.chat):     # lo que haga y ensene es del chat que lo encargo
             fin = obrero.turno(e.encargo if isinstance(obrero, modela.Pareja) else
-                               ANTES + (ACABA_RUTINA if e.origen == "rutina" else ACABA) + e.encargo, emite)
+                               ANTES + (EN_PANTALLA if e.chat or lugar.nube() else A_UN_ARCHIVO) + (ACABA_RUTINA if e.origen == "rutina" else ACABA) + e.encargo, emite)
         dice = str(fin.get("dijo") or "").strip() or "He terminado, pero no tengo nada que contar."
         como = "hecho"
         if e.nota:                             # se quedo sin pasos, o se corto la respuesta
@@ -202,7 +206,7 @@ def _corre(e: Encargo, obrero) -> None:
             como, dice = "parado", "Lo has parado. " + hecho
         elif exc.code == "ENCARGO_TOPE":
             como, dice = "tope", ("He parado al llegar al tope de gasto "
-                                  f"({e.tope:.2f} dólares). " + hecho)
+                                  f"({e.tope:.2f} $). ".replace(".", ",", 1) + hecho)
         else:
             como, dice = "fallo", " ".join([str(exc), *queda])
     except Exception as exc:                   # noqa: BLE001 - un encargo no tumba nada
@@ -291,6 +295,8 @@ def encarga(encargo: str, titulo: str = "", origen: str = "", al_acabar=None, to
             TODOS.remove(viejo)
     try:
         obrero = hace(principal, e) if hace else _obrero(principal)
+        if not hace:
+            obrero.presupuesto = e.tope
         hoja_encargo.empieza(e.id, titulo, encargo, origen, e.chat, dibuja=hace is not None)
     except Exception:
         with CERROJO:
@@ -389,7 +395,7 @@ def acabados(ahora: float | None = None) -> list[dict]:
             if e.visto or e.ofrecido and ahora - e.ofrecido < OTRA_VEZ:
                 continue
             e.ofrecido = ahora
-        out.append({"id": e.id, "n": e.numero, "titulo": e.titulo, "como": e.como, "dice": e.dice[:900],
+        out.append({"id": e.id, "n": e.numero, "titulo": e.titulo, "como": e.como, "dice": e.dice,
                     "corto": corto(e.dice), "origen": e.origen, "chat": e.chat, "gasto": round(e.usd, 5),
                     **({"ojo": e.ojo} if e.ojo else {}), **_lo_dibujado(e)})
     _retira(de_vuelta)

@@ -163,11 +163,27 @@ class HacerTests(Caso):
         manos["encargar"].hace(PIDE)
         parado = self.acaba()
         self.assertEqual(parado["como"], "tope")
-        self.assertIn("tope de gasto (0.05 dólares)", parado["dice"])
+        self.assertIn("tope de gasto (0,05 $)", parado["dice"])
         self.assertIn("Hasta ahí llegué a: buscar archivos", parado["dice"])
         self.assertLess(len(self.red.pedidos), 8, "no siguió gastando")
         self.assertGreaterEqual(parado["usd"], 0.05)
         self.assertAlmostEqual(nube.gasto()["usd"], parado["usd"], places=3, msg="lo gastado se apunta aunque se pare")
+
+    def test_near_the_cap_it_stops_looking_and_hands_over_what_it_has(self):
+        """Paso de verdad: gasto su dolar leyendo correos y no entrego nada."""
+        busca = lambda n, entra: respuesta([U(n, "buscar_archivos", {"nombre": "x"})], "tool_use", {"input_tokens": entra})   # noqa: E731
+        manos = self.monta(busca(1, 50_000), busca(2, 130_000), busca(3, 10_000),
+                           respuesta([T("De doce proyectos, tres esperan respuesta. Me quedaron 8 correos sin mirar.")]), modelo="claude-opus-5-6")
+        manos["encargar"].hace(PIDE)
+        fin = self.acaba()
+        self.assertEqual(fin["como"], "medias")
+        self.assertTrue(fin["dice"].startswith("De doce proyectos, tres esperan respuesta."), fin["dice"])
+        self.assertIn("tope de gasto (1,00 $)", fin["dice"])
+        self.assertNotIn("entrega ahora", json.dumps(self.red.pedidos[1]["messages"], ensure_ascii=False), "con el primer paso aún había de sobra")
+        self.assertIn("entrega ahora el resultado completo", json.dumps(self.red.pedidos[2]["messages"], ensure_ascii=False))
+        self.assertIn("Ya no queda presupuesto para mirar más", json.dumps(self.red.pedidos[3]["messages"], ensure_ascii=False), "si insiste en mirar, no se hace")
+        self.assertEqual(fin["pasos"], 2)
+        self.assertLessEqual(fin["usd"], encargos.PASADO)
 
     def test_the_cap_is_bounded_whatever_the_settings_say(self):
         for dicho, queda in ((None, 1.0), ("mucho", 1.0), (0, 0.05), (-3, 0.05), (500, 20.0), (2.5, 2.5), (float("nan"), 1.0)):

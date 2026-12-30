@@ -538,5 +538,23 @@ class MezclaTests(unittest.TestCase):
             self.assertTrue(mezcla.igual(mezcla.junta(queda, queda, queda), queda))
 
 
+class AlDiaTests(unittest.TestCase):
+    def test_a_window_left_open_does_not_keep_the_server_old(self):
+        """La ventana pregunta sola cada segundo y medio: eso no es usarla. Con la tablet encendida no se actualizaba nunca."""
+        from nucleo import porton
+        with mock.patch.dict(os.environ):
+            import liv_nube
+        liv = mock.Mock(pulso=time.monotonic(), tocada=0.0)
+        liv.ocupada.return_value = False
+        with mock.patch.object(liv_nube, "actualiza", mock.Mock(CADA=300)) as pone:
+            with mock.patch.object(porton, "_TOCADA", [time.monotonic() - 600]):
+                self.assertTrue(liv_nube._al_dia(liv, [0.0]))
+                pone.prepara.assert_called_once_with()
+                liv.ocupada.return_value = True
+                self.assertFalse(liv_nube._al_dia(liv, [0.0]), "trabajando no se reinicia")
+                liv.ocupada.return_value = False
+            with mock.patch.object(porton, "_TOCADA", [time.monotonic() - 20]):
+                self.assertFalse(liv_nube._al_dia(liv, [0.0]), "acaba de hacer algo: se espera")
+
 if __name__ == "__main__":
     unittest.main()

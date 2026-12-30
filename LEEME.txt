@@ -466,8 +466,8 @@ LO QUE CONVIENE SABER
   los hace el servidor, para que no salgan dos veces.
 - En la tablet no se guardan adjuntos en carpetas, y Gmail o Google Calendar
   no se pueden conectar desde allí.
-- El servidor se actualiza solo, a versiones comprobadas, cuando nadie lo usa
-  en cinco minutos. Después hay que volver a poner el PIN. Si una no arranca,
+- El servidor se actualiza solo, a versiones comprobadas, cuando nadie toca
+  nada en cinco minutos, aunque haya una ventana abierta. Después hay que volver a poner el PIN. Si una no arranca,
   vuelve a la anterior.
 
 SI SE CIERRA O SE RECARGA A MITAD
@@ -1981,8 +1981,10 @@ Como nadie lo está mirando, un encargo solo puede buscar, leer y mirar tus
 archivos, buscar en internet y dejar archivos nuevos en Documentos\LIV.
 No puede abrir programas, ejecutar órdenes, mirar la pantalla ni cambiar lo
 que LIV sabe de ti. Hace dos a la vez como mucho, cada uno con un máximo
-de 30 pasos y de 1 dólar de gasto; al llegar se para y te lo dice. El tope
-se cambia en Ajustes, «Gasto».
+de 30 pasos y de 1 dólar de gasto. Al acercarse deja de mirar, te entrega lo
+que lleva y te dice qué le quedó, para que le pidas que siga por ahí. Para
+entregarlo puede pasarse un poco, como mucho una cuarta parte. El tope se
+cambia en Ajustes, «Gasto». Si lo pediste en un chat, sale entero en él.
 Si cierras LIV a mitad de un encargo, o se va la luz, no lo repite sola: al
 abrirla te dice cuál se cortó, qué consta que hizo y si iba a cambiar algo que
 pudo quedar a medias. Si había acabado y no llegó a contártelo, te lo cuenta. Lo

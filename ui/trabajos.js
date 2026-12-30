@@ -131,7 +131,7 @@ function pon_carpeta(c,chats){
 }
 function forma(valor,texto,guarda,...mas){
   const f=crea('form','tr-forma'), campo=crea('input'), si=crea('button','tr-si',texto);
-  campo.id='trNombre';campo.value=valor;campo.maxLength=60;campo.placeholder='Nombre, o un proyecto tuyo';campo.autocomplete='off';
+  campo.id='trNombre';campo.value=valor;campo.maxLength=60;campo.placeholder='Nombre o proyecto';campo.autocomplete='off';
   campo.setAttribute('list','trProyectos');campo.setAttribute('aria-label','Nombre de la carpeta');
   si.type='submit';
   f.onsubmit=async e=>{e.preventDefault();si.disabled=true;await guarda(campo.value);si.disabled=false};

@@ -249,6 +249,9 @@ class Parada(Exception):
     """La persona ha dicho que pare."""
 
 
+CIERRA_A = 0.7                                 # parte de su presupuesto con la que quien trabaja aparte deja de mirar
+CIERRA = ("[Se acaba lo que puedes gastar en esto. No mires ni busques nada más: con lo que ya tienes, entrega ahora el resultado completo, y di al final "
+          "en una frase qué te ha quedado sin mirar, con números si los sabes, para que la persona pueda pedirte que sigas por ahí.]")
 MIENTRAS = ("[La persona te ha dicho esto MIENTRAS trabajabas: «{}». Hazle caso ya. Si corrige o cambia lo que pidió, deja lo de antes, no "
             "pidas permiso para ello y ponte con lo nuevo; si es algo más, hazlo también.]")
 
@@ -296,6 +299,7 @@ class Agente:
         self.tarjetas: dict[int, dict] = {}        # y su tarjeta, tal como se enseno: al recargar la ventana vuelve igual
         self._numero = 0
         self.gastado = 0.0                 # en esta sesion
+        self.presupuesto, self.acabando = 0.0, False      # para quien trabaja aparte: lo que puede gastar, y si ya se le ha dicho que entregue
         self.nueva()
 
     def _a_disenar(self, emite=None, porque: str = "") -> None:
@@ -633,6 +637,11 @@ class Agente:
                     respuesta = (respuesta + " " + dijo).strip()
                 if razon == "tool_use":
                     resultados = self._usa(contenido, emite, hechos)
+                    if self.presupuesto and not self.acabando and (usd >= self.presupuesto * CIERRA_A or vueltas >= self._tope() - 3):
+                        # Quien trabaja aparte entrega lo que lleva antes de quedarse sin dinero o sin pasos: pararlo en seco era pagarlo y tirarlo.
+                        self.acabando, recado = True, CIERRA
+                        emite({"t": "nota", "d": "Paré de buscar al acercarme al " + (f"tope de gasto ({self.presupuesto:.2f} $)".replace(".", ",") if usd >= self.presupuesto * CIERRA_A
+                                                                                     else "máximo de pasos") + ": esto es con lo que pude mirar."})
                     # Junto a lo que ha pasado, lo breve que tiene que ser al contarlo: dicho solo en las
                     # instrucciones, tras una tarea larga se le olvidaba y leia en alto todo lo que habia hecho.
                     recado = (caja.recado(getattr(b, "name", "") for b in contenido) if self.lleva_diario else "") or recado
@@ -708,6 +717,9 @@ class Agente:
             if self._para.is_set():
                 resultados.append({"type": "tool_result", "tool_use_id": bloque.id, "is_error": True,
                                    "content": "No se ha hecho: la persona ha dicho que pares."})
+                continue
+            if self.acabando and getattr(bloque, "name", "") != "escribir_archivo":
+                resultados.append({"type": "tool_result", "tool_use_id": bloque.id, "is_error": True, "content": "Ya no queda presupuesto para mirar más. Entrega ahora el resultado con lo que tienes."})
                 continue
             mano = self.manos.get(getattr(bloque, "name", ""))
             args = getattr(bloque, "input", None)

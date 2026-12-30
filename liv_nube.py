@@ -21,13 +21,13 @@ os.environ["LIV_SERVIDOR"] = "1"
 from nucleo import (VERSION, actualiza, aparatos, averias, copia, correo, ejecuta_correo, empuja, enlace, gemela, lugar, montaje, nube, pedidos,  # noqa: E402
                     personalidad, unica)
 from nucleo.errores import Fallo                  # noqa: E402
-from nucleo.porton import PuertaNube              # noqa: E402
+from nucleo.porton import PuertaNube, sin_tocar              # noqa: E402
 from nucleo.servidor import Liv, Servidor         # noqa: E402
 
 PUERTO = 47831
 LATIDO = 5.0                    # segundos
 SIN_VENTANA = 12.0              # segundos sin que ninguna ventana pregunte para latir por su cuenta
-NADIE = 5 * 60.0                # segundos sin ninguna ventana abierta para ponerse al dia: reiniciarse pide otra vez el PIN
+NADIE = 5 * 60.0                # segundos sin que la persona haga nada en ninguna ventana para ponerse al dia: reiniciarse pide otra vez el PIN
 
 
 class SinMotores:
@@ -64,7 +64,7 @@ def _late(liv: Liv) -> None:
 def _al_dia(liv: Liv, vez: list) -> bool:
     """Cada pocos minutos, si nadie la esta usando. True si hay que reiniciar para poner la version nueva."""
     ahora = time.monotonic()
-    if vez[0] and ahora - vez[0] < actualiza.CADA or liv.pulso and ahora - liv.pulso < NADIE or liv.ocupada() or not actualiza.se_puede():
+    if vez[0] and ahora - vez[0] < actualiza.CADA or sin_tocar() < NADIE or liv.tocada and ahora - liv.tocada < NADIE or liv.ocupada() or not actualiza.se_puede():
         return False
     vez[0] = ahora                                 # tambien si falla: no se insiste antes
     actualiza.mira()

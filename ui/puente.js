@@ -1539,11 +1539,16 @@ function cuentaEnlace(enlace){
   enlaceDicho=dice;
 }
 let paraPc=null;                                     // en el servidor: cómo va lo pedido al PC, la última vez que se miró
+// Una ventana abierta y quieta no es alguien usándola: el servidor se actualiza con ella delante. Pero ni a quien está escribiendo
+// ni a un texto a medias se les quita la página.
+let tocada=0;
+for(const que of ['pointerdown','keydown','input','wheel','touchmove'])document.addEventListener(que,()=>{tocada=Date.now()},{passive:true,capture:true});
+const enUso=()=>Date.now()-tocada<15000||[...document.querySelectorAll('textarea')].some(t=>t.offsetParent&&t.value.trim());
 async function late(){
   if(cerrada)return;
   let d;
   const vez=LivPestillo.vez();
-  try{d=await dame('pulso',micro?{mic:micro}:{})}catch(e){return}   // sin servidor se reintenta solo
+  try{d=await dame('pulso',{...(micro?{mic:micro}:{}),...(estado?.nube&&enUso()?{uso:true}:{})})}catch(e){return}   // sin servidor se reintenta solo
   if(vez!==LivPestillo.vez())return;                // preguntado antes de poner el PIN: ya no vale
   if(d.echado){LivPestillo.echa(d.avisan);return}
   LivPestillo.suelta();
@@ -1611,10 +1616,10 @@ function cuentaEncargo(e){
   const suya=e.origen==='rutina';
   di((suya?'rutina · ':'encargo · ')+e.titulo+(e.como==='hecho'?'':' · '+(COMO_ACABO[e.como]||'a medias')),'hace');
   const corto=e.corto||e.dice;
-  di(suya?e.dice:corto,'dice');
+  di(suya||estado.nube?e.dice:corto,'dice');            // en el servidor no hay «Archivos» donde mirarlo
   if(e.ojo)di(e.ojo,'hace').classList.add('falla');          // lo que pudo quedar a medias se ve siempre; en voz alta, solo lo corto
   if(e.maqueta)ensenaMaqueta(e.maqueta);
-  else if(!suya&&!e.ojo&&e.dice.length>corto.length+3)di('el detalle está en «Archivos»','hace');
+  else if(!suya&&!estado.nube&&!e.ojo&&e.dice.length>corto.length+3)di('el detalle está en «Archivos»','hace');
   // Una rutina que sale bien no se anuncia: se dice lo que tenía que decir.
   const dicho=suya?(e.como==='hecho'?e.dice:'No he podido terminar la rutina '+e.titulo+'. '+e.dice)
     :(ACABO[e.como]||ACABO.hecho)(e.titulo)+corto;
@@ -1627,7 +1632,7 @@ function acabaEncargo(e){
   const abierto=LivTrabajos.abierto()===e.chat, corto=e.corto||e.dice;
   LivTrabajos.trae();
   if(abierto){
-    for(const [texto,clase] of [['encargo · '+e.titulo+(e.como==='hecho'?'':' · '+(COMO_ACABO[e.como]||'a medias')),'hace'],[corto,'dice'],...(e.ojo?[[e.ojo,'hace falla']]:[])]){
+    for(const [texto,clase] of [['encargo · '+e.titulo+(e.como==='hecho'?'':' · '+(COMO_ACABO[e.como]||'a medias')),'hace'],[e.dice,'dice'],...(e.ojo?[[e.ojo,'hace falla']]:[])]){
       const p=document.createElement(clase==='dice'?'div':'p');
       p.className=clase;
       if(clase==='dice')LivFormato.pinta(p,texto);else p.textContent=texto;

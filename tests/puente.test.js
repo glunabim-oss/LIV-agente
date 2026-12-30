@@ -64,13 +64,13 @@ async function abre(rutas={},{llave='#llave',estado={},prepara=()=>{}}={}){
   let manos=null;
   // La hoja de ajustes es un <dialog>.
   Object.assign(ids.ajuste,{open:false,dataset:{},showModal(){this.open=true},close(){this.open=false;if(this.onclose)this.onclose()}});
-  const taller=[];
+  const taller=[], areas=[];
   const todas={estado:()=>({...ESTADO,...estado}),pulso:()=>({llamada:false,avisos:[]}),calla:()=>({}),
     voz_consumo:()=>CONSUMO,fluida_apunta:()=>({apuntado:true}),tablero:()=>PANELES,
     trabajos:()=>({carpetas:[],chats:[],proyectos:[]}),correo_bandeja:()=>LLEVA(),sesion:()=>({v:1,turno:null,permisos:[],abiertas:[]}),...rutas};
   const caja={
     document:{getElementById:id=>ids[id]||busca(ids.hablado,id),createElement:tag=>new El(tag),body:new El('body'),
-      addEventListener:(tipo,fn)=>{teclas.push([tipo,fn])}},
+      addEventListener:(tipo,fn)=>{teclas.push([tipo,fn])},querySelectorAll:q=>q==='textarea'?areas:[]},
     queueMicrotask,
     LivSonido:{arranca:async()=>{},suena:a=>a,contexto:c=>c,abre:async()=>({getTracks:()=>[]})},
     location:{hash:llave},sessionStorage:{getItem:()=>'',setItem(){}},history:{replaceState(){}},
@@ -144,7 +144,7 @@ async function abre(rutas={},{llave='#llave',estado={},prepara=()=>{}}={}){
   const tecla=key=>{for(const [tipo,fn] of teclas)if(tipo==='keydown')fn({key})};
   // Lo que se suelta sobre la ventana, y lo demás que la página oye en el documento.
   const pasa=(tipo,ev)=>{for(const [t,fn] of teclas)if(t===tipo)fn(ev)};
-  return {taller,ids,llamadas,cara,relojes,lineas,escribe,caja,dichoSistema,tecla,tablero,escenas,acompanado,manos:()=>manos,cabeceras,pasa,pedidas,reuniones,
+  return {areas,taller,ids,llamadas,cara,relojes,lineas,escribe,caja,dichoSistema,tecla,tablero,escenas,acompanado,manos:()=>manos,cabeceras,pasa,pedidas,reuniones,
           escena:cual=>escenas.filter(c=>c[0]===cual).map(c=>c[1]===undefined?undefined:JSON.parse(JSON.stringify(c[1]))),
           // Lo que el puente manda a un panel. Pasado por JSON: nace en otro mundo (el de la VM) y no se compararia bien.
           panel:cual=>tablero.filter(c=>c[0]===cual).map(c=>c[1]===undefined?undefined:JSON.parse(JSON.stringify(c[1]))),
@@ -3677,4 +3677,16 @@ test('Si se bloquea con la ventana abierta, se calla y no pinta lo que traiga es
   assert.equal(v.caja.LivPestillo.echado(),true);
   cerrada=false;await late();
   assert.equal(v.caja.LivPestillo.echado(),false,'si se puso en otra ventana, esta también se abre');
+});
+
+test('En el servidor la ventana dice si alguien la usa o hay un texto a medias: quieta y vacía no lo impide',async()=>{
+  const v=await abre({},{estado:{nube:true},prepara:c=>{c.document.body.dataset={};c.LivAvisa={conecta(){}}}}), [late]=v.relojes.find(([,ms])=>ms===1500);
+  const ultimo=()=>v.llamo('pulso').map(c=>c[1]).at(-1).uso;
+  await late();assert.equal(ultimo(),undefined,'abierta y quieta');
+  v.areas.push({offsetParent:{},value:'Estimados: adjunto'});
+  await late();assert.equal(ultimo(),true,'un correo a medio escribir');
+  v.areas[0].offsetParent=null;
+  await late();assert.equal(ultimo(),undefined,'escondido no cuenta');
+  v.tecla('a');
+  await late();assert.equal(ultimo(),true,'acaba de tocar algo');
 });
