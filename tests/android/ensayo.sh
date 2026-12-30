@@ -12,6 +12,13 @@ bash "$R/android/construye.sh" "$D/ensayo.apk" "$D/caddy/caddy/pki/authorities/l
 mkdir -p "$D/manda"
 javac -nowarn --release 11 -classpath "$ANDROID_HOME/platforms/android-34/android.jar" -d "$D/manda" "$R/tests/android/Manda.java" 2>/dev/null
 "$ANDROID_HOME/build-tools/35.0.0/d8" --min-api 26 --lib "$ANDROID_HOME/platforms/android-34/android.jar" --output "$D/manda" "$D"/manda/*.class 2>/dev/null
+# Dos frases con voz de persona: su nombre, y algo que se le parece.
+"$PY" -I - "$R/tests/oye_voces.npz" "$D" <<'PY'
+import sys, numpy as np
+z = np.load(sys.argv[1]); son = np.split(z["a"], np.cumsum(z["n"])[:-1])
+for sale, dice in (("llama", "1Oye Liv, apunta una cosa."), ("otra", "0Oye, la viga.")):
+    np.concatenate([son[list(z["dice"]).index(dice)], np.zeros(16000, np.int16)]).astype("<i2").tofile(f"{sys.argv[2]}/{sale}.pcm")
+PY
 "$PY" -c "from cryptography.fernet import Fernet; open('$D/llave','wb').write(Fernet.generate_key())"
 export LIV_DIRECCION=https://10.0.2.2:8443 LIV_PUERTO=47851 LIV_LLAVE="$D/llave"
 (cd "$R"; exec "$PY" -E -s -B tests/android/servidor.py "$D" "$D/ensayo.apk") > "$D/servidor.log" 2>&1 & N=$!

@@ -579,12 +579,14 @@ async function ponVoz(){
 // ───── Los ajustes que son un formulario ─────────────────────
 // Se abren en su hoja, encima de lo que se esté mirando. Solo cuando LIV los necesita para seguir (la primera
 // vez, o porque Claude ha rechazado la clave) salen en la conversación, que es donde se está hablando de ello.
+// Quien reconoce «Oye LIV»: en la app de Android, ella; en un navegador que mira al servidor, nadie; en el PC, LIV.
+const orejaSuya=()=>LivAtenta.deApp?LivAtenta.deApp.estado():estado.nube?{hay:false,puesto:false}:estado.oye;
 const AJUSTES={correo:()=>LivBuzon.pide(),voz:()=>LivVoces.pide(),clave:()=>LivAjustes.llave('Cambiar la clave de Claude.'),
   iniciativa:()=>LivParte.ajustes({pide:datos=>dame('iniciativa',datos),pon:LivAjustes.pon,ensena:d=>{
     LivAjustes.cierra();LivEscenas.pon('ella');
     if(d.ver)cuentaSola({resumen:d.ver,texto:'',callada:true});else di(d.dicho,'dice');
   }}),
-  oye:()=>LivAtenta.ajustes({pide:async datos=>estado.oye=await dame('oye',datos),pon:LivAjustes.pon,estado:estado.oye}),
+  oye:()=>LivAtenta.ajustes({pide:async datos=>estado.oye=LivAtenta.deApp?LivAtenta.deApp.pon(datos):await dame('oye',datos),pon:LivAjustes.pon,estado:orejaSuya()}),
   aprende:()=>LivAprende.ajustes({pide:datos=>dame('aprende',datos),pon:LivAjustes.pon}),
   gasto:()=>LivGasto.ajustes({pide:datos=>dame('topes',datos),pon:LivAjustes.pon}),
   cobros:()=>LivCobro.ajustes({pide:datos=>dame('cobros',datos),pon:LivAjustes.pon}),
@@ -1861,7 +1863,7 @@ async function arranca(){
   LivEscenas.arranca(MANOS);
   LivSonido.arranca({nivel:v=>LivTablero.micro(v),ocupado:()=>!!(viva||abriendo||LivGraba.activa())}).catch(()=>{});
   LivAtenta.arranca({
-    pregunta:async(pcm,empieza)=>(await pide('oye',pcm,'application/octet-stream',empieza?{'X-Empieza':'1'}:{})).json(),
+    pregunta:async(pcm,empieza)=>LivAtenta.deApp?LivAtenta.deApp.pregunta(pcm,empieza):(await pide('oye',pcm,'application/octet-stream',empieza?{'X-Empieza':'1'}:{})).json(),
     libre:()=>!!estado&&!viva&&!abriendo&&!cerrada&&!LivGraba.activa()&&!LivPestillo.echado(),
     llama:async()=>{sinEscucha=false;LivAtenta.tono();try{await conversa()}finally{if(!viva)LivAtenta.suelta()}},
     cambia:(que,e)=>{if(etapa==='reposo')$('estado').textContent=rotulo('reposo');if(e)aviso('«Oye LIV» se ha apagado. '+sinCodigo(e),true)},
@@ -1917,7 +1919,10 @@ async function arranca(){
   }
   pintaEstado();
   // Con el estado ya leído, no antes: si no, nunca se entera de que la tienes encendida.
-  const suHoja=[...$('ajusteLados').children].find(b=>b.dataset.ajuste==='oye'), hayOye=!!(estado.oye&&estado.oye.hay);
+  const suHoja=[...$('ajusteLados').children].find(b=>b.dataset.ajuste==='oye');
+  estado.oye=orejaSuya();
+  const hayOye=!!(estado.oye&&estado.oye.hay);
+  if(hayOye&&estado.nube)document.body.dataset.oreja='';
   $('oye').hidden=!hayOye;if(suHoja)suHoja.hidden=!hayOye;
   LivAtenta.pon(hayOye&&estado.oye.puesto);
   LivAdjuntos.tira($('correoLleva'));

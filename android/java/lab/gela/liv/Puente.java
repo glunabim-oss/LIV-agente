@@ -39,10 +39,25 @@ final class Puente {
     /** Que la pantalla no se apague: mientras la persona habla con LIV. */
     @JavascriptInterface
     public void despierta(boolean si) {
-        ventana.runOnUiThread(() -> {
-            if (si) ventana.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-            else ventana.getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        });
+        ventana.runOnUiThread(() -> ventana.despierta(si));
+    }
+
+    /** «Oye LIV» en este aparato: si esta puesto y como de atenta. */
+    @JavascriptInterface
+    public String oreja() {
+        return Atenta.estado(ventana).toString();
+    }
+
+    @JavascriptInterface
+    public void ponOreja(String dato) throws org.json.JSONException {
+        Atenta.pon(ventana, dato);
+        ventana.runOnUiThread(ventana::luz);
+    }
+
+    /** Un trozo de lo que suena (PCM de 16 bits a 16 kHz, en base64). Contesta con el suceso «liv-oreja»: {llama} o {error}. */
+    @JavascriptInterface
+    public void oye(String trozo, boolean empieza) {
+        Atenta.oye(ventana, trozo, empieza, d -> ventana.runOnUiThread(() -> ventana.dice("liv-oreja", d)));
     }
 
     @JavascriptInterface

@@ -431,6 +431,11 @@ En un aparato nuevo: abre en Chrome la dirección de tu servidor, pulsa
 - La voz es la de LIV, y cada recordatorio gasta de ElevenLabs lo que mide.
   Si no puede, lo dice la voz de Android. Se quita en ese mismo apartado.
 - Con el aparato en silencio, en vibrar o en «no molestar» no habla.
+- «Oye LIV» también funciona en la app: Ajustes, «Oye LIV», «Encender». Se
+  reconoce en el propio aparato; hasta que oye su nombre no sale nada de él ni
+  gasta. Solo escucha con LIV abierta en la pantalla: si vas a otra app, suelta
+  el micrófono. Enchufado, la pantalla no se apaga mientras espera; con la
+  batería sí, y entonces no te oye. Si te ha vuelto a pedir el PIN, tampoco.
 - Necesita los servicios de Google del aparato para recibir los avisos. Si no
   se dejan, LIV te dice el motivo entre paréntesis: mándalo tal cual.
 - Lo que cambia en LIV le llega solo, sin instalar nada. Si algún día cambia
@@ -466,7 +471,8 @@ primera vez el navegador pide permiso: acéptalo.
 - Mientras hablas, la pantalla no se apaga. Si sales de LIV o apagas la
   pantalla, el micrófono se cierra solo a los 15 segundos, o antes si el
   navegador para la página. Si quieres estar seguro, tócalo antes de salir.
-- «Oye LIV» no funciona ahí: el micrófono se abre con un toque.
+- «Oye LIV» solo funciona en la app de Android (más arriba). En el navegador,
+  el micrófono se abre con un toque.
 
 AVISOS CON LIV CERRADA. La primera vez que abras LIV en la tablet o el
 teléfono te pregunta si quieres que te avise ahí. También en Ajustes, «Nube y

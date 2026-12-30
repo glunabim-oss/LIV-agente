@@ -16,17 +16,17 @@ function nodo(tag){
 }
 const todos=(e,tag)=>[...(e.tag===tag?[e]:[]),...e.hijos.flatMap(h=>todos(h,tag))];
 
-async function monta({contesta=()=>({llama:false}),libre=true,abre,reloj=performance}={}){
+async function monta({contesta=()=>({llama:false}),libre=true,abre,reloj=performance,app}={}){
   const m={pedido:[],llamadas:0,cambios:[],pistas:0,abiertos:0,nodo:null,libre};
   const caja={console,setTimeout,clearTimeout,clearInterval,setInterval:(...a)=>setInterval(...a).unref(),performance:reloj,navigator:{},LIV_LATE_ATENTA:5,LIV_REINTENTA:20,
-    document:{createElement:nodo},
+    document:{createElement:nodo,visibilityState:'visible',addEventListener:(q,f)=>{m.alVer=f}},...app,
     Blob:class{constructor(t){this.trozos=t}},
     LivSonido:{contexto:c=>c,abre:abre||(async mas=>{m.pide=mas;m.abiertos++;const p={stop(){m.pistas++}};m.pista=p;return {getTracks:()=>[p]}})},
     AudioContext:class{constructor(){this.audioWorklet={addModule:async()=>{}}} createMediaStreamSource(){return {connect(){}}} close(){return Promise.resolve()}},
     AudioWorkletNode:class{constructor(){this.port={};m.nodo=this}}};
   caja.window=caja;
   const A=vm.runInNewContext(guion('atenta.js')+'\n;LivAtenta',caja);
-  m.A=A;
+  m.A=A;m.caja=caja;
   let n=0;
   m.oye=(fuerza,veces=1)=>{for(let i=0;i<veces;i++)m.nodo.port.onmessage({data:{pcm:++n,fuerza}})};
   A.arranca({libre:()=>m.libre,llama:()=>{m.llamadas++},cambia:(q,e)=>m.cambios.push(e?q+' · '+e.message:q),
@@ -131,5 +131,43 @@ test('La hoja: se enciende, se prueba sin que se abra nada, y se elige cómo de 
   m.A.finPrueba();
   m.oye(.08,2);await espera();
   assert.equal(m.llamadas,1);
+  m.fin();
+});
+
+/* La app de Android: contesta con el suceso «liv-oreja», como la de verdad. */
+function deAndroid(contesta){
+  const oye={},pedido=[];let puesta={hay:true,listo:true,puesto:false,sensible:'normal'};
+  return {pedido,cosas:{btoa,addEventListener:(q,f)=>{oye[q]=f},removeEventListener:q=>{delete oye[q]},
+    LivApp:{oreja:()=>JSON.stringify(puesta),ponOreja:d=>{puesta={...puesta,...JSON.parse(d)}},
+      oye:(trozo,empieza)=>{pedido.push([Buffer.from(trozo,'base64').length,empieza]);setTimeout(()=>oye['liv-oreja']({detail:contesta(pedido.length)}))}}}};
+}
+test('En la app lo reconoce ella: se le pasa el sonido entero, y su ajuste se queda en ese aparato',async()=>{
+  const a=deAndroid(n=>({llama:n===2})), m=await monta({app:a.cosas});
+  assert.equal(m.A.deApp.estado().puesto,false,'viene apagada');
+  assert.equal(m.A.deApp.pon({puesto:true}).puesto,true);
+  assert.equal(m.A.deApp.pon({sensible:'atenta'}).sensible,'atenta');
+  const son={arrayBuffer:async()=>new Uint8Array(20000).fill(200).buffer};
+  assert.equal((await m.A.deApp.pregunta(son,true)).llama,false);
+  assert.equal((await m.A.deApp.pregunta(son,false)).llama,true);
+  assert.deepEqual(a.pedido,[[20000,true],[20000,false]]);
+  const b=await monta({app:deAndroid(()=>({error:'No arranca en este aparato.'})).cosas});
+  await assert.rejects(b.A.deApp.pregunta(son,true),e=>e.codigo==='OYE_NO_VA'&&/No arranca/.test(e.message));
+  assert.equal((await monta()).A.deApp,null,'fuera de la app, nada');
+  m.fin();b.fin();
+});
+test('En la app suelta el micrófono en cuanto LIV deja de verse, y lo abre al volver',async()=>{
+  const m=await monta({app:deAndroid(()=>({llama:false})).cosas});
+  m.A.pon(true);await espera(25);
+  assert.equal(m.abiertos,1);
+  m.caja.document.visibilityState='hidden';m.alVer();
+  assert.equal(m.pistas,1);
+  await espera(25);
+  assert.equal(m.abiertos,1,'escondida no lo vuelve a abrir');
+  m.caja.document.visibilityState='visible';m.alVer();await espera(25);
+  assert.equal(m.abiertos,2);
+  let caja;
+  await m.A.ajustes({pide:async()=>({}),pon:c=>{caja=c},estado:m.A.deApp.estado()});
+  assert.match(caja.textContent,/en este aparato, con LIV abierta en la pantalla/);
+  assert.match(caja.textContent,/enchufado, la pantalla no se apaga/);
   m.fin();
 });

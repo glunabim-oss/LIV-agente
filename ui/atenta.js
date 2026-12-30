@@ -1,12 +1,31 @@
 'use strict';
 /* Atenta a «Oye LIV». El microfono se queda abierto en este PC y cada vez que suena algo se le pregunta a
    nucleo/oye.py si era su nombre. En silencio no se manda nada, ni al propio LIV. Nada sale de aqui.
+   En la app de Android lo reconoce ella, en el propio aparato (android/, Atenta), y solo con LIV delante.
 
      LivAtenta.arranca({pregunta(pcm,empieza), llama(), libre(), cambia(que)})
      LivAtenta.pon(si)      encenderla o apagarla
+     LivAtenta.deApp        en la app: {estado(), pon(datos), pregunta(pcm,empieza)}. Fuera de ella, nada
      LivAtenta.oyo()        lo que se ha dicho DESPUES de su nombre, a trozos: «Oye LIV, abre la agenda» no se pierde */
 const LivAtenta=(()=>{
   const ANTES=8, COLA=9, JUNTA=2, GUARDA=60, REINTENTA=window.LIV_REINTENTA||15000;   // trozos de 100 ms
+  const deApp=typeof LivApp==='undefined'||!LivApp.oreja?null:{
+    estado:()=>JSON.parse(LivApp.oreja()),
+    pon:datos=>{LivApp.ponOreja(JSON.stringify(datos));return deApp.estado()},
+    async pregunta(pcm,empieza){                      // de una en una: hasta que no contesta no se le pasa otro trozo
+      const b=new Uint8Array(await pcm.arrayBuffer());let t='';
+      for(let i=0;i<b.length;i+=8192)t+=String.fromCharCode(...b.subarray(i,i+8192));
+      return new Promise((bien,mal)=>{
+        const acaba=e=>{
+          removeEventListener('liv-oreja',acaba);clearTimeout(tarda);
+          if(e&&!e.detail.error)bien(e.detail);else mal(Object.assign(Error(e?e.detail.error:'La app no contesta.'),e?{codigo:'OYE_NO_VA'}:{}));
+        };
+        const tarda=setTimeout(acaba,15000);
+        addEventListener('liv-oreja',acaba);LivApp.oye(btoa(t),empieza);
+      });
+    },
+  };
+  const fuera=()=>!!deApp&&document.visibilityState==='hidden';
   let manos=null, quiere=false, oido=null, abriendo=false, tarde=0, prueba=null;
   function cierra(){
     const o=oido;oido=null;
@@ -15,7 +34,7 @@ const LivAtenta=(()=>{
     o.contexto.close().catch(()=>{});
   }
   async function abre(){
-    if(oido||abriendo||!quiere||!manos.libre()||performance.now()<tarde)return;
+    if(oido||abriendo||!quiere||fuera()||!manos.libre()||performance.now()<tarde)return;
     abriendo=true;
     let flujo=null, contexto=null;
     try{
@@ -26,7 +45,7 @@ const LivAtenta=(()=>{
       const nodo=new AudioWorkletNode(contexto,'liv-entra',{numberOfOutputs:0});
       nodo.port.onmessage=m=>entra(o,m.data);
       contexto.createMediaStreamSource(flujo).connect(nodo);
-      if(!quiere||!manos.libre()){flujo.getTracks().forEach(t=>t.stop());contexto.close().catch(()=>{});return}
+      if(!quiere||fuera()||!manos.libre()){flujo.getTracks().forEach(t=>t.stop());contexto.close().catch(()=>{});return}
       flujo.getTracks().forEach(t=>{t.onended=()=>{if(oido===o){cierra();manos.cambia('')}}});    // se ha desenchufado
       oido=o;manos.cambia('atenta');
     }catch(e){
@@ -87,11 +106,11 @@ const LivAtenta=(()=>{
   }
   function mira(){
     if(!manos)return;
-    if(oido&&!oido.tras&&(!quiere||!manos.libre()))cierra();
+    if(oido&&!oido.tras&&(!quiere||fuera()||!manos.libre()))cierra();
     else abre();
   }
   function pon(si){quiere=!!si;tarde=0;if(!quiere){cierra();manos.cambia('')}mira()}
-  function arranca(m){manos=m;setInterval(mira,window.LIV_LATE_ATENTA||700)}
+  function arranca(m){manos=m;if(deApp)document.addEventListener('visibilitychange',mira);setInterval(mira,window.LIV_LATE_ATENTA||700)}
   /* ---------- la hoja de Ajustes ---------- */
   const crea=(tag,clase,texto)=>{const e=document.createElement(tag);if(clase)e.className=clase;if(texto)e.textContent=texto;return e};
   const NIVELES=[['prudente','Solo si lo digo claro','Casi nunca salta sola; de lejos puede no oírte.'],['normal','Normal','La que recomiendo.'],
@@ -111,7 +130,8 @@ const LivAtenta=(()=>{
       const una=crea('section'), suyos=crea('div','pr-botones');
       una.append(crea('h3','','Llamarme con «Oye LIV»'),
         crea('p','callado','Dices «Oye LIV» y te escucho, sin tocar nada. Puedes seguir de corrido: «Oye LIV, abre la agenda».'),
-        crea('p','callado','Se reconoce en este PC. Hasta que oigo mi nombre, lo que entra por el micrófono no se guarda ni sale de aquí.'));
+        crea('p','callado',(deApp?'Se reconoce en este aparato, con LIV abierta en la pantalla.':'Se reconoce en este PC.')+' Hasta que oigo mi nombre, lo que entra por el micrófono no se guarda ni sale de aquí.'));
+      if(deApp)una.append(crea('p','callado','Mientras esté enchufado, la pantalla no se apaga, para poder oírte. Con la batería se apaga como siempre, y entonces no te oigo.'));
       if(d.puesto)suyos.append(boton('Apagar',()=>haz({puesto:false},'Apagando…')));
       else suyos.append(boton('Encender',()=>haz({puesto:true},d.listo?'Encendiendo…':'Preparándolo: la primera vez bajo unos 40 MB…'),true));
       una.append(suyos);
@@ -135,5 +155,5 @@ const LivAtenta=(()=>{
     };
     m.pon(caja);dibuja();
   }
-  return {arranca,pon,oyo,ajustes,tono,finPrueba:()=>{prueba=null},suelta:cierra,despierta:()=>!!(oido&&!oido.tras)};
+  return {deApp,arranca,pon,oyo,ajustes,tono,finPrueba:()=>{prueba=null},suelta:cierra,despierta:()=>!!(oido&&!oido.tras)};
 })();

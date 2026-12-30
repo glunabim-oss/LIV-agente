@@ -154,6 +154,49 @@ process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a 
     try{ sh('cmd statusbar expand-notifications');await pausa(2500);foto('5-avisos');sh('cmd statusbar collapse'); }catch(e){}
   }
 
+  // «Oye LIV»: con voces de persona, primero a la app y luego por el microfono (aqui, uno de mentira que las dice).
+  exige(await js('LivAtenta.deApp.estado().hay&&!LivAtenta.deApp.estado().puesto'), '«Oye LIV» viene apagada');
+  const frase = n => fs.readFileSync(path.join(D, n + '.pcm')).toString('base64');
+  await js(`window.ensayo={llama:'${frase('llama')}',otra:'${frase('otra')}'};
+    ensayo.oye=async cual=>{const b=Uint8Array.from(atob(ensayo[cual]),c=>c.charCodeAt(0));let si=0,t=performance.now();
+      for(let i=0;i<b.length;i+=6400)si+=(await LivAtenta.deApp.pregunta(new Blob([b.slice(i,i+6400)]),i===0)).llama;return {si,ms:Math.round((performance.now()-t)/(b.length/32))/1000}}`);
+  const llama = await js(`ensayo.oye('llama')`), otra = await js(`ensayo.oye('otra')`);
+  console.log('     «Oye LIV»:', JSON.stringify({llama, otra}), '(ms: lo que tarda por cada ms de sonido)');
+  exige(llama.si === 1 && otra.si === 0, 'reconoce su nombre, y no se despierta con algo parecido');
+  await js(`(()=>{ensayo.tonos=0;LivAtenta.tono=()=>{ensayo.tonos++};ensayo.pistas=[];
+    navigator.mediaDevices.getUserMedia=async()=>{const c=ensayo.c=new AudioContext({sampleRate:16000}),d=c.createMediaStreamDestination();ensayo.d=d;ensayo.pistas.push(d.stream.getTracks()[0]);await c.resume();return d.stream};
+    ensayo.dice=cual=>{const b=Uint8Array.from(atob(ensayo[cual]),c=>c.charCodeAt(0)),x=new Int16Array(b.buffer),a=ensayo.c.createBuffer(1,x.length,16000),y=a.getChannelData(0);x.forEach((v,i)=>{y[i]=v/32768});
+      const s=ensayo.c.createBufferSource();s.buffer=a;s.connect(ensayo.d);s.start()}})()`);
+  await js(`LivAjustes.abre('oye')`);
+  await pausa(800);
+  exige(await pulsa('Encender'), 'se enciende en Ajustes');
+  await hasta(() => js(`LivAtenta.despierta()`), 'que se ponga a escuchar', 30);
+  foto('6-oye');
+  await js(`LivAjustes.cierra()`);
+  await pausa(1500);
+  await js(`ensayo.dice('otra')`);
+  await pausa(4000);
+  exige(await js('ensayo.tonos') === 0, 'escuchando, algo parecido no la llama');
+  await js(`ensayo.dice('llama')`);
+  await hasta(() => js('ensayo.tonos===1'), 'que oiga su nombre por el microfono', 30);
+  exige(true, 'dices «Oye LIV» y te atiende');
+  await js(`(cuelga(),LivAtenta.pon(true))`);
+  await hasta(() => js(`LivAtenta.despierta()`), 'que vuelva a esperar', 40);
+  sh('dumpsys battery set ac 1');
+  await hasta(() => despierta(), 'la pantalla encendida', 20);
+  sh('input keyevent KEYCODE_HOME');
+  await hasta(() => js(`ensayo.pistas.every(p=>p.readyState==='ended')`), 'que suelte el microfono', 20);
+  exige(true, 'al salir de LIV suelta el microfono');
+  abre();
+  await entra();
+  await hasta(() => js(`LivAtenta.despierta()`), 'que vuelva a escuchar', 30);
+  exige(await suelta('enchufada y esperando «Oye LIV»') === true, 'enchufada, la pantalla no se apaga');
+  sh('dumpsys battery unplug');
+  await pausa(1500);
+  exige(await suelta('con la bateria') === false, 'con la bateria se apaga como siempre');
+  sh('dumpsys battery reset');
+  await js(`(LivAtenta.deApp.pon({puesto:false}),LivAtenta.pon(false))`);
+
   // Mientras se habla con ella la pantalla no se apaga; al colgar, si puede.
   await js('LivVela.empieza(()=>{})');
   exige(await suelta('hablando con ella') === true, 'mientras se habla con ella la pantalla no se apaga');

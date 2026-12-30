@@ -1,7 +1,7 @@
 """La app de Android que entrega este servidor: `/LIV.apk`.
 
-Es la misma para todos (android/LIV.apk, sin firmar) y aqui se le ponen dos cosas: la direccion de este servidor, para que la persona no
-tenga que escribirla, y su firma. Android solo cambia una app por otra firmada igual, asi que la llave la crea cada servidor la primera vez
+Es la misma para todos (android/LIV.apk, sin firmar) y aqui se le ponen tres cosas: la direccion de este servidor, para que la persona no
+tenga que escribirla, el modelo de «Oye LIV», que es el mismo del PC, y su firma. Android solo cambia una app por otra firmada igual, asi que la llave la crea cada servidor la primera vez
 y se la queda, cerrada: no hay ninguna en el programa, que es publico. Si se pierde (un servidor nuevo sin sus datos), hay que quitar la app
 y volver a ponerla; no se pierde nada, porque en la tablet no se guarda nada de LIV.
 
@@ -18,10 +18,10 @@ import threading
 import zipfile
 from pathlib import Path
 
-from . import cofre, lugar
+from . import cofre, lugar, oye
 from .errores import Fallo
 
-VERSION = 2                      # la misma que Ventana.VERSION en android/. Si cambia, la ventana ofrece bajarla otra vez
+VERSION = 3                      # la misma que Ventana.VERSION en android/. Si cambia, la ventana ofrece bajarla otra vez
 BASE = Path(__file__).resolve().parent.parent / "android" / "LIV.apk"
 TIPO = "application/vnd.android.package-archive"
 PAQUETE = "lab.gela.liv"
@@ -78,6 +78,10 @@ def _con_direccion(base: bytes, direccion: str) -> bytes:
         dato = zipfile.ZipInfo("assets/servidor.txt", (2026, 1, 1, 0, 0, 0))
         dato.external_attr = 0o644 << 16
         z.writestr(dato, direccion, zipfile.ZIP_DEFLATED)       # sin comprimir tendria que ir alineado
+        if oye.MODELO.is_file():
+            modelo = zipfile.ZipInfo("assets/oye_liv.onnx", (2026, 1, 1, 0, 0, 0))
+            modelo.external_attr = 0o644 << 16
+            z.writestr(modelo, oye.MODELO.read_bytes(), zipfile.ZIP_DEFLATED, 1)
     return sale.getvalue()
 
 

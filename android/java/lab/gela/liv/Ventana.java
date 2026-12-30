@@ -3,10 +3,14 @@ package lab.gela.liv;
 import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.net.Uri;
+import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
@@ -34,7 +38,7 @@ import org.json.JSONObject;
 
 /** La ventana de LIV: la misma que en el navegador, servida por su servidor, a pantalla completa y sin navegador alrededor. */
 public final class Ventana extends Activity {
-    static final int VERSION = 2;                          // el mismo numero que APP en nucleo/app_android.py
+    static final int VERSION = 3;                          // el mismo numero que APP en nucleo/app_android.py
     private static final int MICRO = 1, AVISOS = 2, ARCHIVO = 3;
     private static Ventana delante;
 
@@ -43,7 +47,14 @@ public final class Ventana extends Activity {
     private View sinRed;
     private String esta = "", pedida = "", firma = "";
     private final Runnable otraVez = this::prueba;
-    private boolean fallo;
+    private boolean fallo, hablan, enchufada;
+    private final BroadcastReceiver corriente = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context c, Intent i) {
+            enchufada = i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0;
+            luz();
+        }
+    };
     private PermissionRequest micro;
     private ValueCallback<Uri[]> archivos;
 
@@ -133,7 +144,7 @@ public final class Ventana extends Activity {
         marco.addView(web, 0, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
 
-    private void dice(String suceso, String detalle) {
+    void dice(String suceso, String detalle) {
         if (web != null && seaSuya()) web.evaluateJavascript("dispatchEvent(new CustomEvent('" + suceso + "',{detail:" + detalle + "}))", null);
     }
 
@@ -176,6 +187,7 @@ public final class Ventana extends Activity {
         super.onResume();
         delante = this;
         if (web != null) web.onResume();
+        registerReceiver(corriente, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         entera();
         prueba();
     }
@@ -183,6 +195,7 @@ public final class Ventana extends Activity {
     @Override
     protected void onPause() {
         if (delante == this) delante = null;
+        unregisterReceiver(corriente);
         CookieManager.getInstance().flush();               // que este aparato siga dado de alta aunque Android cierre la app
         super.onPause();
     }
@@ -204,6 +217,19 @@ public final class Ventana extends Activity {
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
         moveTaskToBack(true);                              // LIV se queda como estaba, para volver a ella
+    }
+
+    // ───── La pantalla ─────
+
+    void despierta(boolean si) {
+        hablan = si;
+        luz();
+    }
+
+    /** No se apaga mientras se habla con ella. Tampoco enchufada y esperando «Oye LIV»: con la pantalla apagada no oye. */
+    void luz() {
+        if (hablan || enchufada && Atenta.puesta(this) && seVe()) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
     // ───── Permisos ─────
@@ -298,6 +324,7 @@ public final class Ventana extends Activity {
 
         @Override
         public void onPageFinished(WebView v, String url) {
+            luz();
             if (fallo) return;
             String casa = Casa.direccion(Ventana.this);
             // El codigo hace falta hasta entrar; la pagina lo quita de la direccion en cuanto lo pone en su sitio.

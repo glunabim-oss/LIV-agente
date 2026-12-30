@@ -750,7 +750,7 @@ summary.icono::-webkit-details-marker{display:none}
 .pestillo-nombre{height:54px}
 .pestillo-casa{height:26px;opacity:.75}
 /* En el servidor no hay carpetas, ventanas ni «Oye LIV», y cada aparato ya tiene su PIN. */
-body[data-nube] .temas :is([data-escena="archivos"],[data-escena="pc"]),body[data-nube] #ajusteLados :is([data-ajuste="oye"],[data-ajuste="pestillo"]){display:none}
+body[data-nube] .temas :is([data-escena="archivos"],[data-escena="pc"]),body[data-nube] #ajusteLados [data-ajuste="pestillo"],body[data-nube]:not([data-oreja]) #ajusteLados [data-ajuste="oye"]{display:none}
 .cabeza .nu-solo,body[data-nube] :is(.junta-nueva,#jComo){display:none}
 body[data-nube] .cabeza .nu-solo{display:block}
 body[data-nube] .c-juntas{grid-template-columns:minmax(0,1fr)}
