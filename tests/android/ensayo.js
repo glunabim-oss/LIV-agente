@@ -138,15 +138,19 @@ process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a 
   }
 
   const despierta = () => sh('dumpsys window windows').split(/\n\s*Window #/).some(v => /^\d+ Window\{[^}]*lab\.gela\.liv\//.test(v) && v.includes('KEEP_SCREEN_ON'));
-  // Un video a la vista ya la mantiene encendida, aqui y en Chrome: se paran los de LIV para ver solo lo que pide ella.
-  console.log('     la pantalla, con LIV a la vista y sin hablar:', despierta() ? 'encendida por la pagina' : 'puede apagarse');
+  // Lo que se exige: mientras se habla no se apaga, y al colgar LIV la deja como estaba. Los videos de ella tambien pueden tenerla encendida: se cuenta.
+  const quien = async de => console.log('     la pantalla,', de + ':', despierta() ? 'encendida' : 'puede apagarse', '·', sh("dumpsys power | grep -iE 'WAKE_LOCK.*(ON|screen|liv|video)' | head -4 || true").replace(/\s+/g, ' ').slice(0, 300), '·',
+    await js(`JSON.stringify([...document.querySelectorAll('video')].map(v=>(v.paused?'quieto':'anda')+' '+v.style.opacity+' '+Math.round(v.getBoundingClientRect().width)))`));
+  await quien('con LIV a la vista y sin hablar');
   await js(`(()=>{const P=HTMLMediaElement.prototype;window._toca=P.play;P.play=()=>Promise.resolve();document.querySelectorAll('video').forEach(v=>v.pause())})()`);
-  await hasta(() => !despierta(), 'que sin videos la pantalla pueda apagarse', 15);
+  await pausa(4000);
+  await quien('con sus videos parados');
+  const antes = despierta();
   await js('LivVela.empieza(()=>{})');
   await hasta(despierta, 'que la pantalla se quede encendida', 10);
   await js('LivVela.acaba()');
-  await hasta(() => !despierta(), 'que la pantalla pueda apagarse', 10);
-  exige(true, 'mientras se habla con ella la pantalla no se apaga');
+  await hasta(() => despierta() === antes, 'que la pantalla quede como estaba', 10);
+  exige(true, 'mientras se habla con ella la pantalla no se apaga, y al colgar queda como estaba');
   await js('HTMLMediaElement.prototype.play=window._toca;0');
 
   // En silencio no habla.

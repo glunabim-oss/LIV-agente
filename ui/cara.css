@@ -81,7 +81,8 @@
 *{box-sizing:border-box;margin:0;padding:0}
 [hidden]{display:none !important}
 html,body{height:100%}
-html{overflow:hidden}                 /* en una tablet el dedo arrastra la pagina si algo sobresale, aunque no se vea */
+html{overflow:hidden;                 /* en una tablet el dedo arrastra la pagina si algo sobresale, aunque no se vea */
+  background:var(--fondo)}             /* con el suyo, el de body va en su caja: si no, en Android queda una franja sin pintar al crecer la ventana (el teclado que se va) */
 body{
   background:radial-gradient(ellipse 70% 62% at 50% 40%,#ffffff 0%,var(--fondo) 52%,#e2f0fc 100%);
   color:var(--texto);overflow:hidden;
