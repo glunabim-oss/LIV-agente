@@ -53,10 +53,22 @@ async function ajustes(manos){
     }
     s.append(lista, botones(uno('Añadir una tablet o un teléfono', () => haz(d.servidor ? {nuevo:'ventana'} : {hace:'nuevo'}, 'Pidiendo un código…'), true),
       ...(d.servidor ? [uno('Añadir un PC', () => haz({nuevo:'pc'}, 'Pidiendo un código…'))] : [])));
-    if(nuevo){
+    if(nuevo && !nuevo.pasa){
       const c = crea('div', 'pr-nueva nu-codigo');
       c.append(crea('p', '', 'En el otro aparato abre'), crea('b', '', d.direccion || ''), crea('p', '', 'y pon este código:'), crea('strong', '', nuevo.codigo),
         crea('p', 'callado', 'Vale una sola vez y durante ' + nuevo.minutos + ' minutos.'));
+      s.append(c);
+    }
+    return s;
+  }
+  /* Pasar esta tablet del navegador a la app. El codigo va puesto, y al usarlo este navegador deja de estar dado de alta: asi no avisan los dos. */
+  function laApp(){
+    const s = crea('section'), van = botones(uno('1. Descargar la app', () => { location.href = '/LIV.apk'; }, true), uno('2. Pasar este aparato a la app', () => haz({nuevo:'ventana', pasa:true}, 'Preparándolo…'), true));
+    s.append(crea('h3', '', 'LIV para Android'), crea('p', 'callado', 'Es un programa, no el navegador: a pantalla completa siempre, y te dice los recordatorios en voz alta aunque esté cerrada. Descárgala, abre el archivo y pulsa «Instalar»; la primera vez Android te pide permiso para instalar desde el navegador. Cuando esté puesta, vuelve aquí y pasa este aparato.'), van);
+    if(nuevo && nuevo.pasa){
+      const c = crea('div', 'pr-nueva nu-codigo'), a = crea('a', 'boton', 'Abrir LIV y elegir el PIN');
+      a.href = 'intent://alta#Intent;scheme=liv;package=lab.gela.liv;S.codigo=' + nuevo.codigo + ';end';
+      c.append(crea('p', '', 'La app se abre con el código puesto. Si no, escríbelo tú:'), crea('strong', '', nuevo.codigo), a, crea('p', 'callado', 'Vale una sola vez y durante ' + nuevo.minutos + ' minutos. Después quita la LIV de antes de la pantalla de inicio.'));
       s.append(c);
     }
     return s;
@@ -79,6 +91,13 @@ async function ajustes(manos){
     const e = d.enlace;
     if(d.servidor){
       if(d.avisos) van.push(LivAvisa.seccion({estado:d.avisos, crea, uno, haz:(que, texto) => haz(que, texto)}));
+      const app = typeof LivApp === 'undefined' ? null : LivApp;
+      if(d.app && !app && /Android/.test(navigator.userAgent)) van.push(laApp());
+      if(d.app && app && app.version() < d.app){
+        const s = crea('section');
+        s.append(crea('h3', '', 'Hay una versión nueva de la app'), crea('p', 'callado', 'Se instala encima de la que tienes. No pierdes nada ni hay que poner otro código.'), botones(uno('Descargarla', () => { location.href = '/LIV.apk'; }, true)));
+        van.push(s);
+      }
       van.push(losAparatos());
       const s = crea('section');
       s.append(crea('h3', '', 'Esta sesión'), crea('p', 'callado', 'Si no tocas nada en dos horas, vuelvo a pedirte el PIN.'), botones(uno('Salir ahora', () => haz({sal:true}, 'Saliendo…'))));

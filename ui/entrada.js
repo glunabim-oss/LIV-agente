@@ -52,7 +52,8 @@ $('hoja').onsubmit = async e => {
   }
 };
 // Como app: con su icono, a pantalla completa y sin las barras del navegador. Dentro de ella ya no se ofrece.
-const enApp = () => ['fullscreen', 'standalone'].some(x => matchMedia('(display-mode: ' + x + ')').matches) || navigator.standalone === true;
+const app = typeof LivApp !== 'undefined';
+const enApp = () => app || ['fullscreen', 'standalone'].some(x => matchMedia('(display-mode: ' + x + ')').matches) || navigator.standalone === true;
 function ofrece(){
   const cual = comoSeLlama();
   if(enApp() || cual === 'Navegador') return;
@@ -62,10 +63,11 @@ function ofrece(){
     : 'Abre el menú del navegador (⋮) y pulsa «Instalar app» o «Añadir a pantalla de inicio». Si te da a elegir, «Instalar», no «Crear acceso directo»: ese se abre con la barra del navegador. Luego ábrela desde su icono.';
   $('app').hidden = false;
 }
+let dada = false;                                 // este servidor tiene su app de Android, y es la que se ofrece
 let puesta = null;                                // lo que da el navegador cuando se deja instalar con un boton
 addEventListener('beforeinstallprompt', e => {
   e.preventDefault();
-  if(enApp()) return;
+  if(enApp() || dada) return;
   puesta = e;
   $('comoApp').textContent = 'Con su icono y a pantalla completa, como cualquier otra.';
   $('instala').hidden = $('app').hidden = false;
@@ -78,6 +80,15 @@ $('instala').onclick = async () => {
 };
 addEventListener('appinstalled', () => { $('instala').hidden = true; $('comoApp').textContent = 'Instalada. Ábrela desde su icono.'; });
 ofrece();
+/* La app de Android de este servidor: un programa, no el navegador. Se ofrece en lugar de la otra. */
+function deAndroid(suyo){
+  if(enApp() || !/Android/.test(navigator.userAgent)) return;
+  dada = true; puesta = null; $('instala').hidden = true;
+  $('tituloApp').textContent = 'LIV para Android';
+  $('comoApp').textContent = 'Se instala como un programa: sin navegador alrededor, y te dice los recordatorios en voz alta aunque esté cerrada. Descárgala, abre el archivo y pulsa «Instalar». La primera vez Android te pide permiso para instalar desde el navegador. '
+    + (suyo ? 'Luego vuelve aquí, entra con tu PIN y ve a Ajustes, «Nube y tablet»: desde ahí se pasa este aparato a la app.' : 'Luego abre LIV desde su icono y pon ahí el código.');
+  $('bajaApp').hidden = $('app').hidden = false;
+}
 
 $('cambia').onclick = () => { mal(''); pinta(true); };
 
@@ -86,11 +97,13 @@ $('cambia').onclick = () => { mal(''); pinta(true); };
   const deAviso = id => { try{ if(id) sessionStorage.setItem('liv-abre', id); }catch(e){} };
   deAviso(new URLSearchParams(location.search || '').get('aviso'));
   if(location.search) history.replaceState(null, '', '/' + location.hash);
+  if(app) addEventListener('liv-aviso', e => deAviso(String(e.detail)));
   if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => deAviso(e.data && e.data.aviso));
   const dado = decodeURIComponent(location.hash.slice(1));
   if(dado){ $('codigo').value = dado; history.replaceState(null, '', '/'); }
   try{
     const e = await pide('estado');
+    if(e.app) deAndroid(e.aparato);
     if(e.clave && !dado) pasa(e.clave);
     else pinta(!e.aparato || !!dado, e.aparato);
   }catch(x){ $('espera').textContent = x.message; }

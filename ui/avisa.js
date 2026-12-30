@@ -7,13 +7,25 @@ const LivAvisa = (() => {
 const LLAVE = 'liv-avisos';
 const guardado = () => { try{ return localStorage.getItem(LLAVE); }catch(e){ return '1'; } };
 const guarda = v => { try{ localStorage.setItem(LLAVE, v); }catch(e){} };
-const puede = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+/* En la app de Android los recibe ella, sin navegador (android/). Le contesta con el suceso «liv-app». */
+const app = typeof LivApp === 'undefined' ? null : LivApp;
+const deApp = (llave, pregunta) => new Promise((bien, mal) => {
+  const acaba = e => {
+    removeEventListener('liv-app', acaba); clearTimeout(tarda);
+    if(!e || e.detail.error) mal(Error(e ? e.detail.error : 'Android no contesta. Vuelve a probar.')); else bien({...e.detail, toJSON:() => e.detail});
+  };
+  const tarda = setTimeout(acaba, 120000);
+  addEventListener('liv-app', acaba);
+  app.suscribe(llave, pregunta);
+});
+const puede = () => app ? app.puede() : 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const deApple = () => /iPad|iPhone/.test(navigator.userAgent) || /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
 const bytes = t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - t.length % 4) % 4)), c => c.charCodeAt(0));
 const igual = (a, b) => a && a.byteLength === b.length && new Uint8Array(a).every((x, i) => x === b[i]);
-const PORQUE_NO = () => deApple() ? 'En iPhone y iPad solo se puede con LIV instalada: ábrela en Safari, pulsa Compartir y «Añadir a pantalla de inicio», y entra desde su icono.' : 'Este navegador no deja recibir avisos con LIV cerrada.';
+const PORQUE_NO = () => app ? 'Este aparato no tiene los servicios de Google, que son quienes reparten los avisos.' : deApple() ? 'En iPhone y iPad solo se puede con LIV instalada: ábrela en Safari, pulsa Compartir y «Añadir a pantalla de inicio», y entra desde su icono.' : 'Este navegador no deja recibir avisos con LIV cerrada.';
 
-async function suscribe(llave){
+async function suscribe(llave, pregunta = false){
+  if(app) return deApp(llave, pregunta);
   await navigator.serviceWorker.register('/avisos-sw.js');
   const casa = await navigator.serviceWorker.ready, firma = bytes(llave);
   let suya = await casa.pushManager.getSubscription();
@@ -27,6 +39,11 @@ async function sena(suya){
 /* Lo llama siempre un clic: sin el, el navegador no pregunta. */
 async function pon(pide, estado, texto = true){
   if(!puede()) throw Error(PORQUE_NO());
+  if(app){
+    const suya = await suscribe(estado.llave, true);
+    guarda('1');
+    return pide({avisos:{pon:suya.toJSON(), texto, app:true}});
+  }
   const permiso = await Notification.requestPermission();
   if(permiso !== 'granted') throw Error(permiso === 'denied' ? 'El navegador tiene los avisos de LIV bloqueados. Permítelos en los ajustes del sitio (el icono junto a la dirección, o los ajustes de la app) y vuelve a pulsar.' : 'Sin tu permiso no puedo avisarte aquí.');
   let suya;
@@ -36,17 +53,20 @@ async function pon(pide, estado, texto = true){
   return pide({avisos:{pon:suya.toJSON(), texto}});
 }
 async function quita(pide){
+  guarda('0');
+  if(app) app.olvida();
   try{ const casa = await navigator.serviceWorker.getRegistration('/'), suya = casa && await casa.pushManager.getSubscription(); if(suya) await suya.unsubscribe(); }catch(e){}
   return pide({avisos:{quita:true}});
 }
 /* El navegador cambia a veces la direccion de sus avisos, o el servidor su llave: al abrir LIV se ponen al dia. */
 async function repasa(pide, estado){
-  if(!estado.puesto || !puede() || Notification.permission !== 'granted') return;
+  if(!estado.puesto || !puede() || !app && Notification.permission !== 'granted') return;
   const suya = await suscribe(estado.llave);
-  if(await sena(suya) !== estado.a) await pide({avisos:{pon:suya.toJSON(), texto:estado.texto}});
+  if(await sena(suya) !== estado.a) await pide({avisos:{pon:suya.toJSON(), texto:estado.texto, app:!!app}});
 }
 async function barre(){
   if(document.visibilityState !== 'visible') return;
+  if(app){ app.barre(); return; }
   try{ const casa = await navigator.serviceWorker.getRegistration('/'); if(casa) for(const n of await casa.getNotifications()) n.close(); }catch(e){}
 }
 /* Se queda apuntado hasta que se ha abierto: si en medio hay que poner el PIN, se abre despues. */
@@ -54,20 +74,32 @@ const TOCADO = 'liv-abre';
 function tocados(abre){
   const uno = async id => { try{ sessionStorage.setItem(TOCADO, id); }catch(e){} if(await abre(id)) try{ sessionStorage.removeItem(TOCADO); }catch(e){} };
   if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if(e.data && typeof e.data.aviso === 'string') uno(e.data.aviso); });
+  if(app) addEventListener('liv-aviso', e => uno(String(e.detail)));
   let ya = '';
   try{ ya = sessionStorage.getItem(TOCADO) || ''; }catch(e){}
   if(ya) uno(ya);
   return !!ya;
+}
+const NUEVA = 'liv-app-vista';
+function vieja(ultima, aviso){               // se dice una vez por cada version
+  let vista = '';
+  try{ vista = localStorage.getItem(NUEVA) || ''; }catch(e){}
+  if(!app || !ultima || app.version() >= ultima || vista === String(ultima)) return false;
+  const deja = () => { try{ localStorage.setItem(NUEVA, String(ultima)); }catch(e){} aviso(''); };
+  aviso('Hay una versión nueva de la app de Android. Se baja y se instala encima: no pierdes nada.', [{texto:'Descargarla', hace:() => { deja(); location.href = '/LIV.apk'; }}, {texto:'Ahora no', hace:deja}]);
+  return true;
 }
 async function conecta({pide, aviso}){
   if(!puede()) return;
   document.addEventListener('visibilitychange', barre);
   barre();
   let estado;
-  try{ estado = (await pide({})).avisos; }catch(e){ return; }
+  try{ const d = await pide({}); estado = d.avisos; if(vieja(d.app, aviso)) return; }catch(e){ return; }
   if(!estado) return;
+  // Google ha cambiado la ficha de este aparato: se pide otra sin molestar a la persona, que ya dijo que si.
+  if(app && !estado.puesto && guardado() === '1'){ app.olvida(); return suscribe(estado.llave).then(s => pide({avisos:{pon:s.toJSON(), texto:true, app:true}})).catch(() => {}); }
   if(estado.puesto) return repasa(pide, estado).catch(() => {});
-  if(guardado() || Notification.permission === 'denied' || !matchMedia('(pointer: coarse)').matches) return;      // se ofrece una vez, y en la tablet o el telefono
+  if(guardado() || !app && Notification.permission === 'denied' || !matchMedia('(pointer: coarse)').matches) return;      // se ofrece una vez, y en la tablet o el telefono
   aviso('¿Te aviso en este aparato aunque LIV esté cerrada? Recordatorios, citas y cuando acabe algo largo que me pidas.', [
     {texto:'Sí, avísame', hace:async () => { try{ await pon(pide, estado); aviso('Puesto. Se cambia en Ajustes, «Nube y tablet».'); }catch(e){ aviso(e.message); } }},
     {texto:'Ahora no', hace:() => { guarda('0'); aviso(''); }}]);
@@ -88,6 +120,12 @@ function seccion({estado, crea, uno, haz}){
       uno(estado.texto ? 'No decir de qué se trata' : 'Decir de qué se trata', () => haz(p => p({avisos:{texto:!estado.texto}}), 'Guardándolo…')),
       uno(estado.noche ? 'Que suenen también de noche' : 'Que de noche esperen', () => haz(p => p({avisos:{noche:!estado.noche}}), 'Guardándolo…')),
       uno('Quitarlos', () => haz(quita, 'Quitándolos…')));
+  }
+  if(app && estado.puesto){
+    const si = app.habla();
+    s.append(crea('p', 'callado', !si ? 'Los recordatorios suenan, pero no te los digo en voz alta.' : 'Los recordatorios te los digo en voz alta aunque LIV esté cerrada. Con el aparato en silencio, en vibrar o en «No molestar», no.'
+      + (app.callado() ? ' Ahora mismo está así: súbele el sonido para oírme.' : '')));
+    pie.append(uno(si ? 'No decirlos en voz alta' : 'Decirlos en voz alta', () => haz(p => { app.ponHabla(!si); return p({}); }, 'Guardándolo…')));
   }
   s.append(pie);
   return s;

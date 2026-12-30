@@ -20,7 +20,7 @@ import urllib.parse
 import zoneinfo
 from http.cookies import CookieError, SimpleCookie
 
-from . import VERSION, aparatos, cierre, cofre, correo, empuja, enlace, gemela, llaves, lugar, nube, para_pc, pc
+from . import VERSION, aparatos, app_android, cierre, cofre, correo, empuja, enlace, gemela, llaves, lugar, nube, para_pc, pc
 from .errores import Fallo
 from .servidor import ARCHIVOS, SOLAS, WEB, Puerta, _json
 
@@ -118,6 +118,14 @@ class PuertaNube(Puerta):
     def do_GET(self):
         ruta = self.path.split("?", 1)[0]
         dentro = sesion(self._galleta(SESION))
+        if ruta == "/LIV.apk":                     # sin PIN: quien la baja sabe ya la direccion, y dentro no lleva nada mas
+            try:
+                self._responde(app_android.entrega(self.direccion), app_android.TIPO, 200, {"Content-Disposition": 'attachment; filename="LIV.apk"'})
+            except Fallo as exc:
+                self._falla(exc)
+            except OSError:
+                self._falla(Fallo("Ahora mismo no puedo darte la app. Prueba en un momento.", "APP_LUEGO", 503))
+            return
         if ruta in ENTRADA:
             nombre, tipo = ENTRADA[ruta]
         elif not dentro:
@@ -192,7 +200,7 @@ class PuertaNube(Puerta):
         if que == "estado":
             suyo = aparatos.de_llave(self._galleta(APARATO), "ventana")
             dentro = bool(suyo) and sesion(self._galleta(SESION)) == suyo["id"]
-            self._responde(_json({"aparato": suyo["nombre"] if suyo else "", "clave": self.liv.clave if dentro else ""}))
+            self._responde(_json({"aparato": suyo["nombre"] if suyo else "", "clave": self.liv.clave if dentro else "", "app": app_android.VERSION if app_android.hay() else 0}))
         elif que == "alta":
             suyo, llave = aparatos.alta(dato.get("codigo"), dato.get("nombre"), "ventana", str(dato.get("pin") or ""))
             pon_zona(dato.get("zona"))
@@ -213,6 +221,12 @@ class PuertaNube(Puerta):
             with cierre.trabaja("aviso"):
                 empuja.contesta(str(dato.get("id") or ""), str(dato.get("hace") or ""))
             self._responde(_json({"vale": True}))
+        elif que == "voz":                         # la app de Android dice un recordatorio con LIV cerrada
+            if aparatos.de_llave(self._galleta(APARATO), "ventana") is None:
+                raise Fallo("Este aparato ya no está dado de alta.", "APARATO_NO", 403)
+            with cierre.trabaja("aviso"):
+                audio = empuja.voz(str(dato.get("id") or ""))
+            self._responde(audio, "audio/mpeg")
         elif que == "sal":
             cierra_sesion(self._galleta(SESION))
             self._pon(SESION, "", 0)
@@ -276,7 +290,7 @@ class PuertaNube(Puerta):
         if dato.get("quita"):
             self._quita(str(dato["quita"]))
         elif dato.get("nuevo"):
-            nuevo = aparatos.codigo(str(dato["nuevo"]))
+            nuevo = aparatos.codigo(str(dato["nuevo"]), este if dato.get("pasa") is True and dato["nuevo"] == "ventana" else "")
         return {"aparatos": aparatos.lista(este), "nuevo": nuevo, "direccion": self.direccion}
 
     def _nube(self, dato: dict) -> dict:
@@ -286,7 +300,7 @@ class PuertaNube(Puerta):
             self._pon(SESION, "", 0)
             return {"fuera": True}
         suyos = empuja.desde_ventana(self._quien, dato["avisos"]) if isinstance(dato.get("avisos"), dict) else empuja.estado(self._quien)
-        return {"servidor": True, **self._los_aparatos(dato, self._quien), "avisos": suyos, "dice": suyos.pop("dice", "")}
+        return {"servidor": True, **self._los_aparatos(dato, self._quien), "avisos": suyos, "app": app_android.VERSION if app_android.hay() else 0, "dice": suyos.pop("dice", "")}
 
 
 def pon_zona(dicha) -> None:

@@ -19,7 +19,7 @@ import threading
 import time
 import uuid
 
-from . import agenda, al_terminar, aparatos, averias, avisos, cofre, lugar, recados, tareas, trabajos, webpush
+from . import agenda, al_terminar, aparatos, averias, avisos, cofre, lugar, recados, tareas, trabajos, vozpro, webpush
 from .errores import Fallo
 
 CADA = 5.0                       # segundos
@@ -35,6 +35,8 @@ PANELES = {"pc": "pc_pedido", "reunion": "reuniones", "monday": "monday"}      #
 OCULTO = "Tienes un aviso. Abre LIV para verlo."
 CERROJO = threading.RLock()
 _CONTESTA = threading.Lock()
+_HABLA = threading.Lock()
+_AUDIOS: dict[str, bytes] = {}
 UN_RATO = 10                     # minutos
 _ARMADOS: dict[str, dict] = {}   # los que estan al caer: {"a": cuando toca, "que", "dato", "clave"}
 
@@ -80,14 +82,20 @@ def desde_ventana(aparato: str, dato: dict) -> dict:
     if dato.get("abre"):
         return {**estado(aparato), "abre": abre(str(dato["abre"]))}
     if isinstance(dato.get("pon"), dict):
-        aparatos.pon_aviso(aparato, webpush.vale(dato["pon"]), dato.get("texto") is not False)
+        aparatos.pon_aviso(aparato, webpush.vale(dato["pon"]), dato.get("texto") is not False, dato.get("app") is True)
     elif dato.get("quita"):
         aparatos.pon_aviso(aparato, None)
     elif dato.get("prueba"):
         suyo = aparatos.aviso_de(aparato)
         if suyo is None:
             raise Fallo("Este aparato no tiene puestos los avisos.", "AVISOS_NO", 409)
-        como = webpush.manda(suyo["suyo"], _para(suyo, {"id": "prueba_" + uuid.uuid4().hex[:8], "titulo": "LIV", "texto": "Así te avisaré en este aparato.", "prueba": True}), _llave(), 300, True)
+        x = {"id": "prueba_" + uuid.uuid4().hex[:8], "titulo": "LIV", "texto": "Así te avisaré en este aparato.", "prueba": True, "voz": True}
+        if suyo["app"]:                           # la app pregunta despues con que voz lo dice
+            with CERROJO:
+                todo = _todo()
+                todo["salidos"] = [*todo["salidos"], {"id": x["id"], "titulo": x["titulo"], "texto": x["texto"], "va": {"dicho": x["texto"]}, "t": time.time()}][-SALIDOS:]
+                _guarda(todo)
+        como = webpush.manda(suyo["suyo"], _para(suyo, x), _llave(), 300, True)
         if como == "fuera":
             aparatos.pon_aviso(aparato, None)
             raise Fallo("Este aparato ya no acepta avisos. Vuelve a ponerlos.", "AVISOS_FUERA", 409)
@@ -102,7 +110,7 @@ def desde_ventana(aparato: str, dato: dict) -> dict:
     elif "texto" in dato:
         suyo = aparatos.aviso_de(aparato)
         if suyo is not None:
-            aparatos.pon_aviso(aparato, suyo["suyo"], dato["texto"] is True)
+            aparatos.pon_aviso(aparato, suyo["suyo"], dato["texto"] is True, suyo["app"])
     return {**estado(aparato), "dice": dice}
 
 
@@ -122,7 +130,7 @@ def _encola(cual: str, titulo: str, texto: str, urge: bool, clase: str = "", mir
         todo["hechos"] = [*todo["hechos"], cual][-RECUERDA:]
         if van:
             todo["cola"] = [*todo["cola"], {"id": cual, "titulo": titulo[:60], "texto": _corta(texto), "urge": urge, "mira": mira, "clase": clase, "t": ahora, "faltan": van, "luego": 0, "veces": 0,
-                                             "botones": _botones(va or {})}]
+                                             "botones": _botones(va or {}), "voz": bool((va or {}).get("dicho"))}]
             todo["salidos"] = [*(x for x in todo["salidos"] if ahora - x["t"] < GUARDA), {"id": cual, "titulo": titulo[:60], "texto": _corta(texto), "va": va or {}, "t": ahora}][-SALIDOS:]
         _guarda(todo)
     return True
@@ -159,6 +167,26 @@ def contesta(cual: str, que: str) -> None:
         _visto(cual)
 
 
+def voz(cual: str) -> bytes:
+    """Un recordatorio con la voz de LIV, para la app de Android con LIV cerrada. Si no puede ser, lo dice Android con la suya."""
+    x = next((x for x in _todo()["salidos"] if x["id"] == cual), None)
+    if x is None or not (x.get("va") or {}).get("dicho"):
+        raise Fallo("Ese aviso no se dice en voz alta.", "AVISO_VIEJO", 409)
+    with CERROJO:                                  # ya lo ha oido: al tocarlo, la ventana no lo repite
+        todo = _todo()
+        todo["salidos"] = [{**y, "sonado": True} if y["id"] == cual else y for y in todo["salidos"]]
+        _guarda(todo)
+    with _HABLA:                                   # el mismo en dos aparatos se le pide a ElevenLabs una vez
+        if cual not in _AUDIOS:
+            dicho = vozpro.di(x["va"]["dicho"])
+            if not dicho:
+                raise Fallo("Ahora mismo no tengo mi voz.", "VOZ_NO", 404)
+            while len(_AUDIOS) >= 4:
+                _AUDIOS.pop(next(iter(_AUDIOS)))
+            _AUDIOS[cual] = dicho
+        return _AUDIOS[cual]
+
+
 def abre(cual: str) -> dict | None:
     """Lo que hay que ensenar al tocar un aviso: {"que": "tarea", "dia", "chat", "pc" o el nombre de un panel, "titulo", "texto"}. Lo que ya no
     este (la tarea hecha, el chat borrado) se queda en leer el aviso entero."""
@@ -167,7 +195,7 @@ def abre(cual: str) -> dict | None:
         return None
     va, dicho = x.get("va") or {}, {"titulo": str(x.get("titulo") or "LIV"), "texto": str(x.get("texto") or "")}
     if va.get("dicho"):                            # un recordatorio suyo: la ventana lo dice en voz alta, y ya no se repite en ningun sitio
-        dicho["di"] = va["dicho"]
+        dicho["di"] = "" if x.get("sonado") else va["dicho"]
         _visto(cual)
     if va.get("tarea") is not None and (t := tareas.vista_de(va["tarea"])):
         return {"que": "tarea", "tarea": t, "di": dicho.get("di", "")}
@@ -263,7 +291,7 @@ def llega(dato: dict) -> None:
 # ───── Mandarlo ───────────────────────────────────────────────────────────
 
 def _para(suyo: dict, x: dict) -> dict:
-    con = {"botones": x["botones"]} if x.get("botones") else {}
+    con = {**({"botones": x["botones"]} if x.get("botones") else {}), **({"voz": True} if suyo["app"] and x.get("voz") else {})}
     return {"id": x["id"], "titulo": x["titulo"], "texto": x["texto"], **con} if suyo["texto"] or x.get("prueba") else {"id": x["id"], "titulo": "LIV", "texto": OCULTO}
 
 

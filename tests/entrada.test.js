@@ -7,7 +7,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const calma=()=>new Promise(r=>setTimeout(r,5));
-async function abre(contesta,{hash='',search='',app=false,agente='Mozilla/5.0 (Linux; Android 15; SM-X710) Chrome/140 Safari'}={}){
+async function abre(contesta,{hash='',search='',app=false,nuestra=false,agente='Mozilla/5.0 (Linux; Android 15; SM-X710) Chrome/140 Safari'}={}){
   const ids={},pedido=[],guarda={},ido=[],queda={},oyeSw={};
   const $=id=>ids[id]||(ids[id]={value:'',textContent:'',hidden:false,disabled:false,focus(){}});
   const ctx={document:{getElementById:$},navigator:{userAgent:agente,maxTouchPoints:5},location:{hash,search,replace:a=>ido.push(a)},history:{replaceState:()=>{ctx.location.hash=''}},
@@ -16,6 +16,7 @@ async function abre(contesta,{hash='',search='',app=false,agente='Mozilla/5.0 (L
   const oyen={};
   Object.assign(ctx,{matchMedia:()=>({matches:app}),addEventListener:(q,f)=>{oyen[q]=f}});
   ctx.navigator.serviceWorker={addEventListener:(q,f)=>{oyeSw[q]=f}};
+  if(nuestra) ctx.LivApp={version:()=>1};
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../ui/entrada.js'),'utf8'),ctx);
   await calma();
@@ -94,4 +95,20 @@ test('Si el navegador deja, se instala con un botón',async()=>{
   assert.match(v.$('comoApp').textContent,/menú del navegador/,'si dice que no, queda dicho cómo');
   await v.$('instala').onclick();
   assert.equal(pide,1,'esa invitación vale una vez');
+});
+test('En Android ofrece la app de este servidor en vez de la del navegador; dentro de ella, en un iPhone o en el PC, no',async()=>{
+  const con=r=>r.endsWith('estado')?{app:1}:{};
+  const v=await abre(con);
+  assert.equal(v.$('tituloApp').textContent,'LIV para Android');
+  assert.deepEqual([v.$('app').hidden,v.$('bajaApp').hidden,v.$('instala').hidden],[false,false,true]);
+  assert.match(v.$('comoApp').textContent,/pon ahí el código/);
+  v.oyen.beforeinstallprompt({preventDefault(){}});
+  assert.equal(v.$('instala').hidden,true,'una sola manera');
+  assert.match((await abre(r=>r.endsWith('estado')?{app:1,aparato:'Tablet'}:{})).$('comoApp').textContent,/desde ahí se pasa este aparato/);
+  for(const x of [{nuestra:true},{agente:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0) Mobile Safari'},{agente:'Mozilla/5.0 (Windows NT 10.0) Chrome/140'}]){
+    assert.equal((await abre(con,x)).$('tituloApp').textContent,'',JSON.stringify(x));
+  }
+  const d=await abre(r=>r.endsWith('estado')?{aparato:'Tablet',app:1}:{clave:'c'},{nuestra:true});
+  d.oyen['liv-aviso']({detail:'n_3'});
+  assert.equal(d.guarda['liv-abre'],'n_3','tocar un aviso con la app abierta en el PIN');
 });

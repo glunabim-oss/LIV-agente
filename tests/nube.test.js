@@ -19,9 +19,9 @@ const ahora=()=>Date.now()/1000;
 const APARATO=(mas={})=>({id:'a1',nombre:'Tablet',visto:ahora(),...mas});
 const PC=(mas={})=>({servidor:false,enlace:null,dice:'',claves:['Claude','tu correo'],...mas});
 const ENLACE=(mas={})=>({direccion:'https://liv.prueba.test',lista:true,bien:ahora(),mal:'',...mas});
-async function abre(primero,contesta){
+async function abre(primero,contesta,mas={}){
   const pedido=[],fuera=[];let caja=null;
-  const ctx={document:{createElement:t=>new El(t)},Date,Math,String,Object,Promise,RegExp};
+  const ctx={document:{createElement:t=>new El(t)},Date,Math,String,Object,Promise,RegExp,...mas};
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../ui/nube.js'),'utf8')+'\nthis.N=LivNube;',ctx);
   await ctx.N.ajustes({pon:c=>{caja=c},fuera:()=>fuera.push(1),pide:async d=>{pedido.push(plano(d));const r=Object.keys(d).length&&contesta?contesta(d):primero;if(r instanceof Error)throw r;return r}});
@@ -84,4 +84,18 @@ test('Un corte de un momento no se avisa; uno largo, sí',async()=>{
   assert.equal(N.tropiezo({enlace:ENLACE({mal:'No llego.',bien:ahora()-60})}),'');
   assert.match(N.tropiezo({enlace:ENLACE({mal:'No llego.',bien:ahora()-600})}),/no se están poniendo en común\. No llego\./);
   assert.match(N.tropiezo({enlace:ENLACE({lista:false})}),/ya tenía datos/);
+});
+test('En el navegador de una tablet se ofrece la app y se pasa el aparato con el código puesto; en la app, solo si hay otra más nueva',async()=>{
+  const navigator={userAgent:'Mozilla/5.0 (Linux; Android 15; SM-X710) Chrome/140 Safari'}, location={};
+  const con={servidor:true,app:2,aparatos:[APARATO({este:true})],dice:''};
+  const v=await abre(con,()=>({...con,nuevo:{codigo:'ABCDE-FGHJK',minutos:10,pasa:true}}),{navigator,location});
+  v.boton('1. Descargar la app').onclick();
+  assert.equal(location.href,'/LIV.apk');
+  await v.boton('2. Pasar este aparato').onclick();
+  assert.deepEqual(v.pedido.at(-1),{nuevo:'ventana',pasa:true});
+  const abrir=v.caja.todos().find(e=>e.tag==='a');
+  assert.equal(abrir.href,'intent://alta#Intent;scheme=liv;package=lab.gela.liv;S.codigo=ABCDE-FGHJK;end');
+  assert.equal(v.caja.todos().filter(e=>e.textContent==='ABCDE-FGHJK').length,1,'el código sale una vez');
+  for(const [mas,sale] of [[{navigator,LivApp:{version:()=>2}},/^((?!app).)*$/s],[{navigator,LivApp:{version:()=>1}},/versión nueva de la app/],[{navigator:{userAgent:'Mozilla/5.0 (Windows NT 10.0) Chrome/140'}},/^((?!app).)*$/s]])
+    assert.match((await abre(con,null,mas)).caja.textContent,sale);
 });

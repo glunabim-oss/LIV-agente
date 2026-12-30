@@ -129,7 +129,7 @@ class EntrarTests(Casa):
         for ruta in ("/gemela/estado", "/gemela/dame", "/gemela/claves", "/gemela/aparatos"):
             self.assertEqual(n.pide(ruta, {"cual": "TAREAS"})[0], 403, ruta)
             self.assertEqual(n.pide(ruta, Authorization="Bearer nada")[0], 403, ruta)
-        self.assertEqual(n.pide("/entra/estado")[1], {"aparato": "", "clave": ""})
+        self.assertEqual({k: v for k, v in n.pide("/entra/estado")[1].items() if k != "app"}, {"aparato": "", "clave": ""})
 
     def test_what_a_stranger_sends_is_not_even_read(self):
         with socket.create_connection(("127.0.0.1", int(self.base.rsplit(":", 1)[1])), timeout=10) as s:

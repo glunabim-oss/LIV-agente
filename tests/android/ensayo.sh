@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# La app de Android entera, contra una LIV de servidor de verdad, en el Android que haya conectado (con permisos de administrador: un emulador).
+#   ANDROID_HOME=... CADDY=caddy bash tests/android/ensayo.sh <carpeta nueva>
+set -euo pipefail
+R="$(cd "$(dirname "$0")/../.." && pwd)"; mkdir -p "$1"; D="$(cd "$1" && pwd)"; ADB="$ANDROID_HOME/platform-tools/adb"; CADDY="${CADDY:-caddy}"; PY="${PYTHON:-python3}"
+export XDG_DATA_HOME="$D/caddy" HOME="$D/casa" LOCALAPPDATA="$D/casa"; mkdir -p "$HOME"
+printf '{\n  auto_https disable_redirects\n  skip_install_trust\n  admin off\n}\nhttps://10.0.2.2:8443 {\n  tls internal\n  reverse_proxy 127.0.0.1:47851\n}\n' > "$D/Caddyfile"
+"$CADDY" run --config "$D/Caddyfile" --adapter caddyfile > "$D/caddy.log" 2>&1 & C=$!
+N=; trap 'kill $C $N 2>/dev/null || true' EXIT
+for _ in $(seq 60); do [ -s "$D/caddy/caddy/pki/authorities/local/root.crt" ] && break; sleep .5; done
+bash "$R/android/construye.sh" "$D/ensayo.apk" "$D/caddy/caddy/pki/authorities/local/root.crt" > "$D/construye.log" 2>&1 || { cat "$D/construye.log"; exit 1; }
+mkdir -p "$D/manda"
+javac -nowarn --release 11 -classpath "$ANDROID_HOME/platforms/android-34/android.jar" -d "$D/manda" "$R/tests/android/Manda.java" 2>/dev/null
+"$ANDROID_HOME/build-tools/35.0.0/d8" --min-api 26 --lib "$ANDROID_HOME/platforms/android-34/android.jar" --output "$D/manda" "$D"/manda/*.class 2>/dev/null
+"$PY" -c "from cryptography.fernet import Fernet; open('$D/llave','wb').write(Fernet.generate_key())"
+export LIV_DIRECCION=https://10.0.2.2:8443 LIV_PUERTO=47851 LIV_LLAVE="$D/llave"
+(cd "$R"; exec "$PY" -E -s -B tests/android/servidor.py "$D" "$D/ensayo.apk") > "$D/servidor.log" 2>&1 & N=$!
+for _ in $(seq 60); do curl -s -m 2 -o "$D/LIV.apk" http://127.0.0.1:47851/LIV.apk && break; sleep .5; done
+"$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --min-sdk-version 26 "$D/LIV.apk" && echo "bien: Android acepta la firma del servidor"
+CODIGO="$(cd "$R"; "$PY" -E -s -B liv_nube.py codigo | grep -oE '\b[A-Z2-9]{5}-[A-Z2-9]{5}\b')"
+"$ADB" root > /dev/null; "$ADB" wait-for-device
+"$ADB" uninstall lab.gela.liv > /dev/null 2>&1 || true
+"$ADB" install "$D/LIV.apk" | tail -1
+"$ADB" push "$D/manda/classes.dex" /data/local/tmp/manda.dex > /dev/null
+"$ADB" shell pm grant lab.gela.liv android.permission.POST_NOTIFICATIONS || true
+(until [ -e "$D/apaga" ]; do sleep .5; done; kill $C) &
+node "$R/tests/android/ensayo.js" "$D" "$CODIGO"

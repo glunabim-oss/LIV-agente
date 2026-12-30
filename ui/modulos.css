@@ -728,6 +728,7 @@ summary.icono::-webkit-details-marker{display:none}
 .nu-aparatos span{font-size:13.5px;color:var(--apagado)}
 .nu-codigo b{overflow-wrap:anywhere}
 .nu-codigo strong{font-size:28px;letter-spacing:.08em;font-variant-numeric:tabular-nums}
+.nu-codigo .boton{align-self:flex-start;display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:12px;background:var(--marino,#002047);color:#fff;text-decoration:none;font-weight:600}
 .nu-forma{display:flex;flex-direction:column;align-items:flex-start;gap:12px;margin-top:4px}
 .nu-forma label{display:flex;flex-direction:column;gap:5px;width:100%;font-size:14px;color:var(--suave)}
 .nu-forma input{width:100%;padding:10px 12px;border:1px solid var(--borde-vivo);border-radius:11px;background:var(--tarjeta);font:inherit;font-size:15px;color:var(--texto)}

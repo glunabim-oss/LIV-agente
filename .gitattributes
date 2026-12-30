@@ -12,6 +12,7 @@ instalar/requisitos-servidor.txt text eol=lf
 *.md text eol=lf
 *.yml text eol=lf
 *.jpg binary
+*.apk binary
 *.wav binary
 *.onnx binary
 *.npz binary
@@ -31,6 +32,10 @@ instalar/requisitos-servidor.txt text eol=lf
 *.pptx binary
 /taller export-ignore
 /instalador export-ignore
+/android/java export-ignore
+/android/res export-ignore
+/android/construye.sh export-ignore
+/android/AndroidManifest.xml export-ignore
 *.ico binary
 *.bmp binary
 *.iss text eol=crlf

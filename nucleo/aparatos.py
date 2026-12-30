@@ -64,16 +64,16 @@ def facil(pin: str) -> bool:
     return len(set(pin)) < 3 or pin in "01234567890" or pin in "09876543210"
 
 
-def codigo(clase: str = "ventana") -> dict:
-    """Uno nuevo, para dar de alta un aparato. Se ensena una vez."""
+def codigo(clase: str = "ventana", pasa: str = "") -> dict:
+    """Uno nuevo, para dar de alta un aparato. Se ensena una vez. `pasa`: el aparato que se cambia por el nuevo (la tablet, del navegador a la app)."""
     if clase not in CLASES:
         raise Fallo("Ese aparato no lo conozco.", "APARATO_CLASE", 400)
     dicho = "".join(secrets.choice(LETRAS) for _ in range(LARGO))
     with _CERROJO:
         todo = _todo()
-        todo["codigos"] = [c for c in todo["codigos"] if c["clase"] != clase] + [{"huella": _huella(dicho), "clase": clase, "hasta": time.time() + DURA}]
+        todo["codigos"] = [c for c in todo["codigos"] if c["clase"] != clase] + [{"huella": _huella(dicho), "clase": clase, "hasta": time.time() + DURA, "pasa": pasa}]
         _guarda(todo)
-    return {"codigo": f"{dicho[:5]}-{dicho[5:]}", "minutos": DURA // 60}
+    return {"codigo": f"{dicho[:5]}-{dicho[5:]}", "minutos": DURA // 60, **({"pasa": True} if pasa else {})}
 
 
 def alta(dicho, nombre, clase: str, pin: str = "") -> tuple[dict, str]:
@@ -91,6 +91,8 @@ def alta(dicho, nombre, clase: str, pin: str = "") -> tuple[dict, str]:
                         else "Ese código es para una tablet o un teléfono: ponlo allí. Para enlazar LIV en el PC, pide otro en el servidor con: liv codigo pc", "CODIGO_OTRO", 403)
         if suyo is None:
             raise Fallo("Ese código no vale: puede haber caducado o haberse usado ya. Pide otro.", "CODIGO_NO", 403)
+        if suyo.get("pasa"):
+            todo["aparatos"] = [a for a in todo["aparatos"] if a["id"] != suyo["pasa"]]
         if len(todo["aparatos"]) >= TOPE:
             raise Fallo("Hay demasiados aparatos dados de alta. Quita alguno que ya no uses.", "APARATOS_TOPE", 409)
         llave, sal = secrets.token_urlsafe(32), secrets.token_hex(16)
@@ -152,8 +154,9 @@ def visto(cual: str) -> None:
             _guarda(todo)
 
 
-def pon_aviso(cual: str, suyo: dict | None, texto: bool = True) -> None:
-    """Por donde se le avisa con LIV cerrada (nucleo/empuja.py), o nada para dejar de hacerlo. Se va con el aparato."""
+def pon_aviso(cual: str, suyo: dict | None, texto: bool = True, app: bool = False) -> None:
+    """Por donde se le avisa con LIV cerrada (nucleo/empuja.py), o nada para dejar de hacerlo. Se va con el aparato. `app`: la de Android, que
+    ademas puede decirlo en voz alta."""
     with _CERROJO:
         todo = _todo()
         a = next((a for a in todo["aparatos"] if a["id"] == cual and a["clase"] == "ventana"), None)
@@ -164,18 +167,18 @@ def pon_aviso(cual: str, suyo: dict | None, texto: bool = True) -> None:
             for otro in todo["aparatos"]:          # el mismo navegador dado de alta dos veces: solo el ultimo
                 if (hay := otro.get("aviso")) and hay.get("sena") == _huella(suyo["endpoint"])[:16]:
                     otro.pop("aviso")
-            a["aviso"] = {"sena": _huella(suyo["endpoint"])[:16], "texto": texto, "suyo": cofre.cifra(json.dumps(suyo))}
+            a["aviso"] = {"sena": _huella(suyo["endpoint"])[:16], "texto": texto, "app": app, "suyo": cofre.cifra(json.dumps(suyo))}
         _guarda(todo)
 
 
 def con_avisos() -> list[dict]:
-    """Los aparatos a los que se avisa: {"id", "suyo", "texto", "sena"}. Uno que fallo el PIN cinco veces no: puede tenerlo otro."""
+    """Los aparatos a los que se avisa: {"id", "suyo", "texto", "app", "sena"}. Uno que fallo el PIN cinco veces no: puede tenerlo otro."""
     with _CERROJO:
         hay = [a for a in _todo()["aparatos"] if isinstance(a.get("aviso"), dict) and not a.get("parado")]
     sale = []
     for a in hay:
         try:
-            sale.append({"id": a["id"], "suyo": json.loads(cofre.abre(a["aviso"]["suyo"])), "texto": a["aviso"].get("texto") is not False, "sena": str(a["aviso"].get("sena") or "")})
+            sale.append({"id": a["id"], "suyo": json.loads(cofre.abre(a["aviso"]["suyo"])), "texto": a["aviso"].get("texto") is not False, "app": a["aviso"].get("app") is True, "sena": str(a["aviso"].get("sena") or "")})
         except (OSError, ValueError, AttributeError, KeyError):
             continue
     return sale

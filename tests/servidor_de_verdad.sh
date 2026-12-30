@@ -9,6 +9,9 @@ espera(){ [ "$1" = "$2" ] || { echo "MAL: $3: $1 en vez de $2"; cat "$T/r" 2>/de
 for _ in $(seq 40); do [ "$(pide "https://$D/" || true)" = 200 ] && break; sleep 1; done
 espera "$(pide "https://$D/")" 200 "la entrada contesta por HTTPS"
 espera "$(pide -X POST -d '{}' "https://$D/api/estado")" 401 "sin entrar no hay nada"
+espera "$(pide "https://$D/LIV.apk")" 200 "da su app de Android"
+python3 -c 'import sys,zipfile; d=zipfile.ZipFile(sys.argv[1]).read("assets/servidor.txt").decode(); assert d == "https://"+sys.argv[2], d' "$T/r" "$D"
+espera "$(sudo stat -c '%U %a' /var/lib/liv/GELA/LIV/agente/app-firma.json | cut -d' ' -f1)" "liv" "y se queda con la firma"
 C="$(liv codigo | grep -oE '\b[A-Z2-9]{5}-[A-Z2-9]{5}\b')"
 espera "$(pide -X POST -d "{\"codigo\":\"$C\",\"pin\":\"482915\",\"nombre\":\"Tablet\",\"zona\":\"America/Santiago\"}" "https://$D/entra/alta")" 200 "la tablet se da de alta con el codigo de la consola"
 K="$(dato clave)"

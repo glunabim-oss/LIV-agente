@@ -99,11 +99,51 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # La app de Android: que la que se reparte sale de este codigo, y que funciona en un Android emulado contra una LIV de servidor de verdad.
+  app:
+    name: La app de Android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Las herramientas de Google, Caddy y el cifrado
+        run: |
+          sudo chmod 666 /dev/kvm
+          (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;35.0.0" "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64" > sdk.txt 2>&1 || { tail -5 sdk.txt; exit 1; }
+          sudo apt-get update -qq && sudo apt-get install -y -qq caddy > /dev/null
+          sudo systemctl disable --now caddy
+          python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" install --quiet -r instalar/requisitos-servidor.txt
+      - name: La que se reparte sale de este codigo
+        run: |
+          bash android/construye.sh "$RUNNER_TEMP/LIV.apk"
+          cmp "$RUNNER_TEMP/LIV.apk" android/LIV.apk
+      - name: Encender la tablet
+        run: |
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n liv -k "system-images;android-34;google_apis;x86_64" -d pixel_tablet
+          nohup "$ANDROID_HOME/emulator/emulator" -avd liv -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect -memory 4096 > emulador.txt 2>&1 &
+          timeout 400 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done; input keyevent 82'
+      - name: Instalarla, entrar, recibir un aviso con ella cerrada, que lo diga, y contestarlo
+        run: PYTHON="$RUNNER_TEMP/py/bin/python" LENTO=2 timeout 900 bash tests/android/ensayo.sh "$RUNNER_TEMP/ensayo"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: la-app-en-android
+          path: |
+            ${{ runner.temp }}/ensayo/*.png
+            ${{ runner.temp }}/ensayo/*.log
+            emulador.txt
+          retention-days: 3
+
   # Con todo en verde, y solo en main: el instalador de esta version, donde se descarga. Una version ya entregada no se cambia.
   entrega:
     name: Entregar el instalador
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [pruebas, servidor, pc-limpio, instalador]
+    needs: [pruebas, servidor, pc-limpio, instalador, app]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

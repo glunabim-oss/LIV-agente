@@ -128,3 +128,70 @@ test('Los botones de un recordatorio se contestan sin abrir LIV; si no llega se 
   let p;bien.oye.push({data:{json:()=>({id:'t',titulo:'a',texto:'b',botones:['hecha','luego','otra']})},waitUntil:x=>{p=x}});await p;
   assert.deepEqual(bien.hizo.at(-1),['a','b',['Hecha','En 10 minutos']]);
 });
+/* En la app de Android los recibe ella: la ventana se lo pide por «LivApp», y contesta con el suceso «liv-app». */
+function enLaApp({contesta={endpoint:'https://fcm.googleapis.com/fcm/send/f1',keys:{p256dh:'p',auth:'a'}},guardado=null,version=1,ultima=1,callado=false,puede=true}={}){
+  const pedidos=[], avisos=[], hecho=[], oye={}, caja0={'liv-avisos':guardado}, ido=[];let habla=true;
+  const caja={navigator:{userAgent:'Mozilla/5.0 (Linux; Android 15) Chrome/140',maxTouchPoints:5},document:{visibilityState:'visible',addEventListener(){}},atob,crypto,TextEncoder,setTimeout,clearTimeout,location:{set href(x){ido.push(x)}},
+    localStorage:{getItem:k=>caja0[k]??null,setItem:(k,v)=>{caja0[k]=v}},sessionStorage:{getItem:()=>null,setItem(){},removeItem(){}},matchMedia:()=>({matches:true}),
+    addEventListener:(q,f)=>{oye[q]=f},removeEventListener:q=>{delete oye[q]},
+    LivApp:{puede:()=>puede,version:()=>version,callado:()=>callado,habla:()=>habla,ponHabla:x=>{habla=x},olvida:()=>hecho.push('olvida'),barre:()=>hecho.push('barre'),
+      suscribe:(llave,pregunta)=>{hecho.push(['suscribe',llave,pregunta]);setTimeout(()=>oye['liv-app']({detail:contesta}))}}};
+  caja.window=caja;
+  const L=vm.runInNewContext(ui('avisa.js')+'\n;LivAvisa',caja);
+  let estado={puesto:false,texto:false,noche:true,llave:LLAVE,a:''};
+  const pide=async c=>{pedidos.push(JSON.parse(JSON.stringify(c)));if(c.avisos&&c.avisos.pon)estado={...estado,puesto:true,texto:c.avisos.texto};if(c.avisos&&c.avisos.quita)estado={...estado,puesto:false};return {avisos:estado,app:ultima}};
+  const seccion=()=>{const e=()=>{const x={hijos:[],textContent:'',append(...h){x.hijos.push(...h)}};return x};const b={};
+    const s=L.seccion({estado,crea:(t,c,x)=>{const r=e();r.textContent=x||'';return r},uno:(t,f)=>{b[t]=f;return e()},haz:q=>q(pide)});return {b,dice:s.hijos.map(h=>h.textContent).join(' ')}};
+  return {L,pide,pedidos,avisos,hecho,oye,ido,seccion,guardado:()=>caja0['liv-avisos'],pon:x=>{estado={...estado,...x}},conecta:()=>L.conecta({pide,aviso:(t,b=[])=>avisos.push([t,b])})};
+}
+test('En la app se ponen sin navegador, y se le dice al servidor que es ella',async()=>{
+  const v=enLaApp();
+  await v.conecta();
+  await v.avisos[0][1][0].hace();
+  assert.deepEqual(v.hecho,['barre',['suscribe',LLAVE,true]]);
+  assert.deepEqual(v.pedidos.at(-1),{avisos:{pon:{endpoint:'https://fcm.googleapis.com/fcm/send/f1',keys:{p256dh:'p',auth:'a'}},texto:true,app:true}});
+  assert.equal(v.guardado(),'1');
+  const no=enLaApp({contesta:{error:'Google no contesta en este aparato.'}});
+  await no.conecta();await no.avisos[0][1][0].hace();
+  assert.match(no.avisos.at(-1)[0],/Google no contesta/);
+  assert.equal(no.pedidos.some(p=>p.avisos),false);
+  const sin=enLaApp({puede:false});
+  await sin.conecta();
+  assert.equal(sin.avisos.length,0);
+  assert.match(sin.seccion().dice,/servicios de Google/);
+});
+test('Si el servidor perdió la ficha, la app pide otra sin preguntar; si la persona los quitó, no',async()=>{
+  const v=enLaApp({guardado:'1'});
+  await v.conecta();
+  assert.deepEqual(v.hecho.slice(1),['olvida',['suscribe',LLAVE,false]]);
+  assert.equal(v.pedidos.at(-1).avisos.app,true);
+  assert.equal(v.avisos.length,0);
+  await v.seccion().b.Quitarlos();
+  assert.equal(v.guardado(),'0');
+  const n=v.hecho.length;
+  await v.conecta();
+  assert.deepEqual(v.hecho.slice(n),['barre']);
+});
+test('En la app se elige si los dice en voz alta, y se avisa si el aparato está en silencio',async()=>{
+  const v=enLaApp({callado:true});v.pon({puesto:true,texto:true});
+  assert.match(v.seccion().dice,/en voz alta aunque LIV esté cerrada.*Ahora mismo está así/);
+  await v.seccion().b['No decirlos en voz alta']();
+  assert.match(v.seccion().dice,/no te los digo/);
+  assert.ok(v.seccion().b['Decirlos en voz alta']);
+});
+test('Una app más nueva se ofrece una vez, y la baja el navegador',async()=>{
+  const v=enLaApp({ultima:2});
+  await v.conecta();
+  assert.match(v.avisos[0][0],/versión nueva de la app/);
+  v.avisos[0][1][0].hace();
+  assert.deepEqual(v.ido,['/LIV.apk']);
+  await v.conecta();
+  assert.equal(v.avisos.filter(a=>/versión nueva/.test(a[0])).length,1);
+});
+test('Tocar un aviso con la app ya abierta abre lo suyo',async()=>{
+  const v=enLaApp(), vistos=[];
+  v.L.tocados(async id=>{vistos.push(id);return true});
+  v.oye['liv-aviso']({detail:'n_9'});
+  await new Promise(r=>setTimeout(r));
+  assert.deepEqual(vistos,['n_9']);
+});

@@ -414,6 +414,30 @@ sudo bash servidor.sh
 5. Y «Añadir una tablet o un teléfono»: sale otro código. En la tablet abre
    esa dirección, pon el código y elige un PIN de seis cifras o más.
 
+LIV PARA ANDROID, LA APP. Es un programa, no el navegador: nunca ves la banda
+de la dirección, y LIV te dice los recordatorios en voz alta aunque esté
+cerrada. La entrega tu propio servidor, ya con su dirección puesta.
+Si ya usas LIV en esa tablet o ese teléfono:
+1. En LIV: Ajustes, «Nube y tablet», «1. Descargar la app».
+2. Abre el archivo descargado y pulsa «Instalar». La primera vez Android te
+   pide permiso para instalar desde el navegador: dáselo y vuelve atrás. Si
+   Google avisa de que no conoce la app, es normal: no está en su tienda.
+3. Vuelve a LIV en el navegador y pulsa «2. Pasar este aparato a la app» y
+   «Abrir LIV y elegir el PIN». El código va puesto.
+4. Dentro de la app, di que sí a los avisos.
+5. Quita el icono de la LIV de antes. Ese navegador ya no puede entrar.
+En un aparato nuevo: abre en Chrome la dirección de tu servidor, pulsa
+«Descargar LIV para Android» y pon el código en la app.
+- La voz es la de LIV, y cada recordatorio gasta de ElevenLabs lo que mide.
+  Si no puede, lo dice la voz de Android. Se quita en ese mismo apartado.
+- Con el aparato en silencio, en vibrar o en «no molestar» no habla.
+- Necesita los servicios de Google del aparato para recibir los avisos.
+- Lo que cambia en LIV le llega solo, sin instalar nada. Si algún día cambia
+  la app, te lo dice y se instala encima.
+- Si cambias de servidor sin llevarte sus datos, quítala y vuelve a ponerla.
+- Google está poniendo más trabas a instalar apps de fuera de su tienda, país a
+  país. Si algún día no te deja, la LIV del navegador sigue funcionando.
+
 COMO APP, EN LA TABLET Y EN EL CELULAR. Es la misma dirección en los dos, y
 cada aparato pide su propio código. Para tenerla con su icono y a pantalla
 completa:
@@ -456,9 +480,9 @@ tablet», «Avisarme aquí». Con «Mandar uno de prueba» ves si te llegan.
   minutos sin tocar ese PC.
 - De 22:00 a 7:00 esto último espera a la mañana. Se cambia ahí mismo.
 - Puedes elegir que no diga de qué se trata hasta que abras LIV.
-- Con LIV cerrada el aviso suena como los de cualquier app: LIV no puede hablar
-  hasta que se abre. Si lo tocas, te lo dice en voz alta. Con la tablet en
-  silencio o «no molestar», llega sin sonido.
+- En la app de Android LIV te dice los recordatorios en voz alta aunque esté
+  cerrada. En el navegador no puede: el aviso suena, y si lo tocas te lo dice.
+  Con la tablet en silencio o «no molestar», llega sin sonido.
 - Un recordatorio lleva «Hecha» y «En 10 minutos». Se contesta desde el propio
   aviso, sin abrir LIV ni poner el PIN: quien tenga la tablet en la mano puede
   pulsarlos, y solo valen para eso. En iPhone y iPad no salen los botones.

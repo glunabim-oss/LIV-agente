@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- La misma letra que ui/icono-liv.svg, centrada en lo que Android no recorta. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+  <group android:scaleX="1.1" android:scaleY="1.1" android:translateX="18.5" android:translateY="18.8">
+    <path android:fillColor="#002047" android:pathData="M13 11h12.5v29.5H46L38.5 53H13z"/>
+    <path android:fillColor="#03b3fe" android:pathData="M43 11 51.5 24.5 44.5 34.7H34z"/>
+  </group>
+</vector>
