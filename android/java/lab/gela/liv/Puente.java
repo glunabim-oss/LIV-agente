@@ -36,6 +36,15 @@ final class Puente {
         ventana.runOnUiThread(() -> Avisos.barre(ventana));
     }
 
+    /** Que la pantalla no se apague: mientras la persona habla con LIV. */
+    @JavascriptInterface
+    public void despierta(boolean si) {
+        ventana.runOnUiThread(() -> {
+            if (si) ventana.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            else ventana.getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        });
+    }
+
     @JavascriptInterface
     public boolean habla() {
         return Casa.notas(ventana).getBoolean("habla", true);

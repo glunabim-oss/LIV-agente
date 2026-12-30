@@ -99,7 +99,7 @@ async function conecta({pide, aviso}){
   // Google ha cambiado la ficha de este aparato: se pide otra sin molestar a la persona, que ya dijo que si.
   if(app && !estado.puesto && guardado() === '1'){ app.olvida(); return suscribe(estado.llave).then(s => pide({avisos:{pon:s.toJSON(), texto:true, app:true}})).catch(() => {}); }
   if(estado.puesto) return repasa(pide, estado).catch(() => {});
-  if(guardado() || !app && Notification.permission === 'denied' || !matchMedia('(pointer: coarse)').matches) return;      // se ofrece una vez, y en la tablet o el telefono
+  if(guardado() || !app && (Notification.permission === 'denied' || !matchMedia('(pointer: coarse)').matches)) return;      // se ofrece una vez, y en la tablet o el telefono
   aviso('¿Te aviso en este aparato aunque LIV esté cerrada? Recordatorios, citas y cuando acabe algo largo que me pidas.', [
     {texto:'Sí, avísame', hace:async () => { try{ await pon(pide, estado); aviso('Puesto. Se cambia en Ajustes, «Nube y tablet».'); }catch(e){ aviso(e.message); } }},
     {texto:'Ahora no', hace:() => { guarda('0'); aviso(''); }}]);

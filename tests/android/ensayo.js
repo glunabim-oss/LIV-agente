@@ -67,11 +67,18 @@ process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a 
   await js(`(()=>{const p=document.getElementById('pin'),o=document.getElementById('otro');p.value=o.value='482915';document.getElementById('hoja').requestSubmit()})()`);
   await hasta(() => js(`location.pathname==='/liv'&&document.readyState==='complete'&&typeof LivAvisa==='object'`), 'LIV', 90);
   exige(true, 'entra en LIV');
+  console.log('     motor web:', (await js('navigator.userAgent')).match(/Chrome\/\S+/)[0], '· tactil:', await js(`matchMedia('(pointer: coarse)').matches`));
   console.log('     3D:', await js(`document.createElement('canvas').getContext('webgl2')?'encendido':'apagado'`));
   const mide = await js(`({ancho:innerWidth*devicePixelRatio,alto:innerHeight*devicePixelRatio,version:LivApp.version(),puede:LivApp.puede(),alta:document.cookie})`);
   const [ancho, alto] = sh('wm size').match(/(\d+)x(\d+)\s*$/).slice(1).map(Number);
   exige(Math.abs(mide.ancho * mide.alto - ancho * alto) < ancho * alto * .02, 'ocupa la pantalla entera', JSON.stringify(mide), ancho, alto);
   exige(mide.alta === '', 'la galleta del aparato no la ve la pagina');
+  await js('LivVela.empieza(()=>{})');
+  const despierta = () => sh('dumpsys window windows').split(/\n\s*Window #/).some(v => /^\d+ Window\{[^}]*lab\.gela\.liv\//.test(v) && v.includes('KEEP_SCREEN_ON'));
+  await hasta(despierta, 'que la pantalla se quede encendida', 10);
+  await js('LivVela.acaba()');
+  await hasta(() => !despierta(), 'que la pantalla pueda apagarse', 10);
+  exige(true, 'mientras se habla con ella la pantalla no se apaga');
   // Los avisos: con Google si el aparato puede. Si no llega hasta el (sin internet), con la ficha puesta a mano: el resto es lo mismo.
   await hasta(() => js(`[...document.querySelectorAll('button')].some(b=>b.offsetParent&&b.textContent.trim()==='Sí, avísame')`), 'el ofrecimiento de avisar', 40);
   foto('2-liv');

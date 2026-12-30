@@ -132,7 +132,7 @@ test('Los botones de un recordatorio se contestan sin abrir LIV; si no llega se 
 function enLaApp({contesta={endpoint:'https://fcm.googleapis.com/fcm/send/f1',keys:{p256dh:'p',auth:'a'}},guardado=null,version=1,ultima=1,callado=false,puede=true}={}){
   const pedidos=[], avisos=[], hecho=[], oye={}, caja0={'liv-avisos':guardado}, ido=[];let habla=true;
   const caja={navigator:{userAgent:'Mozilla/5.0 (Linux; Android 15) Chrome/140',maxTouchPoints:5},document:{visibilityState:'visible',addEventListener(){}},atob,crypto,TextEncoder,setTimeout,clearTimeout,location:{set href(x){ido.push(x)}},
-    localStorage:{getItem:k=>caja0[k]??null,setItem:(k,v)=>{caja0[k]=v}},sessionStorage:{getItem:()=>null,setItem(){},removeItem(){}},matchMedia:()=>({matches:true}),
+    localStorage:{getItem:k=>caja0[k]??null,setItem:(k,v)=>{caja0[k]=v}},sessionStorage:{getItem:()=>null,setItem(){},removeItem(){}},matchMedia:()=>({matches:false}),
     addEventListener:(q,f)=>{oye[q]=f},removeEventListener:q=>{delete oye[q]},
     LivApp:{puede:()=>puede,version:()=>version,callado:()=>callado,habla:()=>habla,ponHabla:x=>{habla=x},olvida:()=>hecho.push('olvida'),barre:()=>hecho.push('barre'),
       suscribe:(llave,pregunta)=>{hecho.push(['suscribe',llave,pregunta]);setTimeout(()=>oye['liv-app']({detail:contesta}))}}};

@@ -8,12 +8,14 @@
      LivVela.sinMicro()       como dar permiso al microfono, segun donde este */
 const LivVela = (() => {
 const FUERA = window.LIV_FUERA || 15000;      // contestar un aviso y volver no la corta; irse, si
-const deMano = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+const app = typeof LivApp === 'undefined' ? null : LivApp;          // la app de Android: con lapiz o raton no se declara tactil, y su pagina no puede pedir la pantalla
+const deMano = () => !!app || typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 let vez = 0, seFue = null, luz = null, reloj = null, desde = 0;
 
-const apaga = () => { if(luz){ luz.release().catch(() => {}); luz = null; } };
+const apaga = () => { if(app) app.despierta(false); if(luz){ luz.release().catch(() => {}); luz = null; } };
 // El navegador la suelta solo al esconder la pagina: por eso se vuelve a pedir al volver.
 function enciende(){
+  if(app){ app.despierta(true); return; }
   if(!navigator.wakeLock || document.visibilityState === 'hidden') return;
   const mia = vez;
   navigator.wakeLock.request('screen').then(l => { if(mia === vez && seFue){ apaga(); luz = l; } else l.release().catch(() => {}); }, () => {});
@@ -39,7 +41,7 @@ if(document.addEventListener){
   document.addEventListener('freeze', fuera);           // la va a parar del todo: ahora o nunca
 }
 
-const sinMicro = () => deMano()
+const sinMicro = () => app ? 'No tengo permiso para usar el micrófono. Dámelo en los Ajustes de Android: Aplicaciones, LIV, Permisos, Micrófono.' : deMano()
   ? 'No tengo permiso para usar el micrófono. En Chrome: ⋮, Configuración, Configuración de sitios, Micrófono, y permite la dirección de LIV. Si ya está permitida, '
     + 'mira en los ajustes de este aparato que Chrome pueda usar el micrófono.'
   : 'No tengo permiso para usar el micrófono. Dáselo a esta ventana en el candado de la barra de direcciones.';
