@@ -464,13 +464,16 @@ class FirmaTests(Caso):
         self.assertIsNone(correo.estado()["firma"])
         self.falla("FIRMA_NADA", correo.firma_imagen)
         hecho = correo.pon_firma(self.logo)
-        self.assertEqual(hecho["firma"], {"ancho": 640, "alto": 200, "muestra": 320, "peso": "1 KB"})
+        self.assertEqual(hecho["firma"], {"ancho": 640, "alto": 200, "muestra": 400, "peso": "1 KB"})
         self.assertEqual(correo.firma_imagen(), (self.logo, "image/png"))
         self.assertEqual(lugar.FIRMA.with_name("firma.png").read_bytes(), self.logo)
         self.assertEqual(lugar.FIRMA.parent, lugar.AGENTE)
         # Otra de otra clase la sustituye, y de la anterior no queda nada.
         correo.pon_firma(gif(200, 60))
-        self.assertEqual(correo.estado()["firma"]["muestra"], 200, "nunca más ancha de lo que es")
+        self.assertEqual(correo.estado()["firma"]["muestra"], 400, "al cambiar de imagen se queda la talla")
+        correo.quita_firma()
+        correo.pon_firma(gif(200, 60))
+        self.assertEqual(correo.estado()["firma"]["muestra"], 200, "sin elegir talla, no se estira")
         self.assertEqual(sorted(p.name for p in lugar.AGENTE.glob("firma.*")), ["firma.gif", "firma.json"])
 
     def test_only_a_real_image_of_the_kinds_every_mail_program_shows(self):
@@ -489,12 +492,19 @@ class FirmaTests(Caso):
 
     def test_how_wide_it_shows_stays_within_reason(self):
         correo.pon_firma(self.logo)
-        for pedido, queda in ((160, 160), (480, 480), (5, 60), (9999, 600), ("240", 240)):
+        for pedido, queda in ((160, 160), (480, 480), (5, 60), (9999, 900), ("240", 240)):
             self.assertEqual(correo.ajusta_firma(pedido)["firma"]["muestra"], queda, pedido)
         self.falla("FIRMA_ANCHO", correo.ajusta_firma, "ancha")
+        correo.quita_firma()
         correo.pon_firma(png(40, 40))
         self.assertEqual(correo.estado()["firma"]["muestra"], 40)
-        self.assertEqual(correo.ajusta_firma(600)["firma"]["muestra"], 40)
+        self.assertEqual(correo.ajusta_firma(600)["firma"]["muestra"], 80, "se estira al doble, y no más")
+        # Lo elegido con las tallas de antes sigue siendo esa talla, no esos píxeles.
+        correo.pon_firma(self.logo)
+        dato = {k: v for k, v in lugar.lee(lugar.FIRMA, {}).items() if k != "tallas"}
+        for antes, ahora in ((160, 240), (320, 400), (480, 640), (450, 450)):
+            lugar.guarda(lugar.FIRMA, {**dato, "muestra": antes})
+            self.assertEqual(correo.estado()["firma"]["muestra"], ahora)
         correo.quita_firma()
         self.falla("FIRMA_NADA", correo.ajusta_firma, 200)
 
@@ -518,7 +528,7 @@ class FirmaTests(Caso):
         self.assertEqual(imagen.get_filename(), "firma.png")
         sena = str(imagen["Content-ID"])
         self.assertRegex(sena, r"^<[0-9.]+@prueba\.test>$", "la seña no lleva el nombre de este PC")
-        self.assertIn(f'<img src="cid:{sena[1:-1]}" width="320" height="100" alt="Ana Ruiz"', pagina)
+        self.assertIn(f'<img src="cid:{sena[1:-1]}" width="400" height="125" alt="Ana Ruiz" style="display:block;border:0;max-width:100%;height:auto"', pagina)
         # Lo que el texto trae va escapado: en la página no hay más etiquetas que las de LIV.
         self.assertIn("12.500 m³/h &lt;aprox.&gt; &amp; la ficha", pagina)
         self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;<br>", pagina)

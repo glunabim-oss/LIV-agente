@@ -60,7 +60,7 @@ const LivEscucha=(()=>{
   }
   async function abre(pidePase,manos){
     const flujo=await LivSonido.abre({echoCancellation:true});      // sin quitar el eco se oiria a si misma
-    let contexto=null, ws=null, cerrada=false, cual=0, espera=[];
+    let contexto=null, ws=null, cerrada=false, cual=0, espera=[], entra=null;
     let suelo=.004, seguidos=0, ultima=performance.now(), dormida=false, desde=0, sumado=0;
     const conectada=()=>{desde=performance.now()}, suelta=()=>{if(desde)sumado+=performance.now()-desde;desde=0};
     const suya={oido:'',caidas:0,cierra,segundos:()=>(sumado+(desde?performance.now()-desde:0))/1000};
@@ -138,7 +138,8 @@ const LivEscucha=(()=>{
         descansa(hayVoz(m.data.fuerza));
         manda(m.data.pcm);
       };
-      contexto.createMediaStreamSource(flujo).connect(nodo);
+      entra={nodo,de:contexto.createMediaStreamSource(flujo)};      // guardados: si no, el navegador puede dejar de atenderlos
+      entra.de.connect(nodo);
     }catch(e){cierra();throw e}
     return suya;
   }

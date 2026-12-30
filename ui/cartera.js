@@ -47,6 +47,7 @@ function fila(p, elegido){
   // El primer clic lo ensena al lado; sobre el que ya esta elegido, abre su ficha.
   li.onclick = () => p.n === elegido ? manos.entra() : manos.elige(p.n);
   li.onkeydown = e => { if(e.key === 'Enter') li.onclick(); };
+  li.opciones = () => [['Abrir su ficha', () => { if(p.n !== elegido) manos.elige(p.n); manos.entra(); }], ['Copiar el nombre', () => LivMenu.copia(p.nombre)]];
   return li;
 }
 function lista(v, o){

@@ -75,8 +75,9 @@ ADORNO = 40                     # una imagen metida en el texto mas pequena que 
 ADJUNTOS = 10                   # archivos que lleva un correo que se envia, como mucho
 FIRMA_PESO = 1024 * 1024        # lo mas que pesa la imagen de la firma: viaja en cada correo
 FIRMA_LADO = 4000               # ...y lo mas que mide, en pixeles
-FIRMA_ANCHOS = (60, 600)        # entre que anchos se ensena la firma en un correo
-FIRMA_ANCHO = 320               # a que ancho se ensena si no se dice otro
+FIRMA_ANCHOS = (60, 900)        # entre que anchos se ensena la firma en un correo
+FIRMA_ANCHO = 400               # a que ancho se ensena si no se dice otro: la «mediana» de ui/buzon.js
+FIRMA_DE_ANTES = {160: 240, 320: 400, 480: 640}   # hasta la 1.11.1 las tallas eran estas, y «grande» se veia pequena
 # Las imagenes que una ventana ensena sin riesgo, y con que extension se guardan. La de la firma
 # tiene que ser de las que entiende cualquier programa de correo.
 IMAGENES = {"image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp", "image/bmp": "bmp"}
@@ -1756,8 +1757,8 @@ def _firma_sitio(ext: str) -> Path:
 
 
 def _ancho_firma(pedido: int, natural: int) -> int:
-    """A que ancho se ensena: entre los limites, y nunca mas ancha de lo que es."""
-    return max(min(FIRMA_ANCHOS[0], natural), min(int(pedido), FIRMA_ANCHOS[1], natural))
+    """A que ancho se ensena: entre los limites, y estirada como mucho al doble de lo que es."""
+    return max(min(FIRMA_ANCHOS[0], natural), min(int(pedido), FIRMA_ANCHOS[1], natural * 2))
 
 
 def firma() -> dict | None:
@@ -1771,6 +1772,8 @@ def firma() -> dict | None:
         pesa = _firma_sitio(FIRMA_TIPOS[tipo]).stat().st_size
     except (KeyError, TypeError, ValueError, OSError):
         return None
+    if dato.get("tallas") != 2:
+        muestra = FIRMA_DE_ANTES.get(muestra, muestra)
     if ancho < 1 or alto < 1 or not 0 < pesa <= FIRMA_PESO:
         return None
     return {"tipo": tipo, "ancho": ancho, "alto": alto, "muestra": _ancho_firma(muestra, ancho), "pesa": pesa}
@@ -1813,6 +1816,7 @@ def pon_firma(datos: bytes) -> dict:
     if len(datos) > FIRMA_PESO:
         raise Fallo(f"Esa imagen pesa {_peso(len(datos))} y la firma viaja en cada correo: como mucho "
                     f"{_peso(FIRMA_PESO)}.", "FIRMA_GRANDE", 413)
+    antes = firma()                                # al cambiar la imagen se queda la talla que se habia elegido
     sitio = _firma_sitio(FIRMA_TIPOS[tipo])
     try:
         sitio.parent.mkdir(parents=True, exist_ok=True)
@@ -1822,7 +1826,7 @@ def pon_firma(datos: bytes) -> dict:
         for otra in set(FIRMA_TIPOS.values()) - {FIRMA_TIPOS[tipo]}:
             _firma_sitio(otra).unlink(missing_ok=True)
         lugar.guarda(lugar.FIRMA, {"de": cual["direccion"], "tipo": tipo, "ancho": ancho, "alto": alto,
-                                   "muestra": _ancho_firma(FIRMA_ANCHO, ancho)})
+                                   "muestra": antes["muestra"] if antes else min(FIRMA_ANCHO, ancho), "tallas": 2})
     except OSError as exc:
         raise Fallo(f"No se ha podido guardar la imagen de la firma ({type(exc).__name__}).", "FIRMA_DISCO",
                     500) from exc
@@ -1839,7 +1843,7 @@ def ajusta_firma(ancho) -> dict:
     except (TypeError, ValueError):
         raise Fallo("Ese ancho no es un número.", "FIRMA_ANCHO", 400) from None
     dato = lugar.lee(lugar.FIRMA, {})
-    dato["muestra"] = _ancho_firma(pedido, puesta["ancho"])
+    dato["muestra"], dato["tallas"] = _ancho_firma(pedido, puesta["ancho"]), 2
     try:
         lugar.guarda(lugar.FIRMA, dato)
     except OSError as exc:
@@ -1886,7 +1890,7 @@ def _en_html(texto: str, sena: str, puesta: dict | None, nombre: str, cita: str 
         ancho = puesta["muestra"]
         alto = max(1, round(puesta["alto"] * ancho / puesta["ancho"]))
         pie = (f'<p style="margin:14px 0 0"><img src="cid:{sena}" width="{ancho}" height="{alto}" '
-               f'alt="{html.escape(nombre or "Firma", quote=True)}" style="display:block;border:0"></p>')
+               f'alt="{html.escape(nombre or "Firma", quote=True)}" style="display:block;border:0;max-width:100%;height:auto"></p>')     # en un telefono, a lo que quepa
     return ('<html><body><div style="font-family:Calibri,Arial,Helvetica,sans-serif;font-size:11pt">'
             + (formato.escribe(rico, _con_enlaces) if rico else _con_enlaces(texto)) + "</div>\n" + pie
             # Lo que se contesta va debajo de la firma, como en cualquier programa de correo.

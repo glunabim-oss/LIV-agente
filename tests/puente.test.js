@@ -2841,11 +2841,11 @@ test('Sin correo puesto, soltar un archivo dice qué falta y no sube nada',async
 
 
 // ───── La imagen de la firma ────────────────────────────────────────
-const FIRMA={ancho:640,alto:200,muestra:320,peso:'18 KB'};
+const FIRMA={ancho:640,alto:200,muestra:400,peso:'18 KB'};
 const conFirma=firma=>({...ESTADO,correo:{...CON_CORREO.correo,firma}});
 // Un navegador de mentira para rehacer la imagen: `mide` es lo que mide la que se elige; `pesa`, lo que
 // pesaría cada intento (PNG y JPG) según el ancho al que se pinte; `hueca`, si tiene partes transparentes.
-function lienzos(c,{mide=[1920,600],pesa=()=>({png:40000,jpg:30000}),hueca=false,rota=false}={}){
+function lienzos(c,{mide=[3200,1000],pesa=()=>({png:40000,jpg:30000}),hueca=false,rota=false}={}){
   const hechos=[];
   c.createImageBitmap=async archivo=>{if(rota)throw Error('no es una imagen');return {width:mide[0],height:mide[1],de:archivo}};
   const crea=c.document.createElement;
@@ -2883,20 +2883,23 @@ test('La caja del correo ofrece poner una imagen de firma: se rehace más peque�
   assert.equal(campo.clics,1);
   const foto={name:'logo.png',size:5*1024*1024,type:'image/png'};
   await eligeFirma(firma,foto);
-  // Una imagen de 1920 de ancho se pinta a 960: viaja en cada correo. Sin transparencias, lo que menos pese.
-  assert.deepEqual(hechos.filter(h=>h[0]!=='suelta'),[['pinta',960,300],['png',960,300,undefined],['jpg',960,300,.9]]);
+  // Una imagen de 3200 de ancho se pinta a 1600: viaja en cada correo. Sin transparencias, lo que menos pese.
+  assert.deepEqual(hechos.filter(h=>h[0]!=='suelta'),[['pinta',1600,500],['png',1600,500,undefined],['jpg',1600,500,.9]]);
   assert.deepEqual([subida.type,subida.size],['image/jpeg',30000]);
   assert.equal(v.cabeceras.filter(c=>c[0]==='correo_firma')[0][1]['Content-Type'],'application/octet-stream');
   // Ya puesta: se ve, dice a qué ancho va y ofrece las tallas que la imagen da de sí.
-  assert.match(firma.children[0].textContent,/^Firma: esta imagen va al pie de cada correo que envío por ti, a 320 píxeles de ancho \(18 KB\)/);
+  assert.match(firma.children[0].textContent,/^Firma: esta imagen va al pie de cada correo que envío por ti, a 400 píxeles de ancho \(18 KB\)/);
   const [,img,tallas]=firma.children;
-  assert.deepEqual([img.tag,img.alt,img.width,img.src],['img','Tu imagen de firma',320,'blob:firma-3']);
+  assert.deepEqual([img.tag,img.alt,img.width,img.src],['img','Tu imagen de firma',400,'blob:firma-3']);
   assert.deepEqual(tallas.children.map(b=>[b.textContent,b.className,b.title]),
-    [['pequeña','','160 píxeles de ancho'],['mediana','anchoactivo','320 píxeles de ancho'],['grande','','480 píxeles de ancho']]);
+    [['pequeña','','240 píxeles de ancho'],['mediana','anchoactivo','400 píxeles de ancho'],['grande','','640 píxeles de ancho'],['muy grande','','800 píxeles de ancho']]);
   assert.deepEqual(firma.children.filter(k=>k.tag==='button').map(b=>b.textContent),['cambiar la imagen','quitar la imagen']);
-  await tallas.children[2].onclick();await espera();
-  assert.deepEqual(v.llamo('correo_firma').at(-1)[1],{ancho:480});
-  assert.equal(firma.children[1].width,480);
+  assert.doesNotMatch(firma.children[0].textContent,/borrosa/);
+  await tallas.children[3].onclick();await espera();
+  assert.match(firma.children[0].textContent,/La imagen mide 640: a este tamaño puede verse borrosa/);
+  await firma.children[2].children[2].onclick();await espera();
+  assert.deepEqual(v.llamo('correo_firma').at(-1)[1],{ancho:640});
+  assert.equal(firma.children[1].width,640);
   assert.equal(firma.children[2].children[2].className,'anchoactivo');
   await boton(firma,'quitar la imagen').onclick();await espera();
   assert.deepEqual(v.llamo('correo_firma').at(-1)[1],{quita:true});
@@ -2945,14 +2948,14 @@ test('Un GIF pequeño pasa tal cual; lo que no es una imagen se dice, y lo que e
   assert.equal(firma.children[0].textContent,'No se ha puesto: Eso no es una imagen que pueda usar de firma. Vale un PNG o un JPG.');
 });
 
-test('Con una firma ya puesta, la caja la enseña al abrirse; una imagen pequeña no ofrece tallas que la estiren',async()=>{
+test('Con una firma ya puesta, la caja la enseña al abrirse; una imagen pequeña no ofrece tallas que la estiren a más del doble',async()=>{
   const v=await abre({correo_firma_ve:()=>new Blob(['12345'])},{estado:{correo:{...CON_CORREO.correo,firma:{ancho:200,alto:80,muestra:200,peso:'4 KB'}}},
     prepara:c=>{c.URL={createObjectURL:b=>'blob:firma-'+b.size,revokeObjectURL(){}}}});
   const firma=cajaFirma(v);
   await espera();
   assert.equal(v.llamo('correo_firma_ve').length,1);
   assert.deepEqual([firma.children[1].src,firma.children[1].width],['blob:firma-5',200]);
-  assert.deepEqual(firma.children[2].children.map(b=>[b.textContent,b.title]),[['pequeña','160 píxeles de ancho']]);
+  assert.deepEqual(firma.children[2].children.map(b=>[b.textContent,b.title]),[['pequeña','240 píxeles de ancho'],['mediana','400 píxeles de ancho']]);
 });
 
 // ───── La voz de LIV, puesta de fábrica ─────────────────────────────

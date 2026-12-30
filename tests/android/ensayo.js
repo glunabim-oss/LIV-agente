@@ -179,9 +179,10 @@ process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a 
   await pausa(1500);
   await js(`ensayo.dice('otra')`);
   await pausa(4000);
-  exige(await js('ensayo.tonos') === 0, 'escuchando, algo parecido no la llama');
   const como = () => js(`JSON.stringify({tonos:ensayo.tonos,trozos:ensayo.dichos.length,ultimos:ensayo.dichos.slice(-3),contexto:ensayo.c.state,va:ensayo.c.currentTime,pistas:ensayo.pistas.map(p=>p.readyState),espera:LivAtenta.despierta()})`);
   console.log('     tras lo parecido:', await como());
+  exige(await js('ensayo.dichos.length') > 0, 'el sonido del microfono le llega');
+  exige(await js('ensayo.tonos') === 0, 'escuchando, algo parecido no la llama');
   await js(`ensayo.dice('llama')`);
   try{ await hasta(() => js('ensayo.tonos===1'), 'que oiga su nombre por el microfono', 30); }finally{ console.log('     tras su nombre:', await como()); }
   exige(true, 'dices «Oye LIV» y te atiende');

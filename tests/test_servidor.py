@@ -984,7 +984,7 @@ class PiezasDelCorreoTests(Caso):
         logo = png(640, 200)
         codigo, _, crudo = self.pide("/api/correo_firma", archivo=logo)
         self.assertEqual(codigo, 200, crudo)
-        self.assertEqual(json.loads(crudo)["correo"]["firma"], {"ancho": 640, "alto": 200, "muestra": 320, "peso": "1 KB"})
+        self.assertEqual(json.loads(crudo)["correo"]["firma"], {"ancho": 640, "alto": 200, "muestra": 400, "peso": "1 KB"})
         codigo, cabeceras, cuerpo = self.pide("/api/correo_firma_ve")
         self.assertEqual((codigo, cabeceras["Content-Type"], cuerpo), (200, "image/png", logo))
         self.assertEqual(self.dice("correo_firma", {"ancho": 200})[1]["correo"]["firma"]["muestra"], 200)

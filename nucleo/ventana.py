@@ -38,6 +38,7 @@ def navegador() -> Path | None:
 # Donde guarda el navegador, en el archivo de ajustes de un perfil, a que direcciones ha
 # dejado usar el microfono. La clave de cada una es «direccion,*»; 1 es permitido y 2 bloqueado.
 MICROFONO = ("profile", "content_settings", "exceptions", "media_stream_mic")
+COPIADO = ("profile", "content_settings", "exceptions", "clipboard")      # leer lo copiado: el «Pegar» de su menu
 PERMITIDO, BLOQUEADO = 1, 2
 _LOCAL = re.compile(r"^http://127\.0\.0\.1:\d+,\*$")
 
@@ -54,8 +55,8 @@ def origen(enlace: str) -> str:
     return f"http://127.0.0.1:{puerto}"
 
 
-def concede_microfono(perfil: Path, direccion: str) -> str:
-    """Deja el microfono permitido a la direccion de LIV en el perfil de su ventana.
+def concede_microfono(perfil: Path, direccion: str, cual: tuple = MICROFONO) -> str:
+    """Deja el microfono (o lo que se diga en `cual`) permitido a la direccion de LIV en el perfil de su ventana.
 
     Sin esto el navegador lo pregunta, y con un puerto distinto en cada arranque lo
     preguntaba todas las veces. El perfil es solo de esta ventana: no es el navegador de la
@@ -76,7 +77,7 @@ def concede_microfono(perfil: Path, direccion: str) -> str:
     if not isinstance(dato, dict):
         return ""
     permisos = dato
-    for parte in MICROFONO:
+    for parte in cual:
         if parte not in permisos:
             permisos[parte] = {}
         permisos = permisos[parte]
@@ -208,6 +209,7 @@ def abre(enlace: str, perfil: Path, medida: str = "1180,860"):
     try:
         perfil.mkdir(parents=True, exist_ok=True)
         concede_microfono(perfil, enlace)         # antes de abrir: el navegador lo lee al arrancar
+        concede_microfono(perfil, enlace, COPIADO)
         return subprocess.Popen(
             [str(programa), "--app=" + enlace, "--user-data-dir=" + str(perfil),
              "--window-size=" + medida, "--no-first-run", "--no-default-browser-check",

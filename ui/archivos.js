@@ -54,6 +54,8 @@ function fila(a){
   li.append(crea('span', 'fi-tipo ' + color, t), de, ...(a.favorito ? [crea('span', 'fi-si', '★')] : []), crea('em', '', cuando(a.cuando)));
   li.onclick = () => mira(a.id);
   li.onkeydown = e => { if(e.key === 'Enter') mira(a.id); };
+  li.opciones = () => [['Abrir', async () => { await mira(a.id); if(v.f && v.f.id === a.id && v.f.abre) $('fiAbre').onclick(); }],
+    ['Ver aquí', li.onclick], ['Abrir su carpeta', () => carpeta({id:a.id})], ['Copiar el nombre', () => LivMenu.copia(a.nombre)]];
   return li;
 }
 function pinta_lista(){

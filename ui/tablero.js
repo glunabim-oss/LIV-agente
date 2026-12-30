@@ -244,6 +244,7 @@ function tarea(t){
     que.onkeydown = e => { if(e.key === 'Enter') que.onclick(); };
   }
   li.append(marca, que, quita);
+  li.opciones = () => [...(t.hecha ? [] : [['Cambiarla', que.onclick]]), [t.hecha ? 'Volver a dejarla pendiente' : 'Marcar como hecha', marca.onclick], ['Borrarla', quita.onclick]];
   if(t.nota && !t.hecha) li.append(crea('span', 'tarea-nota', t.nota));
   // Debajo, lo que hay que saber de ella: su prioridad, para cuando es (lo dice el servidor: «hoy 10:00»,
   // «mar 29»), cuando la recuerda LIV, cada cuanto se repite y de que proyecto es.

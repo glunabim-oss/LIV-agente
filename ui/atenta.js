@@ -44,7 +44,9 @@ const LivAtenta=(()=>{
       const o={flujo,contexto,previos:[],cola:[],suelo:.004,habla:0,empieza:true,ocupado:false,tras:null};
       const nodo=new AudioWorkletNode(contexto,'liv-entra',{numberOfOutputs:0});
       nodo.port.onmessage=m=>entra(o,m.data);
-      contexto.createMediaStreamSource(flujo).connect(nodo);
+      // Se guardan los dos: a una entrada de sonido que nadie guarda, el navegador puede dejar de atenderla.
+      Object.assign(o,{nodo,entrada:contexto.createMediaStreamSource(flujo)});
+      o.entrada.connect(nodo);
       if(!quiere||fuera()||!manos.libre()){flujo.getTracks().forEach(t=>t.stop());contexto.close().catch(()=>{});return}
       flujo.getTracks().forEach(t=>{t.onended=()=>{if(oido===o){cierra();manos.cambia('')}}});    // se ha desenchufado
       oido=o;manos.cambia('atenta');

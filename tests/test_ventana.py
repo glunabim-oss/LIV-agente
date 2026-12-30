@@ -59,6 +59,12 @@ class PermisoTests(Caso):
         self.assertNotIn("clave-secreta", self.archivo.read_text(encoding="utf-8"))
         self.assertEqual([p.name for p in self.archivo.parent.iterdir()], ["Preferences"], "sin restos")
 
+    def test_pasting_is_allowed_apart_from_the_microphone(self):
+        ventana.concede_microfono(self.perfil, LIV)
+        self.assertEqual(ventana.concede_microfono(self.perfil, LIV, ventana.COPIADO), "puesto")
+        dato = json.loads(self.archivo.read_text(encoding="utf-8"))["profile"]["content_settings"]["exceptions"]
+        self.assertEqual(dato, {"media_stream_mic": {MIA: {"setting": 1}}, "clipboard": {MIA: {"setting": 1}}})
+
     def test_what_the_browser_had_saved_stays(self):
         self.guarda({"browser": {"window_placement": {"left": 10, "top": 20}},
                      "profile": {"name": "LIV", "content_settings": {"exceptions": {

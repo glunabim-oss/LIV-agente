@@ -194,6 +194,7 @@ function fila_tarea(t, en_su_obra){             // en la ficha de su proyecto, r
   }
   li.append(marca, que);
   if(t.nota && !t.hecha && !(en_su_obra && t.titulo)) li.append(crea('span', 'tarea-nota', t.nota));
+  li.opciones = () => [...(que.onclick ? [['Cambiar la tarea', () => manos.editaTarea(t)]] : []), [marca.title, () => manos.tarea({n:t.n, hecha:!t.hecha})]];
   return li;
 }
 function fila_del_dia(t){                        // en la lista de un dia: a que hora y si corre prisa
@@ -231,6 +232,7 @@ function pinta_mes(){
       else pinta_mes();
       if(manos && manos.diaElegido) manos.diaElegido(dia, true);
     };
+    b.opciones = () => [['Nueva tarea este día', () => { b.onclick(); manos.nuevaTarea(); }], ['Ver el día', b.onclick]];
     todas.push(b);
   }
   $('calendario').replaceChildren(...todas);
@@ -254,6 +256,7 @@ function pinta_dia(){
               crea('span', 'que', c.titulo + (c.lugar ? ' · ' + c.lugar : '') + (c.repite ? ' · se repite' : '')));
     li.onclick = () => manos.cita(c.n);
     li.onkeydown = e => { if(e.key === 'Enter') li.onclick(); };
+    li.opciones = () => [['Abrir en tu calendario', li.onclick]];
     return li;
   }), ...tareas.map(fila_del_dia)] : [vacio(mes.datos ? 'Nada apuntado este día. Dime «apúntame una reunión el jueves a las 10» y aparecerá aquí.'
                         : 'Mirando la agenda…')]));
@@ -329,6 +332,13 @@ function su_proyecto(v, abierto){
   };
   p.append(cual);
   return p;
+}
+// Lo que se pide de un correo de la lista sin abrirlo antes: se abre, y se pulsa su boton.
+const sus_botones = () => [...$('abierto').querySelectorAll('.hacer button')].filter(b => !b.hidden && !b.disabled);
+async function abre_y(li, c, cual_){
+  await li.onclick();
+  const abierto = buzon.vista && buzon.vista.abierto, b = abierto && abierto.n === c.n && sus_botones().find(x => x.textContent === cual_);
+  if(b) b.click();
 }
 async function trae_correo(pide){
   const pedido = ++buzon.pedido;
@@ -444,6 +454,8 @@ function pinta_correo(){
     li.append(crea('span', 'sigla', siglas(c.quien)), datos, cuando);
     li.onclick = () => trae_correo({abre:c.n, carpeta:lista.carpeta});
     li.onkeydown = e => { if(e.key === 'Enter') li.onclick(); };
+    li.opciones = () => [['Abrir', li.onclick], ...(lista.sitio === 'borradores' ? [['Seguir escribiéndolo', 'Seguir escribiéndolo']]
+      : [['Responder', 'Responder'], ['Reenviar', 'Reenviar'], ['Crear tarea', 'Crear tarea'], ['Resumir con LIV', 'Resúmelo']]).map(([dice, cual_]) => [dice, () => abre_y(li, c, cual_)])];
     return li;
   }));
   if(entrada && buzon.filtro && !hilos.length && lista.correos.length)
@@ -876,6 +888,8 @@ function pinta_contactos(){
     if(c.favorito){ const e = crea('i', 'ge-fija', '★'); e.title = 'Favorito'; li.append(e); }
     li.onclick = () => elige(c.n);
     li.onkeydown = e => { if(e.key === 'Enter') elige(c.n); };
+    li.opciones = () => [['Ver su ficha', li.onclick], ...(c.correo ? [['Escribirle un correo', () => { pon('correo'); escribe_correo({para:c.correo}); }], ['Copiar su correo', () => LivMenu.copia(c.correo)]] : []),
+      ...(c.telefono ? [['Copiar su teléfono', () => LivMenu.copia(c.telefono)]] : [])];
     return li;
   }) : [vacio(!v ? 'Mirando los contactos…' : todos.length ? 'Nadie encaja con «' + gente.busca.trim() + '».'
                 : 'Aún no hay nadie. Añádelo aquí al lado, o dímelo: «apunta a Luis Ortega, de Hidrotec».')]));
@@ -1418,6 +1432,8 @@ function arranca(m){
   LivSemana.arranca({escena:manos.escena, cita:manos.cita, tarea:t => manos.editaTarea(t), obra:abre_entrega, mia:a => { pon('monday'); LivMonday.mira(a.t, a.id, true); },
     elige:dia => { const otro = dia.slice(0, 7) !== mes.anio + '-' + dos(mes.mes); al_dia(dia); if(otro) trae_mes(); else pinta_mes(); if(manos.diaElegido) manos.diaElegido(dia, true); }});
   LivCelular.arranca({vuelve, escena:cual});
+  LivMenu.arranca({escribe:manos.escribe, pregunta:LivMarco.foco, ajustes:() => { $('ajustes').open = true; }, dice:manos.avisa});
+  $('abierto').opciones = () => sus_botones().map(b => [b.textContent, () => b.click()]);
   LivMarco.arranca({busca:async texto => (await manos.escena({cual:'busca', texto})).hay, pregunta:manos.di, elige:abre_hallado, haz:haz_apunte});
   LivEquipo.arranca({pide:cuerpo => manos.procesos(cuerpo), resumen:manos.refresca, pantalla:() => manos.di('Mira mi pantalla'), archivo:id => { pon('archivos'); LivArchivos.mira(id); },
     escucha:manos.pruebaVoz, hayVoz:manos.hayVoz, ajuste:manos.ajuste, apunte:d => LivMarco.pinta({equipo:d})});

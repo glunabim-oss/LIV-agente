@@ -280,6 +280,18 @@ firma, la voz, el micrófono y los altavoces, la clave y cerrar.
 
 El PC solo se mide mientras su panel está a la vista.
 
+EL BOTÓN DERECHO DEL RATÓN
+--------------------------
+Enseña lo que LIV puede hacer con lo que tienes debajo:
+
+- Un correo de la lista: abrirlo, responder, reenviar, crear una tarea o
+  resumirlo. Una tarea, un día, una cita, una persona, un proyecto o un
+  archivo: lo suyo.
+- Texto elegido: copiarlo, o preguntarle a LIV por eso.
+- Donde se escribe: cortar, copiar, pegar y deshacer. LIV lee lo que tienes
+  copiado solo cuando pulsas «Pegar». Con Mayúsculas sale el del corrector
+  ortográfico.
+
 EN QUÉ PC FUNCIONA
 ------------------
 En cualquier Windows 10 u 11 de 64 bits con Edge o Chrome e internet.
@@ -1037,9 +1049,10 @@ hablar con LIV, y sin gastar créditos:
 TU FIRMA CON IMAGEN. En "Ajustes", "Correo y firma", "poner imagen de firma":
 elige tu logo o tu firma escaneada (PNG, JPG o GIF). Va al pie de cada correo
 que LIV envía por ti o deja en borradores, y la caja de permiso lo avisa.
-Eliges el tamaño (pequeña, mediana o grande) y la puedes cambiar o quitar ahí
-mismo. LIV la guarda reducida, para que el correo no pese. Las invitaciones
-de la agenda no la llevan.
+Eliges el tamaño (pequeña, mediana, grande o muy grande) y la puedes cambiar o
+quitar ahí mismo. En un teléfono se ajusta al ancho de la pantalla. LIV la
+guarda reducida, para que el correo no pese. Las invitaciones de la agenda no
+la llevan. Cada LIV tiene la suya: la del PC y la de la tablet se ponen aparte.
 
 Lo que hace y lo que no:
 - Leer no cambia nada en tu buzón: no marca los correos como leídos, no los

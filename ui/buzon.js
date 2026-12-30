@@ -14,7 +14,7 @@ const CORREOS_SABIDOS=/@(gmail\.com|googlemail\.com|yahoo\.[a-z.]+|ymail\.com|ro
 // ───── La imagen de la firma ──────────────────────────────────────────
 // Se rehace aqui antes de guardarla: mas pequena (viaja en cada correo) y sin los datos que una foto lleva
 // escondidos (donde y con que se hizo). Un GIF pequeno pasa tal cual, por si se mueve.
-const FIRMA_PESO=1024*1024, FIRMA_ANCHO=960, FIRMA_TALLAS=[['pequeña',160],['mediana',320],['grande',480]];
+const FIRMA_PESO=1024*1024, FIRMA_ANCHO=1600, FIRMA_TALLAS=[['pequeña',240],['mediana',400],['grande',640],['muy grande',800]];
 async function paraFirma(archivo){
   if(archivo.type==='image/gif'&&archivo.size<=FIRMA_PESO)return archivo;
   let dibujo;
@@ -62,14 +62,15 @@ function cajaFirma(){
       caja.replaceChildren(dice,pon,elige);
       return;
     }
-    dice.textContent=dicho||'Firma: esta imagen va al pie de cada correo que envío por ti, a '+f.muestra+' píxeles de ancho ('+f.peso+'). Se guarda en LIV.';
+    dice.textContent=dicho||'Firma: esta imagen va al pie de cada correo que envío por ti, a '+f.muestra+' píxeles de ancho ('+f.peso+'). Se guarda en LIV.'
+      +(!dicho&&f.muestra>f.ancho?' La imagen mide '+f.ancho+': a este tamaño puede verse borrosa. Si la tienes más grande, cámbiala.':'');
     const img=document.createElement('img');
     img.alt='Tu imagen de firma';img.width=f.muestra;
     const tallas=document.createElement('div');
     tallas.className='anchos';
-    // Solo las tallas que la imagen da de si: no se estira.
-    for(const [nombre,ancho] of FIRMA_TALLAS.filter(([,ancho],i)=>ancho<=f.ancho||i===0)){
-      const b=document.createElement('button'), queda=Math.min(ancho,f.ancho);
+    // Solo las tallas que la imagen da de si: se estira como mucho al doble.
+    for(const [nombre,ancho] of FIRMA_TALLAS.filter(([,ancho],i)=>ancho<=f.ancho*2||i===0)){
+      const b=document.createElement('button'), queda=Math.min(ancho,f.ancho*2);
       b.type='button';b.textContent=nombre;b.title=queda+' píxeles de ancho';
       if(f.muestra===queda)b.className='anchoactivo';
       b.onclick=async()=>{

@@ -109,7 +109,7 @@ function abre(contesta=()=>null,guarda=()=>null,piezas={}){
     setTimeout:(fn,ms)=>relojes.push({fn,ms}),clearTimeout:n=>{if(relojes[n-1])relojes[n-1].fn=null},
   };
   vm.createContext(caja);
-  vm.runInContext('var innerWidth=1400,innerHeight=800,history={pushState(){}},addEventListener=()=>{},matchMedia=()=>({matches:'+!!piezas.celular+'});'+ui('celular.js')+'\n'+ui('entregado.js')+ui('cobro.js')+ui('cartera.js')+'\n'+ui('gente.js')+ui('antes.js')+ui('equipo.js')+ui('archivos.js')+'\n'+ui('reuniones.js')+'\n'+ui('cuaderno.js')+'\n'+ui('conexiones.js')+'\n'+ui('elige.js')+ui('tablon.js')+'\n'+ui('sistema.js')+'\n'+ui('cambios.js')+'\n'+ui('monday.js')+'\n'+ui('carta.js')+'\n'+ui('semana.js')+'\n'+ui('marco.js')+'\n'+ui('escenas.js')+'\nthis.E=LivEscenas;this.R=LivReuniones;',caja);
+  vm.runInContext('var innerWidth=1400,innerHeight=800,history={pushState(){}},addEventListener=()=>{},matchMedia=()=>({matches:'+!!piezas.celular+'});'+ui('celular.js')+'\n'+ui('menu.js')+'\n'+ui('entregado.js')+ui('cobro.js')+ui('cartera.js')+'\n'+ui('gente.js')+ui('antes.js')+ui('equipo.js')+ui('archivos.js')+'\n'+ui('reuniones.js')+'\n'+ui('cuaderno.js')+'\n'+ui('conexiones.js')+'\n'+ui('elige.js')+ui('tablon.js')+'\n'+ui('sistema.js')+'\n'+ui('cambios.js')+'\n'+ui('monday.js')+'\n'+ui('carta.js')+'\n'+ui('semana.js')+'\n'+ui('marco.js')+'\n'+ui('escenas.js')+'\nthis.E=LivEscenas;this.R=LivReuniones;',caja);
   vm.runInContext('this.LivEquipo=LivEquipo',caja);
   const E=caja.E;
   E.arranca(manos);
@@ -2232,4 +2232,12 @@ test('En un teléfono, tocar un correo lo abre en el sitio de la lista; cambiar 
   assert.equal(v.body.dataset.ficha,'correo');
   v.ids.correoSitios.children[1].onclick();
   assert.equal(v.body.dataset.ficha,undefined);
+});
+
+test('El botón derecho sobre un correo de la lista: lo abre y pulsa lo suyo',async()=>{
+  const lista={sitio:'entrada',carpeta:'INBOX',correos:[{n:3,quien:'Luis Ortega',asunto:'Dudas',leido:true}],total:1,sin_leer:0}, cuenta={puesta:true,direccion:'ana@prueba.test'};
+  const v=abre(p=>p.cual!=='correo'?null:p.abre?{cuenta,lista,abierto:{n:3,carpeta:'INBOX',de:'Luis Ortega',asunto:'Dudas',fecha:'ayer',texto:'Hola',contesta:{a:'luis@prueba.test',asunto:'RE: Dudas'}}}:{cuenta,lista,abierto:null});
+  v.E.pon('correo');await v.espera();
+  const son=v.ids.correos.children[0].opciones();
+  assert.deepEqual(plano(son.map(o=>o[0])),['Abrir','Responder','Reenviar','Crear tarea','Resumir con LIV']);
 });
