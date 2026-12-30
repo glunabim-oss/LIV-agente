@@ -9,7 +9,7 @@ from unittest import mock
 from nucleo import agenda, al_terminar, aparatos, avisos, cofre, empuja, enlace, lugar, pestillo, recados, red, tareas, trabajos, webpush
 from nucleo.errores import Fallo
 from tests.apoyo import casa_de_prueba
-from tests.test_nube import HAY_SERVIDOR, Casa
+from tests.test_nube import HAY_SERVIDOR, Casa, Navegador
 
 try:
     from cryptography.hazmat.primitives.asymmetric import ec
@@ -248,7 +248,7 @@ class AvisarTests(unittest.TestCase):
         empuja._encola("nuevo", "a", "b", True, ahora=time.time() + empuja.GUARDA + 9)
         self.assertEqual([x["id"] for x in empuja._todo()["salidos"]], ["nuevo"], "no se guardan para siempre")
         empuja.reparte()
-        self.assertEqual(set(self.leidos()[0]), {"id", "titulo", "texto"}, "en el aviso no viaja que se abre")
+        self.assertEqual(set(self.leidos()[0]), {"id", "titulo", "texto", "botones"}, "en el aviso no viaja que se abre")
 
     def test_each_kind_knows_what_it_opens(self):
         recados.deja("n_1", "novedades", {"clase": "reunion", "titulo": "Obra", "texto": "Ya está el acta."}, t=DIA)
@@ -273,6 +273,66 @@ class AvisarTests(unittest.TestCase):
         self.assertEqual((va["que"], va["di"][:28]), ("tarea", "Recordatorio: Llamar a Marta"))
         self.assertTrue(tareas.una(1)["avisada"], "lo ha tocado: ni aqui ni en el PC se repite")
         self.assertEqual(recados.dame(), [])
+
+    def suena(self, **suyo):
+        """Una tarea cuyo recordatorio acaba de llegar a la tablet."""
+        ahora = dt.datetime.now().replace(second=0, microsecond=0)
+        tareas.pon("Llamar a Marta", ahora.date().isoformat(), **suyo)
+        lugar.guarda(lugar.TAREAS, {**tareas._todo(), "tareas": [{**tareas.una(1), "aviso": ahora.isoformat(timespec="minutes"), "avisada": False}]})
+        empuja.da_vuelta(time.time())
+        empuja.da_vuelta(time.time() + empuja.ANTES + 1)
+        return self.leidos()[-1]
+
+    def test_done_and_later_are_answered_from_the_notice(self):
+        x = self.suena()
+        self.assertEqual(x["botones"], ["hecha", "luego"])
+        antes = dt.datetime.now()
+        empuja.contesta(x["id"], "luego")
+        t = tareas.una(1)
+        falta = (dt.datetime.fromisoformat(t["aviso"]) - antes).total_seconds() / 60
+        self.assertTrue(10 <= falta <= 11 and not t["avisada"] and not t["hecha"], (falta, t))
+        empuja.contesta(x["id"], "luego")
+        self.assertEqual(tareas.una(1)["aviso"], t["aviso"], "pulsarlo en dos aparatos no lo retrasa mas")
+        empuja.contesta(x["id"], "hecha")
+        self.assertTrue(tareas.una(1)["hecha"])
+        empuja.contesta(x["id"], "luego")
+        self.assertTrue(tareas.una(1)["hecha"])
+        for cual, que, code in (("otro", "hecha", "AVISO_VIEJO"), (x["id"], "borra", "AVISO_QUE")):
+            with self.assertRaises(Fallo) as c:
+                empuja.contesta(cual, que)
+            self.assertEqual(c.exception.code, code)
+
+    def test_a_repeated_one_goes_back_to_its_hour(self):
+        x = self.suena(repite="diaria")
+        hora = tareas.una(1)["aviso"][11:]
+        empuja.contesta(x["id"], "luego")
+        self.assertNotEqual(tareas.una(1)["aviso"][11:], hora)
+        empuja.contesta(x["id"], "hecha")
+        otra = tareas.una(tareas.una(1)["sigue"])
+        self.assertEqual((otra["aviso"][11:], otra["era"]), (hora, ""))
+        empuja.contesta(x["id"], "hecha")
+        self.assertEqual(len(tareas._todo()["tareas"]), 2, "hecha dos veces no deja dos siguientes")
+
+    def test_moving_a_put_off_task_starts_from_its_own_hour(self):
+        dia = dt.date.today() + dt.timedelta(days=3)
+        tareas.pon("Visita", dia.isoformat(), hora="10:00", aviso="30 minutos antes")
+        tareas.aplaza(1, 10)
+        self.assertEqual(tareas.una(1)["era"], f"{dia}T09:30")
+        tareas.cambia(1, hora="12:00")
+        self.assertEqual((tareas.una(1)["aviso"], tareas.una(1)["era"]), (f"{dia}T11:30", ""))
+
+    def test_a_plain_notice_and_an_appointment_can_wait_and_the_rest_has_no_buttons(self):
+        for cual, va in (("a_1", {"dicho": "Saca la basura."}), ("c_1", {"dia": "2027-03-10", "dicho": "En 10 minutos: Visita de obra, en Talca."}), ("f_1", {"chat": ""})):
+            empuja._encola(cual, "x", "y", True, va=va)
+        empuja.reparte()
+        self.assertEqual({x["id"]: x.get("botones") for x in self.leidos()}, {"a_1": ["luego"], "c_1": ["luego"], "f_1": None})
+        empuja.contesta("a_1", "luego")
+        empuja.contesta("c_1", "luego")
+        self.assertEqual([a["texto"] for a in avisos._todos()], ["Saca la basura.", "Visita de obra, en Talca."])
+        empuja.desde_ventana(self.tablet[0], {"texto": False})
+        empuja._encola("a_2", "x", "y", True, va={"dicho": "z"})
+        empuja.reparte()
+        self.assertNotIn("botones", self.leidos()[-1], "sin decir de que se trata, no se sabe a que se contesta")
 
     def test_the_words_of_each_kind(self):
         self.assertEqual(tareas.en_aviso([99, "x"]), None)
@@ -311,6 +371,13 @@ class PuertaTests(Casa):
         self.assertEqual(n.pide("/api/nube", {"avisos": {"noche": False}})[1]["avisos"]["noche"], False)
         self.assertFalse(n.pide("/api/nube", {"avisos": {"quita": True}})[1]["avisos"]["puesto"])
         self.assertIn(n.pide("/avisos-sw.js", metodo="GET")[0], (200, 0))
+
+    def test_a_button_needs_the_device_but_not_the_pin(self):
+        n = self.dentro()
+        n.pide("/entra/sal", {})
+        self.assertEqual(n.pide("/api/estado", {})[1]["codigo"], "SESION_FUERA")
+        self.assertEqual(n.pide("/entra/aviso", {"id": "x", "hace": "hecha"})[1]["codigo"], "AVISO_VIEJO", "llega: lo que no hay es ese aviso")
+        self.assertEqual(Navegador(self.base).pide("/entra/aviso", {"id": "x", "hace": "hecha"})[1]["codigo"], "APARATO_NO")
 
 
 if __name__ == "__main__":

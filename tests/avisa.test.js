@@ -110,3 +110,21 @@ test('El aviso por el que se entra se abre una vez, y si pide el PIN se queda pa
   assert.deepEqual([vistos,guarda],[['n_1','n_2'],{}]);
   assert.equal(L.tocados(abre),false);
 });
+test('Los botones de un recordatorio se contestan sin abrir LIV; si no llega se vuelve a probar, y si no puede ser se dice',async()=>{
+  const con=async(respuestas,action='hecha')=>{
+    const oye={}, hizo=[], pide=[];let abre=0;
+    const self={navigator:{userAgent:'Chrome'},addEventListener:(q,f)=>{oye[q]=f},skipWaiting(){},registration:{showNotification:async(t,o)=>{hizo.push([t,o.body,(o.actions||[]).map(a=>a.title)])}},
+      clients:{claim(){},matchAll:async()=>[],openWindow:async()=>{abre++}}};
+    vm.runInNewContext(ui('avisos-sw.js'),{self,URL,setTimeout:f=>f(),fetch:async(r,q)=>{pide.push([r,JSON.parse(q.body)]);const x=respuestas.shift();if(!x)throw Error('sin red');return {ok:x[0]===200,status:x[0],json:async()=>x[1]}}});
+    let p;oye.notificationclick({action,notification:{tag:'tarea_1',close(){}},waitUntil:x=>{p=x}});await p;
+    return {hizo,pide,abre,oye};
+  };
+  const bien=await con([[200,{}]]);
+  assert.deepEqual([bien.pide,bien.hizo,bien.abre],[[['/entra/aviso',{id:'tarea_1',hace:'hecha'}]],[],0]);
+  assert.equal((await con([null,[503,{}],[200,{}]],'luego')).hizo.length,0,'a la tercera');
+  const no=await con([[404,{error:'Esa tarea ya no está.'}]]);
+  assert.deepEqual([no.pide.length,no.hizo],[1,[['No lo he podido apuntar','Esa tarea ya no está.',[]]]]);
+  assert.match((await con([null,null,null])).hizo[0][1],/Tócalo/);
+  let p;bien.oye.push({data:{json:()=>({id:'t',titulo:'a',texto:'b',botones:['hecha','luego','otra']})},waitUntil:x=>{p=x}});await p;
+  assert.deepEqual(bien.hizo.at(-1),['a','b',['Hecha','En 10 minutos']]);
+});

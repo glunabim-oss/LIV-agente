@@ -77,6 +77,7 @@ def _sana(t) -> dict | None:
             "repite": t["repite"] if para and t.get("repite") in REPITE else "", "dia": dia, "sigue": sigue,
             "nota": agenda._texto(t.get("nota"), NOTA, lineas=True),
             "proyecto": agenda._texto(t.get("proyecto"), PROYECTO), "personal": t.get("personal") is True,
+            "era": str(t["era"]) if aviso and isinstance(t.get("era"), str) and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d", t["era"]) else "",
             "origen": _origen(t.get("origen")), "hecha": bool(t.get("hecha")), "creada": numero_o(t.get("creada")) or 0.0,
             "acabada": numero_o(t.get("acabada")) if t.get("hecha") else None}
 
@@ -213,8 +214,9 @@ def _aplica(t: dict, ahora: dt.datetime, para=None, hora=None, aviso=None, prior
     t["dia"] = int(t["para"][8:]) if t["repite"] in ("mensual", "anual") else 0
     ahora_es = (t["para"], t["hora"])
     if aviso is not None:
-        t["aviso"], t["avisada"] = _aviso(aviso, t["para"], t["hora"], ahora), False
+        t["aviso"], t["avisada"], t["era"] = _aviso(aviso, t["para"], t["hora"], ahora), False, ""
     elif ahora_es != antes:
+        t["aviso"], t["era"] = t.get("era") or t["aviso"], ""          # aplazado o no, se mueve desde su hora
         if t["aviso"] and antes[0] and t["para"]:
             # Cambia el dia o la hora: su recordatorio se mueve lo mismo.
             t["aviso"], t["avisada"] = _mueve(t["aviso"], antes, ahora_es), False
@@ -509,8 +511,8 @@ def cambia(numero=None, busca=None, texto=None, para=None, proyecto=None, hecha=
             t["acabada"] = time.time() if t["hecha"] else None
             if t["hecha"] and t["repite"]:
                 dia = _siguiente(t, ahora.date())
-                nueva = dict(t, id=todo["siguiente"], para=dia, origen=None, hecha=False, acabada=None, creada=time.time(), avisada=False,
-                             aviso=_mueve(t["aviso"], (t["para"], t["hora"]), (dia, t["hora"])) if t["aviso"] else "")
+                nueva = dict(t, id=todo["siguiente"], para=dia, origen=None, hecha=False, acabada=None, creada=time.time(), avisada=False, era="",
+                             aviso=_mueve(t["era"] or t["aviso"], (t["para"], t["hora"]), (dia, t["hora"])) if t["aviso"] else "")
                 todo["tareas"].append(nueva)
                 todo["siguiente"] += 1
                 t["sigue"], t["repite"] = nueva["id"], ""
@@ -528,6 +530,17 @@ def cambia(numero=None, busca=None, texto=None, para=None, proyecto=None, hecha=
                 + (f" Quedan {quedan} pendientes." if quedan != 1 else " Queda 1 pendiente."))
     vista.dia(t["para"])
     return "Cambiada, " + describe(t, ahora.date()) + "."
+
+
+def aplaza(numero: int, minutos: int, ahora: dt.datetime | None = None) -> None:
+    """Que su recordatorio suene otra vez dentro de un rato. La tarea no se mueve, y si se repite, la siguiente avisa a la hora de siempre."""
+    ahora = ahora or dt.datetime.now()
+    with CERROJO:
+        todo = _todo()
+        t = _halla(todo, numero, None)
+        t["era"] = t["era"] or t["aviso"]
+        t["aviso"], t["avisada"] = (ahora + dt.timedelta(minutes=minutos, seconds=59)).isoformat(timespec="minutes"), False
+        _guarda(todo)
 
 
 def quita(numero=None, busca=None) -> str:

@@ -459,6 +459,9 @@ tablet», «Avisarme aquí». Con «Mandar uno de prueba» ves si te llegan.
 - Con LIV cerrada el aviso suena como los de cualquier app: LIV no puede hablar
   hasta que se abre. Si lo tocas, te lo dice en voz alta. Con la tablet en
   silencio o «no molestar», llega sin sonido.
+- Un recordatorio lleva «Hecha» y «En 10 minutos». Se contesta desde el propio
+  aviso, sin abrir LIV ni poner el PIN: quien tenga la tablet en la mano puede
+  pulsarlos, y solo valen para eso. En iPhone y iPad no salen los botones.
 - Si ya lo has visto en la tablet, el PC no te lo repite al abrirlo.
 - Al tocarlo se abre lo suyo: la tarea, el día de la cita o el chat. Si es algo
   hecho en tu PC lees el resultado: sus chats no salen de él.

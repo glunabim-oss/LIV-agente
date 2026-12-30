@@ -8,7 +8,8 @@ Que se avisa:
 Lo que LIV descubre sola espera a la manana si es de noche, salvo que diga otra cosa.
 
 Cada cosa lleva su numero, y se manda una vez a cada aparato: lo que falta esta escrito en el disco. Al tocarlo, la ventana pregunta con
-ese numero que tiene que abrir (`abre`): en el aviso no viaja nada mas. Con LIV delante, el aparato no lo
+ese numero que tiene que abrir (`abre`): en el aviso no viaja nada mas. Los recordatorios llevan botones, que se contestan sin abrir LIV y
+sin PIN (`contesta`): solo sirven para esa tarea o ese aviso, y solo desde un aparato dado de alta. Con LIV delante, el aparato no lo
 ensena otra vez (ui/avisos-sw.js).
 """
 from __future__ import annotations
@@ -33,6 +34,8 @@ TITULOS = {"aviso": "Aviso", "cita": "Agenda", "tarea": "Recordatorio"}
 PANELES = {"pc": "pc_pedido", "reunion": "reuniones", "monday": "monday"}      # lo demas, en la conversacion, que es donde sale
 OCULTO = "Tienes un aviso. Abre LIV para verlo."
 CERROJO = threading.RLock()
+_CONTESTA = threading.Lock()
+UN_RATO = 10                     # minutos
 _ARMADOS: dict[str, dict] = {}   # los que estan al caer: {"a": cuando toca, "que", "dato", "clave"}
 
 
@@ -118,10 +121,42 @@ def _encola(cual: str, titulo: str, texto: str, urge: bool, clase: str = "", mir
         van = [a["id"] for a in aparatos.con_avisos()]
         todo["hechos"] = [*todo["hechos"], cual][-RECUERDA:]
         if van:
-            todo["cola"] = [*todo["cola"], {"id": cual, "titulo": titulo[:60], "texto": _corta(texto), "urge": urge, "mira": mira, "clase": clase, "t": ahora, "faltan": van, "luego": 0, "veces": 0}]
+            todo["cola"] = [*todo["cola"], {"id": cual, "titulo": titulo[:60], "texto": _corta(texto), "urge": urge, "mira": mira, "clase": clase, "t": ahora, "faltan": van, "luego": 0, "veces": 0,
+                                             "botones": _botones(va or {})}]
             todo["salidos"] = [*(x for x in todo["salidos"] if ahora - x["t"] < GUARDA), {"id": cual, "titulo": titulo[:60], "texto": _corta(texto), "va": va or {}, "t": ahora}][-SALIDOS:]
         _guarda(todo)
     return True
+
+
+def _botones(va: dict) -> list[str]:
+    """Con que se puede contestar desde el propio aviso."""
+    return ["hecha", "luego"] if va.get("tarea") is not None else ["luego"] if va.get("dicho") else []
+
+
+def contesta(cual: str, que: str) -> None:
+    """Un boton del aviso. Contestarlo dos veces, o en dos aparatos, da lo mismo que una: si la respuesta se pierde, se repite."""
+    with _CONTESTA:
+        x = next((x for x in _todo()["salidos"] if x["id"] == cual), None)
+        if x is None:
+            raise Fallo("Ese aviso es de hace días. Ábrelo en LIV.", "AVISO_VIEJO", 409)
+        va = x.get("va") or {}
+        if que not in _botones(va):
+            raise Fallo("Ese aviso no se contesta así.", "AVISO_QUE", 400)
+        if x.get("hizo") in (que, "hecha"):
+            return
+        if va.get("tarea") is not None:
+            t = tareas.una(va["tarea"])
+            if t is None:
+                raise Fallo("Esa tarea ya no está.", "TAREA_NADA", 404)
+            if not t["hecha"]:
+                tareas.cambia(va["tarea"], hecha=True) if que == "hecha" else tareas.aplaza(va["tarea"], UN_RATO)
+        else:
+            avisos.pon(va["dicho"].split(": ", 1)[-1] if va.get("dia") else va["dicho"], en_minutos=UN_RATO)
+        with CERROJO:
+            todo = _todo()
+            todo["salidos"] = [{**y, "hizo": que} if y["id"] == cual else y for y in todo["salidos"]]
+            _guarda(todo)
+        _visto(cual)
 
 
 def abre(cual: str) -> dict | None:
@@ -228,7 +263,8 @@ def llega(dato: dict) -> None:
 # ───── Mandarlo ───────────────────────────────────────────────────────────
 
 def _para(suyo: dict, x: dict) -> dict:
-    return {"id": x["id"], "titulo": x["titulo"], "texto": x["texto"]} if suyo["texto"] or x.get("prueba") else {"id": x["id"], "titulo": "LIV", "texto": OCULTO}
+    con = {"botones": x["botones"]} if x.get("botones") else {}
+    return {"id": x["id"], "titulo": x["titulo"], "texto": x["texto"], **con} if suyo["texto"] or x.get("prueba") else {"id": x["id"], "titulo": "LIV", "texto": OCULTO}
 
 
 def _de_noche(ahora: float) -> bool:

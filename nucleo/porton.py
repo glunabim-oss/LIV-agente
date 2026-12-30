@@ -20,7 +20,7 @@ import urllib.parse
 import zoneinfo
 from http.cookies import CookieError, SimpleCookie
 
-from . import VERSION, aparatos, cofre, correo, empuja, enlace, gemela, llaves, lugar, nube, para_pc, pc
+from . import VERSION, aparatos, cierre, cofre, correo, empuja, enlace, gemela, llaves, lugar, nube, para_pc, pc
 from .errores import Fallo
 from .servidor import ARCHIVOS, SOLAS, WEB, Puerta, _json
 
@@ -207,6 +207,12 @@ class PuertaNube(Puerta):
             pon_zona(dato.get("zona"))
             self._pon(SESION, abre_sesion(suyo["id"]))
             self._responde(_json({"clave": self.liv.clave}))
+        elif que == "aviso":                       # un boton de un recordatorio, con LIV cerrada: el aparato si, el PIN no
+            if aparatos.de_llave(self._galleta(APARATO), "ventana") is None:
+                raise Fallo("Este aparato ya no está dado de alta.", "APARATO_NO", 403)
+            with cierre.trabaja("aviso"):
+                empuja.contesta(str(dato.get("id") or ""), str(dato.get("hace") or ""))
+            self._responde(_json({"vale": True}))
         elif que == "sal":
             cierra_sesion(self._galleta(SESION))
             self._pon(SESION, "", 0)
