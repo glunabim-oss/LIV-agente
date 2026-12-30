@@ -114,7 +114,7 @@ async function abre(rutas={},{llave='#llave',estado={},prepara=()=>{}}={}){
     LivPlanos:{arranca:m=>{caja.planos=m},pinta(){}},
     LivCompara:{arranca:m=>{caja.compara=m},pieza:cual=>{(caja.planosVistos=caja.planosVistos||[]).push(cual);const e=new El('div');e.className='cv';return e}},
     LivAhora:{arranca:m=>{caja.ahora=m},trae(){},pinta(){caja.repintes=(caja.repintes||0)+1}},
-    LivTaller:{arranca(){},trae:()=>taller.push('trae'),listas:async()=>{taller.push('listas')},puestas:()=>(caja.fotos||[]).length,
+    LivTaller:{arranca(){},prepara:async a=>a,trae:()=>taller.push('trae'),listas:async()=>{taller.push('listas')},puestas:()=>(caja.fotos||[]).length,
       van:()=>{const van=caja.fotos||[];caja.fotos=[];return van},recibe:a=>{const van=a.filter(x=>/^image/.test(x.type));taller.push(['recibe',van.length]);return van.length}},
     LivOido:{abre:async()=>{},suelta(){},escucha:async()=>null,dicta:async()=>'',suelta_dictado(){},dictable:false},
     speechSynthesis:{getVoices:()=>[{lang:'es-ES'}],cancel(){},
@@ -519,6 +519,30 @@ test('Un correo se corrige en su tarjeta: lo cambiado va al servidor y se aprueb
   assert.notEqual(cajas()[0],caja);
   await bot(cajas()[0],'hazlo').onclick();
   assert.deepEqual(decididos,[{n:7,si:true,huella:'h2'}]);
+});
+
+test('Al corregir un correo se le añade una imagen: elegida o pegada, donde está el cursor, y si no se puede se dice',async()=>{
+  const piden=[];let mala=false;
+  const EV={t:'permiso',n:7,huella:'h1',ve:'enviar correo · Luis',detalle:'Asunto: Cambios\n\nHola',carta:{para:'l@prueba.test',cc:'',asunto:'Cambios',adjuntos:[],trozos:['Uno.\nDos.']}};
+  const v=await abre({turno:()=>[EV,FIN],permiso_imagen:()=>{if(mala)throw Object.assign(new Error('Eso no es una imagen.'),{codigo:'IMAGEN_TIPO'});return {k:'n'+(piden.push(1)),nombre:'x'}},
+    permiso_corrige:c=>{piden.push(c);return {...EV,huella:'h2'}}});
+  await v.escribe('mándaselo');
+  const caja=v.ids.hablado.children.find(k=>k.className==='permiso'),bot=(en,t)=>en.children.find(k=>k.tag==='button'&&k.textContent===t);
+  bot(caja,'corregir').onclick();
+  const marco=caja.children.at(-1),[,campos,dice,pie]=marco.children,cuerpo=campos.children[3],elige=pie.children.find(k=>k.type==='file');
+  const foto={name:'viga.png',type:'image/png',size:10},corta={n:0,preventDefault(){this.n++},stopPropagation(){this.n++}};
+  const espera=async()=>{for(let i=0;i<30;i++)await new Promise(r=>setImmediate(r))};
+  cuerpo.children[0].selectionEnd=2;cuerpo.children[0].onfocus();
+  elige.files=[foto];elige.onchange();
+  assert.equal(bot(pie,'Guardar cambios').disabled,true,'mientras sube no se guarda');
+  await espera();
+  assert.equal(bot(pie,'Guardar cambios').disabled,false);
+  marco.onpaste(Object.assign(corta,{clipboardData:{files:[foto]}}));await espera();
+  assert.equal(corta.n,2,'lo pegado aquí no va también a la conversación');
+  mala=true;marco.ondrop(Object.assign(corta,{dataTransfer:{files:[foto]}}));await espera();
+  assert.match(dice.textContent,/no es una imagen/);
+  await bot(pie,'Guardar cambios').onclick();
+  assert.deepEqual(JSON.parse(JSON.stringify(piden.at(-1).trozos)),['Uno.',{nueva:'n1',pie:''},'',{nueva:'n2',pie:''},'Dos.']);
 });
 
 test('Un «hazlo» pulsado antes de que acabe su frase no se pierde: se cumple al terminar',async()=>{

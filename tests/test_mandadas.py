@@ -175,6 +175,36 @@ class DentroTests(ConChat):
         a.decide(pide["n"], True, self.visto.append)
         self.assertEqual(len(self.salida.enviados), 1)
 
+    def test_a_new_image_put_while_correcting(self):
+        a, pide = self.pide({**self.ARGS, "texto": "Hola.\n![Baño](enviada:1)\nAna", "adjuntos": ["enviada:3"]})
+        nueva = png(90, 60)
+        k = correo.pon_nueva(nueva, "detalle (viga).png")["k"]
+        self.assertEqual(len(figuras.nombres(self.chat)), 3, "sin guardar el correo no queda en ningún sitio")
+        otra = self.corrige(a, pide, trozos=["Hola.", {"foto": 1, "pie": "Baño"}, "Mira la viga:", {"nueva": k, "pie": "Viga"}, "Ana"])
+        self.assertEqual([f["pie"] for f in otra["fotos"]], ["Baño", "Viga"])
+        self.assertEqual(otra["carta"]["adjuntos"], ["captura 3.png"], "«la 3» sigue siendo la 3, aunque ahora haya una más")
+        self.assertEqual(figuras.nombres(self.chat)[-1], "detalle viga.png")
+        self.corrige(a, otra, asunto="Viga")
+        a.decide(pide["n"], True, self.visto.append)
+        _llano, _pagina, dentro = self.partes(self.enviado())
+        self.assertEqual([p.get_payload(decode=True) for p in dentro.values()], [FOTOS[0]["datos"], nueva])
+        self.assertEqual(self.van(self.enviado()), [("captura 3.png", "image/png", FOTOS[2]["datos"])])
+        dicho = json.dumps(self.red.pedidos[-1]["messages"][-1], ensure_ascii=False)
+        self.assertIn("![Viga](enviada:detalle viga.png)", dicho)
+        self.assertIn("las ha puesto ella", dicho)
+
+    def test_a_new_one_that_is_not_an_image_or_is_no_longer_here(self):
+        a, pide = self.pide()
+        for mala in (b"", b"MZ no soy una foto", b"<svg xmlns='http://www.w3.org/2000/svg'/>"):
+            self.falla("IMAGEN_TIPO", correo.pon_nueva, mala, "x.png")
+        with self.assertRaises(Fallo) as visto:
+            self.corrige(a, pide, trozos=["Hola.", {"nueva": "no está", "pie": ""}])
+        self.assertEqual(visto.exception.code, "IMAGEN_NADA")
+        with self.assertRaises(Fallo) as visto:
+            self.corrige(a, pide, trozos=[{"nueva": correo.pon_nueva(png(9, 9))["k"], "pie": ""}] * (correo.METIDAS + 1))
+        self.assertEqual(visto.exception.code, "CORREO_FOTOS")
+        self.assertEqual((a.tarjetas[pide["n"]]["huella"], len(figuras.nombres(self.chat))), (pide["huella"], 3))
+
     def test_the_one_done_again_takes_the_place_of_the_other(self):
         otro = {**self.ARGS, "asunto": "Re: CAMBIOS", "texto": "Más corto.\n![Cocina](enviada:captura 2)\nAna"}
         a, pide = self.pide()
@@ -188,7 +218,8 @@ class DentroTests(ConChat):
         self.assertEqual(list(a.tarjetas), [nueva["n"]])
         pedido = json.dumps(self.red.pedidos[-2]["messages"][-1], ensure_ascii=False)
         self.assertIn("lo cambié yo", pedido, "la nueva versión parte de lo que ella dejó")
-        self.assertIn("![Baño](enviada:captura 1)", pedido)
+        self.assertIn("![Baño](enviada:captura 1.png)", pedido)
+        self.assertNotIn("las ha puesto ella", pedido)
         self.assertIn("la he retirado", json.dumps(self.red.pedidos[-1]["messages"][-1], ensure_ascii=False))
         self.falla("PERMISO_NADA", a.decide, pide["n"], True, self.visto.append)
         a.decide(nueva["n"], True, self.visto.append)

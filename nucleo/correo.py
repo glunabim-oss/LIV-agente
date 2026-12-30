@@ -142,6 +142,8 @@ _ULTIMO: dict = {}                    # el ultimo correo bajado, para no bajarlo
 _HOJA: dict = {}
 # Las imagenes que van dentro del texto de los correos que se han ensenado para aprobar: la tarjeta las pinta. En memoria.
 _METIDAS: dict[str, tuple] = {}
+# Y las que ha puesto ella corrigiendo uno, hasta que lo guarda: su seña -> (nombre, datos).
+_NUEVAS: dict[str, tuple] = {}
 METIDAS, METIDA, ALTA = 15, 640, 520    # las que caben en un correo, y lo mas que miden de ancho y de alto al leerlo
 # Lo que la persona ha puesto en la ventana para adjuntar al proximo correo. Solo en memoria: se va
 # con el correo que lo lleva, al quitarlo ella o al cerrar LIV.
@@ -1959,27 +1961,53 @@ def _con_fotos(texto: str) -> tuple[str, list, list[dict]]:
     return "\n".join(lineas), trozos, fotos
 
 
+def pon_nueva(datos: bytes, nombre: str = "") -> dict:
+    """Una imagen que ella pone en el correo que esta corrigiendo. Se mira que lo sea; con el correo no se queda hasta que lo guarda."""
+    datos = bytes(datos or b"")
+    if not datos:
+        raise Fallo("Esa imagen está vacía.", "IMAGEN_TIPO", 415)
+    try:
+        figuras.lista(datos)
+    except Fallo as fallo:
+        raise Fallo("Eso no es una imagen que pueda poner en un correo: vale PNG, JPG o GIF.", "IMAGEN_TIPO", 415) from fallo
+    k = hashlib.sha256(datos).hexdigest()
+    _NUEVAS.pop(k, None)
+    _NUEVAS[k] = (archivos.limpio(nombre, "imagen"), datos)
+    while len(_NUEVAS) > 2 * METIDAS:
+        _NUEVAS.pop(next(iter(_NUEVAS)))
+    return {"k": k, "nombre": _NUEVAS[k][0]}
+
+
 def corregido(args: dict, vistas: list, dato: dict) -> dict:
     """Lo que la persona ha cambiado en la tarjeta, puesto en los datos del correo. Las imagenes las dice por su numero y los adjuntos por
     su sitio: de la ventana no llega nunca una ruta. `vistas`: las que tenia delante; si una ya es otra, no se corrige sobre ella."""
     _texto_, _trozos_, hay = _con_fotos(str(args.get("texto") or "").replace("\r\n", "\n").strip())
     if [f["huella"] for f in hay] != [f["k"] for f in vistas]:
         raise Fallo("Una de las imágenes ha cambiado desde que te enseñé este correo. Pídemelo otra vez.", "PERMISO_OTRO", 409)
-    trozos, partes, puestas = dato.get("trozos"), [], set()
+    trozos, partes, puestas, chat = dato.get("trozos"), [], set(), hilo.en()
     if not isinstance(trozos, list) or len(trozos) > 4 * METIDAS:
         raise Fallo("No he entendido el correo corregido.", "CORREO_TEXTO", 422)
+    if sum(isinstance(t, dict) for t in trozos) > METIDAS:
+        raise Fallo(f"Dentro de un correo caben {METIDAS} imágenes. Quita alguna.", "CORREO_FOTOS", 413)
+    # Antes de guardar ninguna nueva, las de ahora por su nombre: las que van por su numero cambiarian de sitio.
+    suyos = args.get("adjuntos")
+    suyos = [figuras.con_nombre(chat, str(a)) for a in ([suyos] if isinstance(suyos, str) else list(suyos or []))]
+    estan = [figuras.con_nombre(chat, f["origen"]) for f in hay]
     for t in trozos:
         if isinstance(t, str):
             # Lo que escribe es texto: si parece una imagen, se queda en texto.
             partes.append(figuras.IMAGEN.sub(lambda m: "! " + m[0][1:], t).strip("\n"))
             continue
+        if isinstance(t, dict) and "nueva" in t:
+            if str(t["nueva"]) not in _NUEVAS:
+                raise Fallo("Una de las imágenes que has añadido ya no la tengo: quítala y ponla otra vez.", "IMAGEN_NADA", 404)
+            partes.append(f"![{figuras.pie(t.get('pie'))}]({figuras.ENVIADA}{figuras.anade(chat, *_NUEVAS[str(t['nueva'])])})")
+            continue
         n = t.get("foto") if isinstance(t, dict) else None
         if not isinstance(n, int) or not 1 <= n <= len(hay) or n in puestas:
             raise Fallo("No he entendido el correo corregido.", "CORREO_TEXTO", 422)
         puestas.add(n)
-        partes.append(f"![{figuras.pie(t.get('pie'))}]({hay[n - 1]['origen']})")
-    suyos = args.get("adjuntos")
-    suyos = [suyos] if isinstance(suyos, str) else list(suyos or [])
+        partes.append(f"![{figuras.pie(t.get('pie'))}]({estan[n - 1]})")
     deja = dato.get("adjuntos")
     return {**args, **{c: str(dato.get(c) or "").strip() for c in ("para", "cc", "asunto")}, "texto": "\n\n".join(p for p in partes if p.strip()),
             "adjuntos": [a for i, a in enumerate(suyos) if not isinstance(deja, list) or i in deja]}

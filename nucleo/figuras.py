@@ -109,6 +109,23 @@ def mandadas(chat: str, van) -> list[dict]:
         return van
 
 
+def anade(chat: str, nombre: str, datos: bytes) -> str:
+    """Una imagen que la persona pone sin mandarla en un mensaje: queda con las demas de su chat. Devuelve como se la llama."""
+    nombre = re.sub(r"\s+(?=\.|$)", "", " ".join(re.sub(r"[()\[\]]+", " ", nombre).split())) or "imagen"      # va a ir escrita entre parentesis
+    try:
+        if _mandada(chat, nombre)["datos"] == datos:
+            return nombre
+    except Fallo:
+        pass
+    return mandadas(chat, [{"nombre": nombre, "tipo": "image/", "datos": datos}])[0]["nombre"]
+
+
+def con_nombre(chat: str, origen: str) -> str:
+    """«enviada:2» es la segunda de lo ultimo que mando, y cambia cuando manda mas: dicha por su nombre, ya no."""
+    cual = enviada(origen)
+    return origen if cual is None else ENVIADA + _mandada(chat, cual)["nombre"]
+
+
 def hereda(chat: str) -> None:
     """Lo que se hablaba con ella ha pasado a su chat, con sus imagenes."""
     with _CERROJO:

@@ -1085,7 +1085,9 @@ Lo que hace y lo que no:
   porque no cabría entero a la vista: puede dejártelo como borrador.
 - CORREGIRLO TÚ MISMO. En la tarjeta, «Corregir» abre el correo: cambia a quién
   va, el asunto o el texto, sube, baja o quita una imagen, escribe su pie, o
-  quita un adjunto que puso LIV. «Guardar cambios» no lo envía: te enseña la
+  quita un adjunto que puso LIV. Para poner una imagen más, deja el cursor en el
+  renglón que explica y pulsa «Añadir imagen», pégala con Ctrl+V o arrástrala:
+  cae justo debajo. «Guardar cambios» no lo envía: te enseña la
   tarjeta nueva y la apruebas. No gasta Claude, y LIV se entera de lo que
   cambiaste. Si cierras la hoja con Esc, al volver a «Corregir» sigue igual;
   «Cancelar» sí descarta lo que hayas cambiado.

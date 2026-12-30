@@ -979,6 +979,12 @@ LivPermisos.conecta({
   otraVez:cuerpo=>turno('otra_vez',cuerpo,false,{hilo:hiloDeAqui()==='nuevo'?'trabajo':hiloDeAqui()}),aclara:cuerpo=>dame('aclara',{...cuerpo,chat:esChat(hiloDeAqui())?hiloDeAqui():''}),
   dice:t=>di(t,'hace'),
   corrige:cuerpo=>dame('permiso_corrige',cuerpo),
+  // Una imagen nueva para el correo que se corrige: más pequeña si hace falta, y con lo necesario para verla ya en la hoja.
+  nueva:async archivo=>{
+    const lista=await LivTaller.prepara(archivo);
+    const r=await(await pide('permiso_imagen',lista,'application/octet-stream',{'X-Nombre':encodeURIComponent(archivo.name||'')})).json();
+    return {...r,url:URL.createObjectURL(lista)};
+  },
   releva(vieja,caja,hilo){
     if(hilo)deHilo(caja,hilo);
     vieja.replaceWith(caja);

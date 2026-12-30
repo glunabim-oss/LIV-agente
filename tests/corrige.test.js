@@ -27,6 +27,15 @@ test('sin texto en medio, dos imágenes se cambian el sitio; en un extremo no pa
   assert.equal(L.baja(p,1),3);
   assert.deepEqual(plano(p),['','A','','B','']);
 });
+test('una nueva cae detrás del renglón del cursor; la siguiente, detrás de ella',()=>{
+  const p=['Hola:\n\n1. Uno.\n2. Dos.'];
+  assert.equal(L.pon(p,0,8,'A'),2);
+  assert.deepEqual(plano(p),['Hola:\n\n1. Uno.','A','2. Dos.']);
+  assert.equal(L.pon(p,2,-1,'B'),4);
+  assert.deepEqual(plano(p),['Hola:\n\n1. Uno.','A','','B','2. Dos.']);
+  L.pon(p,4,Infinity,'C');
+  assert.deepEqual(plano(p).slice(4),['2. Dos.','C','']);
+});
 test('quitar una junta el texto de los dos lados',()=>{
   const p=['Uno.','A','Dos.','B',''];
   L.quita(p,1);

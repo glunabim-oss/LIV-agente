@@ -216,7 +216,8 @@ def corrige(args: dict, propuesta: Propuesta, dato: dict) -> tuple[dict, Propues
     """La persona cambia el correo en la tarjeta: los datos nuevos y su propuesta. No sale nada: sigue esperando su clic."""
     try:
         nuevos = correo.corregido(args, propuesta.datos.get("fotos") or [], dato)
-        return nuevos, propone(nuevos, corregido=True)
+        nuevas = propuesta.datos.get("nuevas") or any(isinstance(t, dict) and "nueva" in t for t in dato["trozos"])
+        return nuevos, propone(nuevos, corregido=True, **({"nuevas": True} if nuevas else {}))
     except Fallo as fallo:
         raise correo.llano(fallo) from fallo
 
@@ -237,7 +238,8 @@ def corregido(args: dict, propuesta: Propuesta) -> str:
     """Como ha quedado el correo que ha corregido ella, para quien lo escribio: si le pide otra version, parte de esta."""
     c = propuesta.datos["carta"]
     return (f"Ha cambiado ella el correo en su tarjeta, que sigue esperando su clic. Si te pide otra versión, parte de esta y no de la tuya. Para: {c['para']}."
-            + (f" Con copia: {c['cc']}." if c["cc"] else "") + f" Asunto: {c['asunto']}.\n{args['texto'][:4000]}")
+            + (f" Con copia: {c['cc']}." if c["cc"] else "") + f" Asunto: {c['asunto']}."
+            + (" Las imágenes que no conozcas las ha puesto ella ahí: si necesitas saber qué enseñan, míralas con mirar_archivo." if propuesta.datos.get("nuevas") else "") + f"\n{args['texto'][:4000]}")
 
 
 # ───── Mandarlo ─────

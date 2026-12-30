@@ -114,10 +114,26 @@ function pon(ev, alDecidir, vieja){
         pon({...nueva, hilo:ev.hilo}, null, caja);
       }catch(e){ dice.hidden = false; dice.textContent = manos.sinCodigo(e); guarda.disabled = deja.disabled = false; }
     }), deja = boton('Cancelar', cierra);
-    dice.hidden = true;
-    pie.append(guarda, deja, crea('span', 'pm-nota', 'Aún no se envía: después lo apruebas.'));
+    // Una imagen nueva: elegida, pegada o arrastrada a la hoja. Cae detras del renglon donde estaba el cursor.
+    const elige = crea('input'), nota = crea('span', 'pm-nota'), LUEGO = 'Aún no se envía: después lo apruebas.';
+    async function mete(archivos){
+      dice.hidden = true; guarda.disabled = true; nota.textContent = 'Subiendo…';
+      try{ if(!await hoja.recibe(archivos)) throw Error('Eso no es una imagen.'); }
+      catch(e){ dice.hidden = false; dice.textContent = manos.sinCodigo(e); }
+      if(!hoja.subiendo()){ guarda.disabled = false; nota.textContent = LUEGO; }
+    }
+    const mas = boton('Añadir imagen', () => elige.click());
+    mas.title = 'Donde esté el cursor. También puedes pegarla con Ctrl+V o arrastrarla aquí';
+    elige.type = 'file'; elige.accept = 'image/*'; elige.multiple = true; elige.hidden = true;
+    elige.onchange = () => { const van = [...(elige.files || [])]; elige.value = ''; if(van.length) mete(van); };
+    nota.textContent = LUEGO; dice.hidden = true;
+    pie.append(guarda, deja, mas, elige, nota);
     marco = crea('dialog', 'pm-edita');
     marco.setAttribute('aria-label', 'Corregir el correo');
+    // Lo que se suelta o se pega aqui es para este correo, y no para la conversacion ni para la bandeja de adjuntar.
+    marco.onpaste = e => { e.stopPropagation(); const van = [...((e.clipboardData && e.clipboardData.files) || [])]; if(van.length){ e.preventDefault(); mete(van); } };
+    marco.ondragover = e => { e.preventDefault(); e.stopPropagation(); };
+    marco.ondrop = e => { e.preventDefault(); e.stopPropagation(); const van = [...((e.dataTransfer && e.dataTransfer.files) || [])]; if(van.length) mete(van); };
     marco.append(crea('h3', '', 'Corregir el correo'), hoja.caja, dice, pie);
     caja.append(marco);
     marco.showModal();

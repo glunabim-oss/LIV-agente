@@ -565,6 +565,11 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
                 self._segun_lo_dicho("")
                 return a.agente(self._v.chat).decide(dato.get("n"), bool(dato.get("si")), emite)
             self._fluye(decide, de=de)
+        elif ruta == "permiso_imagen":
+            # Una imagen que pone ella en el correo que esta corrigiendo. Si no lo guarda, no queda en ningun sitio.
+            if not en_bytes:
+                raise Fallo("Falta la imagen.", "IMAGEN_TIPO", 415)
+            self._responde(_json(correo.pon_nueva(cuerpo, urllib.parse.unquote(self.headers.get("X-Nombre") or ""))))
         elif ruta == "permiso_corrige":
             # Ha cambiado el correo en su tarjeta. No sale nada: vuelve la tarjeta nueva, y es esa la que se aprueba.
             de = a.de_permiso(dato.get("n"))

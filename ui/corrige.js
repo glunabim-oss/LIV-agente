@@ -2,7 +2,8 @@
 /* Un correo por aprobar, para cambiarlo en su propia tarjeta sin pedirselo a LIV: a quien va, el asunto, el texto, el sitio de cada
    imagen y lo que lleva adjunto. Aqui no se envia ni se decide nada.
      LivCorrige.hoja(ev, manos)  {caja, dato}: lo que se ensena, y lo cambiado tal como se lo dice al servidor. Las imagenes van
-                                 por su numero y los adjuntos por su sitio: nunca por una ruta */
+                                 por su numero y los adjuntos por su sitio: nunca por una ruta
+     hoja.recibe(archivos)       imagenes nuevas, donde estaba el cursor. Mientras suben, hoja.subiendo() */
 const LivCorrige = (() => {
 const crea = (tag, clase, texto) => { const e = document.createElement(tag); if(clase) e.className = clase; if(texto) e.textContent = texto; return e; };
 const boton = (texto, dice, hace) => { const b = crea('button', '', texto); b.type = 'button'; b.title = dice; b.setAttribute('aria-label', dice); b.onclick = hace; return b; };
@@ -23,6 +24,13 @@ function baja(partes, i){
   [partes[i + 2], partes[i]] = [partes[i], partes[i + 2]];
   return i + 2;
 }
+// Una imagen nueva detras del renglon donde esta el cursor (`en`); con -1, delante de todo ese texto.
+function pon(partes, i, en, nueva){
+  const t = partes[i], fin = en < 0 ? 0 : t.indexOf('\n', en) < 0 ? t.length : t.indexOf('\n', en);
+  partes.splice(i, 1, t.slice(0, fin).trimEnd(), nueva, t.slice(fin).trimStart());
+  return i + 2;
+}
+const deFoto = a => /^image\//.test((a && a.type) || '') && !/svg/.test(a.type);
 const quita = (partes, i) => partes.splice(i - 1, 3, junta(partes[i - 1].trimEnd(), '\n\n', partes[i + 1].trimStart()));
 
 function hoja(ev, manos){
@@ -48,13 +56,16 @@ function hoja(ev, manos){
     }
     return vistas.get(n);
   };
+  let cursor = null;                                   // el ultimo texto donde se ha escrito
   function pinta(sigue){
+    cursor = null;
     cuerpo.replaceChildren(...partes.map((p, i) => {
       if(typeof p === 'string'){
         const t = crea('textarea', 'pm-texto');
         t.value = p; t.setAttribute('aria-label', 'Texto del correo'); t.spellcheck = true;
         const ajusta = () => { t.rows = Math.max(1, t.value.split('\n').reduce((n, l) => n + 1 + Math.floor(l.length / 90), 0)); };
         t.oninput = () => { partes[i] = t.value; ajusta(); };
+        t.onfocus = () => { cursor = {i, t}; };
         ajusta();
         return t;
       }
@@ -66,7 +77,7 @@ function hoja(ev, manos){
       arriba.disabled = i < 2 && !partes[i - 1].trim();
       abajo.disabled = i + 2 >= partes.length && !partes[i + 1].trim();
       manda.append(arriba, abajo, boton('Quitar', 'Quitar la imagen del correo', () => { quita(partes, i); pinta(); }));
-      fila.append(dibujo(p.foto), pie, manda);
+      fila.append(p.img || dibujo(p.foto), pie, manda);
       if(sigue === p) queda = fila;
       return fila;
     }));
@@ -83,10 +94,28 @@ function hoja(ev, manos){
       return una;
     }));
   }
+  let suben = 0;
+  async function recibe(archivos){
+    const van = [...(archivos || [])].filter(deFoto);
+    let i = cursor ? cursor.i : partes.length - 1, en = !cursor ? Infinity : cursor.t ? cursor.t.selectionEnd : -1, mal = null;
+    suben += van.length;
+    for(const a of van){                                 // de una en una: quedan en el orden en que se han puesto
+      try{
+        const r = await manos.nueva(a), img = crea('img'), p = {nueva:r.k, pie:'', img};
+        img.alt = ''; img.onload = () => manos.suelta(r.url); img.src = r.url;
+        i = pon(partes, Math.min(i, partes.length - 1), en, p); en = -1;
+        pinta(p);
+        cursor = {i};                                    // la siguiente, detras de esta
+      }catch(e){ mal = e; }
+      finally{ suben--; }
+    }
+    if(mal) throw mal;
+    return van.length;
+  }
   pinta(); pintaLleva();
   caja.append(cuerpo, lleva);
-  return {caja, dato:() => ({para:campos.para.value, cc:campos.cc.value, asunto:campos.asunto.value,
-    trozos:partes.map(p => typeof p === 'string' ? p : {foto:p.foto, pie:p.pie}), adjuntos:adjuntos.map(a => a.i)})};
+  return {caja, recibe, subiendo:() => suben > 0, dato:() => ({para:campos.para.value, cc:campos.cc.value, asunto:campos.asunto.value,
+    trozos:partes.map(p => typeof p === 'string' ? p : p.nueva ? {nueva:p.nueva, pie:p.pie} : {foto:p.foto, pie:p.pie}), adjuntos:adjuntos.map(a => a.i)})};
 }
-return Object.freeze({hoja, sube, baja, quita});
+return Object.freeze({hoja, sube, baja, quita, pon});
 })();
