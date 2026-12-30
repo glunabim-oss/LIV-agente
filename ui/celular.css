@@ -18,16 +18,24 @@ body[data-celular]{--tira:64px}
 }
 [data-celular] .temas button{position:relative;flex-direction:column;justify-content:center;gap:2px;min-width:0;min-height:52px;padding:0;border-radius:12px;font-size:11.5px}
 [data-celular] .temas .dib{display:block;width:23px;height:23px}
+[data-celular] .temas button:hover{background:none}
 [data-celular] .temas button[aria-pressed="true"]{color:var(--enlace);background:none;box-shadow:none}
 [data-celular] .temas button[aria-pressed="true"] .dib{color:#0a50d8}
 [data-celular] .temas button[aria-pressed="true"]::before{content:"";position:absolute;z-index:-1;top:3px;width:52px;height:29px;border-radius:15px;background:var(--alza)}
 [data-celular] .temas button b,[data-celular] .temas button[data-marcha]::after{position:absolute;top:0;left:calc(50% + 6px);min-width:17px;font-size:10.5px;line-height:17px;background:var(--acento);color:#fff}
 [data-celular] #temasMas{display:flex}
 [data-celular] #temas :is([data-escena="proyectos"],[data-escena="reuniones"],[data-escena="contactos"],[data-escena="archivos"],[data-escena="pc"]){display:none;grid-column:span 2;order:-1}
-[data-celular][data-mas] #temas :is([data-escena="proyectos"],[data-escena="reuniones"],[data-escena="contactos"],[data-escena="archivos"],[data-escena="pc"]):not([hidden]){display:flex}
-[data-celular][data-nube] #temas :is([data-escena="archivos"],[data-escena="pc"]){display:none}
+[data-celular][data-mas] #temas :is([data-escena="proyectos"],[data-escena="reuniones"],[data-escena="contactos"]):not([hidden]),
+[data-celular][data-mas]:not([data-nube]) #temas :is([data-escena="archivos"],[data-escena="pc"]):not([hidden]){display:flex}
 [data-celular]:not([data-nube]) #temas :is([data-escena="archivos"],[data-escena="pc"]){grid-column:span 3}
-[data-celular][data-mas] .temas{padding-top:12px;border-radius:20px 20px 0 0;box-shadow:0 0 0 100vh rgba(6,24,52,.28);z-index:20;row-gap:8px}
+[data-celular][data-mas] .temas{padding-top:14px;border-radius:22px 22px 0 0;box-shadow:0 0 0 100vh rgba(6,24,52,.28);z-index:20}
+/* «Mas» abierto: lo demas en fichas, y los seis de siempre en su fila de siempre, sin moverse */
+[data-celular][data-mas] #temas>button:not([data-escena="proyectos"],[data-escena="reuniones"],[data-escena="contactos"],[data-escena="archivos"],[data-escena="pc"]){grid-row:3;margin-top:8px}
+[data-celular][data-mas] #temas :is([data-escena="proyectos"],[data-escena="reuniones"],[data-escena="contactos"],[data-escena="archivos"],[data-escena="pc"]){gap:6px;min-height:76px;margin:0 4px 8px;border-radius:16px;background:var(--hueco);font-size:13px}
+[data-celular][data-mas] #temas :is([data-escena="proyectos"],[data-escena="reuniones"],[data-escena="contactos"],[data-escena="archivos"],[data-escena="pc"]) .dib{width:26px;height:26px}
+[data-celular][data-mas] #temas :is([data-escena="proyectos"],[data-escena="reuniones"],[data-escena="contactos"],[data-escena="archivos"],[data-escena="pc"])[aria-pressed="true"]{background:var(--alza)}
+[data-celular][data-mas] #temas :is([data-escena="proyectos"],[data-escena="reuniones"],[data-escena="contactos"],[data-escena="archivos"],[data-escena="pc"])::before{display:none}
+[data-celular][data-mas] #temas :is([data-escena="proyectos"],[data-escena="reuniones"],[data-escena="contactos"]) b{top:8px}
 [data-celular] .temas:has(:is([data-escena="proyectos"],[data-escena="reuniones"],[data-escena="contactos"],[data-escena="archivos"],[data-escena="pc"])[aria-pressed="true"]) #temasMas{color:var(--enlace);font-weight:600}
 /* algo pendiente en lo que no se ve: un punto en «Mas» */
 [data-celular]:not([data-mas]) .temas:has(:is([data-escena="proyectos"],[data-escena="reuniones"],[data-escena="contactos"]) b:not([hidden]):not(:empty)) #temasMas::after{content:"";position:absolute;top:4px;left:calc(50% + 9px);width:8px;height:8px;border-radius:50%;background:var(--acento)}
@@ -129,7 +137,8 @@ body[data-celular]{--tira:64px}
 
 /* ----- el correo: la bandeja, el mensaje o la hoja de escribir ----- */
 [data-celular] .bandeja .buzones{min-width:0}
-[data-celular] .buzones button{padding:0 9px;font-size:13px}
+[data-celular] .buzones{gap:2px;padding:3px}
+[data-celular] .buzones button{flex:1 1 auto;min-width:0;padding:0 5px;font-size:12.5px;letter-spacing:-.1px}
 [data-celular] .bandeja .escribe-uno{padding:0 15px}
 [data-celular] .c-correo #abierto,[data-celular] .c-correo[data-hoja="si"] .bandeja,[data-celular][data-ficha="correo"] .c-correo .bandeja{display:none}
 [data-celular][data-ficha="correo"] .c-correo #abierto:not([hidden]){display:block}
@@ -171,7 +180,9 @@ body[data-celular]{--tira:64px}
   [data-celular]{--tira:48px}
   [data-celular] .temas button{flex-direction:row;gap:6px;min-height:36px}
   [data-celular] .temas .dib{width:19px;height:19px}
+  [data-celular] #temas button b,[data-celular] .temas button[data-marcha]::after{position:static}
   [data-celular] .temas button[aria-pressed="true"]::before{display:none}
+  [data-celular][data-mas] #temas :is([data-escena="proyectos"],[data-escena="reuniones"],[data-escena="contactos"],[data-escena="archivos"],[data-escena="pc"]){min-height:42px;margin-bottom:6px}
   [data-celular] .cabeza{min-height:34px}
 }
 

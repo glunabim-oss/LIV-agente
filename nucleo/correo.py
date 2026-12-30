@@ -405,9 +405,8 @@ def pon(direccion, clave, nombre="", imap="", smtp="") -> dict:
     except OSError as exc:
         raise Fallo(f"No se ha podido guardar la cuenta ({type(exc).__name__}).", "CORREO_DISCO", 500) from exc
     estrena()
-    if lugar.lee(lugar.FIRMA, None) is not None and firma() is None:
-        with contextlib.suppress(OSError):
-            _borra_firma()             # la imagen de firma era de otra cuenta: no se hereda
+    with contextlib.suppress(OSError):
+        _solo_la_suya(direccion)       # la imagen de firma de otra cuenta no se hereda
     return estado()
 
 
@@ -1758,11 +1757,50 @@ def _gasta(listo: dict) -> None:
 
 
 # ───── La imagen de tu firma ──────────────────────────────────────────────
-# Una imagen que va al pie de cada correo que envias desde LIV. La pone la persona en la ventana y se
-# queda en este PC, en la carpeta de datos de LIV, a nombre de la cuenta para la que se puso.
+# Una imagen que va al pie de cada correo que envias desde LIV. La pone la persona en la ventana y se guarda en FIRMAS, una por cuenta de
+# correo y de una pieza (la imagen y a que ancho se ensena): asi viaja entre el PC y el servidor sin que se mezclen dos (nucleo/gemela.py).
+# Lo que mide se saca siempre de la propia imagen. Hasta la 1.12 eran firma.json y firma.png, que se leen una vez y se pasan.
 
-def _firma_sitio(ext: str) -> Path:
-    return lugar.FIRMA.with_name("firma." + ext)
+CERROJO_FIRMA = threading.RLock()
+_FIRMA_VISTA: list = [None]        # la ultima que se abrio: el texto y lo que salio de el
+
+
+def _firmas() -> dict:
+    dato = lugar.lee(lugar.FIRMAS, None)
+    if dato is None and not lugar.danado("FIRMAS"):
+        firma_al_dia()
+        dato = lugar.lee(lugar.FIRMAS, None)
+    dato = dato.get("firmas") if isinstance(dato, dict) else None
+    return {str(k): v for k, v in dato.items() if isinstance(v, dict)} if isinstance(dato, dict) else {}
+
+
+def _de_antes() -> list[Path]:
+    return [lugar.FIRMA.with_name("firma." + ext) for ext in sorted(set(FIRMA_TIPOS.values()))] + [lugar.FIRMA]
+
+
+def firma_al_dia() -> None:
+    """La firma guardada como hasta la 1.12, a su archivo nuevo. La de antes se deja donde estaba, por si hay que volver a esa version."""
+    with CERROJO_FIRMA:
+        if lugar.FIRMAS.exists():
+            return
+        dato = lugar.lee(lugar.FIRMA, None)
+        try:
+            datos = lugar.FIRMA.with_name("firma." + FIRMA_TIPOS[dato["tipo"]]).read_bytes()
+            muestra = int(dato["muestra"])
+            de = str(dato["de"]).lower()
+        except (KeyError, TypeError, ValueError, OSError):
+            return
+        if dato.get("tallas") != 2:
+            muestra = FIRMA_DE_ANTES.get(muestra, muestra)
+        with contextlib.suppress(OSError):
+            lugar.guarda(lugar.FIRMAS, {"firmas": {de: {"imagen": base64.b64encode(datos).decode("ascii"), "muestra": muestra}}})
+
+
+def _guarda_firmas(todas: dict) -> None:
+    lugar.guarda(lugar.FIRMAS, {"firmas": todas})
+    for vieja in _de_antes():
+        with contextlib.suppress(OSError):
+            vieja.unlink(missing_ok=True)
 
 
 def _ancho_firma(pedido: int, natural: int) -> int:
@@ -1770,46 +1808,46 @@ def _ancho_firma(pedido: int, natural: int) -> int:
     return max(min(FIRMA_ANCHOS[0], natural), min(int(pedido), FIRMA_ANCHOS[1], natural * 2))
 
 
-def firma() -> dict | None:
-    """La imagen de firma de la cuenta puesta: que es, cuanto mide y a que ancho va. None si no hay."""
-    dato, cual = lugar.lee(lugar.FIRMA, None), cuenta()
-    if not isinstance(dato, dict) or cual is None or str(dato.get("de") or "").lower() != cual["direccion"].lower():
+def _firma_lista() -> dict | None:
+    """La firma de la cuenta puesta, con sus bytes: que es, cuanto mide y a que ancho va. Si no hay, o lo guardado no es una imagen
+    que valga, el correo va sin ella."""
+    cual = cuenta()
+    una = _firmas().get(cual["direccion"].lower()) if cual else None
+    if una is None:
         return None
-    tipo = str(dato.get("tipo") or "")
+    imagen = una.get("imagen")
+    if not isinstance(imagen, str):
+        return None
+    vista = _FIRMA_VISTA[0]
+    if vista is None or vista[0] != imagen:
+        try:
+            datos = base64.b64decode(imagen, validate=True)
+        except ValueError:
+            return None
+        que = _que_imagen(datos)
+        if que is None or que[0] not in FIRMA_TIPOS or not que[1] or not que[2] or max(que[1:]) > FIRMA_LADO or len(datos) > FIRMA_PESO:
+            return None
+        _FIRMA_VISTA[0] = vista = (imagen, (*que, datos))
+    tipo, ancho, alto, datos = vista[1]
     try:
-        ancho, alto, muestra = int(dato["ancho"]), int(dato["alto"]), int(dato["muestra"])
-        pesa = _firma_sitio(FIRMA_TIPOS[tipo]).stat().st_size
-    except (KeyError, TypeError, ValueError, OSError):
-        return None
-    if dato.get("tallas") != 2:
-        muestra = FIRMA_DE_ANTES.get(muestra, muestra)
-    if ancho < 1 or alto < 1 or not 0 < pesa <= FIRMA_PESO:
-        return None
-    return {"tipo": tipo, "ancho": ancho, "alto": alto, "muestra": _ancho_firma(muestra, ancho), "pesa": pesa}
+        muestra = int(una["muestra"])
+    except (KeyError, TypeError, ValueError):
+        muestra = FIRMA_ANCHO
+    return {"tipo": tipo, "ancho": ancho, "alto": alto, "muestra": _ancho_firma(muestra, ancho), "pesa": len(datos), "datos": datos}
+
+
+def firma() -> dict | None:
+    """Lo mismo sin los bytes. None si no hay."""
+    lista = _firma_lista()
+    return {k: v for k, v in lista.items() if k != "datos"} if lista else None
 
 
 def firma_imagen() -> tuple[bytes, str]:
     """Los bytes de la imagen de firma y de que clase es, para ensenarla en la ventana."""
-    if firma() is None:
-        raise Fallo("No hay ninguna imagen de firma puesta.", "FIRMA_NADA", 404)
     lista = _firma_lista()
     if lista is None:
-        raise Fallo("La imagen de la firma está estropeada: ponla otra vez.", "FIRMA_ROTA", 409)
+        raise Fallo("No hay ninguna imagen de firma puesta.", "FIRMA_NADA", 404)
     return lista["datos"], lista["tipo"]
-
-
-def _firma_lista() -> dict | None:
-    """La firma con sus bytes, para montar un correo. Si no hay, o lo guardado ya no es la imagen que
-    era, el correo va sin ella."""
-    puesta = firma()
-    if puesta is None:
-        return None
-    try:
-        datos = _firma_sitio(FIRMA_TIPOS[puesta["tipo"]]).read_bytes()
-    except OSError:
-        return None
-    que = _que_imagen(datos)
-    return {**puesta, "datos": datos} if que is not None and que[0] == puesta["tipo"] else None
 
 
 def pon_firma(datos: bytes) -> dict:
@@ -1819,60 +1857,64 @@ def pon_firma(datos: bytes) -> dict:
     que = _que_imagen(datos)
     if que is None or que[0] not in FIRMA_TIPOS:
         raise Fallo("Eso no vale como imagen de firma: tiene que ser PNG, JPEG o GIF.", "FIRMA_TIPO", 415)
-    tipo, ancho, alto = que
+    _, ancho, alto = que
     if not ancho or not alto or max(ancho, alto) > FIRMA_LADO:
         raise Fallo(f"Esa imagen no vale de firma: como mucho {FIRMA_LADO} píxeles de lado.", "FIRMA_TIPO", 415)
     if len(datos) > FIRMA_PESO:
         raise Fallo(f"Esa imagen pesa {_peso(len(datos))} y la firma viaja en cada correo: como mucho "
                     f"{_peso(FIRMA_PESO)}.", "FIRMA_GRANDE", 413)
-    antes = firma()                                # al cambiar la imagen se queda la talla que se habia elegido
-    sitio = _firma_sitio(FIRMA_TIPOS[tipo])
-    try:
-        sitio.parent.mkdir(parents=True, exist_ok=True)
-        nuevo = sitio.with_suffix(sitio.suffix + ".nuevo")
-        nuevo.write_bytes(datos)
-        lugar.insiste(lambda: os.replace(nuevo, sitio))
-        for otra in set(FIRMA_TIPOS.values()) - {FIRMA_TIPOS[tipo]}:
-            _firma_sitio(otra).unlink(missing_ok=True)
-        lugar.guarda(lugar.FIRMA, {"de": cual["direccion"], "tipo": tipo, "ancho": ancho, "alto": alto,
-                                   "muestra": antes["muestra"] if antes else min(FIRMA_ANCHO, ancho), "tallas": 2})
-    except OSError as exc:
-        raise Fallo(f"No se ha podido guardar la imagen de la firma ({type(exc).__name__}).", "FIRMA_DISCO",
-                    500) from exc
+    with CERROJO_FIRMA:
+        antes, todas = firma(), _firmas()          # al cambiar la imagen se queda la talla que se habia elegido
+        todas[cual["direccion"].lower()] = {"imagen": base64.b64encode(datos).decode("ascii"), "muestra": antes["muestra"] if antes else min(FIRMA_ANCHO, ancho)}
+        try:
+            _guarda_firmas(todas)
+        except OSError as exc:
+            raise Fallo(f"No se ha podido guardar la imagen de la firma ({type(exc).__name__}).", "FIRMA_DISCO",
+                        500) from exc
     return estado()
 
 
 def ajusta_firma(ancho) -> dict:
     """A que ancho, en pixeles, se ensena la imagen de la firma en los correos."""
-    puesta = firma()
-    if puesta is None:
-        raise Fallo("No hay ninguna imagen de firma puesta.", "FIRMA_NADA", 404)
-    try:
-        pedido = int(ancho)
-    except (TypeError, ValueError):
-        raise Fallo("Ese ancho no es un número.", "FIRMA_ANCHO", 400) from None
-    dato = lugar.lee(lugar.FIRMA, {})
-    dato["muestra"], dato["tallas"] = _ancho_firma(pedido, puesta["ancho"]), 2
-    try:
-        lugar.guarda(lugar.FIRMA, dato)
-    except OSError as exc:
-        raise Fallo(f"No se ha podido guardar ({type(exc).__name__}).", "FIRMA_DISCO", 500) from exc
+    with CERROJO_FIRMA:
+        puesta, todas = firma(), _firmas()
+        if puesta is None:
+            raise Fallo("No hay ninguna imagen de firma puesta.", "FIRMA_NADA", 404)
+        try:
+            pedido = int(ancho)
+        except (TypeError, ValueError):
+            raise Fallo("Ese ancho no es un número.", "FIRMA_ANCHO", 400) from None
+        todas[_la_cuenta()["direccion"].lower()]["muestra"] = _ancho_firma(pedido, puesta["ancho"])
+        try:
+            _guarda_firmas(todas)
+        except OSError as exc:
+            raise Fallo(f"No se ha podido guardar ({type(exc).__name__}).", "FIRMA_DISCO", 500) from exc
     return estado()
-
-
-def _borra_firma() -> None:
-    for sitio in [_firma_sitio(ext) for ext in set(FIRMA_TIPOS.values())] + [lugar.FIRMA]:
-        sitio.unlink(missing_ok=True)
 
 
 def quita_firma() -> dict:
     """Quitar la imagen de la firma: los correos vuelven a salir solo con su texto."""
-    try:
-        _borra_firma()
-    except OSError as exc:
-        raise Fallo(f"No se ha podido quitar la imagen de la firma ({type(exc).__name__}).", "FIRMA_DISCO",
-                    500) from exc
+    cual = cuenta()
+    with CERROJO_FIRMA:
+        todas = _firmas()
+        if cual and todas.pop(cual["direccion"].lower(), None) is not None:
+            try:
+                _guarda_firmas(todas)              # se guarda vacio y no se borra el archivo: asi el otro sitio sabe que se ha quitado
+            except OSError as exc:
+                raise Fallo(f"No se ha podido quitar la imagen de la firma ({type(exc).__name__}).", "FIRMA_DISCO",
+                            500) from exc
     return estado()
+
+
+def _solo_la_suya(direccion: str) -> None:
+    """Al poner otra cuenta, la firma de la de antes se va. Si se comparte con un servidor se queda, que alli puede seguir en uso."""
+    if lugar.nube() or lugar.ENLACE.exists():
+        return
+    with CERROJO_FIRMA:
+        todas = _firmas()
+        suya = {k: v for k, v in todas.items() if k == direccion.lower()}
+        if suya != todas:
+            _guarda_firmas(suya)
 
 
 ENLACE_WEB = re.compile(r"https?://[^\s<>\"']+")

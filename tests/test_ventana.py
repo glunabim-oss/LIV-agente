@@ -19,7 +19,7 @@ import urllib.parse
 from pathlib import Path
 from unittest import mock
 
-from nucleo import ventana
+from nucleo import pc, ventana
 
 LIV = "http://127.0.0.1:47821"
 MIA = LIV + ",*"
@@ -155,6 +155,48 @@ class VigiaTests(unittest.TestCase):
         self.assertEqual(vigia.mira(), "")
 
 
+class PantallaTests(unittest.TestCase):
+    """Se abre a pantalla completa, una vez; si la persona la encoge, nadie se la vuelve a agrandar."""
+
+    def windows(self, *, grande=(), minima=(), hay=(7,)):
+        u = mock.Mock()
+        u.IsZoomed.side_effect = lambda v: v.value in grande
+        u.IsIconic.side_effect = lambda v: getattr(v, "value", v) in minima
+        for p in (mock.patch.object(ventana.os, "name", "nt"), mock.patch.object(ventana, "_ventanas", return_value=list(hay)),
+                  mock.patch.object(ventana.ctypes, "windll", mock.Mock(user32=u), create=True)):
+            p.start()
+            self.addCleanup(p.stop)
+        return u
+
+    def test_the_window_just_opened_fills_the_screen(self):
+        u = self.windows()
+        self.assertTrue(ventana.llena())
+        (v, como), _ = u.ShowWindowAsync.call_args
+        self.assertEqual((v.value, como), (7, 3))
+
+    def test_one_that_is_already_full_or_minimised_is_left_alone(self):
+        u = self.windows(grande=(7,), minima=(8,), hay=(7, 8))
+        self.assertTrue(ventana.llena())
+        u.ShowWindowAsync.assert_not_called()
+
+    def test_if_it_is_not_there_yet_it_is_tried_again(self):
+        self.windows(hay=())
+        self.assertFalse(ventana.llena())
+
+    def test_calling_her_does_not_shrink_a_full_window(self):
+        u = self.windows(grande=(7,))
+        u.GetWindowTextLengthW.return_value = 3
+        u.EnumWindows.side_effect = lambda f, _: f(7, None)
+        texto = mock.Mock(value="LIV")
+        for minima, veces in ((False, 0), (True, 1)):
+            u.ShowWindow.reset_mock()
+            u.IsIconic.side_effect = lambda v, m=minima: m
+            with mock.patch.object(pc.ctypes, "WINFUNCTYPE", return_value=lambda f: f, create=True), \
+                    mock.patch.object(pc.ctypes, "create_unicode_buffer", return_value=texto):
+                self.assertTrue(pc.al_frente("LIV"))
+            self.assertEqual(u.ShowWindow.call_count, veces, "minimizada" if minima else "a pantalla completa")
+
+
 class AbreTests(Caso):
     def test_the_permission_is_in_place_before_the_browser_starts(self):
         visto = {}
@@ -171,6 +213,7 @@ class AbreTests(Caso):
         self.assertEqual(visto["permisos"], {MIA: {"setting": 1}})
         self.assertIn("--app=" + enlace, visto["orden"])
         self.assertIn("--user-data-dir=" + str(self.perfil), visto["orden"])
+        self.assertIn("--start-maximized", visto["orden"])
         # Nada que deje el microfono abierto a cualquier pagina: solo la direccion de LIV, en su perfil.
         for bandera in visto["orden"]:
             self.assertNotIn("fake-ui", bandera)

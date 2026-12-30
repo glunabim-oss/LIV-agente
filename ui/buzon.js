@@ -44,6 +44,7 @@ async function paraFirma(archivo){
 }
 let firmaVista='';                     // la direccion (blob:) de la imagen de firma que se esta ensenando
 function sueltaFirmaVista(){if(firmaVista){try{URL.revokeObjectURL(firmaVista)}catch(e){}firmaVista=''}}
+const compartida=()=>{const e=m.estado();return !!(e.nube||e.enlace&&e.enlace.lista)};
 function cajaFirma(){
   const caja=document.createElement('div');
   caja.className='firma';
@@ -62,7 +63,7 @@ function cajaFirma(){
       caja.replaceChildren(dice,pon,elige);
       return;
     }
-    dice.textContent=dicho||'Firma: esta imagen va al pie de cada correo que envío por ti, a '+f.muestra+' píxeles de ancho ('+f.peso+'). Se guarda en LIV.'
+    dice.textContent=dicho||'Firma: esta imagen va al pie de cada correo que envío por ti, a '+f.muestra+' píxeles de ancho ('+f.peso+'). '+(compartida()?'Es la misma en tu PC, la tablet y el celular.':'Se guarda en LIV.')
       +(!dicho&&f.muestra>f.ancho?' La imagen mide '+f.ancho+': a este tamaño puede verse borrosa. Si la tienes más grande, cámbiala.':'');
     const img=document.createElement('img');
     img.alt='Tu imagen de firma';img.width=f.muestra;
@@ -107,6 +108,8 @@ function cajaFirma(){
     pinta(dicho);
   };
   pinta();
+  // Puede haber cambiado en otro aparato desde que se abrio esta ventana.
+  if(compartida())m.dame('correo_firma',{}).then(e=>{const era=JSON.stringify(m.estado().correo);m.cambia(e);if(JSON.stringify(e.correo)!==era)pinta()}).catch(()=>{});
   return caja;
 }
 

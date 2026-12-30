@@ -24,7 +24,8 @@ https://github.com/glunabim-oss/LIV-agente/releases/latest
    y ahí el botón "clave". En "Ajustes" están también el modelo, "nueva",
    "correo y firma", "voz y oído" y "cerrar".
 4. Pulsa el micrófono, o Ctrl + Alt + Espacio desde cualquier programa, y habla.
-   También puedes escribirle.
+   También puedes escribirle. LIV se abre a pantalla completa; si la encoges, se
+   queda así hasta que la cierres.
    El micrófono ya viene permitido en la ventana de LIV: no hay que aceptar
    nada. El permiso es solo para esa ventana, no para tu navegador de siempre.
 
@@ -541,8 +542,8 @@ aparato se queda fuera. Si pierdes la tablet, quítala en ese mismo apartado:
 deja de entrar en el acto.
 
 QUÉ SE GUARDA ALLÍ. Tu agenda, tareas, contactos, actas, fichas de proyecto,
-lo que recuerda de ti y, si las mandas, tus claves, cifradas. Tus planos,
-modelos y carpetas se quedan en el PC. La llave que abre las claves está en el
+la imagen de tu firma, lo que recuerda de ti y, si las mandas, tus claves,
+cifradas. Tus planos, modelos y carpetas se quedan en el PC. La llave que abre las claves está en el
 mismo servidor: quien lo controlara podría usarlas. Guarda bien la cuenta de
 tu proveedor, con verificación en dos pasos.
 
@@ -1068,7 +1069,8 @@ que LIV envía por ti o deja en borradores, y la caja de permiso lo avisa.
 Eliges el tamaño (pequeña, mediana, grande o muy grande) y la puedes cambiar o
 quitar ahí mismo. En un teléfono se ajusta al ancho de la pantalla. LIV la
 guarda reducida, para que el correo no pese. Las invitaciones de la agenda no
-la llevan. Cada LIV tiene la suya: la del PC y la de la tablet se ponen aparte.
+la llevan. Si LIV está enlazada con tu servidor, la firma es la misma en el
+PC, la tablet y el celular: la pones o la cambias en uno y vale en todos.
 
 Lo que hace y lo que no:
 - Leer no cambia nada en tu buzón: no marca los correos como leídos, no los
@@ -2422,8 +2424,8 @@ sus comprobantes (comprobantes, que no van en la copia: están en Monday), tus
 reuniones (reuniones.json y la carpeta reuniones, con el audio y el texto de
 cada una), las rutinas, su carácter, tus habilidades y tus conectores. También
 la cuenta de correo (correo.json), con su contraseña cifrada por Windows para
-tu usuario: copiada a otro PC no sirve. Y la imagen de tu firma (firma.png,
-firma.jpg o firma.gif, con firma.json). El cuaderno no está aquí, sino en
+tu usuario: copiada a otro PC no sirve. Y la imagen de tu firma (firmas.json).
+El cuaderno no está aquí, sino en
 Documentos\LIV\Cuaderno. Las llaves de tus programas (conexiones.json),
 cifradas igual, lo que LIV ha hecho en ellos (conexiones.jsonl), lo que sabe
 de tu Monday (los archivos que empiezan por «monday») y lo de

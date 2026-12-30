@@ -20,9 +20,11 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
-from nucleo import aparatos, avisos, cofre, control, en_nube, enlace, gemela, herramientas, lote, lugar, memoria, mezcla, nube, porton, proyectos, recados, servidor, sitios, tareas
+from nucleo import aparatos, avisos, cofre, control, correo, en_nube, enlace, gemela, herramientas, lote, lugar, memoria, mezcla, nube, porton, proyectos, recados, servidor, sitios, tareas
 from nucleo.errores import Fallo
-from tests.apoyo import casa_de_prueba
+from tests.apoyo import casa_de_prueba, png
+
+CUENTA = {"direccion": "ana@prueba.test", "secreto": "x", "imap": ["imap.prueba.test", 993], "smtp": ["smtp.prueba.test", 465, "ssl"]}
 
 RAIZ = Path(__file__).resolve().parent.parent
 try:
@@ -251,6 +253,54 @@ class GemelaTests(Casa):
         tareas.desde_ventana({"n": cual, "quita": True})
         self.vuelta()
         self.assertEqual(len(self.alli("TAREAS")["tareas"]), 2)
+        enlace.suelta()
+
+    def test_the_signature_is_one_and_the_same_everywhere(self):
+        logo, otro = png(640, 200), png(900, 300)
+        alli = lambda: (self.alli("FIRMAS") or {}).get("firmas")
+        lugar.guarda(lugar.CORREO, CUENTA)
+        correo.pon_firma(logo)
+        self.enlaza()
+        self.vuelta()
+        self.assertEqual(alli()["ana@prueba.test"], {"imagen": base64.b64encode(logo).decode(), "muestra": 400})
+        # En la tablet cambia el tamaño y en el PC la imagen, sin hablarse: valen las dos cosas.
+        en = alli()
+        enlace._al_mio("pon", {"cual": "FIRMAS", "era": gemela.marca({"firmas": en}), "dato": {"firmas": {"ana@prueba.test": {**en["ana@prueba.test"], "muestra": 640}}}})
+        correo.pon_firma(otro)
+        self.vuelta()
+        self.assertEqual((correo.firma_imagen()[0], correo.firma()["muestra"]), (otro, 640))
+        self.assertEqual(alli(), lugar.lee(lugar.FIRMAS, {})["firmas"])
+        # Quitarla aquí la quita allí, y no vuelve.
+        correo.quita_firma()
+        self.vuelta()
+        self.vuelta()
+        self.assertEqual((alli(), correo.firma()), ({}, None))
+        # Un servidor que aún no la conoce no para lo demás.
+        correo.pon_firma(logo)
+        tareas.desde_ventana({"pon": "Comprar tornillos"})
+        de_verdad = enlace._al_mio
+
+        def de_antes(que, dato=None, **k):
+            self.assertNotEqual((dato or {}).get("cual"), "FIRMAS")
+            sale = de_verdad(que, dato, **k)
+            if que == "estado":
+                sale["datos"].pop("FIRMAS")
+            return sale
+        with mock.patch.object(enlace, "_al_mio", side_effect=de_antes):
+            self.vuelta()
+        self.assertEqual([t["texto"] for t in self.alli("TAREAS")["tareas"]], ["Comprar tornillos"])
+        enlace.suelta()
+
+    def test_choosing_the_data_of_the_server_does_not_lose_the_signature_of_this_pc(self):
+        lugar.guarda(lugar.CORREO, CUENTA)
+        self.assertEqual(self.n.pide("/api/tarea", {"pon": "Una de alli"})[0], 200)
+        tareas.desde_ventana({"pon": "Una de aqui"})
+        correo.pon_firma(png(640, 200))
+        self.enlaza()
+        enlace.usa_los_del_servidor()
+        self.vuelta()
+        self.assertEqual(correo.firma()["ancho"], 640)
+        self.assertIn("ana@prueba.test", self.alli("FIRMAS")["firmas"])
         enlace.suelta()
 
     def test_the_same_thing_changed_on_both_sides_is_told(self):

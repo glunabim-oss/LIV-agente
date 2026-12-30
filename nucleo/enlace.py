@@ -241,7 +241,7 @@ def vuelta() -> bool:
             except gemela.Ocupado:
                 entero = False
         for nombre in gemela.COMPARTE:
-            if alli.get("juntos") and nombre in gemela.JUNTOS:
+            if alli.get("juntos") and nombre in gemela.JUNTOS or nombre not in datos:      # lo segundo, un servidor de antes que no lo conoce
                 continue
             try:
                 entero = _un_archivo(nombre, datos.get(nombre)) and entero
@@ -374,6 +374,8 @@ def usa_los_del_servidor() -> None:
     copia.haz()
     with _VUELTA:
         for nombre in gemela.COMPARTE:
+            if nombre == "FIRMAS":                 # la de este PC no estorba a nadie: se junta en la vuelta siguiente
+                continue
             got = _al_mio("dame", {"cual": nombre})
             gemela.cambia_por(nombre, got["dato"] if got["hay"] else mezcla.NADA)
             _acuerda(nombre, gemela.dame(nombre))
@@ -400,6 +402,7 @@ def suelta() -> None:
 def arranca() -> None:
     """Al abrir LIV y al cambiar el enlace: que numeros le tocan a este sitio y quien hace lo de fondo."""
     gemela.recoge()                                # antes de que nadie lea nada: lo que se corto a medio llegar
+    correo.firma_al_dia()
     if lugar.nube():
         lugar.hueco(0)
         gemela.recupera_turno()

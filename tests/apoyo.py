@@ -76,7 +76,7 @@ def casa_de_prueba(caso):
                           ("AJUSTES", raiz / "ajustes.json"), ("GASTO", raiz / "gasto.json"), ("TURNOS", raiz / "turnos.jsonl"),
                           ("DIARIO", raiz / "diario.jsonl"), ("RUTINAS", raiz / "rutinas.json"), ("INICIATIVA", raiz / "iniciativa.json"),
                           ("COBROS", raiz / "cobros.json"), ("COBROS_HOJAS", raiz / "cobros"), ("PEDIDOS", raiz / "pedidos.json"),
-                          ("CORREO", raiz / "correo.json"), ("FIRMA", raiz / "firma.json"),
+                          ("CORREO", raiz / "correo.json"), ("FIRMA", raiz / "firma.json"), ("FIRMAS", raiz / "firmas.json"),
                           ("AGENDA", raiz / "agenda.json"),
                           ("TAREAS", raiz / "tareas.json"),
                           ("CONTACTOS", raiz / "contactos.json"),

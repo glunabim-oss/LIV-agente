@@ -460,7 +460,8 @@ def al_frente(titulo: str = "LIV") -> bool:
     try:
         user32.EnumWindows(firma(mira), None)
         for ventana in halladas:
-            user32.ShowWindow(ventana, 9)             # SW_RESTORE
+            if user32.IsIconic(ventana):              # solo si esta minimizada: a pantalla completa, esto la encogeria
+                user32.ShowWindow(ventana, 9)         # SW_RESTORE
             user32.SetForegroundWindow(ventana)
     except OSError:
         return False

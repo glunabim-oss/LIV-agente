@@ -48,6 +48,11 @@ $Nombre = & "$Casa\python312\python.exe" -E -s -B -c "from nucleo import ventana
 Pop-Location
 "En la barra de tareas es: $Nombre"
 if ($Nombre -ne "['GELA.LIV']") { throw 'La barra de tareas no la junta con su icono.' }
+Push-Location $App
+$Llena = & "$Casa\python312\python.exe" -E -s -B -c "from nucleo import ventana; print(ventana.llenas())"
+Pop-Location
+"A pantalla completa: $Llena"
+if ($Llena -ne '[True]') { throw 'No se abre a pantalla completa.' }
 
 '3. Abrirla otra vez no abre dos'
 $q = Start-Process $Inicio -ArgumentList 'callada' -PassThru

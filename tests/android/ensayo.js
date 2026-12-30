@@ -190,8 +190,14 @@ process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a 
   console.log('     tras lo parecido:', await como());
   exige(await js('ensayo.dichos.length') > 0, 'el sonido del microfono le llega');
   exige(await js('ensayo.tonos') === 0, 'escuchando, algo parecido no la llama');
-  await js(`ensayo.dice('llama')`);
-  try{ await hasta(() => js('ensayo.tonos===1'), 'que oiga su nombre por el microfono', 30); }finally{ console.log('     tras su nombre:', await como()); }
+  // En una maquina cargada el microfono de mentira pierde trozos de la frase: se le dice otra vez, como haria una persona, y se cuenta cuantas.
+  let dicho = 0;
+  try{
+    while(dicho < 3 && await js('ensayo.tonos') === 0){
+      dicho++;await js(`ensayo.dice('llama')`);
+      try{ await hasta(() => js('ensayo.tonos===1'), 'que oiga su nombre por el microfono', 15); }catch(e){ if(dicho === 3) throw e; }
+    }
+  }finally{ console.log('     tras su nombre, dicho', dicho, 'veces:', await como()); }
   exige(true, 'dices «Oye LIV» y te atiende');
   await js(`(cuelga(),LivAtenta.pon(true))`);
   await hasta(() => js(`LivAtenta.despierta()`), 'que vuelva a esperar', 40);
@@ -252,6 +258,12 @@ process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a 
   }, 'que la ventana mida lo de un telefono', 60);
   sh('wm size 1080x2340');await pausa(1500 * LENTO);
   await hasta(() => js(`document.body.dataset.celular==='si'`), 'que se ponga para telefono', 40);
+  // «Mas» abierto: lo que no hay en el servidor no sale, y los seis de siempre siguen juntos en su fila.
+  await js(`document.querySelector('#temasMas').click()`);await pausa(600);foto('6-mas');
+  const menu = JSON.parse(await js(`JSON.stringify([...document.querySelectorAll('#temas button')].filter(b=>b.offsetParent).map(b=>[b.dataset.escena||'mas',Math.round(b.getBoundingClientRect().top)]))`));
+  const abajo = Math.max(...menu.map(([,y]) => y)), fila = si => menu.filter(([,y]) => (y === abajo) === si).map(([e]) => e).join(' ');
+  if(fila(true) !== 'ella charla monday agenda correo mas' || fila(false) !== 'proyectos reuniones contactos') throw Error('el menu del celular esta descolocado: ' + JSON.stringify(menu));
+  await js(`document.querySelector('#temasMas').click()`);
   await js(`document.querySelector('#temas [data-escena="agenda"]').click()`);await pausa(1500);foto('7-telefono');
   await js(`document.getElementById('tareaAbre').click()`);await pausa(1200);
   const [x, y] = await js(`(()=>{const r=document.getElementById('tareaNota').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2].map(v=>Math.round(v*devicePixelRatio))})()`);

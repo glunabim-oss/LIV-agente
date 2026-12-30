@@ -7,6 +7,7 @@ con un clic de la persona y nunca con algo que pueda ejecutar cosas, que lo que 
 adjunta va en el correo que aprueba y solo en ese, y que la imagen de su firma no
 cambia ni una letra de lo que el correo dice.
 """
+import base64
 import email
 import email.policy
 import re
@@ -457,6 +458,17 @@ class FirmaTests(Caso):
         self.cuenta()
         self.logo = png(640, 200)
 
+    def guardadas(self):
+        return lugar.lee(lugar.FIRMAS, {})["firmas"]
+
+    def guarda(self, una):
+        lugar.guarda(lugar.FIRMAS, {"firmas": {"ana@prueba.test": una}})
+
+    def de_antes(self, **cambia):
+        """Como la guardaba LIV hasta la 1.12: los datos en firma.json y la imagen al lado."""
+        lugar.FIRMA.with_name("firma.png").write_bytes(self.logo)
+        lugar.guarda(lugar.FIRMA, {"de": "Ana@prueba.test", "tipo": "image/png", "ancho": 640, "alto": 200, "muestra": 480, **cambia})
+
     def partes(self, mensaje):
         return [(p.get_content_type(), p.get_content_disposition()) for p in mensaje.walk() if not p.is_multipart()]
 
@@ -466,15 +478,14 @@ class FirmaTests(Caso):
         hecho = correo.pon_firma(self.logo)
         self.assertEqual(hecho["firma"], {"ancho": 640, "alto": 200, "muestra": 400, "peso": "1 KB"})
         self.assertEqual(correo.firma_imagen(), (self.logo, "image/png"))
-        self.assertEqual(lugar.FIRMA.with_name("firma.png").read_bytes(), self.logo)
-        self.assertEqual(lugar.FIRMA.parent, lugar.AGENTE)
+        self.assertEqual(self.guardadas(), {"ana@prueba.test": {"imagen": base64.b64encode(self.logo).decode(), "muestra": 400}})
         # Otra de otra clase la sustituye, y de la anterior no queda nada.
         correo.pon_firma(gif(200, 60))
         self.assertEqual(correo.estado()["firma"]["muestra"], 400, "al cambiar de imagen se queda la talla")
         correo.quita_firma()
         correo.pon_firma(gif(200, 60))
         self.assertEqual(correo.estado()["firma"]["muestra"], 200, "sin elegir talla, no se estira")
-        self.assertEqual(sorted(p.name for p in lugar.AGENTE.glob("firma.*")), ["firma.gif", "firma.json"])
+        self.assertEqual([p.name for p in lugar.AGENTE.glob("firma*")], ["firmas.json"])
 
     def test_only_a_real_image_of_the_kinds_every_mail_program_shows(self):
         webp = b"RIFF" + struct.pack("<I", 100) + b"WEBPVP8X" + struct.pack("<I", 10) + bytes(4) + (99).to_bytes(3, "little") * 2
@@ -500,10 +511,9 @@ class FirmaTests(Caso):
         self.assertEqual(correo.estado()["firma"]["muestra"], 40)
         self.assertEqual(correo.ajusta_firma(600)["firma"]["muestra"], 80, "se estira al doble, y no más")
         # Lo elegido con las tallas de antes sigue siendo esa talla, no esos píxeles.
-        correo.pon_firma(self.logo)
-        dato = {k: v for k, v in lugar.lee(lugar.FIRMA, {}).items() if k != "tallas"}
         for antes, ahora in ((160, 240), (320, 400), (480, 640), (450, 450)):
-            lugar.guarda(lugar.FIRMA, {**dato, "muestra": antes})
+            lugar.FIRMAS.unlink(missing_ok=True)
+            self.de_antes(muestra=antes)
             self.assertEqual(correo.estado()["firma"]["muestra"], ahora)
         correo.quita_firma()
         self.falla("FIRMA_NADA", correo.ajusta_firma, 200)
@@ -564,7 +574,7 @@ class FirmaTests(Caso):
         self.assertEqual(self.partes(guardado), [("text/plain", None), ("text/html", None), ("image/jpeg", "inline")])
         self.assertIn('width="450" height="150"', guardado.get_body(("html",)).get_content())
         self.assertEqual(correo.quita_firma()["firma"], None)
-        self.assertEqual(list(lugar.AGENTE.glob("firma*")), [])
+        self.assertEqual(self.guardadas(), {})
         self.assertNotIn("Firma:", correo.detalle({"para": "luis@prueba.test", "asunto": "x", "texto": "y"}))
         self.assertEqual(correo.envia("luis@prueba.test", "Sin firma", "Texto."),
                          "Enviado a luis@prueba.test. Queda copia en «Enviados».")
@@ -590,19 +600,41 @@ class FirmaTests(Caso):
         correo.quita()
         self.cuenta("otra@prueba.test")
         self.assertIsNone(correo.estado()["firma"])
-        self.assertEqual(list(lugar.AGENTE.glob("firma*")), [])
+        self.assertEqual(self.guardadas(), {})
         correo.envia("luis@prueba.test", "x", "y")
         self.assertFalse(self.enviado().is_multipart())
 
     def test_a_file_that_is_no_longer_that_image_is_not_sent(self):
         correo.pon_firma(self.logo)
-        lugar.FIRMA.with_name("firma.png").write_bytes(b"<html>ya no soy una imagen</html>")
-        self.falla("FIRMA_ROTA", correo.firma_imagen)
+        self.guarda({"imagen": base64.b64encode(b"<html>ya no soy una imagen</html>").decode(), "muestra": 400})
+        self.falla("FIRMA_NADA", correo.firma_imagen)
         self.assertNotIn("Firma:", correo.detalle({"para": "luis@prueba.test", "asunto": "x", "texto": "y"}))
         self.assertEqual(correo.envia("luis@prueba.test", "x", "y"), "Enviado a luis@prueba.test. Queda copia en «Enviados».")
         self.assertFalse(self.enviado().is_multipart())
         # Unos datos rotos tampoco tumban nada: es como no tener firma.
-        lugar.FIRMA.write_text('{"de": "ana@prueba.test", "tipo": "image/x", "ancho": "mucho"}', encoding="utf-8")
-        self.assertIsNone(correo.estado()["firma"])
-        lugar.FIRMA.write_text("esto no es json", encoding="utf-8")
-        self.assertIsNone(correo.estado()["firma"])
+        for rota in ({}, {"imagen": 7}, {"imagen": "esto no es base64"}, {"imagen": base64.b64encode(png(correo.FIRMA_LADO + 1, 10)).decode()}):
+            self.guarda(rota)
+            self.assertIsNone(correo.estado()["firma"], rota)
+        self.guarda({"imagen": base64.b64encode(self.logo).decode(), "muestra": "mucho"})
+        self.assertEqual(correo.estado()["firma"]["muestra"], 400)
+        for texto in ('{"firmas": []}', "[]", "esto no es json"):
+            lugar.FIRMAS.write_text(texto, encoding="utf-8")
+            self.assertIsNone(correo.estado()["firma"], texto)
+
+    def test_the_one_kept_by_an_older_liv_is_carried_over_once(self):
+        self.de_antes()
+        self.assertEqual(correo.estado()["firma"], {"ancho": 640, "alto": 200, "muestra": 640, "peso": "1 KB"})
+        self.assertEqual(correo.firma_imagen(), (self.logo, "image/png"))
+        self.assertTrue(lugar.FIRMA.exists(), "si hay que volver a la version de antes, alli sigue")
+        correo.quita_firma()
+        self.assertEqual([p.name for p in lugar.AGENTE.glob("firma*")], ["firmas.json"])
+        correo.firma_al_dia()
+        self.assertIsNone(correo.estado()["firma"], "quitada es quitada: no vuelve")
+
+    def test_shared_with_a_server_another_account_does_not_take_it_away_there(self):
+        correo.pon_firma(self.logo)
+        lugar.ENLACE.write_text("{}", encoding="utf-8")
+        correo.quita()
+        self.cuenta("otra@prueba.test")
+        self.assertIsNone(correo.estado()["firma"], "no se hereda")
+        self.assertEqual(list(self.guardadas()), ["ana@prueba.test"], "pero no se borra: en la tablet puede seguir en uso")

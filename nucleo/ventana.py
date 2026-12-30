@@ -192,6 +192,27 @@ def marcada() -> list[str]:
     return [_con_almacen(v, lee) or "" for v in _ventanas()]
 
 
+def llena() -> bool:
+    """La ventana recien abierta, a todo lo que da la pantalla. El navegador no siempre hace caso de `--start-maximized` en una
+    ventana de aplicacion, asi que se le pide a Windows. Una vez por ventana: si luego la persona la encoge, se queda como ella
+    diga. True si ya no hay nada mas que hacer."""
+    if os.name != "nt":
+        return True
+    try:
+        user32, todas = ctypes.windll.user32, _ventanas()
+        for v in (ctypes.c_void_p(x) for x in todas):
+            if not user32.IsZoomed(v) and not user32.IsIconic(v):
+                user32.ShowWindowAsync(v, 3)       # SW_MAXIMIZE, sin quedarse esperando a que conteste
+        return bool(todas)
+    except (AttributeError, OSError):
+        return True
+
+
+def llenas() -> list[bool]:
+    """Si esta a pantalla completa cada ventana de LIV. Para las comprobaciones."""
+    return [bool(ctypes.windll.user32.IsZoomed(ctypes.c_void_p(v))) for v in _ventanas()]
+
+
 def pregunta(texto: str) -> bool:
     """Un si o no de Windows, para cuando aun no hay ventana de LIV donde preguntar."""
     try:
@@ -201,8 +222,8 @@ def pregunta(texto: str) -> bool:
 
 
 def abre(enlace: str, perfil: Path, medida: str = "1180,860"):
-    """Abrir LIV en su ventana, con el microfono ya permitido. Devuelve el proceso, o None
-    si no hay navegador."""
+    """Abrir LIV en su ventana, a pantalla completa y con el microfono ya permitido. Devuelve el proceso, o None
+    si no hay navegador. `medida` es a la que queda si la persona la encoge."""
     programa = navegador()
     if programa is None:
         return None
@@ -212,7 +233,7 @@ def abre(enlace: str, perfil: Path, medida: str = "1180,860"):
         concede_microfono(perfil, enlace, COPIADO)
         return subprocess.Popen(
             [str(programa), "--app=" + enlace, "--user-data-dir=" + str(perfil),
-             "--window-size=" + medida, "--no-first-run", "--no-default-browser-check",
+             "--start-maximized", "--window-size=" + medida, "--no-first-run", "--no-default-browser-check",
              "--disable-background-mode",
              # Con la ventana minimizada el navegador duerme los relojes de la
              # pagina: LIV dejaria de oir la tecla y de dar los avisos.
