@@ -95,21 +95,23 @@ process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a 
   const colores = () => { const b = execFileSync(ADB, ['exec-out', 'screencap'], {maxBuffer:1 << 26, timeout:60000 * LENTO}), w = b.readUInt32LE(0), h = b.readUInt32LE(4), de = b.length - w * h * 4;
     return [h - 130, h - 92, h - 2].map(y => { const k = de + (y * w + 30) * 4;return [...b.subarray(k, k + 3)].map(x => x.toString(16).padStart(2, '0')).join(''); }).join(' '); };
   console.log('     fondo, tal cual:', colores(), '·', await js(`document.elementsFromPoint(15,790).map(e=>e.tagName+'#'+e.id+'.'+e.className).join(' ')+' · '+getComputedStyle(document.body).backgroundImage.slice(0,90)+' · '+[...document.body.children].filter(e=>e.getBoundingClientRect().height).map(e=>e.tagName+'.'+e.className+'#'+e.id+':'+Math.round(e.getBoundingClientRect().bottom)).join(' ')`));
-  for(const q of ['.escenario', '.ella', '.mando', 'main', '.temas', 'header', '.saldos', '#clips', '#nucleo', '#tinta', '.anillos', '.estela']){
-    await js(`document.querySelectorAll(${JSON.stringify(q)}).forEach(e=>{e.style.display='none'})`);await pausa(900);
-    const c = colores();
-    await js(`document.querySelectorAll(${JSON.stringify(q)}).forEach(e=>{e.style.display=''})`);await pausa(500);
-    console.log('     sin', q + ':', c);
+  // El dibujo del plano, de varias maneras. Cada una, tres veces: la franja puede salir y no salir.
+  const foto2 = await js(`(async()=>{const i=new Image();i.src='/plano.svg';await i.decode();const c=document.createElement('canvas'),k=Math.max(1280*2/i.width,652*2/i.height);c.width=1280*2;c.height=652*2;c.getContext('2d').drawImage(i,(c.width-i.width*k)/2,0,i.width*k,i.height*k);
+    const b=await new Promise(r=>c.toBlob(r,'image/webp',.9));window._plano=URL.createObjectURL(b);return window._plano+' '+b.size})()`);
+  const P = '.escenario::before';
+  for(const [que, regla] of [['tal cual', ''], ['en su capa', P + '{will-change:transform!important}'], ['en su capa, sin mascara', P + '{will-change:transform!important;mask-image:none!important;-webkit-mask-image:none!important}'],
+    ['como foto', P + '{background:url(' + foto2.split(' ')[0] + ') center top/cover no-repeat!important}'], ['como foto y sin mascara', P + '{background:url(' + foto2.split(' ')[0] + ') center top/cover no-repeat!important;mask-image:none!important;-webkit-mask-image:none!important}'],
+    ['sin transparencia', P + '{opacity:1!important}'], ['sin z-index', P + '{z-index:0!important}'], ['contenido', '.escenario{contain:paint}'], ['sin plano', P + '{display:none!important}']]){
+    const sale = [];
+    for(let k = 0; k < 3; k++){
+      await js(`document.adoptedStyleSheets=[];document.body.dataset.escena='agenda'`);await pausa(700);
+      await js(`{const h=new CSSStyleSheet();h.replaceSync(${JSON.stringify(regla)});document.adoptedStyleSheets=[h];document.body.dataset.escena='ella'}`);await pausa(3000);
+      sale.push(colores());
+    }
+    console.log('     plano', que + ':', sale.join(' | '));
   }
-  for(const [que, regla] of [['sin el plano', '.escenario::before{display:none!important}'], ['sin mascaras', '*,*::before,*::after{mask-image:none!important;-webkit-mask-image:none!important}'],
-    ['sin filtros', '*,*::before,*::after{filter:none!important;backdrop-filter:none!important}'], ['sin movimiento', '*,*::before,*::after{animation:none!important;transition:none!important;will-change:auto!important}'],
-    ['fondo liso', 'body{background:#e2f0fc!important}'], ['fondo de la pagina rojo', 'html{background:#f00!important}']]){
-    await js(`{const h=new CSSStyleSheet();h.replaceSync(${JSON.stringify(regla)});document.adoptedStyleSheets=[h]}`);await pausa(900);
-    console.log('    ', que + ':', colores());
-    await js(`document.adoptedStyleSheets=[];0`);await pausa(400);
-  }
-  await js(`document.body.dataset.escena='agenda'`);await pausa(1200);console.log('     de agenda:', colores());
-  await js(`document.body.dataset.escena='ella'`);await pausa(1200);console.log('     y de vuelta:', colores());
+  console.log('     la foto del plano:', foto2);
+  await js(`document.adoptedStyleSheets=[];0`);
   let google = false;
   if(process.env.CON_GOOGLE !== '0'){
     await pulsa('Sí, avísame');
