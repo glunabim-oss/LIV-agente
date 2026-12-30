@@ -44,6 +44,10 @@ function foto(nombre){ try{ fs.writeFileSync(path.join(D, nombre + '.png'), exec
 const pulsa = texto => js(`(()=>{const b=[...document.querySelectorAll('button,a')].find(b=>b.offsetParent&&b.textContent.trim()===${JSON.stringify(texto)});if(!b)return false;b.click();return true})()`);
 const abre = mas => sh('am start -W -n lab.gela.liv/.Ventana ' + (mas || ''));
 
+function anota(){
+  try{ fs.writeFileSync(D + '/tablet.log', sh('dumpsys activity exit-info lab.gela.liv') + '\n\n' + sh('dumpsys meminfo -s 2>/dev/null | tail -20') + '\n\n' + sh("logcat -d -b main,system,crash,events | grep -E 'gela|chromium|cr_|LIV|DEBUG|libc|lmk|ANR|Reason:|CPU usage|lowmemory|am_kill|am_proc_died|am_low_memory|wm_'")); }catch(x){}
+  try{ console.log('     sin responder:', sh("logcat -d -b main,system,crash,events | grep -aE 'ANR in |  *Reason: |am_anr' | cut -c1-260 | tail -12 || true") || 'nada'); }catch(e){}
+}
 let acabado = false;
 process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a medias'); process.exitCode = 1; } });
 (async () => {
@@ -76,6 +80,11 @@ process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a 
   // Los avisos: con Google si el aparato puede. Si no llega hasta el (sin internet), con la ficha puesta a mano: el resto es lo mismo.
   await hasta(() => js(`[...document.querySelectorAll('button')].some(b=>b.offsetParent&&b.textContent.trim()==='Sí, avísame')`), 'el ofrecimiento de avisar', 40);
   foto('2-liv');
+  const medidas = () => js(`(()=>{const p=document.createElement('i');p.style.cssText='position:absolute;visibility:hidden;width:1px';document.body.append(p);const u={};for(const x of ['100vh','100dvh','100svh','100%']){p.style.height=x;u[x]=p.getBoundingClientRect().height}p.remove();
+    const r=q=>{const e=document.querySelector(q),b=e&&e.getBoundingClientRect();return b&&[b.top,b.bottom].map(Math.round)};
+    return JSON.stringify({dentro:innerHeight,fuera:outerHeight,visual:visualViewport.height,arriba:visualViewport.offsetTop,cliente:document.documentElement.clientHeight,html:r('html'),body:r('body'),escenario:r('.escenario'),temas:r('.temas'),u})})()`);
+  console.log('     medidas:', await medidas());
+  console.log('     la web en Android:', sh('dumpsys activity top').split('\n').filter(x => /WebView|FrameLayout\{/.test(x)).slice(-4).map(x => x.trim()).join(' | ').slice(0, 500));
   let google = false;
   if(process.env.CON_GOOGLE !== '0'){
     await pulsa('Sí, avísame');
@@ -137,14 +146,17 @@ process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a 
     try{ sh('cmd statusbar expand-notifications');await pausa(2500);foto('5-avisos');sh('cmd statusbar collapse'); }catch(e){}
   }
 
+  const linea = () => sh('dumpsys window windows').split(/\n\s*Window #/).filter(v => /^\d+ Window\{[^}]*lab\.gela\.liv\//.test(v)).map(v => v.split('\n').filter(x => /KEEP_SCREEN_ON|fl=/.test(x)).map(x => x.trim()).join(' ')).join(' || ').slice(0, 500);
   const despierta = () => sh('dumpsys window windows').split(/\n\s*Window #/).some(v => /^\d+ Window\{[^}]*lab\.gela\.liv\//.test(v) && v.includes('KEEP_SCREEN_ON'));
   // Lo que se exige: mientras se habla no se apaga, y al colgar LIV la deja como estaba. Los videos de ella tambien pueden tenerla encendida: se cuenta.
   const quien = async de => console.log('     la pantalla,', de + ':', despierta() ? 'encendida' : 'puede apagarse', '·', sh("dumpsys power | grep -iE 'WAKE_LOCK.*(ON|screen|liv|video)' | head -4 || true").replace(/\s+/g, ' ').slice(0, 300), '·',
-    await js(`JSON.stringify([...document.querySelectorAll('video')].map(v=>(v.paused?'quieto':'anda')+' '+v.style.opacity+' '+Math.round(v.getBoundingClientRect().width)))`));
+    await js(`JSON.stringify([...document.querySelectorAll('video')].filter(v=>!v.paused).map(v=>'anda '+v.style.opacity+' '+Math.round(v.getBoundingClientRect().width)))`), '·', linea());
   await quien('con LIV a la vista y sin hablar');
   await js(`(()=>{const P=HTMLMediaElement.prototype;window._toca=P.play;P.play=()=>Promise.resolve();document.querySelectorAll('video').forEach(v=>v.pause())})()`);
   await pausa(4000);
   await quien('con sus videos parados');
+  await js(`document.querySelectorAll('video').forEach(v=>v.remove())`);await pausa(4000);
+  await quien('sin videos');
   const antes = despierta();
   await js('LivVela.empieza(()=>{})');
   await hasta(despierta, 'que la pantalla se quede encendida', 10);
@@ -178,7 +190,8 @@ process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a 
   exige(true, 'cuando vuelve la conexion entra ella sola, sin tocar nada');
   exige(!/FATAL EXCEPTION/.test(registro()), 'no se ha caido ninguna vez');
   exige(!consola.length, 'sin errores en la pagina', consola.join(' | '));
+  anota();
   console.log('La app funciona en Android.');
   acabado = true;
   process.exit(0);
-})().catch(e => { foto('mal'); try{ fs.writeFileSync(D + '/tablet.log', sh('dumpsys activity exit-info lab.gela.liv') + '\n\n' + sh('dumpsys meminfo -s 2>/dev/null | tail -20') + '\n\n' + sh("logcat -d -b main,system,crash,events | grep -E 'gela|chromium|cr_|LIV|DEBUG|libc|lmk|lowmemory|am_kill|am_proc_died|am_low_memory|wm_'")); }catch(x){} console.log('MAL:', e.message); try{ console.log(registro().split('\n').slice(-25).join('\n')); }catch(x){} if(consola.length) console.log('consola:', consola); process.exit(1); });
+})().catch(e => { foto('mal'); anota(); console.log('MAL:', e.message); try{ console.log(registro().split('\n').slice(-25).join('\n')); }catch(x){} if(consola.length) console.log('consola:', consola); process.exit(1); });
