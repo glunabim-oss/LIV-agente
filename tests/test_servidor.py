@@ -19,7 +19,7 @@ from contextlib import closing
 from http.client import HTTPConnection
 from pathlib import Path
 
-from nucleo import (agenda, agente, archivos, avisos, correo, encargos, lugar, nube, pc, rutinas,
+from nucleo import (agenda, agente, archivos, avisos, correo, encargos, lugar, maquina, nube, pc, rutinas,
                     servidor, tablero, tiempo)
 from nucleo.errores import Fallo
 from tests.apoyo import Red, casa_de_prueba, png, respuesta
@@ -60,6 +60,11 @@ class Falsos:
 
 
 class Caso(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        maquina.mira()        # en un Windows recien encendido puede tardar mas de lo que espera una peticion: que no lo pague la primera
+
     def setUp(self):
         casa_de_prueba(self)
 
@@ -1082,7 +1087,6 @@ class OidoDeVerdadTests(unittest.TestCase):
         self.respuestas = {}
         self.donde = "cuda"
         self.tarjeta = 12288                       # MB de la NVIDIA; None es un PC sin ella
-        from nucleo import maquina
         parche = mock.patch.object(maquina, "mira", lambda de_nuevo=False: {"graficas": [
             {"nombre": "NVIDIA X", "nvidia": True, "vram_mb": self.tarjeta}] if self.tarjeta else []})
         parche.start()
