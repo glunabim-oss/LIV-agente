@@ -46,13 +46,12 @@ const abre = mas => sh('am start -W -n lab.gela.liv/.Ventana ' + (mas || ''));
 
 function anota(){
   try{ fs.writeFileSync(D + '/tablet.log', sh('dumpsys activity exit-info lab.gela.liv') + '\n\n' + sh('dumpsys meminfo -s 2>/dev/null | tail -20') + '\n\n' + sh("logcat -d -b main,system,crash,events | grep -E 'gela|chromium|cr_|LIV|DEBUG|libc|lmk|ANR|Reason:|CPU usage|lowmemory|am_kill|am_proc_died|am_low_memory|wm_'")); }catch(x){}
-  try{ console.log('     sin responder:', sh("logcat -d -b main,system,crash,events | grep -aE 'ANR in |  *Reason: |am_anr' | cut -c1-260 | tail -12 || true") || 'nada'); }catch(e){}
+  try{ console.log('     sin responder:', sh("logcat -d -b main,system,crash,events | grep -aE 'ANR in |am_anr' | cut -c1-260 | tail -12 || true") || 'nada'); }catch(e){}
 }
 let acabado = false;
 process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a medias'); process.exitCode = 1; } });
 (async () => {
   sh('logcat -G 16M');sh('logcat -b all -c');sh('settings put secure immersive_mode_confirmations confirmed');
-  const linea = () => sh('dumpsys window windows').split(/\n\s*Window #/).filter(v => /^\d+ Window\{[^}]*lab\.gela\.liv\//.test(v)).map(v => v.split('\n').filter(x => /KEEP_SCREEN_ON|fl=/.test(x)).map(x => x.trim()).join(' ')).join(' || ').slice(0, 500);
   const despierta = () => sh('dumpsys window windows').split(/\n\s*Window #/).some(v => /^\d+ Window\{[^}]*lab\.gela\.liv\//.test(v) && v.includes('KEEP_SCREEN_ON'));
   // La persona la abre desde LIV en el navegador, con el codigo puesto.
   sh(`am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d liv://alta --es codigo ${CODIGO}`);
@@ -60,8 +59,7 @@ process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a 
   await hasta(() => js(`document.getElementById('hoja')&&!document.getElementById('hoja').hidden`), 'la entrada', 60);
   foto('1-entrada');
   // Mirarla por dentro ya la mantiene encendida: para saber lo que hace LIV hay que soltarla.
-  const suelta = async de => { ws.close();adb('forward', '--remove', 'tcp:9333');await pausa(3000);console.log('     la pantalla, ' + de + ', sin mirarla por dentro:', despierta() ? 'encendida' : 'puede apagarse');await entra(); };
-  await suelta('en la entrada');
+  const suelta = async de => { ws.close();adb('forward', '--remove', 'tcp:9333');await pausa(3000);const si = despierta();console.log('     la pantalla, ' + de + ':', si ? 'encendida' : 'puede apagarse');await entra();return si; };
   await hasta(async () => await js(`document.getElementById('codigo').value`) === CODIGO, 'el codigo', 30);
   exige(true, 'se abre con el codigo puesto');
   // Android la cierra por detras (memoria, un cambio del sistema) y al volver el codigo sigue ahi.
@@ -85,33 +83,16 @@ process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a 
   // Los avisos: con Google si el aparato puede. Si no llega hasta el (sin internet), con la ficha puesta a mano: el resto es lo mismo.
   await hasta(() => js(`[...document.querySelectorAll('button')].some(b=>b.offsetParent&&b.textContent.trim()==='Sí, avísame')`), 'el ofrecimiento de avisar', 40);
   foto('2-liv');
-  const medidas = () => js(`(()=>{const p=document.createElement('i');p.style.cssText='position:absolute;visibility:hidden;width:1px';document.body.append(p);const u={};for(const x of ['100vh','100dvh','100svh','100%']){p.style.height=x;u[x]=p.getBoundingClientRect().height}p.remove();
-    const r=q=>{const e=document.querySelector(q),b=e&&e.getBoundingClientRect();return b&&[b.top,b.bottom].map(Math.round)};
-    return JSON.stringify({dentro:innerHeight,fuera:outerHeight,visual:visualViewport.height,arriba:visualViewport.offsetTop,cliente:document.documentElement.clientHeight,html:r('html'),body:r('body'),escenario:r('.escenario'),temas:r('.temas'),u})})()`);
-  console.log('     medidas:', await medidas());
-  await suelta('en LIV');
-  console.log('     dentro de la web:', sh("dumpsys activity top | grep -A12 'webkit.WebView{' | tail -14 || true").replace(/\s+/g, ' ').slice(0, 900));
-  // La franja de abajo: de que color queda el fondo a cada altura, y que pieza la causa.
+  // El fondo llega hasta abajo: una franja sin pintar se ve en cuanto se abre. Tres veces, porque puede salir y no salir.
   const colores = () => { const b = execFileSync(ADB, ['exec-out', 'screencap'], {maxBuffer:1 << 26, timeout:60000 * LENTO}), w = b.readUInt32LE(0), h = b.readUInt32LE(4), de = b.length - w * h * 4;
-    return [h - 130, h - 92, h - 2].map(y => { const k = de + (y * w + 30) * 4;return [...b.subarray(k, k + 3)].map(x => x.toString(16).padStart(2, '0')).join(''); }).join(' '); };
-  console.log('     fondo, tal cual:', colores(), '·', await js(`document.elementsFromPoint(15,790).map(e=>e.tagName+'#'+e.id+'.'+e.className).join(' ')+' · '+getComputedStyle(document.body).backgroundImage.slice(0,90)+' · '+[...document.body.children].filter(e=>e.getBoundingClientRect().height).map(e=>e.tagName+'.'+e.className+'#'+e.id+':'+Math.round(e.getBoundingClientRect().bottom)).join(' ')`));
-  // El dibujo del plano, de varias maneras. Cada una, tres veces: la franja puede salir y no salir.
-  const foto2 = await js(`(async()=>{const i=new Image();i.src='/plano.svg';await i.decode();const c=document.createElement('canvas'),k=Math.max(1280*2/i.width,652*2/i.height);c.width=1280*2;c.height=652*2;c.getContext('2d').drawImage(i,(c.width-i.width*k)/2,0,i.width*k,i.height*k);
-    const b=await new Promise(r=>c.toBlob(r,'image/webp',.9));window._plano=URL.createObjectURL(b);return window._plano+' '+b.size})()`);
-  const P = '.escenario::before';
-  for(const [que, regla] of [['tal cual', ''], ['en su capa', P + '{will-change:transform!important}'], ['en su capa, sin mascara', P + '{will-change:transform!important;mask-image:none!important;-webkit-mask-image:none!important}'],
-    ['como foto', P + '{background:url(' + foto2.split(' ')[0] + ') center top/cover no-repeat!important}'], ['como foto y sin mascara', P + '{background:url(' + foto2.split(' ')[0] + ') center top/cover no-repeat!important;mask-image:none!important;-webkit-mask-image:none!important}'],
-    ['sin transparencia', P + '{opacity:1!important}'], ['sin z-index', P + '{z-index:0!important}'], ['contenido', '.escenario{contain:paint}'], ['sin plano', P + '{display:none!important}']]){
-    const sale = [];
-    for(let k = 0; k < 3; k++){
-      await js(`document.adoptedStyleSheets=[];document.body.dataset.escena='agenda'`);await pausa(700);
-      await js(`{const h=new CSSStyleSheet();h.replaceSync(${JSON.stringify(regla)});document.adoptedStyleSheets=[h];document.body.dataset.escena='ella'}`);await pausa(3000);
-      sale.push(colores());
-    }
-    console.log('     plano', que + ':', sale.join(' | '));
+    return [h - 130, h - 92, h - 2].map(y => { const k = de + (y * w + 30) * 4;return [...b.subarray(k, k + 3)]; }); };
+  const lisos = c => c.every(x => x.every((v, k) => Math.abs(v - c[0][k]) <= 5));
+  for(let k = 0; k < 3; k++){
+    if(k){ await js(`document.body.dataset.escena='agenda'`);await pausa(700);await js(`document.body.dataset.escena='ella'`); }
+    await pausa(1500);
+    await hasta(() => { const c = colores();return lisos(c) && c[0][0] < 235 || Promise.reject(Error(JSON.stringify(c))); }, 'que el fondo llegue hasta abajo', 15);
   }
-  console.log('     la foto del plano:', foto2);
-  await js(`document.adoptedStyleSheets=[];0`);
+  exige(true, 'el fondo llega hasta abajo');
   let google = false;
   if(process.env.CON_GOOGLE !== '0'){
     await pulsa('Sí, avísame');
@@ -173,22 +154,11 @@ process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a 
     try{ sh('cmd statusbar expand-notifications');await pausa(2500);foto('5-avisos');sh('cmd statusbar collapse'); }catch(e){}
   }
 
-  // Lo que se exige: mientras se habla no se apaga, y al colgar LIV la deja como estaba. Los videos de ella tambien pueden tenerla encendida: se cuenta.
-  const quien = async de => console.log('     la pantalla,', de + ':', despierta() ? 'encendida' : 'puede apagarse', '·', sh("dumpsys power | grep -iE 'WAKE_LOCK.*(ON|screen|liv|video)' | head -4 || true").replace(/\s+/g, ' ').slice(0, 300), '·',
-    await js(`JSON.stringify([...document.querySelectorAll('video')].filter(v=>!v.paused).map(v=>'anda '+v.style.opacity+' '+Math.round(v.getBoundingClientRect().width)))`), '·', linea());
-  await quien('con LIV a la vista y sin hablar');
-  await js(`(()=>{const P=HTMLMediaElement.prototype;window._toca=P.play;P.play=()=>Promise.resolve();document.querySelectorAll('video').forEach(v=>v.pause())})()`);
-  await pausa(4000);
-  await quien('con sus videos parados');
-  await js(`document.querySelectorAll('video').forEach(v=>v.remove())`);await pausa(4000);
-  await quien('sin videos');
-  const antes = despierta();
+  // Mientras se habla con ella la pantalla no se apaga; al colgar, si puede.
   await js('LivVela.empieza(()=>{})');
-  await hasta(despierta, 'que la pantalla se quede encendida', 10);
+  exige(await suelta('hablando con ella') === true, 'mientras se habla con ella la pantalla no se apaga');
   await js('LivVela.acaba()');
-  await hasta(() => despierta() === antes, 'que la pantalla quede como estaba', 10);
-  exige(true, 'mientras se habla con ella la pantalla no se apaga, y al colgar queda como estaba');
-  await js('HTMLMediaElement.prototype.play=window._toca;0');
+  exige(await suelta('al colgar') === false, 'y al colgar puede apagarse');
 
   // En silencio no habla.
   sh('cmd audio set-ringer-mode SILENT 2>/dev/null; cmd notification set_dnd priority');

@@ -167,6 +167,7 @@ body:is([data-encuadre],[data-tinta]) .aspecto{display:flex;flex-direction:colum
 body[data-escena="ella"] .escenario::before{
   content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.34;
   background:url(/plano.svg) center top/cover no-repeat;
+  will-change:transform;              /* en su capa: trazarlo en cada fotograma ahoga a una tablet, y deja sin pintar el fondo de abajo */
   -webkit-mask-image:radial-gradient(ellipse 46% 60% at 50% 34%,transparent 62%,#000 100%);
   mask-image:radial-gradient(ellipse 46% 60% at 50% 34%,transparent 62%,#000 100%);
 }
