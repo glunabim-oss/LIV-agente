@@ -18,7 +18,12 @@ export LIV_DIRECCION=https://10.0.2.2:8443 LIV_PUERTO=47851 LIV_LLAVE="$D/llave"
 for _ in $(seq 60); do curl -s -m 2 -o "$D/LIV.apk" http://127.0.0.1:47851/LIV.apk && break; sleep .5; done
 "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --min-sdk-version 26 "$D/LIV.apk" && echo "bien: Android acepta la firma del servidor"
 CODIGO="$(cd "$R"; "$PY" -E -s -B liv_nube.py codigo | grep -oE '\b[A-Z2-9]{5}-[A-Z2-9]{5}\b')"
-"$ADB" root > /dev/null; "$ADB" wait-for-device
+# Recien encendida va y viene: se insiste hasta que obedece y sabe instalar.
+for _ in $(seq 40); do
+  [ "$("$ADB" shell id -u 2>/dev/null | tr -d '\r')" = 0 ] && "$ADB" shell pm path android 2>/dev/null | grep -q package: && break
+  "$ADB" root > /dev/null 2>&1 || true; sleep 2
+done
+[ "$("$ADB" shell id -u | tr -d '\r')" = 0 ] || { echo "MAL: la tablet no da permisos de administrador"; exit 1; }
 "$ADB" uninstall lab.gela.liv > /dev/null 2>&1 || true
 "$ADB" install "$D/LIV.apk" | tail -1
 "$ADB" push "$D/manda/classes.dex" /data/local/tmp/manda.dex > /dev/null
