@@ -1887,6 +1887,7 @@ async function arranca(){
     empiezan:()=>{if(avisoDe==='quedan')aviso();return late()},
     taller:()=>LivTaller.trae(),programa:cual=>LivTaller.trae({programa:cual}),
     escribe:frase=>{$('trLista').classList.remove('a-la-vista');LivEscenas.escribir(true);if(frase)$('dicho').value=frase;$('dicho').focus()}});
+  if(estado.nube)LivAvisa.conecta({pide:c=>dame('nube',c),aviso:(texto,botones=[])=>aviso(texto,!!texto,botones,true)});
   await retoma();                                  // después de «reposo»: si LIV seguía trabajando, es lo que se tiene que ver
   miraMicro();
   setInterval(late,PULSO);

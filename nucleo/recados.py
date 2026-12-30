@@ -126,6 +126,12 @@ def esperan() -> int:
         return sum(1 for x in _HAY if x["clase"] == "avisos")
 
 
+def sin_ver() -> list[dict]:
+    """Lo que ninguna ventana ha confirmado todavia, sin darlo por ensenado."""
+    with CERROJO:
+        return [{**x} for x in _HAY]
+
+
 def oido(cuales) -> None:
     """La ventana confirma los que ha ensenado. Uno que no este no es un error: ya estaba confirmado."""
     cuales = {str(x) for x in cuales} if isinstance(cuales, list) else set()

@@ -20,7 +20,7 @@ import urllib.parse
 import zoneinfo
 from http.cookies import CookieError, SimpleCookie
 
-from . import VERSION, aparatos, cofre, correo, enlace, gemela, llaves, lugar, nube, para_pc, pc
+from . import VERSION, aparatos, cofre, correo, empuja, enlace, gemela, llaves, lugar, nube, para_pc, pc
 from .errores import Fallo
 from .servidor import ARCHIVOS, WEB, Puerta, _json
 
@@ -28,6 +28,7 @@ QUIETA = 2 * 3600                # segundos sin que la persona toque nada para v
 ANYO = 366 * 86400
 APARATO, SESION = "__Host-liv", "__Host-liv-sesion"
 ENTRADA = {"/": ("entrada.html", "text/html"), "/entrada.js": ("entrada.js", "text/javascript"), "/entrada.css": ("entrada.css", "text/css"),
+           "/avisos-sw.js": ("avisos-sw.js", "text/javascript"), "/icono-aviso.png": ("icono-aviso.png", "image/png"),
            "/liv.webmanifest": ("liv.webmanifest", "application/manifest+json"), "/icono-liv.png": ("icono-liv.png", "image/png"),
            "/icono-liv-192.png": ("icono-liv-192.png", "image/png"),
            **{r: ARCHIVOS[r] for r in ("/icono-liv.svg", "/nombre-liv.svg", "/gela.svg", "/selawik-400.woff2", "/selawik-600.woff2", "/selawik-700.woff2")}}
@@ -230,6 +231,9 @@ class PuertaNube(Puerta):
                 self._responde(_json({"datos": gemela.lee_suelto(str(dato.get("cual") or ""))}))
         elif que == "coge":                        # lo que se pidio desde la tablet para hacerlo en el PC
             self._responde(_json(para_pc.coge(str(dato.get("pedido") or ""), self._pc["id"])))
+        elif que == "avisa":                       # algo que ha visto la LIV del PC, con la persona fuera
+            empuja.llega(dato)
+            self._responde(_json({"vale": True}))
         elif que == "adios":
             gemela.pc_vivo(False)
             self._responde(_json({"vale": True}))
@@ -258,7 +262,8 @@ class PuertaNube(Puerta):
             cierra_sesion(self._galleta(SESION))
             self._pon(SESION, "", 0)
             return {"fuera": True}
-        return {"servidor": True, **self._los_aparatos(dato, self._quien)}
+        suyos = empuja.desde_ventana(self._quien, dato["avisos"]) if isinstance(dato.get("avisos"), dict) else empuja.estado(self._quien)
+        return {"servidor": True, **self._los_aparatos(dato, self._quien), "avisos": suyos, "dice": suyos.pop("dice", "")}
 
 
 def pon_zona(dicha) -> None:

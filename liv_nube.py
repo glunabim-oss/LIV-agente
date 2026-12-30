@@ -18,7 +18,7 @@ import time
 
 os.environ["LIV_SERVIDOR"] = "1"
 
-from nucleo import (VERSION, actualiza, aparatos, averias, copia, correo, ejecuta_correo, enlace, gemela, lugar, montaje, nube, pedidos,  # noqa: E402
+from nucleo import (VERSION, actualiza, aparatos, averias, copia, correo, ejecuta_correo, empuja, enlace, gemela, lugar, montaje, nube, pedidos,  # noqa: E402
                     personalidad, unica)
 from nucleo.errores import Fallo                  # noqa: E402
 from nucleo.porton import PuertaNube              # noqa: E402
@@ -109,6 +109,7 @@ def main() -> int:
     # Con el PC encendido, los pagos y los pedidos que llegan por correo los mira el: aqui solo se asoma.
     threading.Thread(target=correo.ronda, args=(liv.salir,), daemon=True, name="liv-correo",
                      kwargs={"y_luego": lambda: ejecuta_correo.ronda(lambda: pedidos.ronda() if gemela.me_toca() else None)}).start()
+    threading.Thread(target=empuja.ronda, args=(liv.salir,), daemon=True, name="liv-avisos").start()
     print(f"LIV {VERSION} en marcha en el servidor.", flush=True)
     try:
         dicho = actualiza.ha_arrancado()

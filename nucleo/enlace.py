@@ -9,6 +9,7 @@ una copia de seguridad.
 """
 from __future__ import annotations
 
+import collections
 import json
 import platform
 import re
@@ -18,8 +19,9 @@ import threading
 import time
 import urllib.error
 import urllib.request
+import uuid
 
-from . import cofre, copia, correo, gemela, llaves, lugar, mezcla, nube, vozpro
+from . import cofre, copia, correo, gemela, llaves, lugar, mezcla, nube, pestillo, vozpro
 from .errores import Fallo
 
 CADA, LENTO = 6, 60              # segundos entre dos miradas; y tras un tropiezo
@@ -33,6 +35,8 @@ _CERROJO = threading.RLock()     # los datos del enlace
 _VUELTA = threading.Lock()       # una puesta en comun a la vez
 _YA = threading.Event()
 _VA = {"bien": 0.0, "mal": "", "codigo": "", "version": ""}
+FUERA = 180                      # segundos sin tocar el PC para dar por hecho que no hay nadie delante
+AVISAR: collections.deque = collections.deque(maxlen=20)
 DICE: list[str] = []             # lo que hay que contarle: lo que se cambio a la vez en los dos sitios
 
 
@@ -192,6 +196,28 @@ def vuelta() -> bool:
         return entero
 
 
+def avisa(novedad: dict) -> None:
+    """Algo que ha visto LIV en este PC: si no hay nadie delante, que lo mande el servidor a la tablet y al telefono."""
+    if not puesto() or novedad.get("clase") in ("aprende", "liv", None):
+        return
+    quieto = pestillo.sin_tocar()
+    if quieto is not None and quieto < FUERA:
+        return
+    AVISAR.append({"id": "pc_" + uuid.uuid4().hex[:16], "titulo": str(novedad.get("titulo") or "LIV")[:60], "texto": str(novedad.get("corto") or novedad.get("texto") or "")[:1000], "t": time.time()})
+
+
+def _manda_avisos() -> None:
+    while AVISAR:
+        x = AVISAR[0]
+        if time.time() - x["t"] < 3600:
+            try:
+                _al_mio("avisa", {k: x[k] for k in ("id", "titulo", "texto")})
+            except Fallo as fallo:
+                if fallo.code not in ("NO_EXISTE", "AVISOS_ILEGIBLE"):      # un servidor de antes no sabe de esto
+                    raise
+        AVISAR.popleft()
+
+
 def coge(pedido: str) -> dict:
     """Algo pedido desde la tablet, para hacerlo aqui (nucleo/para_pc.py). Lo da el servidor, y a un solo PC."""
     return _al_mio("coge", {"pedido": pedido}, plazo=60)
@@ -208,6 +234,7 @@ def ronda(salir, y_luego=lambda: False) -> None:
                 vuelta()
                 _VA.update(bien=time.time(), mal="", codigo="")
                 seguidos = 0
+                _manda_avisos()
                 if y_luego():
                     ya()
             except Fallo as fallo:

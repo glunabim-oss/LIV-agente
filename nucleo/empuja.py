@@ -1,0 +1,225 @@
+"""Los avisos en la tablet y el telefono con LIV cerrada. Los manda la LIV del servidor, que es la que esta siempre encendida.
+
+Que se avisa:
+  a su hora, siempre: recordatorios, avisos y citas. Tambien si el PC esta encendido y ya lo ha dicho alli: puede que no este delante
+  lo que hace su PC con lo que le dejo pedido, y lo que LIV descubre sola (un pago, el resumen), si a los veinte segundos nadie lo ha
+  visto en una ventana. Lo que descubre la LIV del PC llega por `llega`, cuando lleva un rato sin que nadie lo toque
+Lo segundo espera a la manana si es de noche, salvo que diga otra cosa.
+
+Cada cosa lleva su numero, y se manda una vez a cada aparato: lo que falta esta escrito en el disco. Con LIV delante, el aparato no lo
+ensena otra vez (ui/avisos-sw.js).
+"""
+from __future__ import annotations
+
+import datetime as dt
+import threading
+import time
+import uuid
+
+from . import agenda, aparatos, averias, avisos, cofre, lugar, recados, tareas, webpush
+from .errores import Fallo
+
+CADA = 5.0                       # segundos
+ANTES = 40                       # segundos: cuanto se mira hacia delante, para tenerlos antes de que otro los de por dichos
+NADIE_LO_VE = 20                 # segundos sin que una ventana lo confirme
+NOCHE = (22, 7)
+DURA = {"cita": 3600, "": 86400}
+RECUERDA, CABEN = 400, 60
+LETRAS = 300
+TITULOS = {"aviso": "Aviso", "cita": "Agenda", "tarea": "Recordatorio"}
+OCULTO = "Tienes un aviso. Abre LIV para verlo."
+CERROJO = threading.RLock()
+_ARMADOS: dict[str, dict] = {}   # los que estan al caer: {"a": cuando toca, "que", "dato", "clave"}
+
+
+def _todo() -> dict:
+    got = lugar.lee(lugar.EMPUJA, {})
+    got = got if isinstance(got, dict) else {}
+    lista = lambda k: got[k] if isinstance(got.get(k), list) else []        # noqa: E731
+    return {"v": 1, "llave": got.get("llave"), "noche": got.get("noche") is not False, "hechos": [x for x in lista("hechos") if isinstance(x, str)],
+            "cola": [x for x in lista("cola") if isinstance(x, dict) and isinstance(x.get("id"), str) and isinstance(x.get("faltan"), list)]}
+
+
+def _guarda(todo: dict) -> None:
+    lugar.guarda(lugar.EMPUJA, todo)
+
+
+def _llave() -> str:
+    """La de este servidor. Si no se puede abrir se hace otra, y cada aparato se vuelve a apuntar al abrir LIV."""
+    with CERROJO:
+        todo = _todo()
+        try:
+            suya = cofre.abre(todo["llave"])
+            webpush.publica(suya)
+            return suya
+        except (OSError, ValueError, AttributeError):
+            nueva = webpush.llave_nueva()
+            todo["llave"] = cofre.cifra(nueva)
+            _guarda(todo)
+            return nueva
+
+
+# ───── Desde la ventana de un aparato ─────────────────────────────────────
+
+def estado(aparato: str) -> dict:
+    suyo = aparatos.aviso_de(aparato)
+    return {"puesto": suyo is not None, "texto": bool(suyo and suyo["texto"]), "noche": _todo()["noche"], "llave": webpush.publica(_llave()), "a": suyo["sena"] if suyo else ""}
+
+
+def desde_ventana(aparato: str, dato: dict) -> dict:
+    """{"pon": lo que da el navegador, "texto"}, {"quita"}, {"prueba"}, {"texto"} o {"noche"}."""
+    dice = ""
+    if isinstance(dato.get("pon"), dict):
+        aparatos.pon_aviso(aparato, webpush.vale(dato["pon"]), dato.get("texto") is not False)
+    elif dato.get("quita"):
+        aparatos.pon_aviso(aparato, None)
+    elif dato.get("prueba"):
+        suyo = aparatos.aviso_de(aparato)
+        if suyo is None:
+            raise Fallo("Este aparato no tiene puestos los avisos.", "AVISOS_NO", 409)
+        como = webpush.manda(suyo["suyo"], _para(suyo, {"id": "prueba_" + uuid.uuid4().hex[:8], "titulo": "LIV", "texto": "Así te avisaré en este aparato.", "prueba": True}), _llave(), 300, True)
+        if como == "fuera":
+            aparatos.pon_aviso(aparato, None)
+            raise Fallo("Este aparato ya no acepta avisos. Vuelve a ponerlos.", "AVISOS_FUERA", 409)
+        if como != "vale":
+            raise Fallo("No he podido mandarlo: no llego al servicio de avisos de tu navegador. Prueba en un momento.", "AVISOS_RED", 502)
+        dice = "Mandado. Tiene que salirte en unos segundos."
+    elif "noche" in dato:
+        with CERROJO:
+            todo = _todo()
+            todo["noche"] = dato["noche"] is True
+            _guarda(todo)
+    elif "texto" in dato:
+        suyo = aparatos.aviso_de(aparato)
+        if suyo is not None:
+            aparatos.pon_aviso(aparato, suyo["suyo"], dato["texto"] is True)
+    return {**estado(aparato), "dice": dice}
+
+
+# ───── Lo que hay que avisar ──────────────────────────────────────────────
+
+def _encola(cual: str, titulo: str, texto: str, urge: bool, clase: str = "", mira: bool = False, ahora: float | None = None) -> None:
+    """`mira`: si una ventana lo confirma antes de mandarlo, ya no hace falta."""
+    ahora = time.time() if ahora is None else ahora
+    with CERROJO:
+        todo = _todo()
+        if cual in todo["hechos"] or any(x["id"] == cual for x in todo["cola"]):
+            return
+        van = [a["id"] for a in aparatos.con_avisos()]
+        todo["hechos"] = [*todo["hechos"], cual][-RECUERDA:]
+        if van:
+            todo["cola"] = [*todo["cola"], {"id": cual, "titulo": titulo[:60], "texto": _corta(texto), "urge": urge, "mira": mira, "clase": clase, "t": ahora, "faltan": van, "luego": 0, "veces": 0}][-CABEN:]
+        _guarda(todo)
+
+
+def _corta(texto: str) -> str:
+    texto = " ".join(str(texto or "").split())
+    return texto if len(texto) <= LETRAS else texto[:LETRAS - 1].rstrip() + "…"
+
+
+def _arma(ahora: float) -> None:
+    """Los recordatorios que van a sonar. Solo se miran: quien los da por dichos es quien los dice."""
+    luego = dt.datetime.fromtimestamp(ahora + ANTES)
+    visto = lambda que: lambda cual, dato, clave: _ARMADOS.setdefault(cual, {"a": ahora + ANTES, "que": que, "dato": dato, "clave": clave}) and False        # noqa: E731
+    for que, mira in (("aviso", lambda d: avisos.vencidos(ahora + ANTES, d)), ("cita", lambda d: agenda.vencidas(luego, d)), ("tarea", lambda d: tareas.recuerda(luego, d))):
+        try:
+            mira(visto(que))
+        except Exception as exc:                  # noqa: BLE001 - uno roto no calla a los demas
+            averias.de_fondo(exc, "avisos en la tablet")
+
+
+def _suena(ahora: float) -> None:
+    sigue = {"cita": agenda.tarde, "tarea": tareas.tarde}
+    for cual, x in list(_ARMADOS.items()):
+        cuando = x["clave"] if x["que"] == "aviso" else x["a"]
+        if ahora < cuando:
+            continue
+        if ahora - x["a"] > 3600:                 # ya sono: se recuerda un rato, para no armarlo otra vez
+            del _ARMADOS[cual]
+            continue
+        if x.get("hecho"):
+            continue
+        x["hecho"] = True
+        try:                                      # borrada, hecha o cambiada de hora en estos segundos
+            if x["que"] in sigue and sigue[x["que"]](x["clave"], x["dato"], dt.datetime.fromtimestamp(ahora), dt.datetime.fromtimestamp(ahora)) is None:
+                continue
+        except Exception as exc:                  # noqa: BLE001 - mejor avisado de mas que callado
+            averias.de_fondo(exc, "avisos en la tablet")
+        _encola(cual, TITULOS[x["que"]], x["dato"]["texto"], True, "cita" if x["que"] == "cita" else "", ahora=ahora)
+
+
+def _sin_ver(ahora: float) -> None:
+    for x in recados.sin_ver():
+        if ahora - x["t"] >= NADIE_LO_VE and x["dato"].get("clase") != "aprende":
+            suyo = x["clase"] == "avisos"
+            titulo = TITULOS.get({"agenda": "cita"}.get(x["de"], x["de"]), "Aviso") if suyo else str(x["dato"].get("titulo") or "LIV")
+            _encola(x["id"], titulo[:1].upper() + titulo[1:], x["dato"].get("corto") or x["dato"].get("texto") or "", suyo or x["dato"].get("clase") == "pc", "cita" if x["de"] == "agenda" else "", mira=not suyo, ahora=ahora)
+
+
+def llega(dato: dict) -> None:
+    """Algo que ha descubierto la LIV del PC, con la persona fuera."""
+    cual, texto = str(dato.get("id") or ""), dato.get("texto")
+    if not cual.startswith("pc_") or len(cual) > 60 or not isinstance(texto, str) or not texto.strip():
+        raise Fallo("Ese aviso no viene entero.", "AVISOS_ILEGIBLE", 400)
+    _encola(cual, str(dato.get("titulo") or "LIV"), texto, False)
+
+
+# ───── Mandarlo ───────────────────────────────────────────────────────────
+
+def _para(suyo: dict, x: dict) -> dict:
+    return {"id": x["id"], "titulo": x["titulo"], "texto": x["texto"]} if suyo["texto"] or x.get("prueba") else {"id": x["id"], "titulo": "LIV", "texto": OCULTO}
+
+
+def _de_noche(ahora: float) -> bool:
+    hora = dt.datetime.fromtimestamp(ahora).hour
+    return hora >= NOCHE[0] or hora < NOCHE[1]
+
+
+def reparte(ahora: float | None = None) -> None:
+    ahora = time.time() if ahora is None else ahora
+    with CERROJO:
+        todo = _todo()
+    if not todo["cola"]:
+        return
+    calla, sin_ver, llave = todo["noche"] and _de_noche(ahora), {x["id"] for x in recados.sin_ver()}, ""
+    suyos = {a["id"]: a for a in aparatos.con_avisos()}
+    for x in todo["cola"]:
+        quedan = [a for a in x["faltan"] if a in suyos]
+        resto = int(x["t"] + DURA.get(x.get("clase"), DURA[""]) - ahora)
+        if resto <= 0 or x["mira"] and x["id"] not in sin_ver:
+            quedan = []
+        elif calla and not x["urge"] or ahora < x["luego"]:
+            continue
+        else:
+            llave = llave or _llave()
+            for a in list(quedan):
+                como = webpush.manda(suyos[a]["suyo"], _para(suyos[a], x), llave, resto, x["urge"])
+                if como == "luego":
+                    continue
+                quedan.remove(a)
+                if como == "fuera":
+                    aparatos.pon_aviso(a, None)
+        with CERROJO:                              # se escribe despues de cada uno: un corte repite como mucho este, con su mismo numero
+            hay = _todo()
+            veces = x["veces"] + 1
+            hay["cola"] = [y if y["id"] != x["id"] else {**y, "faltan": quedan, "veces": veces, "luego": ahora + min(600, 15 * 2 ** min(veces, 6))} for y in hay["cola"] if y["id"] != x["id"] or quedan]
+            _guarda(hay)
+
+
+def da_vuelta(ahora: float | None = None) -> None:
+    ahora = time.time() if ahora is None else ahora
+    if not aparatos.con_avisos():
+        _ARMADOS.clear()
+        return
+    _arma(ahora)
+    _suena(ahora)
+    _sin_ver(ahora)
+    reparte(ahora)
+
+
+def ronda(salir) -> None:
+    while not salir.wait(CADA):
+        try:
+            da_vuelta()
+        except Exception as exc:                  # noqa: BLE001 - un aviso que no sale no tumba el servidor
+            averias.de_fondo(exc, "avisos en la tablet")

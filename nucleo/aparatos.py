@@ -9,12 +9,13 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import re
 import secrets
 import threading
 import time
 
-from . import lugar
+from . import cofre, lugar
 from .errores import Fallo
 
 LETRAS = "ABCDEFGHJKMNPQRSTVWXYZ23456789"        # sin las que se confunden al copiarlas a mano
@@ -151,6 +152,39 @@ def visto(cual: str) -> None:
             _guarda(todo)
 
 
+def pon_aviso(cual: str, suyo: dict | None, texto: bool = True) -> None:
+    """Por donde se le avisa con LIV cerrada (nucleo/empuja.py), o nada para dejar de hacerlo. Se va con el aparato."""
+    with _CERROJO:
+        todo = _todo()
+        a = next((a for a in todo["aparatos"] if a["id"] == cual and a["clase"] == "ventana"), None)
+        if a is None:
+            return
+        a.pop("aviso", None)
+        if suyo is not None:
+            for otro in todo["aparatos"]:          # el mismo navegador dado de alta dos veces: solo el ultimo
+                if (hay := otro.get("aviso")) and hay.get("sena") == _huella(suyo["endpoint"])[:16]:
+                    otro.pop("aviso")
+            a["aviso"] = {"sena": _huella(suyo["endpoint"])[:16], "texto": texto, "suyo": cofre.cifra(json.dumps(suyo))}
+        _guarda(todo)
+
+
+def con_avisos() -> list[dict]:
+    """Los aparatos a los que se avisa: {"id", "suyo", "texto", "sena"}. Uno que fallo el PIN cinco veces no: puede tenerlo otro."""
+    with _CERROJO:
+        hay = [a for a in _todo()["aparatos"] if isinstance(a.get("aviso"), dict) and not a.get("parado")]
+    sale = []
+    for a in hay:
+        try:
+            sale.append({"id": a["id"], "suyo": json.loads(cofre.abre(a["aviso"]["suyo"])), "texto": a["aviso"].get("texto") is not False, "sena": str(a["aviso"].get("sena") or "")})
+        except (OSError, ValueError, AttributeError, KeyError):
+            continue
+    return sale
+
+
+def aviso_de(cual: str) -> dict | None:
+    return next((a for a in con_avisos() if a["id"] == cual), None)
+
+
 def quita(cual) -> None:
     with _CERROJO:
         todo = _todo()
@@ -160,5 +194,5 @@ def quita(cual) -> None:
 
 def lista(este: str = "") -> list[dict]:
     with _CERROJO:
-        return [{"id": a["id"], "nombre": a["nombre"], "clase": a["clase"], "visto": a.get("visto"), "parado": bool(a.get("parado")), "este": a["id"] == este}
+        return [{"id": a["id"], "nombre": a["nombre"], "clase": a["clase"], "visto": a.get("visto"), "parado": bool(a.get("parado")), "avisa": bool(a.get("aviso")), "este": a["id"] == este}
                 for a in _todo()["aparatos"]]

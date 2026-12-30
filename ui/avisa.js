@@ -1,0 +1,85 @@
+'use strict';
+/* Los avisos en este aparato con LIV cerrada. Solo en la LIV del servidor: a la del PC no le hacen falta.
+     LivAvisa.conecta({pide, aviso})   una vez, al abrir. `pide`: habla con el servidor; `aviso`: ensena algo con botones
+     LivAvisa.seccion({pide, crea, uno, avisa})   el apartado en Ajustes, «Nube y tablet» */
+const LivAvisa = (() => {
+const LLAVE = 'liv-avisos';
+const guardado = () => { try{ return localStorage.getItem(LLAVE); }catch(e){ return '1'; } };
+const guarda = v => { try{ localStorage.setItem(LLAVE, v); }catch(e){} };
+const puede = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const deApple = () => /iPad|iPhone/.test(navigator.userAgent) || /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
+const bytes = t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - t.length % 4) % 4)), c => c.charCodeAt(0));
+const igual = (a, b) => a && a.byteLength === b.length && new Uint8Array(a).every((x, i) => x === b[i]);
+const PORQUE_NO = () => deApple() ? 'En iPhone y iPad solo se puede con LIV instalada: ábrela en Safari, pulsa Compartir y «Añadir a pantalla de inicio», y entra desde su icono.' : 'Este navegador no deja recibir avisos con LIV cerrada.';
+
+async function suscribe(llave){
+  await navigator.serviceWorker.register('/avisos-sw.js');
+  const casa = await navigator.serviceWorker.ready, firma = bytes(llave);
+  let suya = await casa.pushManager.getSubscription();
+  if(suya && !igual(suya.options && suya.options.applicationServerKey, firma)){ await suya.unsubscribe(); suya = null; }
+  return suya || casa.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:firma});
+}
+async function sena(suya){
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(suya.endpoint)));
+  return [...h].slice(0, 8).map(x => x.toString(16).padStart(2, '0')).join('');
+}
+/* Lo llama siempre un clic: sin el, el navegador no pregunta. */
+async function pon(pide, estado, texto = true){
+  if(!puede()) throw Error(PORQUE_NO());
+  const permiso = await Notification.requestPermission();
+  if(permiso !== 'granted') throw Error(permiso === 'denied' ? 'El navegador tiene los avisos de LIV bloqueados. Permítelos en los ajustes del sitio (el icono junto a la dirección, o los ajustes de la app) y vuelve a pulsar.' : 'Sin tu permiso no puedo avisarte aquí.');
+  let suya;
+  try{ suya = await suscribe(estado.llave); }
+  catch(e){ throw Error('El navegador no ha podido ponerlos. Comprueba que hay internet y vuelve a probar.'); }
+  guarda('1');
+  return pide({avisos:{pon:suya.toJSON(), texto}});
+}
+async function quita(pide){
+  try{ const casa = await navigator.serviceWorker.getRegistration('/'), suya = casa && await casa.pushManager.getSubscription(); if(suya) await suya.unsubscribe(); }catch(e){}
+  return pide({avisos:{quita:true}});
+}
+/* El navegador cambia a veces la direccion de sus avisos, o el servidor su llave: al abrir LIV se ponen al dia. */
+async function repasa(pide, estado){
+  if(!estado.puesto || !puede() || Notification.permission !== 'granted') return;
+  const suya = await suscribe(estado.llave);
+  if(await sena(suya) !== estado.a) await pide({avisos:{pon:suya.toJSON(), texto:estado.texto}});
+}
+async function barre(){
+  if(document.visibilityState !== 'visible') return;
+  try{ const casa = await navigator.serviceWorker.getRegistration('/'); if(casa) for(const n of await casa.getNotifications()) n.close(); }catch(e){}
+}
+async function conecta({pide, aviso}){
+  if(!puede()) return;
+  document.addEventListener('visibilitychange', barre);
+  barre();
+  let estado;
+  try{ estado = (await pide({})).avisos; }catch(e){ return; }
+  if(!estado) return;
+  if(estado.puesto) return repasa(pide, estado).catch(() => {});
+  if(guardado() || Notification.permission === 'denied' || !matchMedia('(pointer: coarse)').matches) return;      // se ofrece una vez, y en la tablet o el telefono
+  aviso('¿Te aviso en este aparato aunque LIV esté cerrada? Recordatorios, citas y lo que acabe tu PC.', [
+    {texto:'Sí, avísame', hace:async () => { try{ await pon(pide, estado); aviso('Puesto. Se cambia en Ajustes, «Nube y tablet».'); }catch(e){ aviso(e.message); } }},
+    {texto:'Ahora no', hace:() => { guarda('0'); aviso(''); }}]);
+}
+
+function seccion({estado, crea, uno, haz}){
+  const s = crea('section');
+  s.append(crea('h3', '', 'Avisos en este aparato'));
+  if(!puede() && !estado.puesto){ s.append(crea('p', 'callado', PORQUE_NO())); return s; }
+  const pie = crea('div', 'pr-botones');
+  if(!estado.puesto){
+    s.append(crea('p', 'callado', 'Te llegan aunque LIV esté cerrada: recordatorios, citas, y lo que acaba o necesita tu PC. Van cifrados: quien los reparte (Google o Apple) no puede leerlos.'));
+    pie.append(uno('Avisarme aquí', () => haz(p => pon(p, estado), 'Poniéndolos…'), true));
+  }else{
+    s.append(crea('p', '', estado.texto ? 'Puestos. Se lee de qué se trata, también con el aparato bloqueado si él lo permite.' : 'Puestos, sin decir de qué se trata hasta que abras LIV.'),
+      crea('p', 'callado', estado.noche ? 'De 22:00 a 7:00 solo suenan recordatorios, citas y lo que pediste a tu PC. Lo demás espera a la mañana.' : 'Suenan a cualquier hora.'));
+    pie.append(uno('Mandar uno de prueba', () => haz(p => p({avisos:{prueba:true}}), 'Mandándolo…'), true),
+      uno(estado.texto ? 'No decir de qué se trata' : 'Decir de qué se trata', () => haz(p => p({avisos:{texto:!estado.texto}}), 'Guardándolo…')),
+      uno(estado.noche ? 'Que suenen también de noche' : 'Que de noche esperen', () => haz(p => p({avisos:{noche:!estado.noche}}), 'Guardándolo…')),
+      uno('Quitarlos', () => haz(quita, 'Quitándolos…')));
+  }
+  s.append(pie);
+  return s;
+}
+return Object.freeze({conecta, seccion});
+})();

@@ -430,6 +430,22 @@ esquinas, arriba a la derecha, pone LIV a pantalla completa y se acuerda.
 El código vale una sola vez y diez minutos. Para pedir otro desde el servidor:
 liv codigo (para una tablet) o liv codigo pc.
 
+AVISOS CON LIV CERRADA. La primera vez que abras LIV en la tablet o el
+teléfono te pregunta si quieres que te avise ahí. También en Ajustes, «Nube y
+tablet», «Avisarme aquí». Con «Mandar uno de prueba» ves si te llegan.
+- Recordatorios, avisos y citas suenan a su hora, esté el PC encendido o no.
+- Lo que pediste a tu PC: cuando acaba, o si espera tu clic allí.
+- Lo que LIV descubre sola (un pago, el resumen del día, una rutina), si no lo
+  has visto en una ventana. Si lo ve la LIV del PC, solo cuando llevas tres
+  minutos sin tocar ese PC.
+- De 22:00 a 7:00 esto último espera a la mañana. Se cambia ahí mismo.
+- Puedes elegir que no diga de qué se trata hasta que abras LIV.
+- Van cifrados: Google o Apple los reparten y saben que hay uno, no qué dice.
+- En iPhone y iPad hace falta tener LIV instalada como app.
+Si no llegan, mira que el aparato no tenga silenciados los avisos de LIV o del
+navegador, ni el ahorro de batería puesto para él. Pueden tardar algo si el
+aparato está en reposo.
+
 QUIÉN PUEDE ENTRAR. Solo los aparatos que des de alta, y cada uno con su PIN.
 Tras dos horas sin tocarla lo vuelve a pedir. A los cinco fallos seguidos ese
 aparato se queda fuera. Si pierdes la tablet, quítala en ese mismo apartado:

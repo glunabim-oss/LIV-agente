@@ -92,6 +92,7 @@ APARATOS = AGENTE / "aparatos.json"       # en el servidor: la tablet y los PC q
 ENLACE = AGENTE / "enlace.json"           # en el PC: con que servidor comparte sus datos; su llave va cifrada
 PARA_PC = AGENTE / "para-pc.json"         # lo pedido desde la tablet que tiene que hacer el PC, y por donde va
 PARA_PC_FOTOS = AGENTE / "para-pc"        # en el servidor: sus fotos, hasta que un PC lo empieza
+EMPUJA = AGENTE / "empuja.json"           # en el servidor: los avisos por mandar a la tablet y el telefono
 GEMELA = AGENTE / "gemela"                # y como estaba cada archivo la ultima vez que los dos estuvieron de acuerdo
 # El paquete de la nube va en una carpeta propia, una por version de Python:
 # LIV arranca sin mirar los paquetes del usuario, y un paquete compilado para
@@ -130,7 +131,7 @@ SUYO = {"POR_ACABAR": "lo que se quedó a medias de guardar", "MEMORIA": "lo que
         "TAREAS": "tus tareas", "CONTACTOS": "tus contactos", "PROYECTOS": "tus proyectos", "VINCULOS": "los enlaces de tus proyectos", "REUNIONES": "tus reuniones y sus actas", "ACUERDOS": "lo que has aprobado de tus actas", "ENTREGADO": "lo que has entregado",
         "FIRMA": "la firma de tus correos", "COBROS": "los pagos que llegan", "PAGADO": "los pagos registrados", "PEDIDOS": "lo que piden por correo", "MONDAY": "tus notas sobre Monday",
         "MONDAY_GUIA": "tu guía de Monday", "MONDAY_AGENTES": "los encargos de Monday", "TRABAJOS": "tus carpetas y chats de «Trabajar»"}
-SIGUE = {"AJUSTES": "tus ajustes", "PARA_PC": "lo que has pedido para tu PC", "GASTO": "la cuenta de lo gastado", "CORREO": "tu cuenta de correo", "CONEXIONES": "los programas conectados",
+SIGUE = {"AJUSTES": "tus ajustes", "PARA_PC": "lo que has pedido para tu PC", "EMPUJA": "los avisos que mando a tus aparatos", "GASTO": "la cuenta de lo gastado", "CORREO": "tu cuenta de correo", "CONEXIONES": "los programas conectados",
          "BIMCOLLAB": "el permiso de BIMcollab", "A_MEDIAS": "lo que estaba haciendo al cerrarme", "INICIATIVA": "lo que ya te he contado", "RECADOS": "lo que me quedaba por decirte", "REVISIONES": "las revisiones que he guardado",
          "TABLERO": "tus accesos y favoritos", "MONDAY_PROYECTOS": "los proyectos de Monday", "MONDAY_SISTEMA": "el diagnóstico de Monday", "MONDAY_ENSAYO": "el ensayo de Monday",
          "MONDAY_ESTADO": "el estado de Monday", "ENLACE": "el enlace con tu servidor", "APARATOS": "los aparatos que pueden entrar",

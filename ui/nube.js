@@ -32,7 +32,7 @@ async function ajustes(manos){
     espera = texto; dice = ''; mal = false; dibuja();
     let bien = true;
     try{
-      d = {...d, ...await manos.pide(dato)};
+      d = {...d, ...await (typeof dato === 'function' ? dato(manos.pide) : manos.pide(dato))};
       if(d.fuera){ manos.fuera(); return true; }
       dice = d.dice || ''; nuevo = d.nuevo || null;
     }catch(e){ dice = llano(e); mal = true; bien = false; }
@@ -46,7 +46,7 @@ async function ajustes(manos){
     s.append(crea('h3', '', 'Quién puede entrar'));
     for(const a of d.aparatos || []){
       const li = crea('li'), quien = crea('div');
-      quien.append(crea('b', '', a.nombre), crea('span', '', a.parado ? 'Ya no puede entrar: falló el PIN cinco veces' : a.este ? 'Es este' : 'Entró ' + hace(a.visto)));
+      quien.append(crea('b', '', a.nombre), crea('span', '', a.parado ? 'Ya no puede entrar: falló el PIN cinco veces' : (a.este ? 'Es este' : 'Entró ' + hace(a.visto)) + (a.avisa ? ' · recibe avisos' : '')));
       li.append(quien);
       if(!a.este) li.append(dos('q' + a.id, 'Quitar', 'Pulsa otra vez y deja de entrar', () => haz(d.servidor ? {quita:a.id} : {hace:'quita', id:a.id}, 'Quitándolo…')));
       lista.append(li);
@@ -78,6 +78,7 @@ async function ajustes(manos){
     if(!d){ caja.replaceChildren(crea('p', 'callado', dice || 'Mirando…')); return; }
     const e = d.enlace;
     if(d.servidor){
+      if(d.avisos) van.push(LivAvisa.seccion({estado:d.avisos, crea, uno, haz:(que, texto) => haz(que, texto)}));
       van.push(losAparatos());
       const s = crea('section');
       s.append(crea('h3', '', 'Esta sesión'), crea('p', 'callado', 'Si no tocas nada en dos horas, vuelvo a pedirte el PIN.'), botones(uno('Salir ahora', () => haz({sal:true}, 'Saliendo…'))));

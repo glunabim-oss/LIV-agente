@@ -1,0 +1,96 @@
+'use strict';
+// node --test tests/avisa.test.js
+// Los avisos con LIV cerrada: lo que hace el navegador al recibir uno, y como se ponen y se quitan desde la ventana.
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs'), path=require('node:path'), vm=require('node:vm');
+const ui=n=>fs.readFileSync(path.join(__dirname,'../ui',n),'utf8');
+
+function obrero({ventanas=[],agente='Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 Chrome/140.0 Mobile Safari/537.36'}={}){
+  const oye={}, hizo=[];
+  const self={navigator:{userAgent:agente},addEventListener:(q,f)=>{oye[q]=f},skipWaiting(){},registration:{showNotification:async(t,o)=>{hizo.push([t,o.body,o.tag])}},
+    clients:{claim(){},matchAll:async()=>ventanas,openWindow:async u=>{hizo.push(['abre',u])}}};
+  vm.runInNewContext(ui('avisos-sw.js'),{self,URL});
+  const llega=async d=>{let p;oye.push({data:d===undefined?null:{json:()=>typeof d==='string'?JSON.parse(d):d},waitUntil:x=>{p=x}});await p};
+  const toca=async()=>{let p;oye.notificationclick({notification:{close(){hizo.push(['cierra'])}},waitUntil:x=>{p=x}});await p};
+  return {llega,toca,hizo,oye};
+}
+test('Con LIV cerrada lo enseña, y al tocarlo la abre',async()=>{
+  const o=obrero();
+  await o.llega({id:'n_1',titulo:'Recordatorio',texto:'Llamar a Marta'});
+  await o.toca();
+  assert.deepEqual(o.hizo,[['Recordatorio','Llamar a Marta','n_1'],['cierra'],['abre','/']]);
+  assert.equal(o.oye.fetch,undefined,'no se mete en lo que pide la página');
+});
+test('Con LIV delante no lo repite; detrás, o en la página del PIN, sí. Y tocarlo vuelve a la que hay',async()=>{
+  const v=(estado,ruta)=>({visibilityState:estado,url:'https://liv.test'+ruta,focus:async()=>{v.enfoca=(v.enfoca||0)+1}});
+  for(const [ventanas,sale] of [[[v('visible','/liv')],0],[[v('hidden','/liv')],1],[[v('visible','/')],1]]){
+    const o=obrero({ventanas});
+    await o.llega({id:'n_1',titulo:'A',texto:'b'});
+    assert.equal(o.hizo.length,sale);
+    await o.toca();
+    assert.equal(o.hizo.some(h=>h[0]==='abre'),false);
+  }
+  const o=obrero({ventanas:[v('visible','/liv')]});
+  await o.llega({id:'prueba_1',titulo:'LIV',texto:'x'});
+  assert.equal(o.hizo.length,1,'el de prueba se ve siempre');
+  const apple=obrero({ventanas:[v('visible','/liv')],agente:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1'});
+  await apple.llega({id:'n_1',titulo:'A',texto:'b'});
+  assert.equal(apple.hizo.length,1,'Safari quita el permiso a quien recibe uno y no lo enseña');
+});
+test('Uno vacío o roto se enseña igual, sin caerse',async()=>{
+  const o=obrero();
+  await o.llega();await o.llega('{');
+  assert.equal(o.hizo.length,2);
+  assert.match(o.hizo[0][1],/Abre LIV/);
+});
+
+const LLAVE='AAECAwQF';
+function ventana({permiso='default',da='granted',tactil=true,guardado=null,suya=null,con=true}={}){
+  const pedidos=[], avisos=[], caja0={v:guardado};let actual=suya, cerradas=0;
+  const nueva=()=>({endpoint:'https://fcm.googleapis.com/x',options:{applicationServerKey:Uint8Array.from([0,1,2,3,4,5]).buffer},toJSON:()=>({endpoint:'https://fcm.googleapis.com/x'}),unsubscribe:async()=>{actual=null;cerradas++}});
+  const casa={pushManager:{getSubscription:async()=>actual,subscribe:async()=>(actual=nueva())},getNotifications:async()=>[]};
+  const N={permission:permiso,requestPermission:async()=>(N.permission=da)};
+  const win=con?{PushManager:1,Notification:N}:{};
+  const caja={window:win,Notification:N,navigator:{userAgent:'Chrome',maxTouchPoints:5,...(con?{serviceWorker:{register:async()=>{},ready:Promise.resolve(casa),getRegistration:async()=>casa}}:{})},
+    matchMedia:()=>({matches:tactil}),document:{visibilityState:'visible',addEventListener(){}},localStorage:{getItem:()=>caja0.v,setItem:(k,v)=>{caja0.v=v}},atob,crypto:globalThis.crypto,TextEncoder,Uint8Array};
+  const L=vm.runInNewContext(ui('avisa.js')+'\n;LivAvisa',caja);
+  let estado={puesto:false,texto:false,noche:true,llave:LLAVE,a:''};
+  const pide=async c=>{pedidos.push(JSON.parse(JSON.stringify(c)));if(c.avisos&&c.avisos.pon)estado={...estado,puesto:true,texto:c.avisos.texto};if(c.avisos&&c.avisos.quita)estado={...estado,puesto:false};return {avisos:estado}};
+  return {L,pide,pedidos,avisos,guardado:()=>caja0.v,cerradas:()=>cerradas,pon:e=>{estado={...estado,...e}},conecta:()=>L.conecta({pide,aviso:(t,b=[])=>avisos.push([t,b])})};
+}
+test('En la tablet se ofrece una sola vez, y ponerlos manda lo que da el navegador',async()=>{
+  const v=ventana();
+  await v.conecta();
+  assert.match(v.avisos[0][0],/aunque LIV esté cerrada/);
+  await v.avisos[0][1][0].hace();
+  assert.deepEqual(v.pedidos.at(-1),{avisos:{pon:{endpoint:'https://fcm.googleapis.com/x'},texto:true}});
+  assert.match(v.avisos.at(-1)[0],/Puesto/);
+  const no=ventana();
+  await no.conecta();no.avisos[0][1][1].hace();
+  const n=no.avisos.length;
+  await no.conecta();
+  assert.equal(no.avisos.length,n,'dijo que ahora no');
+  for(const x of [{tactil:false},{permiso:'denied'},{con:false}]){const o=ventana(x);await o.conecta();assert.equal(o.avisos.length,0)}
+});
+test('Si el navegador los tiene bloqueados se explica, y no se guarda nada',async()=>{
+  const v=ventana({da:'denied'});
+  await v.conecta();
+  await v.avisos[0][1][0].hace();
+  assert.match(v.avisos.at(-1)[0],/bloqueados/);
+  assert.equal(v.pedidos.some(p=>p.avisos),false);
+});
+test('Al abrir se ponen al día si el navegador cambió de dirección o el servidor de llave, y si no, no se manda nada',async()=>{
+  const v=ventana({permiso:'granted',guardado:'1'});
+  v.pon({puesto:true,texto:false,a:'otra'});
+  await v.conecta();
+  assert.deepEqual(v.pedidos.at(-1).avisos.texto,false,'respeta lo que eligió');
+  const sena=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('https://fcm.googleapis.com/x')))].slice(0,8).map(x=>x.toString(16).padStart(2,'0')).join('');
+  v.pon({a:sena});
+  const n=v.pedidos.length;
+  await v.conecta();
+  assert.equal(v.pedidos.length,n+1,'solo mira');
+  v.pon({llave:'BQQDAgEA'});
+  await v.conecta();
+  assert.equal(v.cerradas(),1);
+});

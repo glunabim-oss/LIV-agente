@@ -54,7 +54,7 @@ ARCHIVOS = {
     "/red.js": ("red.js", "text/javascript"), "/permisos.js": ("permisos.js", "text/javascript"), "/sesion.js": ("sesion.js", "text/javascript"),
     # Los ajustes, la cuenta de correo y su firma, lo que se adjunta, y como oye y habla.
     "/ajustes.js": ("ajustes.js", "text/javascript"), "/buzon.js": ("buzon.js", "text/javascript"), "/adjuntos.js": ("adjuntos.js", "text/javascript"), "/voces.js": ("voces.js", "text/javascript"),
-    "/formato.js": ("formato.js", "text/javascript"), "/taller.js": ("taller.js", "text/javascript"), "/para_pc.js": ("para_pc.js", "text/javascript"), "/ahora.js": ("ahora.js", "text/javascript"), "/planos.js": ("planos.js", "text/javascript"), "/compara.js": ("compara.js", "text/javascript"), "/informe.js": ("informe.js", "text/javascript"), "/trabajos.js": ("trabajos.js", "text/javascript"),
+    "/formato.js": ("formato.js", "text/javascript"), "/taller.js": ("taller.js", "text/javascript"), "/para_pc.js": ("para_pc.js", "text/javascript"), "/avisa.js": ("avisa.js", "text/javascript"), "/ahora.js": ("ahora.js", "text/javascript"), "/planos.js": ("planos.js", "text/javascript"), "/compara.js": ("compara.js", "text/javascript"), "/informe.js": ("informe.js", "text/javascript"), "/trabajos.js": ("trabajos.js", "text/javascript"),
     # El oido en directo de la conversacion fluida, y su microfono.
     "/escucha.js": ("escucha.js", "text/javascript"), "/escucha-entra.js": ("escucha-entra.js", "text/javascript"),
     "/rostro.jpg": ("rostro.jpg", "image/jpeg"), "/cerrados.jpg": ("cerrados.jpg", "image/jpeg"),
@@ -337,6 +337,7 @@ class Liv(Coordinador):
             try:
                 for novedad in mira():
                     recados.novedad(novedad)
+                    enlace.avisa(novedad)
             except Exception as exc:                  # noqa: BLE001 - lo que hace sola no tumba la tecla ni los avisos
                 averias.de_fondo(exc, donde)
 

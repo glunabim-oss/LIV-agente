@@ -13,6 +13,7 @@ import ipaddress
 import socket
 import ssl
 import time
+import urllib.parse
 import urllib.request
 import zlib
 
@@ -67,6 +68,17 @@ def _abre(direccion: str, acepta: str, espera: float):
     va.addheaders = []
     return va.open(urllib.request.Request(direccion, headers={"User-Agent": "Mozilla/5.0", "Accept": acepta}),
                    timeout=espera)
+
+
+def manda(direccion: str, datos: bytes, cabeceras: dict, espera: float = 15) -> int:
+    """Mandar algo a una direccion https de internet. Da lo que contesta, sin seguirla si lleva a otro sitio."""
+    partes = urllib.parse.urlsplit(direccion)
+    va = _WebSegura(partes.hostname, partes.port or 443, timeout=espera, context=ssl.create_default_context())
+    try:
+        va.request("POST", partes.path + (f"?{partes.query}" if partes.query else ""), datos, cabeceras)
+        return va.getresponse().status
+    finally:
+        va.close()
 
 
 def baja(direccion: str, tope: int, acepta: str = "*/*", espera: float = 10, plazo: float = 60) -> tuple[bytes, str, str]:
