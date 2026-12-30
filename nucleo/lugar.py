@@ -93,6 +93,7 @@ ENLACE = AGENTE / "enlace.json"           # en el PC: con que servidor comparte 
 PARA_PC = AGENTE / "para-pc.json"         # lo pedido desde la tablet que tiene que hacer el PC, y por donde va
 PARA_PC_FOTOS = AGENTE / "para-pc"        # en el servidor: sus fotos, hasta que un PC lo empieza
 EMPUJA = AGENTE / "empuja.json"           # en el servidor: los avisos por mandar a la tablet y el telefono
+JUNTANDO = AGENTE / "gemela" / "juntos.json"      # lo que se esta poniendo de una vez en varios (nucleo/lote.py)
 GEMELA = AGENTE / "gemela"                # y como estaba cada archivo la ultima vez que los dos estuvieron de acuerdo
 # El paquete de la nube va en una carpeta propia, una por version de Python:
 # LIV arranca sin mirar los paquetes del usuario, y un paquete compilado para
@@ -135,7 +136,7 @@ SIGUE = {"AJUSTES": "tus ajustes", "PARA_PC": "lo que has pedido para tu PC", "E
          "BIMCOLLAB": "el permiso de BIMcollab", "A_MEDIAS": "lo que estaba haciendo al cerrarme", "INICIATIVA": "lo que ya te he contado", "RECADOS": "lo que me quedaba por decirte", "REVISIONES": "las revisiones que he guardado",
          "TABLERO": "tus accesos y favoritos", "MONDAY_PROYECTOS": "los proyectos de Monday", "MONDAY_SISTEMA": "el diagnóstico de Monday", "MONDAY_ENSAYO": "el ensayo de Monday",
          "MONDAY_ESTADO": "el estado de Monday", "ENLACE": "el enlace con tu servidor", "APARATOS": "los aparatos que pueden entrar",
-         "PESTILLO": "tu PIN de entrada"}
+         "PESTILLO": "tu PIN de entrada", "JUNTANDO": "lo que estaba juntando con tu servidor"}
 INTACTO = ("MCP",)                 # lo escribe la persona a mano y LIV nunca: si no se entiende, no se toca
 LISTAS = ("MEMORIA", "AVISOS")     # los demas son un objeto
 _ROTOS: dict[str, dict] = {}       # los que se han encontrado asi y siguen sin resolver
@@ -183,6 +184,60 @@ def lee(ruta: Path, defecto):
     guardase despues partiendo de eso borraria lo que habia.
     """
     with _ESCRIBE:
+        if ruta not in _ENCIMA:
+            return del_disco(ruta, defecto)
+        if _ENCIMA[ruta] is None:
+            _SIN_LEER.add(ruta)
+            return defecto
+        _SIN_LEER.discard(ruta)
+        return json.loads(_ENCIMA[ruta])
+
+
+# Lo que ya esta decidido y al disco aun no ha llegado (nucleo/lote.py): se lee esto y no lo que hay escrito. None: no se sabe si lo
+# escrito vale, y hasta saberlo es como si no se dejara leer.
+_ENCIMA: dict[Path, bytes | None] = {}
+
+
+def encima(ruta: Path, dato) -> None:
+    _ENCIMA[ruta] = _en_bytes(dato)
+
+
+def esta_encima(ruta: Path) -> bool:
+    return _ENCIMA.get(ruta) is not None
+
+
+def tapa(ruta: Path) -> None:
+    _ENCIMA[ruta] = None
+
+
+def tapada(ruta: Path) -> bool:
+    return ruta in _ENCIMA and _ENCIMA[ruta] is None
+
+
+def destapa(ruta: Path | None = None) -> None:
+    with _ESCRIBE:
+        if ruta is None:
+            _ENCIMA.clear()
+        else:
+            _ENCIMA.pop(ruta, None)
+
+
+def sin_que_lean():
+    """Para cambiar varias cosas sin que nadie lea ni guarde entre medias."""
+    return _ESCRIBE
+
+
+def crudo(ruta: Path) -> bytes:
+    """Los bytes de un archivo tal como vale ahora. Para copiarlo."""
+    with _ESCRIBE:
+        if tapada(ruta):
+            raise PermissionError(f"{ruta.name} esta a medias")
+        return _ENCIMA[ruta] if ruta in _ENCIMA else insiste(ruta.read_bytes)
+
+
+def del_disco(ruta: Path, defecto):
+    """Lo que hay escrito, sin mas."""
+    with _ESCRIBE:
         nombre = _cual(ruta)
         try:
             crudo = insiste(ruta.read_bytes)
@@ -220,6 +275,10 @@ def entiende(nombre: str, crudo: bytes):
         from . import por_acabar
         if not por_acabar.vale(dato):
             raise ValueError("hay un cambio que no se entiende")
+    if nombre == "JUNTANDO":
+        from . import lote
+        if not lote.vale(dato):
+            raise ValueError("hay un archivo que no se entiende")
     return dato
 
 
@@ -263,6 +322,7 @@ def pon(ruta: Path, datos: bytes) -> None:
         nuevo = ruta.with_suffix(ruta.suffix + ".nuevo")
         insiste(lambda: _escribe(nuevo, datos))
         insiste(lambda: os.replace(nuevo, ruta))
+        _ENCIMA.pop(ruta, None)                   # quien guarda ha leido lo de encima: lo suyo es lo que vale
 
 
 def danado(nombre: str) -> bool:
@@ -299,14 +359,18 @@ def guarda(ruta: Path, dato) -> None:
     de algo que esta ahi y no se ha podido leer: lo que se iba a guardar no lo tendria.
     """
     with _ESCRIBE:
-        if ruta in _SIN_LEER:
+        if ruta in _SIN_LEER or tapada(ruta):
             _SIN_LEER.discard(ruta)               # la proxima vez se lee de nuevo
             raise PermissionError(f"{ruta.name} no se ha podido leer, asi que no se escribe encima")
         nombre = _cual(ruta)
         if danado(nombre):
             raise Fallo(f"El archivo con {SUYO[nombre]} está dañado en el disco. El original está a salvo y no escribo encima hasta que "
                         "elijas, en Ajustes, «Versión y copia de seguridad»: recuperar la copia o empezar de cero.", "DATOS_DANADOS", 409)
-        pon(ruta, json.dumps(dato, ensure_ascii=False, indent=1).encode("utf-8"))
+        pon(ruta, _en_bytes(dato))
+
+
+def _en_bytes(dato) -> bytes:
+    return json.dumps(dato, ensure_ascii=False, indent=1).encode("utf-8")
 
 
 def ajustes() -> dict:
@@ -325,8 +389,8 @@ MODOS = ("linea", "local", "fluida")
 
 def modo() -> str:
     dicho = os.environ.get("LIV_MODO") or ajustes().get("modo") or ""
-    if nube() and dicho != "fluida":
-        return "linea"                       # en el servidor no hay motores: no hay nada que preguntar
+    if nube():                               # en el servidor no hay motores ni nada que preguntar: con la clave de ElevenLabs, conversacion de verdad
+        return dicho if dicho in ("linea", "fluida") else "fluida" if CLAVE_VOZ.is_file() else "linea"
     return dicho if dicho in MODOS else ""
 
 

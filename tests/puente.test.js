@@ -137,7 +137,7 @@ async function abre(rutas={},{llave='#llave',estado={},prepara=()=>{}}={}){
   caja.globalThis=caja;caja.window=caja;               // como en un navegador
   prepara(caja);
   vm.createContext(caja);
-  vm.runInContext(ui('formato.js')+'\n'+(caja.LivEscucha?'':ui('escucha.js')+'\n')+(caja.LivAtenta?'':ui('atenta.js')+'\n')+ui('red.js')+'\n'+ui('sesion.js')+'\n'+ui('permisos.js')+'\n'+ui('ajustes.js')+'\n'+ui('buzon.js')+'\n'+ui('adjuntos.js')+'\n'+ui('voces.js')+'\n'+ui('para_pc.js')+'\n'+ui('trabajos.js')+'\n'+ui('puente.js')+'\n;globalThis.__=({ver:()=>({etapa,ocupada:ocupada(),viva,cerrada})})',caja);
+  vm.runInContext(ui('formato.js')+'\n'+(caja.LivEscucha?'':ui('escucha.js')+'\n')+ui('vela.js')+'\n'+(caja.LivAtenta?'':ui('atenta.js')+'\n')+ui('red.js')+'\n'+ui('sesion.js')+'\n'+ui('permisos.js')+'\n'+ui('ajustes.js')+'\n'+ui('buzon.js')+'\n'+ui('adjuntos.js')+'\n'+ui('voces.js')+'\n'+ui('para_pc.js')+'\n'+ui('trabajos.js')+'\n'+ui('puente.js')+'\n;globalThis.__=({ver:()=>({etapa,ocupada:ocupada(),viva,cerrada})})',caja);
   await new Promise(r=>setTimeout(r,20));
   const lineas=()=>ids.hablado.children.map(k=>[[k.className,...k.nombres].join(' ').trim(),k.textContent]);
   const escribe=async t=>{ids.dicho.value=t;await ids.barra.onsubmit({preventDefault(){}})};
@@ -3689,4 +3689,63 @@ test('En el servidor la ventana dice si alguien la usa o hay un texto a medias: 
   await late();assert.equal(ultimo(),undefined,'escondido no cuenta');
   v.tecla('a');
   await late();assert.equal(ultimo(),true,'acaba de tocar algo');
+});
+
+// ───── Hablar con ella desde la tablet ─────────────────────
+const enTablet=async(rutas={},a=oido(),estado={})=>{
+  const pagina={visibilityState:'visible',oye:[]}, luz={pedidas:0,sueltas:0}, avisos={conecta(){}};
+  const r=await fluida(rutas,a,{nube:true,...estado},c=>{
+    c.document.body.dataset={};c.LivAvisa=avisos;c.LIV_FUERA=30;
+    c.matchMedia=q=>({matches:/coarse/.test(q),addEventListener(){}});
+    const de=c.document.addEventListener;
+    c.document.addEventListener=(t,f,...o)=>{if(t==='visibilitychange')pagina.oye.push(f);return de&&de.call(c.document,t,f,...o)};
+    Object.defineProperty(c.document,'visibilityState',{get:()=>pagina.visibilityState,configurable:true});
+    c.navigator.wakeLock={request:async()=>{luz.pedidas++;return {release:async()=>{luz.sueltas++}}}};
+  });
+  const cambia=v=>{pagina.visibilityState=v;for(const f of pagina.oye)f()};
+  return {...r,luz,cambia};
+};
+
+test('En la tablet la pantalla no se apaga mientras se habla, y al colgar vuelve a poder',async()=>{
+  const {v,luz}=await enTablet();
+  assert.equal(luz.pedidas,0,'sin hablar no se toca');
+  v.ids.mic.onclick();await espera();
+  assert.deepEqual([luz.pedidas-luz.sueltas>0,v.ver().viva],[true,true]);
+  v.ids.mic.onclick();await espera();
+  assert.deepEqual([luz.pedidas-luz.sueltas,v.ver().viva],[0,false]);
+});
+
+test('En la tablet, irse de LIV cierra el micrófono; contestar un aviso y volver, no',async()=>{
+  const {v,a,cambia}=await enTablet();
+  v.ids.mic.onclick();await espera();
+  cambia('hidden');await espera(10);cambia('visible');await espera(40);
+  assert.deepEqual([a.cerrada,v.ver().viva],[0,true]);
+  cambia('hidden');await espera(50);
+  assert.deepEqual([a.cerrada,v.ver().viva],[1,false]);
+  assert.match(v.ids.aviso.textContent,/Cerré el micrófono porque saliste de LIV/);
+  cambia('visible');
+  v.ids.mic.onclick();await espera(50);
+  assert.equal(v.ver().viva,true,'y se vuelve a abrir con un toque');
+});
+
+test('En el PC, tener LIV detrás de otra ventana no cierra el micrófono',async()=>{
+  const {v,a}=await charlando({},oido(),{},c=>{c.LIV_FUERA=10;Object.defineProperty(c.document,'visibilityState',{value:'hidden',configurable:true});
+    c.navigator.wakeLock={request:async()=>{throw Error('en el PC no se pide')}}});
+  await espera(40);
+  assert.deepEqual([a.cerrada,v.ver().viva],[0,true]);
+});
+
+test('En la tablet, cómo callarla y cómo dar permiso se dicen para una tablet',async()=>{
+  const {v,a}=await enTablet({turno:CLAUDE('Tienes tres citas.')});
+  v.caja.autoFin=false;
+  v.ids.mic.onclick();await espera();
+  a.dice('qué tengo hoy');await espera(40);
+  assert.equal(v.ids.estado.textContent,'respondiendo · toca su cara y se calla');
+  v.ids.nucleo.onclick();
+  assert.equal(v.llamo('calla').length,1);
+  const sin=await enTablet({},oido(()=>Object.assign(Error('Permission denied'),{name:'NotAllowedError'})));
+  sin.v.ids.mic.onclick();await espera(20);
+  assert.match(sin.v.ids.aviso.textContent,/Configuración de sitios, Micrófono/);
+  assert.doesNotMatch(sin.v.ids.aviso.textContent,/Windows|candado/);
+  assert.equal(sin.luz.pedidas,0);
 });

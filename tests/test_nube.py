@@ -20,7 +20,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
-from nucleo import aparatos, cofre, control, en_nube, enlace, gemela, herramientas, lugar, memoria, mezcla, nube, porton, proyectos, sitios, tareas
+from nucleo import aparatos, cofre, control, en_nube, enlace, gemela, herramientas, lote, lugar, memoria, mezcla, nube, porton, proyectos, sitios, tareas
 from nucleo.errores import Fallo
 from tests.apoyo import casa_de_prueba
 
@@ -473,6 +473,17 @@ class SinRedTests(unittest.TestCase):
         self.assertTrue(gemela.pc_vivo("a_2"), "callado demasiado rato: el siguiente")
         self.assertFalse(gemela.pc_vivo("a_1"))
 
+    def test_in_the_server_the_conversation_is_the_good_one_if_there_is_a_voice_key(self):
+        with mock.patch.object(lugar, "nube", lambda: True), mock.patch.dict(os.environ):
+            os.environ.pop("LIV_MODO", None)
+            self.assertEqual(lugar.modo(), "linea", "sin clave de ElevenLabs no hay con que")
+            cofre.pon_suelta(lugar.CLAVE_VOZ, "sk_de_prueba_0123456789")
+            self.assertEqual(lugar.modo(), "fluida")
+            for dicho, sale in (("linea", "linea"), ("fluida", "fluida"), ("local", "fluida")):
+                lugar.ajusta(modo=dicho)
+                self.assertEqual(lugar.modo(), sale, dicho)
+        self.assertIn("modo", enlace.AJUSTES, "lo que se eligio en el PC llega con las claves")
+
     def test_what_arrives_together_is_finished_if_the_light_goes_out(self):
         class Luz(BaseException):
             pass
@@ -480,21 +491,22 @@ class SinRedTests(unittest.TestCase):
         tareas.pon("Confirmar cotas", proyecto="Torre Norte")
         van = [{"cual": k, "era": gemela.marca(v), "dato": json.loads(json.dumps(v).replace("Torre Norte", "Torre Sur"))}
                for k, v in gemela.dame_juntos().items() if k in ("TAREAS", "PROYECTOS")]
-        guarda, veces = gemela._pon, []
+        guarda, veces = lugar.guarda, []
 
         def corta(*a):
             veces.append(a[0])
-            if len(veces) == 2:
+            if len(veces) == 3:                    # el apunte, uno, y ahi se corta
                 raise Luz
             guarda(*a)
-        with mock.patch.object(gemela, "_pon", corta), self.assertRaises(Luz):
+        with mock.patch.object(lugar, "guarda", corta), self.assertRaises(Luz):
             gemela.pon_varios(van)
+        lote.olvida()
         enlace.arranca()                           # se vuelve a abrir
         suyos = gemela.dame_juntos()
         self.assertEqual((suyos["TAREAS"]["tareas"][0]["proyecto"], suyos["PROYECTOS"]["proyectos"][0]["nombre"]), ("Torre Sur", "Torre Sur"))
-        self.assertFalse(gemela._a_medias().exists())
+        self.assertFalse(lugar.JUNTANDO.exists())
         # Si entretanto la persona cambio uno, no se le pisa.
-        lugar.guarda(gemela._a_medias(), {"van": [{"cual": "TAREAS", "era": "otra", "dato": {"tareas": []}}]})
+        lugar.guarda(lugar.JUNTANDO, {"van": [{"cual": "TAREAS", "era": "otra", "dato": {"tareas": []}}]})
         gemela.acaba()
         self.assertEqual(len(tareas._todo()["tareas"]), 1)
 

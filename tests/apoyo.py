@@ -13,7 +13,7 @@ import zlib
 from pathlib import Path
 from unittest import mock
 
-from nucleo import (actualiza, aprende, autocad, averias, bimcollab, bimcollab_mcp, cobros, contactos, copia, copia_plano, correo, cuaderno, dalux_mcp, ejecuta_monday, encargos, enlaces, google,
+from nucleo import (actualiza, aprende, autocad, averias, bimcollab, bimcollab_mcp, cobros, contactos, copia, copia_plano, correo, cuaderno, dalux_mcp, ejecuta_monday, encargos, enlaces, google, lote,
                     graba_reunion, hilo, iniciativa, lugar, monday_api, monday_proyectos, montaje, paginas, pedidos, plano, procesa_reunion, programas, proyectos, reunion, rutinas, taller,
                     tiempo, transcribe)
 
@@ -90,11 +90,13 @@ def casa_de_prueba(caso):
                           ("BIMCOLLAB", raiz / "bimcollab.json"),
                           ("CAPTURAS", raiz / "capturas"), ("ENSAYO", raiz / "ensayo"), ("DANADOS", raiz / "danados"), ("VENTANA", raiz / "ventana"),
                           ("TABLERO", raiz / "tablero.json"), ("REVISIONES", raiz / "revisiones.json"),
-                          ("APARATOS", raiz / "aparatos.json"), ("PESTILLO", raiz / "pestillo.json"), ("ENLACE", raiz / "enlace.json"), ("PARA_PC", raiz / "para-pc.json"), ("EMPUJA", raiz / "empuja.json"), ("PARA_PC_FOTOS", raiz / "para-pc"), ("GEMELA", raiz / "gemela"),
+                          ("APARATOS", raiz / "aparatos.json"), ("PESTILLO", raiz / "pestillo.json"), ("ENLACE", raiz / "enlace.json"), ("PARA_PC", raiz / "para-pc.json"), ("EMPUJA", raiz / "empuja.json"), ("PARA_PC_FOTOS", raiz / "para-pc"), ("JUNTANDO", raiz / "gemela" / "juntos.json"), ("GEMELA", raiz / "gemela"),
                           ("PAQUETES", raiz / "paquetes")):
         parche = mock.patch.object(lugar, nombre, valor)
         parche.start()
         caso.addCleanup(parche.stop)
+    lote.olvida()
+    caso.addCleanup(lote.olvida)
     parche = mock.patch.object(aprende, "mira", lambda *_: None)                  # el repaso de despues llama a Claude: solo en tests/test_aprende.py
     parche.start()
     caso.addCleanup(parche.stop)

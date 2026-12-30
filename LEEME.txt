@@ -430,6 +430,18 @@ esquinas, arriba a la derecha, pone LIV a pantalla completa y se acuerda.
 El código vale una sola vez y diez minutos. Para pedir otro desde el servidor:
 liv codigo (para una tablet) o liv codigo pc.
 
+HABLAR CON ELLA DESDE LA TABLET O EL CELULAR. Toca el micrófono y habla. La
+primera vez el navegador pide permiso: acéptalo.
+- Con tu clave de ElevenLabs puedes interrumpirla hablando, como en el PC. Sin
+  ella, o si se acaban los créditos, te escucha el dictado del navegador, por
+  turnos.
+- Para callarla, toca su cara o «Callar». Lo que esté haciendo sigue.
+- Contesta en voz alta según «Cuándo hablo», igual que en el PC. De fábrica,
+  solo cuando empiezas por «consulta»; lo demás lo hace y te lo escribe.
+- Mientras hablas, la pantalla no se apaga. Si sales de LIV unos segundos o
+  apagas la pantalla, el micrófono se cierra solo.
+- «Oye LIV» no funciona ahí: el micrófono se abre con un toque.
+
 AVISOS CON LIV CERRADA. La primera vez que abras LIV en la tablet o el
 teléfono te pregunta si quieres que te avise ahí. También en Ajustes, «Nube y
 tablet», «Avisarme aquí». Con «Mandar uno de prueba» ves si te llegan.

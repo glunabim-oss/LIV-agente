@@ -18,8 +18,8 @@ import threading
 import time
 from pathlib import Path
 
-from . import (agenda, almacen, aprendido, avisos, cobros, contactos, en_palabras as palabras, entregado, iniciativa, lugar, memoria, mezcla, monday, monday_agentes, nube, pagado, para_pc, pedidos, por_acabar,
-               proyectos, reunion, rutinas, sitios, tareas, vinculos)
+from . import (agenda, almacen, aprendido, avisos, cobros, contactos, en_palabras as palabras, entregado, iniciativa, lote, lugar, memoria, mezcla, monday, monday_agentes, nube, pagado, para_pc, pedidos, por_acabar,
+               proyectos, registro, reunion, rutinas, sitios, tareas, vinculos)
 from .errores import Fallo
 
 FORMATO = 1                      # si cambia lo que hay dentro de estos archivos, sube: dos LIV con otro formato no se mezclan
@@ -32,8 +32,7 @@ COMPARTE = {"AGENDA": agenda.CERROJO, "TAREAS": tareas.CERROJO, "CONTACTOS": con
             "REUNIONES": reunion.CERROJO, "ACUERDOS": reunion.CERROJO, "ENTREGADO": entregado.CERROJO, "PAGADO": pagado.CERROJO, "COBROS": cobros._CERROJO,
             "PEDIDOS": pedidos._CERROJO, "MEMORIA": memoria.CERROJO, "APRENDIDO": aprendido.CERROJO, "AVISOS": avisos.CERROJO, "RUTINAS": rutinas.CERROJO, "INICIATIVA": iniciativa.CERROJO,
             "MONDAY": monday._CERROJO, "MONDAY_AGENTES": monday_agentes._CERROJO, "MONDAY_GUIA": lugar._ESCRIBE, "PARA_PC": para_pc.CERROJO}
-# Los que hablan unos de otros (una tarea dice el nombre de su proyecto; un vinculo, el numero de un contacto): llegan juntos o no llegan.
-JUNTOS = ("AGENDA", "TAREAS", "CONTACTOS", "PROYECTOS", "VINCULOS", "REUNIONES", "ACUERDOS", "ENTREGADO", "PAGADO")
+JUNTOS, marca = lote.JUNTOS, lote.marca            # los que hablan unos de otros: llegan juntos o no llegan
 # Los que alguien esta tocando paso a paso: mientras tanto, no se cogen.
 A_MITAD = {"COBROS": ("cobros", ("leyendo", "haciendo")), "PEDIDOS": ("pedidos", ("leyendo", "haciendo"))}
 VARIOS = ("REUNIONES", "ACUERDOS", "TAREAS", "PROYECTOS")           # los que cambian juntos (nucleo/por_acabar.py)
@@ -51,10 +50,6 @@ class Ocupado(Exception):
 
 class Danado(Ocupado):
     """Este no se puede compartir hasta que la persona elija que hacer con el. Los demas, si."""
-
-
-def marca(dato) -> str:
-    return "" if dato is mezcla.NADA else hashlib.sha256(mezcla._marca(dato).encode("utf-8")).hexdigest()
 
 
 def _lee(nombre: str):
@@ -101,11 +96,17 @@ def dame(nombre: str):
 
 # ───── Los que van juntos ─────────────────────────────────────────────────
 #
-# Guardar un archivo es todo o nada; guardar cuatro, no. Se apunta antes lo que se va a poner, y si se corta se acaba al abrir. Al
-# acabarlo solo se pone el que siga como estaba: si entretanto alguien lo cambio, gana eso, y la vuelta siguiente lo junta.
+# Como se ponen varios de una vez y que pasa si se corta, en nucleo/lote.py. Aqui, quien los coge: primero el cerrojo de los lotes,
+# para que solo haya uno en marcha, y luego el de cada archivo.
 
-def _a_medias() -> Path:
-    return lugar.GEMELA / "juntos.json"
+@contextlib.contextmanager
+def _a_solas():
+    if not lote.CERROJO.acquire(timeout=3):
+        raise Ocupado("juntos")
+    try:
+        yield
+    finally:
+        lote.CERROJO.release()
 
 
 @contextlib.contextmanager
@@ -120,38 +121,39 @@ def _cogidos(nombres):
 
 def acaba() -> None:
     """Lo que se quedo a medio poner, si se corto."""
-    quedo = lugar.lee(_a_medias(), None)
-    if quedo is None:
-        if lugar.sin_leer(_a_medias()):
-            raise Ocupado("juntos")
-        return
-    son = [c for c in quedo.get("van") or [] if isinstance(c, dict) and c.get("cual") in JUNTOS] if isinstance(quedo, dict) else []
-    with _cogidos({c["cual"] for c in son}):
-        _escribe(son)
+    with _a_solas():
+        if not lote.falta() and not lugar.JUNTANDO.exists():
+            return
+        with _cogidos(lote.cuales() or JUNTOS):
+            try:
+                lote.recoge()
+                como = lote.acaba()
+            except lote.Ciego:
+                raise Ocupado("juntos") from None
+        if como:
+            registro.apunta({"juntos": como})      # que fue de cada uno: nombres de archivo, nunca lo que dicen
 
 
-def _escribe(van: list[dict]) -> None:
-    """Con todos cogidos y ya apuntado."""
-    for c in van:
-        try:
-            if marca(_lee(c["cual"])) == c["era"]:
-                _pon(c["cual"], c["dato"])
-        except Danado:
-            pass
-    lugar.insiste(lambda: _a_medias().unlink(missing_ok=True))
+def recoge() -> None:
+    """Al abrir, antes de que nadie lea: lo que se corto a medio llegar se lee ya entero, y si se puede, se acaba."""
+    with contextlib.suppress(lote.Ciego):
+        lote.recoge()
+    repasa()
 
 
-def _pon_juntos(van: list[dict]) -> None:
-    if len(van) > 1:
-        lugar.guarda(_a_medias(), {"van": van})
-    _escribe(van)
+def repasa() -> None:
+    """Con el pulso: si quedo algo, otra vez."""
+    if lote.falta():
+        with contextlib.suppress(Ocupado, OSError):
+            acaba()
 
 
 def dame_juntos() -> dict:
     """Como estan todos en un mismo momento. El dañado no viene; si otro esta ocupado, no viene ninguno."""
-    acaba()
-    with _cogidos(JUNTOS):
-        return _leidos()
+    with _a_solas():
+        acaba()
+        with _cogidos(JUNTOS):
+            return _leidos()
 
 
 def _leidos() -> dict:
@@ -178,18 +180,19 @@ def pon_varios(van) -> None:
         raise Fallo("Eso no se comparte.", "GEMELA_NO", 403)
     for c in van:
         _vale(c["cual"], c.get("dato"))
-    acaba()
-    with _cogidos({c["cual"] for c in van}):
-        if any(marca(_lee(c["cual"])) != c["era"] for c in van):
-            raise Fallo("Ha cambiado mientras tanto.", "GEMELA_CAMBIO", 409)
-        _pon_juntos([{k: c[k] for k in ("cual", "era", "dato")} for c in van])
+    with _a_solas():
+        acaba()
+        with _cogidos({c["cual"] for c in van}):
+            if any(marca(_lee(c["cual"])) != c["era"] for c in van):
+                raise Fallo("Ha cambiado mientras tanto.", "GEMELA_CAMBIO", 409)
+            lote.pon([{k: c[k] for k in ("cual", "era", "dato")} for c in van])
 
 
 def junta_varios(aqui: dict, antes: dict, alli: dict) -> tuple[dict, dict]:
     """En el PC: poner aqui lo de los dos en los que hayan cambiado, de una vez. `aqui`, como estaban al empezar la vuelta: si alguno ha
     cambiado desde entonces, a la siguiente."""
-    with _cogidos(JUNTOS):
-        if {k: marca(v) for k, v in _leidos().items()} != {k: marca(v) for k, v in aqui.items()}:
+    with _a_solas(), _cogidos(JUNTOS):
+        if lote.falta() or {k: marca(v) for k, v in _leidos().items()} != {k: marca(v) for k, v in aqui.items()}:
             raise Ocupado("juntos")
         quedan, choques, van = {}, {}, []
         for nombre, suyo in alli.items():
@@ -198,7 +201,7 @@ def junta_varios(aqui: dict, antes: dict, alli: dict) -> tuple[dict, dict]:
             if queda is not mezcla.NADA and not mezcla.igual(queda, aqui[nombre]):
                 _vale(nombre, queda)
                 van.append({"cual": nombre, "era": marca(aqui[nombre]), "dato": queda})
-        _pon_juntos(van)
+        lote.pon(van)
     return quedan, choques
 
 
@@ -479,13 +482,14 @@ def pc_vivo(cual: str, si: bool = True) -> bool:
         else:
             _PC["vivos"].pop(cual, None)
         _PC["vivos"] = {k: v for k, v in _PC["vivos"].items() if ahora - v < VIVO}
-        if _PC["de"] not in _PC["vivos"]:
-            _PC["de"] = cual if si else ""
-        de = _PC["de"]
+        de = antes if antes in _PC["vivos"] else cual if si else ""
         if de != antes:
-            with contextlib.suppress(OSError):
+            try:
                 lugar.guarda(_turno(), {"de": de})
-        return de == cual
+            except OSError:
+                return False                       # sin apuntarlo no se da: tras un reinicio podria darse a otro
+            _PC["de"] = de
+        return si and de == cual
 
 
 def lo_lleva_el_pc() -> bool:

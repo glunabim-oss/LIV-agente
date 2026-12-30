@@ -120,7 +120,7 @@ function pintaTecla(){
 function rotulo(nombre){
   if(nombre==='reposo')return enReposo();
   if(nombre==='pensando'&&callada&&ocupada()&&!LivGraba.activa())return 'callada · sigo con ello';
-  return nombre==='respondiendo'?'respondiendo · Esc la calla':nombre;
+  return nombre==='respondiendo'?(LivVela.deMano()?'respondiendo · toca su cara y se calla':'respondiendo · Esc la calla'):nombre;
 }
 const LARGA=320, MUCHA=600;
 const oyeNivel=v=>{LivCara.voz(v);LivTablero.micro(v)};
@@ -483,7 +483,7 @@ function pintaEstado(){
   }
   else if(estado.modo!=='local'){
     if(estado.modo==='linea'&&!LivOido.dictable)
-      aviso('Este navegador no trae reconocimiento de voz en línea: puedes escribirme, o elegir «en este PC» con el botón «voz».',true);
+      aviso('Este navegador no trae reconocimiento de voz en línea: puedes escribirme'+(estado.nube?'.':', o elegir «en este PC» con el botón «voz».'),true);
   }
   else if(instalando())sigueInstalacion();
   else if(estado.instalando&&estado.instalando.error)aviso(estado.instalando.error+REINTENTA,true);
@@ -778,7 +778,7 @@ if(window.speechSynthesis){traeVoces();speechSynthesis.onvoiceschanged=()=>{trae
 // y si es de las naturales en línea o la de Windows de siempre.
 function etiqueta(v){
   const nombre=String(v.name||'voz sin nombre').replace(/^(Microsoft|Google)\s+/i,'').replace(/\s+-\s+.*$/,'').replace(/\s*Online\s*/i,' ').replace(/\s+/g,' ').trim();
-  const clase=/natural/i.test(v.name||'')?'natural, en línea':v.localService===false?'en línea':'de Windows';
+  const clase=/natural/i.test(v.name||'')?'natural, en línea':v.localService===false?'en línea':estado&&estado.nube?'de este aparato':'de Windows';
   return nombre+' · '+v.lang+' · '+clase;
 }
 // Las voces en español de este navegador, la que mejor encaja primero.
@@ -1205,6 +1205,7 @@ const enLinea=()=>(estado.modo==='linea'||esFluida())&&LivOido.dictable&&!sinDic
 const IDIOMA=/^es/i.test(navigator.language||'')?navigator.language:'es-ES';
 async function conversaEnLinea(){
   viva=true;
+  LivVela.empieza(()=>{cuelga();aviso('Cerré el micrófono porque saliste de LIV. Tócalo para seguir hablando.')});
   let callada_desde=performance.now();
   try{
     while(viva&&enLinea()){
@@ -1223,7 +1224,7 @@ async function conversaEnLinea(){
           viva=false;
           return conversa();
         }
-        fallo(Error(e.message+(e.codigo==='DICTADO'?' Puedes escribirme, o elegir «en este PC» con el botón «voz».':'')));
+        fallo(Error(LivVela.deMano()&&e.permiso?LivVela.sinMicro():e.message+(e.codigo!=='DICTADO'?'':estado.nube?' Puedes escribirme.':' Puedes escribirme, o elegir «en este PC» con el botón «voz».')));
         break;
       }
       $('dicho').placeholder='habla, o escribe';
@@ -1239,6 +1240,7 @@ async function conversaEnLinea(){
     }
   }catch(e){fallo(e)}
   viva=false;
+  LivVela.acaba();
   LivOido.suelta_dictado();
   pon('reposo');
 }
@@ -1252,7 +1254,7 @@ async function conversa(){
   if(enLinea())return conversaEnLinea();
   if(estado.modo!=='local'&&!estado.oido.listo){
     // Ni el servicio en línea ni un oído en este PC: no hay con qué escuchar.
-    aviso('El reconocimiento de voz en línea no está disponible en esta ventana. Puedes escribirme, o elegir «en este PC» con el botón «voz».',true);
+    aviso('El reconocimiento de voz en línea no está disponible en esta ventana. Puedes escribirme'+(estado.nube?'.':', o elegir «en este PC» con el botón «voz».'),true);
     return;
   }
   try{await LivOido.abre()}
@@ -1359,6 +1361,7 @@ async function conversaFluida(){
       cae:e=>{cuelga();aviso('La conversación se ha cortado. '+e.message+' Pulsa el micrófono para seguir.',true)}});
     if(cerrada||LivGraba.activa()){abierta.cierra();return}
     oreja=abierta;viva=true;charla=nuevaCharla();
+    LivVela.empieza(()=>{cuelga();aviso('Cerré el micrófono porque saliste de LIV. Tócalo para seguir hablando.')});
     charla.reloj=setInterval(()=>{
       const c=charla;
       if(ocupada()||ellaSuena()){c.ultima=performance.now();return}
@@ -1370,13 +1373,13 @@ async function conversaFluida(){
     abriendo=false;
     if(cerrada)return;
     if(e.name==='NotAllowedError'||e.name==='SecurityError'){
-      aviso('No tengo permiso para usar el micrófono. Dáselo a esta ventana en el candado de la barra de direcciones.',true);return}
-    if(e.name==='NotFoundError'){aviso('No encuentro ningún micrófono en este PC.',true);return}
+      aviso(LivVela.sinMicro(),true);return}
+    if(e.name==='NotFoundError'){aviso('No encuentro ningún micrófono en este '+(estado.nube?'aparato.':'PC.'),true);return}
     // Sin el oído de ElevenLabs no se queda sorda: sigue con el del navegador, o con el de este PC.
     if(LivOido.dictable||estado.oido.listo){
       sinEscucha=true;
       di(sinCodigo(e)+' Mientras tanto te escucho con el oído '+(LivOido.dictable&&!sinDictado?'del navegador':'de este PC')
-        +': para interrumpirme, pulsa Esc.','hace').classList.add('falla');
+        +(LivVela.deMano()?': para interrumpirme, toca mi cara.':': para interrumpirme, pulsa Esc.'),'hace').classList.add('falla');
       return conversa();
     }
     aviso(sinCodigo(e)+' Pulsa el micrófono para reintentarlo.',true);
@@ -1393,6 +1396,7 @@ function callaYa(){
   return true;
 }
 function cuelga(){
+  LivVela.acaba();
   if(oreja){
     const c=charla, suya=oreja, segundos=Math.round((performance.now()-c.empezo)/1000), pagados=Math.round(suya.segundos?suya.segundos():segundos);
     oreja=null;charla=null;viva=false;

@@ -22,7 +22,7 @@ function monta(responde){
     close(){if(this.readyState===3)return;this.readyState=3;setTimeout(()=>this.onclose&&this.onclose({}),0)}
   }
   const caja={console,performance:{now:()=>m.reloj?m.reloj():performance.now()},setTimeout,clearTimeout,URLSearchParams,WebSocket:WS,btoa,LIV_ESPERAS:[1,1],LIV_CONECTA:60,
-    navigator:{mediaDevices:{getUserMedia:async o=>{m.pide=o;return {getTracks:()=>[{stop(){m.pistas++}}]}}}},
+    navigator:{mediaDevices:{getUserMedia:async o=>{m.pide=o;return {getTracks:()=>[m.pista||{stop(){m.pistas++}}]}}}},
     AudioContext:class{constructor(o){m.ritmo=o.sampleRate;this.audioWorklet={addModule:async u=>{m.modulos.push(u)}}}
       createMediaStreamSource(){return {connect(){}}} close(){m.cerrados++;return Promise.resolve()}},
     AudioWorkletNode:class{constructor(){this.port={};m.nodo=this}}};
@@ -164,4 +164,17 @@ test('si nadie habla se desconecta de ElevenLabs, y vuelve sola con el principio
   assert.deepEqual(dicho.slice(-3),[100,101,102],'sin perder el principio de la frase');
   assert.ok(dicho.length<=15,'ni mandar el silencio de antes');
   o.cierra();
+});
+
+test('si otra app se queda con el micrófono, cuelga y lo dice en vez de seguir como si oyera',async()=>{
+  const m=monta(ws=>ws.empieza()), pista={stop(){m.pistas++}};
+  m.pista=pista;
+  await m.abre();
+  assert.equal(typeof pista.onended,'function');
+  pista.onended();
+  await espera();
+  assert.deepEqual(m.visto,[['cae','El micrófono ha dejado de llegar: puede que lo esté usando otra aplicación.']]);
+  assert.deepEqual([m.pistas,m.cerrados,m.sockets.length],[1,1,1],'ni se queda abierto ni reconecta');
+  pista.onended();
+  assert.equal(m.visto.length,1);
 });

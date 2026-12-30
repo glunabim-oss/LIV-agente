@@ -156,7 +156,7 @@ const LivOido=(()=>{
       r.onerror=e=>{
         // «No se oyó nada» y «se cortó» no son fallos: se vuelve a escuchar.
         if(e.error==='no-speech'||e.error==='aborted'){acaba(()=>resuelve(''));return}
-        acaba(()=>rechaza(falla(NO_DICTA[e.error]||('El reconocimiento de voz en línea ha fallado ('+e.error+').'))));
+        acaba(()=>rechaza(Object.assign(falla(NO_DICTA[e.error]||('El reconocimiento de voz en línea ha fallado ('+e.error+').')),{permiso:e.error==='not-allowed'})));
       };
       r.onend=()=>acaba(()=>resuelve(dicho));
       dictando=r;

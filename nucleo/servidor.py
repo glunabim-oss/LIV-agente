@@ -35,7 +35,7 @@ ARCHIVOS = {
     "/cara.js": ("cara.js", "text/javascript"), "/oido.js": ("oido.js", "text/javascript"),
     "/puente.js": ("puente.js", "text/javascript"), "/tablero.js": ("tablero.js", "text/javascript"), "/equipo.js": ("equipo.js", "text/javascript"),
     "/escenas.js": ("escenas.js", "text/javascript"), "/tareas.js": ("tareas.js", "text/javascript"),
-    "/carta.js": ("carta.js", "text/javascript"), "/programa.js": ("programa.js", "text/javascript"), "/nube.js": ("nube.js", "text/javascript"), "/pestillo.js": ("pestillo.js", "text/javascript"),
+    "/carta.js": ("carta.js", "text/javascript"), "/programa.js": ("programa.js", "text/javascript"), "/nube.js": ("nube.js", "text/javascript"), "/pestillo.js": ("pestillo.js", "text/javascript"), "/vela.js": ("vela.js", "text/javascript"),
     "/parte.js": ("parte.js", "text/javascript"), "/atenta.js": ("atenta.js", "text/javascript"),
     "/gasto.js": ("gasto.js", "text/javascript"), "/aprende.js": ("aprende.js", "text/javascript"), "/maqueta.js": ("maqueta.js", "text/javascript"), "/cielo.js": ("cielo.js", "text/javascript"), "/cobro.js": ("cobro.js", "text/javascript"), "/pedido.js": ("pedido.js", "text/javascript"),
     # Las reuniones: grabarlas con el microfono de la ventana, y su panel.
@@ -298,6 +298,7 @@ class Liv(Coordinador):
             averias.de_fondo(exc, "version y copia")
         if time.monotonic() - self.repaso > 20:       # lo que se quedo a medias de guardar, si lo hay
             self.repaso = time.monotonic()
+            gemela.repasa()
             aprueba_acta.acaba(calla=True)
             proyectos.acaba(calla=True)
         try:
@@ -778,6 +779,8 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
             elegido = str(dato.get("modo") or "")
             if elegido not in lugar.MODOS:
                 raise Fallo("Ese modo no existe.", "MODO_RARO", 400)
+            if elegido == "local" and lugar.nube():
+                raise Fallo("En el servidor no hay voz ni oído propios. Elige «en línea» o «fluida».", "MODO_RARO", 409)
             lugar.ajusta(modo=elegido)
             if elegido == "local":
                 # Con los motores de este PC: se instala lo que falte y se cargan.

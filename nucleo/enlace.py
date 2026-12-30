@@ -10,7 +10,6 @@ una copia de seguridad.
 from __future__ import annotations
 
 import collections
-import contextlib
 import json
 import platform
 import re
@@ -30,7 +29,7 @@ PLAZO = 25
 PESA = 20 * 1024 * 1024
 MUCHOS = 3                       # si de golpe faltan mas archivos sueltos que estos, no es que la persona los haya borrado
 DIRECCION = re.compile(r"https://[a-z0-9](?:[a-z0-9.-]{1,250}[a-z0-9])(?::\d{2,5})?|http://127\.0\.0\.1:\d{2,5}", re.I)
-AJUSTES = ("modelo", "esfuerzo", "internet", "tope_mes", "tope_encargo", "tope_rutinas", "iniciativa", "cuando_habla", "velocidad", "voz_navegador",
+AJUSTES = ("modelo", "esfuerzo", "internet", "tope_mes", "tope_encargo", "tope_rutinas", "iniciativa", "cuando_habla", "velocidad", "voz_navegador", "modo",
            "voz_pro", "voz_casa", "tiempo")      # de como tiene LIV en su PC, lo que vale igual en el servidor
 _CERROJO = threading.RLock()     # los datos del enlace
 _VUELTA = threading.Lock()       # una puesta en comun a la vez
@@ -383,8 +382,7 @@ def suelta() -> None:
 
 def arranca() -> None:
     """Al abrir LIV y al cambiar el enlace: que numeros le tocan a este sitio y quien hace lo de fondo."""
-    with contextlib.suppress(gemela.Ocupado, OSError):
-        gemela.acaba()                             # antes de que nadie lea nada: lo que se corto a medio llegar
+    gemela.recoge()                                # antes de que nadie lea nada: lo que se corto a medio llegar
     if lugar.nube():
         lugar.hueco(0)
         gemela.recupera_turno()

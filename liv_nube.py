@@ -86,6 +86,7 @@ def main() -> int:
     if zona and hasattr(time, "tzset"):
         os.environ["TZ"] = str(zona)
         time.tzset()
+    gemela.recoge()
     recuperada = copia.pon_pendiente()
     for d in lugar.revisa():
         print(f"Ojo: el archivo con {d['que']} esta danado. El original esta en {lugar.DANADOS}", flush=True)

@@ -21,7 +21,7 @@ function pideModo(){
   const fuerte=document.createElement('b');
   fuerte.textContent='¿Cómo quieres que te escuche y te hable?';
   texto.append(fuerte,' «En línea» usa la voz y el reconocimiento del navegador: no instala nada, no carga el PC '
-    +'y responde al momento; lo que dices pasa por el servicio de voz del navegador (el de Microsoft, en Edge). '
+    +'y responde al momento; lo que dices pasa por el servicio de voz del navegador ('+(m.estado().nube?'el de Google, en Chrome':'el de Microsoft, en Edge')+'). '
     +(m.estado().nube?'':'«En este PC» no saca tu voz de la máquina, pero instala de 1 a 9 GB y usa el procesador o la gráfica: va más lenta y pesada.')
     // La primera pregunta va sola, con lo que es gratis. Lo de pago se ofrece despues, con el boton «voz».
     +(m.estado().modo?' «Fluida» es una conversación de verdad: puedes interrumpirla hablando. Piensa y trabaja Claude, como siempre; ElevenLabs, con tu clave, '
@@ -108,12 +108,13 @@ function vozGratis(caja){
   fuerte.textContent='Voz del navegador (gratis).';
   const hay=m.vocesEnEspanol(), naturales=hay.filter(v=>/natural/i.test(v.name)).length;
   if(!hay.length){
-    texto.append(fuerte,' Este navegador no tiene ninguna voz en español. Las naturales gratis vienen con Microsoft Edge.');
+    texto.append(fuerte,' Este navegador no tiene ninguna voz en español.'+(m.estado().nube?'':' Las naturales gratis vienen con Microsoft Edge.'));
     caja.append(texto);
     return;
   }
   texto.append(fuerte,naturales
     ?' Edge trae '+(naturales===1?'una voz natural':naturales+' voces naturales')+' en español: en línea, gratis y sin límite. Elige la que más te guste y pulsa «oír».'
+    :m.estado().nube?' La que trae este aparato, gratis. Suena más a máquina que la de ElevenLabs.'
     :' Aquí solo está la voz de Windows, la que suena a robot. Las naturales gratis vienen con Microsoft Edge: si LIV se abre con Edge y no salen, comprueba que hay internet.');
   const lista=document.createElement('select');
   for(const v of hay){
@@ -137,7 +138,7 @@ function vozGratis(caja){
     const sono=await m.suenaCon(voz,MUESTRA);
     oye.disabled=false;
     if(!m.viva()&&!m.ocupada())m.pon('reposo');
-    if(!sono)m.aviso('Esa voz no ha sonado en este PC. Si es de las naturales, necesita internet. Prueba otra.',true);
+    if(!sono)m.aviso('Esa voz no ha sonado en este '+(m.estado().nube?'aparato':'PC')+'. Si es de las naturales, necesita internet. Prueba otra.',true);
   };
   caja.append(texto,lista,oye);
 }

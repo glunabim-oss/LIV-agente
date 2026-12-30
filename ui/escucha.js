@@ -122,8 +122,11 @@ const LivEscucha=(()=>{
       cierra();
       manos.cae(ultimo||falla('Se ha perdido la conexión con ElevenLabs.','ESCUCHA_CAE'));
     }
+    // Otra app se ha quedado con el microfono (en un celular, una llamada), o se ha desenchufado.
+    for(const t of flujo.getTracks())t.onended=()=>{if(!cerrada){cierra();manos.cae(falla('El micrófono ha dejado de llegar: puede que lo esté usando otra aplicación.','MICRO_FUERA'))}};
     try{
       contexto=new AudioContext({sampleRate:RITMO});
+      contexto.onstatechange=()=>{if(!cerrada&&contexto.state!=='running'&&contexto.state!=='closed')contexto.resume().catch(()=>{})};
       await contexto.audioWorklet.addModule('/escucha-entra.js');
       await engancha();
       const nodo=new AudioWorkletNode(contexto,'liv-entra',{numberOfOutputs:0});

@@ -39,6 +39,7 @@ def main() -> int:
                 return 0
             if not ventana.pregunta("LIV ya está abierta, pero no contesta.\n\n¿La cierro y la abro otra vez?") or not unica.cierra_colgada():
                 return 0
+    gemela.recoge()                               # lo que se corto a medio llegar del servidor, antes de leer nada
     recuperada = copia.pon_pendiente()            # si se eligio recuperar una copia, antes de leer nada
     for d in lugar.revisa():                      # un archivo roto se sabe ahora, no al ir a escribir en el
         print(f"Ojo: el archivo con {d['que']} esta danado. El original esta guardado en {lugar.DANADOS}")
