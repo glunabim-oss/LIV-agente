@@ -158,12 +158,15 @@ process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a 
   exige(await js('LivAtenta.deApp.estado().hay&&!LivAtenta.deApp.estado().puesto'), '«Oye LIV» viene apagada');
   const frase = n => fs.readFileSync(path.join(D, n + '.pcm')).toString('base64');
   await js(`window.ensayo={llama:'${frase('llama')}',otra:'${frase('otra')}'};
-    ensayo.oye=async cual=>{const b=Uint8Array.from(atob(ensayo[cual]),c=>c.charCodeAt(0));let si=0,t=performance.now();
-      for(let i=0;i<b.length;i+=6400)si+=(await LivAtenta.deApp.pregunta(new Blob([b.slice(i,i+6400)]),i===0)).llama;return {si,ms:Math.round((performance.now()-t)/(b.length/32))/1000}}`);
+    ensayo.oye=async cual=>{const b=Uint8Array.from(atob(ensayo[cual]),c=>c.charCodeAt(0));let si=0;const t=performance.now();
+      for(let i=0;i<b.length;i+=6400)si+=(await LivAtenta.deApp.pregunta(new Blob([b.slice(i,i+6400)]),i===0)).llama;return {si,tarda:Math.round(performance.now()-t),dura:b.length/32}}`);
   const llama = await js(`ensayo.oye('llama')`), otra = await js(`ensayo.oye('otra')`);
-  console.log('     «Oye LIV»:', JSON.stringify({llama, otra}), '(ms: lo que tarda por cada ms de sonido)');
+  console.log('     «Oye LIV»:', JSON.stringify({llama, otra}));
+  const paso = JSON.parse(sh('CLASSPATH=/data/local/tmp/mide.dex app_process / lab.gela.liv.Mide /data/local/tmp/oye_liv.onnx').trim().split('\n').pop());
+  console.log('     la app que se entrega:', JSON.stringify(paso), 'ms; cada paso son 80 ms de sonido');
+  exige(paso.paso < 40, 'va de sobra con el sonido');
   exige(llama.si === 1 && otra.si === 0, 'reconoce su nombre, y no se despierta con algo parecido');
-  await js(`(()=>{ensayo.tonos=0;LivAtenta.tono=()=>{ensayo.tonos++};ensayo.pistas=[];
+  await js(`(()=>{ensayo.tonos=0;ensayo.dichos=[];const era=LivAtenta.deApp.pregunta;LivAtenta.deApp.pregunta=async(p,e)=>{const d=await era(p,e);ensayo.dichos.push([p.size,e,d.llama]);return d};LivAtenta.tono=()=>{ensayo.tonos++};ensayo.pistas=[];
     navigator.mediaDevices.getUserMedia=async()=>{const c=ensayo.c=new AudioContext({sampleRate:16000}),d=c.createMediaStreamDestination();ensayo.d=d;ensayo.pistas.push(d.stream.getTracks()[0]);await c.resume();return d.stream};
     ensayo.dice=cual=>{const b=Uint8Array.from(atob(ensayo[cual]),c=>c.charCodeAt(0)),x=new Int16Array(b.buffer),a=ensayo.c.createBuffer(1,x.length,16000),y=a.getChannelData(0);x.forEach((v,i)=>{y[i]=v/32768});
       const s=ensayo.c.createBufferSource();s.buffer=a;s.connect(ensayo.d);s.start()}})()`);
@@ -177,8 +180,10 @@ process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a 
   await js(`ensayo.dice('otra')`);
   await pausa(4000);
   exige(await js('ensayo.tonos') === 0, 'escuchando, algo parecido no la llama');
+  const como = () => js(`JSON.stringify({tonos:ensayo.tonos,trozos:ensayo.dichos.length,ultimos:ensayo.dichos.slice(-3),contexto:ensayo.c.state,va:ensayo.c.currentTime,pistas:ensayo.pistas.map(p=>p.readyState),espera:LivAtenta.despierta()})`);
+  console.log('     tras lo parecido:', await como());
   await js(`ensayo.dice('llama')`);
-  await hasta(() => js('ensayo.tonos===1'), 'que oiga su nombre por el microfono', 30);
+  try{ await hasta(() => js('ensayo.tonos===1'), 'que oiga su nombre por el microfono', 30); }finally{ console.log('     tras su nombre:', await como()); }
   exige(true, 'dices «Oye LIV» y te atiende');
   await js(`(cuelga(),LivAtenta.pon(true))`);
   await hasta(() => js(`LivAtenta.despierta()`), 'que vuelva a esperar', 40);

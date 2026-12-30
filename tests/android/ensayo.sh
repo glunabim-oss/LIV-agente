@@ -11,7 +11,10 @@ for _ in $(seq 60); do [ -s "$D/caddy/caddy/pki/authorities/local/root.crt" ] &&
 bash "$R/android/construye.sh" "$D/ensayo.apk" "$D/caddy/caddy/pki/authorities/local/root.crt" > "$D/construye.log" 2>&1 || { cat "$D/construye.log"; exit 1; }
 mkdir -p "$D/manda"
 javac -nowarn --release 11 -classpath "$ANDROID_HOME/platforms/android-34/android.jar" -d "$D/manda" "$R/tests/android/Manda.java" 2>/dev/null
+mkdir -p "$D/mide"
+javac -nowarn --release 11 -encoding UTF-8 -d "$D/mide" "$R/tests/android/Mide.java" "$R/android/java/lab/gela/liv/Oreja.java" 2>/dev/null
 "$ANDROID_HOME/build-tools/35.0.0/d8" --min-api 26 --lib "$ANDROID_HOME/platforms/android-34/android.jar" --output "$D/manda" "$D"/manda/*.class 2>/dev/null
+"$ANDROID_HOME/build-tools/35.0.0/d8" --release --min-api 26 --lib "$ANDROID_HOME/platforms/android-34/android.jar" --output "$D/mide" "$D"/mide/lab/gela/liv/*.class 2>/dev/null
 # Dos frases con voz de persona: su nombre, y algo que se le parece.
 "$PY" -I - "$R/tests/oye_voces.npz" "$D" <<'PY'
 import sys, numpy as np
@@ -34,6 +37,8 @@ done
 "$ADB" uninstall lab.gela.liv > /dev/null 2>&1 || true
 "$ADB" install "$D/LIV.apk" | tail -1
 "$ADB" push "$D/manda/classes.dex" /data/local/tmp/manda.dex > /dev/null
+"$ADB" push "$D/mide/classes.dex" /data/local/tmp/mide.dex > /dev/null
+"$ADB" push "$R/nucleo/modelos/oye_liv.onnx" /data/local/tmp/oye_liv.onnx > /dev/null
 # Un emulador sin tarjeta grafica se apaga entero con el cuerpo de LIV en 3D y con sus videos: aqui van sin acelerar. Es lo unico que este ensayo no mira.
 "$ADB" shell "echo '_ --disable-3d-apis --disable-accelerated-video-decode' > /data/local/tmp/webview-command-line; chmod 644 /data/local/tmp/webview-command-line"
 "$ADB" shell pm grant lab.gela.liv android.permission.POST_NOTIFICATIONS || true

@@ -20,11 +20,12 @@ final class Oreja {
     private static final int VE = 512, SALTO = 160, TRAMAS = 8, RAYAS = 257, BANDAS = 40, D = 144, CABEZAS = 4, POR = 36, GUARDA = 32, NUCLEO = 15,
         SALE = 96, CTX = 16, H = 128, HPOR = 32;
 
-    private final float[] base, bandas, sub0, sub0b, sub2, sub2b, sub3, sub3b, sub5, sub5b, sub6, sub6b, lin, linB, fuera, fueraB, norma, normaB;
+    private final float[] ventana, giraC = new float[VE / 2], giraS = new float[VE / 2], bandas, sub0, sub0b, sub2, sub2b, sub3, sub3b, sub5, sub5b, sub6, sub6b, lin, linB, fuera, fueraB, norma, normaB;
     private final Bloque[] bloques = new Bloque[4];
     private final float[][] conv = new float[3][], convB = new float[3][], convN = new float[3][], convNB = new float[3][];
     private final float[] atiende, atiendeB, junta, juntaB, ultima, ultimaB, dice;
     private final float diceB;
+    private final int[] vuelve = new int[VE], desdeRaya = new int[BANDAS], hastaRaya = new int[BANDAS];
     private final float[][] cos = new float[GUARDA + 1][POR / 2], sin = new float[GUARDA + 1][POR / 2];
 
     private Memoria va = new Memoria();
@@ -33,7 +34,8 @@ final class Oreja {
 
     /** Lo que recuerda de un paso al siguiente. */
     private static final class Memoria {
-        final float[] audio = new float[VE - SALTO], s0 = new float[BANDAS], s1 = new float[64 * 20], s2 = new float[64 * 10], ctx = new float[CTX * SALE];
+        final float[] audio = new float[VE - SALTO], s0 = new float[BANDAS], s1 = new float[64 * 20], s2 = new float[64 * 10], ctx = new float[CTX * SALE],
+            primera = new float[CTX * H];                    // la primera convolucion de la cabeza: solo cambian sus bordes
         final float[][] k = new float[4][CABEZAS * GUARDA * POR], v = new float[4][CABEZAS * GUARDA * POR], c = new float[4][D * NUCLEO];
         long paso;
 
@@ -46,7 +48,7 @@ final class Oreja {
         }
 
         private float[][] todo() {
-            List<float[]> l = new ArrayList<>(Arrays.asList(audio, s0, s1, s2, ctx));
+            List<float[]> l = new ArrayList<>(Arrays.asList(audio, s0, s1, s2, ctx, primera));
             l.addAll(Arrays.asList(k));
             l.addAll(Arrays.asList(v));
             l.addAll(Arrays.asList(c));
@@ -60,8 +62,21 @@ final class Oreja {
 
     Oreja(byte[] onnx) {
         Map<String, float[]> t = pesos(onnx);
-        base = vuelta(toma(t, "enc.frontend.basis"), 2 * RAYAS, VE);
-        bandas = toma(t, "enc.frontend.fb");
+        // El espectro va en el modelo como una convolucion: es una transformada de Fourier con su ventana, y asi cuesta cien veces menos.
+        ventana = Arrays.copyOf(toma(t, "enc.frontend.basis"), VE);
+        for (int i = 0; i < VE; i++) vuelve[i] = Integer.reverse(i) >>> 32 - Integer.numberOfTrailingZeros(VE);
+        for (int i = 0; i < VE / 2; i++) {
+            giraC[i] = (float) Math.cos(2 * Math.PI * i / VE);
+            giraS[i] = (float) -Math.sin(2 * Math.PI * i / VE);
+        }
+        bandas = vuelta(toma(t, "enc.frontend.fb"), RAYAS, BANDAS);          // [banda][raya]
+        for (int f = 0; f < BANDAS; f++) {
+            int a = 0, b = RAYAS;
+            while (a < b && bandas[f * RAYAS + a] == 0) a++;
+            while (b > a && bandas[f * RAYAS + b - 1] == 0) b--;
+            desdeRaya[f] = a;
+            hastaRaya[f] = b;
+        }
         sub0 = toma(t, "enc.sub.0.weight");
         sub0b = toma(t, "enc.sub.0.bias");
         sub2 = toma(t, "enc.sub.2.weight");
@@ -140,6 +155,7 @@ final class Oreja {
                 cos[p][i] = (float) Math.cos(a);
                 sin[p][i] = (float) Math.sin(a);
             }
+        repasa(va, 0, CTX);
         for (int i = 0; i < 25; i++) paso(new float[TROZO], 0);       // dos segundos de silencio: asi empezo siempre al aprender
         fria = va.copia();
     }
@@ -172,14 +188,17 @@ final class Oreja {
         System.arraycopy(m.audio, 0, x, 0, m.audio.length);
         System.arraycopy(entra, desde, x, m.audio.length, TROZO);
         System.arraycopy(x, TROZO, m.audio, 0, m.audio.length);
-        float[] c0 = new float[BANDAS * (TRAMAS + 1)], raya = new float[2 * RAYAS], fuerza = new float[BANDAS];
+        float[] c0 = new float[BANDAS * (TRAMAS + 1)], re = new float[VE], im = new float[VE];
         for (int f = 0; f < BANDAS; f++) c0[f * (TRAMAS + 1)] = m.s0[f];
         for (int t = 0; t < TRAMAS; t++) {
-            Arrays.fill(raya, 0);
-            for (int i = 0; i < VE; i++) suma(raya, 0, base, i * 2 * RAYAS, x[t * SALTO + i], 2 * RAYAS);
-            Arrays.fill(fuerza, 0);
-            for (int r = 0; r < RAYAS; r++) suma(fuerza, 0, bandas, r * BANDAS, raya[r] * raya[r] + raya[RAYAS + r] * raya[RAYAS + r], BANDAS);
-            for (int f = 0; f < BANDAS; f++) c0[f * (TRAMAS + 1) + t + 1] = ((float) Math.log(fuerza[f] + 1e-9f) + 9f) / 6f;
+            for (int i = 0; i < VE; i++) re[vuelve[i]] = x[t * SALTO + i] * ventana[i];
+            Arrays.fill(im, 0);
+            fourier(re, im);
+            for (int f = 0; f < BANDAS; f++) {
+                float s = 0;
+                for (int r = desdeRaya[f]; r < hastaRaya[f]; r++) s += (re[r] * re[r] + im[r] * im[r]) * bandas[f * RAYAS + r];
+                c0[f * (TRAMAS + 1) + t + 1] = ((float) Math.log(s + 1e-9f) + 9f) / 6f;
+            }
         }
         for (int f = 0; f < BANDAS; f++) m.s0[f] = c0[f * (TRAMAS + 1) + TRAMAS];
         // Se reduce a la mitad tres veces, en bandas y en tiempo.
@@ -199,7 +218,40 @@ final class Oreja {
         normal(e, 0, SALE, norma, normaB);
         System.arraycopy(m.ctx, SALE, m.ctx, 0, (CTX - 1) * SALE);
         System.arraycopy(e, 0, m.ctx, (CTX - 1) * SALE, SALE);
-        return cabeza(m.ctx);
+        // Lo del medio es lo de antes, un sitio mas atras. El primero pierde a su vecino y los dos ultimos ganan uno.
+        System.arraycopy(m.primera, H, m.primera, 0, (CTX - 1) * H);
+        repasa(m, 0, 1);
+        repasa(m, CTX - 2, CTX);
+        return cabeza(m.primera);
+    }
+
+    private void repasa(Memoria m, int de, int a) {
+        for (int t = de; t < a; t++) convoluciona(m.ctx, SALE, conv[0], convB[0], m.primera, t);
+    }
+
+    /** Un paso de una convolucion de tres, con todos sus canales. */
+    private static void convoluciona(float[] x, int entra, float[] w, float[] b, float[] y, int t) {
+        System.arraycopy(b, 0, y, t * H, H);
+        for (int i = 0; i < 3; i++) {
+            int de = t + i - 1;
+            if (de < 0 || de >= CTX) continue;
+            for (int c = 0; c < entra; c++) if (x[de * entra + c] != 0) suma(y, t * H, w, (c * 3 + i) * H, x[de * entra + c], H);
+        }
+    }
+
+    /** La transformada de 512 puntos, sobre lo ya desordenado. */
+    private void fourier(float[] re, float[] im) {
+        for (int n = 1; n < VE; n *= 2)
+            for (int k = 0; k < n; k++) {
+                float c = giraC[k * (VE / 2 / n)], s = giraS[k * (VE / 2 / n)];
+                for (int i = k; i < VE; i += 2 * n) {
+                    float a = re[i + n] * c - im[i + n] * s, b = re[i + n] * s + im[i + n] * c;
+                    re[i + n] = re[i] - a;
+                    im[i + n] = im[i] - b;
+                    re[i] += a;
+                    im[i] += b;
+                }
+            }
     }
 
     /** Convolucion de 3 × 3 de dos en dos, con la primera columna ya puesta: [canal][banda][1 + tiempo]. Deja sitio delante para lo recordado.
@@ -304,19 +356,11 @@ final class Oreja {
         mas(x, por(z, b, bb, D), .5f);
     }
 
-    private float cabeza(float[] ctx) {
-        float[] x = ctx;                                     // [paso][canal]
+    private float cabeza(float[] primera) {
+        float[] x = null;                                    // [paso][canal]
         for (int n = 0; n < 3; n++) {
-            int entra = n == 0 ? SALE : H;
-            float[] y = new float[CTX * H], w = conv[n];
-            for (int t = 0; t < CTX; t++) {
-                System.arraycopy(convB[n], 0, y, t * H, H);
-                for (int i = 0; i < 3; i++) {
-                    int de = t + i - 1;
-                    if (de < 0 || de >= CTX) continue;
-                    for (int c = 0; c < entra; c++) if (x[de * entra + c] != 0) suma(y, t * H, w, (c * 3 + i) * H, x[de * entra + c], H);
-                }
-            }
+            float[] y = n == 0 ? primera.clone() : new float[CTX * H];
+            if (n > 0) for (int t = 0; t < CTX; t++) convoluciona(x, H, conv[n], convB[n], y, t);
             // Se normaliza todo junto, y los pesos van por canal y paso.
             double[] como = como(y, 0, y.length);
             for (int t = 0; t < CTX; t++)
