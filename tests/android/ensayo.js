@@ -243,6 +243,14 @@ process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a 
   sh('settings put global hide_error_dialogs 1');                  // el cuelgue de otra app del emulador no tapa la nuestra
   sh('settings put secure show_ime_with_hard_keyboard 1');sh('wm size 1080x2340');sh('wm density 440');await pausa(4000 * LENTO);
   abre();await entra();
+  // Un telefono ya arranca con sus medidas. Aqui se le cambian en marcha, y a veces la ventana no se entera hasta que algo la mueve.
+  let empuja = 0;
+  await hasta(async () => {
+    if(await js(`Math.abs(innerWidth-1080/2.75)<2&&visualViewport.height>800`)) return true;
+    sh('wm size 1080x' + (empuja++ % 2 ? 2340 : 2330));await pausa(2500 * LENTO);
+    return false;
+  }, 'que la ventana mida lo de un telefono', 60);
+  sh('wm size 1080x2340');await pausa(1500 * LENTO);
   await hasta(() => js(`document.body.dataset.celular==='si'`), 'que se ponga para telefono', 40);
   await js(`document.querySelector('#temas [data-escena="agenda"]').click()`);await pausa(1500);foto('7-telefono');
   await js(`document.getElementById('tareaAbre').click()`);await pausa(1200);
