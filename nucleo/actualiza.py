@@ -37,6 +37,7 @@ REINICIA = 75                   # con este codigo de salida, INICIAR_LIV.cmd pon
 PROGRAMA = Path(__file__).resolve().parent.parent
 _VERSION = re.compile(r'^VERSION = "(\d+\.\d+\.\d+)"', re.M)
 _TRAE = re.compile(r'^NUEVO = \("(\d+\.\d+\.\d+)", "([^"\\\n]*)"\)', re.M)
+_MOVIL = re.compile(r'^MOVIL = "([^"\\\n]*)"', re.M)       # lo que solo es de la tablet y el celular: en el PC no se cuenta
 
 CERROJO = threading.RLock()
 PAUSAS = (2, 6)                 # segundos, cuando GitHub esta saturado
@@ -90,12 +91,15 @@ def _comprobada(sha: str) -> bool:
     return len(pruebas) >= COMPROBACIONES and all(p.get("conclusion") == "success" for p in pruebas)
 
 
-def _version_de(sha: str) -> tuple[str, str]:
-    """Que version es, y lo que trae dicho para la persona."""
+def _version_de(sha: str) -> tuple[str, str | None]:
+    """Que version es, y lo que trae para la persona en este aparato: nada que contar es "", y no haberlo dicho, None."""
     crudo, _, _ = _baja(f"https://raw.githubusercontent.com/{REPO}/{sha}/nucleo/__init__.py", 20_000, plazo=20)
     texto = crudo.decode("utf-8", "replace")
     hay, trae = _VERSION.search(texto), _TRAE.search(texto)
-    return (hay[1] if hay else ""), (trae[2][:200] if hay and trae and trae[1] == hay[1] else "")
+    if not hay or not trae or trae[1] != hay[1]:
+        return (hay[1] if hay else ""), None
+    movil = _MOVIL.search(texto) if lugar.nube() else None
+    return hay[1], " ".join(x[:200] for x in (movil[1] if movil else "", trae[2]) if x)
 
 
 def _entregada() -> str:
@@ -121,12 +125,12 @@ def busca() -> dict | None:
             return None                            # de aqui hacia atras, todo es esto o mas viejo
         if sha != _todo().get("rota") and _comprobada(sha):
             titulo = str((c.get("commit") or {}).get("message") or "").split("\n")[0]
-            return {"version": version, "sha": sha, "titulo": trae or re.sub(r"\s*\(\d[\d.]*\)\s*$", "", titulo)[:140]}
+            return {"version": version, "sha": sha, "titulo": re.sub(r"\s*\(\d[\d.]*\)\s*$", "", titulo)[:140] if trae is None else trae}
     sha = _entregada()
     if not sha or sha == _todo().get("rota"):
         return None
     version, trae = _version_de(sha)
-    return {"version": version, "sha": sha, "titulo": trae} if version and _numero(version) > _numero(VERSION) and _comprobada(sha) else None
+    return {"version": version, "sha": sha, "titulo": trae or ""} if version and _numero(version) > _numero(VERSION) and _comprobada(sha) else None
 
 
 def mira() -> None:

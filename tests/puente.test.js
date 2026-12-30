@@ -3768,10 +3768,16 @@ test('En la tablet aparece «Actualizar», y al ponerla la página espera al ser
   assert.equal(v.llamo('pulso').length,van+1,'sigue preguntando: cuando vuelva, la lleva a poner el PIN');
 });
 
+test('Lo que es solo de la tablet y el celular se cuenta ahí, y no en un ordenador',async()=>{
+  for(const [dedos,sale] of [[5,'Me he actualizado a la 1.7.0. Suena la app. Trae algo.'],[0,'Me he actualizado a la 1.7.0. Trae algo.']]){
+    const t=await enNube({estado:{movil:'Suena la app.'},dedos});
+    assert.ok(t.dice().startsWith(sale),t.dice());
+  }
+});
 // Los avisos de la tablet: tocar uno abre lo suyo, y una versión nueva se dice una vez en cada aparato.
-const enNube=async({rutas={},queda={},tocado='',estado={}}={})=>{
+const enNube=async({rutas={},queda={},tocado='',estado={},dedos=5}={})=>{
   let abreUno;const fichas=[];
-  const v=await abre(rutas,{estado:{nube:true,version:'1.7.0',trae:'Trae algo.',...estado},prepara:c=>{c.document.body.dataset={};
+  const v=await abre(rutas,{estado:{nube:true,version:'1.7.0',trae:'Trae algo.',...estado},prepara:c=>{c.document.body.dataset={};c.navigator.maxTouchPoints=dedos;
     c.LivAvisa={conecta:m=>{c.ofrece=m},tocados:f=>{abreUno=f;if(tocado)f(tocado);return !!tocado}};
     c.LivTareas={edita:x=>fichas.push(x.n)};
     c.localStorage={getItem:k=>k in queda?queda[k]:null,setItem:(k,x)=>{queda[k]=x},removeItem(){}}}});

@@ -34,8 +34,8 @@ def paquete(version="9.9.9", sha=A, **mas) -> bytes:
 
 class GitHub:
     """La red de mentira: que versiones hay y cuales han pasado sus pruebas."""
-    def __init__(self, *versiones, zip_=None, entregada="", trae=""):
-        self.versiones, self.zip, self.pide, self.entregada, self.trae = versiones, zip_, [], entregada, trae
+    def __init__(self, *versiones, zip_=None, entregada="", trae=None, movil=""):
+        self.versiones, self.zip, self.pide, self.entregada, self.trae, self.movil = versiones, zip_, [], entregada, trae, movil
 
     def baja(self, direccion, tope, acepta="*/*", espera=10, plazo=60):
         self.pide.append(direccion)
@@ -43,7 +43,7 @@ class GitHub:
             if f"/{sha}/check-runs" in direccion:
                 return json.dumps({"check_runs": [{"conclusion": e} for e in estado]}).encode(), "", direccion
             if f"/{sha}/nucleo/__init__.py" in direccion:
-                return (f'VERSION = "{version}"\n' + (f'NUEVO = ("{version}", "{self.trae}")\n' if self.trae else "")).encode(), "", direccion
+                return (f'VERSION = "{version}"\n' + (f'NUEVO = ("{version}", "{self.trae}")\nMOVIL = "{self.movil}"\n' if self.trae is not None else "")).encode(), "", direccion
             if direccion.endswith("/zip/" + sha):
                 return self.zip if self.zip is not None else paquete(version, sha), "", direccion
         if "/commits?" in direccion:
@@ -158,6 +158,16 @@ class ActualizaTests(unittest.TestCase):
             actualiza.mira()
         self.assertIn("internet", actualiza.estado()["mal"])
         self.assertEqual(actualiza.hay()["version"], "9.9.9")
+
+    def test_the_pc_is_not_told_about_the_tablet(self):
+        self.red((A, "9.9.9", BIEN), trae="Esto se nota en todas partes.", movil="En la app suenan los avisos.")
+        actualiza.mira()
+        self.assertEqual(actualiza.hay()["titulo"], "Esto se nota en todas partes.")
+        with mock.patch.object(lugar, "nube", return_value=True):
+            self.assertEqual(actualiza._version_de(A), ("9.9.9", "En la app suenan los avisos. Esto se nota en todas partes."))
+        self.red((B, "9.9.10", BIEN), trae="", movil="En la app suenan los avisos.")
+        actualiza.mira()
+        self.assertEqual(actualiza.hay()["titulo"], "", "nada que contar en el PC: ni eso, ni el titulo del cambio")
 
     def test_installs_and_can_go_back(self):
         self.red((A, "9.9.9", BIEN))

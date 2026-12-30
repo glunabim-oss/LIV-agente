@@ -1641,7 +1641,7 @@ function estrena(){
   try{localStorage.setItem('liv-version',estado.version)}catch(e){return}
   if(antes==='')return;                              // recién dado de alta
   if(antes!==null){const [a,b]=[partes(antes),partes(estado.version)],i=b.findIndex((n,k)=>n!==a[k]);if(!(b[i]>(a[i]||0)))return}
-  aviso('Me he actualizado a la '+estado.version+'. '+(estado.trae||''),true,[{texto:'Vale',hace:()=>aviso()}],true);
+  aviso('Me he actualizado a la '+estado.version+'. '+[navigator.maxTouchPoints>0?estado.movil:'',estado.trae].filter(Boolean).join(' '),true,[{texto:'Vale',hace:()=>aviso()}],true);
 }
 // Algo que ha aprendido sola: se enseña con su vuelta atrás, y no se dice en voz alta.
 function cuentaAprendido(x){

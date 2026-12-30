@@ -21,7 +21,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import (TRAE, VERSION, actualiza, agenda, aprendido, aprueba_acta, averias, avisos, cartera, cobros, conectores, control, copia, copia_plano, correo, cuaderno, declara, despacho, diario,
+from . import (MOVIL, TRAE, VERSION, actualiza, agenda, aprendido, aprueba_acta, averias, avisos, cartera, cobros, conectores, control, copia, copia_plano, correo, cuaderno, declara, despacho, diario,
                ejecuta_correo, en_nube, encargos, enlace, entrega, escenas, estante, fluida, gemela, gente, graba_reunion, habilidades, historial, informes, iniciativa, instala, lugar, maquetas, maquina, monday,
                monday_agentes, monday_guia, monday_proyectos, monday_tablero, montaje, nube, oye, para_pc, pc, pedidos, pestillo, procesa_reunion, procesos, programas, proyectos, recados, reunion, reuniones,
                reuniones_vista, rutinas, tablero, taller, tareas, tecla, tiempo, vista_plano, vozpro)
@@ -395,7 +395,7 @@ class Liv(Coordinador):
 
     def estado(self) -> dict:
         agente = self.agente("")
-        out = {"version": VERSION, "trae": TRAE, "clave": nube.hay_clave(), "paquete": nube.paquete_listo(),
+        out = {"version": VERSION, "trae": TRAE, "movil": MOVIL if lugar.nube() else "", "clave": nube.hay_clave(), "paquete": nube.paquete_listo(),
                "modelo": agente.elegido, "esfuerzo": agente.esfuerzo,
                "modelos": [{"id": nube.AUTO, "nombre": "Auto"}]
                           + [{"id": m, "nombre": nube.NOMBRES[m]} for m in nube.PRECIOS],

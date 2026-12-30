@@ -4,7 +4,7 @@ import re
 import unittest
 from pathlib import Path
 
-from nucleo import herramientas, servidor
+from nucleo import actualiza, herramientas, servidor
 
 RAIZ = Path(__file__).resolve().parents[1]
 UI = RAIZ / "ui"
@@ -399,7 +399,12 @@ class NovedadTests(unittest.TestCase):
         """Se le dice a la persona al ponerse. Al subir VERSION en nucleo/__init__.py se cambia tambien NUEVO, que esta debajo."""
         import nucleo
         self.assertEqual(nucleo.NUEVO[0], nucleo.VERSION, "nucleo/__init__.py: escribe en NUEVO que trae esta version")
-        self.assertTrue(20 < len(nucleo.TRAE) <= 200, nucleo.TRAE)
+        for texto in (nucleo.TRAE, nucleo.MOVIL):
+            self.assertTrue(texto == "" or 20 < len(texto) <= 200, texto)
+        self.assertTrue(nucleo.TRAE or nucleo.MOVIL)
+        self.assertNotRegex(nucleo.TRAE.lower(), "android|tablet|celular|tel[eé]fono|la app", "eso va en MOVIL: en el PC no se dice")
+        fuente = (RAIZ / "nucleo" / "__init__.py").read_text(encoding="utf-8")
+        self.assertEqual((actualiza._TRAE.search(fuente).groups(), actualiza._MOVIL.search(fuente)[1]), (nucleo.NUEVO, nucleo.MOVIL), "en una linea, sin comillas dobles ni barras")
 
 
 
