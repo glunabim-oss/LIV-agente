@@ -257,7 +257,8 @@ MIENTRAS = ("[La persona te ha dicho esto MIENTRAS trabajabas: «{}». Hazle cas
             "pidas permiso para ello y ponte con lo nuevo; si es algo más, hazlo también.]")
 
 
-MANDADAS = ("[Las imágenes que te manda se guardan con la conversación: SÍ puedes usarlas. Para adjuntarlas a un correo pon «enviada:nombre» en `adjuntos`; "
+MANDADAS = ("[Las imágenes que te manda se guardan con la conversación: SÍ puedes usarlas. En un correo van dentro del texto, junto a lo que explican, "
+            "con un renglón ![Pie breve](enviada:nombre), o adjuntas con «enviada:nombre» en `adjuntos`; "
             "para verlas otra vez, mirar_archivo con «enviada:nombre». No le pidas que las guarde en su PC.]")
 DE_PAGOS = re.compile(r"(?i)\b(?:pag[oóaué]\w*|comprobantes?|transferencias?|abon[oó]\w*|dep[oó]sitos?)\b")
 LEE_IMAGENES = ("Otra parte de ti va a trabajar con estas imágenes y no distingue bien la letra pequeña: sé sus ojos. De cada una, por su nombre: qué es, qué "
@@ -822,7 +823,8 @@ class Agente:
             if args.get("sustituye") is True and mano.nombre == "usar_programa":
                 self._retira(args, emite)
             tarjeta = {**caja.con_tema({"t": "permiso", "n": self._numero, "id": "pr_" + uuid.uuid4().hex[:16], "ve": ve, "detalle": detalle[:DETALLE], "huella": huella(mano.nombre, args, propuesta),
-                                        **({"claro": claro} if claro else {})}, mano), "breve": True}
+                                        **({"claro": claro} if claro else {}),
+                                        **({"fotos": propuesta.datos["fotos"]} if propuesta and propuesta.datos.get("fotos") else {})}, mano), "breve": True}
             self.pendientes[self._numero], self.tarjetas[self._numero] = (mano, args, propuesta), tarjeta
             emite(tarjeta)
             return ("NO ESTÁ HECHO. La orden se ha enseñado en la pantalla y espera a que la "

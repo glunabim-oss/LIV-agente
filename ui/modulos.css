@@ -931,3 +931,9 @@ body[data-nube] .tr-atajos,body[data-nube][data-trabajo=""] .taller{display:none
   .ct-linea>:not(span){grid-column:1}
   .ct-avisos{left:12px;right:12px;width:auto;bottom:84px}
 }
+/* Un correo por aprobar con imagenes dentro del texto: se lee como un correo, y con sitio para verlas. */
+.permiso pre.pm-correo{font:14px/1.55 var(--letra);color:var(--texto);max-height:clamp(30vh,calc(100vh - 480px),60vh)}
+@media (max-width:700px){.permiso pre.pm-correo{max-height:32vh}}
+.permiso .pm-foto{display:block;margin:8px 0 10px}
+.permiso .pm-foto img{display:block;max-width:100%;max-height:220px;border:1px solid var(--borde-vivo);border-radius:8px;background:#fff}
+.permiso .pm-foto small{display:block;margin-top:4px;font-size:12px;color:var(--apagado)}

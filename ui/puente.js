@@ -971,6 +971,7 @@ LivVoces.conecta({...presta,ocupada,viva:()=>viva,abriendo:()=>abriendo,pon,lect
   despierta,suena,diEnAlto,suenaCon,vocesWin:()=>vocesWin,vocesEnEspanol,mejorVoz,etiqueta,
   consumoVoz,consumoDicho,consumoFallo:()=>consumoFallo,instalando,sigueInstalacion,ponVoz,esperaVoz});
 LivPermisos.conecta({
+  metida:async k=>URL.createObjectURL(await(await pide('correo_metida',{k})).blob()),suelta:url=>{try{URL.revokeObjectURL(url)}catch(e){}},
   maqueta:id=>LivMaqueta.visor(manosDe(id),'el modelo'),
   tira:(caja,como)=>LivAdjuntos.tira(caja,como),subiendo:()=>LivAdjuntos.subiendo(),sello:()=>LivAdjuntos.sello(),ocupada:hilo=>ocupada(hilo||''),cerrada:()=>cerrada,aviso:t=>aviso(t),miraHilos:()=>{miraHilos();LivAhora.pinta()},sinCodigo:e=>sinCodigo(e),
   // Lo que siga a un clic es de la conversación que lo pidió, se mire lo que se mire.

@@ -258,7 +258,9 @@ CORREO_ESCRIBE = {
                                      "con `responde_a` no hace falta."},
     "asunto": {**TEXTO, "description": "El asunto. Al contestar no hace falta: sale «Re: …»."},
     "texto": {**TEXTO, "description": "El correo entero, con saludo y despedida, en texto llano. Si te ha mandado imágenes para él, cuenta lo que muestran con lo que "
-                                      "de verdad se lee en ellas (qué cambia, medidas, equipos) y ponlas en `adjuntos`."},
+                                      "de verdad se lee en ellas (qué cambia, medidas, equipos) y pon cada una justo detrás de lo que explica, en un renglón propio: "
+                                      "![Pie breve](enviada:nombre). También vale una foto o una página de PDF de su PC: ![Pie](C:\\ruta\\foto.jpg), "
+                                      "![Pie](C:\\ruta\\plano.pdf#pagina=2). Solo si pide «adjuntas» van en `adjuntos`; la misma, en los dos sitios solo si lo pide."},
     "cc": {**TEXTO, "description": "Opcional. Direcciones en copia, separadas por comas."},
     "responde_a": {"type": "integer", "description": "Opcional. El n.º del correo al que se contesta."},
     "carpeta": {**TEXTO, "description": "Opcional. La carpeta de ese correo, si no es la bandeja de entrada."},

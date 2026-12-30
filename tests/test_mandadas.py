@@ -83,6 +83,83 @@ class CorreoTests(ConChat):
         self.assertFalse(ruta.exists())
 
 
+class DentroTests(ConChat):
+    """Las imagenes dentro del texto, junto a lo que explican."""
+    TEXTO = "Hola Luis:\n\n1. Baja el ducto.\n![Baño 1 | nuevo](enviada:captura 1)\n\n2. Sube la rejilla. ![Cocina](enviada:captura 2)\n\nAna <b>"
+    ARGS = {"para": "luis@prueba.test", "asunto": "Cambios", "texto": TEXTO}
+
+    def partes(self, mensaje):
+        pagina = next(p for p in mensaje.walk() if p.get_content_type() == "text/html").get_content()
+        dentro = {p["Content-ID"][1:-1]: p for p in mensaje.walk() if p.get_content_maintype() == "image" and p["Content-ID"]}
+        return mensaje.get_body(("plain",)).get_content(), pagina, dentro
+
+    def pide(self, args=None):
+        a = self.agente(respuesta([usa("enviar_correo", args or self.ARGS)], "tool_use"), T("Apruébalo."), T("Hecho."), T("Hecho."))
+        a.turno("ponlas en la respuesta", self.visto.append, imagenes=FOTOS)
+        return a, next(e for e in self.visto if e["t"] == "permiso")
+
+    def test_each_goes_after_what_it_explains(self):
+        correo.pon_firma(png(400, 120))
+        a, pide = self.pide()
+        a.decide(pide["n"], True, self.visto.append)
+        mensaje = self.enviado()
+        llano, pagina, dentro = self.partes(mensaje)
+        self.assertEqual(self.van(mensaje), [], "van dentro, no adjuntas")
+        self.assertIn("1. Baja el ducto.\n[Imagen 1: Baño 1 nuevo]\n\n2. Sube la rejilla.", llano.replace("\r\n", "\n"))
+        citas = __import__("re").findall(r"cid:([^\"]+)", pagina)
+        self.assertEqual([dentro[c].get_payload(decode=True) for c in citas[:2]], [FOTOS[0]["datos"], FOTOS[1]["datos"]])
+        self.assertEqual((len(citas), set(citas)), (3, set(dentro)), "las dos y la firma, cada una con su sitio")
+        orden = [pagina.index(t) for t in ("Baja el ducto", citas[0], "Baño 1 nuevo</div>", "Sube la rejilla", citas[1], "Ana &lt;b&gt;", citas[2])]
+        self.assertEqual(orden, sorted(orden))
+        self.assertNotIn("enviada:", llano + pagina)
+        self.assertIn("Con 2 imágenes dentro del texto", json.dumps(self.red.pedidos[-1], ensure_ascii=False))
+
+    def test_the_card_shows_what_will_be_seen(self):
+        _a, pide = self.pide()
+        self.assertEqual([(f["marca"], f["pie"]) for f in pide["fotos"]], [("[Imagen 1: Baño 1 nuevo]", "Baño 1 nuevo"), ("[Imagen 2: Cocina]", "Cocina")])
+        for f, foto in zip(pide["fotos"], FOTOS):
+            self.assertIn(f["marca"], pide["detalle"])
+            self.assertEqual(correo.metida(f["k"]), (foto["datos"], "image/png"))
+        with self.assertRaises(Fallo):
+            correo.metida("../otra")
+        self.assertEqual(self.salida.enviados, [])
+
+    def test_another_image_in_its_place_is_not_what_was_approved(self):
+        a, pide = self.pide()
+        una = figuras._mandada(self.chat, "captura 1")
+        una["ruta"].write_bytes(png(77, 20))
+        figuras._MANDADAS.clear()
+        a.decide(pide["n"], True, self.visto.append)
+        self.assertEqual(self.salida.enviados, [])
+
+    def test_a_tall_one_does_not_fill_the_mail(self):
+        medidas = [correo._metida_html({"ancho": w, "alto": h, "pie": ""}, "x").split("width=")[1].split(" alt")[0] for w, h in ((1100, 620), (640, 900), (300, 200), (2, 9000))]
+        self.assertEqual(medidas, ['"640" height="361"', '"370" height="520"', '"300" height="200"', '"1" height="4500"'])
+
+    def test_a_draft_carries_them_too_and_one_can_be_attached_as_well(self):
+        figuras.mandadas(self.chat, FOTOS)
+        with hilo.dentro(self.chat):
+            dicho = correo.borrador(**self.ARGS, adjuntos=["enviada:captura 3"])
+        self.assertIn("Con 2 imágenes dentro del texto", dicho)
+        _llano, _pagina, dentro = self.partes(self.borrador())
+        self.assertEqual((len(dentro), [n for n, _t, _d in self.van(self.borrador())]), (2, ["captura 3.png"]))
+
+    def test_if_one_cannot_go_nothing_goes(self):
+        figuras.mandadas(self.chat, FOTOS[:1])
+        with hilo.dentro(self.chat):
+            for mala in ("enviada:plano", "https://prueba.test/a.png", str(lugar.CASA / "nada.png")):
+                with self.assertRaises(Fallo) as visto:
+                    correo.para_aprobar({**self.ARGS, "texto": f"Hola\n![Baño](enviada:captura 1)\n![Otra]({mala})"})
+                self.assertIn("No puedo poner en el texto la imagen «Otra»", str(visto.exception))
+            with mock.patch.object(correo, "METIDAS", 1), self.assertRaises(Fallo) as visto:
+                correo.para_aprobar({**self.ARGS, "texto": "![a](enviada:1)\n![b](enviada:1)"})
+            self.assertEqual(visto.exception.code, "CORREO_FOTOS")
+
+    def test_what_she_writes_by_hand_is_left_as_it_is(self):
+        correo.escribe({"para": "luis@prueba.test", "asunto": "x", "texto": "![a](enviada:1)", "borrador": True})
+        self.assertIn("![a](enviada:1)", self.borrador().get_content())
+
+
 class GuardarTests(ConChat):
     def test_two_different_ones_never_share_a_name_and_the_same_one_keeps_it(self):
         otra = {**FOTOS[1], "nombre": "captura 1"}

@@ -32,7 +32,7 @@ const COMO={mira:'miró',cambia:'cambió',script:'script'};
 let manos=null, vista=null, pedido=0, foto={n:0,url:''};
 const puestas=[];                                  // {n,nombre,url}, en el orden en que se pusieron
 const idas=new Map();                              // las que ya salieron, por si el turno falla y vuelven
-let suben=[], subiendo=0, cobra=false;              // cobra: hay un tablero de Monday donde registrar pagos
+let suben=[], turno=Promise.resolve(), subiendo=0, cobra=false;              // cobra: hay un tablero de Monday donde registrar pagos
 
 /* ---------- las imagenes ---------- */
 const deFoto=a=>/^image\//.test((a&&a.type)||'')&&!/svg/.test(a.type);
@@ -61,16 +61,20 @@ function recibe(archivos){
   const van=[...(archivos||[])].filter(deFoto);
   for(const a of van){
     subiendo++;
+    // Se preparan a la vez, pero suben de una en una: asi quedan en el orden en que se pusieron, y «la primera» es la primera.
+    const hecha=prepara(a), antes=turno;
+    hecha.catch(()=>{});
     const sube=(async()=>{
+      await antes;
       try{
-        const lista=await prepara(a), nombre=a.name&&!/^image\.png$/i.test(a.name)?a.name:'captura '+(idas.size+puestas.length+1);
+        const lista=await hecha, nombre=a.name&&!/^image\.png$/i.test(a.name)?a.name:'captura '+(idas.size+puestas.length+1);
         const r=await manos.sube(lista,nombre);
         cobra=!!r.cobra;
         puestas.push({n:r.n,nombre,url:URL.createObjectURL(lista)});
       }catch(e){manos.fallo(e)}
       finally{subiendo--;pintaPuestas()}
     })();
-    suben.push(sube);
+    suben.push(sube);turno=sube;
     sube.then(()=>{suben=suben.filter(x=>x!==sube)});
   }
   if(van.length)pintaPuestas();

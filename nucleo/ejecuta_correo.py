@@ -49,6 +49,11 @@ def _sitio(listo: dict) -> dict:
     return {"programa": "correo", "id": _huella(listo["cuenta"]["direccion"].lower(), quienes, asunto)[:24], "titulo": listo["asunto"]}
 
 
+def _fotos(listo: dict) -> list:
+    """Que imagenes van dentro del texto: con otra en su lugar no es el mismo correo."""
+    return [f["huella"] for f in listo.get("fotos") or ()]
+
+
 def _parametros(listo: dict, clase: str, mensaje=None) -> dict:
     """Que correo es: lo que dice, lo que cita debajo y lo que lleva. El mismo texto con otro plano no es el mismo correo."""
     mas = []
@@ -56,7 +61,7 @@ def _parametros(listo: dict, clase: str, mensaje=None) -> dict:
         mas.append(listo["cita"])
     if not clase and mensaje is not None and (listo["adjuntos"] or listo.get("bandeja")):
         mas.append(sorted(hashlib.sha256(p.get_payload(decode=True) or b"").hexdigest() for p in mensaje.iter_attachments()))
-    return {"herramienta": ACCION, "huella": _huella(listo["texto"], clase, *mas)}
+    return {"herramienta": ACCION, "huella": _huella(listo["texto"], clase, *mas, *_fotos(listo))}
 
 
 def _cuantos(n: int) -> str:
@@ -107,7 +112,7 @@ def _fija(listo: dict, mensaje) -> dict:
     """Lo que se aprueba con el clic. Los archivos que pone la persona en la ventana van aparte (`lleva`): son suyos y los puede cambiar
     hasta que pulsa."""
     suyos = list(mensaje.iter_attachments())[:len(listo["adjuntos"])] if mensaje is not None else []
-    return {"sitio": _sitio(listo)["id"], "dice": _huella(listo["texto"], hashlib.sha256((listo["firma"] or {}).get("datos") or b"").hexdigest()),
+    return {"sitio": _sitio(listo)["id"], "dice": _huella(listo["texto"], hashlib.sha256((listo["firma"] or {}).get("datos") or b"").hexdigest(), *_fotos(listo)),
             "adjuntos": [[p.get_filename(), entregado.huella(p.get_payload(decode=True) or b"")] for p in suyos]}
 
 
@@ -185,7 +190,8 @@ def propone(args: dict) -> Propuesta:
         docs, obra, _de, _hilo = _lo_que_lleva(listo, mensaje)
         tienen = entregado.contra(docs, _gente(listo), obra or 0)
     ojo += "".join(("OJO: " if a["ojo"] else "") + f"{a['que']}. {a['dice']}\n" for a in tienen) + ("\n" if tienen else "")
-    return Propuesta.de(ojo + texto, visto=antes.op.id if antes else "", envio=uuid.uuid4().hex, fijo=_fija(listo, mensaje))
+    return Propuesta.de(ojo + texto, visto=antes.op.id if antes else "", envio=uuid.uuid4().hex, fijo=_fija(listo, mensaje),
+                        **({"fotos": [{"k": f["huella"], "marca": f["marca"], "pie": f["pie"]} for f in listo["fotos"]]} if listo["fotos"] else {}))
 
 
 def envia(args: dict, propuesta: Propuesta | None = None) -> str:

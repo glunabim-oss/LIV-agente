@@ -140,6 +140,9 @@ _ULTIMO: dict = {}                    # el ultimo correo bajado, para no bajarlo
 # El correo que se esta viendo, ya partido en piezas: para ensenar sus imagenes y guardar sus adjuntos
 # con un clic sin volver al servidor. Solo en memoria, y solo el ultimo.
 _HOJA: dict = {}
+# Las imagenes que van dentro del texto de los correos que se han ensenado para aprobar: la tarjeta las pinta. En memoria.
+_METIDAS: dict[str, tuple] = {}
+METIDAS, METIDA, ALTA = 15, 640, 520    # las que caben en un correo, y lo mas que miden de ancho y de alto al leerlo
 # Lo que la persona ha puesto en la ventana para adjuntar al proximo correo. Solo en memoria: se va
 # con el correo que lo lleva, al quitarlo ella o al cerrar LIV.
 _BANDEJA: list = []
@@ -1932,7 +1935,48 @@ def _con_enlaces(texto: str) -> str:
     return "".join(trozos).replace("\n", "<br>\n")
 
 
-def _en_html(texto: str, sena: str, puesta: dict | None, nombre: str, cita: str = "", rico: list | None = None) -> str:
+def _con_fotos(texto: str) -> tuple[str, list, list[dict]]:
+    """Un texto con imagenes, `![Pie](enviada:captura 1)`, cada una en su renglon: como se lee sin ellas, partido en trozos con las
+    imagenes en su sitio, y las imagenes. Si una no se puede poner, no hay correo: seria mandar otro distinto del que se pidio."""
+    fotos, trozos, lineas = [], [""], []
+    for linea in figuras.aparta(texto).split("\n"):
+        foto = figuras.IMAGEN.fullmatch(linea.strip())
+        if foto is None:
+            lineas.append(linea)
+            trozos[-1] += linea + "\n"
+            continue
+        pie = figuras.pie(foto[1])
+        if len(fotos) >= METIDAS:
+            raise Fallo(f"Dentro de un correo caben {METIDAS} imágenes: pon las demás en `adjuntos`.", "CORREO_FOTOS", 413)
+        try:
+            una = figuras.metida(hilo.en(), foto[2])
+        except Fallo as fallo:
+            raise Fallo(f"No puedo poner en el texto la imagen «{pie or foto[2]}»: {str(fallo).rstrip('.')}.", fallo.code, fallo.status) from fallo
+        una |= {"n": len(fotos) + 1, "pie": pie, "marca": f"[Imagen {len(fotos) + 1}" + (f": {pie}]" if pie else "]")}
+        fotos.append(una)
+        lineas.append(una["marca"])
+        trozos += [una, ""]
+    return "\n".join(lineas), trozos, fotos
+
+
+def metida(k) -> tuple[bytes, str]:
+    """Una de las imagenes de un correo por aprobar, para pintarla en su tarjeta."""
+    hay = _METIDAS.get(str(k or ""))
+    if hay is None:
+        raise Fallo("Esa imagen ya no la tengo a mano.", "IMAGEN_NADA", 404)
+    return hay
+
+
+def _metida_html(foto: dict, sena: str) -> str:
+    ancho = max(1, round(min(METIDA, foto["ancho"], ALTA * foto["ancho"] / foto["alto"])))
+    alto = max(1, round(foto["alto"] * ancho / foto["ancho"]))
+    pie = html.escape(foto["pie"], quote=True)
+    return (f'<div style="margin:10px 0 14px"><img src="cid:{sena}" width="{ancho}" height="{alto}" alt="{pie or "Imagen"}" '
+            'style="display:block;border:1px solid #d5dbe5;max-width:100%;height:auto">'
+            + (f'<div style="font-size:9.5pt;color:#555;margin-top:4px">{pie}</div>' if pie else "") + "</div>\n")
+
+
+def _en_html(texto: str, sena: str, puesta: dict | None, nombre: str, cita: str = "", rico: list | None = None, trozos=()) -> str:
     """El correo como pagina: lo que deja ponerle formato y, debajo, la imagen de la firma. Sin formato es el
     mismo texto, tal cual; con el, se escribe de nuevo a partir de las piezas conocidas (formato.py). Todo lo
     que venga escrito va escapado."""
@@ -1943,7 +1987,8 @@ def _en_html(texto: str, sena: str, puesta: dict | None, nombre: str, cita: str 
         pie = (f'<p style="margin:14px 0 0"><img src="cid:{sena}" width="{ancho}" height="{alto}" '
                f'alt="{html.escape(nombre or "Firma", quote=True)}" style="display:block;border:0;max-width:100%;height:auto"></p>')     # en un telefono, a lo que quepa
     return ('<html><body><div style="font-family:Calibri,Arial,Helvetica,sans-serif;font-size:11pt">'
-            + (formato.escribe(rico, _con_enlaces) if rico else _con_enlaces(texto)) + "</div>\n" + pie
+            + (formato.escribe(rico, _con_enlaces) if rico else "".join(_con_enlaces(t.strip("\n")) if isinstance(t, str) else _metida_html(t, t["sena"]) for t in trozos)
+               if trozos else _con_enlaces(texto)) + "</div>\n" + pie
             # Lo que se contesta va debajo de la firma, como en cualquier programa de correo.
             + ('\n<div style="font-family:Calibri,Arial,Helvetica,sans-serif;font-size:10pt;color:#555;margin-top:18px;'
                'padding-left:10px;border-left:2px solid #ccc">'
@@ -2034,7 +2079,7 @@ def _original(numero, carpeta) -> dict:
 
 
 def _prepara(para="", asunto="", texto="", cc="", responde_a=None, carpeta="", adjuntos=None,
-             cabe: int = 100_000, completo: bool = False, rico=None, vacio: bool = False) -> dict:
+             cabe: int = 100_000, completo: bool = False, rico=None, vacio: bool = False, con_fotos: bool = False) -> dict:
     """Un correo listo para salir, comprobado entero. Lo que no se podria enviar, falla aqui. Con
     `completo` lleva ademas lo que la persona ha puesto para adjuntar y la imagen de su firma: asi
     van los correos y los borradores; las citas de calendario, no."""
@@ -2058,6 +2103,7 @@ def _prepara(para="", asunto="", texto="", cc="", responde_a=None, carpeta="", a
         piezas = (formato.lee(str(rico)) or {}).get("trozos")
         texto = _de_html(str(rico)) if piezas else texto
     texto = str(texto or "").replace("\r\n", "\n").replace("\r", "\n").strip()
+    texto, trozos, fotos = _con_fotos(texto) if con_fotos else (texto, [], [])
     if not texto and not vacio:
         raise Fallo("Falta el texto del correo.", "CORREO_TEXTO", 422)
     if len(texto) > cabe:
@@ -2087,14 +2133,14 @@ def _prepara(para="", asunto="", texto="", cc="", responde_a=None, carpeta="", a
         de_rutas = sum(a.stat().st_size for a in archivos_)
     except OSError as exc:
         raise Fallo(f"No puedo leer un adjunto ({type(exc).__name__}).", "ADJUNTO_DISCO", 502) from exc
-    pesan = de_rutas + sum(len(a["datos"]) for a in puestos)
+    pesan = de_rutas + sum(len(a["datos"]) for a in puestos) + sum(len(f["datos"]) for f in fotos)
     if pesan > ENVIA:
         raise Fallo(f"Los adjuntos pesan {_peso(pesan)} y por correo caben {_peso(ENVIA)}.", "ADJUNTO_GRANDE", 413)
     local, dominio = datos["direccion"].rsplit("@", 1)
     return {"cuenta": datos, "de": Address(display_name=str(datos.get("nombre") or ""), username=local, domain=dominio),
             "para": destinos, "cc": copias, "asunto": asunto, "texto": texto, "adjuntos": archivos_,
             "pesan": pesan, "pesan_rutas": de_rutas, "original": original, "bandeja": puestos,
-            "firma": _firma_lista() if completo else None, "rico": piezas}
+            "firma": _firma_lista() if completo else None, "rico": piezas, "fotos": fotos, "trozos": trozos if fotos else []}
 
 
 def _tipo_de(nombre: str, datos: bytes = b"") -> dict:
@@ -2132,11 +2178,16 @@ def _monta(listo: dict) -> EmailMessage:
     cita = listo.get("cita") or ""
     correo.set_content(listo["texto"] + "\n" + ("\n" + (cita if listo.get("reenvia") else _con_picos(cita)) + "\n" if cita else ""))
     puesta = listo.get("firma")
-    if puesta or listo.get("rico"):
+    fotos = listo.get("fotos") or ()
+    if puesta or fotos or listo.get("rico"):
         # El texto va dos veces: llano, como siempre, y como pagina con su formato y la firma debajo.
         sena = email.utils.make_msgid(domain=listo["cuenta"]["direccion"].rsplit("@", 1)[1])
-        correo.add_alternative(_en_html(listo["texto"], sena[1:-1], puesta, str(listo["de"].display_name or ""), cita, listo.get("rico")),
+        suya = {f["n"]: email.utils.make_msgid(domain=listo["cuenta"]["direccion"].rsplit("@", 1)[1]) for f in fotos}
+        trozos = [t if isinstance(t, str) else {**t, "sena": suya[t["n"]][1:-1]} for t in listo.get("trozos") or ()]
+        correo.add_alternative(_en_html(listo["texto"], sena[1:-1], puesta, str(listo["de"].display_name or ""), cita, listo.get("rico"), trozos),
                                subtype="html")
+        for f in fotos:                           # cada una viaja dentro, y se pinta en su sitio
+            correo.get_payload()[1].add_related(f["datos"], maintype="image", subtype=f["tipo"].split("/")[1], cid=suya[f["n"]], filename=f["nombre"], disposition="inline")
     if puesta:
         # La imagen viaja dentro del correo; quien lo recibe no tiene que ir a buscarla a ningun sitio.
         correo.get_payload()[1].add_related(puesta["datos"], maintype="image", subtype=puesta["tipo"].split("/")[1],
@@ -2164,7 +2215,12 @@ def detalle(args: dict) -> str:
 def para_aprobar(args: dict) -> tuple[dict, str]:
     """El correo tal como va a salir, y escrito para la pantalla. Lo que no se podria enviar falla aqui."""
     listo = _prepara(args.get("para"), args.get("asunto"), args.get("texto"), args.get("cc"),
-                     args.get("responde_a"), args.get("carpeta"), args.get("adjuntos"), cabe=CABE, completo=True)
+                     args.get("responde_a"), args.get("carpeta"), args.get("adjuntos"), cabe=CABE, completo=True, con_fotos=True)
+    for f in listo["fotos"]:
+        _METIDAS.pop(f["huella"], None)
+        _METIDAS[f["huella"]] = (f["datos"], f["tipo"])
+    while len(_METIDAS) > 4 * METIDAS:
+        _METIDAS.pop(next(iter(_METIDAS)))
     lineas = ["De: " + str(listo["de"]), "Para: " + _quienes(listo["para"])]
     if listo["cc"]:
         lineas.append("Con copia a: " + _quienes(listo["cc"]))
@@ -2200,7 +2256,7 @@ def _copia(listo: dict, correo: EmailMessage, sitio: str, marca: str) -> str:
 def envia(para="", asunto="", texto="", cc="", responde_a=None, carpeta="", adjuntos=None, visto: str | None = None, envio: str = "",
           fijo: dict | None = None) -> str:
     """Enviar un correo. Solo se llega aqui con el clic de la persona. `visto`, `envio` y `fijo`: ver `ejecuta_correo.hace`."""
-    listo = _prepara(para, asunto, texto, cc, responde_a, carpeta, adjuntos, cabe=CABE, completo=True)
+    listo = _prepara(para, asunto, texto, cc, responde_a, carpeta, adjuntos, cabe=CABE, completo=True, con_fotos=True)
     dicho = _sale(listo, _monta(listo), visto=visto, envio=envio, fijo=fijo)
     _gasta(listo)
     return dicho + _lleva(listo)
@@ -2271,6 +2327,8 @@ def _lleva(listo: dict) -> str:
     dice = ""
     if nombres:
         dice += f" Lleva lo que ella puso en la ventana para adjuntar: {_corta(', '.join(nombres), 300)}."
+    if fotos := listo.get("fotos"):
+        dice += f" Con {len(fotos)} {'imágenes' if len(fotos) > 1 else 'imagen'} dentro del texto."
     if listo.get("firma"):
         dice += " Al pie va su imagen de firma."
     return dice
@@ -2391,7 +2449,7 @@ def consta(sena: str) -> str:
 
 def borrador(para="", asunto="", texto="", cc="", responde_a=None, carpeta="", adjuntos=None) -> str:
     """Dejar un correo escrito en Borradores, sin enviarlo."""
-    listo = _prepara(para, asunto, texto, cc, responde_a, carpeta, adjuntos, completo=True)
+    listo = _prepara(para, asunto, texto, cc, responde_a, carpeta, adjuntos, completo=True, con_fotos=True)
     donde = _copia(listo, _monta(listo), "borradores", "(\\Draft \\Seen)")
     _gasta(listo)
     return (f"Borrador guardado en «{donde}», para {', '.join(d.addr_spec for d in listo['para'])}. No se ha "

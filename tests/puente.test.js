@@ -467,6 +467,23 @@ test('Lo que no se deshace enseña la orden entera y espera el clic',async()=>{
   assert.deepEqual(v.lineas().at(-1),['hace','cerrar Chrome']);
 });
 
+test('Un correo por aprobar enseña cada imagen en su sitio, y si una no llega lo dice',async()=>{
+  const piden=[],marca=['[Imagen 1: Baño]','[Imagen 2]'];
+  const v=await abre({
+    turno:()=>[{t:'permiso',n:7,ve:'enviar correo · Luis',detalle:'Para: Luis\n\n1. Ducto.\n'+marca[0]+'\n2. Rejilla.\n'+marca[1]+'\nAna',
+      fotos:[{k:'k1',marca:marca[0],pie:'Baño'},{k:'k2',marca:marca[1],pie:''}]},FIN],
+    correo_metida:c=>{piden.push(c.k);if(c.k==='k2')throw Object.assign(new Error('ya no'),{codigo:'IMAGEN_NADA'});return wav()}});
+  await v.escribe('mándaselo');
+  for(let i=0;i<20;i++)await new Promise(r=>setImmediate(r));
+  const caja=v.ids.hablado.children.find(k=>k.className==='permiso'),texto=caja.children.find(k=>k.tag==='pre');
+  assert.equal(texto.className,'pm-correo');
+  assert.deepEqual(piden,['k1','k2']);
+  const [antes,una,medio,otra,fin]=texto.children;
+  assert.deepEqual([antes,medio,fin].map(x=>typeof x==='string'?x:x.textContent),['Para: Luis\n\n1. Ducto.\n','2. Rejilla.\n','Ana']);
+  assert.deepEqual([una.children[0].src,una.children[1].textContent],['blob:x','Baño']);
+  assert.match(otra.children.at(-1).textContent,/No puedo enseñarte esta imagen/);
+});
+
 test('Un «hazlo» pulsado antes de que acabe su frase no se pierde: se cumple al terminar',async()=>{
   const decididos=[];
   let caja;

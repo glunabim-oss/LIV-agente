@@ -264,6 +264,14 @@ def _trae(chat: str, origen: str) -> tuple[bytes, str]:
     return real.read_bytes(), real.name
 
 
+def metida(chat: str, origen: str) -> dict:
+    """La imagen que va dentro de un correo: de las mandadas en el chat, de una foto suya o de una pagina de un PDF, sin lo que esconde."""
+    datos, nombre = _trae(chat, origen)
+    datos, clase = lista(datos)
+    return {"datos": datos, "tipo": clase[0], "ancho": clase[1], "alto": clase[2], "nombre": Path(nombre).stem[:60] + "." + TIPOS[clase[0]],
+            "huella": hashlib.sha256(datos).hexdigest()}
+
+
 # ───── En el disco y en el texto ─────
 
 def _sitio(chat: str, f: dict) -> Path:

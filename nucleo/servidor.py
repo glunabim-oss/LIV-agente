@@ -839,6 +839,10 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
             # de que clase es se mira en sus bytes, y no se guarda en ningun sitio.
             imagen, clase = correo.imagen(dato.get("n"), str(dato.get("carpeta") or ""), dato.get("k"))
             self._responde(imagen, clase)
+        elif ruta == "correo_metida":
+            # Una imagen que va dentro de un correo por aprobar: lo que se aprueba se tiene que ver.
+            imagen, clase = correo.metida(dato.get("k"))
+            self._responde(imagen, clase)
         elif ruta == "correo_remota":
             # Una imagen que el correo tiene en internet. Solo cuando la persona pide verlas: pedirla avisa a quien lo mando.
             imagen, clase = correo.remota(dato.get("n"), str(dato.get("carpeta") or ""), dato.get("k"))

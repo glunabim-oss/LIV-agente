@@ -45,6 +45,23 @@ function laOrden(detalle, abierta, codigo){
   mas.append(crea('summary', '', codigo ? 'Ver el código' : 'Ver la orden exacta'), crea('pre', '', detalle));
   return mas;
 }
+// Un correo con imagenes dentro: cada una se ve en su sitio, como la vera quien lo reciba.
+function conFotos(detalle, fotos){
+  const todo = crea('pre', 'pm-correo');
+  let resto = detalle;
+  for(const f of fotos){
+    const i = resto.indexOf(f.marca);
+    if(i < 0) continue;
+    const caja = crea('span', 'pm-foto'), img = crea('img'), dice = crea('small', '', f.pie || 'Imagen');
+    img.alt = f.pie || 'Imagen';
+    todo.append(resto.slice(0, i), caja);
+    caja.append(img, dice);
+    manos.metida(f.k).then(url => { img.onload = () => manos.suelta(url); img.src = url; }, () => { img.remove(); dice.textContent = 'No puedo enseñarte esta imagen: ' + (f.pie || 'sin pie'); });
+    resto = resto.slice(i + f.marca.length).replace(/^\n/, '');
+  }
+  todo.append(resto);
+  return todo;
+}
 function pon(ev, alDecidir){
   if(!alDecidir && cajas.has(ev.n)) return;
   if(!alDecidir) vistas.add(ev.n);
@@ -52,7 +69,7 @@ function pon(ev, alDecidir){
   const partes = [claro ? enClaro(claro, ev.detalle) : crea('p', '', 'LIV pide permiso · ' + ev.ve)];
   const si = boton(claro && claro.si || 'hazlo', () => decide(true)), no = boton(claro ? 'No, déjalo como está' : 'déjalo', () => decide(false));
   // La orden exacta, entera: lo que apruebas es lo que se ejecuta.
-  if(ev.detalle && !claro) partes.push(crea('pre', '', ev.detalle));
+  if(ev.detalle && !claro) partes.push(ev.fotos ? conFotos(ev.detalle, ev.fotos) : crea('pre', '', ev.detalle));
   let sueltaTira = () => {};
   if(ev.bandeja){
     // Un correo: lo que tu adjuntas se ve aqui, vivo, y sale con el. Mientras sube un archivo no se puede aprobar.

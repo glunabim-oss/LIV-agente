@@ -1088,7 +1088,12 @@ Lo que hace y lo que no:
   vuelve a enseñar. Lo mismo si cambian la cuenta, el texto o tu firma.
 - LAS IMÁGENES QUE LE MANDAS en el chat se pueden usar: «adjunta las imágenes»,
   «incorpora estas modificaciones en la respuesta». LIV las lee, cuenta en el
-  correo lo que muestran y las pone adjuntas; no hace falta que las guardes tú.
+  correo lo que muestran y pone cada una dentro del texto, justo debajo del
+  cambio que explica y con su pie; no hace falta que las guardes tú. La tarjeta
+  te enseña el correo con las imágenes en su sitio antes de enviarlo. Si dices
+  «adjuntas», van como archivos. También puede poner una foto o una página de un
+  PDF de tu PC. Caben 15 dentro de un correo; si una no se puede poner, no sale
+  nada: te dice cuál.
   Con el cerebro en «Automático», el Claude capaz las mira una vez con detalle
   (planos y letra pequeña) y el trabajo sigue con el económico. Un borrador no
   se puede cambiar: si pides añadirle algo, LIV deja otro y te lo dice.

@@ -64,6 +64,13 @@ test('salen con el mensaje y dejan de estar puestas; si el turno falla, vuelven'
   await espera();
   assert.deepEqual([v.T.puestas(),v.de('quita')],[0,[['quita',1]]]);
 });
+test('varias pegadas a la vez quedan en su orden y con su número, aunque una tarde más o falle',async()=>{
+  const suben=[],v=abre(undefined,{sube:async(f,nombre)=>{suben.push(nombre);await new Promise(r=>setTimeout(r,f.size));if(f.size===4)throw Error('se cortó');return {n:suben.length}}});
+  v.T.recibe([foto('image.png',{size:30}),foto('image.png',{size:4}),foto('image.png',{size:1})]);
+  await v.T.listas();await espera();
+  assert.deepEqual(suben,['captura 1','captura 2','captura 2'],'la que falla deja su número libre');
+  assert.deepEqual([...v.T.van()].map(f=>[f.n,f.nombre]),[[1,'captura 1'],[3,'captura 2']]);
+});
 test('una imagen enorme se reduce, y la que no se abre o no sube se dice',async()=>{
   let v=abre(PANEL(),{medida:[6000,3000]});
   v.T.recibe([foto()]);await v.T.listas();
