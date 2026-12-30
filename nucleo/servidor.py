@@ -23,7 +23,7 @@ from pathlib import Path
 
 from . import (MOVIL, TRAE, VERSION, actualiza, agenda, aprendido, aprueba_acta, averias, avisos, cartera, cobros, conectores, control, copia, copia_plano, correo, cuaderno, declara, despacho, diario,
                ejecuta_correo, en_nube, encargos, enlace, entrega, escenas, estante, fluida, gemela, gente, graba_reunion, habilidades, historial, informes, iniciativa, instala, lugar, maquetas, maquina, monday,
-               monday_agentes, monday_guia, monday_proyectos, monday_tablero, montaje, nube, oye, para_pc, pc, pedidos, pestillo, procesa_reunion, procesos, programas, proyectos, recados, reunion, reuniones,
+               monday_agentes, monday_guia, monday_proyectos, monday_tablero, montaje, nube, oye, para_pc, pc, papelera, pedidos, pestillo, procesa_reunion, procesos, programas, proyectos, recados, reunion, reuniones,
                reuniones_vista, rutinas, tablero, taller, tareas, tecla, tiempo, vista_plano, vozpro)
 from .coordinador import Coordinador
 from .errores import Fallo
@@ -844,6 +844,11 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
         elif ruta == "correo_enlace":
             # Un clic de la persona en un enlace del correo que tiene delante: se abre en su navegador.
             self._responde(_json(correo.enlace(dato.get("n"), str(dato.get("carpeta") or ""), dato.get("k"))))
+        elif ruta == "correo_borra":
+            # A la Papelera, o de vuelta: solo con el clic de la persona. El modelo no tiene herramienta para esto.
+            hecho = (papelera.devuelve if dato.get("vuelve") is True else papelera.borra)(dato.get("n"), dato.get("carpeta"))
+            a.agente("").anota(hecho.pop("nota"))
+            self._responde(_json(hecho))
         elif ruta == "correo_envia":
             # Un correo escrito por la persona en la ventana y enviado con su clic. No pasa por Claude; solo se le
             # cuenta que lo ha hecho, por si luego habla de el.

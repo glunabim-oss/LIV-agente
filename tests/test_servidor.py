@@ -894,6 +894,19 @@ class PiezasDelCorreoTests(Caso):
         codigo, dicho = self.dice("correo_envia", {**dato, "asunto": ""})
         self.assertEqual((codigo, dicho["codigo"]), (422, "CORREO_ASUNTO"))
 
+    def test_a_mail_goes_to_the_bin_only_with_a_click_and_comes_back(self):
+        self.abre_el_correo()
+        dato = {"n": [1], "carpeta": self.ENTRADA}
+        self.assertEqual(self.pide("/api/correo_borra", dato, llave=False)[0], 403)
+        self.assertEqual(self.pide("/api/correo_borra", dato, origen="http://malo.test")[0], 403)
+        antes = len(self.s.buzon.carpetas["INBOX"])
+        codigo, dicho = self.dice("correo_borra", dato)
+        self.assertEqual((codigo, dicho), (200, {"hechos": 1, "vuelve": {"n": [1], "carpeta": ""}}))
+        self.assertEqual((len(self.s.buzon.carpetas["INBOX"]), len(self.s.buzon.carpetas["Papelera"])), (antes - 1, 1))
+        self.assertIn("a la Papelera 1 correo", str(self.liv.agente().notas))
+        self.assertEqual(self.dice("correo_borra", {**dicho["vuelve"], "vuelve": True}), (200, {"hechos": 1, "vuelve": None}))
+        self.assertEqual((len(self.s.buzon.carpetas["INBOX"]), self.s.buzon.carpetas["Papelera"]), (antes, []))
+
     def test_links_and_outside_pictures_go_by_their_number(self):
         self.abre_el_correo()
         for ruta, codigo in (("correo_remota", "IMAGEN_NADA"), ("correo_enlace", "ENLACE_NADA")):

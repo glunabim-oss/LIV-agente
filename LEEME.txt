@@ -280,6 +280,16 @@ firma, la voz, el micrófono y los altavoces, la clave y cerrar.
 
 El PC solo se mide mientras su panel está a la vista.
 
+BORRAR UN CORREO
+----------------
+Botón derecho sobre él y «Borrar», o el botón «Borrar» con el correo abierto,
+o la tecla Supr. Va a la Papelera de tu buzón, la misma que ves en Outlook o
+en el teléfono, y el aviso trae «Deshacer».
+
+LIV no puede borrar correos por su cuenta, ni aunque se lo pidas: solo tu
+clic. Y desde LIV nada se borra para siempre: vaciar la Papelera se hace en
+tu programa de correo.
+
 EL BOTÓN DERECHO DEL RATÓN
 --------------------------
 Enseña lo que LIV puede hacer con lo que tienes debajo:

@@ -1816,7 +1816,7 @@ const MANOS={
   llega:cual=>{LivPermisos.escena(cual);miraHilos();miraTurno();if(cual==='charla'){LivTrabajos.trae();if(LivTrabajos.abierto()==='otras'&&!hayDe('trabajo'))LivTrabajos.abre('')}if(avisoDe==='trabajo'&&cual==='charla')aviso()},
   esTrabajo:()=>esTrabajo(),
   // Dejar una frase empezada en la barra, para que la acabes tú.
-  avisa:texto=>aviso(texto),
+  avisa:(texto,botones)=>aviso(texto,false,botones,!!botones),
   escribe:texto=>{LivEscenas.escribir(true);$('dicho').value=texto;$('dicho').focus()},
   calla:()=>callaYa(),
   ajuste:cual=>LivAjustes.abre(cual),
@@ -1829,6 +1829,7 @@ const MANOS={
   // Las que el correo tiene en internet: solo si pides verlas. Y un enlace suyo, en tu navegador, con tu clic.
   remota:async cuerpo=>URL.createObjectURL(await(await pide('correo_remota',cuerpo)).blob()),
   enlace:cuerpo=>dame('correo_enlace',cuerpo),
+  borraCorreo:cuerpo=>dame('correo_borra',cuerpo),
   // Un correo que has escrito tú aquí: sale con tu clic, sin pasar por Claude. A LIV solo se le cuenta que lo has enviado.
   envia:async cuerpo=>{
     if(LivAdjuntos.subiendo())throw Error('Espera a que termine de subir lo que adjuntas.');

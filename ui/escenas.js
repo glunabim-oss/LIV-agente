@@ -340,6 +340,27 @@ async function abre_y(li, c, cual_){
   const abierto = buzon.vista && buzon.vista.abierto, b = abierto && abierto.n === c.n && sus_botones().find(x => x.textContent === cual_);
   if(b) b.click();
 }
+// A la Papelera con un clic, y de vuelta con «Deshacer». La fila se va al momento; si no ha podido ser, vuelve.
+async function borra_correos(numeros, carpeta){
+  const v = buzon.vista, sitio = la_carpeta(), quita = c => !numeros.includes(c.n);
+  const refresca = () => trae_correo({refresca:true, sitio});
+  buzon.sale = '';
+  if(v && v.abierto && v.abierto.carpeta === carpeta && numeros.includes(v.abierto.n)){ v.abierto = null; v.remitente = null; LivCelular.ficha(''); }
+  if(v && v.lista && v.lista.carpeta === carpeta) v.lista.correos = v.lista.correos.filter(quita);
+  pinta_correo();
+  let r;
+  try{ r = await manos.borraCorreo({n:numeros, carpeta}); }
+  catch(e){ manos.avisa(en_llano(e, 'No he podido borrarlo.')); buzon.listas = {}; return refresca(); }
+  buzon.listas = {};
+  const vuelve = r.vuelve;
+  manos.avisa(r.hechos === 1 ? 'El correo está en la Papelera.' : r.hechos + ' correos están en la Papelera.', vuelve ? [{texto:'Deshacer', hace:async () => {
+    try{ await manos.borraCorreo({...vuelve, vuelve:true}); manos.avisa(r.hechos === 1 ? 'El correo está otra vez en su sitio.' : 'Los correos están otra vez en su sitio.', []); }
+    catch(e){ manos.avisa(en_llano(e, 'No he podido devolverlo. Sigue en la Papelera de tu correo.')); }
+    buzon.listas = {};
+    return refresca();
+  }}] : []);
+  if(!(v && v.lista && v.lista.busca)) return refresca();
+}
 async function trae_correo(pide){
   const pedido = ++buzon.pedido;
   if(pide.abre !== undefined) LivCelular.ficha('correo'); else if(pide.sitio) LivCelular.ficha('');
@@ -453,9 +474,11 @@ function pinta_correo(){
     cuando.title = c.cuando || '';
     li.append(crea('span', 'sigla', siglas(c.quien)), datos, cuando);
     li.onclick = () => trae_correo({abre:c.n, carpeta:lista.carpeta});
-    li.onkeydown = e => { if(e.key === 'Enter') li.onclick(); };
+    const borra = lista.sitio === 'papelera' ? null : () => borra_correos(h.map(x => x.n), lista.carpeta);
+    li.onkeydown = e => { if(e.key === 'Enter') li.onclick(); else if(e.key === 'Delete' && borra) borra(); };
     li.opciones = () => [['Abrir', li.onclick], ...(lista.sitio === 'borradores' ? [['Seguir escribiéndolo', 'Seguir escribiéndolo']]
-      : [['Responder', 'Responder'], ['Reenviar', 'Reenviar'], ['Crear tarea', 'Crear tarea'], ['Resumir con LIV', 'Resúmelo']]).map(([dice, cual_]) => [dice, () => abre_y(li, c, cual_)])];
+      : [['Responder', 'Responder'], ['Reenviar', 'Reenviar'], ['Crear tarea', 'Crear tarea'], ['Resumir con LIV', 'Resúmelo']]).map(([dice, cual_]) => [dice, () => abre_y(li, c, cual_)]),
+      ...(borra ? [null, [h.length > 1 ? 'Borrar la conversación (' + h.length + ')' : 'Borrar', borra, 'Supr']] : [])];
     return li;
   }));
   if(entrada && buzon.filtro && !hilos.length && lista.correos.length)
@@ -641,7 +664,10 @@ function pinta_correo(){
     tarea.onclick = () => manos.nuevaTarea({texto:sin_re(abierto.asunto) + ' (' + (este ? este.quien : escribe ? escribe.nombre : abierto.de) + ')', proyecto:v.proyecto ? v.proyecto.nombre : ''});
     hacer.append(dicta, reenvia, tarea);
   }
-  hacer.append(...extra, lee, resume);
+  const borra = boton('mas', 'Borrar');
+  borra.title = 'Va a la Papelera de tu buzón. Se puede deshacer.';
+  borra.onclick = () => borra_correos([abierto.n], abierto.carpeta);
+  hacer.append(...extra, lee, resume, borra);
   if(escribe && escribe.n){
     // Ya es un contacto: a su ficha.
     const ficha = boton('mas', 'Ver su ficha');

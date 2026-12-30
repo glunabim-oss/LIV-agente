@@ -587,7 +587,8 @@ CATALOGO = (
         "Mira el correo de la persona: los últimos correos de una carpeta, o los que cumplen lo que "
         "buscas. De cada uno da su número (n.º), la fecha, quién lo manda y el asunto; lo que dice "
         "se lee con `leer_correo`. No cambia nada en su buzón ni marca nada como leído. Sin nada, "
-        "enseña la bandeja de entrada.",
+        "enseña la bandeja de entrada. Tú no puedes borrar un correo: lo hace la persona en el panel, con el botón derecho o con «Borrar», y va a "
+        "la Papelera.",
         {"carpeta": {**TEXTO, "description": "«entrada», «enviados», «borradores», «spam», «papelera» o el nombre "
                                              "de una carpeta suya. Sin nada, la entrada."},
          "de": {**TEXTO, "description": "Opcional. Solo los de este remitente: un nombre o una dirección."},

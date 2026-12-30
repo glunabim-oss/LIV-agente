@@ -187,6 +187,15 @@ def _la_cuenta() -> dict:
     return got
 
 
+def olvida(numeros: list[int], carpeta: str) -> None:
+    """Esos correos ya no estan en esa carpeta: que no se ensenen como si siguieran."""
+    with _CERROJO:
+        _ULTIMO.clear()
+        abierto = _VISTO.get("abierto")
+        if abierto and abierto["n"] in numeros and abierto["carpeta"] == carpeta:
+            _VISTO.pop("abierto")
+
+
 def visto() -> dict:
     """Lo ultimo mirado del correo: la lista y el correo abierto, o None lo que falte."""
     with _CERROJO:

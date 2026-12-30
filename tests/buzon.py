@@ -56,6 +56,7 @@ class Buzon:
         self.clases = {"Enviados": "\\Sent", "Borradores": "\\Drafts", "Papelera": "\\Trash"}
         self.pedido: list[str] = []       # cada orden que llega, sin su etiqueta
         self.entradas: list[tuple] = []   # (usuario, clave) de cada intento de entrar
+        self.sabe = "MOVE UIDPLUS"        # lo que dice ya dentro: antes de entrar no lo cuenta, como hace Dovecot
         self.corta_en = ""                # una orden en la que el servidor cuelga sin contestar
         self.cerrojo = threading.Lock()
 
@@ -129,7 +130,7 @@ class _Imap(socketserver.StreamRequestHandler):
                 self.connection.close()
                 return
             if orden == "CAPABILITY":
-                self._di("* CAPABILITY IMAP4rev1 AUTH=PLAIN SPECIAL-USE UIDPLUS")
+                self._di("* CAPABILITY IMAP4rev1 AUTH=PLAIN SPECIAL-USE" + (" " + buzon.sabe if dentro and buzon.sabe else ""))
             elif orden == "NOOP":
                 pass                                  # el «OK» lo dice el final, como a todas
             elif orden == "LOGOUT":
@@ -168,6 +169,21 @@ class _Imap(socketserver.StreamRequestHandler):
             elif orden == "UID SEARCH":
                 hallados = self._busca(buzon.carpetas[abierta], [_suelta(a) for a in args])
                 self._di("* SEARCH " + " ".join(str(n) for n in hallados))
+            elif orden in ("UID MOVE", "UID COPY", "UID STORE", "UID EXPUNGE"):
+                if solo_lee and orden != "UID COPY":
+                    self._di(f"{etiqueta} NO abierta en solo lectura")
+                    continue
+                lista, cuales = buzon.carpetas[abierta], {int(n) for n in _suelta(args[0]).split(",")}
+                suyos = [m for m in lista if m["uid"] in cuales]
+                if orden in ("UID MOVE", "UID COPY"):
+                    destino = _suelta(args[1])
+                    nuevos = [buzon.pon(m["crudo"], destino, "\\Seen" in m["marcas"]) for m in suyos]
+                    self._di(f"* OK [COPYUID 7 {','.join(str(m['uid']) for m in suyos)} {nuevos[0]}:{nuevos[-1]}] hecho")
+                elif orden == "UID STORE":
+                    for m in suyos:
+                        m["marcas"].add("\\Deleted")
+                if orden == "UID MOVE" or orden == "UID EXPUNGE":
+                    buzon.carpetas[abierta] = [m for m in lista if m["uid"] not in cuales or orden == "UID EXPUNGE" and "\\Deleted" not in m["marcas"]]
             elif orden == "UID FETCH":
                 self._trae(buzon.carpetas[abierta], _suelta(args[0]), self.cruda.split(" ", 4)[-1].upper())
             elif orden == "APPEND":
@@ -192,7 +208,7 @@ class _Imap(socketserver.StreamRequestHandler):
             if clave == "HEADER":
                 pruebas.append((clave, (claves[i + 1], claves[i + 2])))
                 i += 3
-            elif clave in ("CHARSET", "FROM", "TO", "SUBJECT", "TEXT", "SINCE", "BEFORE"):
+            elif clave in ("CHARSET", "FROM", "TO", "SUBJECT", "TEXT", "SINCE", "BEFORE", "UID"):
                 pruebas.append((clave, claves[i + 1]))
                 i += 2
             else:
@@ -211,7 +227,9 @@ class _Imap(socketserver.StreamRequestHandler):
                     vale &= valor[1].lower() in str(c[valor[0]] or "").lower()
                     continue
                 bajo = valor.lower()
-                if clave == "UNSEEN":
+                if clave == "UID":
+                    vale &= str(m["uid"]) in valor.split(",")
+                elif clave == "UNSEEN":
                     vale &= "\\Seen" not in m["marcas"]
                 elif clave == "FROM":
                     vale &= bajo in str(c["From"] or "").lower()

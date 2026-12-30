@@ -118,7 +118,7 @@ function abre(contesta=()=>null,guarda=()=>null,piezas={}){
   const tecla=(key,en)=>{for(const fn of oye.keydown||[])fn({key,target:{tagName:en||'BODY'}})};
   const clic=en=>{for(const fn of oye.click||[])fn({target:en})};
   const pasaTiempo=()=>{for(const r of relojes.splice(0))if(r.fn)r.fn()};
-  return {caja,antes,E,ids,hecho,pedido,body,espera,pestana,deEscena,deFrase,tecla,clic,relojes,pasaTiempo};
+  return {manos,caja,antes,E,ids,hecho,pedido,body,espera,pestana,deEscena,deFrase,tecla,clic,relojes,pasaTiempo};
 }
 const DONDE='C:\\Users\\ana\\Documents\\LIV\\Adjuntos';
 const dos=n=>String(n).padStart(2,'0');
@@ -352,7 +352,7 @@ test('Un clic en un correo lo pide por su número y su carpeta, y se lee ahí co
   assert.equal(guardado.className,'guardado');
   assert.equal(guardado.hidden,true,'aún no se ha guardado nada');
   assert.equal(texto.textContent,'Hola Ana:\n\n¿El jueves a las 10?');
-  assert.deepEqual(hacer.children.map(b=>b.textContent),['Responder','Responder con LIV','Reenviar','Crear tarea','Léemelo','Resúmelo']);
+  assert.deepEqual(hacer.children.map(b=>b.textContent),['Responder','Responder con LIV','Reenviar','Crear tarea','Léemelo','Resúmelo','Borrar']);
   hacer.children[4].onclick();
   assert.deepEqual(v.hecho.at(-1),['di','Léeme el correo n.º 2 de «Bandeja de entrada»']);
   hacer.children[5].onclick();
@@ -1118,14 +1118,14 @@ test('En el correo abierto, a quien escribe se le guarda con un clic; y si ya es
                ()=>{remitente={...remitente,n:5};return GENTE([ANA,JUAN,LUIS],{ultimo:5})});
   v.E.pon('correo');await v.espera();
   let hacer=v.ids.abierto.children.at(-1);
-  assert.deepEqual(hacer.children.map(b=>b.textContent),['Responder','Responder con LIV','Reenviar','Crear tarea','Léemelo','Resúmelo','Guardar contacto']);
-  assert.equal(hacer.children[6].title,'Guardar a Juan Pérez (juan@acme.test) en tus contactos');
-  hacer.children[6].onclick();await v.espera();await v.espera();
+  assert.deepEqual(hacer.children.map(b=>b.textContent),['Responder','Responder con LIV','Reenviar','Crear tarea','Léemelo','Resúmelo','Borrar','Guardar contacto']);
+  assert.equal(hacer.children[7].title,'Guardar a Juan Pérez (juan@acme.test) en tus contactos');
+  hacer.children[7].onclick();await v.espera();await v.espera();
   assert.deepEqual(v.hecho,[['contacto',{pon:{nombre:'Juan Pérez',correo:'juan@acme.test'}}]]);
   assert.deepEqual(v.pedido.at(-1),{cual:'correo'},'el buzón se vuelve a pintar: ya es un contacto');
   hacer=v.ids.abierto.children.at(-1);
-  assert.deepEqual(hacer.children.map(b=>b.textContent),['Responder','Responder con LIV','Reenviar','Crear tarea','Léemelo','Resúmelo','Ver su ficha']);
-  hacer.children[6].onclick();await v.espera();
+  assert.deepEqual(hacer.children.map(b=>b.textContent),['Responder','Responder con LIV','Reenviar','Crear tarea','Léemelo','Resúmelo','Borrar','Ver su ficha']);
+  hacer.children[7].onclick();await v.espera();
   assert.equal(v.E.cual(),'contactos');
   assert.equal(v.ids.personaNombre.textContent,'Juan Pérez');
 });
@@ -2239,5 +2239,24 @@ test('El botón derecho sobre un correo de la lista: lo abre y pulsa lo suyo',as
   const v=abre(p=>p.cual!=='correo'?null:p.abre?{cuenta,lista,abierto:{n:3,carpeta:'INBOX',de:'Luis Ortega',asunto:'Dudas',fecha:'ayer',texto:'Hola',contesta:{a:'luis@prueba.test',asunto:'RE: Dudas'}}}:{cuenta,lista,abierto:null});
   v.E.pon('correo');await v.espera();
   const son=v.ids.correos.children[0].opciones();
-  assert.deepEqual(plano(son.map(o=>o[0])),['Abrir','Responder','Reenviar','Crear tarea','Resumir con LIV']);
+  assert.deepEqual(plano(son.map(o=>o&&o[0])),['Abrir','Responder','Reenviar','Crear tarea','Resumir con LIV',null,'Borrar']);
+});
+
+test('Borrar un correo: se va de la lista con un clic, y «Deshacer» lo devuelve',async()=>{
+  const cuenta={puesta:true,direccion:'ana@prueba.test'}, uno={n:3,quien:'Luis Ortega',asunto:'Dudas',leido:true,id:'a',hilo:'a'}, dos={n:4,quien:'Luis Ortega',asunto:'Re: Dudas',leido:true,id:'b',a:'a',hilo:'a'};
+  let hay=[dos,uno], falla=false;const pedidos=[], avisos=[];
+  const v=abre(p=>p.cual==='correo'?{cuenta,lista:{sitio:'entrada',carpeta:'Bandeja de entrada',correos:hay,total:hay.length,sin_leer:0},abierto:null}:null);
+  v.manos.borraCorreo=async p=>{pedidos.push(plano(p));if(falla)throw Object.assign(Error('El servidor de correo no ha aceptado eso.'),{codigo:'CORREO_FALLO'});
+    if(p.vuelve){hay=[dos,uno];return {hechos:2,vuelve:null}}hay=[];return {hechos:2,vuelve:{n:[8,9],carpeta:''}}};
+  v.manos.avisa=(t,b)=>avisos.push([t,b||[]]);
+  v.E.pon('correo');await v.espera();
+  const li=()=>v.ids.correos.children[0], borra=li().opciones().at(-1);
+  assert.equal(borra[0],'Borrar la conversación (2)');
+  await borra[1]();
+  assert.deepEqual(pedidos,[{n:[4,3],carpeta:'Bandeja de entrada'}]);assert.equal(avisos[0][0],'2 correos están en la Papelera.');
+  await avisos[0][1][0].hace();
+  assert.deepEqual(pedidos[1],{n:[8,9],carpeta:'',vuelve:true});assert.match(avisos[1][0],/otra vez en su sitio/);
+  assert.equal(li().opciones().at(-1)[0],'Borrar la conversación (2)','ha vuelto a la lista');
+  falla=true;await li().opciones().at(-1)[1]();
+  assert.match(avisos[2][0],/no ha aceptado/);assert.equal(li().opciones().at(-1)[0],'Borrar la conversación (2)','sin poder, sigue ahí');
 });
