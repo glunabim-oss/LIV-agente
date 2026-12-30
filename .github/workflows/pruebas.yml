@@ -123,10 +123,20 @@ jobs:
           bash android/construye.sh "$RUNNER_TEMP/LIV.apk"
           cmp "$RUNNER_TEMP/LIV.apk" android/LIV.apk
       - name: Encender la tablet
+        env:
+          ANDROID_AVD_HOME: ${{ runner.temp }}/avd
         run: |
+          mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n liv -k "system-images;android-34;google_apis;x86_64" -d pixel_tablet
           nohup "$ANDROID_HOME/emulator/emulator" -avd liv -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect -memory 4096 > emulador.txt 2>&1 &
-          timeout 400 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done; input keyevent 82'
+          TABLET=$!
+          for i in $(seq 200); do
+            kill -0 $TABLET 2>/dev/null || { echo "La tablet emulada se ha apagado:"; tail -20 emulador.txt; exit 1; }
+            [ "$("$ANDROID_HOME/platform-tools/adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
+            sleep 2
+          done
+          [ "$("$ANDROID_HOME/platform-tools/adb" shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { echo "La tablet no termina de encenderse."; tail -20 emulador.txt; exit 1; }
+          "$ANDROID_HOME/platform-tools/adb" shell input keyevent 82
       - name: Instalarla, entrar, recibir un aviso con ella cerrada, que lo diga, y contestarlo
         run: PYTHON="$RUNNER_TEMP/py/bin/python" LENTO=2 timeout 900 bash tests/android/ensayo.sh "$RUNNER_TEMP/ensayo"
       - uses: actions/upload-artifact@v4
