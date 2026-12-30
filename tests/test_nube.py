@@ -366,7 +366,8 @@ class SinRedTests(unittest.TestCase):
         servidor = (RAIZ / "nucleo" / "servidor.py").read_text(encoding="utf-8")
         for ruta in en_nube.RUTAS:
             self.assertIn(f'ruta == "{ruta}"', servidor)
-        self.assertEqual(len(en_nube.quedan(herramientas.CATALOGO)), len(herramientas.CATALOGO), "en el PC no cambia nada")
+        self.assertEqual([h.nombre for h in en_nube.quedan(herramientas.CATALOGO)], [h.nombre for h in herramientas.CATALOGO if h.nombre != "al_pc"],
+                         "en el PC no cambia nada, salvo que pedirle algo a si mismo no tiene sentido")
         with mock.patch.object(lugar, "nube", lambda: True):
             self.assertEqual({h.nombre for h in en_nube.quedan(herramientas.CATALOGO)}, set(en_nube.HERRAMIENTAS))
 

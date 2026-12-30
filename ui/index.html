@@ -35,6 +35,7 @@
 <script defer src="/ahora.js"></script>
 <script defer src="/planos.js"></script>
 <script defer src="/informe.js"></script>
+<script defer src="/para_pc.js"></script>
 <script defer src="/trabajos.js"></script>
 <script defer src="/elige.js"></script>
 <script defer src="/tablon.js"></script>
@@ -1271,6 +1272,8 @@
     <section class="empieza" id="empieza" aria-label="Empezar un trabajo">
       <h3>¿En qué trabajamos?</h3>
       <p id="trDonde"></p>
+      <!-- Solo en la LIV del servidor: lo que hay que hacer en el PC (para_pc.js). -->
+      <section class="pp-caja" id="trParaPc" aria-label="Para tu PC" hidden></section>
       <div class="tr-atajos" id="trAtajos">
         <button type="button" data-programa="autocad" data-frase="Limpia el plano: deja solo la arquitectura, céntralo y "><b>Limpiar un plano</b><small>AutoCAD: limpiar, escalar, centrar u ordenar capas</small></button>
         <button type="button" data-programa="sketchup" data-frase="Modela "><b>Modelar un equipo</b><small>Con sus medidas de catálogo, para SketchUp</small></button>

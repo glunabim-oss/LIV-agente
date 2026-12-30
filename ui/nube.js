@@ -96,9 +96,12 @@ async function ajustes(manos){
       c.append(crea('h3', '', 'Tus claves'), crea('p', 'callado', claves.length ? 'Para trabajar sin este PC, el servidor necesita las claves de ' + claves.join(', de ').replace(/, de (?!.*, de )/, ' y de ') + '. Van por la conexión cifrada y allí se guardan cerradas. Con ellas, quien controle ese servidor podría usar esas cuentas.'
         : 'En este PC no hay ninguna clave puesta que mandar.'));
       if(claves.length) c.append(botones(dos('claves', 'Mandar mis claves al servidor', 'Pulsa otra vez para mandarlas', () => haz({hace:'claves'}, 'Mandándolas…'))));
+      const p = crea('section');
+      p.append(crea('h3', '', 'Lo que pides desde la tablet'), crea('p', 'callado', d.recoge ? 'Lo que necesita AutoCAD, SketchUp, Revit u Office lo empieza este PC mientras esté encendido con LIV abierta. Cada cosa tiene su chat en «Trabajar», y lo que cambie un plano o un modelo espera tu clic aquí.'
+        : 'Este PC no lo recoge: espera a otro que tengas enlazado.'), botones(uno(d.recoge ? 'Que no lo haga este PC' : 'Que lo haga este PC', () => haz({hace:'recoge', si:!d.recoge}, 'Guardándolo…'))));
       const f = crea('section');
       f.append(crea('h3', '', 'Dejar de compartir'), crea('p', 'callado', 'Los datos se quedan como están en los dos sitios, y cada uno sigue por su cuenta.'), botones(dos('suelta', 'Soltar LIV del servidor', 'Pulsa otra vez y dejo de compartir', () => haz({hace:'suelta'}, 'Soltando…'))));
-      van.push(s, losAparatos(), c, f);
+      van.push(s, losAparatos(), p, c, f);
     }
     if(espera || dice) van.unshift(crea('p', 'nu-dice' + (mal && !espera ? ' pr-mal' : ''), espera || dice));
     caja.replaceChildren(...van);

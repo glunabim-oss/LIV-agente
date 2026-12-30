@@ -126,6 +126,10 @@ class Retoma:
             x = self._suyo(chat)
             return x["que"] if x is not None and x.get("parado") == "no_guardado" else ""
 
+    def lleva(self, chat: str) -> bool:
+        with self._cerrojo:
+            return self._suyo(chat) is not None
+
     # ───── Entran ─────
 
     def reparte(self, hechos: list[dict]) -> None:

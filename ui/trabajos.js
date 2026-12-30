@@ -103,7 +103,7 @@ function fila(c){
   const b=boton('tr-chat'+(c.como?' '+c.como:''),undefined,()=>abre(c.id));
   b.title=c.titulo;
   if(c.id===abierto)b.setAttribute('aria-current','true');
-  b.append(crea('b','',c.titulo),crea('small','',c.como?COMO[c.como]:[c.programa,c.cuando].filter(Boolean).join(' · ')));
+  b.append(crea('b','',c.titulo),crea('small','',c.como?COMO[c.como]:[c.tablet?'desde la tablet':'',c.programa,c.cuando].filter(Boolean).join(' · ')));
   return b;
 }
 function pon_carpeta(c,chats){
@@ -155,6 +155,11 @@ function pinta_lista(){
   const sueltos=d.chats.filter(x=>!x.carpeta);
   if(sueltos.length)partes.push(d.carpetas.length?pon_carpeta({id:'',nombre:'Sin carpeta'},sueltos):grupo(sueltos));
   if(!d.chats.length&&!d.carpetas.length&&!d.danado&&edita!=='nueva')partes.push(crea('p','tr-nada','Cada trabajo tendrá aquí su chat. Crea carpetas para ordenarlos por proyecto.'));
+  if(d.para_pc){
+    const b=boton('tr-chat tr-otras',undefined,()=>nuevo(),'Lo que le has dejado pedido a tu PC');
+    b.append(crea('b','','Para tu PC'),crea('small','',LivParaPc.resumen(d.para_pc)||'nada pendiente'));
+    partes.unshift(b);
+  }
   if(hayOtras){
     const b=boton('tr-chat tr-otras',undefined,()=>abre('otras'),'Lo que has pedido desde Agenda, Correo, Monday…');
     if(abierto==='otras')b.setAttribute('aria-current','true');
@@ -195,6 +200,7 @@ function pinta_inicio(){
   const en=deCarpeta(carpeta);
   $('trDonde').textContent=en?'El chat quedará en la carpeta «'+en.nombre+'».':'Escríbelo o dilo: empieza un chat nuevo, solo para ese trabajo.';
   const ultimos=(en?d.chats.filter(c=>c.carpeta===en.id):d.chats).slice(0,4);
+  LivParaPc.pinta($('trParaPc'),d.para_pc,manda);
   $('trSigue').hidden=!ultimos.length;
   $('trUltimos').replaceChildren(...ultimos.map(c=>{
     const b=fila(c), suya=deCarpeta(c.carpeta);

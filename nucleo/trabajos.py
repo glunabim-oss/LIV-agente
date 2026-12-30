@@ -16,7 +16,7 @@ from . import agenda, hoja, lugar, proyectos
 from .errores import Fallo
 
 NOMBRE, TITULO = 60, 70
-CARPETAS, CHATS = 200, 2000
+CARPETAS, CHATS, PEDIDOS = 200, 2000, 500
 
 
 # ───── La lista ───────────────────────────────────────────────────────────
@@ -24,7 +24,8 @@ CARPETAS, CHATS = 200, 2000
 def _todo() -> dict:
     got = lugar.lee(lugar.TRABAJOS, {})
     filas = lambda cual: [x for x in got.get(cual) or [] if isinstance(x, dict) and x.get("id")]      # noqa: E731
-    return {"carpetas": filas("carpetas"), "chats": filas("chats")}
+    de_fuera = got.get("pedidos")
+    return {"carpetas": filas("carpetas"), "chats": filas("chats"), **({"pedidos": de_fuera} if isinstance(de_fuera, dict) and de_fuera else {})}
 
 
 def _guarda(todo: dict) -> None:
@@ -96,8 +97,14 @@ def carpeta_de(nombre: str) -> str:
             return ""
 
 
-def nuevo(dicho, carpeta: str = "", programa: str = "", nombre: str = "") -> dict:
-    """Un chat para lo que se acaba de pedir. Sin carpeta dicha, va a la del proyecto que nombre, si la hay."""
+def de_pedido(pedido: str) -> str:
+    """El chat que se hizo para algo pedido desde la tablet (nucleo/para_pc.py), aunque ya se haya borrado. Vacio, si no se ha hecho."""
+    return str(_todo().get("pedidos", {}).get(pedido) or "")
+
+
+def nuevo(dicho, carpeta: str = "", programa: str = "", nombre: str = "", pedido: str = "") -> dict:
+    """Un chat para lo que se acaba de pedir. Sin carpeta dicha, va a la del proyecto que nombre, si la hay. `pedido`: si viene de la
+    tablet, cual es; se escribe a la vez que el chat, para que no se le haga otro."""
     with hoja.CERROJO:
         todo = _todo()
         if len(todo["chats"]) >= CHATS:
@@ -108,6 +115,9 @@ def nuevo(dicho, carpeta: str = "", programa: str = "", nombre: str = "") -> dic
         ahora = int(time.time())
         chat = {"id": "t_" + uuid.uuid4().hex[:12], "titulo": nombre or titulo_de(dicho), "carpeta": carpeta, "programa": programa,
                 "creado": ahora, "tocado": ahora, "usd": 0.0}
+        if pedido:
+            chat["pedido"] = pedido
+            todo["pedidos"] = dict([*todo.get("pedidos", {}).items(), (pedido, chat["id"])][-PEDIDOS:])
         todo["chats"].append(chat)
         _guarda(todo)
         return chat

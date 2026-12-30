@@ -1538,6 +1538,7 @@ function cuentaEnlace(enlace){
   else if(!dice&&avisoDe==='enlace')aviso();
   enlaceDicho=dice;
 }
+let paraPc=null;                                     // en el servidor: cómo va lo pedido al PC, la última vez que se miró
 async function late(){
   if(cerrada)return;
   let d;
@@ -1551,6 +1552,7 @@ async function late(){
   if((d.esperan||[]).some(n=>!LivPermisos.vista(n)))await traeTarjetas(true);
   if(d.guardado||d.marchan&&LivTrabajos.marchan().some(c=>!d.marchan.includes(c)&&!turnos.has(c)))LivTrabajos.trae();
   llegan([[d.avisos,cuentaAviso],[d.novedades,cuentaNovedad],[d.encargos,e=>e.chat?acabaEncargo(e):cuentaEncargo(e)]]);
+  if(d.para_pc!==undefined&&d.para_pc!==paraPc){if(paraPc!==null)LivTrabajos.trae();paraPc=d.para_pc}
   $('hayVersion').hidden=!d.version_nueva;
   cuentaDanados(d.danados||[]);
   cuentaEnlace(d.enlace);
@@ -1586,6 +1588,11 @@ function cuentaNovedad(x){
   if(x.cobro){ensenaCobro(x.cobro,x.texto);return}
   if(x.clase==='pedido'){cuentaPedido(x);return}
   if(x.clase==='aprende'){cuentaAprendido(x);return}
+  if(x.clase==='pc'){                                // algo que ha pasado en el PC con lo que se le dejó pedido: no gasta voz
+    di('tu PC','hace');di(x.texto,'dice');
+    aviso(x.corto||x.texto,true,[{texto:'Vale',hace:()=>aviso()},{texto:'Ver',hace:async()=>{aviso();await LivTrabajos.abre('');LivEscenas.pon('charla')}}],true);
+    return;
+  }
   di(x.clase==='monday'?'encargo · Monday':x.clase==='liv'?x.titulo:(x.clase==='vigila'?'vigilancia · ':x.clase==='reunion'?'reunión · ':'rutina · ')+x.titulo,'hace');
   if(x.clase==='reunion')cuentaReunion();
   if(x.clase==='monday'&&LivEscenas.cual()==='monday')LivMonday.trae();   // el encargo aparece donde se está mirando

@@ -216,6 +216,19 @@ class Coordinador:
         for v in salen:
             self._haz(v)
 
+    def hay_sitio(self) -> bool:
+        """Si uno mas empezaria ya, sin hacer cola."""
+        with self._reparto:
+            return self._cabe() and not self.retoma.en_cola() and not self.salir.is_set()
+
+    def sin_empezar(self, chat: str) -> bool:
+        """Si ese chat se hizo para un encargo y LIV se cerro antes de ponerlo en la cola: nadie lo lleva, y seguro que no empezo."""
+        with self._reparto:
+            return self.vuelta(chat) is None and not self.retoma.lleva(chat) and hoja.como_acabo(chat) == "espera"
+
+    def que_espera(self, chat: str) -> list[str]:
+        return [t["ve"] for t in self.vivas(chat)]
+
     def solas(self) -> list[dict]:
         """Los turnos que ha puesto en marcha LIV, para que la ventana los siga."""
         with self._reparto:

@@ -379,6 +379,22 @@ Esperan a que enciendas el PC: AutoCAD, Revit, SketchUp, Office, tus carpetas
 y grabar reuniones. Nadie puede entrar en tu PC desde fuera: es él quien llama
 al servidor.
 
+DEJARLE ALGO PEDIDO A TU PC. En la tablet, díselo a LIV («que mi PC limpie el
+plano de la planta 2») o escríbelo en «Trabajar», en «Para tu PC».
+- Con el PC encendido y LIV abierta, lo empieza en unos segundos. Si no, espera
+  y lo hace al encenderlo. A la semana deja de esperar: pídelo otra vez.
+- En el PC tiene su chat en «Trabajar». En la tablet ves en qué va y lo que
+  contestó, y te avisa al acabar o si te necesita.
+- Lo que cambie un plano, un modelo o un archivo espera tu clic en el PC, como
+  siempre. Desde la tablet no se aprueba.
+- Si te contesta con una pregunta, responde en su chat del PC, o deja otro
+  pedido con lo que falta.
+- Hasta que el PC lo coge, puedes quitarlo. Después se para en el PC.
+- No se hace dos veces: si se corta la red o se cierra LIV a mitad, no se
+  repite solo. En su chat ves cómo quedó.
+- Con dos PC enlazados lo hace el primero que lo coge. Para que uno no los
+  coja: Ajustes, «Nube y tablet», «Que no lo haga este PC».
+
 PONERLA EN MARCHA
 1. Contrata un servidor (VPS) con Ubuntu 24.04 limpio, sin panel. Con 1
    procesador y 4 GB de memoria va bien.
@@ -426,7 +442,8 @@ mismo servidor: quien lo controlara podría usarlas. Guarda bien la cuenta de
 tu proveedor, con verificación en dos pasos.
 
 LO QUE CONVIENE SABER
-- Los chats de «Trabajar» y la lista de cambios son de cada sitio.
+- Los chats de «Trabajar» y la lista de cambios son de cada sitio. Lo que
+  dejas pedido a tu PC sí se ve en los dos.
 - Si cambias la misma cosa a la vez en los dos, queda lo del PC y te lo dice.
 - Un recordatorio puede salir en los dos.
 - Si el PC no llega al servidor lo avisa, y deja de hacer rutinas y pagos:

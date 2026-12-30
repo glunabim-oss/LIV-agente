@@ -192,8 +192,14 @@ def vuelta() -> bool:
         return entero
 
 
-def ronda(salir) -> None:
-    """Mientras LIV este abierta en el PC."""
+def coge(pedido: str) -> dict:
+    """Algo pedido desde la tablet, para hacerlo aqui (nucleo/para_pc.py). Lo da el servidor, y a un solo PC."""
+    return _al_mio("coge", {"pedido": pedido}, plazo=60)
+
+
+def ronda(salir, y_luego=lambda: False) -> None:
+    """Mientras LIV este abierta en el PC. `y_luego`: tras ponerse de acuerdo, lo que hay que hacer con lo que ha llegado; si
+    devuelve que ha cambiado algo, se cuenta ya."""
     seguidos = 0
     while not salir.is_set():
         espera = CADA
@@ -202,6 +208,8 @@ def ronda(salir) -> None:
                 vuelta()
                 _VA.update(bien=time.time(), mal="", codigo="")
                 seguidos = 0
+                if y_luego():
+                    ya()
             except Fallo as fallo:
                 seguidos += 1
                 _VA.update(mal=str(fallo), codigo=fallo.code)
@@ -362,6 +370,9 @@ def desde_ventana(dato: dict) -> dict:
         dice = "Este PC ya no comparte nada con el servidor. Los datos se quedan como están en los dos."
     elif hace == "claves":
         dice = manda_claves()
+    elif hace == "recoge":
+        lugar.ajusta(recoge_pedidos=dato.get("si") is True)
+        ya()
     elif hace == "ya":
         try:
             vuelta()
@@ -379,4 +390,4 @@ def desde_ventana(dato: dict) -> dict:
             mas = _al_mio("aparatos", plazo=8)
         except Fallo:
             mas = {}
-    return {"servidor": False, "enlace": estado(), "dice": dice, "claves": _claves_dichas(), **mas}
+    return {"servidor": False, "enlace": estado(), "dice": dice, "claves": _claves_dichas(), "recoge": lugar.ajustes().get("recoge_pedidos") is not False, **mas}

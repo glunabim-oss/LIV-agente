@@ -27,7 +27,7 @@ async function abre(d=PANEL(),{dame,viva=()=>false}={}){
   const guarda={}, body=new El('body');
   const caja={console,localStorage:{getItem:k=>guarda[k]||null,setItem:(k,v)=>{guarda[k]=v}},setTimeout:f=>{relojes.push(f);return relojes.length},clearTimeout(){},
     document:{getElementById:i=>ids[i]||busca(ids.trTodo,i),createElement:t=>new El(t),body}};
-  const T=vm.runInNewContext(ui('trabajos.js')+'\n;LivTrabajos',caja);
+  const T=vm.runInNewContext(ui('para_pc.js')+'\n'+ui('trabajos.js')+'\n;LivTrabajos',caja);
   await T.arranca({dame:async(ruta,c)=>{pedidos.push([ruta,JSON.parse(JSON.stringify(c))]);if(dame){const x=await dame(ruta,c,d);if(x!==undefined)return x}
       return ruta==='trabajo_abre'?{id:c.id,antes:0,turnos:[],dibujos:[]}:{...d,id:c.id}},
     fallo:e=>hecho.push(['fallo',e.message]),cambia:(id,x)=>hecho.push(['cambia',id,!!x]),viva,taller:()=>hecho.push(['taller']),empiezan:async()=>hecho.push(['empiezan']),
@@ -220,4 +220,41 @@ test('Uno que acabó y el disco no deja guardar lo dice, y no ofrece repetirlo n
   assert.match(v.fila('Limpia el plano').textContent,/sin guardar/);
   await v.T.abre(A);
   assert.deepEqual([v.ids.trEmpieza.hidden,v.ids.trAcabado.hidden],[true,true]);
+});
+
+const PEDIDO=(id,titulo,como,mas={})=>({id,titulo,que:titulo,como,ve:'Espera a que enciendas tu PC y abras LIV',programa:'AutoCAD',dice:'',fotos:0,acabado:false,quita:true,...mas});
+const enCaja=(v,en=v.ids.trParaPc)=>en.children.flatMap(k=>[k,...enCaja(v,k)]);
+test('En el PC no hay nada de «Para tu PC»; en el servidor se pide, se ve y se quita con dos clics',async()=>{
+  assert.equal((await abre()).ids.trParaPc.hidden,true);
+  const uno=PEDIDO('p_111111111111','Escala la planta 2','espera');
+  const v=await abre({...PANEL(),para_pc:{encendido:false,pedidos:[uno]}},{dame:(ruta,c,d)=>c.hace==='quita_pc'?{...d,para_pc:{encendido:false,pedidos:[]}}:undefined});
+  assert.equal(v.ids.trParaPc.hidden,false);
+  assert.match(v.ids.trParaPc.textContent,/apagado o sin LIV abierta.*Escala la planta 2.*Espera a que enciendas/s);
+  assert.match(v.ids.trTodo.children[0].textContent,/Para tu PC.*Espera a que/);
+  const que=enCaja(v).find(k=>k.id==='ppQue'), forma=enCaja(v).find(k=>k.tag==='form');
+  await forma.onsubmit({preventDefault(){}});
+  assert.equal(v.pedidos.filter(p=>p[0]==='trabajo').length,0,'vacío no se manda');
+  que.value='Limpia el plano';
+  await v.T.trae();
+  assert.equal(enCaja(v).find(k=>k.id==='ppQue').value,'Limpia el plano','una noticia no borra lo que se escribe');
+  await forma.onsubmit({preventDefault(){}});
+  assert.deepEqual(v.pedidos.filter(p=>p[0]==='trabajo').at(-1)[1],{hace:'pide_pc',que:'Limpia el plano',programa:''});
+  assert.equal(que.value,'');
+  const quitar=()=>enCaja(v).find(k=>k.tag==='button'&&/Quitar|Seguro/.test(k.textContent));
+  quitar().onclick();
+  assert.equal(quitar().textContent,'¿Seguro?');
+  await quitar().onclick();
+  assert.deepEqual(v.pedidos.at(-1)[1],{hace:'quita_pc',id:uno.id});
+  assert.doesNotMatch(v.ids.trParaPc.textContent,/Escala la planta 2/);
+});
+
+test('Si no se pudo pedir, lo escrito se queda; y lo que ya hace el PC no se quita desde aquí',async()=>{
+  const v=await abre({...PANEL(),para_pc:{encendido:true,pedidos:[PEDIDO('p_1','Modela','marcha',{quita:false}),PEDIDO('p_2','Informe','clic'),PEDIDO('p_3','Ayer','hecho',{acabado:true,dice:'Hecho: <b>3</b> capas'})]}},
+    {dame:(ruta,c)=>{if(c.hace==='pide_pc')throw new Error('sin red')}});
+  const que=enCaja(v).find(k=>k.id==='ppQue');que.value='Algo';
+  await enCaja(v).find(k=>k.tag==='form').onsubmit({preventDefault(){}});
+  assert.equal(que.value,'Algo');
+  assert.equal(enCaja(v).filter(k=>k.tag==='button'&&k.textContent==='Quitar').length,2);
+  assert.match(v.ids.trTodo.children[0].textContent,/uno te necesita en el PC/);
+  assert.match(v.ids.trParaPc.textContent,/<b>3<\/b> capas/,'lo que contestó, como texto');
 });

@@ -103,6 +103,7 @@ def _nombre_programa(cual) -> str:
 def vista(chat: dict, marcha=(), esperan=(), cola=(), quedan=(), cortados=(), esperaban=(), sin_guardar=(), no_guardados=()) -> dict:
     return {"id": chat["id"], "titulo": str(chat.get("titulo") or "Trabajo"), "carpeta": str(chat.get("carpeta") or ""),
             "programa": _nombre_programa(chat.get("programa")), "cuando": _cuando(chat.get("tocado")), "usd": round(float(chat.get("usd") or 0.0), 3),
+            **({"tablet": True} if chat.get("pedido") else {}),
             "como": "marcha" if chat["id"] in marcha else "espera" if chat["id"] in esperan else "cola" if chat["id"] in cola
             else "parada" if chat["id"] in quedan else "cortada" if chat["id"] in cortados else "sinclic" if chat["id"] in esperaban
             else "singuardar" if chat["id"] in sin_guardar else "nocabe" if chat["id"] in no_guardados else ""}

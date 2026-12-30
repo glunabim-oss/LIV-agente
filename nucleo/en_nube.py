@@ -14,7 +14,7 @@ recordar olvidar avisar avisos_puestos quitar_aviso habilidad guardar_habilidad 
 pensar_a_fondo lo_hablado borrar_lo_hablado rutina rutinas correo leer_correo enviar_correo guardar_borrador agenda apuntar_cita cambiar_cita borrar_cita
 enviar_cita tareas apuntar_tarea cambiar_tarea borrar_tarea contactos apuntar_contacto cambiar_contacto borrar_contacto proyectos apuntar_proyecto
 cambiar_proyecto anotar_proyecto borrar_proyecto reuniones usar_acta programas usar_programa leer_pagina mostrar monday monday_anotar monday_agente
-monday_responder consumo mirar_web resumen_y_avisos registrar_pago pedido_de_correo repartir entregas apuntar_entrega pagos lo_aprendido
+monday_responder consumo mirar_web resumen_y_avisos registrar_pago pedido_de_correo repartir entregas apuntar_entrega pagos lo_aprendido al_pc
 """.split())
 
 RUTAS = frozenset("""
@@ -25,6 +25,7 @@ correo_firma_ve modelo nueva rutina_quita tarea contacto proyecto conexion monda
 encargo_para topes cobros pedidos iniciativa aprende programa nube
 """.split())
 
+SOLO_AQUI = ("al_pc",)                   # las que en el PC no tienen sentido: alli se hace, no se pide
 # De los botones que comparten ruta, los que alli no tienen con que.
 CLASES = ("remoto",)                     # los programas a los que se llega por internet
 VERSION = ("", "mira", "copia")          # del apartado de la version: ponerla la pone el servidor solo
@@ -32,13 +33,14 @@ REUNION_NO = ("empieza", "sube", "termina", "transcribe", "motor", "word")      
 
 ES = ("Ahora mismo no estás en su PC: estás en su servidor, encendida siempre, y te habla desde la tablet o el navegador. Desde aquí llegas a su "
       "Monday, su correo, su agenda, sus tareas, contactos, proyectos y actas, e internet. A su PC no llegas: ni a sus carpetas, ni a AutoCAD, Revit, "
-      "SketchUp u Office. Si te pide algo de eso, dile en una frase que se hace en la LIV de su PC, y ofrécele apuntárselo como tarea.")
-SOLO_PC = "Eso se hace en la LIV de tu PC: aquí, en el servidor, no están tus carpetas ni tus programas."
+      "SketchUp u Office. Si te pide algo de eso, déjaselo pedido a su PC con `al_pc`, sin preguntarle si quiere: lo hace la LIV de allí en cuanto esté encendido y "
+      "abierta. No está hecho hasta que su PC lo diga.")
+SOLO_PC = "Eso se hace en la LIV de tu PC: aquí, en el servidor, no están tus carpetas ni tus programas. Puedes dejárselo pedido en «Trabajar», con «Pedir a mi PC»."
 
 
 def quedan(catalogo) -> tuple:
     """De esas herramientas, las que valen donde esta LIV. Las que solo devuelven lo suyo a quien las pidio (un acta) valen siempre."""
-    return tuple(h for h in catalogo if h.entrega or h.nombre in HERRAMIENTAS) if lugar.nube() else tuple(catalogo)
+    return tuple(h for h in catalogo if h.entrega or h.nombre in HERRAMIENTAS) if lugar.nube() else tuple(h for h in catalogo if h.nombre not in SOLO_AQUI)
 
 
 def ofrece(p) -> bool:

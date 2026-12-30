@@ -20,7 +20,7 @@ import urllib.parse
 import zoneinfo
 from http.cookies import CookieError, SimpleCookie
 
-from . import VERSION, aparatos, cofre, correo, enlace, gemela, llaves, lugar, nube, pc
+from . import VERSION, aparatos, cofre, correo, enlace, gemela, llaves, lugar, nube, para_pc, pc
 from .errores import Fallo
 from .servidor import ARCHIVOS, WEB, Puerta, _json
 
@@ -228,6 +228,8 @@ class PuertaNube(Puerta):
                 self._responde(_json({"vale": True}))
             else:
                 self._responde(_json({"datos": gemela.lee_suelto(str(dato.get("cual") or ""))}))
+        elif que == "coge":                        # lo que se pidio desde la tablet para hacerlo en el PC
+            self._responde(_json(para_pc.coge(str(dato.get("pedido") or ""), self._pc["id"])))
         elif que == "adios":
             gemela.pc_vivo(False)
             self._responde(_json({"vale": True}))

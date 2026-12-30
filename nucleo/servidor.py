@@ -22,7 +22,7 @@ from pathlib import Path
 
 from . import (VERSION, actualiza, agenda, aprendido, aprueba_acta, averias, avisos, cartera, cobros, conectores, control, copia, copia_plano, correo, cuaderno, declara, despacho, diario,
                ejecuta_correo, en_nube, encargos, enlace, entrega, escenas, estante, fluida, gemela, gente, graba_reunion, habilidades, historial, informes, iniciativa, instala, lugar, maquetas, maquina, monday,
-               monday_agentes, monday_guia, monday_proyectos, monday_tablero, montaje, nube, oye, pc, pedidos, pestillo, procesa_reunion, procesos, programas, proyectos, recados, reunion, reuniones,
+               monday_agentes, monday_guia, monday_proyectos, monday_tablero, montaje, nube, oye, para_pc, pc, pedidos, pestillo, procesa_reunion, procesos, programas, proyectos, recados, reunion, reuniones,
                reuniones_vista, rutinas, tablero, taller, tareas, tecla, tiempo, vista_plano, vozpro)
 from .coordinador import Coordinador
 from .errores import Fallo
@@ -54,7 +54,7 @@ ARCHIVOS = {
     "/red.js": ("red.js", "text/javascript"), "/permisos.js": ("permisos.js", "text/javascript"), "/sesion.js": ("sesion.js", "text/javascript"),
     # Los ajustes, la cuenta de correo y su firma, lo que se adjunta, y como oye y habla.
     "/ajustes.js": ("ajustes.js", "text/javascript"), "/buzon.js": ("buzon.js", "text/javascript"), "/adjuntos.js": ("adjuntos.js", "text/javascript"), "/voces.js": ("voces.js", "text/javascript"),
-    "/formato.js": ("formato.js", "text/javascript"), "/taller.js": ("taller.js", "text/javascript"), "/ahora.js": ("ahora.js", "text/javascript"), "/planos.js": ("planos.js", "text/javascript"), "/compara.js": ("compara.js", "text/javascript"), "/informe.js": ("informe.js", "text/javascript"), "/trabajos.js": ("trabajos.js", "text/javascript"),
+    "/formato.js": ("formato.js", "text/javascript"), "/taller.js": ("taller.js", "text/javascript"), "/para_pc.js": ("para_pc.js", "text/javascript"), "/ahora.js": ("ahora.js", "text/javascript"), "/planos.js": ("planos.js", "text/javascript"), "/compara.js": ("compara.js", "text/javascript"), "/informe.js": ("informe.js", "text/javascript"), "/trabajos.js": ("trabajos.js", "text/javascript"),
     # El oido en directo de la conversacion fluida, y su microfono.
     "/escucha.js": ("escucha.js", "text/javascript"), "/escucha-entra.js": ("escucha-entra.js", "text/javascript"),
     "/rostro.jpg": ("rostro.jpg", "image/jpeg"), "/cerrados.jpg": ("cerrados.jpg", "image/jpeg"),
@@ -314,6 +314,7 @@ class Liv(Coordinador):
         def tope():
             while self.decir:
                 yield {"clase": "liv", "titulo": "versión y copia", "texto": self.decir.pop(0)}
+            para_pc.noticias(lambda cual, dato, nota: recados.deja(cual, "novedades", dato, nota))      # lo que ha hecho su PC, si esto es el servidor
             while enlace.DICE:
                 yield {"clase": "liv", "titulo": "servidor", "texto": enlace.DICE.pop(0)}
             if texto := nube.aviso_tope():
@@ -338,6 +339,16 @@ class Liv(Coordinador):
                     recados.novedad(novedad)
             except Exception as exc:                  # noqa: BLE001 - lo que hace sola no tumba la tecla ni los avisos
                 averias.de_fondo(exc, donde)
+
+    def de_la_tablet(self) -> bool:
+        """En el PC, cada vez que se habla con el servidor: empezar lo que se ha pedido desde la tablet, y contar alli como va lo demas."""
+        try:
+            for titulo in para_pc.recoge(enlace.coge, lambda van: self.reparte("", van), self.hay_sitio, self.sin_empezar):
+                recados.novedad({"clase": "liv", "titulo": "pedido desde la tablet", "texto": f"He empezado lo que pediste desde la tablet: «{titulo}». Está en «Trabajar»."})
+            return para_pc.cuenta(lambda: self.trabajos()["chats"], self.que_espera)
+        except Exception as exc:                      # noqa: BLE001 - un pedido que falla no para la puesta en comun
+            averias.de_fondo(exc, "pedidos de la tablet")
+            return False
 
     def recoge(self) -> dict:
         """Lo que haya que decirle, para la ventana que pregunta."""
@@ -400,6 +411,11 @@ def _dura(audio: bytes):
     if audio[:4] != b"RIFF" or audio[8:12] != b"WAVE" or len(audio) <= 44:
         return None
     return round((len(audio) - 44) / 32000, 1)
+
+
+def _para_su_pc() -> dict:
+    """En el servidor, lo que espera a su PC o esta haciendo alli."""
+    return {"para_pc": para_pc.panel(gemela.lo_lleva_el_pc())} if lugar.nube() else {}
 
 
 def _json(dato) -> bytes:
@@ -629,7 +645,7 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
             else:
                 self._responde(_json({"planos": historial.por_plano(), "guarda": copia_plano.GUARDA, "donde": copia_plano.DONDE}))
         elif ruta == "trabajos":
-            self._responde(_json(a.trabajos()))
+            self._responde(_json({**a.trabajos(), **_para_su_pc()}))
         elif ruta == "trabajo_abre":
             # Un chat entero: lo que se pidio y lo que paso. El turno en marcha no va: lo cuenta la sesion.
             chat = str(dato.get("id") or "")
@@ -645,13 +661,17 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
             elif dato.get("hace") == "acabado":
                 tocado = {"id": str(dato.get("id") or "")}
                 a.retoma.da_por_acabado(tocado["id"])
+            elif dato.get("hace") == "pide_pc":    # desde la tablet, para que lo haga el PC
+                tocado = {"pedido": para_pc.pide(dato.get("que"), programa=dato.get("programa"))["id"]}
+            elif dato.get("hace") == "quita_pc":
+                tocado = {"pedido": para_pc.quita(str(dato.get("id") or ""))["id"]}
             else:
                 tocado = trabajos.haz(dato, a.en_marcha())
             if dato.get("hace") == "borra":
                 a.olvida_trabajo(tocado["id"])
                 informes.borra(tocado["id"])
                 maquetas.borra_chat(tocado["id"])
-            self._responde(_json({**a.trabajos(), **tocado}))
+            self._responde(_json({**a.trabajos(), **_para_su_pc(), **tocado}))
         elif ruta == "taller_imagen":
             # Una imagen para LIV, en el cuerpo; o quitar una (`quita`) o todas.
             puesta = 0
@@ -728,7 +748,7 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
             self._responde(_json({"llamada": llamada, "guardado": a.retoma.por_registrar() and faltaba, "solas": a.solas(), "marchan": sorted(a.en_marcha()), "esperan": [t["n"] for t in a.tarjetas()], **por_decir, "encargos": hechos,
                                   # Si LIV ha pedido grabar una reunion: el microfono lo tiene la ventana.
                                   "graba": graba_reunion.pedido(),
-                                  "enlace": enlace.estado(),
+                                  "enlace": enlace.estado(), "para_pc": para_pc.sello() if lugar.nube() else "",
                                   "danados": [d["que"] for d in lugar.danados()],
                                   "version_nueva": (actualiza.hay() or {}).get("version", "")}))
         elif ruta == "para":

@@ -17,9 +17,9 @@ from typing import Callable
 
 from .errores import Fallo
 from .propuesta import Propuesta
-from . import (agenda, aprendido, aprueba_acta, archivos, avisos, cobros, consumo, contactos, correo, cuaderno, declara, diario, edita, ejecuta_correo, encargos, entrega, entregado, graba_reunion,
-               habilidades, historial, informes, iniciativa, manejo, memoria, monday, monday_agentes, monday_tablero, pagado, paginas, pantallas, pc, pedidos, personalidad, plano,
-               programas, proyectos, repartir, reuniones, reuniones_vista, rutinas, tablero, taller, tareas, tiempo, vinculos, vista, whatsapp)
+from . import (agenda, aprendido, aprueba_acta, archivos, avisos, cobros, consumo, contactos, correo, cuaderno, declara, diario, edita, ejecuta_correo, encargos, entrega, entregado, gemela,
+               graba_reunion, habilidades, historial, informes, iniciativa, manejo, memoria, monday, monday_agentes, monday_tablero, pagado, paginas, pantallas, para_pc, pc,
+               pedidos, personalidad, plano, programas, proyectos, repartir, reuniones, reuniones_vista, rutinas, tablero, taller, tareas, tiempo, vinculos, vista, whatsapp)
 
 
 @dataclass(frozen=True)
@@ -1448,6 +1448,20 @@ CATALOGO = (
          "numero": {"type": "integer", "description": "Para quitar: su número en la lista."}},
         lambda a: "Olvidado: " + aprendido.quita(a.get("numero"))["regla"] if a.get("accion") == "quitar" else aprendido.dice(),
         lambda a: "olvidar algo aprendido" if a.get("accion") == "quitar" else "lo aprendido", ("accion",), recela=lambda a: a.get("accion") == "quitar"),
+    Herramienta(
+        "al_pc",
+        "Deja pedido a su PC lo que solo se puede hacer allí: AutoCAD, Revit, SketchUp, Word, Excel, sus carpetas y archivos. Lo recoge la LIV de su PC cuando esté encendido, lo hace en un "
+        "chat de «Trabajar», y aquí se ve cómo va y qué contesta. `pedir`: uno por trabajo; si son pasos de lo mismo, uno solo. `ver`: lo pedido y en qué va, para «¿cómo va lo del plano?». "
+        "`quitar`: uno, por su identificador, solo si te lo pide. Quien lo hace no ha oído esta conversación.",
+        {"accion": {"type": "string", "enum": ["pedir", "ver", "quitar"]},
+         "que": {**TEXTO, "description": "Para pedir: todo lo que hay que hacer, que se entienda solo: qué archivo, plano o proyecto, qué medidas, qué resultado. Como lo pediría ella, sin añadir nada que "
+                                         "no haya dicho. Si falta algo imprescindible, como de qué proyecto es, pregúntaselo antes."},
+         "titulo": {**TEXTO, "description": "Para pedir: de dos a seis palabras."},
+         "programa": {**TEXTO, "enum": list(taller.OFICIO), "description": "Opcional. Si es dentro de un programa de esta lista, cuál."},
+         "proyecto": {**TEXTO, "description": "Opcional. El proyecto de la persona al que pertenece."},
+         "fotos": {"type": "boolean", "description": "Opcional. Verdadero si necesita las imágenes que acaba de mandar la persona."},
+         "pedido": {**TEXTO, "description": "Para quitar: su identificador, el que sale en `ver`."}},
+        lambda a: para_pc.usa(a, gemela.lo_lleva_el_pc(), taller.ultimas), para_pc.ve, ("accion",), detalle=para_pc.detalle, recela=lambda a: a.get("accion") != "ver"),
 )
 
 # La busqueda en internet la hace Anthropic en sus servidores: aqui solo se pide.
@@ -1481,7 +1495,7 @@ SIN_TEMA = ("recordar", "olvidar", "habilidad", "guardar_habilidad", "borrar_hab
             "modelar_aparte", "colocar_ventana",
             # Abrir AutoCAD o mirar la pantalla no es querer ver «Tu PC»: la ventana se queda donde esta.
             "abrir", "ver_pantalla", "ejecutar", "usar_el_pc", "plano_autocad",
-            "cambios_en_planos", "repartir", "informe", "lo_aprendido")
+            "cambios_en_planos", "repartir", "informe", "lo_aprendido", "al_pc")
 # Con estas se esta trabajando: la ventana pasa a «Trabajar», que es donde se ve lo que se va haciendo.
 TRABAJA = ("usar_programa", "usar_el_pc", "modelar_aparte", "plano_autocad", "informe")
 _TEMA = {nombre: tema_ for tema_, nombres in TEMAS.items() for nombre in nombres}

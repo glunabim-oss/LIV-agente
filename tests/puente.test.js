@@ -137,7 +137,7 @@ async function abre(rutas={},{llave='#llave',estado={},prepara=()=>{}}={}){
   caja.globalThis=caja;caja.window=caja;               // como en un navegador
   prepara(caja);
   vm.createContext(caja);
-  vm.runInContext(ui('formato.js')+'\n'+(caja.LivEscucha?'':ui('escucha.js')+'\n')+(caja.LivAtenta?'':ui('atenta.js')+'\n')+ui('red.js')+'\n'+ui('sesion.js')+'\n'+ui('permisos.js')+'\n'+ui('ajustes.js')+'\n'+ui('buzon.js')+'\n'+ui('adjuntos.js')+'\n'+ui('voces.js')+'\n'+ui('trabajos.js')+'\n'+ui('puente.js')+'\n;globalThis.__=({ver:()=>({etapa,ocupada:ocupada(),viva,cerrada})})',caja);
+  vm.runInContext(ui('formato.js')+'\n'+(caja.LivEscucha?'':ui('escucha.js')+'\n')+(caja.LivAtenta?'':ui('atenta.js')+'\n')+ui('red.js')+'\n'+ui('sesion.js')+'\n'+ui('permisos.js')+'\n'+ui('ajustes.js')+'\n'+ui('buzon.js')+'\n'+ui('adjuntos.js')+'\n'+ui('voces.js')+'\n'+ui('para_pc.js')+'\n'+ui('trabajos.js')+'\n'+ui('puente.js')+'\n;globalThis.__=({ver:()=>({etapa,ocupada:ocupada(),viva,cerrada})})',caja);
   await new Promise(r=>setTimeout(r,20));
   const lineas=()=>ids.hablado.children.map(k=>[[k.className,...k.nombres].join(' ').trim(),k.textContent]);
   const escribe=async t=>{ids.dicho.value=t;await ids.barra.onsubmit({preventDefault(){}})};
@@ -739,6 +739,18 @@ test('Los avisos y lo que LIV ha visto sola se confirman igual: juntos, y sin re
   await late();await espera(30);
   assert.deepEqual(v.llamo('oido').map(c=>c[1].ids),[['aviso_1','cita_1','n_1','e_1'],['aviso_1','cita_1','n_1','e_1']]);
   assert.deepEqual([v.lineas().length,dichos.length],[lineas,4]);
+});
+test('En el servidor, lo que hace el PC se cuenta sin gastar voz, y la lista se vuelve a pedir cuando cambia',async()=>{
+  const dichos=[];let sello='a', van=[{id:'pp_1',clase:'pc',titulo:'tu PC',texto:'«Limpia el plano»: terminado. Quedan 14 capas.',corto:'«Limpia el plano»: terminado.'}];
+  const v=await abre({pulso:()=>({llamada:false,para_pc:sello,avisos:[],encargos:[],novedades:van.splice(0)}),oido:()=>({vale:true}),di:c=>{dichos.push(c.texto);return wav()}}), late=v.relojes.find(([,ms])=>ms===1500)[0];
+  const n=()=>v.llamo('trabajos').length, antes=n();
+  await late();await espera(30);
+  assert.equal(n(),antes,'la primera vez no hay nada nuevo');
+  assert.match(v.ids.aviso.textContent,/terminado/);
+  assert.match(v.lineas().map(l=>l[1]).join(' '),/Quedan 14 capas/);
+  assert.deepEqual(dichos,[]);
+  sello='b';await late();await late();await espera(30);
+  assert.equal(n(),antes+1);
 });
 test('Uno que no se puede pintar se lee igual, se confirma y no tapa a los demás',async()=>{
   const v=await abre({pulso:()=>({llamada:false,novedades:[{id:'n_1',clase:'cobro',titulo:'pago',texto:'Ha llegado un pago.',cobro:{}}],avisos:[{id:'aviso_1',texto:'Llamar',tarde:''}]}),oido:()=>({vale:true}),di:()=>wav()},
