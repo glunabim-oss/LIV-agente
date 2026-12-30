@@ -61,7 +61,7 @@ process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a 
   await hasta(async () => { sh('am kill lab.gela.liv');await pausa(600); return !vive(); }, 'que Android la cierre', 40);
   sh('am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n lab.gela.liv/.Ventana');
   await entra();
-  await hasta(async () => await js(`document.getElementById('codigo').value`) === CODIGO, 'el codigo otra vez', 40);
+  await hasta(async () => await js(`document.getElementById('hoja').hidden?'':document.getElementById('codigo').value`) === CODIGO, 'el codigo otra vez', 40);
   exige(true, 'si Android la rehace, el codigo no se pierde');
   exige(await js(`document.getElementById('app').hidden`), 'dentro de la app no se ofrece instalarla');
   await js(`(()=>{const p=document.getElementById('pin'),o=document.getElementById('otro');p.value=o.value='482915';document.getElementById('hoja').requestSubmit()})()`);
@@ -100,6 +100,8 @@ process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a 
   adb('push', D + '/aviso-0.bin', '/data/local/tmp/aviso.bin');
   exige(sh('CLASSPATH=/data/local/tmp/manda.dex app_process / Manda /data/local/tmp/aviso.bin').includes('mandado'), 'le llega a la app');
   const avisos = () => sh('dumpsys notification --noredact');
+  // Los que se ven ahora: Android guarda tambien los ya quitados, y esos salen con otro nombre.
+  const puesto = id => new RegExp('NotificationRecord\\([^\\n]*tag=' + id).test(avisos());
   const visto = await hasta(() => { const x = avisos(); return x.includes('tag=e_tarea') && x; }, 'el aviso en la tablet');
   exige(/Llamar a Marta/.test(visto) && /"Hecha"/.test(visto) && /"En 10 minutos"/.test(visto), 'se ve con sus dos botones');
   await hasta(() => servidor().some(x => x.voz === 'Recordatorio: Llamar a Marta.'), 'que pida la voz de LIV');
@@ -112,7 +114,8 @@ process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a 
   const boton = que => sh(`am broadcast -n lab.gela.liv/.Boton -a ${que} -d liv://aviso/${que}/e_tarea --es id e_tarea`);
   boton('luego');
   await hasta(() => servidor().filter(x => 'hecha' in x).length > 1, 'que se aplace');
-  exige(!tarea().hecha && !avisos().includes('tag=e_tarea'), '«En 10 minutos» la aplaza y quita el aviso');
+  await hasta(() => !puesto('e_tarea'), 'que se quite el aviso', 15);
+  exige(!tarea().hecha, '«En 10 minutos» la aplaza y quita el aviso');
   // Tocarlo abre lo suyo, y no lo repite.
   abre('--es aviso e_tarea');
   await entra();
@@ -148,7 +151,8 @@ process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a 
 
   // En silencio no habla.
   sh('cmd audio set-ringer-mode SILENT 2>/dev/null; cmd notification set_dnd priority');
-  exige(await js('LivApp.callado()'), 'sabe que el aparato esta en silencio');
+  await hasta(() => js('LivApp.callado()'), 'que sepa que esta en silencio', 15);
+  exige(true, 'sabe que el aparato esta en silencio');
   sh('cmd notification set_dnd off');
 
   // Cerrada del todo por Android, sigue dada de alta; y sin servidor, lo dice.
