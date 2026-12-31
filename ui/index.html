@@ -331,7 +331,6 @@
         <div class="mo-vistas" role="group" aria-label="Qué ver de los proyectos">
           <button type="button" data-escena="proyectos" aria-pressed="true">Cartera</button>
           <button type="button" data-escena="cuaderno" aria-pressed="false">Cuaderno</button>
-          <button type="button" data-escena="boletas" aria-pressed="false">Boletas</button>
         </div>
         <button type="button" class="nueva-tarea" id="obraNueva" title="Apuntar un proyecto nuevo">+ Nuevo<span> proyecto</span></button>
       </div>
@@ -931,13 +930,12 @@
       </div>
     </section>
 
-    <section class="tema" id="tBoletas" aria-label="Boletas de honorarios">
+    <section class="tema" id="tBoletas" aria-label="SII: tus boletas de honorarios y tu F29">
       <div class="cabeza">
-        <h2>Proyectos</h2>
-        <div class="mo-vistas" role="group" aria-label="Qué ver de los proyectos">
-          <button type="button" data-escena="proyectos" aria-pressed="false">Cartera</button>
-          <button type="button" data-escena="cuaderno" aria-pressed="false">Cuaderno</button>
-          <button type="button" data-escena="boletas" aria-pressed="true">Boletas</button>
+        <h2>SII</h2>
+        <div class="mo-vistas" role="group" aria-label="Qué ver al lado">
+          <button type="button" id="boVeMes" aria-pressed="true">F29 del mes</button>
+          <button type="button" id="boVeRut" aria-pressed="false">Tu RUT y conexión</button>
         </div>
         <div class="bo-mandos">
           <button type="button" class="cu-otra" id="boPega">Pegar tabla</button>
@@ -960,7 +958,6 @@
         <div class="mo-vistas" role="group" aria-label="Qué ver de los proyectos">
           <button type="button" data-escena="proyectos" aria-pressed="false">Cartera</button>
           <button type="button" data-escena="cuaderno" aria-pressed="true">Cuaderno</button>
-          <button type="button" data-escena="boletas" aria-pressed="false">Boletas</button>
         </div>
         <div class="cu-mandos" id="cuMandos">
           <input type="search" id="cuBusca" maxlength="80" autocomplete="off" placeholder="Buscar un proyecto, un cliente o un equipo…" aria-label="Buscar en el cuaderno">
@@ -1389,6 +1386,7 @@
     <button type="button" data-escena="monday" aria-pressed="false"><svg class="dib dos" viewBox="0 0 24 24" aria-hidden="true"><rect class="s" x="3" y="3.5" width="18" height="17" rx="3"/><rect class="f" x="5.5" y="6.5" width="3.5" height="11" rx="1.3"/><rect class="f" x="10.25" y="6.5" width="3.5" height="7" rx="1.3"/><rect class="f" x="15" y="6.5" width="3.5" height="9" rx="1.3"/></svg><span>Monday</span></button>
     <button type="button" data-escena="agenda" aria-pressed="false"><svg class="dib dos" viewBox="0 0 24 24" aria-hidden="true"><rect class="s" x="3" y="4.5" width="18" height="16.5" rx="3"/><path class="f" d="M3 9.500V7.500a3 3 0 0 1 3-3h1V3h2v1.500h6V3h2v1.500h1a3 3 0 0 1 3 3v2z"/><rect class="f" x="13.5" y="13.5" width="4" height="4" rx="1"/></svg><span>Agenda</span><b id="cAgenda" hidden></b></button>
     <button type="button" data-escena="proyectos" aria-pressed="false"><svg class="dib dos" viewBox="0 0 24 24" aria-hidden="true"><path class="s" d="M2.500 7A2.500 2.500 0 0 1 5 4.500h4.200l2.300 2.500H19A2.500 2.500 0 0 1 21.500 9.500V17a2.500 2.500 0 0 1-2.500 2.500H5A2.500 2.500 0 0 1 2.500 17z"/><path class="f" d="M2.500 11h19v6a2.500 2.500 0 0 1-2.500 2.500H5A2.500 2.500 0 0 1 2.500 17z"/></svg><span>Proyectos</span><b id="cProyectos" hidden></b></button>
+    <button type="button" data-escena="boletas" aria-pressed="false"><svg class="dib dos" viewBox="0 0 24 24" aria-hidden="true"><path class="s" d="M4.500 4.500A2 2 0 0 1 6.500 2.500h11a2 2 0 0 1 2 2V21.500l-2.500-1.600-2.500 1.600-2.500-1.600-2.500 1.600-2.500-1.600-2.500 1.600z"/><path class="f" d="M7.500 6.500h9v1.800h-9zM7.500 10h9v1.800h-9zM11.500 13.500h5v2.200h-5z"/></svg><span>SII</span></button>
     <button type="button" data-escena="reuniones" aria-pressed="false"><svg class="dib dos" viewBox="0 0 24 24" aria-hidden="true"><circle class="s" cx="16.5" cy="8.5" r="3.3"/><path class="s" d="M11 20a6 6 0 0 1 11 -2.800V20z"/><circle class="f" cx="8.5" cy="8.5" r="3.8"/><path class="f" d="M1.500 20a7 7 0 0 1 14 0z"/></svg><span>Reuniones</span><b id="cReuniones" hidden></b></button>
     <button type="button" data-escena="correo" aria-pressed="false"><svg class="dib dos" viewBox="0 0 24 24" aria-hidden="true"><rect class="s" x="2.5" y="5" width="19" height="14.5" rx="3"/><path class="f" d="M2.700 7.200A3 3 0 0 1 5.500 5h13a3 3 0 0 1 2.800 2.200L12 13.800z"/></svg><span>Correo</span><b id="cCorreo" hidden></b></button>
     <button type="button" data-escena="contactos" aria-pressed="false"><svg class="dib dos" viewBox="0 0 24 24" aria-hidden="true"><path class="s" d="M3.500 21a8.500 8.500 0 0 1 17 0z"/><circle class="f" cx="12" cy="7.5" r="4.5"/></svg><span>Contactos</span></button>

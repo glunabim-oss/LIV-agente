@@ -36,7 +36,7 @@ const mayuscula = t => t.charAt(0).toUpperCase() + t.slice(1);
 
 const ESCENAS = ['ella', 'monday', 'agenda', 'proyectos', 'cuaderno', 'boletas', 'reuniones', 'correo', 'contactos', 'conexiones', 'archivos', 'pc', 'tiempo', 'charla'];
 const TEMAS = ['monday', 'agenda', 'proyectos', 'cuaderno', 'boletas', 'reuniones', 'correo', 'contactos', 'conexiones', 'archivos', 'pc', 'tiempo'];      // los que LIV puede abrir sola
-const MODULO = {cuaderno:'proyectos', boletas:'proyectos', conexiones:'pc'};      // los que no tienen pestana: en cual estan
+const MODULO = {cuaderno:'proyectos', conexiones:'pc'};      // los que no tienen pestana: en cual estan
 let manos = null, escena = 'ella', previa = 'ella';      // `previa`: de donde se vino, para que el tiempo se cierre con el mismo clic
 
 /* ---------- cambiar de escena ---------- */

@@ -289,7 +289,7 @@ PROGRAMAS: tuple[Programa, ...] = (
     Programa(
         "sii", 8, "SII Chile", _ADMIN, 2, "consultas tributarias", "luego",
         nota="Sin conexión directa: el conector que hay no es del SII y no está probado con LIV, así que sigue apagado. "
-             "Tus boletas de honorarios se llevan en «Proyectos», «Boletas», con el informe que descargas del SII. Para lo demás, descarga tu registro de compras y ventas (CSV) o tu F29 (PDF) y pídeme que te lo resuma: no "
+             "Tus boletas de honorarios se llevan en la pestaña «SII», con el informe que descargas del SII. Para lo demás, descarga tu registro de compras y ventas (CSV) o tu F29 (PDF) y pídeme que te lo resuma: no "
              "hace falta tu clave. Lo revisa tu contador."),
     Programa(
         "sketchup", 9, "SketchUp", _DISENO, 2, "revisar el modelo abierto y poner equipos con permiso", "local",

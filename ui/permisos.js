@@ -188,7 +188,7 @@ function aclara(o){
   else todo.append(crea('h4', 'pm-que', dudosa ? '¿Cómo quedó este cambio?' : ciega ? 'Mira ' + este + ' antes de que siga' : 'Esto no llegó a hacerse'),
     crea('p', 'pm-donde', suyo + ' · ' + o.dibujo + ' · ' + o.cuando), crea('p', 'pm-para', o.que), ...(o.puntos.length ? [puntos(o.puntos)] : []),
     crea('p', 'pm-vuelta', dudosa ? (o.error ? suyo + ' dio un error, pero ' + (suyo === 'AutoCAD' ? 'el dibujo ha cambiado: no sé si por esto.' : 'no sé si llegó a hacer algo.')
-        : o.dijo_si ? suyo + ' dijo que estaba hecho, pero al leer ' + el + ' no lo veo así.' : 'Se cortó mientras lo hacía y no sé si ' + quien + ' lo terminó.') + ' No lo repito ni toco ' + ese + ' hasta aclararlo.' + (boleta ? ' En «Proyectos», «Boletas», te enseño las que se parecen y dices cuál es.' : '') + (o.riesgo ? ' ' + o.riesgo : '')
+        : o.dijo_si ? suyo + ' dijo que estaba hecho, pero al leer ' + el + ' no lo veo así.' : 'Se cortó mientras lo hacía y no sé si ' + quien + ' lo terminó.') + ' No lo repito ni toco ' + ese + ' hasta aclararlo.' + (boleta ? ' En «SII» te enseño las que se parecen y dices cuál es.' : '') + (o.riesgo ? ' ' + o.riesgo : '')
       : ciega ? 'Este cambio está dañado en mi historial: no sé si se hizo. No toco ' + ese + ' hasta que lo mires.'
       : 'Lo aprobaste, pero LIV se cerró antes de mandárselo a ' + quien + ': no se ha tocado nada en ' + el + '.' + (o.suelta ? ' Si aún hace falta, pídemelo otra vez.' : '')));
   if(o.copia) todo.append(crea('p', 'pm-vuelta', 'El plano de antes está en ' + o.donde + ': «' + o.copia + '».'));

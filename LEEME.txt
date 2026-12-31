@@ -885,7 +885,7 @@ el saldo.
 - «¿Cuánto queda por cobrar de…?» también vale. En $, UF, US$ o €.
 - Es lo que has pedido cobrar, no lo que te han pagado: eso está en tu banco y
   en Monday. LIV no emite la boleta ni la factura, ni cambia nada en Monday.
-  La boleta la puedes dejar preparada en «Proyectos», «Boletas».
+  La boleta la puedes dejar preparada en la pestaña «SII».
 - La cuenta se queda en este PC y entra en la copia de seguridad.
 
 ESTADOS DE PAGO SIN PAGAR. A los 15 días de mandar un estado de pago (o de
@@ -2069,10 +2069,10 @@ Lo que conviene saber:
   junta: se elige en «Cuaderno» y se ponen al día solos.
 - Un encargo aparte o una rutina no pueden mirar ni tocar los proyectos.
 
-TUS BOLETAS DE HONORARIOS
--------------------------
-Están en «Proyectos», arriba, en «Boletas». LIV las lleva y prepara lo que va
-a tu F29. No emite, no anula, no declara y no paga nada en el SII: eso lo haces
+SII: TUS BOLETAS DE HONORARIOS
+------------------------------
+Están abajo, en su propia pestaña, «SII». LIV las lleva y prepara lo que va a
+tu F29. No emite, no anula, no declara y no paga nada en el SII: eso lo haces
 tú. Es solo para boletas de honorarios de una persona; no lleva IVA.
 
 Para empezar, una vez al mes:
@@ -2341,7 +2341,7 @@ El SII no está conectado: el conector que hay no es del SII y no está probado
 con LIV. Mientras, entra tú en el SII, descarga tu registro de compras y
 ventas (CSV) o tu F29 (PDF) y pídele que te lo resuma. No hace falta que le
 des tu clave, y no se la des. Lo que salga lo revisa tu contador.
-Tus boletas de honorarios van aparte: mira «TUS BOLETAS DE HONORARIOS».
+Tus boletas de honorarios van aparte: mira «SII: TUS BOLETAS DE HONORARIOS».
 
 SketchUp, qué puedes pedirle:
 - «¿Por qué parpadean estas caras?», «¿por qué no me sale sólido?», «¿cómo

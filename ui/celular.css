@@ -24,6 +24,7 @@ body[data-celular]{--tira:64px}
 [data-celular] .temas button[aria-pressed="true"]::before{content:"";position:absolute;z-index:-1;top:3px;width:52px;height:29px;border-radius:15px;background:var(--alza)}
 [data-celular] .temas button b,[data-celular] .temas button[data-marcha]::after{position:absolute;top:0;left:calc(50% + 6px);min-width:17px;font-size:10.5px;line-height:17px;background:var(--acento);color:#fff}
 [data-celular] #temasMas{display:flex}
+[data-celular] #temas [data-escena="boletas"]{display:none}      /* las boletas se quedan en el PC */
 [data-celular] #temas :is([data-escena="proyectos"],[data-escena="reuniones"],[data-escena="contactos"],[data-escena="archivos"],[data-escena="pc"]){display:none;grid-column:span 2;order:-1}
 [data-celular][data-mas] #temas :is([data-escena="proyectos"],[data-escena="reuniones"],[data-escena="contactos"]):not([hidden]),
 [data-celular][data-mas]:not([data-nube]) #temas :is([data-escena="archivos"],[data-escena="pc"]):not([hidden]){display:flex}

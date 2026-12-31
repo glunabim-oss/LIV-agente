@@ -1,5 +1,5 @@
 'use strict';
-/* Las boletas de honorarios y cada mes del F29: tercera vista de Proyectos.
+/* La pestana «SII»: las boletas de honorarios y cada mes del F29.
      LivBoletas.arranca(manos)    una vez, al abrir
      LivBoletas.trae(mes)         pedir el mes que se mira; sin el, el de ahora mismo en pantalla
    manos = {escena(datos), boletas(cuerpo), subeBoleta(archivo, para, cual), cual()}.
@@ -100,7 +100,7 @@ function pinta_lista(p){
   const elige = opciones(p.meses.map(x => [x.mes, x.nombre.charAt(0).toUpperCase() + x.nombre.slice(1) + ' · ' + x.como]), p.mes);
   if(!p.meses.some(x => x.mes === p.mes)){ const o = crea('option', '', m.nombre); o.value = p.mes; elige.prepend(o); elige.value = p.mes; }
   elige.ariaLabel = 'Qué mes'; elige.onchange = () => trae(elige.value);
-  sale.push(crea('div', 'bo-mes', elige, boton('ca-liso', 'F29 del mes', () => mira({que:'mes'})), boton('ca-liso', 'Tu RUT y conexión', () => mira({que:'ajustes'}))));
+  sale.push(crea('div', 'bo-mes', elige));
   if(p.practica) sale.push(crea('p', 'bo-aviso', chapa('Práctica', 'prueba'), ' Estás practicando: nada de lo que emitas aquí llega al SII ni entra en las cuentas.'));
   if(p.raros) sale.push(crea('p', 'bo-aviso mal', 'Hay ' + cuantas(p.raros, 'boleta guardada que no entiendo', 'boletas guardadas que no entiendo') + '. No la' + (p.raros === 1 ? '' : 's') + ' cuento ni la' + (p.raros === 1 ? '' : 's') + ' borro.'));
   sale.push(...p.dudas.map(duda));
@@ -256,12 +256,16 @@ function pinta(){
   v.mes = v.panel.mes;
   $('boLado').toggleAttribute('data-hoja', v.lado.que !== 'mes');      // en una columna, la hoja abierta va delante
   $('boLado').replaceChildren(...HOJAS[v.lado.que](v.panel).filter(Boolean));
+  $('boVeMes').setAttribute('aria-pressed', String(v.lado.que !== 'ajustes'));
+  $('boVeRut').setAttribute('aria-pressed', String(v.lado.que === 'ajustes'));
   pinta_lista(v.panel);                              // despues: la hoja puede haber vuelto al mes
 }
 
 function arranca(m){
   manos = m;
   $('boNueva').onclick = () => { if(v.panel) mira({que:'forma'}); };
+  $('boVeMes').onclick = () => { if(v.panel) mira({que:'mes'}); };
+  $('boVeRut').onclick = () => { if(v.panel) mira({que:'ajustes'}); };
   $('boImporta').onclick = importa;
   $('boPega').onclick = () => { if(v.panel) mira({que:'pega'}); };
 }

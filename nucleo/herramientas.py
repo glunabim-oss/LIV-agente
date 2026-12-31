@@ -106,7 +106,7 @@ def _leido(ruta, que: str) -> None:
 
 # Los paneles de la ventana, con el nombre que les da ui/escenas.js.
 PANELES = {"ella": "la pantalla principal", "agenda": "el calendario, las tareas y los avisos", "proyectos": "sus proyectos",
-           "cuaderno": "el cuaderno: cada cliente con sus proyectos y sus equipos", "boletas": "sus boletas de honorarios y cada mes del F29", "reuniones": "las reuniones y sus actas", "correo": "su correo", "contactos": "sus contactos",
+           "cuaderno": "el cuaderno: cada cliente con sus proyectos y sus equipos", "boletas": "el SII: sus boletas de honorarios y cada mes del F29", "reuniones": "las reuniones y sus actas", "correo": "su correo", "contactos": "sus contactos",
            "monday": "su Monday: cómo va cada tablero", "conexiones": "los programas conectados", "archivos": "los archivos y los encargos", "pc": "el equipo",
            "tiempo": "el informe del tiempo en su ciudad",
            "charla": "el sitio de trabajo, con la conversación entera y el programa con el que se está"}
@@ -1761,7 +1761,7 @@ CATALOGO = (
     Herramienta(
         "emitir_boleta",
         "Emite una boleta ya preparada, o anula una emitida, con el permiso de la persona. Solo si lo pide. No sale al llamarla: ella ve la boleta entera y la aprueba. Si dice que no se sabe si salió, "
-        "no la repitas ni prepares otra igual: se aclara en «Boletas». Hoy LIV solo puede hacerlo en el SII de práctica, que no es real.",
+        "no la repitas ni prepares otra igual: se aclara en «SII». Hoy LIV solo puede hacerlo en el SII de práctica, que no es real.",
         {"boleta": {**TEXTO, "description": "Su id: p_… para emitir, b_… para anular."}, "que": {"type": "string", "enum": ["emitir", "anular"]},
          "causa": {"type": "integer", "enum": [1, 2, 3], "description": "Al anular: 1, no se pagó; 2, no se hizo el trabajo; 3, error al escribirla."}},
         ejecuta_boleta.usa, lambda a: "anular una boleta" if a.get("que") == "anular" else "emitir una boleta", ("boleta",), permiso=True, sale=True, propone=ejecuta_boleta.propone),

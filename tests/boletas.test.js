@@ -23,6 +23,7 @@ class El{
   replaceChildren(...k){this.children=[...k]}
   click(){this.pulsado=true}
   toggleAttribute(){}
+  setAttribute(k,x){this[k]=x}
   get textContent(){return this._texto+this.children.map(k=>typeof k==='string'?k:k.textContent).join('')}
   set textContent(v){this._texto=String(v);this.children=[]}
   todos(){return this.children.flatMap(k=>typeof k==='string'?[]:[k,...k.todos()])}
@@ -149,7 +150,7 @@ test('Emitida no es cobrada: el cobro lo apunta la persona, y lo presentado y lo
 
 test('La conexión dice por qué está apagada, y nunca se pide la clave',async()=>{
   const v=await abre();
-  await v.pulsa('boLista','Tu RUT y conexión');
+  v.ids.boVeRut.onclick();
   assert.match(v.lado(),/Apagada: LIV no emite boletas reales.*Que aceptes un proveedor.*Tu clave del SII no se la des a LIV/);
   assert.equal(v.ids.boLado.todos().some(e=>e.type==='password'),false);
 });

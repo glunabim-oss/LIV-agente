@@ -49,7 +49,7 @@ def _claro(fallo: Fallo, dice: str) -> Fallo:
 def _en_boleta(fallo: Fallo) -> Fallo:
     """El control habla de planos. Lo mismo, dicho de una boleta."""
     if fallo.code == "PLANO_SIN_ACLARAR":
-        dice = "Hay una boleta que no sé si salió. Hasta aclararlo no emito ni anulo ninguna: míralo en su tarjeta, en «Boletas»."
+        dice = "Hay una boleta que no sé si salió. Hasta aclararlo no emito ni anulo ninguna: míralo en su tarjeta, en «SII»."
         return _claro(Fallo(dice + " No he hecho nada.", "BOLETA_SIN_ACLARAR", 409), dice)
     if fallo.code == "PLANO_OCUPADO":
         return Fallo("Ahora mismo se está emitiendo o anulando otra boleta. No he hecho nada.", "BOLETA_EN_MARCHA", 409)
@@ -282,8 +282,8 @@ def _duda(c, datos: dict) -> Fallo:
     mas = (f" En el listado hay una nueva igual, la n.º {son[0]}: di si es esa." if len(son) == 1 else f" En el listado hay varias nuevas iguales ({', '.join(map(str, son))}): di cuál es." if son
            else " En el listado no hay ninguna nueva como esa, pero aún podría aparecer.")
     dice = f"NO SÉ si la boleta salió: {c.nombre[:1].lower() + c.nombre[1:]} no llegó a confirmarlo.{mas}"
-    return _claro(Fallo(dice + " No la repitas ni prepares otra igual: díselo a la persona con esas palabras. Lo aclara ella en su tarjeta, en «Boletas».", "BOLETA_DUDA", 502),
-                  dice + " No la repito: tienes la tarjeta en «Boletas».")
+    return _claro(Fallo(dice + " No la repitas ni prepares otra igual: díselo a la persona con esas palabras. Lo aclara ella en su tarjeta, en «SII».", "BOLETA_DUDA", 502),
+                  dice + " No la repito: tienes la tarjeta en «SII».")
 
 
 def _anula(c, d: dict) -> dict:
@@ -308,7 +308,7 @@ def _anula(c, d: dict) -> dict:
         hecho.apunte.observa(op.COMO_EL_RESULTADO if estado in (ANULADA, PENDIENTE) else op.COMO_ANTES if estado else op.ILEGIBLE, estado not in (ANULADA, PENDIENTE), {"estado": estado})
         if estado not in (ANULADA, PENDIENTE):
             dice = "NO SÉ si la boleta se anuló: no llegó a confirmarlo" + (", y en el listado sigue vigente. Aún podría cambiar." if estado else ", y no puedo leer el listado.")
-            raise _claro(Fallo(dice + " No lo repitas.", "BOLETA_DUDA", 502), dice + " No lo repito: tienes la tarjeta en «Boletas».")
+            raise _claro(Fallo(dice + " No lo repitas.", "BOLETA_DUDA", 502), dice + " No lo repito: tienes la tarjeta en «SII».")
         dicho = estado
     if dicho in (ANULADA, PENDIENTE):
         boletas.pon_estado(b["id"], cual, dicho, boletas.hoy().isoformat() if dicho == ANULADA else "")
@@ -375,7 +375,7 @@ def es_la(cual: str, folio) -> str:
 
 
 def dudas() -> list[dict]:
-    """Lo que espera a que la persona lo aclare, para su tarjeta en «Boletas»."""
+    """Lo que espera a que la persona lo aclare, para su tarjeta en «SII»."""
     out = []
     for f in almacen.lista(60, solo_abiertas=True, de=SITIOS):
         if f.op.estado == "incierta" and f.op.accion in ACCIONES:

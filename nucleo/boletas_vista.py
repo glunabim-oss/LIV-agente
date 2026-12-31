@@ -260,7 +260,7 @@ def consulta(a: dict) -> str:
     ejecuta.al_dia()
     todo, que = boletas._todo(), str(a.get("que") or "mes")
     dudas = sum(not d["practica"] for d in ejecuta.dudas())
-    aviso = "\nOJO: hay una boleta que no se sabe si salió. Se aclara en «Boletas»." if dudas else ""
+    aviso = "\nOJO: hay una boleta que no se sabe si salió. Se aclara en «SII»." if dudas else ""
     if que == "por_cobrar":
         son = [(b, c) for b in boletas.de_verdad(todo) if (c := cobros.cuenta(b))["como"] in (cobros.SIN, cobros.PARTE) and b["estado"] != ANULADA]
         if not son:
@@ -287,11 +287,11 @@ def prepara(a: dict) -> str:
     dato = {k: a[k] for k in ("rut", "nombre", "glosa", "bruto", "liquido", "modalidad", "fecha", "proyecto") if a.get(k) not in (None, "")}
     todo = boletas._todo()
     if a.get("nombre") and not a.get("rut") and not a.get("boleta") and not boletas.como_la_ultima(todo, a["nombre"]):
-        raise Fallo(f"No tengo el RUT de «{str(a['nombre'])[:60]}», y no lo invento. Pídeselo a la persona, o que lo escriba ella en «Boletas».", "BOLETA_RUT", 400)
+        raise Fallo(f"No tengo el RUT de «{str(a['nombre'])[:60]}», y no lo invento. Pídeselo a la persona, o que lo escriba ella en «SII».", "BOLETA_RUT", 400)
     b = boletas.prepara(dato, str(a.get("boleta") or ""))
     todo = boletas._todo()
     c = ejecuta.conector(todo)
-    sigue = ("La persona la revisa y la emite ella en el SII desde «Boletas»: LIV hoy no puede emitir." if c.falta() else "Si pide emitirla, usa emitir_boleta con ese id: es de PRÁCTICA, no llega al SII."
+    sigue = ("La persona la revisa y la emite ella en el SII desde «SII»: LIV hoy no puede emitir." if c.falta() else "Si pide emitirla, usa emitir_boleta con ese id: es de PRÁCTICA, no llega al SII."
              if not c.real else "Si pide emitirla, usa emitir_boleta con ese id.")
     return "\n".join([f"Preparada [{b['id']}]. NO está emitida.", *(f"{k}: {v}" for k, v in ejecuta.renglones(todo, b) if k != "Su RUT"), *("OJO: " + x for x in ejecuta.ojos(todo, b)), sigue])
 

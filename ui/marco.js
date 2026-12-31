@@ -100,7 +100,7 @@ const DICE = {
     if(p) return ['La próxima entrega es «' + p.nombre + '», ' + el_dia(p.dia) + '.', p.n ? 'Abrir proyecto' : 'Ver en Monday', p.n ? 'proyecto' : 'monday', p];
     return ['Ningún proyecto en marcha tiene fecha de entrega.', 'Nuevo proyecto', 'obra'];
   },
-  boletas:() => ['Tus boletas de honorarios y lo que va al F29.', 'Volver a Proyectos', 'proyectos'],
+  boletas:() => ['Tus boletas de honorarios y lo que va a tu F29. No emito, no declaro ni pago nada por ti.', '', ''],
   cuaderno:() => ['Lo que sabemos de cada proyecto, en un sitio.', 'Volver a Proyectos', 'proyectos'],
   reuniones(d){
     const c = (Array.isArray(d.agenda) ? d.agenda : []).find(x => x.hora && x.dia);

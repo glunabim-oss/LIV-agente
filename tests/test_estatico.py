@@ -217,7 +217,7 @@ class PaginaTests(unittest.TestCase):
         self.assertIn('body:has(#hablado .llave) .saldos{display:none}', hoja)
 
     def test_the_modules_have_an_icon_and_a_plain_name(self):
-        # Las nueve pestañas del diseño, y LIV delante: dibujo y nombre escrito normal, y la abierta se distingue sin depender del color solo.
+        # Las nueve pestañas del diseño, la del SII, y LIV delante: dibujo y nombre escrito normal, y la abierta se distingue sin depender del color solo.
         hoja = re.sub(r"/\*.*?\*/", "", (UI / "cara.css").read_text(encoding="utf-8"), flags=re.S)
         boton = re.search(r"\.temas button\{([^}]*)\}", hoja).group(1)
         self.assertNotIn("uppercase", boton)
@@ -228,7 +228,7 @@ class PaginaTests(unittest.TestCase):
         nav = pagina[pagina.index('<nav class="temas"'):]
         nav = nav[:nav.index("</nav>")]
         self.assertEqual(re.findall(r'data-escena="(\w+)" aria-pressed="false"><svg class="dib dos".*?</svg><span>([^<]+)</span>', nav),
-                         [("ella", "LIV"), ("charla", "Trabajar"), ("monday", "Monday"), ("agenda", "Agenda"), ("proyectos", "Proyectos"), ("reuniones", "Reuniones"),
+                         [("ella", "LIV"), ("charla", "Trabajar"), ("monday", "Monday"), ("agenda", "Agenda"), ("proyectos", "Proyectos"), ("boletas", "SII"), ("reuniones", "Reuniones"),
                           ("correo", "Correo"), ("contactos", "Contactos"), ("archivos", "Archivos"), ("pc", "Tu PC")])
         # Cada dibujo, en sus dos tonos: la masa y el detalle.
         for dibujo in re.findall(r"<svg.*?</svg>", nav):
