@@ -18,7 +18,7 @@ from typing import Callable
 from .errores import Fallo
 from .propuesta import Propuesta
 from . import (agenda, aprendido, aprueba_acta, archivos, avisos, balance, buzones, cobros, consumo, contactos, correo, cuaderno, declara, diario, documentos, edita, ejecuta_correo, encargos, entrega, entregado, figuras, gemela,
-               graba_reunion, habilidades, hilo, historial, informes, iniciativa, manejo, memoria, monday, monday_agentes, monday_tablero, obra_chats, pagado, paginas, pantallas, para_pc, pc,
+               graba_reunion, habilidades, hilo, historial, informes, iniciativa, manejo, memoria, monday, monday_agentes, monday_tablero, obra_chats, pagado, papel, paginas, pantallas, para_pc, pc,
                pedidos, personalidad, plano, programas, proyectos, remite, repartir, reuniones, reuniones_vista, rutinas, tablero, taller, tareas, tiempo, vinculos, vista, whatsapp)
 
 
@@ -90,6 +90,12 @@ class Herramienta:
 MIRAN = frozenset({"equipo", "ver_pantalla", "buscar_archivos", "leer_archivo", "mirar_archivo", "avisos_puestos", "habilidad", "tiempo_que_hace", "pensar_a_fondo",
                    "lo_hablado", "correo", "leer_correo", "agenda", "tareas", "contactos", "proyectos", "reuniones", "programas", "leer_chat", "leer_pagina", "mirar_web",
                    "moverse", "mostrar", "monday", "consumo", "cuaderno", "usar_programa", "plano_autocad", "cambios_en_planos", "entregas", "pagos"})
+
+
+def _dejado(ruta, que: str) -> None:
+    """LIV ha dejado un documento: a los ultimos archivos, y a la vista al acabar."""
+    tablero.anota_archivo(ruta, que)
+    papel.dejado(ruta, que)
 
 
 def _leido(ruta, que: str) -> None:
@@ -400,7 +406,8 @@ CATALOGO = (
         "que ya exista. Para cuando el usuario pida que le apuntes o le redactes algo en un "
         "archivo; un informe, no: ese va con `informe`. La extensión del nombre decide el tipo: .docx es un Word de verdad (para "
         "un acta, una carta), .xlsx un Excel de verdad (para una tabla con cuentas), y "
-        ".txt, .md o .csv texto tal cual.",
+        ".txt, .md o .csv texto tal cual. Los Word y Excel los ve al momento en la conversación, con "
+        "botones para guardarlos en PDF y abrirlos: no los repitas ni se los describas.",
         {"nombre": {**TEXTO, "description": "Nombre del archivo con su extensión, sin ruta: "
                                             "«acta obra.docx», «cargas.xlsx», «notas.txt»."},
          "contenido": {**TEXTO, "description":
@@ -414,7 +421,7 @@ CATALOGO = (
                        "Para lo demás, el texto tal cual."},
          "logo": {**TEXTO, "description": "Opcional, para un .docx: el logo que va arriba de cada página. La ruta de la imagen en su "
                                           "PC, «enviada:nombre», o «logo GELA», que ya lo tienes."}},
-        lambda a: archivos.escribir(a.get("nombre", ""), a.get("contenido", ""), tablero.anota_archivo, a.get("logo", "")),
+        lambda a: archivos.escribir(a.get("nombre", ""), a.get("contenido", ""), _dejado, a.get("logo", "")),
         lambda a: "archivo nuevo · " + _corta(a.get("nombre")), ("nombre", "contenido")),
     Herramienta(
         "recordar",
@@ -1076,7 +1083,7 @@ CATALOGO = (
                  "columna": {"type": "integer", "description": "Número de columna, contando desde 1."},
                  "valores": {"type": "array", "items": {**TEXTO, "description": "Lo que va en una celda."},
                              "description": "Lo que va en cada celda de la fila nueva, en orden."}}}}},
-        lambda a: edita.word(a.get("archivo"), a.get("cambios"), tablero.anota_archivo),
+        lambda a: edita.word(a.get("archivo"), a.get("cambios"), _dejado),
         lambda a: "cambiar Word · " + _corta(Path(str(a.get("archivo") or "").replace("\\", "/")).name, 50),
         ("archivo", "cambios"), sale=True, detalle=edita.detalle, recela=lambda a: True),
     Herramienta(
@@ -1095,7 +1102,7 @@ CATALOGO = (
                                                  "15%, una fecha como 2026-12-24, una fórmula como =SUMA(B2:B9), o vacío para borrarla."},
                  "sobre_formula": {"type": "boolean", "description": "true solo si la persona quiere que ese valor sustituya a la "
                                                                      "fórmula que hay en la celda."}}}}},
-        lambda a: edita.excel(a.get("archivo"), a.get("cambios"), tablero.anota_archivo),
+        lambda a: edita.excel(a.get("archivo"), a.get("cambios"), _dejado),
         lambda a: "cambiar Excel · " + _corta(Path(str(a.get("archivo") or "").replace("\\", "/")).name, 50),
         ("archivo", "cambios"), sale=True, detalle=edita.detalle, recela=lambda a: True),
     Herramienta(
@@ -1103,7 +1110,7 @@ CATALOGO = (
         "Pasa un Word o un Excel a PDF, al lado del original, para revisarlo o mandarlo. Lo hace el Word o el "
         "Excel de este PC.",
         {"archivo": {**TEXTO, "description": "Ruta completa del Word o del Excel."}},
-        lambda a: edita.pdf(a.get("archivo"), tablero.anota_archivo),
+        lambda a: edita.pdf(a.get("archivo"), _dejado),
         lambda a: "a PDF · " + _corta(Path(str(a.get("archivo") or "").replace("\\", "/")).name, 50),
         ("archivo",), recela=lambda a: True),
     Herramienta(
@@ -1559,8 +1566,7 @@ TEMAS = {
     "reuniones": ("reuniones", "grabar_reunion", "reunion_de_archivo", "usar_acta"),
     "conexiones": ("programas", "usar_programa"),
     "monday": ("monday", "monday_anotar", "monday_agente", "monday_responder", "monday_subir"),
-    "archivos": ("buscar_archivos", "leer_archivo", "escribir_archivo", "mirar_archivo", "encargar", "encargos",
-                 "editar_word", "editar_excel", "pdf_de_revision", "archivar_entregable", "leer_chat"),
+    "archivos": ("buscar_archivos", "leer_archivo", "mirar_archivo", "encargar", "encargos", "archivar_entregable", "leer_chat"),
     "pc": ("equipo",),
     "tiempo": ("tiempo_que_hace",),
 }
@@ -1571,6 +1577,8 @@ SIN_TEMA = ("recordar", "olvidar", "habilidad", "guardar_habilidad", "borrar_hab
             "modelar_aparte", "colocar_ventana",
             # Abrir AutoCAD o mirar la pantalla no es querer ver «Tu PC»: la ventana se queda donde esta.
             "abrir", "ver_pantalla", "ejecutar", "usar_el_pc", "plano_autocad",
+            # Un documento se ve en la misma conversacion (papel.py): no hay que irse a «Archivos».
+            "escribir_archivo", "editar_word", "editar_excel", "pdf_de_revision",
             "cambios_en_planos", "repartir", "informe", "lo_aprendido", "al_pc", "ordenar_chats")
 # Con estas se esta trabajando: la ventana pasa a «Trabajar», que es donde se ve lo que se va haciendo.
 TRABAJA = ("usar_programa", "usar_el_pc", "modelar_aparte", "plano_autocad", "informe")

@@ -751,6 +751,18 @@ B14 el precio nuevo». Cómo lo hace:
 - Guarda antes lo que tengas abierto: LIV lee lo que hay en el disco.
 - El PDF lo hace el Word o el Excel de tu PC (o LibreOffice).
 
+LO QUE HACE SE VE AHÍ MISMO. Al crear o cambiar un Word, un Excel o un PDF, su
+documento sale en la conversación, página a página, como en papel:
+- «Guardar en PDF»: un clic, queda al lado del documento y se abre.
+- «Editar en Word» (o en Excel) lo abre en su programa. Cuando guardes y
+  vuelvas a LIV, la vista se pone al día sola.
+- «Pedir un cambio» te deja la frase empezada; la copia nueva ocupa el sitio
+  de la anterior.
+- «Ver grande» enseña todas las páginas seguidas. «Carpeta» la abre, y
+  «Cerrar» quita la vista, no el documento.
+- La vista la hace el Word o el Excel de tu PC: la primera vez tarda unos
+  segundos. Solo se ve en el PC donde está el documento.
+
 LOGOS E IMÁGENES EN UN WORD, en uno nuevo o en uno que ya tienes: «pon el
 logo de GELA arriba de cada página», «pon esta foto debajo del punto 3»,
 «cambia el logo por el que te he mandado», «quita la imagen 2».

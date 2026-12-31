@@ -97,6 +97,8 @@ def resume(eventos: list) -> list:
                          **({"plano": str(ev["plano"])} if ev.get("plano") else {})})
         elif que in ("nota", "fallo", "mientras", "con"):
             sale.append({k: v for k, v in ev.items() if k in ("t", "d", "codigo")})
+        elif que == "papel":                      # un documento a la vista: cual es, no como esta
+            sale.append({"t": "papel", "papel": {k: str(ev["papel"].get(k) or "") for k in ("id", "nombre", "clase")}})
         elif que == "parado":
             sale.append({"t": "parado"})
         elif que == "fin":

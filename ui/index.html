@@ -25,6 +25,7 @@
 <script defer src="/gasto.js"></script>
 <script defer src="/aprende.js"></script>
 <script defer src="/maqueta.js"></script>
+<script defer src="/papel.js"></script>
 <script defer src="/carta.js"></script>
 <script defer src="/equipo.js"></script>
 <script defer src="/cielo.js"></script>
@@ -1388,6 +1389,10 @@
   <dialog class="cv-hoja" id="mqHoja" aria-labelledby="mqTitulo">
     <div class="cv-arriba"><h2 id="mqTitulo"></h2><span>Arrastra para girarlo, rueda para acercar, pulsa una pieza para saber cuál es</span><button type="button" class="tr-liso" id="mqCierra">Cerrar</button></div>
     <div class="mq-dentro" id="mqDentro"></div>
+  </dialog>
+  <dialog class="cv-hoja vd-entera" id="vdHoja" aria-labelledby="vdTitulo">
+    <div class="cv-arriba"><h2 id="vdTitulo"></h2><span id="vdCuantas"></span><button type="button" class="tr-liso" id="vdCierra">Cerrar</button></div>
+    <div class="vd-dentro" id="vdDentro" tabindex="0"></div>
   </dialog>
   <dialog class="cv-hoja" id="cvHoja" aria-labelledby="cvTitulo">
     <div class="cv-arriba"><h2 id="cvTitulo"></h2><span>Rueda para acercar, arrastra para moverte, doble clic para verlo entero</span><button type="button" class="tr-liso" id="cvCierra">Cerrar</button></div>

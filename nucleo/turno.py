@@ -9,7 +9,7 @@ import queue
 import threading
 import time
 
-from . import al_terminar, aprende, averias, habla, hilo, lugar, hoja, maquetas, nube, registro, sesion, trabajos, trabajos_vista
+from . import al_terminar, aprende, averias, habla, hilo, lugar, hoja, maquetas, nube, papel, registro, sesion, trabajos, trabajos_vista
 from .errores import Fallo
 
 
@@ -86,6 +86,8 @@ class Cuenta:
             suya = maquetas.del_turno(v.chat) if v.chat else None      # lo que ha dibujado y no esta puesto, para verlo
             if suya:
                 self._linea({"t": "maqueta", "maqueta": suya})
+            for x in papel.del_turno(v.sesion.id, v.chat or ""):      # y los documentos que ha dejado
+                self._linea({"t": "papel", "papel": x})
             espera = a.queda_esperando(v)          # acabar el turno no es acabar lo que se pidio
             if v.chat and not a.registra(v, v.sesion.turno("")["eventos"] + [{"t": "fin", **fin}], espera):
                 self._linea({"t": "nota", "d": trabajos_vista.SIN_REGISTRAR})

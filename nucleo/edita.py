@@ -271,10 +271,13 @@ def pdf(archivo, al_tocar=None) -> str:
     return f"PDF hecho: {hace_pdf(archivo, al_tocar)}."
 
 
-def hace_pdf(archivo, al_tocar=None) -> Path:
+def hace_pdf(archivo, al_tocar=None, hecho: bytes = b"") -> Path:
+    """El PDF, al lado del documento. `hecho`: el que ya se hizo para verlo, si el documento sigue igual."""
     real = _coge(archivo, WORD + EXCEL, "Word o Excel")
-    with tempfile.TemporaryDirectory(prefix="liv-pdf-", ignore_cleanup_errors=True) as carpeta:
-        datos = _a_pdf(real, Path(carpeta)).read_bytes()
+    datos = hecho
+    if not datos:
+        with tempfile.TemporaryDirectory(prefix="liv-pdf-", ignore_cleanup_errors=True) as carpeta:
+            datos = _a_pdf(real, Path(carpeta)).read_bytes()
     if not datos.startswith(b"%PDF"):
         raise Fallo("No ha salido el PDF.", "PDF_FALLO", 502)
     destino, n = real.with_suffix(".pdf"), 1

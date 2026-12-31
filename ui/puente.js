@@ -683,6 +683,24 @@ function ensenaMaqueta(m,callado=false){
     avisoDe='trabajo';
   }
 }
+// Un documento que LIV ha dejado: sus páginas en la conversación. El mismo otra vez sale una sola vez, donde se tocó por última vez.
+const elPapel=id=>[...$('hablado').children,...$('fondo').children].find(k=>k.dePapel===id);
+function ensenaPapel(d,hilo){
+  const antes=elPapel(d.id);
+  if(antes)antes.remove();
+  const pieza=LivPapel.tarjeta(d,{pide:cuerpo=>dame('papel',cuerpo),foto:async(id,pagina)=>URL.createObjectURL(await(await pide('papel_imagen',{id,pagina})).blob()),
+    cambia:async texto=>{if(esChat(hilo))await verHilo(hilo);LivEscenas.escribir(true);$('dicho').value=texto;$('dicho').focus()},
+    quita:()=>{pieza.remove();miraHilos();LivAhora.pinta()}},!repaso);
+  pieza.dePapel=d.id;
+  sitioDe(hilo).append(deHilo(pieza,hilo));
+  miraHilos();
+  if(repaso)return;
+  // Si para hacerlo ha mirado tus archivos, la ventana se fue a ese panel: vuelve a donde lo pediste.
+  if(hilo==='liv'&&LivEscenas.cual()==='archivos'){LivEscenas.pon('ella');return}
+  // Desde otro panel la conversación no se ve: se dice que está, con el paso para verlo.
+  if(!['ella','charla'].includes(LivEscenas.cual()))aviso('«'+d.nombre+'» está listo.',true,[{texto:'Ver',hace:()=>{aviso();verHilo(hilo)}}],true);
+}
+window.addEventListener?.('focus',()=>LivPapel.mira());
 // LIV se cierra y se vuelve a abrir en otra ventana: esta ya no sirve. Si el navegador no deja cerrarla, se dice.
 function seReinicia(){
   cuelga();calla();
@@ -929,6 +947,7 @@ function pasa(ev){
     case 'permiso': if(!repaso){if(!lejos()){LivTablero.paso({ve:ev.ve,espera:true});LivEscenas.paso(ev);LivInforme.ve('chat')}LivPermisos.pon({...ev,hilo:esChat(T.hilo)?T.hilo:''})} T.parrafo=null; break;
     case 'retira': LivPermisos.quita(ev.n); break;      // hay otra tarjeta en su lugar
     case 'maqueta': if(!laMaqueta(ev.maqueta.id))ensenaMaqueta(ev.maqueta,true);T.maqueta=ev.maqueta.id;T.parrafo=null;break;
+    case 'papel': ensenaPapel(ev.papel,T.hilo);T.papel=ev.papel.id;T.parrafo=null;break;
     case 'operacion': if(!repaso)LivPermisos.aclara(ev.operacion); T.parrafo=null; break;
     // Has dicho que pare: lo que esperaba tu permiso de eso ya no vale.
     case 'parado':
@@ -955,7 +974,8 @@ function pasa(ev){
       if(ev.como==='fallo'&&!T.mal)aviso('Esto se ha cortado por un fallo mío. Mira qué he llegado a hacer y pídemelo otra vez.',true);
       if(!lejos())LivTablero.fin(ev); if(proActiva())consumoVoz();
       // El modelo es lo que se viene a ver: queda desde su principio, aunque debajo haya medidas que leer.
-      if(T.maqueta&&laMaqueta(T.maqueta)&&seVe(T.hilo))alaVista($('hablado'),laMaqueta(T.maqueta)); break;
+      if(T.maqueta&&laMaqueta(T.maqueta)&&seVe(T.hilo))alaVista($('hablado'),laMaqueta(T.maqueta));
+      else if(T.papel&&elPapel(T.papel)&&T.hilo===hiloDeAqui())alaVista($('hablado'),elPapel(T.papel)); break;
     // Algo que esta ventana no conoce no se calla: lo normal es que LIV se haya actualizado y la ventana no.
     default: aviso('LIV me ha mandado algo que esta ventana no conoce. Pulsa F5 para ponerla al día: no se pierde nada.',true);
   }

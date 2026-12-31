@@ -144,8 +144,10 @@ process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a 
   abre('--es aviso e_tarea');
   await entra();
   await hasta(() => js(`document.body.dataset.escena==='agenda'`), 'la agenda', 40);
-  exige(await js(`!sessionStorage.getItem('liv-abre')`), 'tocar el aviso abre la tarea en la agenda');
   await hasta(() => js(`document.getElementById('citaHoja').open`), 'la ficha de la tarea', 20);
+  // Se da por atendido cuando la ficha ya esta: en un aparato lento, un momento despues de verse la agenda.
+  await hasta(() => js(`!sessionStorage.getItem('liv-abre')`), 'que el aviso quede atendido', 20);
+  exige(true, 'tocar el aviso abre la tarea en la agenda');
   exige(await js(`[...document.querySelectorAll('#citaDentro button')].some(b=>b.textContent==='Postergar')`), 'y con ella su ficha, para contestarla');
   foto('3-tocado');
   exige(servidor().filter(x => x.voz).length === 1, 'y no lo dice dos veces');

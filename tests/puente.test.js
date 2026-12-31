@@ -111,6 +111,7 @@ async function abre(rutas={},{llave='#llave',estado={},prepara=()=>{}}={}){
       :(...datos)=>{(caja.citas=caja.citas||[]).push([cual,...JSON.parse(JSON.stringify(datos))]);return cual!=='avisa'||!!(datos[0].cual||datos[0].cita&&datos[0].cita.titulo)}}),
     LivReuniones:new Proxy({},{get:(_,cual)=>(...datos)=>{reuniones.push([cual,...datos])}}),
     // El sitio de trabajo, fingido: `caja.fotos` son las imágenes puestas para mandarle.
+    LivPapel:{mira(){},tarjeta:(d,m,ya)=>{const e=new El('section');e.textContent=d.nombre;(caja.papeles=caja.papeles||[]).push([d,m,ya]);return e}},
     LivInforme:{arranca(){},pinta(...a){(caja.informes=caja.informes||[]).push(a)},fuera(){},ve(){},turno(){}},
     LivPlanos:{arranca:m=>{caja.planos=m},pinta(){}},
     LivCompara:{arranca:m=>{caja.compara=m},pieza:cual=>{(caja.planosVistos=caja.planosVistos||[]).push(cual);const e=new El('div');e.className='cv';return e}},
@@ -3341,6 +3342,22 @@ test('Lo de trabajo no sale en la pantalla de LIV: un modelo listo se avisa ahí
   await new Promise(r=>setTimeout(r,10));
   assert.deepEqual([e.donde,hablando(),v.ids.aviso.hidden,v.ids.hablado.children[0].hilo],['charla',true,true,'trabajo']);
   v.caja.LivEscenas.pon('ella');assert.equal(hablando(),false);
+});
+test('Un documento que LIV deja sale una vez, detrás de su respuesta; desde otro panel se avisa',async()=>{
+  const papel=n=>({t:'papel',papel:{id:'d_1',nombre:n,clase:'Word'}});
+  const e=enEscena(), v=e.v=await abre({turno:()=>[{t:'texto',d:'Listo.'},papel('Oferta.docx'),FIN],papel:()=>({})},{prepara:caja=>e.pon(caja)});
+  const suyos=()=>v.ids.hablado.children.filter(k=>k.dePapel==='d_1');
+  await v.escribe('hazme la oferta');
+  assert.deepEqual([suyos().length,suyos()[0].hilo,v.caja.papeles[0][2]],[1,'liv',true]);
+  assert.equal(v.ids.hablado.children.at(-1),suyos()[0]);
+  await v.escribe('y otra vez');
+  assert.equal(suyos().length,1,'el mismo documento no se repite');
+  assert.equal(v.ids.hablado.children.at(-1),suyos()[0]);
+  e.donde='agenda';await v.escribe('cámbiale el precio');
+  assert.match(v.ids.aviso.textContent,/«Oferta\.docx» está listo\. Ver/);
+  v.caja.papeles.at(-1)[1].quita();assert.equal(suyos().length,0);
+  e.donde='archivos';vm.runInContext("ensenaPapel({id:'d_2',nombre:'Memoria.docx',clase:'Word'},'liv')",v.caja);
+  assert.equal(e.donde,'ella','de mirar archivos se vuelve a la conversación, donde se ve');
 });
 test('Lo que empieza charlando y resulta ser trabajo se va entero a «Trabajar», y lo de antes se queda con ella',async()=>{
   let suelta;
