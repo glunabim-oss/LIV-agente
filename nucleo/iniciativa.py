@@ -22,10 +22,11 @@ from .errores import Fallo
 TIPOS = {"tarea": "Tareas tuyas que vencen", "entrega": "Proyectos a punto de entregar", "parado": "Proyectos sin movimiento",
          "revision": "Revisiones nuevas sin mandar a quien tiene la anterior",
          "monday": "Tareas de Monday que se pasan de fecha", "monday_sin": "Tareas de Monday que vencen y no lleva nadie",
-         "monday_fallan": "Automatizaciones de Monday que fallan", "cobro": "Estados de pago tuyos sin pagar"}
+         "monday_fallan": "Automatizaciones de Monday que fallan", "cobro": "Estados de pago tuyos sin pagar",
+         "espera": "Respuestas tuyas que nadie contesta"}
 FABRICA = {"resumen": True, "avisos": True, "hora": "08:00", "hasta": "19:00", "dias": [0, 1, 2, 3, 4], "tope": 3, "callados": [], "pausa": "",
-           "cierre": True, "cierre_hora": "18:30", "cobro_dias": 15}
-PLAZOS = (3, 120)               # dias sin pagarse un estado de pago para avisar (nucleo/porcobrar.py)
+           "cierre": True, "cierre_hora": "18:30", "cobro_dias": 15, "espera_dias": 7}
+PLAZOS = (3, 120)               # dias para avisar de un estado de pago sin pagar (nucleo/porcobrar.py) y de una respuesta sin contestar (nucleo/sin_contestar.py)
 CIERRA = 5 * 3600               # segundos despues de su hora en los que aun sale el balance del dia
 TARDE = 5 * 3600                # abierta mas tarde que esto, el resumen del dia ya no sale
 SEPARA = 90 * 60                # segundos entre dos avisos
@@ -67,8 +68,9 @@ def ajustes() -> dict:
         out["dias"] = sorted({d for d in got["dias"] if type(d) is int and 0 <= d <= 6}) or FABRICA["dias"]
     if type(got.get("tope")) is int:
         out["tope"] = max(1, min(8, got["tope"]))
-    if type(got.get("cobro_dias")) is int:
-        out["cobro_dias"] = max(PLAZOS[0], min(PLAZOS[1], got["cobro_dias"]))
+    for k in ("cobro_dias", "espera_dias"):
+        if type(got.get(k)) is int:
+            out[k] = max(PLAZOS[0], min(PLAZOS[1], got[k]))
     if isinstance(got.get("callados"), list):
         out["callados"] = [t for t in TIPOS if t in got["callados"]]
     try:
@@ -101,10 +103,11 @@ def cambia(ahora: dt.datetime | None = None, **pide) -> dict:
         if type(pide["tope"]) is not int or not 1 <= pide["tope"] <= 8:
             raise Fallo("Entre 1 y 8 avisos al día.", "INICIATIVA_TOPE", 400)
         now["tope"] = pide["tope"]
-    if pide.get("cobro_dias") is not None:
-        if type(pide["cobro_dias"]) is not int or not PLAZOS[0] <= pide["cobro_dias"] <= PLAZOS[1]:
-            raise Fallo(f"Entre {PLAZOS[0]} y {PLAZOS[1]} días.", "INICIATIVA_PLAZO", 400)
-        now["cobro_dias"] = pide["cobro_dias"]
+    for k in ("cobro_dias", "espera_dias"):
+        if pide.get(k) is not None:
+            if type(pide[k]) is not int or not PLAZOS[0] <= pide[k] <= PLAZOS[1]:
+                raise Fallo(f"Entre {PLAZOS[0]} y {PLAZOS[1]} días.", "INICIATIVA_PLAZO", 400)
+            now[k] = pide[k]
     for k, quita in (("calla", False), ("vuelve", True)):
         if pide.get(k):
             if pide[k] not in TIPOS:
@@ -459,7 +462,7 @@ def desde_ventana(dato: dict) -> dict:
     if que == "luego":
         luego(dato.get("claves"))
     elif que == "cambia":
-        cambia(**{k: dato.get(k) for k in ("resumen", "avisos", "cierre", "cierre_hora", "hora", "hasta", "dias", "tope", "cobro_dias", "calla", "vuelve", "pausa")})
+        cambia(**{k: dato.get(k) for k in ("resumen", "avisos", "cierre", "cierre_hora", "hora", "hasta", "dias", "tope", "cobro_dias", "espera_dias", "calla", "vuelve", "pausa")})
     elif que:
         raise Fallo("No se entiende qué hacer con los avisos.", "INICIATIVA_ORDEN", 400)
     return estado()
@@ -476,6 +479,8 @@ def dice(args: dict | None = None) -> str:
             f"avisos de lo importante hasta las {c['hasta']}, {c['tope']} al día como mucho" if c["avisos"] else "avisos apagados", rutinas._dichos(c["dias"])]
     if c["avisos"] and "cobro" not in c["callados"]:
         como.append(f"un estado de pago sin pagar, a los {c['cobro_dias']} días")
+    if c["avisos"] and "espera" not in c["callados"]:
+        como.append(f"una respuesta suya que nadie contesta, a los {c['espera_dias']} días")
     if c["callados"]:
         como.append("no avisa de: " + ", ".join(TIPOS[t].lower() for t in c["callados"]))
     if c["pausa"]:

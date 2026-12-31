@@ -901,6 +901,26 @@ marcada como pagada. Si Monday no contesta, espera; no te dice que falta.
 - Solo de los estados de pago hechos con LIV. Que no conste no es que no hayan
   pagado: mira tu banco. Avisa el PC, con LIV abierta.
 
+RESPUESTAS QUE NADIE CONTESTA. Si le contestaste a alguien unas observaciones o
+un presupuesto y a los 7 días no te ha respondido, LIV te lo dice. Vale igual
+si lo mandaste desde LIV o desde Outlook, siempre que llevara un adjunto: un
+«recibido, lo reviso» no cuenta. Desde el aviso, con un clic:
+- «Escribirle un recordatorio» abre el correo ya escrito, en la misma
+  conversación. Lo revisas y lo envías tú.
+- «Ya no espero respuesta»: de ese no te avisa más.
+- «Ver su correo» abre el que te mandó.
+Cuenta como respuesta cualquier correo que entre en esa conversación, de quien
+sea, o uno de esa empresa con el mismo asunto. Las respuestas automáticas, no.
+Si te escribió por otra cosa, te lo dice, por si te contesta ahí.
+- Los días se cuentan desde lo último que le mandaste. Se repite a la semana y,
+  como mucho, tres veces. Si no puede leer tu correo, no te dice que falta.
+- «¿Quién no me ha contestado?» te da la lista cuando quieras.
+- Los días, en Ajustes, «Resumen y avisos»; ahí también se apaga.
+- Solo de los correos que LIV reconoció como observaciones o presupuesto. Mira
+  tus carpetas de recibidos y enviados: si moviste la respuesta a otra, no la
+  ve. Si te contestan por WhatsApp, dale a «Ya no espero respuesta».
+- No gasta ni marca nada como leído. Con el PC apagado, avisa el servidor.
+
 ARCHIVAR UN ENTREGABLE: «archiva la memoria como entregable del hospital».
 Guarda una copia en la carpeta «Entregables» del proyecto, con su revisión, y
 lo apunta en la bitácora. Te lo enseña antes y espera tu clic. Nunca pisa una

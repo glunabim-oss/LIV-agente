@@ -137,12 +137,17 @@ async function ajustes(manos){
     cuantos.value = String([1, 2, 3, 5, 8].find(n => n >= d.tope) || 8);
     cuantos.onchange = () => cambia({tope:Number(cuantos.value)});
     tope.append(cuantos);
-    const plazo = crea('label', 'pa-hora-de', 'Un estado de pago sin pagar, a los '), cuanto = crea('select'), PLAZOS = [...new Set([7, 15, 30, 45, 60, d.cobro_dias])].filter(Boolean).sort((a, b) => a - b);
-    for(const n of PLAZOS){ const o = crea('option', '', n + ' días'); o.value = String(n); cuanto.append(o); }
-    cuanto.value = String(d.cobro_dias);
-    cuanto.onchange = () => cambia({cobro_dias:Number(cuanto.value)});
-    plazo.append(cuanto);
-    dos.append(crea('h3', '', 'Cuándo'), horas, dias, tope, ...(d.cobro_dias && !d.callados.includes('cobro') ? [plazo] : []));
+    const plazo = (texto, cual, tipo, dias) => {
+      if(!d[cual] || d.callados.includes(tipo)) return [];
+      const l = crea('label', 'pa-hora-de', texto), cuanto = crea('select');
+      for(const n of [...new Set([...dias, d[cual]])].sort((a, b) => a - b)){ const o = crea('option', '', n + ' días'); o.value = String(n); cuanto.append(o); }
+      cuanto.value = String(d[cual]);
+      cuanto.onchange = () => cambia({[cual]:Number(cuanto.value)});
+      l.append(cuanto);
+      return [l];
+    };
+    dos.append(crea('h3', '', 'Cuándo'), horas, dias, tope, ...plazo('Un estado de pago sin pagar, a los ', 'cobro_dias', 'cobro', [7, 15, 30, 45, 60]),
+      ...plazo('Una respuesta tuya sin contestar, a los ', 'espera_dias', 'espera', [3, 5, 7, 10, 15]));
     if(d.pausa){
       const [a, m, dia] = d.pausa.split('-');
       dos.append(crea('p', '', 'En pausa hasta el ' + Number(dia) + '/' + Number(m) + '/' + a + '.'), boton('', 'Volver a avisarme ya', () => cambia({pausa:''})));

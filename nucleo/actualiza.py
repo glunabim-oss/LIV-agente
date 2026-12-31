@@ -49,7 +49,7 @@ ESPERA_A = (("turno", "lo que me has pedido"), ("permiso", "lo que me has pedido
             ("liv-encargo", "un encargo"), ("liv-planos", "la copia de unos planos"), ("liv-pedido", "una petición que llegó por correo"), ("pedidos de correo", "una petición que llegó por correo"),
             ("liv-cobro", "un pago que llegó por correo"), ("pagos", "un pago que llegó por correo"), ("liv-correo", "mirar tu correo"),
             ("liv-ensayo-monday", "el ensayo de Monday"), ("liv-monday", "algo de Monday"), ("encargos de Monday", "algo de Monday"),
-            ("liv-conecta", "la conexión con un programa"), ("liv-aprende", "apuntar lo que he aprendido"), ("rutinas", "una rutina"), ("liv-por-cobrar", "mirar lo que falta por cobrar"), ("por cobrar", "mirar lo que falta por cobrar"),
+            ("liv-conecta", "la conexión con un programa"), ("liv-aprende", "apuntar lo que he aprendido"), ("rutinas", "una rutina"), ("liv-por-cobrar", "mirar lo que falta por cobrar"), ("liv-sin-contestar", "mirar quién te ha contestado"), ("sin contestar", "mirar quién te ha contestado"), ("por cobrar", "mirar lo que falta por cobrar"),
             ("iniciativa", "el resumen del día"))
 
 

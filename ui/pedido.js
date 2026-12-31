@@ -329,5 +329,37 @@ async function ajustes(manos){
   try{ d = await manos.pide({}); }catch(e){ dice = llano(e); }
   dibuja();
 }
-return Object.freeze({tarjeta, ajustes, ROTULO});
+// Lo que la persona contesto y nadie le ha respondido. manos = {pide(datos), correo(renglon), ve(renglon), ajusta(), quita()}
+function espera(x, manos){
+  const t = crea('section', 'pa hn-aviso'), renglones = crea('ul'), dice = crea('p', 'callado'), abajo = crea('div', 'pa-abajo');
+  let quedan = x.sincontestar.length;
+  const hace = (texto, que, clase) => boton('mq-liso' + (clase || ''), texto, async () => { dice.textContent = ''; try{ await que(); }catch(e){ dice.textContent = llano(e); } });
+  const cierra = hace('Visto', manos.quita);
+  t.ariaLabel = 'Respuestas tuyas sin contestar';
+  dice.setAttribute('role', 'status');
+  renglones.append(...x.sincontestar.map(r => {
+    const li = crea('li'), que = crea('p', 'hn-que'), manda = crea('div', 'hn-hace'), dias = r.dias + (r.dias === 1 ? ' día' : ' días');
+    que.append(crea('b', '', r.quien), crea('span', '', r.proyecto || r.asunto));
+    const fin = hace('Ya no espero respuesta', async () => {
+      fin.disabled = true;
+      try{
+        const d = await manos.pide({que:'espera_fin', id:r.k});
+        manda.replaceChildren(crea('span', 'hn-ya', d.dice));
+        if(!--quedan) abajo.replaceChildren(cierra);
+      }catch(e){ fin.disabled = false; throw e; }
+    });
+    li.append(que, crea('p', 'callado', (r.clase === 'observaciones' ? 'Le contestaste sus observaciones' : 'Le contestaste por el presupuesto') + ' hace ' + dias + '.'));
+    if(r.devuelto) li.append(crea('p', 'pr-mal', 'Te llegó un aviso de que ese correo no se pudo entregar. Revisa la dirección.'));
+    if(r.luego_escribio) li.append(crea('p', 'callado', 'Después te escribió con otro asunto: «' + r.luego_escribio + '». Mira si te contesta ahí.'));
+    manda.append(hace('Escribirle un recordatorio', () => manos.correo(r), ' hn-lleno'), fin, hace('Ver su correo', () => manos.ve(r)));
+    li.append(manda);
+    return li;
+  }));
+  t.append(crea('p', 'pa-dia', x.sincontestar.length === 1 ? 'No te han contestado' : 'No te han contestado a estos'), renglones);
+  if(x.mas) t.append(crea('p', 'callado', 'y ' + x.mas + ' más: pregúntame «¿quién no me ha contestado?».'));
+  abajo.append(cierra, crea('span', 'callado', 'Si sigue igual, te lo digo en una semana.'), hace('Cuándo te aviso', manos.ajusta));
+  t.append(abajo, dice);
+  return t;
+}
+return Object.freeze({tarjeta, espera, ajustes, ROTULO});
 })();

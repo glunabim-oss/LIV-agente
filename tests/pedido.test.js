@@ -248,3 +248,28 @@ test('Los ajustes dicen lo que gasta y guardan lo que se marca',async()=>{
   await pausa();
   assert.deepEqual(visto.pedido.slice(1),[{que:'cambia',sola:true},{que:'cambia',vuelve:'x@y.test'}]);
 });
+
+test('Lo que nadie ha contestado: a quién, cuántos días y qué se puede hacer; lo de fuera, siempre como texto',async()=>{
+  const {P,manos,visto}=monta(d=>d.que==='espera_fin'?{dice:'De este no te aviso más.'}:{}), hechas=[];
+  Object.assign(manos,{correo:async r=>{hechas.push('correo '+r.k);if(r.k==='b')throw new Error('No contesta.')},ajusta:()=>hechas.push('ajusta')});
+  const x={mas:2,sincontestar:[{k:'a',clase:'observaciones',quien:'Luis <b>',proyecto:'ID-0204 TALCA',asunto:'Obs',dias:10,n:7,carpeta:'INBOX',devuelto:false,luego_escribio:'<img src=x>'},
+    {k:'b',clase:'presupuesto',quien:'Ana',proyecto:'',asunto:'Cotización',dias:1,n:8,carpeta:'INBOX',devuelto:true,luego_escribio:''}]};
+  const t=P.espera(x,manos), [uno,dos]=t.querySelectorAll('li'), da=async b=>{b.onclick();await pausa()};
+  assert.match(uno.textContent,/Luis <b> ID-0204 TALCA Le contestaste sus observaciones hace 10 días\. Después te escribió con otro asunto: «<img src=x>»/);
+  assert.match(dos.textContent,/Ana Cotización Le contestaste por el presupuesto hace 1 día\. Te llegó un aviso de que ese correo no se pudo entregar/);
+  assert.equal(t.querySelectorAll('img').length+t.querySelectorAll('b').length,2,'solo los nombres, en negrita');
+  assert.match(t.textContent,/y 2 más: pregúntame/);
+  await da(uno.boton('recordatorio'));await da(dos.boton('recordatorio'));
+  assert.deepEqual(hechas,['correo a','correo b']);
+  assert.match(t.textContent,/No contesta\./);
+  await da(uno.boton('Ver su correo'));
+  assert.equal(visto.ido[0].n,7);
+  await da(uno.boton('Ya no espero'));
+  assert.deepEqual(visto.pedido,[{que:'espera_fin',id:'a'}]);
+  assert.match(uno.textContent,/De este no te aviso más/);
+  assert.ok(t.boton('Cuándo te aviso'),'queda otro');
+  await da(dos.boton('Ya no espero'));
+  assert.equal(t.boton('Cuándo te aviso'),undefined,'ya no queda ninguno: solo «Visto»');
+  await da(t.boton('Visto'));
+  assert.equal(visto.quitada,1);
+});

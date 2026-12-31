@@ -19,7 +19,7 @@ from .errores import Fallo
 from .propuesta import Propuesta
 from . import (agenda, aprendido, aprueba_acta, archivos, avisos, balance, buzones, cobros, consumo, contactos, correo, coteja, cuaderno, cuenta_obra, declara, diario, documentos, edita, ejecuta_correo, encargos, entrega, entregado, figuras, formatos, gemela,
                graba_reunion, habilidades, hilo, historial, informes, iniciativa, manejo, membrete, memoria, monday, monday_agentes, monday_tablero, obra_chats, ofertas, pagado, papel, paginas, pantallas, para_pc, pc,
-               pedidos, personalidad, plano, porcobrar, programas, proyectos, remite, repartir, respuestas, reuniones, reuniones_vista, rutinas, tablero, taller, tareas, tiempo, vinculos, vista, whatsapp)
+               pedidos, personalidad, plano, porcobrar, programas, proyectos, remite, repartir, respuestas, reuniones, reuniones_vista, rutinas, sin_contestar, tablero, taller, tareas, tiempo, vinculos, vista, whatsapp)
 
 
 @dataclass(frozen=True)
@@ -1452,6 +1452,7 @@ CATALOGO = (
          "dias": {**TEXTO, "description": "«todos», «laborables» o días sueltos: «lunes, jueves»."},
          "tope": {"type": "integer", "description": "Avisos al día como mucho, de 1 a 8."},
          "cobro_dias": {"type": "integer", "description": "A los cuántos días sin pagarse avisa de un estado de pago, de 3 a 120."},
+         "espera_dias": {"type": "integer", "description": "A los cuántos días sin contestar avisa de una respuesta que mandó la persona, de 3 a 120."},
          "calla": {"type": "string", "enum": list(iniciativa.TIPOS), "description": "La clase de avisos que ya no quiere."},
          "vuelve": {"type": "string", "enum": list(iniciativa.TIPOS), "description": "La clase de avisos que vuelve a querer."},
          "pausa": {**TEXTO, "description": "Hasta qué día no cuenta nada: «el lunes», «2027-01-04»."}},
@@ -1503,11 +1504,14 @@ CATALOGO = (
         "pedido_de_correo",
         "Saca de un correo las observaciones a un proyecto, una por una, o los datos de una solicitud de presupuesto, leyendo también sus adjuntos. Enseña a la persona "
         "una tarjeta para apuntar las tareas con un clic y responder. Es la que se usa cuando quiere pasar a tareas las observaciones de un correo o atender a quien pide "
-        "cotización. No hace falta que leas antes el correo.",
-        {"numero": {"type": "integer", "description": "El n.º del correo, tal como lo da `correo`."},
+        "cotización. No hace falta que leas antes el correo. Con `que` = sin_contestar, y sin número, dice a quién le contestó ya unas observaciones o un presupuesto y no "
+        "le ha respondido: para «¿quién no me ha contestado?».",
+        {"que": {"type": "string", "enum": ["preparar", "sin_contestar"], "description": "Sin él, preparar."},
+         "numero": {"type": "integer", "description": "El n.º del correo, tal como lo da `correo`."},
          "carpeta": {**TEXTO, "description": "La carpeta donde está, si no es la bandeja de entrada."},
          "clase": {"type": "string", "enum": ["observaciones", "presupuesto"], "description": "Lo que trae, si se sabe."}},
-        pedidos.dice, lambda a: "lo que piden · correo n.º " + _corta(a.get("numero"), 8), ("numero",), sale=True),
+        lambda a: sin_contestar.dice() if a.get("que") == "sin_contestar" else pedidos.dice(a),
+        lambda a: "quién no te ha contestado" if a.get("que") == "sin_contestar" else "lo que piden · correo n.º " + _corta(a.get("numero"), 8), sale=True),
     Herramienta(
         "plano_autocad",
         "Lo de siempre con el plano abierto en AutoCAD: dejar solo la arquitectura, ordenar sus capas, escalarlo y centrarlo. Sin `pasos` lo mira: "

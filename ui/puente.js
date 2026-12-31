@@ -653,6 +653,28 @@ async function cobroDeCorreo(datos){
   try{const c=await dame('cobros',datos);await verOtras();ensenaCobro(c)}
   catch(e){aviso(sinCodigo(e),true)}
 }
+// Una respuesta que LIV deja escrita a un correo que ya llegó. Si hay otra a medias, no se le mete: la hoja lo dice.
+async function contestaCon(datos){
+  if(LivCarta.a_medias()){aviso();LivEscenas.escribe({para:' '});return}
+  const x=await dame('pedidos',datos);
+  aviso();
+  // Si aquel correo ya no está donde estaba, sale como uno nuevo a la misma persona y desde la misma cuenta.
+  if(await LivEscenas.responde(x)===false)LivEscenas.escribe({para:x.para,asunto:x.asunto,texto:x.texto,cuenta:x.cuenta,dice:'No encuentro aquel correo en el buzón: esta respuesta sale como uno nuevo. '+(x.dice||'')});
+  await LivAdjuntos.mira();
+}
+// Lo que contestó y nadie le ha respondido. Callado, sin gastar voz, como lo que falta por cobrar.
+function cuentaSinContestar(x){
+  const hilo=$('hablado');
+  for(const vieja of [...hilo.children])if(vieja.sincontestar)vieja.remove();
+  const pieza=LivPedido.espera(x,{pide:datos=>dame('pedidos',datos),correo:r=>contestaCon({que:'espera_correo',id:r.k}),ajusta:()=>LivAjustes.abre('iniciativa'),
+    ve:r=>{aviso();LivEscenas.paso({ok:true,pedido:true,tema:'correo',correo:{abre:r.n,carpeta:r.carpeta}})},quita:()=>{pieza.remove();aviso();miraHilos()}});
+  pieza.sincontestar=true;
+  hilo.append(pieza);
+  miraHilos();
+  alaVista(hilo,pieza);
+  if(LivEscenas.cual()!=='ella'&&LivEscenas.cual()!=='charla')aviso(x.texto,true,[{texto:'Ver',hace:()=>{aviso();LivEscenas.pon('ella')}},{texto:'Luego',hace:()=>aviso()}],true);
+  LivParte.fuera(x.texto);
+}
 // Observaciones o una solicitud de presupuesto. Llegan varias al día: el aviso es una línea callada, sin gastar voz,
 // y la tarjeta sale cuando se pide.
 function ensenaPedido(p){
@@ -665,12 +687,8 @@ function ensenaPedido(p){
     responde:x=>{aviso();LivEscenas.responde(x)},
     // El presupuesto se hace en un chat suyo: se abre uno y se le pide ahí.
     haz:async frase=>{aviso();await LivTrabajos.abre('');LivEscenas.pon('charla');$('dicho').value=frase;await $('barra').onsubmit({preventDefault(){}})},
-    // Con el documento ya en la bandeja. Si hay otro correo a medias, no se le mete: la hoja lo dice.
-    contesta:async id=>{if(LivCarta.a_medias()){aviso();LivEscenas.escribe({para:' '});return}
-      const x=await dame('pedidos',{que:'respuesta_correo',id});aviso();
-      // Si aquel correo ya no está donde estaba, sale como uno nuevo a la misma persona y desde la misma cuenta.
-      if(await LivEscenas.responde(x)===false)LivEscenas.escribe({para:x.para,asunto:x.asunto,texto:x.texto,cuenta:x.cuenta,dice:'No encuentro aquel correo en el buzón: esta respuesta sale como uno nuevo. '+(x.dice||'')});
-      await LivAdjuntos.mira()},
+    // Con el documento ya en la bandeja.
+    contesta:id=>contestaCon({que:'respuesta_correo',id}),
     papel:d=>ensenaPapel(d,'trabajo'),
     compara:cual=>LivCompara.pieza(cual),
     quita:()=>{pieza.remove();aviso();miraHilos()}});
@@ -1680,6 +1698,7 @@ function cuentaNovedad(x){
   }
   if(x.cobro){ensenaCobro(x.cobro,x.texto);return}
   if(x.porcobrar){cuentaPorCobrar(x);return}
+  if(x.sincontestar){cuentaSinContestar(x);return}
   if(x.clase==='pedido'){cuentaPedido(x);return}
   if(x.clase==='aprende'){cuentaAprendido(x);return}
   if(x.clase==='correo'){cuentaCorreo(x);return}

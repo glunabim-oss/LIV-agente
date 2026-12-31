@@ -73,7 +73,7 @@ def _cambia(cual: str, **pone) -> dict:
     with _CERROJO:
         todo = _todo()
         p = _uno(todo, cual)
-        p.update(pone, vez=time.time())
+        p.update({"vez": time.time()} | pone)
         _guarda(todo)
         return dict(p)
 

@@ -922,6 +922,29 @@ test('Lo que sigue sin pagarse sale en su tarjeta sin gastar voz, y el recordato
   assert.equal(hechas.length,2);
 });
 
+test('Lo que nadie ha contestado sale en su tarjeta sin gastar voz, y el recordatorio contesta en aquella conversación, sin pisar otro correo',async()=>{
+  const dichos=[], abiertas=[], hechas=[], x={clase:'sincontestar',texto:'Hace 10 días que le contestaste.',sincontestar:[{k:'a',n:7,carpeta:'INBOX'}],mas:0};
+  const llega=[[x],[x]];
+  let medias=false, esta=true, manos;
+  const v=await abre({pulso:()=>({llamada:false,avisos:[],encargos:[],novedades:llega.shift()||[]}),di:c=>{dichos.push(c.texto);return wav()},pedidos:d=>({n:7,para:'luis@x.test',texto:d.que+' '+d.id,dice:''})},{prepara:c=>{
+    c.LivParte={fuera(){}};
+    c.LivCarta={a_medias:()=>medias};
+    const antes=c.LivEscenas;c.LivEscenas=new Proxy({},{get:(_,k)=>k==='escribe'?o=>abiertas.push(['nuevo',o]):k==='responde'?async o=>{abiertas.push(['responde',o]);return esta}:antes[k]});
+    c.LivPedido={espera(y,m){const e=c.document.createElement('section');hechas.push(y.sincontestar.length);manos=m;return e}}}});
+  const late=v.relojes.find(([,ms])=>ms===1500)[0];
+  await late();
+  assert.deepEqual([hechas.length,dichos.length],[1,0]);
+  await manos.correo({k:'a'});
+  assert.deepEqual(abiertas.map(([q,o])=>q+' '+o.texto),['responde espera_correo a']);
+  esta=false;await manos.correo({k:'a'});
+  assert.match(abiertas[2][1].dice,/sale como uno nuevo/);
+  medias=true;await manos.correo({k:'a'});
+  assert.equal(abiertas[3][1].texto,undefined,'con uno a medias no se prepara otro: la hoja lo dice');
+  assert.equal(v.llamo('pedidos').length,2);
+  await late();
+  assert.equal(hechas.length,2);
+});
+
 test('Lo que piden por correo se avisa callado, sin gastar voz; la tarjeta sale al pulsar Ver, y las acabadas se quitan',async()=>{
   const dichos=[], hechas=[], p={id:'b1',clase:'observaciones',n:7,carpeta:'INBOX',como:'asoma',quien:'Luis'};
   const llega=[[{clase:'pedido',texto:'Luis manda observaciones.',pedido:p}],[{clase:'pedido',texto:'Ana pide un presupuesto.',pedido:{...p,id:'b2'}}]];
