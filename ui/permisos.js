@@ -27,6 +27,7 @@ function enClaro(c, detalle){
   if(c.codigo) pon_('pm-rotulo', 'Qué va a cambiar', 'h5');
   if(c.puntos) todo.append(puntos(c.puntos));
   if(c.dibujo) todo.append(LivCompara.pieza(c.dibujo));
+  if(c.previa) todo.append(manos.previa(c.previa));                // un documento: la pagina, como quedaria
   if(c.maqueta) todo.append(manos.maqueta(c.maqueta));             // un modelo: se gira aqui mismo
   if(c.no_toca){ pon_('pm-rotulo', 'Qué se queda igual', 'h5'); todo.append(puntos(c.no_toca)); }
   if(c.leido) pon_('pm-leido', 'He mirado el código: ' + c.leido.map(x => x[0].toLowerCase() + x.slice(1).replace(/\.$/, '')).join('; ') + '. Lo busco por nombres conocidos: es una pista, no una garantía.');
@@ -37,7 +38,17 @@ function enClaro(c, detalle){
 }
 function puntos(cuales){
   const lista = crea('ul', 'pm-puntos');
-  for(const x of cuales) lista.append(crea('li', '', x));
+  for(const x of cuales){
+    const li = crea('li');
+    // Un color dicho en cifras se ensena: una muestra en su sitio, y las cifras al pasar por encima.
+    for(const t of String(x).split(/(#[0-9A-F]{6})\b/)){
+      if(!/^#[0-9A-F]{6}$/.test(t)){ if(t) li.append(t); continue; }
+      const m = crea('span', 'pm-color');
+      m.style.background = t; m.title = t;
+      li.append(m);
+    }
+    lista.append(li);
+  }
   return lista;
 }
 function laOrden(detalle, abierta, codigo){

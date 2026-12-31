@@ -23,7 +23,7 @@ from pathlib import Path
 
 from . import (MOVIL, TRAE, VERSION, actualiza, agenda, aprendido, aprueba_acta, averias, avisos, balance, cartera, cobros, conectores, control, copia, copia_plano, correo, cuaderno, declara, despacho, diario,
                ejecuta_correo, en_nube, encargos, enlace, entrega, escenas, estante, fluida, formatos, gemela, gente, graba_reunion, habilidades, historial, informes, iniciativa, instala, lugar, maquetas, maquina, membrete, monday,
-               monday_agentes, monday_guia, monday_proyectos, monday_tablero, montaje, nube, obra_chats, oye, papel, para_pc, pc, papelera, pedidos, pestillo, procesa_reunion, procesos, programas, proyectos, recados, reunion, reuniones,
+               monday_agentes, monday_guia, monday_proyectos, monday_tablero, montaje, nube, obra_chats, oye, papel, para_pc, pc, papelera, pedidos, pestillo, porcobrar, previa, procesa_reunion, procesos, programas, proyectos, recados, reunion, reuniones,
                reuniones_vista, rutinas, tablero, taller, tareas, tecla, tiempo, vista_plano, vozpro)
 from .coordinador import Coordinador
 from .errores import Fallo
@@ -38,7 +38,7 @@ ARCHIVOS = {
     "/escenas.js": ("escenas.js", "text/javascript"), "/tareas.js": ("tareas.js", "text/javascript"),
     "/carta.js": ("carta.js", "text/javascript"), "/programa.js": ("programa.js", "text/javascript"), "/nube.js": ("nube.js", "text/javascript"), "/pestillo.js": ("pestillo.js", "text/javascript"), "/vela.js": ("vela.js", "text/javascript"),
     "/parte.js": ("parte.js", "text/javascript"), "/cita.js": ("cita.js", "text/javascript"), "/atenta.js": ("atenta.js", "text/javascript"),
-    "/gasto.js": ("gasto.js", "text/javascript"), "/aprende.js": ("aprende.js", "text/javascript"), "/maqueta.js": ("maqueta.js", "text/javascript"), "/papel.js": ("papel.js", "text/javascript"), "/cuenta.js": ("cuenta.js", "text/javascript"), "/cielo.js": ("cielo.js", "text/javascript"), "/cobro.js": ("cobro.js", "text/javascript"), "/pedido.js": ("pedido.js", "text/javascript"),
+    "/gasto.js": ("gasto.js", "text/javascript"), "/aprende.js": ("aprende.js", "text/javascript"), "/maqueta.js": ("maqueta.js", "text/javascript"), "/papel.js": ("papel.js", "text/javascript"), "/cuenta.js": ("cuenta.js", "text/javascript"), "/previa.js": ("previa.js", "text/javascript"), "/cielo.js": ("cielo.js", "text/javascript"), "/cobro.js": ("cobro.js", "text/javascript"), "/pedido.js": ("pedido.js", "text/javascript"),
     # Las reuniones: grabarlas con el microfono de la ventana, y su panel.
     "/graba.js": ("graba.js", "text/javascript"), "/reuniones.js": ("reuniones.js", "text/javascript"),
     # Las conexiones con los programas de la persona, y su panel.
@@ -349,7 +349,7 @@ class Liv(Coordinador):
         # Con el PC y el servidor enlazados, eso lo lleva uno de los dos (nucleo/gemela.py): si no, se haria dos veces.
         sola = (("rutinas", rutinas.toca), ("encargos de Monday", monday_agentes.toca), ("iniciativa", lambda: iniciativa.toca(ocupada=self.ocupada())),
                 ("pagos", cobros.toca), ("pedidos de correo", pedidos.toca)) if gemela.me_toca() else ()
-        for donde, mira in (*sola, ("reuniones", procesa_reunion.acabadas), ("gasto", tope)):
+        for donde, mira in (*sola, ("por cobrar", lambda: porcobrar.toca(ocupada=self.ocupada())), ("reuniones", procesa_reunion.acabadas), ("gasto", tope)):
             if cierre.cerrando():
                 return
             try:
@@ -1065,6 +1065,11 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
             self._responde(_json(papel.desde_ventana(dato, tablero.anota_archivo)))
         elif ruta == "papel_imagen":
             self._responde(papel.imagen(str(dato.get("id") or ""), dato.get("pagina")), "image/png")
+        elif ruta == "previa":
+            # Como quedaria el documento que espera un clic. No se guarda nada a su lado, y no pasa por Claude.
+            self._responde(_json(previa.mira(str(dato.get("id") or ""))))
+        elif ruta == "previa_imagen":
+            self._responde(previa.imagen(str(dato.get("id") or ""), dato.get("pagina"), dato.get("antes")), "image/png")
         elif ruta == "maqueta_imagen":
             self._responde(maquetas.imagen(str(dato.get("id") or "")), "image/png")
         elif ruta == "sketchup_mira":
@@ -1090,6 +1095,8 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
         elif ruta == "nube":
             # En el PC: enlazarlo con el servidor. En los dos: que aparatos entran, y dar paso a otro.
             self._responde(_json(self._nube(dato)))
+        elif ruta == "porcobrar":
+            self._responde(_json(porcobrar.desde_ventana(dato)))
         elif ruta == "iniciativa":
             self._responde(_json(iniciativa.desde_ventana(dato)))
         elif ruta == "aprende":

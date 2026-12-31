@@ -27,7 +27,7 @@ from collections import deque
 
 from . import herramientas as caja
 from . import diario as _diario
-from . import aprendido, averias, correo, cuaderno, documentos, ejecuta_correo, en_nube, figuras, formatos, habilidades, hilo, informes, lugar, manejo, membrete, memoria, nube, paginas, personalidad, permiso, programas, reparto, taller, trabajos_vista, vista, vozpro
+from . import aprendido, averias, correo, cuaderno, documentos, ejecuta_correo, en_nube, figuras, formatos, habilidades, hilo, informes, lugar, manejo, membrete, memoria, nube, paginas, personalidad, permiso, previa, programas, reparto, taller, trabajos_vista, vista, vozpro
 from .errores import Fallo
 from .propuesta import huella
 from .habla import MARCAS, consulta, sin_marcas
@@ -811,10 +811,11 @@ class Agente:
             return str(exc), True
         if espera or recelo:
             self._numero += 1
-            args, propuesta = copy.deepcopy(args), None      # lo que se aprueba es esto, aunque luego cambie el mensaje
+            args, propuesta, ensayo = copy.deepcopy(args), None, None      # lo que se aprueba es esto, aunque luego cambie el mensaje
             try:
                 if recelo:
                     # Los trabajos repartidos se leen uno a uno; lo demas, cada dato con su nombre.
+                    ensayo = previa.ensaya(mano.nombre, args) if mano.nombre in ("editar_word", "editar_excel") else None
                     detalle = f"{RECELO}\n\n{ve}\n\n{mano.detalle(args)}" if mano.nombre == "repartir" else por_recelo(ve, args)
                 elif mano.propone:
                     propuesta = mano.propone(args)
@@ -825,7 +826,7 @@ class Agente:
                 # Lo que no se podria hacer ni con permiso no se le pide a nadie que lo apruebe.
                 emite(caja.con_tema({"t": "accion", "ve": ve, "ok": False, "dice": getattr(exc, "claro", "") or str(exc)}, mano))
                 return str(exc), True
-            claro = {} if recelo else permiso.claro(mano.nombre, args, propuesta)
+            claro = permiso.por_precaucion(mano.nombre, ve, args, ensayo) if recelo else permiso.claro(mano.nombre, args, propuesta)
             if args.get("sustituye") is True and mano.nombre == "usar_programa":
                 self._retira(args, emite)
             releva = self._releva(args, propuesta, emite) if mano.nombre == "enviar_correo" and propuesta is not None else ""

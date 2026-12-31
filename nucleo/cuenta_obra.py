@@ -17,7 +17,7 @@ import time
 import uuid
 from pathlib import Path
 
-from . import agenda, archivos, coteja, edita, formatos, lugar, obra_chats, pc, proyectos, tablero, vinculos
+from . import agenda, archivos, coteja, edita, formatos, lugar, obra_chats, pagado, pc, proyectos, tablero, vinculos
 from .errores import Fallo
 
 CERROJO = threading.RLock()
@@ -39,11 +39,18 @@ CON_IMPUESTO = re.compile(r"\biva\b|retenci")
 
 # ───── Lo que se guarda ─────
 
+def _iso(dicho) -> str:
+    try:
+        return dt.date.fromisoformat(str(dicho or "")).isoformat()
+    except ValueError:
+        return ""
+
+
 def _pago(p) -> dict | None:
     try:
         return {"id": str(p["id"]), "n": int(p["n"]), "fecha": dt.date.fromisoformat(p["fecha"]).isoformat() if p.get("fecha") else "", "concepto": str(p.get("concepto") or "")[:CONCEPTO],
                 "pct": float(p["pct"]) if p.get("pct") is not None else None, "monto": float(p["monto"]), "ruta": str(p.get("ruta") or ""), "t": float(p.get("t") or 0),
-                "total": float(p["total"]) if p.get("total") else None}
+                "total": float(p["total"]) if p.get("total") else None, "cobrado": _iso(p.get("cobrado")), "por": str(p.get("por") or "")[:40], "luego": _iso(p.get("luego"))}
     except (KeyError, TypeError, ValueError):
         return None
 
@@ -225,7 +232,7 @@ def _antes(lista, total: float, moneda: str) -> list[dict]:
         ruta = str(x.get("archivo") or "").strip().strip('"')
         if ruta:
             ruta = str(archivos._dentro(Path(ruta)))
-        sale.append({"id": uuid.uuid4().hex[:10], "n": i, "fecha": fecha, "concepto": agenda._texto(x.get("concepto"), CONCEPTO), "pct": pct, "monto": monto, "ruta": ruta, "t": 0.0, "total": total})
+        sale.append({"id": uuid.uuid4().hex[:10], "n": i, "fecha": fecha, "concepto": agenda._texto(x.get("concepto"), CONCEPTO), "pct": pct, "monto": monto, "ruta": ruta, "t": 0.0, "total": total, "cobrado": "", "por": "", "luego": ""})
     return sale
 
 
@@ -314,7 +321,7 @@ def siguiente(a: dict, al_tocar=None) -> str:
         hoy, ultimo = dt.date.today().isoformat(), c["pagos"][-1] if c["pagos"] else None
         if ultimo and ultimo["fecha"] == hoy and ultimo["monto"] == monto and ultimo["ruta"] and Path(ultimo["ruta"]).is_file() and a.get("otro") is not True:
             raise Fallo(f"Ese ya está hecho hoy: n.º {ultimo['n']}, {dinero(monto, c['moneda'])}, en {ultimo['ruta']}. Cámbialo ahí; o con otro=true si de verdad es uno más.", "CUENTA_YA", 409)
-        p = {"id": uuid.uuid4().hex[:10], "n": (ultimo["n"] if ultimo else 0) + 1, "fecha": hoy, "concepto": agenda._texto(a.get("concepto"), CONCEPTO), "pct": pct, "monto": monto, "ruta": "", "t": time.time(), "total": c["total"]}
+        p = {"id": uuid.uuid4().hex[:10], "n": (ultimo["n"] if ultimo else 0) + 1, "fecha": hoy, "concepto": agenda._texto(a.get("concepto"), CONCEPTO), "pct": pct, "monto": monto, "ruta": "", "t": time.time(), "total": c["total"], "cobrado": "", "por": "", "luego": ""}
         if len(c["pagos"]) >= CABEN:
             raise Fallo("No caben más estados de pago en ese proyecto.", "CUENTA_CABE", 409)
         formato, archivo = _base(c, a.get("archivo"))
@@ -431,16 +438,61 @@ def nota(ruta) -> str:
     return f"\nLa cuenta cuadra: n.º {v['n']}, {v['este']} ({v['pct']}); llevas {v['acumulado']} y quedan {v['saldo']}."
 
 
+# ───── Lo que ya le han pagado ─────
+
+def pagados(o: dict, c: dict) -> dict[str, str]:
+    """Los que constan pagados, y por que: lo dijo la persona, lo dice Monday, o hay un pago registrado desde aqui por ese monto y
+    despues de esa fecha. Cada pago registrado cuenta para uno solo."""
+    out = {p["id"]: f"Pagado, según {p['por']}" if p["por"] else f"Pagado: lo dijiste el {agenda.fecha_larga(dt.date.fromisoformat(p['cobrado']))}" for p in c["pagos"] if p["cobrado"]}
+    if not o["p"]:
+        return out
+    todo, lista = vinculos._todo(), proyectos._todo()["proyectos"]
+    libres = [r for r in pagado._todo()["pagos"] if r["quedo"] in (pagado.BIEN, pagado.PARTE) and pagado._obra(r, todo, lista) == o["p"]["id"]]
+    for p in c["pagos"]:
+        if p["id"] in out:
+            continue
+        suyo = next((r for r in libres if (n := coteja._monto(r["dice"]["importe"])) is not None and abs(n - p["monto"]) <= 1
+                     and (r["dice"]["fecha"] or dt.date.fromtimestamp(r["cuando"]).isoformat()) >= p["fecha"]), None)
+        if suyo:
+            libres.remove(suyo)
+            out[p["id"]] = f"Pagado: lo registraste el {pagado._dia(suyo['cuando'])}"
+    return out
+
+
+def _cambia(clave: str, cual: str, **con) -> dict:
+    with CERROJO:
+        todas = _todas()
+        p = next((p for p in todas.get(clave, {}).get("pagos", []) if p["id"] == str(cual)), None)
+        if p is None:
+            raise Fallo("Ese estado de pago ya no está en la cuenta.", "CUENTA_NADA", 404)
+        p.update(con)
+        _guarda(todas)
+        return p
+
+
+def pon_cobrado(clave: str, cual: str, dia: str, por: str = "") -> dict:
+    """Ya se lo pagaron. Sin dia: que no, que todavia falta."""
+    return _cambia(clave, cual, cobrado=dia, por=por if dia else "", luego="")
+
+
+def pon_dicho(clave: str, cual: str, luego: str) -> None:
+    """Ya se le ha avisado de ese: hasta ese dia, no se repite."""
+    _cambia(clave, cual, luego=luego)
+
+
 # ───── Verla, corregirla ─────
 
 def vista(o: dict) -> dict | None:
     """Para la ficha del proyecto."""
-    _clave, c = _suya(o, _todas())
+    clave, c = _suya(o, _todas())
     if c is None:
         return None
-    s, m = suma(c), c["moneda"]
-    return {"total": dinero(c["total"], m), "acumulado": dinero(s["acumulado"], m), "lleva": _de_cien(s["acumulado"], c["total"]) or "0 %", "saldo": dinero(s["saldo"], m), "barra": [max(0.0, min(100.0, round(s["acumulado"] / c["total"] * 100, 2))), 0],
-            "pagos": [{"id": p["id"], "n": p["n"], "concepto": p["concepto"], "pct": tanto(p["pct"]) or _de_cien(p["monto"], c["total"]), "monto": dinero(p["monto"], m),
+    s, m, constan, hoy = suma(c), c["moneda"], pagados(o, c), dt.date.today()
+    ya, de = sum(p["monto"] for p in c["pagos"] if p["id"] in constan), lambda n: max(0.0, min(100.0, round(n / c["total"] * 100, 2)))
+    hace = lambda p: "" if p["id"] in constan or not p["fecha"] or not p["t"] else (hoy - dt.date.fromisoformat(p["fecha"])).days      # noqa: E731
+    return {"clave": clave, "total": dinero(c["total"], m), "acumulado": dinero(s["acumulado"], m), "lleva": _de_cien(s["acumulado"], c["total"]) or "0 %", "saldo": dinero(s["saldo"], m), "pagado": dinero(ya, m) if ya else "",
+            "barra": [de(ya), de(s["acumulado"]) - de(ya)],
+            "pagos": [{"id": p["id"], "pagado": constan.get(p["id"], ""), "mio": bool(p["cobrado"]), "hace": hace(p), "avisa": bool(p["t"]), "n": p["n"], "concepto": p["concepto"], "pct": tanto(p["pct"]) or _de_cien(p["monto"], c["total"]), "monto": dinero(p["monto"], m),
                        "fecha": agenda.fecha_larga(dt.date.fromisoformat(p["fecha"])) if p["fecha"] else "", "archivo": Path(p["ruta"]).name if p["ruta"] and Path(p["ruta"]).is_file() else ""}
                       for p in reversed(c["pagos"])]}
 
@@ -470,7 +522,8 @@ def _dice(o: dict) -> str:
     v = vista(o)
     if v is None:
         return f"No llevo la cuenta de «{o['nombre']}» todavía: empieza al hacer su primer estado de pago conmigo."
-    filas = "\n".join(f"- n.º {p['n']}{', ' + p['concepto'] if p['concepto'] else ''}: {p['monto']} ({p['pct']})" + (f", {p['fecha']}" if p["fecha"] else "") for p in reversed(v["pagos"]))
+    filas = "\n".join(f"- n.º {p['n']}{', ' + p['concepto'] if p['concepto'] else ''}: {p['monto']} ({p['pct']})" + (f", {p['fecha']}" if p["fecha"] else "") + f". {p['pagado'] or 'No me consta pagado'}."
+                      for p in reversed(v["pagos"]))
     return (f"«{o['nombre']}»: total {v['total']}; pedido {v['acumulado']} ({v['lleva']}); quedan {v['saldo']}.\n{filas or 'Ningún estado de pago todavía.'}\n"
             "Es lo que se ha pedido cobrar. Si ha entrado o no, lo dice su banco, o Monday.")
 
@@ -485,11 +538,18 @@ def usa(a: dict, al_tocar=None) -> str:
     if que == "quitar":
         p = quita(_suya(o, _todas())[0], str(a.get("n") or ""))
         return (f"Quitado de la cuenta el n.º {p['n']}. Su documento sigue donde estaba.\n" if "n" in p else "Quitada la cuenta entera. Los documentos siguen donde estaban.\n") + _dice(o)
-    raise Fallo("`que` es: siguiente, ver o quitar.", "CUENTA_QUE", 400)
+    if que == "pagado":
+        clave, c = _suya(o, _todas())
+        p = next((p for p in (c or {}).get("pagos", []) if str(p["n"]) == str(a.get("n") or "")), None)
+        if p is None:
+            raise Fallo("Di cuál, en `n`. " + _dice(o), "CUENTA_NADA", 404)
+        pon_cobrado(clave, p["id"], "" if a.get("falta") is True else dt.date.today().isoformat())
+        return ("Apuntado como pagado, solo en la cuenta de LIV. En Monday no se ha tocado nada: eso es registrar_pago.\n" if a.get("falta") is not True else "Apuntado: todavía no se lo han pagado.\n") + _dice(o)
+    raise Fallo("`que` es: siguiente, ver, pagado, pendientes o quitar.", "CUENTA_QUE", 400)
 
 
 def ve(a: dict) -> str:
-    que = {"ver": "cuenta de un proyecto", "quitar": "quitar un estado de pago"}.get(str(a.get("que")), "estado de pago")
+    que = {"ver": "cuenta de un proyecto", "quitar": "quitar un estado de pago", "pagado": "estado de pago pagado", "pendientes": "lo que falta por cobrar"}.get(str(a.get("que")), "estado de pago")
     cuanto = f"{str(a['porcentaje']).replace('%', '').strip()} %" if a.get("porcentaje") not in (None, "") else ""
     return " · ".join(x for x in (que, str(a.get("proyecto") or "")[:44], cuanto) if x)
 
@@ -499,6 +559,9 @@ def desde_ventana(o: dict, dato: dict) -> None:
     clave, c = _suya(o, _todas())
     if dato.get("quita"):
         quita(clave, str(dato["quita"]))
+        return
+    if dato.get("pagado") or dato.get("falta"):
+        pon_cobrado(clave, str(dato.get("pagado") or dato["falta"]), dt.date.today().isoformat() if dato.get("pagado") else "")
         return
     p = next((p for p in (c or {}).get("pagos", []) if p["id"] == str(dato.get("abre") or "")), None)
     if p is None or not p["ruta"]:

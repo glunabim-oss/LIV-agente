@@ -1588,7 +1588,7 @@ function arranca(m){
   LivEmpresas.arranca({manda:c => manda_proyecto({...c, n:obras.elegido}), filtra:id => { obras.empresa = id; pinta_proyectos(); }, dice:() => obras.dice,
     membrete:c => manos.membrete(c), ponLogo:(id, a) => manos.ponLogo(id, a), logo:(id, sello) => manos.logo(id, sello),
     formato:c => manos.formato(c), ponFormato:(id, a) => manos.ponFormato(id, a), llano:e => en_llano(e, 'No se ha podido guardar.')});
-  LivCartera.arranca({manda:manda_proyecto, chat:manos.chat, chatNuevo:manos.chatNuevo, correo:m => { pon('correo'); trae_correo({abre:m.n, carpeta:m.carpeta}); }, elige:elige_obra, entra:entra_obra, abre:async () => { await abre_obra(); pinta_proyectos(); }, dinero:trae_dinero, tarea:t => fila_obra(t),
+  LivCartera.arranca({manda:manda_proyecto, recuerda:async k => { try{ await manos.recuerda(k); }catch(e){ obras.dice = en_llano(e, 'No he podido preparar el recordatorio.'); pinta_obra(); } }, chat:manos.chat, chatNuevo:manos.chatNuevo, correo:m => { pon('correo'); trae_correo({abre:m.n, carpeta:m.carpeta}); }, elige:elige_obra, entra:entra_obra, abre:async () => { await abre_obra(); pinta_proyectos(); }, dinero:trae_dinero, tarea:t => fila_obra(t),
     pago:id => manos.cobro({que:'mira', id}), monday:(tablero, tarea) => { pon('monday'); LivMonday.mira(tablero, tarea, true); }, reunion:id => { pon('reuniones'); LivReuniones.elige(id); }});
   LivEntregado.arranca({manda:manda_proyecto, halla:(n, halla) => manos.antes({proyecto:n, halla}), gente:() => ((obras.vista && obras.vista.contactos) || []).map(c => c.nombre),
     // El correo con la revision nueva: se abre escrito a medias, con el archivo puesto. Lo envia la persona.
@@ -1648,6 +1648,8 @@ function arranca(m){
 }
 
 const refresca_agenda = () => { if(escena === 'agenda') trae_mes(); else if(escena === 'proyectos') trae_proyectos(); };
-return Object.freeze({llega_correo, alterna, arranca, pon, abre_entrega, refresca_agenda, paso, pinta, vuelve, cual, escribir, responde,
+// Un correo nuevo, escrito a medias por LIV: se abre en su hoja, y lo revisa y lo envia la persona.
+function escribe(o){ pon('correo'); escribe_correo(o); }
+return Object.freeze({llega_correo, escribe, alterna, arranca, pon, abre_entrega, refresca_agenda, paso, pinta, vuelve, cual, escribir, responde,
                       _:{siglas, llego, mes, buzon, fila_tarea, gente, fotos, visor, obras}});
 })();

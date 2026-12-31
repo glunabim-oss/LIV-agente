@@ -901,6 +901,27 @@ test('Un pago que llega por correo sale en su tarjeta, y al avanzar es la misma 
   assert.deepEqual(visto,[['nueva','asoma'],['pon','listo']]);
 });
 
+test('Lo que sigue sin pagarse sale en su tarjeta sin gastar voz, y el recordatorio se abre a medias en el correo, sin pisar otro',async()=>{
+  const dichos=[], abiertas=[], hechas=[], x={clase:'porcobrar',texto:'El estado de pago n.º 2 no me consta pagado.',porcobrar:[{k:'1:a'}],mas:0};
+  const llega=[[x],[x]];
+  let medias=false, manos;
+  const v=await abre({pulso:()=>({llamada:false,avisos:[],encargos:[],novedades:llega.shift()||[]}),di:c=>{dichos.push(c.texto);return wav()},porcobrar:d=>({de:d.hace+' '+d.k})},{prepara:c=>{
+    c.LivParte={fuera(){}};
+    c.LivCarta={a_medias:()=>medias};
+    const antes=c.LivEscenas;c.LivEscenas=new Proxy({},{get:(_,k)=>k==='escribe'?o=>abiertas.push(o):antes[k]});
+    c.LivCuenta={aviso(y,m){const e=c.document.createElement('section');e.className='hn-aviso';hechas.push(y.porcobrar.length);manos=m;return e}}}});
+  const late=v.relojes.find(([,ms])=>ms===1500)[0];
+  await late();
+  assert.deepEqual([hechas.length,dichos.length],[1,0]);
+  await manos.correo('1:a');
+  assert.equal(abiertas[0].de,'correo 1:a');
+  medias=true;await manos.correo('1:a');
+  assert.equal(abiertas[1].de,undefined,'con uno a medias no se prepara otro: la hoja lo dice');
+  assert.equal(v.llamo('porcobrar').length,1);
+  await late();
+  assert.equal(hechas.length,2);
+});
+
 test('Lo que piden por correo se avisa callado, sin gastar voz; la tarjeta sale al pulsar Ver, y las acabadas se quitan',async()=>{
   const dichos=[], hechas=[], p={id:'b1',clase:'observaciones',n:7,carpeta:'INBOX',como:'asoma',quien:'Luis'};
   const llega=[[{clase:'pedido',texto:'Luis manda observaciones.',pedido:p}],[{clase:'pedido',texto:'Ana pide un presupuesto.',pedido:{...p,id:'b2'}}]];
@@ -3368,6 +3389,18 @@ test('Lo que empieza charlando y resulta ser trabajo se va entero a «Trabajar»
   v.manos().esTrabajo();v.caja.LivEscenas.pon('charla');
   suelta();await va;
   assert.deepEqual(v.ids.hablado.children.map(k=>[k.textContent,k.hilo]).slice(0,4),[['hola','liv'],['Hola.','liv'],['modela una caldera','trabajo'],['Hecho.','trabajo']]);
+});
+
+test('Un cambio en un Word por aprobar: cada color con su muestra, y la página como quedaría',async()=>{
+  const pedidas=[];
+  const v=await abre({turno:()=>[{t:'permiso',n:7,ve:'cambiar Word',detalle:'x',claro:{que:'cambiar «EP-01.docx»',puntos:['Fondo celeste #00AEFF (antes gris #BFBFBF): tabla 1','«#123» → «#456»'],previa:'v_1',ojo:['Te lo pregunto.']}},FIN]},
+    {prepara:c=>{c.LivPrevia={pieza:id=>{pedidas.push(id);return c.document.createElement('figure')}}}});
+  v.ids.dicho.value='ponle los colores';await v.ids.barra.onsubmit({preventDefault(){}});
+  const todo=v.ids.hablado.children.find(k=>k.className==='permiso').children[0], lista=todo.children.find(k=>k.className==='pm-puntos');
+  const muestras=lista.children[0].children.filter(k=>k.className==='pm-color');
+  assert.deepEqual(muestras.map(m=>[m.style.background,m.title]),[['#00AEFF','#00AEFF'],['#BFBFBF','#BFBFBF']]);
+  assert.equal(lista.children[1].children.filter(k=>k.className==='pm-color').length,0,'lo que no es un color se deja como está');
+  assert.deepEqual([pedidas,todo.children.some(k=>k.tag==='figure')],[['v_1'],true]);
 });
 
 test('El permiso se lee en palabras: la pregunta, a qué afecta y botones que dicen qué hacen; la orden exacta, plegada',async()=>{

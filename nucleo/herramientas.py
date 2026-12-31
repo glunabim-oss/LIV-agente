@@ -19,7 +19,7 @@ from .errores import Fallo
 from .propuesta import Propuesta
 from . import (agenda, aprendido, aprueba_acta, archivos, avisos, balance, buzones, cobros, consumo, contactos, correo, coteja, cuaderno, cuenta_obra, declara, diario, documentos, edita, ejecuta_correo, encargos, entrega, entregado, figuras, formatos, gemela,
                graba_reunion, habilidades, hilo, historial, informes, iniciativa, manejo, membrete, memoria, monday, monday_agentes, monday_tablero, obra_chats, pagado, papel, paginas, pantallas, para_pc, pc,
-               pedidos, personalidad, plano, programas, proyectos, remite, repartir, reuniones, reuniones_vista, rutinas, tablero, taller, tareas, tiempo, vinculos, vista, whatsapp)
+               pedidos, personalidad, plano, porcobrar, programas, proyectos, remite, repartir, reuniones, reuniones_vista, rutinas, tablero, taller, tareas, tiempo, vinculos, vista, whatsapp)
 
 
 @dataclass(frozen=True)
@@ -1451,6 +1451,7 @@ CATALOGO = (
          "hasta": {**TEXTO, "description": "Hasta qué hora avisa: «18:00»."},
          "dias": {**TEXTO, "description": "«todos», «laborables» o días sueltos: «lunes, jueves»."},
          "tope": {"type": "integer", "description": "Avisos al día como mucho, de 1 a 8."},
+         "cobro_dias": {"type": "integer", "description": "A los cuántos días sin pagarse avisa de un estado de pago, de 3 a 120."},
          "calla": {"type": "string", "enum": list(iniciativa.TIPOS), "description": "La clase de avisos que ya no quiere."},
          "vuelve": {"type": "string", "enum": list(iniciativa.TIPOS), "description": "La clase de avisos que vuelve a querer."},
          "pausa": {**TEXTO, "description": "Hasta qué día no cuenta nada: «el lunes», «2027-01-04»."}},
@@ -1687,8 +1688,8 @@ CATALOGO = (
         "Los estados de pago de un proyecto y su cuenta: cuánto son los honorarios, qué se ha pedido cobrar y cuánto queda. Para «hazme el estado de pago del 40 %», «el siguiente», «el anticipo», "
         "«¿cuánto queda por cobrar de…?» usa SIEMPRE esta, no `formato` ni escribir_archivo. siguiente: hace el documento sobre el último de ese proyecto y te da todas las cifras calculadas; "
         "tú solo las pones con editar_word o editar_excel, sin calcular nada. La primera vez de un proyecto te enseña su último documento para que digas de ahí el total y lo ya cobrado. "
-        "ver: cómo va. quitar: uno que al final no se cobra (solo el último), o sin `n` la cuenta entera, si se apuntó mal. No es registrar que han pagado: eso es registrar_pago.",
-        {"que": {**TEXTO, "enum": ["siguiente", "ver", "quitar"]},
+        "ver: cómo va. pendientes: los que no constan pagados, de un proyecto o de todos («¿quién me debe?»). pagado: te dice que ya le pagaron el `n` (con falta=true, que no). quitar: uno que al final no se cobra (solo el último), o sin `n` la cuenta entera, si se apuntó mal. No es registrar que han pagado: eso es registrar_pago.",
+        {"que": {**TEXTO, "enum": ["siguiente", "ver", "pendientes", "pagado", "quitar"]},
          "proyecto": {**TEXTO, "description": "Su ID o su nombre. Sin él, el del chat donde estamos."},
          "porcentaje": {"type": "number", "description": "Lo que se cobra ahora, en % del total. Es lo de este estado de pago, no el acumulado: si dice «hasta el 70 %», réstale lo que lleva."},
          "monto": {"type": "number", "description": "O lo que se cobra ahora, en dinero."},
@@ -1701,9 +1702,11 @@ CATALOGO = (
                                                               "fecha": {**TEXTO, "description": "AAAA-MM-DD, si consta."}, "archivo": {**TEXTO, "description": "Su ruta, si la sabes."}}}},
          "archivo": {**TEXTO, "description": "Solo si quiere que se haga sobre otro documento que no es el último."},
          "nombre": {**TEXTO, "description": "Cómo se llama el archivo, si lo dice. Si no, «EP-02 ID-0000 NOMBRE»."},
-         "n": {"type": "integer", "description": "Al quitar, cuál."},
+         "n": {"type": "integer", "description": "Al quitar o dar por pagado, cuál."},
+         "falta": {"type": "boolean", "description": "Con pagado: true si al final no se lo han pagado."},
          "otro": {"type": "boolean", "description": "true solo si pide a propósito uno igual al que ya se hizo hoy."}},
-        lambda a: cuenta_obra.usa(a, _dejado), cuenta_obra.ve, ("que",), sale=True),
+        lambda a: porcobrar.dice(a.get("proyecto")) if a.get("que") == "pendientes" else cuenta_obra.usa(a, _dejado), cuenta_obra.ve, ("que",), sale=True,
+        recela=lambda a: a.get("que") == "pagado"),
 )
 
 # La busqueda en internet la hace Anthropic en sus servidores: aqui solo se pide.

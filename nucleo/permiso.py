@@ -10,7 +10,7 @@ en el codigo por su cuenta (nucleo/lee_codigo.py), con su nombre cada cosa.
 """
 from __future__ import annotations
 
-from . import control, declara, entrega, lee_codigo, maquetas, orden_cad, orden_revit, plano, programas, reuniones
+from . import agenda, control, declara, entrega, lee_codigo, maquetas, orden_cad, orden_revit, plano, previa, programas, reuniones
 from .orden_cad import corto as _corto, hace as _hace
 from .propuesta import Propuesta
 
@@ -62,6 +62,63 @@ def _orden(args: dict, propuesta: Propuesta | None) -> dict:
     suya = maquetas.se_pone(datos.get("boceto"), datos.get("sustituye")) if p.id == "sketchup" and herramienta == "crear_equipo" else ""
     return {"que": _hace(p.id, herramienta) or f"Cambiar algo en {p.nombre}", "donde": donde, "puntos": puntos, "ojo": ojo, "vuelta": "", "si": "Sí, hazlo",
             **({"maqueta": suya} if suya else {})}
+
+
+# ───── Cuando se pregunta por precaucion ─────
+
+PORQUE = "Te lo pregunto porque en esta conversación leí algo que escribió otra persona. Si no me lo pediste tú, déjalo."
+CON_TILDE = {"accion": "acción", "categoria": "categoría", "codigo": "código", "descripcion": "descripción", "dia": "día", "direccion": "dirección", "duracion": "duración", "numero": "número",
+             "pagina": "página", "paginas": "páginas", "razon": "razón", "repeticion": "repetición", "telefono": "teléfono", "titulo": "título", "ubicacion": "ubicación", "que": "qué", "quien": "quién",
+             "cuando": "cuándo", "donde": "dónde", "como": "cómo", "musica": "música", "revision": "revisión", "ultima": "última"}
+LARGO = 700
+
+
+def _dato(v) -> str:
+    """Un valor, como lo diria una persona."""
+    if isinstance(v, bool):
+        return "sí" if v else "no"
+    if isinstance(v, dict):
+        return "; ".join(f"{_nombre(k)} {_dato(x)}" for k, x in v.items() if x not in (None, "", [], {}))
+    if isinstance(v, list):
+        return ", ".join(map(_dato, v))
+    dicho = str(v).strip()
+    if len(dicho) == 10:
+        try:
+            return agenda.fecha_larga(agenda.dt.date.fromisoformat(dicho))
+        except ValueError:
+            pass
+    if len(dicho) > 3 and dicho[1:3] == ":\\":
+        partes = [p for p in dicho.split("\\") if p]
+        return f"«{partes[-1]}», en la carpeta «{partes[-2]}»" if len(partes) > 2 else dicho
+    return dicho
+
+
+def _nombre(k) -> str:
+    return " ".join(CON_TILDE.get(p, p) for p in str(k).split("_"))
+
+
+def por_precaucion(herramienta: str, ve: str, args: dict, ensayo: dict | None = None) -> dict:
+    """La tarjeta de lo que LIV haria sin preguntar si no hubiera leido algo ajeno. Los datos, todos y con su nombre: la orden puede venir
+    de quien escribio aquello, y lo que se callara aqui seria justo lo que habria que ver. {} si se ensena como siempre."""
+    if herramienta == "repartir":
+        return {}                                 # cada trabajo se lee entero, uno a uno
+    try:
+        if ensayo:
+            sale = previa.claro(ensayo, args)
+        else:
+            verbo, _, resto = str(ve).partition(" · ")
+            puntos = []
+            for k, v in args.items():
+                if v in (None, "", [], {}) or str(v) == resto:       # lo que ya dice la pregunta, entero, no se repite
+                    continue
+                if isinstance(v, list) and any(isinstance(x, dict) for x in v):
+                    puntos += [f"{_nombre(k)[:1].upper()}{_nombre(k)[1:]} {i}: {_dato(x)}" for i, x in enumerate(v, 1)]
+                else:
+                    puntos.append(f"{_nombre(k)[:1].upper()}{_nombre(k)[1:]}: {_dato(v)}")
+            sale = {"que": verbo + (f" «{resto}»" if resto else ""), "puntos": [p if len(p) <= LARGO else p[:LARGO].rstrip() + "… (sigue en la orden exacta)" for p in puntos], "si": "Sí, hazlo"}
+    except Exception:                             # noqa: BLE001 - sin tarjeta clara se ensena la orden entera, nunca nada
+        return {}
+    return {k: v for k, v in {**sale, "ojo": [PORQUE]}.items() if v}
 
 
 def vista(herramienta: str, propuesta: Propuesta | None) -> str:

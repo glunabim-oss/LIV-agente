@@ -751,6 +751,20 @@ B14 el precio nuevo». Cómo lo hace:
 - Guarda antes lo que tengas abierto: LIV lee lo que hay en el disco.
 - El PDF lo hace el Word o el Excel de tu PC (o LibreOffice).
 
+LO QUE VA A CAMBIAR, ANTES DE TU CLIC. LIV cambia un Word o un Excel sin
+preguntar, siempre en una copia. Solo espera tu clic si en esa conversación leyó
+algo que escribió otra persona. Entonces la tarjeta dice:
+
+- Cada cambio en palabras, con lo que pone ahora y lo que pondrá. Los colores se
+  ven, no se dicen en números.
+- Cómo quedaría la página, y a un clic, cómo está ahora. Si cambian varias, pasas
+  de una a otra. No se guarda nada hasta que dices que sí.
+- Si el cambio no se puede hacer, no te lo pregunta: se lo dice a LIV, que lo
+  corrige.
+
+Las demás tarjetas de este tipo (una tarea, un contacto, abrir una página) dicen
+cada dato con su nombre. La orden exacta sigue plegada debajo.
+
 WORD Y EXCEL A FONDO. Además de lo que dice, cambia cómo se ve y cómo está
 montado. Díselo con tus palabras; los colores también («naranjo claro suave»,
 «azul marino», #FBE5D6). En un Word:
@@ -855,6 +869,20 @@ el saldo.
 - Es lo que has pedido cobrar, no lo que te han pagado: eso está en tu banco y
   en Monday. LIV no emite la boleta ni la factura, ni cambia nada en Monday.
 - La cuenta se queda en este PC y entra en la copia de seguridad.
+
+ESTADOS DE PAGO SIN PAGAR. A los 15 días de mandar un estado de pago (o de
+hacerlo, si no lo mandaste desde LIV), si no consta pagado, LIV te lo dice. Si
+sigue igual, te lo repite a la semana. Desde el aviso, con un clic:
+- «Escribirle un recordatorio» abre el correo ya escrito, con el documento
+  adjunto y para quien lo recibió. Lo revisas y lo envías tú.
+- «Ya me lo pagaron» lo apunta en la cuenta. En Monday no toca nada.
+Antes de avisar mira si ya consta: si lo dijiste tú, si registraste ese pago
+desde LIV, o si en Monday hay una fila de Finanzas, y solo una, con ese monto y
+marcada como pagada. Si Monday no contesta, espera; no te dice que falta.
+- «¿Quién me debe?» te da la lista cuando quieras.
+- Los días, en Ajustes, «Resumen y avisos»; ahí también se apaga.
+- Solo de los estados de pago hechos con LIV. Que no conste no es que no hayan
+  pagado: mira tu banco. Avisa el PC, con LIV abierta.
 
 ARCHIVAR UN ENTREGABLE: «archiva la memoria como entregable del hospital».
 Guarda una copia en la carpeta «Entregables» del proyecto, con su revisión, y

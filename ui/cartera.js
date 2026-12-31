@@ -289,7 +289,8 @@ function ficha(f, o){
   $('caOtra').textContent = f.entrega_alli ? 'En Monday pone otra fecha: ' + f.entrega_alli + '.' : '';
   $('caOtra').hidden = !f.entrega_alli;
   resumen(f); en_monday(f); acordado(f); reunidas(f); trabajado(f); actividad(f); dinero(f, o); LivEntregado.pinta(f);
-  $('caCuenta').replaceChildren(...LivCuenta.ficha(f.cuenta, {abre:id => manos.manda({n:f.n, cuenta:{abre:id}}), quita:id => manos.manda({n:f.n, cuenta:{quita:id}})}));
+  $('caCuenta').replaceChildren(...LivCuenta.ficha(f.cuenta, {abre:id => manos.manda({n:f.n, cuenta:{abre:id}}), quita:id => manos.manda({n:f.n, cuenta:{quita:id}}),
+    pagado:id => manos.manda({n:f.n, cuenta:{pagado:id}}), falta:id => manos.manda({n:f.n, cuenta:{falta:id}}), recuerda:id => manos.recuerda(f.cuenta.clave + ':' + id)}));
   $('caPagos').replaceChildren(...LivCobro.registrados(f, {manda:manos.manda, monday:manos.monday, abre:manos.pago}));
 }
 function arranca(m){ manos = m; }

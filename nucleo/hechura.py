@@ -34,6 +34,24 @@ def color(dicho, que: str = "color") -> str | None:
     raise Fallo(f"«{llano[:30]}» no es un color que entienda en `{que}`: dilo con seis cifras, como FBE5D6 (naranja claro), o «ninguno».", "HECHURA_COLOR", 400)
 
 
+def nombra(cual: str) -> str:
+    """Como se llama ese color, para quien no lee seis cifras: el que mas se le parece de los que LIV sabe decir."""
+    r, g, b = (int(cual[k:k + 2], 16) for k in (0, 2, 4))
+    lejos = lambda c: (2 * (r - int(c[:2], 16)) ** 2 + 4 * (g - int(c[2:4], 16)) ** 2 + 3 * (b - int(c[4:], 16)) ** 2)      # noqa: E731
+    base, n = min(((k, n) for k, tres in NOMBRES.items() for n in range(3)), key=lambda x: (lejos(NOMBRES[x[0]][x[1]]), x[1]))
+    if lejos("00B0F0") < lejos(NOMBRES[base][n]):
+        return "celeste"                          # el vivo, el de la paleta de Office
+    como = "" if NOMBRES[base][n] == NOMBRES[base][0] else (" claro", " oscuro")[n - 1]
+    return {"marino": "azul marino", "cafe": "café"}.get(base, base) + como
+
+
+def en_palabras(dicho: str) -> str:
+    """Un texto con colores en cifras, con su nombre delante. Las cifras se quedan: la ventana pinta con ellas la muestra."""
+    dicho = re.sub(r"\b(negrita|cursiva|subrayado) (sí|no)\b(?=[,:])", lambda m: ("en " if m[2] == "sí" and m[1] != "subrayado" else "" if m[2] == "sí" else "sin ") + m[1], dicho, flags=re.I)
+    dicho = re.sub(r"(?<=\(antes )((?:[0-9A-F]{6}(?:, )?)+)(?=\))", lambda m: ", ".join("#" + c for c in m[1].split(", ")), dicho)
+    return re.sub(r"#([0-9A-Fa-f]{6})\b", lambda m: f"{nombra(m[1])} #{m[1].upper()}", dicho)
+
+
 def _luz(c: str) -> float:
     def canal(x):
         x = int(x, 16) / 255

@@ -611,6 +611,20 @@ function cuentaSola(x){
   LivParte.fuera(x.resumen?'Tu resumen de hoy está listo.':x.texto);
   if(!ocupada())anuncia(x.texto);
 }
+// Lo que se ha pedido cobrar y sigue sin constar pagado. El recordatorio se abre escrito a medias en el correo: lo envía la persona.
+const recuerdaPago=async k=>{LivEscenas.escribe(LivCarta.a_medias()?{para:' '}:await dame('porcobrar',{hace:'correo',k}));await LivAdjuntos.mira()};
+function cuentaPorCobrar(x){
+  const hilo=$('hablado');
+  for(const vieja of [...hilo.children])if(vieja.porcobrar)vieja.remove();
+  const pieza=LivCuenta.aviso(x,{pide:datos=>dame('porcobrar',datos),correo:recuerdaPago,ajusta:()=>LivAjustes.abre('iniciativa'),
+    ve:r=>{aviso();LivEscenas.paso({ok:true,pedido:true,tema:'proyectos',...(r.obra?{proyecto_n:r.obra,hoja:'finanzas'}:{})})},quita:()=>{pieza.remove();aviso();miraHilos()}});
+  pieza.porcobrar=true;
+  hilo.append(pieza);
+  miraHilos();
+  alaVista(hilo,pieza);
+  if(LivEscenas.cual()!=='ella'&&LivEscenas.cual()!=='charla')aviso(x.texto,true,[{texto:'Ver',hace:()=>{aviso();LivEscenas.pon('ella')}},{texto:'Luego',hace:()=>aviso()}],true);
+  LivParte.fuera(x.texto);
+}
 // Una tarjeta se empieza a leer por su principio, haya lo que haya encima.
 const alaVista=(hilo,pieza)=>{hilo.scrollTop=Math.max(0,pieza.offsetTop-hilo.offsetTop-6)};
 // Un pago que ha llegado, por correo o en una captura: su tarjeta. Si ya está a la vista, se pone al día en vez de salir otra.
@@ -993,6 +1007,7 @@ LivVoces.conecta({...presta,ocupada,viva:()=>viva,abriendo:()=>abriendo,pon,lect
 LivPermisos.conecta({
   metida:async k=>URL.createObjectURL(await(await pide('correo_metida',{k})).blob()),suelta:url=>{try{URL.revokeObjectURL(url)}catch(e){}},
   maqueta:id=>LivMaqueta.visor(manosDe(id),'el modelo'),
+  previa:id=>LivPrevia.pieza(id,{mira:d=>dame('previa',d),imagen:async d=>URL.createObjectURL(await(await pide('previa_imagen',d)).blob()),suelta:u=>{try{URL.revokeObjectURL(u)}catch(e){}}}),
   tira:(caja,como)=>LivAdjuntos.tira(caja,como),subiendo:()=>LivAdjuntos.subiendo(),sello:()=>LivAdjuntos.sello(),ocupada:hilo=>ocupada(hilo||''),cerrada:()=>cerrada,aviso:t=>aviso(t),miraHilos:()=>{miraHilos();LivAhora.pinta()},sinCodigo:e=>sinCodigo(e),
   // Lo que siga a un clic es de la conversación que lo pidió, se mire lo que se mire.
   decide:(cuerpo,hilo)=>turno('permiso',cuerpo,false,{hilo:hilo||(LivEscenas.cual()==='ella'?'liv':'trabajo')}),
@@ -1649,6 +1664,7 @@ function cuentaNovedad(x){
     return;
   }
   if(x.cobro){ensenaCobro(x.cobro,x.texto);return}
+  if(x.porcobrar){cuentaPorCobrar(x);return}
   if(x.clase==='pedido'){cuentaPedido(x);return}
   if(x.clase==='aprende'){cuentaAprendido(x);return}
   if(x.clase==='correo'){cuentaCorreo(x);return}
@@ -1920,6 +1936,7 @@ const MANOS={
   },
   // Antes de enviar: los avisos y los archivos de la carpeta del proyecto. Los adjuntos de un correo que reenvías.
   antes:cuerpo=>dame('correo_antes',cuerpo),
+  recuerda:k=>recuerdaPago(k),
   adjuntosDe:async(n,carpeta)=>{const r=await dame('correo_bandeja',{de:n,carpeta});await LivAdjuntos.mira();return r},
   lleva:()=>LivAdjuntos.mira(),
   quitaAdjunto:async nombre=>{const a=LivAdjuntos.puestos().archivos.find(x=>x.nombre===nombre);if(a)await LivAdjuntos.quita(a.n)},
