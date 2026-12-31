@@ -254,10 +254,10 @@ class Paquete:
         raiz.cambia(raiz.raiz.dentro, raiz.raiz.dentro, f"<{raiz.prefijo}{nuevo}/>")
         self.pon("[Content_Types].xml", raiz.hecha())
 
-    def enlaza(self, parte: str, clase: str, destino: str) -> str:
+    def enlaza(self, parte: str, clase: str, destino: str, fuera: bool = False) -> str:
         """Un enlace de una pieza a otra, y el id con que se la llama. Si ya lo habia, el suyo."""
         import posixpath
-        for uno, (suya, a) in self.enlaces(parte).items():
+        for uno, (suya, a) in self.enlaces(parte).items() if not fuera else ():
             if (suya, a) == (clase, destino):
                 return uno
         carpeta, _, nombre = parte.rpartition("/")
@@ -268,7 +268,7 @@ class Paquete:
         usados = {n.attrs.get("Id", "").lower() for n in p.raiz.hijos}
         n = next(n for n in range(1, 100_000) if f"rid{n}" not in usados)
         uno = (f'<{p.prefijo}Relationship Id="rId{n}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/{clase}" '
-               f'Target="{x(posixpath.relpath(destino, carpeta or "."))}"/>')
+               + (f'Target="{x(destino)}" TargetMode="External"/>' if fuera else f'Target="{x(posixpath.relpath(destino, carpeta or "."))}"/>'))
         if p.raiz.dentro == p.raiz.fin:            # <Relationships/>: se abre
             p.cambia(p.raiz.ini, p.raiz.fin, p.crudo[p.raiz.ini:p.raiz.fin - 2] + f">{uno}</{p.raiz.crudo}>".encode())
         else:

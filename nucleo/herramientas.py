@@ -250,11 +250,36 @@ _DE_TAREA = {
 
 def _mira_archivo(a: dict) -> list:
     if (mandada := figuras.enviada(a.get("ruta"))) is None:
+        if str(a.get("ruta") or "").strip(' "').lower().endswith(edita.WORD + edita.EXCEL):
+            return edita.mira(a["ruta"], a.get("paginas", ""), _leido)
         return archivos.mirar(a.get("ruta", ""), a.get("paginas", ""), _leido)
     try:
         return documentos.mira(figuras.ruta(hilo.en(), mandada))
     except Fallo as fallo:
         raise Fallo(f"No puedo mirarla: {fallo}.", fallo.code, 404) from fallo
+
+
+def _lee_archivo(a: dict) -> str:
+    if a.get("por_dentro"):
+        return edita.por_dentro(a.get("ruta"), a["por_dentro"], a.get("busca", ""), _leido)
+    return archivos.leer(a.get("ruta", ""), _leido, a.get("paginas", ""), a.get("hoja", ""), a.get("filas", ""), a.get("formulas") is True)
+
+
+# El aspecto de un trozo de Word o de Excel: se dice igual en los dos.
+ASPECTO = {
+    "fondo": {**TEXTO, "description": "Color de relleno: por su nombre («naranjo claro suave»), como #FBE5D6, o «ninguno»."},
+    "en_lugar_de": {**TEXTO, "description": "Con `fondo`: solo donde ahora hay este color, o «todos»."},
+    "color": {**TEXTO, "description": "Color de la letra."},
+    "letra": {**TEXTO, "description": "Tipo de letra, como Calibri."},
+    "tamano": {"type": "number", "description": "De la letra, en puntos."},
+    "negrita": {"type": "boolean"}, "cursiva": {"type": "boolean"}, "subrayado": {"type": "boolean"}, "tachado": {"type": "boolean"},
+    "vertical": {**TEXTO, "enum": ["arriba", "centro", "abajo"], "description": "Dónde queda el texto en la celda."},
+    "bordes": {**TEXTO, "description": "Color de las líneas, o «ninguno»."}}
+DE_GRAFICO = {
+    "clase": {**TEXTO, "enum": list(edita.edita_excel.hechura_excel.grafico.CLASES), "description": "De gráfico."}, "titulo": {**TEXTO, "description": "Del gráfico."},
+    "eje_x": TEXTO, "eje_y": TEXTO, "etiquetas": {"type": "boolean", "description": "El valor escrito en cada barra."}, "colores": {"type": "array", "items": TEXTO}}
+POR_DENTRO = ("xml: si nada de lo anterior sirve, un trozo exacto del XML (`parte`, `busca`, `pon`), que se ve antes con leer_archivo y `por_dentro`; "
+              "solo se guarda si el programa lo abre. No digas que algo no se puede, ni lo dejes para que lo haga la persona a mano, sin haberlo intentado así.")
 
 
 def _suyo(a) -> dict:
@@ -395,9 +420,10 @@ CATALOGO = (
          "hoja": {**TEXTO, "description": "Solo Excel: nombre o número de la hoja. Sin ella, todas."},
          "filas": {**TEXTO, "description": "Solo Excel: qué filas, por ejemplo «200-400»."},
          "formulas": {"type": "boolean", "description": "Solo Excel: true para ver también la "
-                                                        "fórmula de las celdas calculadas."}},
-        lambda a: archivos.leer(a.get("ruta", ""), _leido, a.get("paginas", ""),
-                                a.get("hoja", ""), a.get("filas", ""), a.get("formulas") is True),
+                                                        "fórmula de las celdas calculadas."},
+         "por_dentro": {**TEXTO, "description": "Solo Word y Excel: su XML, para un cambio `xml`. «piezas» da la lista; el nombre de una, como word/styles.xml, su contenido."},
+         "busca": {**TEXTO, "description": "Con `por_dentro`: qué trozo enseñar."}},
+        _lee_archivo,
         lambda a: "archivo enviado a Claude · " + _corta(a.get("ruta"), 60), ("ruta",),
         sale=True, mancha=whatsapp.es_chat),
     Herramienta(
@@ -617,9 +643,10 @@ CATALOGO = (
         "JPG, GIF, WebP, BMP, TIFF) o páginas de un PDF con sus tablas, figuras y planos. Úsala "
         "cuando leer_archivo diga que el PDF no trae texto, cuando una tabla haya salido "
         "descolocada o cuando el usuario te pida mirar una foto o un plano. Como mucho 8 páginas "
-        "por llamada, y cuesta bastante más que leer el texto: pide solo las que hagan falta.",
+        "por llamada, y cuesta bastante más que leer el texto: pide solo las que hagan falta. También un Word o un "
+        "Excel, página a página, para comprobar cómo ha quedado.",
         {"ruta": {**TEXTO, "description": "Ruta completa, tal como la da buscar_archivos; o «enviada:nombre», una imagen que te mandó en este chat y ya no ves."},
-         "paginas": {**TEXTO, "description": "Solo PDF: qué páginas, por ejemplo «12» o «3-6»."}},
+         "paginas": {**TEXTO, "description": "PDF, Word y Excel: qué páginas, por ejemplo «12» o «3-6»."}},
         _mira_archivo,
         lambda a: "archivo enseñado a Claude · " + _corta(a.get("ruta"), 60)
                   + (" · pág. " + _corta(a.get("paginas"), 12) if a.get("paginas") else ""),
@@ -1053,7 +1080,7 @@ CATALOGO = (
         pregunta=programas._pide_permiso, mancha=programas.es_ajeno),
     Herramienta(
         "editar_word",
-        "Cambia un Word (.docx) que ya existe sin estropear su formato. No toca el original: trabaja en una "
+        "Cambia un Word (.docx) que ya existe: lo que dice, su aspecto (colores, letra, bordes), tablas, página, índice, notas. No estropea lo demás. No toca el original: trabaja en una "
         "copia al lado con la revisión siguiente (Memoria_Rev02 pasa a Memoria_Rev03) y, si se le piden "
         "más cambios, sigue en esa misma copia. Léelo antes con leer_archivo: `busca` tiene que ser texto "
         "exacto del documento, y las tablas se nombran por el número que salga ([Tabla 2]). O se hacen todos "
@@ -1069,7 +1096,40 @@ CATALOGO = (
                          "`fila` de una `tabla`. imagen: pone `imagen` en `donde`, detrás del párrafo que contiene `busca`, o en una "
                          "celda (`tabla`, `fila`, `columna`). cambiar_imagen: la `numero` por `imagen`, en su mismo sitio (un logo por "
                          "otro). quitar_imagen: la `numero`. membrete: el logo y los textos fijos de una de sus empresas, arriba y abajo de "
-                         "todas las páginas (`empresa` o `proyecto`), en lugar del logo que haya."},
+                         "todas las páginas (`empresa` o `proyecto`), en lugar del logo que haya. "
+                         "quitar también borra seguido: de `busca` a `hasta`, o su `apartado` entero. "
+                         "aspecto: colores, letra, alineación y bordes de lo que diga `en`, `busca` o `tabla` (con `fila`, `columna`). «Cambia el color de las tablas» es "
+                         "en=coloreadas y `fondo`. "
+                         "columna: una nueva en `tabla`, detrás de `columna`, con `valores`. quitar_columna, quitar_tabla. unir: de `fila`, `columna` a `hasta_fila`, `hasta_columna`. "
+                         "mover: `busca` (hasta `hasta`, o su `apartado`) a `detras_de` o `delante_de`. salto: `busca` empieza en página nueva. "
+                         "pagina: `orientacion`, `papel`, `margenes`; con `tabla`, solo la hoja de esa tabla. "
+                         "margen: un renglón en `donde` con `pon`, que admite {pagina} y {paginas}. indice: antes de `busca`, hasta `nivel`, titulado `pon`. "
+                         "grafico: columnas, barras, líneas, circular… con los datos de una `tabla` del documento (en `valores`, qué columnas, si no son todas) o los de `pon` (Recinto | Carga, y una fila por línea). quitar_grafico: el `numero`. "
+                         "enlace: `busca` lleva a `direccion`. nota: al pie, detrás de `busca`, con `pon`. comentario: al margen, sobre `busca`, con `pon`. "
+                         + POR_DENTRO},
+                 "en": {**TEXTO, "enum": list(edita.edita_word.hechura_word.EN), "description": "Para aspecto. coloreadas: las celdas que ya tienen color. cabeceras: la primera fila de cada tabla. "
+                                                                                                 "titulos: con `nivel`, solo esos."},
+                 **ASPECTO,
+                 "resaltado": {**TEXTO, "description": "Color del marcador sobre el texto."},
+                 "interlineado": {"type": "number", "description": "1, 1.15, 1.5, 2…"},
+                 "antes": {"type": "number", "description": "Espacio antes del párrafo, en puntos."},
+                 "despues": {"type": "number", "description": "Y después."},
+                 "sangria": {"type": "number", "description": "En cm."},
+                 "repite_cabecera": {"type": "boolean", "description": "La primera fila de la tabla sale en cada página."},
+                 "hasta": {**TEXTO, "description": "Texto del último párrafo del tramo que se quita o se mueve."},
+                 "apartado": {"type": "boolean", "description": "true: `busca` es un título, y va con todo lo suyo."},
+                 "detras_de": {**TEXTO, "description": "Texto del párrafo tras el que queda."},
+                 "delante_de": {**TEXTO, "description": "O antes de cuál."},
+                 "detras_del_apartado": {"type": "boolean", "description": "`detras_de` es un título: queda al final de su apartado."},
+                 "hasta_fila": {"type": "integer"}, "hasta_columna": {"type": "integer"},
+                 "nivel": {"type": "integer", "description": "Nivel de los títulos."},
+                 "orientacion": {**TEXTO, "enum": ["vertical", "horizontal"]},
+                 "papel": {**TEXTO, "enum": list(edita.edita_word.hechura_word.PAPEL)},
+                 "margenes": {"type": "array", "items": {"type": "number"}, "description": "En cm: arriba, derecha, abajo, izquierda; o uno solo."},
+                 "direccion": {**TEXTO, "description": "Una página web o un correo."},
+                 **DE_GRAFICO, "alto": {"type": "number", "description": "Del gráfico, en cm."},
+                 "quita": {"type": "boolean", "description": "Para salto: quitarlo."},
+                 "parte": {**TEXTO, "description": "Para xml: la pieza."},
                  "empresa": {**TEXTO, "description": "Para membrete: de cuál de sus empresas, o con qué formato."},
                  "proyecto": {**TEXTO, "description": "Para membrete, si no se dice la empresa: de qué proyecto es el documento."},
                  "busca": {**TEXTO, "description": "Texto exacto del documento, dentro de un solo párrafo."},
@@ -1078,13 +1138,13 @@ CATALOGO = (
                  "imagen": {**TEXTO, "description": "Ruta completa de una foto o logo de su PC (búscalo con buscar_archivos), C:\\...\\Plano.pdf#pagina=3, "
                                                     "«enviada:nombre» si te la mandó aquí, o «logo GELA», que ya lo tienes."},
                  "donde": {**TEXTO, "enum": list(edita.edita_word.imagen_word.DONDE), "description": "encabezado o pie: en todas las páginas."},
-                 "ancho": {"type": "number", "description": "Opcional. Ancho de la imagen en cm; el alto va en proporción."},
-                 "alinea": {**TEXTO, "enum": list(edita.edita_word.imagen_word.JC)},
+                 "ancho": {"type": "number", "description": "En cm, de la imagen (el alto va en proporción), o en aspecto de la tabla o de su `columna`."},
+                 "alinea": {**TEXTO, "enum": list(edita.edita_word.hechura_word.JC)},
                  "pie": {**TEXTO, "description": "Opcional. El texto debajo de la imagen."},
                  "numero": {"type": "integer", "description": "Qué imagen: el número que da leer_archivo en [Imágenes]."},
                  "todas": {"type": "boolean", "description": "Al cambiar: true si hay que cambiarlo en todos los sitios donde sale."},
                  "tabla": {"type": "integer", "description": "Número de la tabla, contando desde 1."},
-                 "fila": {"type": "integer", "description": "Número de fila, contando la cabecera como 1. En una fila nueva, "
+                 "fila": {"type": "integer", "description": "Número de fila, contando la cabecera como 1; en aspecto, -1 es la última. En una fila nueva, "
                                                             "detrás de cuál va; sin ella, al final o encima del total."},
                  "columna": {"type": "integer", "description": "Número de columna, contando desde 1."},
                  "valores": {"type": "array", "items": {**TEXTO, "description": "Lo que va en una celda."},
@@ -1094,14 +1154,48 @@ CATALOGO = (
         ("archivo", "cambios"), sale=True, detalle=edita.detalle, recela=lambda a: True),
     Herramienta(
         "editar_excel",
-        "Cambia celdas de un Excel (.xlsx) que ya existe sin estropear lo demás. No toca el original: trabaja "
+        "Cambia un Excel (.xlsx) que ya existe sin estropear lo demás: celdas, aspecto, filas y columnas, hojas, gráficos, filtros, listas, cómo se imprime. No toca el original: trabaja "
         "en una copia al lado con la revisión siguiente y, si se le piden más cambios, sigue en ella. Rehace las "
         "cuentas que dependen de lo cambiado y te dice a cuánto pasan los totales: cuéntaselo. No escribe en "
-        "celdas protegidas ni inserta filas; para añadir una, usa la primera vacía. Léelo antes con leer_archivo "
+        "celdas protegidas. Los cambios van en orden: si metes una fila, los siguientes cuentan con ella. Léelo antes con leer_archivo "
         "(con `formulas`) para saber qué celda es cada cosa.",
         {"archivo": {**TEXTO, "description": "Ruta completa del Excel, tal como la da buscar_archivos."},
-         "cambios": {"type": "array", "description": "Las celdas que cambian.", "items": {
-             "type": "object", "additionalProperties": False, "required": ["celda", "pon"], "properties": {
+         "cambios": {"type": "array", "description": "Los cambios, en orden.", "items": {
+             "type": "object", "additionalProperties": False, "required": ["que"], "properties": {
+                 "que": {**TEXTO, "enum": ["celda", *edita.edita_excel.hechura_excel.QUE, "xml"], "description":
+                         "celda: lo que pone en `celda` pasa a ser `pon`. "
+                         "aspecto: colores, letra, bordes, `alinea`, `formato` de número de un `rango`; «cambia el color de las tablas» es en=coloreadas y `fondo`. "
+                         "insertar_filas: `cuantas` vacías en `fila`, y lo que había baja; las fórmulas de todo el libro lo siguen. quitar_filas (`fila`, como 5 o 5:8). insertar_columnas y "
+                         "quitar_columnas (`columna`, como C o C:E). medida: `ancho` de `columna` (o «auto») y `alto` de `fila`. ocultar `fila` o `columna`. unir y separar un `rango`. "
+                         "inmovilizar: lo que queda encima y a la izquierda de `celda` no se mueve. filtro en `rango`. "
+                         "condicional: `rango` se marca con `fondo`, `color` o `negrita` `si` se cumple con `valor`. lista: desplegable en `rango` con `valores`, o con las celdas `de`. "
+                         "copiar: `rango` a `a`, con fórmulas y aspecto; rellena si `a` es mayor. ordenar: `rango` por `columna`; un total al final se queda. "
+                         "hoja_nueva (`nombre`), hoja_copia, hoja_nombre, hoja_quitar, hoja_mover (`detras_de` o `posicion`), hoja_ocultar. "
+                         "grafico: `rango` de datos con su cabecera; los nombres salen de su primera columna, o de `nombres`. quitar_grafico: el `numero`. "
+                         "imprimir: `orientacion`, `papel`, `cabe_a_lo_ancho`, `margenes`, solo un `rango`, y la `fila` que se repite en cada página. " + POR_DENTRO},
+                 "rango": {**TEXTO, "description": "Como B2:D9, D:F o 3:5."},
+                 "en": {**TEXTO, "enum": ["coloreadas"], "description": "Para aspecto: solo las celdas que ya tienen color. Sin `hoja` ni `rango`, en todo el libro."},
+                 **ASPECTO,
+                 "alinea": {**TEXTO, "enum": list(edita.edita_excel.hechura_excel.JC)},
+                 "ajusta": {"type": "boolean", "description": "El texto largo baja de renglón dentro de la celda."},
+                 "formato": {**TEXTO, "description": "De número: " + ", ".join(edita.edita_excel.hechura_excel.FORMATOS) + ", o uno de Excel como 0.0%."},
+                 "fila": {**TEXTO, "description": "5, o 5:8."}, "columna": {**TEXTO, "description": "C, o C:E."}, "cuantas": {"type": "integer"},
+                 "ancho": {**TEXTO, "description": "De columna, en letras (lo normal es 9), o «auto». De un gráfico, en cm."},
+                 "alto": {"type": "number", "description": "De fila, en puntos (lo normal es 15). De un gráfico, en cm."},
+                 "si": {**TEXTO, "enum": [*edita.edita_excel.hechura_excel.SI, "contiene", "repetidos", "vacia", "formula", "escala", "barras"]},
+                 "valor": {**TEXTO, "description": "Con qué se compara; en formula, la escrita para la primera celda, como =$D2>100."},
+                 "valor2": {**TEXTO, "description": "En entre, el otro extremo."},
+                 "valores": {"type": "array", "items": TEXTO, "description": "Las opciones del desplegable."},
+                 "de": {**TEXTO, "description": "De dónde salen, como Listas!A2:A9."},
+                 "a": {**TEXTO, "description": "Primera celda del destino, o el rango que hay que rellenar."}, "a_hoja": {**TEXTO, "description": "En qué otra hoja queda la copia o el gráfico."},
+                 "descendente": {"type": "boolean"}, "cabecera": {"type": "boolean", "description": "false si la primera fila del rango ya son datos."},
+                 "nombre": {**TEXTO, "description": "Nombre nuevo de una hoja."}, "detras_de": {**TEXTO, "description": "De qué hoja."}, "posicion": {"type": "integer"},
+                 **DE_GRAFICO, "numero": {"type": "integer", "description": "Qué gráfico de la hoja."}, "nombres": {**TEXTO, "description": "Columna de los nombres, si no está en el rango."},
+                 "orientacion": {**TEXTO, "enum": ["vertical", "horizontal"]}, "papel": {**TEXTO, "enum": list(edita.edita_excel.hechura_excel.PAPEL)}, "cabe_a_lo_ancho": {"type": "boolean"},
+                 "margenes": {"type": "array", "items": {"type": "number"}, "description": "En cm: arriba, derecha, abajo, izquierda; o uno solo."},
+                 "quita": {"type": "boolean", "description": "Quitar el filtro, la lista o el formato condicional; volver a mostrar lo oculto."},
+                 "aunque_borre": {"type": "boolean", "description": "Al unir o quitar una hoja: solo si la persona acepta lo que se pierde."},
+                 "parte": {**TEXTO, "description": "Para xml: la pieza."}, "busca": {**TEXTO, "description": "Para xml: el trozo exacto."},
                  "hoja": {**TEXTO, "description": "El nombre de la hoja. Si el libro solo tiene una, no hace falta."},
                  "celda": {**TEXTO, "description": "La celda, como B4."},
                  "pon": {**TEXTO, "description": "Lo que queda en ella: un número sin separador de miles (4650 o 4650.5), un texto, "

@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from datetime import date
 
-from . import cuentas, documentos, redacta
+from . import cuentas, documentos, hechura_excel, redacta
 from .cirugia import Nodo, Paquete, Pieza, x
 from .cuentas import Mal, NoSe, Rango, letras
 from .errores import Fallo
@@ -148,6 +148,7 @@ class Libro:
         self._textos = None
         self._estilos_leidos = None
         self.estilos_nuevos: dict[tuple[int, int], int] = {}
+        self.sin_valor, self.dependen = set(), set()
 
     def texto(self, crudo: str) -> str:
         if self._textos is None:
@@ -235,7 +236,7 @@ class Libro:
         aqui = f"{nombre}!{sitio}" if len(self.nombres_hojas) > 1 else sitio
         estilo = self._estilo_de(hoja, f, c)
         self._deja(hoja, f, c, estilo, aqui)
-        if (f, c) in hoja.formulas and not cambio.get("sobre_formula"):
+        if (f, c) in hoja.formulas and not cambio.get("sobre_formula") and "_estilo" not in cambio:
             raise Fallo(f"En {aqui} hay una fórmula (={_corto(hoja.formulas[f, c] or '…', 80)}): si escribo encima, se pierde. Cambia los "
                         "datos que usa, o di `sobre_formula` si de verdad hay que quitarla.", "EDITA_FORMULA", 409)
         dicho = redacta.RARAS.sub("", str(cambio.get("pon") if cambio.get("pon") is not None else "")).strip()
@@ -244,6 +245,9 @@ class Libro:
         antes = hoja.valor(f, c)
         nuevo = {"hoja": nombre, "f": f, "c": c, "aqui": aqui, "estilo": estilo, "valor": None, "formula": "",
                  "antes": self._dice(hoja, f, c, antes)}
+        if "_estilo" in cambio:                   # lo que se copia o se ordena llega ya leido: con su aspecto, y sin volver a entenderlo
+            nuevo["estilo"], nuevo["valor"], nuevo["formula"] = cambio["_estilo"], cambio.get("_valor"), cambio.get("_formula", "")
+            return nuevo
         self._entiende(nuevo, dicho, aqui, estilo)
         if isinstance(antes, float) and isinstance(nuevo["valor"], str) and nuevo["valor"]:
             self.notas.append(f"En {aqui} había un número y ahora hay un texto: las cuentas no lo suman.")
@@ -461,6 +465,10 @@ def _cuenta(libro: Libro, cambios: list[dict]):
                 tocadas.add(sitio)
                 cola.append(sitio)
     puestas = {(k["hoja"], k["f"], k["c"]) for k in cambios}
+    # Las que nadie ha calculado aun (un libro recien escrito, unas filas copiadas): no tienen numero de antes con que comparar.
+    libro.sin_valor = {s for s in arboles if s not in puestas and libro.hoja(s[0]).valor(s[1], s[2]) is None}
+    libro.dependen = set(tocadas)
+    tocadas |= libro.sin_valor
     hechas, haciendo = {}, set()
 
     def nuevo(sitio):
@@ -483,7 +491,7 @@ def _cuenta(libro: Libro, cambios: list[dict]):
         nodo = arboles[sitio]
         if nodo is None:
             raise NoSe("esa formula")
-        if sitio not in puestas:                  # solo se fia si con los datos de antes da lo que guardo Excel
+        if sitio not in puestas and sitio not in libro.sin_valor:      # solo se fia si con los datos de antes da lo que guardo Excel
             guardado = libro.hoja(sitio[0]).valor(sitio[1], sitio[2])
             try:
                 antes = cuentas._una(cuentas.calcula(nodo, libro.mira))
@@ -569,6 +577,12 @@ def _escribe(hoja: Hoja, cambios: list[dict], hechas: dict):
         if nombre == hoja.nombre and (f, c) not in nuevas:
             celda = hoja.celdas[f, c]
             nuevas[f, c] = _celda(p, celda.attrs["r"], celda.attrs.get("s"), valor, pieza.bytes_de(celda.hijo("f")))
+    _coloca(hoja, nuevas)
+
+
+def _coloca(hoja: Hoja, nuevas: dict[tuple[int, int], bytes]):
+    """Esas celdas, ya escritas, en su sitio: en lugar de la que hubiera, en su fila, o en una fila nueva."""
+    pieza, p = hoja.pieza, hoja.pieza.prefijo
     por_fila: dict[int, list] = {}
     for (f, c), crudo in sorted(nuevas.items()):
         por_fila.setdefault(f, []).append((c, crudo))
@@ -648,7 +662,55 @@ def _totales_cortos(libro: Libro, cambios: list[dict]):
 
 
 def edita(paquete: Paquete, cambios: list) -> tuple[bytes, list[str], list[str]]:
-    """El Excel cambiado, lo que se ha hecho y lo que conviene saber."""
+    """El Excel cambiado, lo que se ha hecho y lo que conviene saber. En orden: las celdas seguidas van juntas (un solo repaso de las cuentas)."""
+    cambios = [{k: v for k, v in c.items() if not str(k).startswith("_")} if isinstance(c, dict) else {} for c in cambios]
+    grupos: list[list] = []
+    for n, c in enumerate(cambios, 1):
+        de_celda = str(c.get("que") or "celda") == "celda"
+        if not de_celda and c["que"] not in hechura_excel.QUE:
+            raise Fallo(f"No sé hacer «{_corto(c['que'], 30)}». Lo que se puede: celda, {', '.join(hechura_excel.QUE)}.", "EDITA_QUE", 400)
+        if de_celda and grupos and grupos[-1][0]:
+            grupos[-1][2].append(c)
+        else:
+            grupos.append([de_celda, n, [c]])
+    hechos, notas, datos = [], [], b""
+    for vuelta, (de_celda, n, suyos) in enumerate(grupos):
+        try:
+            if de_celda:
+                datos, dichos, mas = _celdas(paquete, suyos)
+            else:
+                datos, dichos, mas = _forma(paquete, suyos[0])
+        except Fallo as fallo:
+            if len(grupos) > 1:
+                raise Fallo(f"No he cambiado nada. El cambio {n}{'' if len(suyos) == 1 else ' o uno de los siguientes'} no se puede hacer: {str(fallo).removeprefix('No he cambiado nada. ')}", fallo.code, fallo.status) from fallo
+            raise
+        hechos += dichos
+        notas += mas
+        if vuelta < len(grupos) - 1:
+            paquete = Paquete(datos, "Excel")
+    return datos, hechos, list(dict.fromkeys(notas))
+
+
+def _forma(paquete: Paquete, c: dict) -> tuple[bytes, list[str], list[str]]:
+    """Un cambio de aspecto o de estructura."""
+    libro = Libro(paquete)
+    forma = hechura_excel.Hechura(libro)
+    if c["que"] in ("copiar", "ordenar"):
+        celdas, dicho = getattr(forma, c["que"])(c)
+        if not celdas:
+            return paquete.crudo, [dicho + " (ya estaba así)"], libro.notas
+        datos, dichos, notas = _celdas(paquete, celdas)
+        return datos, [dicho, *(d for d in dichos if d.startswith("Cuentas que cambian"))], [*libro.notas, *notas]
+    dicho = forma.hace(c)
+    libro = Libro(paquete)                        # el libro ya cambiado: que Excel lo repase entero al abrirlo
+    _al_abrir(libro)
+    if paquete.firmado():
+        forma.notas.append("El original lleva firma digital. La copia no: hay que volver a firmarla.")
+    return paquete.hecho(), [dicho], forma.notas
+
+
+def _celdas(paquete: Paquete, cambios: list) -> tuple[bytes, list[str], list[str]]:
+    """Unas celdas, y las cuentas que dependen de ellas."""
     libro = Libro(paquete)
     listos = []
     for n, cambio in enumerate(cambios, 1):
@@ -672,7 +734,7 @@ def edita(paquete: Paquete, cambios: list) -> tuple[bytes, list[str], list[str]]
     _totales_cortos(libro, listos)
     cambian, sin_hacer = [], []
     for sitio in sorted(hechas):
-        if sitio in puestas:
+        if sitio in puestas or sitio not in libro.dependen:
             continue
         nombre, f, c = sitio
         hoja, v = libro.hoja(nombre), hechas[sitio]

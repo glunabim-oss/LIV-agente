@@ -18,7 +18,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import archivos, edita_excel, edita_word, figuras, hilo, lugar, pc, proyectos
+from . import a_fondo, archivos, edita_excel, edita_word, figuras, hilo, lugar, pc, proyectos
 from .cirugia import Paquete
 from .errores import Fallo
 
@@ -157,7 +157,78 @@ def _cambia(archivo, cambios, clases, que, con, tope, al_tocar) -> str:
 
 
 def word(archivo, cambios, al_tocar=None) -> str:
-    return _cambia(archivo, cambios, WORD, "Word", lambda paquete, van: edita_word.edita(paquete, _con_membrete(van), trae), edita_word.CAMBIOS, al_tocar)
+    return _cambia(archivo, cambios, WORD, "Word", _edita_word, edita_word.CAMBIOS, al_tocar)
+
+
+def _por_pasos(paquete, van, que, hace, clase):
+    """Los cambios, en orden. Los que van por dentro se hacen aparte, y entonces el resultado solo vale si el programa de verdad lo abre."""
+    if not any(isinstance(c, dict) and c.get("que") == "xml" for c in van):
+        return hace(paquete, van)
+    hechos, notas, datos, tramo = [], [], b"", []
+
+    def suelta():
+        nonlocal datos, paquete
+        if tramo:
+            datos, dichos, mas = hace(paquete, tramo[:])
+            hechos.extend(dichos), notas.extend(mas), tramo.clear()
+            paquete = Paquete(datos, que)
+    for c in van:
+        if isinstance(c, dict) and c.get("que") == "xml":
+            suelta()
+            hechos.append(a_fondo.cambia(paquete, c))
+            datos = paquete.hecho()
+            paquete = Paquete(datos, que)
+        else:
+            tramo.append(c)
+    suelta()
+    with tempfile.TemporaryDirectory(prefix="liv-ve-", ignore_cleanup_errors=True) as carpeta:
+        suyo = Path(carpeta) / ("mira" + clase)
+        suyo.write_bytes(datos)
+        try:
+            _a_pdf(suyo, Path(carpeta), solo_suyo=True)
+        except Fallo as fallo:
+            raise Fallo(f"No he guardado nada: con ese cambio por dentro, {que} no abre el documento (o no lo he podido comprobar).", "FONDO_NO_ABRE", 422) from fallo
+    return datos, hechos, notas
+
+
+def por_dentro(archivo, cual, busca="", al_tocar=None) -> str:
+    """El XML de un Word o un Excel: que piezas tiene, o un trozo de una."""
+    real = _coge(archivo, WORD + EXCEL, "Word o Excel")
+    sale = a_fondo.ve(Paquete(real, "archivo"), cual, busca)
+    if al_tocar:
+        al_tocar(real, "leído")
+    return sale
+
+
+def mira(archivo, paginas="", al_tocar=None) -> list:
+    """Un Word o un Excel tal como se ve impreso: sus paginas, para comprobar como ha quedado."""
+    from . import documentos
+    real = _coge(archivo, WORD + EXCEL, "Word o Excel")
+    with tempfile.TemporaryDirectory(prefix="liv-ve-", ignore_cleanup_errors=True) as carpeta:
+        bloques = documentos.mira(_a_pdf(real, Path(carpeta)), paginas)
+    if al_tocar:
+        al_tocar(real, "visto")
+    return bloques
+
+
+def _edita_word(paquete, van):
+    datos, hechos, notas = _por_pasos(paquete, van, "Word", lambda p, suyos: edita_word.edita(p, _con_membrete(suyos), trae), ".docx")
+    if b'"liv-indice"' in Paquete(datos, "Word").lee(edita_word.Word(Paquete(datos, "Word"), proteje=False).parte):
+        try:
+            datos = edita_word.con_paginas(datos, _textos_de)
+        except Fallo:
+            notas = [*notas, "No he podido ver en qué página cae cada apartado: en Word, botón derecho sobre el índice y «Actualizar campos»."]
+    return datos, hechos, notas
+
+
+def _textos_de(datos: bytes, clase: str = ".docx") -> list[str]:
+    """Lo que dice cada pagina de ese documento, tal como la monta Word."""
+    import pypdf
+    with tempfile.TemporaryDirectory(prefix="liv-ve-", ignore_cleanup_errors=True) as carpeta:
+        suyo = Path(carpeta) / ("mira" + clase)
+        suyo.write_bytes(datos)
+        with open(_a_pdf(suyo, Path(carpeta)), "rb") as f:
+            return [p.extract_text() or "" for p in pypdf.PdfReader(f).pages]
 
 
 def _con_membrete(cambios: list) -> list:
@@ -172,7 +243,18 @@ def trae(origen: str) -> dict:
 
 
 def excel(archivo, cambios, al_tocar=None) -> str:
-    return _cambia(archivo, cambios, EXCEL, "Excel", edita_excel.edita, edita_excel.CAMBIOS, al_tocar)
+    return _cambia(archivo, cambios, EXCEL, "Excel", lambda p, van: _por_pasos(p, van, "Excel", edita_excel.edita, ".xlsx"), edita_excel.CAMBIOS, al_tocar)
+
+
+DE_FORMA = {*edita_word.hechura_word.QUE, *edita_excel.hechura_excel.QUE}
+
+
+def _dice_forma(c: dict) -> str:
+    """Un cambio de aspecto o de estructura, dicho para quien lo aprueba: que se hace y con que."""
+    def dice(v):
+        return "sí" if v is True else "no" if v is False else ", ".join(map(str, v)) if isinstance(v, list) else str(v)
+    datos = [f"{k.replace('_', ' ')} {dice(v)}" for k, v in c.items() if k != "que" and v not in (None, "", [])]
+    return f"{str(c['que']).replace('_', ' ')}: " + "; ".join(datos)[:400]
 
 
 def _dice_imagen(c: dict) -> str:
@@ -197,6 +279,10 @@ def detalle(args: dict) -> str:
             lineas.append("poner el membrete de " + str(c.get("empresa") or c.get("proyecto") or "la empresa de este proyecto") + ", en lugar del logo que haya arriba")
         elif "imagen" in str(c.get("que") or ""):
             lineas.append(_dice_imagen(c))
+        elif c.get("que") == "xml":
+            lineas.append(f"cambiar por dentro {c.get('parte')}: «{str(c.get('busca') or '')[:200]}» → «{str(c.get('pon') or '')[:400]}»")
+        elif c.get("que") in DE_FORMA:
+            lineas.append(_dice_forma(c))
         elif c.get("celda"):
             lineas.append(f"{(str(c.get('hoja')) + '!') if c.get('hoja') else ''}{c['celda']} = {c.get('pon', '')}")
         else:
@@ -245,8 +331,9 @@ def _libreoffice() -> str:
     return ""
 
 
-def _a_pdf(real: Path, carpeta: Path) -> Path:
-    """El PDF, hecho en una carpeta aparte por Word o Excel; si no estan, por LibreOffice."""
+def _a_pdf(real: Path, carpeta: Path, solo_suyo: bool = False) -> Path:
+    """El PDF, hecho en una carpeta aparte por Word o Excel; si no estan, por LibreOffice. `solo_suyo`: LibreOffice perdona errores que Word
+    no, asi que en Windows no vale para comprobar que un documento esta bien."""
     sale = carpeta / "revision.pdf"
     if sys.platform == "win32":
         guion = CON_WORD if real.suffix.lower() in WORD else CON_EXCEL
@@ -258,6 +345,8 @@ def _a_pdf(real: Path, carpeta: Path) -> Path:
             pass
         if sale.is_file() and sale.stat().st_size:
             return sale
+        if solo_suyo:
+            raise Fallo("No lo abre.", "PDF_FALLO", 502)
     programa = _libreoffice()
     if not programa:
         raise Fallo("Para pasarlo a PDF hace falta Word o Excel (o LibreOffice) en este PC, y no lo he conseguido con ninguno.", "PDF_CON_QUE", 409)

@@ -746,10 +746,41 @@ B14 el precio nuevo». Cómo lo hace:
   cuánto pasan los totales. Al abrirlo, Excel las repasa todas. Lo que no
   sabe calcular te lo dice, no lo inventa.
 - No escribe en celdas protegidas, ni encima de una fórmula sin decírtelo,
-  ni en documentos protegidos. No inserta filas en un Excel: usa las vacías.
+  ni en documentos protegidos.
 - Si el documento iba firmado, la copia sale sin la firma.
 - Guarda antes lo que tengas abierto: LIV lee lo que hay en el disco.
 - El PDF lo hace el Word o el Excel de tu PC (o LibreOffice).
+
+WORD Y EXCEL A FONDO. Además de lo que dice, cambia cómo se ve y cómo está
+montado. Díselo con tus palabras; los colores también («naranjo claro suave»,
+«azul marino», #FBE5D6). En un Word:
+- «Pon el gris de las tablas en naranjo claro», «la cabecera en azul oscuro»:
+  si la letra no se fuera a leer sobre el color nuevo, la cambia también.
+- Letra, tamaño, negrita, alineación, interlineado, bordes y anchos.
+- Tablas: columnas nuevas o fuera, unir celdas, repetir la cabecera en cada
+  página, quitar una tabla entera.
+- Mover o quitar un apartado con todo lo que lleva dentro.
+- Hoja horizontal (también solo la de una tabla ancha), papel y márgenes.
+- Índice con sus páginas, que se rehace si cambias los títulos. Número de
+  página, notas al pie, enlaces y comentarios al margen.
+- Gráficos con los datos de una tabla del documento. Se cambian en Word con el
+  botón derecho, «Editar datos».
+Y en un Excel:
+- Meter y quitar filas y columnas. Las fórmulas de todas las hojas, los
+  gráficos y los formatos siguen nombrando lo mismo. Si algo se queda sin el
+  dato que usaba, o hay un BUSCARV con el número de columna escrito a mano, te
+  lo dice.
+- Colores, letra, bordes, formatos de número, anchos «a la medida».
+- Copiar fórmulas hacia abajo y ordenar, dejando el total al final.
+- Hojas: nueva, copiar, cambiar el nombre, mover, ocultar o quitar.
+- Gráficos, filtros, filas fijas al bajar, listas desplegables y formato
+  condicional («marca en rojo lo que pase de 2.000»).
+- Cómo se imprime: horizontal, a lo ancho de una hoja, cabecera repetida.
+Lo que no tenga una orden propia lo hace por dentro del documento, y entonces
+solo lo guarda si tu Word o tu Excel lo abre bien. No mete nada que traiga cosas
+de internet, macros ni programas. Quedan para Excel las tablas dinámicas, y
+para Word los documentos con control de cambios pendientes en ese mismo trozo.
+«Enséñame cómo ha quedado» y lo mira página a página, como se imprime.
 
 LO QUE HACE SE VE AHÍ MISMO. Al crear o cambiar un Word, un Excel o un PDF, su
 documento sale en la conversación, página a página, como en papel:

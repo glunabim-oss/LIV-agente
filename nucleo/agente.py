@@ -792,6 +792,8 @@ class Agente:
         recelo = not espera and self.ajeno and recela(mano, args)
         if mano.nombre == "habilidad" and args.get("nombre") == "modelar-equipo":
             self._a_disenar(emite)
+        if mano.nombre == "leer_archivo" and args.get("por_dentro") and self.elegido == nube.AUTO:
+            self._a_disenar(emite, "esto lo cambio por dentro del documento: sigo con Opus")
         if mano.nombre in ("programas", "usar_programa", "plano_autocad"):
             self._en_programa = True
             self._donde = "autocad" if mano.nombre == "plano_autocad" else programas.cual(args.get("programa")) or self._donde

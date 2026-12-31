@@ -154,6 +154,14 @@ class Imagenes:
             return self._en_celda(c, foto, alinea)
         parte = self.doc.parte
         pieza = self.doc.pieza(parte)
+        sitio, dicho = self.sitio(pieza, c, donde)
+        bloque, mide = self.bloque(pieza, parte, foto, c.get("pie"), c.get("ancho"), alinea)
+        pieza.cambia(sitio, sitio, bloque)
+        self.doc._guarda(parte, pieza)
+        return self._hecho(foto, dicho, mide)
+
+    def sitio(self, pieza: Pieza, c, donde: str = "") -> tuple[int, str]:
+        """Donde va un parrafo nuevo del cuerpo: al principio, al final o detras del que se dice."""
         cuerpo = pieza.raiz.hijo("body")
         if cuerpo is None:
             raise Fallo("Ese Word no tiene un cuerpo donde escribir.", "EDITA_ROTO", 422)
@@ -169,10 +177,7 @@ class Imagenes:
             if pr is not None and pr.hijo("sectPr") is not None:
                 raise Fallo("Ese párrafo cierra una sección: ponla detrás de otro.", "EDITA_SECCION", 409)
             sitio, dicho = p.fin, f"detrás de «{' '.join(texto.split())[:50]}»"
-        bloque, mide = self.bloque(pieza, parte, foto, c.get("pie"), c.get("ancho"), alinea)
-        pieza.cambia(sitio, sitio, bloque)
-        self.doc._guarda(parte, pieza)
-        return self._hecho(foto, dicho, mide)
+        return sitio, dicho
 
     @staticmethod
     def _hecho(foto, dicho, mide) -> str:

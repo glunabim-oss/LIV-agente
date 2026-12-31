@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from difflib import SequenceMatcher
 
-from . import imagen_word, redacta
+from . import hechura_word, imagen_word, redacta
 from .cirugia import Nodo, Paquete, Pieza, sin, x
 from .errores import Fallo
 
@@ -20,7 +20,7 @@ TEXTO = 20_000                     # letras que se ponen en un cambio
 CALLA = ("del", "moveFrom", "txbxContent", "Fallback", "pPr", "rPr")    # lo que no es texto a la vista de este parrafo
 IGUALES = str.maketrans({"\u00a0": " ", "\u202f": " ", "\u2009": " ", "“": '"', "”": '"', "„": '"', "«": '"', "»": '"',
                          "‘": "'", "’": "'", "–": "-", "—": "-", "\u2011": "-", "\t": " ", "\n": " "})
-QUE = ("cambiar", "poner_detras", "poner_al_final", "celda", "fila", "quitar", "imagen", "cambiar_imagen", "quitar_imagen", "membrete")
+QUE = ("cambiar", "poner_detras", "poner_al_final", "celda", "fila", "quitar", "imagen", "cambiar_imagen", "quitar_imagen", "membrete", *hechura_word.QUE)
 IMAGEN = re.compile(r"^\s*!\[([^\]\n]*)\]\(((?:[^()\n]|\([^()\n]*\))+)\)\s*$")
 
 
@@ -108,6 +108,7 @@ class Word:
     def __init__(self, paquete: Paquete, trae=None, proteje: bool = True):
         self.paquete = paquete
         self.imagenes = imagen_word.Imagenes(self, trae)
+        self.hechura = hechura_word.Hechura(self)
         principal = next((d for clase, d in paquete.enlaces("").values() if clase == "officeDocument"), "word/document.xml")
         self.parte = principal
         self.notas: list[str] = []
@@ -165,7 +166,7 @@ class Word:
             raise Fallo(f"No sé hacer «{_corto(que, 30)}». Lo que se puede: {', '.join(QUE)}.", "EDITA_QUE", 400)
         if len(str(cambio.get("pon") or "")) > TEXTO:
             raise Fallo("Ese texto es demasiado largo para ponerlo de una vez.", "EDITA_LARGO", 413)
-        return getattr(self, "_" + que)(cambio)
+        return self.hechura.hace(que, cambio) if que in hechura_word.QUE else getattr(self, "_" + que)(cambio)
 
     def _imagen(self, c) -> str:
         return self.imagenes.pon(c)
@@ -446,7 +447,7 @@ class Word:
             raise Fallo("Hace falta el texto que hay que poner, en `pon`.", "EDITA_TEXTO", 400)
         p = pieza.prefijo
         pr, letra = (_copia_pr(pieza, como), self._letra_de(pieza, como)) if como is not None else self._aspecto(pieza, ancla)
-        sale, i = [], 0
+        sale, i, cuenta = [], 0, 0
         while i < len(lineas):
             linea = lineas[i].strip()
             i += 1
@@ -466,19 +467,52 @@ class Word:
                 if not p:
                     raise Fallo("En ese documento no sé poner una tabla nueva sin riesgo.", "EDITA_TABLA", 422)
                 continue
-            titulo, punto = redacta.TITULO.match(linea), redacta.VINETA.match(linea)
+            titulo, punto, numero = redacta.TITULO.match(linea), redacta.VINETA.match(linea), redacta.NUMERO.match(linea)
             if titulo:
                 nivel = len(titulo.group(1))
                 estilo = self.titulo(nivel)
                 suyo = f'<{p}pPr><{p}pStyle {p or "w:"}val="{x(estilo)}"/></{p}pPr>'.encode() if estilo else pr
                 sale.append(self._parrafo(p, suyo, b"" if estilo else letra, titulo.group(2), negrita=not estilo))
                 self.titulos = True
+            elif numero and (cuenta := cuenta if cuenta and int(numero.group(2)) != 1 else self._otra_cuenta(p)):
+                suyo = f'<{p}pPr><{p}numPr><{p}ilvl {p or "w:"}val="0"/><{p}numId {p or "w:"}val="{cuenta}"/></{p}numPr></{p}pPr>'.encode()
+                sale.append(self._parrafo(p, suyo, letra, numero.group(3)))
             elif punto:
                 vineta = self._vineta(pieza, ancla)
                 sale.append(self._parrafo(p, vineta or pr, letra, punto.group(2) if vineta else "– " + punto.group(2)))
             else:
                 sale.append(self._parrafo(p, pr, letra, linea))
         return b"".join(sale)
+
+    def _otra_cuenta(self, p: str) -> int:
+        """Una lista numerada nueva, que empieza en 1. Devuelve su numero."""
+        donde = self.sueltos.get("numbering")
+        if not donde or not self.paquete.hay(donde):
+            carpeta = self.parte.rpartition("/")[0]
+            donde = f"{carpeta}/numbering.xml" if carpeta else "numbering.xml"
+            self.paquete.pon(donde, f'{redacta.CABEZA}<w:numbering xmlns:w="{redacta.W}"></w:numbering>'.encode())
+            self.paquete.tipo_de("/" + donde, imagen_word.WORDML + "numbering+xml")
+            self.paquete.enlaza(self.parte, "numbering", donde)
+            self.sueltos["numbering"] = donde
+        pieza = self.pieza(donde)
+        q = pieza.prefijo
+        if not q:
+            return 0
+        ids = lambda clase, dato: [int(v) for n in pieza.raiz.hijos if n.nombre == clase and (v := _dato(n, dato)).isdigit()]      # noqa: E731
+        una, otra = max(ids("abstractNum", "abstractNumId"), default=-1) + 1, max(ids("num", "numId"), default=0) + 1
+        niveles = redacta._niveles("numero").replace("<w:", "<" + q).replace("</w:", "</" + q).replace(" w:", " " + q)
+        nums = [n for n in pieza.raiz.hijos if n.nombre == "num"]
+        vale = lambda n: n.nombre in ("abstractNum", "numPicBullet")      # noqa: E731
+        sitio = nums[0].ini if nums else next((n.fin for n in reversed(pieza.raiz.hijos) if vale(n)), pieza.raiz.dentro if pieza.raiz.dentro != pieza.raiz.fin else None)
+        abstracta = f'<{q}abstractNum {q}abstractNumId="{una}"><{q}multiLevelType {q}val="hybridMultilevel"/>{niveles}</{q}abstractNum>'
+        suya = f'<{q}num {q}numId="{otra}"><{q}abstractNumId {q}val="{una}"/></{q}num>'
+        if sitio is None:                         # <w:numbering/>: se abre
+            pieza.cambia(pieza.raiz.ini, pieza.raiz.fin, pieza.crudo[pieza.raiz.ini:pieza.raiz.fin - 2] + f">{abstracta}{suya}</{pieza.raiz.crudo}>".encode())
+        else:
+            pieza.cambia(sitio, sitio, abstracta)
+            pieza.cambia(nums[-1].fin if nums else sitio, nums[-1].fin if nums else sitio, suya)
+        self._guarda(donde, pieza)
+        return otra
 
     titulos = False
 
@@ -633,6 +667,12 @@ class Word:
         busca = str(c.get("busca") or "")
         if not busca.strip():
             raise Fallo("Hace falta un texto del párrafo que hay que quitar, en `busca`.", "EDITA_BUSCA", 400)
+        if c.get("hasta") or c.get("apartado"):
+            desde, fin, cuantos = self.hechura.tramo(pieza, c)
+            pieza.cambia(desde, fin, b"")
+            self._guarda(self.parte, pieza)
+            self.hechura._a_mano()
+            return f"quitado desde «{_corto(busca, 50)}»" + (f" hasta «{_corto(c['hasta'], 50)}»" if c.get("hasta") else ", con todo su apartado") + f" ({cuantos} bloques)"
         p, texto = self._un_parrafo(pieza, busca)
         self._libre(p)
         pr = p.hijo("pPr")
@@ -651,6 +691,36 @@ class Word:
         pieza.cambia(p.ini, p.fin, queda)
         self._guarda(self.parte, pieza)
         return f"quitado el párrafo «{_corto(texto)}»"
+
+
+def con_paginas(datos: bytes, a_pdf) -> bytes:
+    """Ese Word, con las paginas de su indice: se monta, se mira en que pagina cae cada titulo y se apunta. Para mirarlo, el
+    indice va con sus letras tapadas: asi cada titulo sale una sola vez, donde esta de verdad."""
+    doc = Word(Paquete(datos, "Word"), proteje=False)
+    crudo = doc.paquete.lee(doc.parte)
+    niveles = re.search(rb'"liv-indice".*?TOC \\o "1-(\d)"', crudo, re.S)
+    nivel = int(niveles[1]) if niveles else 3
+    titulos = [t for n, t in doc.hechura.sus_titulos() if n <= nivel]
+    doc.hechura._indice({"nivel": nivel}, tapado=True)
+    paginas = _paginas(titulos, a_pdf(doc.paquete.hecho()))
+    if not all(paginas):
+        raise Fallo("No todos los títulos salen en las páginas.", "HECHURA_INDICE", 422)
+    doc = Word(Paquete(datos, "Word"), proteje=False)
+    doc.hechura._indice({"nivel": nivel}, paginas)
+    return doc.paquete.hecho()
+
+
+def _paginas(titulos: list[str], textos: list[str]) -> list[int]:
+    """En que pagina sale cada titulo, en orden: el renglon que es ese titulo o, si es largo, el que empieza por el."""
+    llano = lambda t: re.sub(r"\s+", "", t.translate(IGUALES))      # noqa: E731
+    renglones = [(n, llano(r)) for n, t in enumerate(textos, 1) for r in t.split("\n") if r.strip()]
+    sale, desde = [], 0
+    for titulo in map(llano, titulos):
+        es = lambda r: r == titulo or r.endswith(titulo) and len(r) - len(titulo) < 9 or len(r) > 14 and titulo.startswith(r)      # noqa: E731, B023
+        k = next((k for k in range(desde, len(renglones)) if es(renglones[k][1])), None)
+        sale.append(renglones[k][0] if k is not None else 0)
+        desde = k + 1 if k is not None else desde
+    return sale
 
 
 # ───── Trozos de XML ────────────────────────────────────────────
@@ -714,7 +784,7 @@ def _copia_pr(pieza: Pieza, p: Nodo) -> bytes:
 def edita(crudo_paquete: Paquete, cambios: list, trae=None) -> tuple[bytes, list[str], list[str]]:
     """El Word cambiado, lo que se ha hecho y lo que conviene saber. `trae` da la imagen que se nombra: {datos, tipo, ancho, alto, nombre, huella}."""
     doc = Word(crudo_paquete, trae)
-    hechos = []
+    hechos, antes = [], doc.hechura.sus_titulos()
     for n, cambio in enumerate(cambios, 1):
         try:
             hechos.append(doc.hace(cambio if isinstance(cambio, dict) else {}))
@@ -722,7 +792,8 @@ def edita(crudo_paquete: Paquete, cambios: list, trae=None) -> tuple[bytes, list
             if len(cambios) > 1:
                 raise Fallo(f"No he cambiado nada. El cambio {n} no se puede hacer: {fallo}", fallo.code, fallo.status) from fallo
             raise
-    if doc.titulos and b"TOC \\" in doc.paquete.lee(doc.parte):
+    indice = doc.hechura.al_dia(antes)
+    if (doc.titulos or indice is None) and b"TOC \\" in doc.paquete.lee(doc.parte) and not indice:
         doc.notas.append("El documento tiene índice: en Word, botón derecho sobre él y «Actualizar campos».")
     if doc.paquete.firmado():
         doc.notas.append("El original lleva firma digital. La copia no: hay que volver a firmarla.")

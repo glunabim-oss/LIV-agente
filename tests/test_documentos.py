@@ -425,7 +425,8 @@ class ManosTests(unittest.TestCase):
         self.assertIn("--- diapositiva 2 ---", leer.hace({"ruta": self.ruta("propuesta.pptx"), "paginas": "2"}))
         self.assertIn("# Acta de reunión de obra", leer.hace({"ruta": self.ruta("acta.docx")}))
         self.assertEqual(leer.ve({"ruta": self.ruta("informe.pdf")}), "archivo enviado a Claude · " + herramientas._corta(self.ruta("informe.pdf"), 60))
-        self.assertEqual(set(leer.esquema()["input_schema"]["properties"]), {"ruta", "paginas", "hoja", "filas", "formulas"})
+        self.assertEqual(set(leer.esquema()["input_schema"]["properties"]), {"ruta", "paginas", "hoja", "filas", "formulas", "por_dentro", "busca"})
+        self.assertIn("word/document.xml", leer.hace({"ruta": self.ruta("acta.docx"), "por_dentro": "piezas"}))
         self.assertEqual(leer.esquema()["input_schema"]["required"], ["ruta"])
 
     @CON_LECTOR
@@ -448,8 +449,10 @@ class ManosTests(unittest.TestCase):
             self.manos["leer_archivo"].hace({"ruta": self.ruta("informe.pdf")})
             self.manos["mirar_archivo"].hace({"ruta": self.ruta("plano.png")})
             with self.assertRaises(Fallo):
-                self.manos["mirar_archivo"].hace({"ruta": self.ruta("acta.docx")})
-        self.assertEqual([(Path(a.args[0]).name, a.args[1]) for a in anota.call_args_list], [("informe.pdf", "leído"), ("plano.png", "visto")])
+                self.manos["mirar_archivo"].hace({"ruta": self.ruta("propuesta.pptx")})
+            with mock.patch.object(herramientas.edita, "_a_pdf", return_value=Path(self.ruta("informe.pdf"))):      # un Word se mira impreso
+                self.assertTrue(self.manos["mirar_archivo"].hace({"ruta": self.ruta("acta.docx"), "paginas": "1"}))
+        self.assertEqual([(Path(a.args[0]).name, a.args[1]) for a in anota.call_args_list], [("informe.pdf", "leído"), ("plano.png", "visto"), ("acta.docx", "visto")])
 
     @CON_LECTOR
     def test_the_pages_reach_claude_inside_the_tool_result_and_it_is_flagged(self):
