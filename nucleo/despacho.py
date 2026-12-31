@@ -7,6 +7,7 @@ modelo no llega aqui. Un aviso no impide enviar: lo que se manda lo decide ella.
 import re
 import threading
 import time
+import zipfile
 from pathlib import Path
 
 from . import archivos, contactos, correo, entregado, pc, proyectos, vinculos
@@ -19,6 +20,9 @@ HALLA = 20                                       # archivos que se ensenan al bu
 VALE = 45.0                                      # segundos que vale lo mirado de una carpeta
 DICHA = re.compile(r"(?i)\b(?:rev(?:isi[oó]n)?\.?[ _-]*0*(\d{1,3}|[a-y])|r0*(\d{1,3}))\b")
 ADJUNTA = re.compile(r"(?i)\b(adjunt[oae]\w*|anex[oa]s?)\b")
+FALTA = re.compile(r"(?i)\[[^\[\]]{0,60}por confirmar\]")      # lo que LIV deja sin decir en un documento, a la espera de la persona
+RESPONDE = re.compile(r"(?i)\bobservaciones\b")   # la revision de una respuesta es la suya, no la de los planos de los que habla
+_FALTAN: dict = {}
 _VISTO: dict = {}
 _CERROJO = threading.Lock()
 
@@ -162,6 +166,26 @@ def guarda(numero_correo, carpeta, adjunto, proyecto, al_tocar=None) -> dict:
 
 # ───── Antes de enviar ──────────────────────────────────────────
 
+def _faltan(a: dict) -> int:
+    """Cuantas cosas quedan por confirmar en un Word que se va a enviar, o en el Word del que salio ese PDF."""
+    ruta = Path(str(a["ruta"] or ""))
+    if ruta.suffix.lower() not in (".docx", ".pdf"):
+        return 0
+    try:
+        word = ruta.with_suffix(".docx")
+        e = word.stat()
+        clave = (str(word), e.st_mtime_ns, e.st_size)
+        if clave not in _FALTAN:
+            with zipfile.ZipFile(word) as z:
+                pieza = z.getinfo("word/document.xml")
+                texto = z.read(pieza).decode("utf-8", "replace") if pieza.file_size < 20_000_000 else ""
+            _FALTAN.clear()
+            _FALTAN[clave] = sum(len(FALTA.findall(re.sub(r"<[^>]+>", "", p))) for p in texto.split("</w:p>"))
+        return _FALTAN[clave]
+    except (OSError, KeyError, ValueError, zipfile.BadZipFile):
+        return 0
+
+
 def antes(dato: dict) -> dict:
     """Lo que conviene mirar antes de enviar lo que hay escrito. Sale de los nombres de los archivos, y asi se dice."""
     asunto, texto = str(dato.get("asunto") or "")[:300], str(dato.get("texto") or "")[:20_000]
@@ -187,8 +211,12 @@ def antes(dato: dict) -> dict:
             avisos.append({"que": "Sin su carpeta", "dice": str(exc)})
     if not puestos and ADJUNTA.search(texto):
         avisos.append({"que": "Falta el adjunto", "dice": "El texto habla de algo adjunto y no hay ningún archivo puesto."})
+    for a in bandeja:
+        if n_faltan := _faltan(a):
+            avisos.append({"que": "Queda algo por confirmar", "dice": f"En «{a['nombre']}» {'hay un sitio que pone' if n_faltan == 1 else f'hay {n_faltan} sitios que ponen'} «por confirmar»."})
     con = [(nombre, *revision(nombre)) for nombre in puestos]
-    con_rev = [(nombre, raiz, rev) for nombre, raiz, rev in con if rev]
+    todas = [(nombre, raiz, rev) for nombre, raiz, rev in con if rev]
+    con_rev = [x for x in todas if not RESPONDE.search(x[0])]
     if len({rev for _, _, rev in con_rev}) > 1:
         avisos.append({"que": "Revisiones distintas", "dice": "Los adjuntos no van todos en la misma revisión: "
                        + " · ".join(f"«{nombre}»" for nombre, _, _ in con_rev[:4]) + "."})
@@ -196,7 +224,7 @@ def antes(dato: dict) -> dict:
     if len(dichas) == 1 and con_rev and not dichas & {rev for _, _, rev in con_rev}:
         avisos.append({"que": "La revisión no coincide", "dice": f"El correo habla de la revisión {next(iter(dichas))} y lo adjunto es "
                        + " · ".join(f"«{nombre}»" for nombre, _, _ in con_rev[:3]) + "."})
-    for nombre, raiz, rev in con_rev:
+    for nombre, raiz, rev in todas:
         nuevas = [a for a in suyos if Path(a["nombre"]).suffix.lower() == Path(nombre).suffix.lower()
                   for r in [revision(a["nombre"])] if r[0] == raiz and r[1] and _mayor(r[1], rev)]
         if nuevas:

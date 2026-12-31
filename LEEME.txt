@@ -1356,6 +1356,24 @@ encima de la lista de correos.
   . Para enviarlo, díselo en ese chat: contesta a ese correo con el documento
     adjunto, y sale con tu clic.
   . Desde la tablet se lo pides a tu PC, que es donde están tus documentos.
+- RESPONDER LAS OBSERVACIONES: cuando acabas las tareas de un correo, LIV te lo
+  dice una vez. También está siempre en la tarjeta y en el propio correo, con
+  «Preparar la respuesta».
+  . Escribes qué se hizo en cada una y en qué lámina está. El estado (resuelta,
+    en curso o no corresponde) sale de la tarea, y lo puedes cambiar. Se guarda
+    al escribir, y puedes seguir otro día o desde la tablet.
+  . «Hacer el documento» deja un Word en Documentos\LIV, con el logo de la
+    empresa del proyecto. Lo hace tu PC y no gasta. Si lo repites, queda como la
+    revisión siguiente.
+  . Lo que no has contado sale «[Respuesta por confirmar]», en amarillo. LIV no
+    da nada por hecho.
+  . «Con un formato mío» lo hace sobre uno tuyo. Lo busca por su nombre:
+    «respuesta a observaciones» o «levantamiento de observaciones». Eso lo hace
+    en un chat de «Trabajar», y sí gasta.
+  . También se lo puedes contar: «en la 2 bajé el ducto, está en la CL-03».
+  . «Contestar con el documento» abre la respuesta con el archivo adjunto. Si
+    has sacado el PDF, va el PDF. La envías tú. Si en el documento queda algo
+    «por confirmar», te avisa antes: también en un presupuesto.
 - Cada lectura cuesta unos céntimos de Claude, más si traen muchos planos.
 - Con las palabras a veces se equivoca. Para un correo que no haya señalado,
   dile «sácame las observaciones de este correo».

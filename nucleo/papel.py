@@ -58,6 +58,14 @@ def dejado(ruta, que: str = "escrito") -> None:
             _DEJADOS.pop(next(iter(_DEJADOS)))
 
 
+def deja(ruta, chat: str) -> dict | None:
+    """Uno que ha hecho la persona con un clic, sin turno: a la vista ya, en ese sitio de la conversacion."""
+    turno = "clic_" + hashlib.sha1(str(ruta).encode("utf-8")).hexdigest()[:12]
+    with CERROJO:
+        _DEJADOS[turno] = {str(ruta): None}
+    return next(iter(del_turno(turno, chat)), None)
+
+
 def del_turno(turno: str, chat: str) -> list[dict]:
     """Al acabar el turno: lo que ha dejado, para verlo. Si hizo un documento y su PDF, basta con el documento."""
     with CERROJO:

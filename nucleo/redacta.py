@@ -162,7 +162,10 @@ def _tabla(filas: list[list[str]]) -> str:
     columnas = max(len(fila) for fila in filas)
     filas = [fila + [""] * (columnas - len(fila)) for fila in filas]
     largos = [max(4, min(40, max(len(fila[c]) for fila in filas))) for c in range(columnas)]
-    anchos = [max(400, ANCHO_UTIL * largo // sum(largos)) for largo in largos]
+    # Lo que pide la palabra mas larga de cada columna, para no partirla; lo que sobra, segun lo que lleva cada una.
+    pide = [min(2600, 240 + 125 * max((len(p) for fila in filas for p in re.split(r"\s+", fila[c].strip(ABRE + CIERRA + "* "))), default=0)) for c in range(columnas)]
+    sobra = ANCHO_UTIL - sum(pide)
+    anchos = [p + sobra * largo // sum(largos) for p, largo in zip(pide, largos)] if sobra >= 0 else [max(400, ANCHO_UTIL * largo // sum(largos)) for largo in largos]
     borde = "".join(f'<w:{lado} w:val="single" w:sz="4" w:space="0" w:color="808080"/>'
                     for lado in ("top", "left", "bottom", "right", "insideH", "insideV"))
     out = [f'<w:tbl><w:tblPr><w:tblW w:w="{sum(anchos)}" w:type="dxa"/><w:tblBorders>{borde}</w:tblBorders></w:tblPr>'

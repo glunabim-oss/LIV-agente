@@ -60,17 +60,18 @@ def _de_quien(todo: dict, ruta: Path) -> str:
     return empresas._principal(todo, suya)
 
 
-def bases(p: dict) -> list[dict]:
-    """Los suyos, lo que mas se parece primero: {clave, nombre, detalle}. Sin los de otra empresa ni los que le han mandado a ella."""
+def bases(p: dict, se_llama: re.Pattern = SE_LLAMA) -> list[dict]:
+    """Los suyos, lo que mas se parece primero: {clave, nombre, detalle}. Sin los de otra empresa ni los que le han mandado a ella.
+    `se_llama`: como se llaman los que valen (respuestas.py busca los suyos)."""
     todo, suya = empresas._todo(), _empresa(p)
     nombres = {e["id"]: e["nombre"] for e in todo["empresas"]}
     sale = []
     for f in formatos._todos():
         de = empresas._principal(todo, f["empresa"]) if f["empresa"] else ""
-        if SE_LLAMA.search(_llano(f["nombre"])) and not (suya and de and de != suya):
+        if se_llama.search(_llano(f["nombre"])) and not (suya and de and de != suya):
             sale.append({"clave": f["id"], "nombre": f"Tu formato «{f['nombre']}»", "detalle": nombres.get(f["empresa"], "")})
     cliente = set(proyectos._utiles(p.get("cliente") or "")) | set(proyectos._utiles(proyectos.pelado(p.get("proyecto") or "")))
-    vale = lambda x: x.lower().endswith((*edita.WORD, *edita.EXCEL)) and not x.startswith("~") and es(x)      # noqa: E731
+    vale = lambda x: x.lower().endswith((*edita.WORD, *edita.EXCEL)) and not x.startswith("~") and bool(se_llama.search(_llano(Path(x).stem)))      # noqa: E731
     descargas = pc.carpeta("descargas")
     sitios = [s for s in archivos.raices() if descargas is None or s != descargas.resolve()]
     hallados = []

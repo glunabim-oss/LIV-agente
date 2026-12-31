@@ -2,7 +2,7 @@
 /* Lo que piden por correo: observaciones a un proyecto o un presupuesto. La tarjeta y sus ajustes.
      LivPedido.tarjeta(p, manos)    desde que asoma hasta que queda apuntado; se repinta sola
      LivPedido.ajustes(manos)       la caja de Ajustes
-   manos = {pide(datos), ve(donde), quita(), responde(carta), haz(frase), pon(caja)}. Las tareas se apuntan con su boton; la respuesta se
+   manos = {pide(datos), ve(donde), quita(), responde(carta), contesta(id), haz(frase), papel(documento), pon(caja)}. Las tareas se apuntan con su boton; la respuesta se
    abre en la hoja del correo y la envia la persona. Los textos los han escrito otros: siempre como texto. */
 const LivPedido = (() => {
 const crea = (tag, clase, texto) => { const e = document.createElement(tag); if(clase) e.className = clase; if(texto) e.textContent = texto; return e; };
@@ -132,19 +132,65 @@ function tarjeta(p, manos){
         else manda({que:'oferta', id:p.id, base:s.value, dicho:dice_}, d => { hoja = null; dibuja(); manos.haz(d.frase); });
       }), boton('', 'Volver', () => { hoja = null; dibuja(); })]];
   }
+  // La respuesta a unas observaciones: que se hizo en cada una. Lo escrito se guarda al salir de cada campo, para seguir otro dia.
+  const ESTADOS = [['resuelta', 'Resuelta'], ['en_curso', 'En curso'], ['no_corresponde', 'No corresponde']];
+  const escrito = () => Object.fromEntries(hoja.puntos.map(x => [x.i, {hecho:x.hecho, lamina:x.lamina, estado:x.estado}]));
+  const abreRespuesta = () => manda({que:'respuesta', id:p.id}, d => { hoja = d; dibuja(); });
+  function respondiendo(){
+    const ol = crea('ol', 'pe-hechos'), cuantas = crea('p', 'callado');
+    const guarda = () => { cuenta(); Promise.resolve(manos.pide({que:'respuesta_guarda', id:p.id, puntos:escrito()})).catch(e => { dice.textContent = llano(e); }); };
+    const cuenta = () => { const n = hoja.puntos.filter(x => !x.hecho.trim()).length;
+      cuantas.textContent = n ? (n === 1 ? 'Falta 1 respuesta' : 'Faltan ' + n + ' respuestas') + ': en el documento saldrán «Por confirmar», en amarillo.' : 'Están todas respondidas.'; };
+    hoja.puntos.forEach((x, k) => {
+      const li = crea('li'), que = crea('p', '', x.texto), hizo = crea('textarea'), en = crea('input'), como = crea('select'), fila = crea('div', 'pe-donde');
+      if(x.donde) que.append(' ', crea('small', '', x.donde));
+      if(x.tarea !== null) que.append(' ', crea('small', x.tarea ? 'co-bien' : '', x.tarea ? 'Tarea hecha' : 'Tarea pendiente'));
+      hizo.rows = 2; hizo.maxLength = 600; hizo.value = x.hecho; hizo.placeholder = 'Qué se hizo'; hizo.ariaLabel = 'Qué se hizo en la observación ' + (k + 1);
+      en.type = 'text'; en.maxLength = 80; en.value = x.lamina; en.placeholder = 'Lámina o documento'; en.ariaLabel = 'Lámina de la observación ' + (k + 1);
+      como.append(...ESTADOS.map(([v, t_]) => opcion(v, t_))); como.value = x.estado; como.ariaLabel = 'Estado de la observación ' + (k + 1);
+      hizo.oninput = () => { x.hecho = hizo.value; }; en.oninput = () => { x.lamina = en.value; };
+      hizo.onchange = en.onchange = guarda; como.onchange = () => { x.estado = como.value; guarda(); };
+      fila.append(en, como); li.append(que, hizo, fila); ol.append(li);
+    });
+    cuenta();
+    let sobre = null;
+    if(hoja.bases){
+      sobre = crea('select');
+      sobre.append(opcion('', 'El de LIV, con el logo de tu empresa'), ...hoja.bases.map(b => opcion(b.clave, b.nombre + (b.detalle ? ' · ' + b.detalle : ''))));
+      sobre.value = hoja.base || ''; sobre.onchange = () => { hoja.base = sobre.value; };
+    }
+    const haz = () => {
+      if(p.lejos) manda({que:'respuesta_al_pc', id:p.id, puntos:escrito()}, d => { hoja = null; dibuja(); dice.textContent = d.dice; });
+      else if(hoja.base) manda({que:'respuesta_sobre', id:p.id, base:hoja.base, puntos:escrito()}, d => { hoja = null; dibuja(); manos.haz(d.frase); });
+      else manda({que:'respuesta_hace', id:p.id, puntos:escrito()}, d => { hoja = null; p = {...p, documento:d.documento}; dibuja(); if(d.papel) manos.papel(d.papel); });
+    };
+    return [[crea('p', '', 'Cuenta qué se hizo en cada una. Con eso te hago el documento, y no se envía nada.'), ol, cuantas,
+      sobre ? campo('Con qué formato', sobre) : null, hoja.bases && !hoja.bases.length ? crea('p', 'callado', 'No encuentro ninguna respuesta a observaciones tuya, ni un formato con ese nombre.') : null],
+      [boton('lleno', p.lejos ? 'Pedírselo a mi PC' : 'Hacer el documento', haz),
+       ...(p.lejos || hoja.bases ? [] : [boton('', 'Con un formato mío', () => { const h = hoja; manda({que:'respuesta_bases', id:p.id}, d => { hoja = {...h, bases:d.bases}; dibuja(); }); })]),
+       boton('', 'Volver', () => { hoja = null; dibuja(); })]];
+  }
+  const respuesta = clase => boton(clase, p.documento ? 'Cambiar la respuesta' : 'Preparar la respuesta', abreRespuesta);
+  const contesta = () => boton('lleno', 'Contestar con el documento', () => Promise.resolve(manos.contesta(p.id)).catch(e => { dice.textContent = llano(e); }));
+  const van = () => p.apuntadas ? crea('p', 'callado', p.hechas === p.apuntadas ? 'Ya están todas hechas.' : 'Hechas: ' + p.hechas + ' de ' + p.apuntadas + '.') : null;
+  function hechoObserva(){
+    const lista_ = p.documento ? crea('p', 'co-bien', 'La respuesta está en «' + p.documento + '».') : null;
+    return [[crea('p', p.documento ? '' : 'co-bien', p.texto || 'Apuntado.'), van(), lista_],
+      [...(p.documento && !p.lejos ? [contesta(), respuesta('')] : [respuesta('lleno'), responde()]), boton('', 'Listo', manos.quita), boton('', 'Ver las tareas', () => manos.ve({tema:'agenda'}))]];
+  }
   const PINTA = {
     asoma:() => [[crea('p', '', p.clase === 'presupuesto' ? 'Si quieres, lo leo con sus adjuntos y te digo qué piden, para cuándo y qué falta por preguntar.'
       : 'Si quieres, lo leo con sus adjuntos y te saco las observaciones una por una, para apuntarlas como tareas.')],
       [boton('lleno', 'Prepararlo', () => manda({que:'prepara', id:p.id})), correo(), boton('', 'No es eso', () => quita(false))]],
     leyendo:() => [[crea('p', 'co-leyendo', 'Leo el correo y sus adjuntos…')], [correo(), boton('', 'Dejarlo', () => quita(false))]],
     listo:() => p.clase === 'presupuesto' ? presupuesto() : observaciones(),
-    hecho:() => [[crea('p', 'co-bien', p.texto || 'Apuntado.'), yaHay()], [boton('lleno', 'Listo', manos.quita), ...(p.clase === 'presupuesto' ? [oferta('')] : []), responde(), boton('', 'Ver las tareas', () => manos.ve({tema:'agenda'}))]],
+    hecho:() => p.clase === 'observaciones' ? hechoObserva() : [[crea('p', 'co-bien', p.texto || 'Apuntado.'), yaHay()], [boton('lleno', 'Listo', manos.quita), ...(p.clase === 'presupuesto' ? [oferta('')] : []), responde(), boton('', 'Ver las tareas', () => manos.ve({tema:'agenda'}))]],
     no:() => [[crea('p', '', 'No veo que pidan nada de eso. ' + (p.texto || ''))], [boton('lleno', 'Vale', () => quita(false)), correo(), boton('', 'No avisar de este remitente', () => quita(true))]],
     mal:() => [[crea('p', 'co-mal', p.texto || 'No he podido leerlo.')], [boton('lleno', 'Volver a probar', () => manda({que:'prepara', id:p.id})), correo(), boton('', 'Descartar', () => quita(false))]],
   };
   function dibuja(){
     const alto = crea('div', 'co-cabeza'), abajo = crea('div', 'pa-abajo');
-    const [cuerpo, botones] = hoja ? haciendo() : (PINTA[p.como] || PINTA.mal)();
+    const [cuerpo, botones] = hoja ? (p.clase === 'observaciones' ? respondiendo() : haciendo()) : (PINTA[p.como] || PINTA.mal)();
     alto.append(crea('p', 'pa-dia', ROTULO[p.clase] || 'Correo'), crea('h3', '', p.quien || 'Sin nombre'), crea('p', 'pa-dia', p.asunto || ''));
     abajo.append(...botones);
     if(p.usd > 0) abajo.append(crea('span', 'co-costo', 'Claude ' + p.usd.toFixed(3).replace('.', ',') + ' $'));

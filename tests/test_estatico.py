@@ -338,7 +338,7 @@ class CatalogoTests(unittest.TestCase):
                           "preparar_whatsapp", "leer_chat", "leer_pagina", "moverse", "mostrar", "proyectos_de_carpetas", "monday",
                           "monday_anotar", "monday_agente", "monday_responder", "monday_subir", "consumo", "mirar_web", "guardar_catalogo",
                           "cuaderno", "apuntar_cuaderno", "resumen_y_avisos", "usar_el_pc", "modelar_aparte",
-                          "colocar_ventana", "registrar_pago", "pedido_de_correo", "plano_autocad", "cambios_en_planos", "repartir", "informe", "entregas", "apuntar_entrega", "pagos", "lo_aprendido", "al_pc", "ordenar_chats", "membrete", "formato", "comparar_documentos", "estado_de_pago", "presupuesto"])
+                          "colocar_ventana", "registrar_pago", "pedido_de_correo", "plano_autocad", "cambios_en_planos", "repartir", "informe", "entregas", "apuntar_entrega", "pagos", "lo_aprendido", "al_pc", "ordenar_chats", "membrete", "formato", "comparar_documentos", "estado_de_pago", "presupuesto", "responder_observaciones"])
         self.assertEqual(herramientas.para_claude(herramientas.CATALOGO),
                          herramientas.para_claude(herramientas.CATALOGO))
 
@@ -357,6 +357,7 @@ class CatalogoTests(unittest.TestCase):
                           "plano_autocad", "cambios_en_planos",                  # las capas de su plano
                           "comparar_documentos",                                 # lo que dicen dos de sus documentos
                           "estado_de_pago",                                      # lo que cobra en cada proyecto
+                          "responder_observaciones",                             # lo que observan por correo
                           "presupuesto",                                         # lo que piden por correo, y el suyo que se sigue
                           "leer_archivo", "tiempo_que_hace",                     # la ciudad del panel
                           "lo_hablado",                                          # lo de otro día vuelve a viajar

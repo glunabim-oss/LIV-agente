@@ -968,6 +968,17 @@ test('Favoritos arriba, una nota que falla no se pierde, y las empresas llevan a
   assert.deepEqual([v.ids.gente.hidden,v.ids.genteBusca.value,nombres()],[false,'Hidrotec',['Luis Ortega']]);
 });
 
+test('En el correo de unas observaciones ya apuntadas está el botón de preparar su respuesta; en un presupuesto hecho, no',async()=>{
+  for(const [clase,como,esta] of [['observaciones','hecho',true],['observaciones','listo',false],['presupuesto','hecho',false]]){
+    const v=abre(d=>({cuenta:CUENTA,lista:LISTA([CORREO(2,'Luis','Obs')]),abierto:d.abre?ABIERTO():null,pedido:d.abre?{id:'p1',clase,como}:null}));
+    v.manos.pide=d=>v.hecho.push(['pide',plano(d)]);
+    v.E.paso({pedido:true,tema:'correo',correo:{abre:2}});await v.espera();
+    const hacer=v.ids.abierto.children.find(k=>k.className==='hacer');
+    const b=hacer.children.find(x=>x.textContent==='Preparar la respuesta');
+    assert.equal(!!b,esta,clase+' '+como);
+    if(b){b.onclick();assert.deepEqual(v.hecho.at(-1),['pide',{que:'ver',id:'p1'}])}
+  }
+});
 test('La ficha enseña lo último que te ha escrito esa persona, y un clic lo abre en el panel del correo',async()=>{
   const MALO='<img src=x onerror="alert(1)">';
   const suyos=[{n:7,carpeta:'Bandeja de entrada',asunto:'Mediciones de la planta 2',cuando:'hoy 10:00',momento:0,leido:false},

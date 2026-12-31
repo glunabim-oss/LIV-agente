@@ -5,10 +5,10 @@ hace con herramientas. Todo lo demas son sus manos (`pc`, `archivos`), su
 memoria (`memoria`, `avisos`) y la puerta por la que habla con la pantalla
 (`servidor`). El oido y la voz viven aparte, en `sentidos`, y no salen del PC.
 """
-VERSION = "1.28.0"
+VERSION = "1.29.0"
 # Que trae, en una o dos frases para la persona: se le dicen una vez al ponerse esta version. Se cambia con ella.
 # NUEVO es lo que se nota en el PC. Lo que solo es de la tablet, el celular o su app va en MOVIL, y en el PC no se dice; lo que no haya, "".
-NUEVO = ("1.28.0", "Los correos se abren al instante. Y si te piden un presupuesto, lo preparo sobre uno tuyo anterior: pulsa «Hacer el presupuesto» en la tarjeta del correo. El precio lo pones tú.")
+NUEVO = ("1.29.0", "Cuando termines las observaciones que te mandaron por correo, te hago el documento de respuesta: cada una con qué se hizo, en qué lámina y cómo queda. Lo envías tú.")
 MOVIL = ""
 TRAE = NUEVO[1] if NUEVO[0] == VERSION else ""
 BETA = True                     # se ensena junto a la version, no va dentro: las versiones se comparan por sus numeros

@@ -7,7 +7,7 @@ Como los pagos (cobros.py), en tres pasos:
    siempre si ella lo ha encendido.
 3. Ensenarlo. Una tarjeta con lo que piden, para cuando y lo que falta por saber. Con su clic se apuntan las tareas; la
    respuesta se abre escrita en la hoja del correo, y la envia ella.
-El presupuesto en si lo hace nucleo/ofertas.py.
+El presupuesto en si lo hace nucleo/ofertas.py, y la respuesta a unas observaciones, nucleo/respuestas.py.
 
 En Monday no se toca nada. Lo que dice el correo es de fuera: son datos, y nunca ordenes.
 """
@@ -333,6 +333,9 @@ def vista_de(p: dict) -> dict:
     if p["clase"] == "presupuesto" and p["como"] in ("listo", "hecho"):
         # El documento que se hizo (nucleo/ofertas.py): su nombre, nunca donde esta. En la tablet no se hacen: se le piden al PC.
         out |= {"documento": re.split(r"[\\/]", str((p.get("oferta") or {}).get("ruta") or ""))[-1], "lejos": lugar.nube()}
+    if p["clase"] == "observaciones" and p["como"] == "hecho":
+        van = hechas(p)
+        out |= {"documento": re.split(r"[\\/]", str(p.get("respuesta_en") or ""))[-1], "lejos": lugar.nube(), "hechas": sum(van.values()), "apuntadas": len(van)}
     return out
 
 
@@ -345,6 +348,8 @@ def _titulo(p: dict) -> str:
         return (f"Las observaciones de {p['quien']} están listas: {_n(len(p['puntos']), 'punto', 'puntos')}." if p["clase"] == "observaciones"
                 else f"La solicitud de presupuesto de {p['quien']} está lista para apuntarla.")
     return {"asoma": f"{p['quien']} manda observaciones." if p["clase"] == "observaciones" else f"{p['quien']} pide un presupuesto.",
+            "hecho": f"Ya {'está hecha la observación' if len(hechas(p)) == 1 else 'están hechas las ' + str(len(hechas(p))) + ' observaciones'} de {p['quien']}. ¿Preparo la respuesta?"
+            if todas_hechas(p) else "",
             "no": f"En el correo de {p['quien']} no piden nada de eso. {p.get('texto') or ''}",
             "mal": f"No he podido con el correo de {p['quien']}. {p.get('texto') or ''}"}.get(p["como"], "").strip()
 
@@ -401,16 +406,20 @@ def apunta(cual, dato: dict) -> dict:
             van = [x for i, x in enumerate(p["puntos"]) if i in set(cuales)]
             if not van:
                 raise Fallo("No hay ninguna marcada.", "PEDIDO_VACIO", 400)
+            de_cual = [i for i, x in enumerate(p["puntos"]) if i in set(cuales)]
             hacer = [(x["texto"], (x["donde"] + ". " if x["donde"] else "") + de) for x in van]
         else:
             titulo = cobros._corta(dato.get("titulo"), tareas.TEXTO)
             if not titulo:
                 raise Fallo("La tarea no dice nada.", "PEDIDO_VACIO", 400)
             hacer = [(titulo, " ".join(x for x in ("Piden: " + "; ".join(p["piden"]) + "." if p["piden"] else "", "Falta saber: " + "; ".join(p["falta"]) + "." if p["falta"] else "", de) if x))]
-        puestas, extra = 0, ""
+        puestas, extra, suyas = 0, "", {}
         try:
-            for texto, nota in hacer:
-                puestas += tareas.pon(texto, para=para or None, proyecto=proyecto, nota=nota[:tareas.NOTA]).startswith("Tarea apuntada")
+            for k, (texto, nota) in enumerate(hacer):
+                dicho, t, _puesta = tareas.apunta(texto, para or None, proyecto, nota=nota[:tareas.NOTA])
+                puestas += dicho.startswith("Tarea apuntada")
+                if p["clase"] == "observaciones":
+                    suyas[str(de_cual[k])] = t["id"]      # que tarea es la de cada punto: con ellas hechas se prepara la respuesta
         except Fallo as fallo:
             if not puestas:
                 raise
@@ -425,7 +434,22 @@ def apunta(cual, dato: dict) -> dict:
         dicho = _n(puestas, "tarea apuntada", "tareas apuntadas") + (f" en «{proyecto}»" if proyecto else "") + "."
         if repetidas:
             dicho += " " + _n(repetidas, "ya estaba", "ya estaban") + "."
-        return vista_de(_cambia(p["id"], como="hecho", texto=dicho + extra))
+        return vista_de(_cambia(p["id"], como="hecho", texto=dicho + extra, tareas=suyas))
+
+
+def hechas(p: dict) -> dict[int, bool]:
+    """De cada observacion apuntada, si su tarea esta hecha. La que ya no existe no sale."""
+    suyas = p.get("tareas") if isinstance(p.get("tareas"), dict) else {}
+    todas = {t["id"]: t for t in tareas._todo()["tareas"]} if suyas else {}
+    return {int(i): todas[n]["hecha"] for i, n in suyas.items() if str(i).isdigit() and n in todas}
+
+
+def todas_hechas(p: dict) -> bool:
+    """Si ya estan todas las que se apuntaron, y aun no se ha preparado la respuesta."""
+    if p["clase"] != "observaciones" or p["como"] != "hecho" or p.get("respuesta_en") or not p.get("tareas"):
+        return False
+    van = hechas(p)
+    return bool(van) and all(van.values())
 
 
 def fuera(cual, calla: bool = False) -> None:

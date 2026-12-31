@@ -27,7 +27,7 @@ from collections import deque
 
 from . import herramientas as caja
 from . import diario as _diario
-from . import aprendido, averias, correo, cuaderno, documentos, ejecuta_correo, en_nube, figuras, formatos, habilidades, hilo, informes, lugar, manejo, membrete, memoria, nube, paginas, personalidad, permiso, previa, programas, reparto, taller, trabajos_vista, vista, vozpro
+from . import aprendido, averias, correo, cuaderno, documentos, ejecuta_correo, en_nube, figuras, formatos, habilidades, hilo, informes, lugar, manejo, membrete, memoria, nube, paginas, personalidad, permiso, previa, programas, reparto, respuestas, taller, trabajos_vista, vista, vozpro
 from .errores import Fallo
 from .propuesta import huella
 from .habla import MARCAS, consulta, sin_marcas
@@ -794,6 +794,8 @@ class Agente:
             self._a_disenar(emite)
         if mano.nombre == "presupuesto" and self.elegido == nube.AUTO:
             self._a_disenar(emite, "un presupuesto lo hago con Opus")
+        if mano.nombre == "responder_observaciones" and self.elegido == nube.AUTO and respuestas.sobre_uno(args):
+            self._a_disenar(emite, "sobre un documento tuyo lo hago con Opus")
         if mano.nombre == "leer_archivo" and args.get("por_dentro") and self.elegido == nube.AUTO:
             self._a_disenar(emite, "esto lo cambio por dentro del documento: sigo con Opus")
         if mano.nombre in ("programas", "usar_programa", "plano_autocad"):

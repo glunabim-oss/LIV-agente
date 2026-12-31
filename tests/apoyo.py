@@ -15,7 +15,7 @@ from pathlib import Path
 from unittest import mock
 
 from nucleo import (actualiza, al_terminar, aprende, autocad, averias, bimcollab, bimcollab_mcp, cierre, cobros, contactos, copia, copia_plano, correo, cuaderno, dalux_mcp, ejecuta_monday, encargos, enlaces, google, lote,
-                    graba_reunion, hilo, iniciativa, lugar, monday_api, monday_proyectos, montaje, paginas, pedidos, plano, procesa_reunion, programas, proyectos, reunion, rutinas, taller,
+                    graba_reunion, hilo, iniciativa, lugar, monday_api, monday_proyectos, montaje, paginas, pedidos, plano, procesa_reunion, programas, proyectos, respuestas, reunion, rutinas, taller,
                     tiempo, transcribe)
 
 
@@ -152,7 +152,7 @@ def casa_de_prueba(caso):
     parche.start()
     caso.addCleanup(parche.stop)
     for donde, nombre, valor in ((cobros, "_NUEVAS", []), (cobros, "_VIVOS", set()), (cobros, "_CAPTURAS", {}),      # ni lo que esperaba en otra
-                                 (pedidos, "_NUEVOS", []), (pedidos, "_VIVOS", set()),
+                                 (pedidos, "_NUEVOS", []), (pedidos, "_VIVOS", set()), (respuestas, "_MIRADO", [0.0]),
                                  (taller, "_PUESTAS", []), (taller, "_ULTIMAS", {})):
         parche = mock.patch.object(donde, nombre, valor)
         parche.start()

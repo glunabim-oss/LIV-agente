@@ -739,6 +739,11 @@ function pinta_correo(){
     pide.title = 'Leo el correo con sus adjuntos y te preparo las tareas. No se apunta nada hasta tu clic';
     pide.onclick = () => manos.pide(v.pedido.id && v.pedido.como !== 'asoma' ? {que:'ver', id:v.pedido.id} : {que:'prepara', n:abierto.n, carpeta:abierto.carpeta, clase:v.pedido.clase});
     hacer.append(pide);
+  }else if(v.pedido && v.pedido.clase === 'observaciones'){
+    const pide = boton('', 'Preparar la respuesta');
+    pide.title = 'Un documento con cada observación: qué se hizo, en qué lámina y cómo queda';
+    pide.onclick = () => manos.pide({que:'ver', id:v.pedido.id});
+    hacer.append(pide);
   }
   const extra = [], lee = boton('mas', 'Léemelo'), responde = boton('lleno', borrador ? 'Seguir escribiéndolo' : 'Responder'), resume = boton('mas', 'Resúmelo');
   const cual_es = 'el correo n.º ' + abierto.n + ' de «' + abierto.carpeta + '»';
@@ -810,9 +815,10 @@ async function responde(x){
   pon('correo');
   await trae_correo({abre:x.n, carpeta:x.carpeta});
   const suyo = buzon.vista && buzon.vista.abierto;
-  if(!suyo || suyo.n !== x.n){ return; }
+  if(!suyo || suyo.n !== x.n){ return false; }
   const c = suyo.responde || {};
   escribe_correo({para:c.a || '', asunto:c.asunto || '', texto:x.texto || '', responde_a:x.n, carpeta:suyo.carpeta || x.carpeta, cuenta:suyo.cuenta});
+  return true;
 }
 function carta_enviada(texto, borrador, desde){
   const sitio = borrador ? 'borradores' : 'enviados', suya = desde || la_cuenta();

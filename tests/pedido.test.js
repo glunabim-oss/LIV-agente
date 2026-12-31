@@ -24,7 +24,7 @@ function monta(contesta=()=>({})){
   const ctx={document:{createElement:t=>new El(t)},window:{LIV_COBRO_CADA:2},setTimeout,Object,String,Promise};
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../ui/pedido.js'),'utf8')+'\nthis.P=LivPedido;',ctx);
-  const manos={ve:d=>visto.ido.push(plano(d)),quita:()=>visto.quitada++,pon:c=>{visto.caja=c},haz:f=>visto.frase=f,responde:x=>visto.carta.push(plano(x)),
+  const manos={ve:d=>visto.ido.push(plano(d)),quita:()=>visto.quitada++,pon:c=>{visto.caja=c},haz:f=>visto.frase=f,responde:x=>visto.carta.push(plano(x)),papel:d=>visto.papel=plano(d),contesta:async id=>{visto.contesta=id},
     pide:async d=>{visto.pedido.push(plano(d));const r=contesta(d);if(r instanceof Error)throw r;return r}};
   return {P:ctx.P,manos,visto};
 }
@@ -106,6 +106,46 @@ test('Sin ninguno suyo lo dice; ya hecho, también; y desde la tablet se le pide
   u.boton('Hacer el presupuesto').onclick();
   u.boton('Pedírselo a mi PC').onclick();await pausa();
   assert.deepEqual(visto.pedido,[{que:'al_pc',id:'a1',dicho:''}]);
+  assert.match(u.textContent,/Pedido a tu PC/);
+});
+const VAN=()=>({puntos:[{i:0,texto:'Acotar <b>',donde:'CL-03',tarea:true,hecho:'',lamina:'',estado:'resuelta'},{i:1,texto:'Corregir caudal',donde:'',tarea:null,hecho:'',lamina:'',estado:'en_curso'}],documento:'',lejos:false});
+test('Responder las observaciones: cuenta qué se hizo, se guarda al escribir, y el documento sale en la conversación',async()=>{
+  const {P,manos,visto}=monta(d=>d.que==='respuesta'?VAN():d.que==='respuesta_hace'?{...VAN(),documento:'Respuesta_Rev01.docx',faltan:1,papel:{id:'d_1'}}:{guardado:true});
+  const t=P.tarjeta(OBS({como:'hecho',texto:'2 tareas apuntadas.',hechas:1,apuntadas:2}),manos);
+  assert.match(t.textContent,/Hechas: 1 de 2/);
+  t.boton('Preparar la respuesta').onclick();await pausa();
+  assert.match(t.textContent,/Acotar <b>.*CL-03.*Tarea hecha/);
+  assert.match(t.textContent,/Faltan 2 respuestas/);
+  const [uno]=t.querySelectorAll('textarea'), [lamina]=t.querySelectorAll('input'), estados=t.querySelectorAll('select');
+  assert.deepEqual(estados.map(s=>s.value),['resuelta','en_curso']);
+  uno.value='Acotado';uno.oninput();uno.onchange();lamina.value='CL-03';lamina.oninput();estados[1].value='no_corresponde';estados[1].onchange();
+  await pausa();
+  const puntos={0:{hecho:'Acotado',lamina:'CL-03',estado:'resuelta'},1:{hecho:'',lamina:'',estado:'no_corresponde'}};
+  assert.deepEqual(visto.pedido.at(-1),{que:'respuesta_guarda',id:'a1',puntos});
+  assert.match(t.textContent,/Falta 1 respuesta/);
+  t.boton('Hacer el documento').onclick();await pausa();
+  assert.deepEqual([visto.pedido.at(-1),visto.papel],[{que:'respuesta_hace',id:'a1',puntos},{id:'d_1'}]);
+  assert.match(t.textContent,/La respuesta está en «Respuesta_Rev01\.docx»/);
+  t.boton('Contestar con el documento').onclick();await pausa();
+  assert.equal(visto.contesta,'a1');
+  assert.ok(t.boton('Cambiar la respuesta'));
+});
+test('La respuesta, con un formato suyo va a LIV; y desde la tablet, al PC',async()=>{
+  const {P,manos,visto}=monta(d=>d.que==='respuesta'?VAN():d.que==='respuesta_bases'?{bases:[{clave:'a_1',nombre:'Respuesta Torre.docx',detalle:''}]}:d.que==='respuesta_al_pc'?{dice:'Pedido a tu PC.'}:{frase:'Haz el documento.'});
+  const t=P.tarjeta(OBS({como:'hecho'}),manos);
+  t.boton('Preparar la respuesta').onclick();await pausa();
+  const uno=t.querySelectorAll('textarea')[0];uno.value='Acotado';uno.oninput();
+  t.boton('Con un formato mío').onclick();await pausa();
+  assert.equal(t.querySelectorAll('textarea')[0].value,'Acotado','lo escrito no se pierde');
+  const s=t.querySelectorAll('select').at(-1);s.value='a_1';s.onchange();
+  t.boton('Hacer el documento').onclick();await pausa();
+  assert.deepEqual([visto.pedido.at(-1).que,visto.pedido.at(-1).base,visto.frase],['respuesta_sobre','a_1','Haz el documento.']);
+  const u=P.tarjeta(OBS({como:'hecho',lejos:true,documento:'R.docx'}),manos);
+  assert.equal(u.boton('Contestar con el documento'),undefined,'el documento está en el PC');
+  u.boton('Cambiar la respuesta').onclick();await pausa();
+  assert.equal(u.boton('Con un formato mío'),undefined);
+  u.boton('Pedírselo a mi PC').onclick();await pausa();
+  assert.equal(visto.pedido.at(-1).que,'respuesta_al_pc');
   assert.match(u.textContent,/Pedido a tu PC/);
 });
 test('Los ajustes dicen lo que gasta y guardan lo que se marca',async()=>{

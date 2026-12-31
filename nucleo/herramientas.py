@@ -19,7 +19,7 @@ from .errores import Fallo
 from .propuesta import Propuesta
 from . import (agenda, aprendido, aprueba_acta, archivos, avisos, balance, buzones, cobros, consumo, contactos, correo, coteja, cuaderno, cuenta_obra, declara, diario, documentos, edita, ejecuta_correo, encargos, entrega, entregado, figuras, formatos, gemela,
                graba_reunion, habilidades, hilo, historial, informes, iniciativa, manejo, membrete, memoria, monday, monday_agentes, monday_tablero, obra_chats, ofertas, pagado, papel, paginas, pantallas, para_pc, pc,
-               pedidos, personalidad, plano, porcobrar, programas, proyectos, remite, repartir, reuniones, reuniones_vista, rutinas, tablero, taller, tareas, tiempo, vinculos, vista, whatsapp)
+               pedidos, personalidad, plano, porcobrar, programas, proyectos, remite, repartir, respuestas, reuniones, reuniones_vista, rutinas, tablero, taller, tareas, tiempo, vinculos, vista, whatsapp)
 
 
 @dataclass(frozen=True)
@@ -1718,6 +1718,21 @@ CATALOGO = (
          "sobre": {**TEXTO, "description": "Solo si te lo han dado a elegir: la clave (f_… o a_…) del documento que se sigue."},
          "otro": {"type": "boolean", "description": "true: ya hay uno hecho para ese correo y quiere otro distinto."}},
         lambda a: ofertas.usa(a, _dejado), ofertas.ve, (), sale=True, ajeno=True),
+    Herramienta(
+        "responder_observaciones",
+        "El documento con la respuesta a las observaciones que llegaron por correo: cada punto con qué se hizo, en qué lámina y cómo queda. Úsala cuando la persona cuente qué hizo en ellas («en la "
+        "2 bajé el ducto, está en la CL-03») o pida «prepara la respuesta a las observaciones de…», con el correo ya leído (si no, antes pedido_de_correo). En `puntos` va SOLO lo que ella te ha "
+        "dicho, redactado corto y claro; no des nada por hecho ni pongas una lámina que no te haya dicho: lo que falte sale marcado, y se lo preguntas. El Word lo hace el PC con el logo de su "
+        "empresa. No lo envíes hasta que lo diga.",
+        {"correo": {"type": "integer", "description": "El n.º del correo de las observaciones."},
+         "puntos": {"type": "array", "description": "Lo que ha contado de cada una. Lo que ya se sabía y no nombres se queda como estaba.", "items": {
+             "type": "object", "properties": {"n": {"type": "integer", "description": "El número de la observación, desde 1."},
+                                              "hecho": {"type": "string", "description": "Qué se hizo, en una o dos frases."},
+                                              "lamina": {"type": "string", "description": "En qué lámina o documento se ve."},
+                                              "estado": {"type": "string", "enum": ["resuelta", "en_curso", "no_corresponde"]}}, "required": ["n"]}},
+         "hacer": {"type": "boolean", "description": "false: solo apuntar lo que cuenta, o ver cómo van; el documento, después."},
+         "sobre": {**TEXTO, "description": "Solo si te lo han dado a elegir: la clave (f_… o a_…) de un documento suyo que se sigue."}},
+        lambda a: respuestas.usa(a, _dejado), respuestas.ve, (), sale=True, ajeno=True),
 )
 
 # La busqueda en internet la hace Anthropic en sus servidores: aqui solo se pide.
@@ -1752,7 +1767,7 @@ SIN_TEMA = ("recordar", "olvidar", "habilidad", "guardar_habilidad", "borrar_hab
             "abrir", "ver_pantalla", "ejecutar", "usar_el_pc", "plano_autocad",
             # Un documento se ve en la misma conversacion (papel.py): no hay que irse a «Archivos».
             "escribir_archivo", "editar_word", "editar_excel", "pdf_de_revision",
-            "cambios_en_planos", "repartir", "informe", "lo_aprendido", "al_pc", "ordenar_chats", "membrete", "formato", "comparar_documentos", "estado_de_pago", "presupuesto")
+            "cambios_en_planos", "repartir", "informe", "lo_aprendido", "al_pc", "ordenar_chats", "membrete", "formato", "comparar_documentos", "estado_de_pago", "presupuesto", "responder_observaciones")
 # Con estas se esta trabajando: la ventana pasa a «Trabajar», que es donde se ve lo que se va haciendo.
 TRABAJA = ("usar_programa", "usar_el_pc", "modelar_aparte", "plano_autocad", "informe")
 _TEMA = {nombre: tema_ for tema_, nombres in TEMAS.items() for nombre in nombres}

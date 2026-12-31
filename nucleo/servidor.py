@@ -23,7 +23,7 @@ from pathlib import Path
 
 from . import (MOVIL, TRAE, VERSION, actualiza, agenda, aprendido, aprueba_acta, averias, avisos, balance, cartera, cobros, conectores, control, copia, copia_plano, correo, cuaderno, declara, despacho, diario,
                ejecuta_correo, en_nube, encargos, enlace, entrega, escenas, estante, fluida, formatos, gemela, gente, graba_reunion, habilidades, historial, informes, iniciativa, instala, lugar, maquetas, maquina, membrete, monday,
-               monday_agentes, monday_guia, monday_proyectos, monday_tablero, montaje, nube, obra_chats, ofertas, oye, papel, para_pc, pc, papelera, pedidos, pestillo, porcobrar, previa, procesa_reunion, procesos, programas, proyectos, recados, reunion, reuniones,
+               monday_agentes, monday_guia, monday_proyectos, monday_tablero, montaje, nube, obra_chats, ofertas, oye, papel, para_pc, pc, papelera, pedidos, pestillo, porcobrar, previa, procesa_reunion, procesos, programas, proyectos, recados, respuestas, reunion, reuniones,
                reuniones_vista, rutinas, tablero, taller, tareas, tecla, tiempo, vista_plano, vozpro)
 from .coordinador import Coordinador
 from .errores import Fallo
@@ -348,7 +348,7 @@ class Liv(Coordinador):
         # los avisos importantes, y los pagos y las peticiones que llegan por correo.
         # Con el PC y el servidor enlazados, eso lo lleva uno de los dos (nucleo/gemela.py): si no, se haria dos veces.
         sola = (("rutinas", rutinas.toca), ("encargos de Monday", monday_agentes.toca), ("iniciativa", lambda: iniciativa.toca(ocupada=self.ocupada())),
-                ("pagos", cobros.toca), ("pedidos de correo", pedidos.toca)) if gemela.me_toca() else ()
+                ("pagos", cobros.toca), ("pedidos de correo", pedidos.toca), ("respuestas", respuestas.toca)) if gemela.me_toca() else ()
         for donde, mira in (*sola, ("por cobrar", lambda: porcobrar.toca(ocupada=self.ocupada())), ("reuniones", procesa_reunion.acabadas), ("gasto", tope)):
             if cierre.cerrando():
                 return
@@ -1091,7 +1091,8 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
             self._responde(_json(cobros.desde_ventana(dato)))
         elif ruta == "pedidos":
             # Observaciones o una solicitud de presupuesto de un correo: prepararlo, descartarlo o, con su clic, apuntar las tareas.
-            self._responde(_json((ofertas if dato.get("que") in ("bases", "oferta", "al_pc") else pedidos).desde_ventana(dato)))
+            que = str(dato.get("que") or "")
+            self._responde(_json((ofertas if que in ("bases", "oferta", "al_pc") else respuestas if que.startswith("respuesta") else pedidos).desde_ventana(dato)))
         elif ruta == "nube":
             # En el PC: enlazarlo con el servidor. En los dos: que aparatos entran, y dar paso a otro.
             self._responde(_json(self._nube(dato)))
