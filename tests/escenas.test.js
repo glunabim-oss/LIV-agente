@@ -72,6 +72,7 @@ function abre(contesta=()=>null,guarda=()=>null,piezas={}){
   ids.ajustes.botones=['nueva','clave','correo','voz','salir'].map(id=>ids[id]);
   const hecho=[], antes=[], pedido=[], body=new El('body'), oye={}, relojes=[];
   const manos={
+    repasaCorreo:async()=>({}),
     escena:async dato=>{if(dato.de_antemano){antes.push(dato.de_antemano);return {}}pedido.push(plano(dato));const r=await contesta(plano(dato));if(r instanceof Error)throw r;return r},
     di:f=>hecho.push(['di',f]),escribe:t=>hecho.push(['escribe',t]),calla:()=>hecho.push(['calla']),
     cita:n=>hecho.push(['cita',n]),ponCorreo:()=>hecho.push(['ponCorreo']),refresca:()=>hecho.push(['refresca']),
@@ -2422,8 +2423,8 @@ test('Redactar sale desde la pestaña que se mira, aunque su buzón aún no haya
 });
 test('Cuando llega un correo la bandeja que se mira se pone al día sin cerrar el que se lee',async()=>{
   let nueva=null;
-  const v=abre(buzonDe),b=v.E._.buzon,de=v.manos.escena;
-  v.manos.escena=async d=>d.de_antemano?{de_antemano:nueva}:de(d);
+  const v=abre(buzonDe),b=v.E._.buzon;
+  v.manos.repasaCorreo=async()=>({lista:nueva});
   v.E.pon('correo');await v.espera();
   const suya=b.vista.lista,abierto=ABIERTO({n:1,carpeta:suya.carpeta,cuenta:suya.cuenta,asunto:'Hola'});
   b.vista={...b.vista,abierto};
@@ -2434,6 +2435,24 @@ test('Cuando llega un correo la bandeja que se mira se pone al día sin cerrar e
   await v.E.llega_correo();
   assert.equal(b.vista.lista.total,99,'una búsqueda no se quita');
   assert.equal(Object.keys(b.listas).some(k=>k.endsWith('|entrada')),false,'al volver a la bandeja se pide otra vez');
+});
+test('La carpeta que se mira se pone al día sola: al entrar en Correo y cada minuto, aunque no salte ningún aviso',async()=>{
+  const pide=[];let nueva=null;
+  const v=abre(buzonDe),b=v.E._.buzon;
+  v.manos.repasaCorreo=async d=>{pide.push(plano(d));return {lista:nueva}};
+  v.E.pon('correo');await v.espera();
+  assert.deepEqual(pide,[{sitio:'entrada',cuantos:25,cuenta:A}],'al entrar, por detrás de lo que ya había');
+  v.E.pinta({});await v.espera();
+  assert.equal(pide.length,1,'antes del minuto no');
+  const vista=b.vista;nueva={...b.vista.lista,cuando:5};b.repasado=0;
+  v.E.pinta({});await v.espera();
+  assert.equal(pide.length,2);assert.equal(b.vista,vista,'si no ha cambiado nada, no se repinta');
+  nueva={...b.vista.lista,sin_leer:0,total:7};b.repasado=0;v.E.pinta({});await v.espera();
+  assert.equal(b.vista.lista.total,7,'leído en Outlook, también se ve');
+  v.manos.repasaCorreo=async()=>{throw Error('sin red')};b.repasado=0;v.E.pinta({});await v.espera();
+  assert.equal(b.vista.lista.total,7);assert.equal(b.repasando,false);
+  v.E.pon('agenda');b.repasado=0;v.manos.repasaCorreo=async()=>{pide.push('no')};v.E.pinta({});await v.espera();
+  assert.equal(pide.includes('no'),false,'en otro panel no se pide');
 });
 test('El código de un proyecto no se repite si su nombre ya lo lleva',()=>{
   const v=abre();

@@ -1854,6 +1854,7 @@ const MANOS={
   veTarea:t=>LivCita.abre({clase:'tarea',n:t.n,dia:t.para}),
   // Lo que pide el panel de un tema: el mes de la agenda o el buzón. Va del PC a la ventana, no al modelo.
   escena:cuerpo=>dame('escena',cuerpo),
+  repasaCorreo:cuerpo=>dame('correo_repasa',cuerpo),
   llega:cual=>{LivPermisos.escena(cual);miraHilos();miraTurno();if(cual==='charla'){LivTrabajos.trae();if(LivTrabajos.abierto()==='otras'&&!hayDe('trabajo'))LivTrabajos.abre('')}if(avisoDe==='trabajo'&&cual==='charla')aviso()},
   esTrabajo:()=>esTrabajo(),
   // Dejar una frase empezada en la barra, para que la acabes tú.

@@ -289,6 +289,24 @@ def metida(chat: str, origen: str) -> dict:
             "huella": hashlib.sha256(datos).hexdigest()}
 
 
+LOGO = re.compile(r"(?i)(?:el\s+)?logo(?:tipo)?(?:\s+de)?[\s:_-]*(?:gela)?|gela")
+
+
+def para_word(chat: str, origen: str) -> dict:
+    """La que va en un Word: como las de un correo, o el logo de GELA, que LIV lleva dentro."""
+    if not LOGO.fullmatch(str(origen or "").strip().strip("«»<>\"'").strip()):
+        try:
+            return metida(chat, origen)
+        except Fallo as fallo:
+            raise Fallo(f"no puedo poner la imagen «{Path(str(origen).replace(chr(92), '/')).name[:80]}»: {fallo}", fallo.code, fallo.status) from fallo
+    from . import redacta
+    datos = redacta.LOGO.read_bytes()
+    clase = documentos._clase(datos)
+    # Sus puntos son muchos para lo que ocupa: sin pedir un ancho, sale como en los informes.
+    return {"datos": datos, "tipo": clase[0], "ancho": clase[1], "alto": clase[2], "nombre": "Logo GELA", "huella": hashlib.sha256(datos).hexdigest(),
+            "cm": redacta.LOGO_MIDE[0] / redacta.CM}
+
+
 # ───── En el disco y en el texto ─────
 
 def _sitio(chat: str, f: dict) -> Path:

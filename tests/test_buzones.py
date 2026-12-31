@@ -170,6 +170,11 @@ class MirarTests(Dos):
         self.assertEqual(v["lista"]["carpeta"], HIDRO + ": Enviados", "sin decir cual, la que tiene delante")
         v = escenas.datos({"cual": "correo", "abre": 1, "carpeta": ACME + ": Bandeja de entrada"})
         self.assertEqual((v["abierto"]["asunto"], v["lista"]["cuenta"]), ("Torre Norte: planos", ACME), "la lista de al lado es de su misma cuenta")
+        entra = escenas.repasa({"sitio": "entrada", "cuenta": HIDRO})["lista"]
+        self.assertEqual((entra["cuenta"], entra["sitio"], len(entra["correos"]), entra["sin_leer"]), (HIDRO, "entrada", 1, 1))
+        self.buzon("hidrotec").pon(B.correo(MARTA, "Otra consulta", "Hola."))
+        self.assertEqual(escenas.repasa({"sitio": "entrada", "cuenta": HIDRO})["lista"]["sin_leer"], 2)
+        self.assertEqual({c["direccion"]: c["sin_leer"] for c in correo.estado()["cuentas"]}[HIDRO], 2, "y la cuenta de su pestaña")
         ya = escenas.datos({"cual": "correo", "de_antemano": "enviados", "cuenta": HIDRO})["de_antemano"]
         self.assertEqual((ya["cuenta"], ya["titulo"]), (HIDRO, "Enviados"))
         self.falla("CORREO_CUENTA", escenas.datos, {"cual": "correo", "sitio": "entrada", "cuenta": "ana@otra.test"})

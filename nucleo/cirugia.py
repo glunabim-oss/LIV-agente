@@ -177,9 +177,9 @@ def sin(crudo: bytes, prefijo: str, *nombres: str) -> bytes:
 class Paquete:
     """El ZIP: se leen las piezas que hacen falta y las demas pasan tal cual."""
 
-    def __init__(self, ruta: Path, que: str):
+    def __init__(self, ruta: Path | bytes, que: str):
         try:
-            self.crudo = Path(ruta).read_bytes()
+            self.crudo = ruta if isinstance(ruta, bytes) else Path(ruta).read_bytes()
             self.zip = zipfile.ZipFile(io.BytesIO(self.crudo))
             infos = self.zip.infolist()
         except (OSError, zipfile.BadZipFile) as exc:
@@ -200,7 +200,7 @@ class Paquete:
             raise Fallo("Ese archivo no tiene las piezas que tendría que tener.", "EDITA_ROTO", 422) from exc
 
     def hay(self, nombre: str) -> bool:
-        return nombre in self.nombres and self.nuevas.get(nombre, b"") is not None
+        return self.nuevas[nombre] is not None if nombre in self.nuevas else nombre in self.nombres
 
     def pon(self, nombre: str, crudo: bytes) -> None:
         self.nuevas[nombre] = crudo
@@ -230,7 +230,51 @@ class Paquete:
                 nueva.compress_type = info.compress_type if info.compress_type == zipfile.ZIP_STORED else zipfile.ZIP_DEFLATED
                 nueva.external_attr = info.external_attr
                 sale.writestr(nueva, crudo)
+            for nombre, crudo in self.nuevas.items():          # las que no estaban
+                if crudo is not None and nombre not in self.nombres:
+                    nueva = zipfile.ZipInfo(nombre, (1980, 1, 1, 0, 0, 0))
+                    nueva.compress_type, nueva.external_attr = zipfile.ZIP_DEFLATED, 0o600 << 16
+                    sale.writestr(nueva, crudo)
         return saco.getvalue()
+
+    # ───── Piezas nuevas ─────
+
+    def tipo(self, terminacion: str, clase: str) -> None:
+        """Que el paquete sepa que son los archivos con esa terminacion."""
+        self._tipos(rb'<Default\b[^>]*Extension="' + re.escape(terminacion.encode()) + rb'"', f'Default Extension="{terminacion}" ContentType="{clase}"')
+
+    def tipo_de(self, parte: str, clase: str) -> None:
+        self._tipos(rb'<Override\b[^>]*PartName="' + re.escape(parte.encode()) + rb'"', f'Override PartName="{parte}" ContentType="{clase}"')
+
+    def _tipos(self, ya: bytes, nuevo: str) -> None:
+        crudo = self.lee("[Content_Types].xml")
+        if re.search(ya, crudo, re.I):
+            return
+        raiz = Pieza(crudo, ("http://schemas.openxmlformats.org/package/2006/content-types",))
+        raiz.cambia(raiz.raiz.dentro, raiz.raiz.dentro, f"<{raiz.prefijo}{nuevo}/>")
+        self.pon("[Content_Types].xml", raiz.hecha())
+
+    def enlaza(self, parte: str, clase: str, destino: str) -> str:
+        """Un enlace de una pieza a otra, y el id con que se la llama. Si ya lo habia, el suyo."""
+        import posixpath
+        for uno, (suya, a) in self.enlaces(parte).items():
+            if (suya, a) == (clase, destino):
+                return uno
+        carpeta, _, nombre = parte.rpartition("/")
+        donde = (carpeta + "/" if carpeta else "") + "_rels/" + nombre + ".rels"
+        if not self.hay(donde):
+            self.pon(donde, b'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>')
+        p = Pieza(self.lee(donde), ("http://schemas.openxmlformats.org/package/2006/relationships",))
+        usados = {n.attrs.get("Id", "").lower() for n in p.raiz.hijos}
+        n = next(n for n in range(1, 100_000) if f"rid{n}" not in usados)
+        uno = (f'<{p.prefijo}Relationship Id="rId{n}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/{clase}" '
+               f'Target="{x(posixpath.relpath(destino, carpeta or "."))}"/>')
+        if p.raiz.dentro == p.raiz.fin:            # <Relationships/>: se abre
+            p.cambia(p.raiz.ini, p.raiz.fin, p.crudo[p.raiz.ini:p.raiz.fin - 2] + f">{uno}</{p.raiz.crudo}>".encode())
+        else:
+            p.cambia(p.raiz.cierra, p.raiz.cierra, uno)
+        self.pon(donde, p.hecha())
+        return f"rId{n}"
 
     def enlaces(self, parte: str) -> dict[str, tuple[str, str]]:
         """Los enlaces de una pieza: id -> (clase, destino)."""

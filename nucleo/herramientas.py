@@ -405,13 +405,16 @@ CATALOGO = (
                                             "«acta obra.docx», «cargas.xlsx», «notas.txt»."},
          "contenido": {**TEXTO, "description":
                        "Para .docx, Markdown sencillo: # títulos (hasta ###), párrafos, listas con "
-                       "«- » o «1. », **negrita**, *cursiva* y tablas con | celda | celda |. "
+                       "«- » o «1. », **negrita**, *cursiva*, tablas con | celda | celda | e imágenes, cada una en su "
+                       "renglón: ![Pie](C:\\ruta\\foto.jpg) o ![Pie](enviada:nombre). "
                        "Para .xlsx, una fila por línea con las celdas separadas por « | »: la "
                        "primera fila es la cabecera, «# Nombre» empieza otra hoja, los números van "
                        "sin separador de miles, las fechas como 2026-12-24, y una celda que "
                        "empieza por = es una fórmula que Excel calcula: =SUMA(B2:B9), =C2/B2. "
-                       "Para lo demás, el texto tal cual."}},
-        lambda a: archivos.escribir(a.get("nombre", ""), a.get("contenido", ""), tablero.anota_archivo),
+                       "Para lo demás, el texto tal cual."},
+         "logo": {**TEXTO, "description": "Opcional, para un .docx: el logo que va arriba de cada página. La ruta de la imagen en su "
+                                          "PC, «enviada:nombre», o «logo GELA», que ya lo tienes."}},
+        lambda a: archivos.escribir(a.get("nombre", ""), a.get("contenido", ""), tablero.anota_archivo, a.get("logo", "")),
         lambda a: "archivo nuevo · " + _corta(a.get("nombre")), ("nombre", "contenido")),
     Herramienta(
         "recordar",
@@ -1053,10 +1056,19 @@ CATALOGO = (
                          "poner_detras: párrafos nuevos (`pon`) después del que contiene `busca`. poner_al_final: "
                          "párrafos nuevos al final. celda: el texto de una celda (`tabla`, `fila`, `columna`, `pon`). "
                          "fila: una fila nueva en `tabla` con `valores`. quitar: el párrafo que contiene `busca`, o la "
-                         "`fila` de una `tabla`."},
+                         "`fila` de una `tabla`. imagen: pone `imagen` en `donde`, detrás del párrafo que contiene `busca`, o en una "
+                         "celda (`tabla`, `fila`, `columna`). cambiar_imagen: la `numero` por `imagen`, en su mismo sitio (un logo por "
+                         "otro). quitar_imagen: la `numero`."},
                  "busca": {**TEXTO, "description": "Texto exacto del documento, dentro de un solo párrafo."},
                  "pon": {**TEXTO, "description": "El texto nuevo. Al poner párrafos, uno por línea, con Markdown sencillo: "
-                                                 "# título, - lista, **negrita**, | tabla |."},
+                                                 "# título, - lista, **negrita**, | tabla |, ![pie](imagen)."},
+                 "imagen": {**TEXTO, "description": "Ruta completa de una foto o logo de su PC (búscalo con buscar_archivos), C:\\...\\Plano.pdf#pagina=3, "
+                                                    "«enviada:nombre» si te la mandó aquí, o «logo GELA», que ya lo tienes."},
+                 "donde": {**TEXTO, "enum": list(edita.edita_word.imagen_word.DONDE), "description": "encabezado o pie: en todas las páginas."},
+                 "ancho": {"type": "number", "description": "Opcional. Ancho de la imagen en cm; el alto va en proporción."},
+                 "alinea": {**TEXTO, "enum": list(edita.edita_word.imagen_word.JC)},
+                 "pie": {**TEXTO, "description": "Opcional. El texto debajo de la imagen."},
+                 "numero": {"type": "integer", "description": "Qué imagen: el número que da leer_archivo en [Imágenes]."},
                  "todas": {"type": "boolean", "description": "Al cambiar: true si hay que cambiarlo en todos los sitios donde sale."},
                  "tabla": {"type": "integer", "description": "Número de la tabla, contando desde 1."},
                  "fila": {"type": "integer", "description": "Número de fila, contando la cabecera como 1. En una fila nueva, "

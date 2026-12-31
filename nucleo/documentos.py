@@ -441,7 +441,19 @@ def _docx(ruta: Path) -> str:
         raise Fallo("Ese Word no se deja leer.", "LEER_FALLO", 422) from exc
     lineas: list[str] = []
     _cuerpo_word(raiz, lineas, [])
-    return "\n".join([*lineas, *dict.fromkeys(m for m in margenes if m)])
+    return "\n".join([*lineas, *dict.fromkeys(m for m in margenes if m), *_imagenes_docx(ruta)])
+
+
+def _imagenes_docx(ruta: Path) -> list[str]:
+    """Las imagenes que lleva, con el numero con que las nombra editar_word."""
+    from . import imagen_word
+    from .cirugia import Paquete
+    from .edita_word import Word
+    try:
+        son = Word(Paquete(ruta, "Word"), proteje=False).imagenes.lista()
+    except Fallo:
+        return []                                      # el texto ya se ha leido: no se pierde por esto
+    return ["[Imágenes] " + "; ".join(imagen_word.dicha(i) for i in son[:30])] if son else []
 
 
 # ───── Excel ─────────────────────────────────────────────────────────────

@@ -122,7 +122,7 @@ ARCHIVOS = {
 NORMA = ("default-src 'self'; frame-ancestors 'none'; base-uri 'none'; "
          "form-action 'none'; media-src blob:; img-src 'self' blob:; object-src 'none'; "
          "connect-src 'self' wss://api.elevenlabs.io")
-SOLAS = ("pulso", "estado", "tablero", "sesion", "oido", "trabajos", "taller", "voz_consumo")      # lo que la ventana pide sin que nadie toque nada
+SOLAS = ("pulso", "estado", "tablero", "sesion", "oido", "trabajos", "taller", "voz_consumo", "correo_repasa")      # lo que la ventana pide sin que nadie toque nada
 # Lo que no es trabajo que un reinicio pueda cortar, o es justo para parar o reiniciar.
 QUIETAS = (*SOLAS, "programa", "para", "calla", "salir", "nube", "pestillo")
 CABE = 8 * 1024 * 1024     # lo mas que se acepta en una peticion
@@ -740,6 +740,8 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
         elif ruta == "tablero":
             # Lo que pintan los paneles: se lee en este PC y no sale de el. Con «ligero», sin medir el PC.
             self._responde(_json(tablero.vivo(bool(dato.get("ligero")))))
+        elif ruta == "correo_repasa":
+            self._responde(_json(escenas.repasa(dato)))
         elif ruta == "escena":
             # Lo que ensena el panel de un tema: el mes de la agenda o el buzon. Va a la ventana, no al modelo.
             vista = escenas.datos(dato)

@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from difflib import SequenceMatcher
 
-from . import redacta
+from . import imagen_word, redacta
 from .cirugia import Nodo, Paquete, Pieza, sin, x
 from .errores import Fallo
 
@@ -20,7 +20,8 @@ TEXTO = 20_000                     # letras que se ponen en un cambio
 CALLA = ("del", "moveFrom", "txbxContent", "Fallback", "pPr", "rPr")    # lo que no es texto a la vista de este parrafo
 IGUALES = str.maketrans({"\u00a0": " ", "\u202f": " ", "\u2009": " ", "“": '"', "”": '"', "„": '"', "«": '"', "»": '"',
                          "‘": "'", "’": "'", "–": "-", "—": "-", "\u2011": "-", "\t": " ", "\n": " "})
-QUE = ("cambiar", "poner_detras", "poner_al_final", "celda", "fila", "quitar")
+QUE = ("cambiar", "poner_detras", "poner_al_final", "celda", "fila", "quitar", "imagen", "cambiar_imagen", "quitar_imagen")
+IMAGEN = re.compile(r"^\s*!\[([^\]\n]*)\]\(((?:[^()\n]|\([^()\n]*\))+)\)\s*$")
 
 
 def _corto(texto: str, largo: int = 90) -> str:
@@ -104,15 +105,17 @@ def _sin_adorno(que: str) -> str:
 # ───── El documento ─────────────────────────────────────────────
 
 class Word:
-    def __init__(self, paquete: Paquete):
+    def __init__(self, paquete: Paquete, trae=None, proteje: bool = True):
         self.paquete = paquete
+        self.imagenes = imagen_word.Imagenes(self, trae)
         principal = next((d for clase, d in paquete.enlaces("").values() if clase == "officeDocument"), "word/document.xml")
         self.parte = principal
         self.notas: list[str] = []
         self.sueltos = {c: d for c, d in paquete.enlaces(principal).values() if c in ("settings", "styles", "numbering")}
         self.margenes = sorted({d for c, d in paquete.enlaces(principal).values() if c in ("header", "footer")})
         self._estilos = None
-        self._protegido()
+        if proteje:
+            self._protegido()
 
     def pieza(self, parte: str) -> Pieza:
         return Pieza(self.paquete.lee(parte), W)
@@ -164,6 +167,15 @@ class Word:
             raise Fallo("Ese texto es demasiado largo para ponerlo de una vez.", "EDITA_LARGO", 413)
         return getattr(self, "_" + que)(cambio)
 
+    def _imagen(self, c) -> str:
+        return self.imagenes.pon(c)
+
+    def _cambiar_imagen(self, c) -> str:
+        return self.imagenes.cambia(c)
+
+    def _quitar_imagen(self, c) -> str:
+        return self.imagenes.quita(c)
+
     def _guarda(self, parte: str, pieza: Pieza):
         self.paquete.pon(parte, pieza.hecha())
 
@@ -198,8 +210,28 @@ class Word:
                 if c.get("todas") and partes == [self.parte] and sitios:
                     sitios += [(p, n, a, b) for p in self.margenes for n, a, b in self._sitios(p, dicho)]
                 if sitios:
-                    return self._pone_en(sitios, dicho, pon, bool(c.get("todas")))
+                    resto = self._lo_que_sigue(sitios, pon)
+                    hecho = self._pone_en(sitios, dicho, pon.split("\n")[0] if resto else pon, bool(c.get("todas")))
+                    if resto:                          # lo de abajo son parrafos suyos, no lineas pegadas al que se cambia
+                        pieza = self.pieza(self.parte)
+                        p = list(self._parrafos(pieza))[sitios[0][1]]
+                        pieza.cambia(p.fin, p.fin, self._bloques(pieza, resto, p, como=p))
+                        self._guarda(self.parte, pieza)
+                        hecho += f", y debajo: «{_corto(resto)}»"
+                    return hecho
         raise self._no_esta(busca)
+
+    def _lo_que_sigue(self, sitios, pon: str) -> str:
+        """Si lo nuevo trae varias lineas y lo que se cambia llega al final de su parrafo, las de despues de la primera."""
+        primera, _, resto = pon.replace("\r\n", "\n").partition("\n")
+        if not (primera.strip() and resto.strip()) or len(sitios) != 1 or sitios[0][0] != self.parte:
+            return ""
+        pieza = self.pieza(self.parte)
+        p = list(self._parrafos(pieza))[sitios[0][1]]
+        pr = p.hijo("pPr")
+        if pr is not None and pr.hijo("sectPr") is not None:
+            return ""
+        return resto if sitios[0][3] >= len(Letras(pieza, p).texto.rstrip()) else ""
 
     def _sitios(self, parte: str, busca: str):
         if not self.paquete.hay(parte):
@@ -384,18 +416,21 @@ class Word:
                 sale.add(_dato(n, "numId"))
         return sale
 
-    def _bloques(self, pieza: Pieza, texto: str, ancla: Nodo | None) -> bytes:
-        """Markdown sencillo, con el aspecto del documento."""
+    def _bloques(self, pieza: Pieza, texto: str, ancla: Nodo | None, como: Nodo | None = None) -> bytes:
+        """Markdown sencillo, con el aspecto del documento; o con el de ese parrafo, si se dice `como`."""
         lineas = redacta.RARAS.sub("", texto.replace("\r\n", "\n")).split("\n")
         if not any(linea.strip() for linea in lineas):
             raise Fallo("Hace falta el texto que hay que poner, en `pon`.", "EDITA_TEXTO", 400)
         p = pieza.prefijo
-        pr, letra = self._aspecto(pieza, ancla)
+        pr, letra = (_copia_pr(pieza, como), self._letra_de(pieza, como)) if como is not None else self._aspecto(pieza, ancla)
         sale, i = [], 0
         while i < len(lineas):
             linea = lineas[i].strip()
             i += 1
             if not linea:
+                continue
+            if foto := IMAGEN.match(linea):
+                sale.append(self.imagenes.bloque(pieza, self.parte, self.imagenes._foto(foto[2]), foto[1])[0])
                 continue
             if redacta.FILA.match(linea):
                 filas = [linea]
@@ -460,8 +495,7 @@ class Word:
     def _dice_celda(self, pieza: Pieza, celda: Nodo) -> str:
         return " ".join(" ".join(Letras(pieza, p).texto for p in celda.todos("p", sin=("p",))).split())
 
-    def _celda(self, c) -> str:
-        pieza = self.pieza(self.parte)
+    def _una_celda(self, pieza: Pieza, c):
         n, _, filas = self._tabla(pieza, c)
         f, k = _entero(c.get("fila")), _entero(c.get("columna"))
         if not 1 <= f <= len(filas):
@@ -469,7 +503,11 @@ class Word:
         celdas = self._celdas(filas[f - 1])
         if not 1 <= k <= len(celdas):
             raise Fallo(f"Esa fila tiene {len(celdas)} celdas.", "EDITA_COLUMNA", 404)
-        celda = celdas[k - 1]
+        return n, f, k, celdas[k - 1], filas
+
+    def _celda(self, c) -> str:
+        pieza = self.pieza(self.parte)
+        n, f, k, celda, filas = self._una_celda(pieza, c)
         antes = self._dice_celda(pieza, celda)
         self._libre(celda)
         pieza.cambia(celda.ini, celda.fin, self._celda_con(pieza, celda, str(c.get("pon") or ""), filas))
@@ -515,7 +553,7 @@ class Word:
     def _fila(self, c) -> str:
         pieza = self.pieza(self.parte)
         n, tabla, filas = self._tabla(pieza, c)
-        valores = c.get("valores")
+        valores = c.get("valores") or [v.strip() for v in str(c.get("pon") or "").strip().strip("|").split("|") if str(c.get("pon") or "").strip()]
         if not isinstance(valores, list) or not valores:
             raise Fallo("Hace falta lo que va en cada celda de la fila, en `valores`.", "EDITA_VALORES", 400)
         if not filas:
@@ -650,9 +688,9 @@ def _copia_pr(pieza: Pieza, p: Nodo) -> bytes:
     return sin(pieza.bytes_de(pr), pieza.prefijo, "sectPr", "pPrChange", "rPr", "pageBreakBefore", "framePr")
 
 
-def edita(crudo_paquete: Paquete, cambios: list) -> tuple[bytes, list[str], list[str]]:
-    """El Word cambiado, lo que se ha hecho y lo que conviene saber."""
-    doc = Word(crudo_paquete)
+def edita(crudo_paquete: Paquete, cambios: list, trae=None) -> tuple[bytes, list[str], list[str]]:
+    """El Word cambiado, lo que se ha hecho y lo que conviene saber. `trae` da la imagen que se nombra: {datos, tipo, ancho, alto, nombre, huella}."""
+    doc = Word(crudo_paquete, trae)
     hechos = []
     for n, cambio in enumerate(cambios, 1):
         try:

@@ -930,6 +930,15 @@ def de_antemano(cual: str, cuantos: int) -> dict:
     return dado
 
 
+def repasa(cual: str, cuantos) -> dict:
+    """La lista que la persona tiene delante, otra vez y por detras: lo que ha llegado, y lo que ha leido o borrado en otro
+    programa. Lo pide la ventana sola, asi que no cuenta como que alguien este usando LIV."""
+    dado = de_antemano(cual, cuantos)
+    if dado["entrada"]:
+        _apunta_visto("lista", dado, callada=True)     # y con ella, la cuenta de sin leer de su pestana
+    return dado
+
+
 def mira(carpeta="", de="", para="", asunto="", texto="", desde="", hasta="", no_leidos=False, cuantos=None,
          tope_max: int = LISTA_MAX, callada: bool = False, aparte: dict | None = None) -> str:
     """Los ultimos correos de una carpeta, o los que cumplen lo que se busca. No cambia nada."""

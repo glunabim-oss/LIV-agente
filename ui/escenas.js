@@ -269,7 +269,8 @@ function pinta_dia(){
 const la_cuenta = () => (buzon.vista && buzon.vista.lista && buzon.vista.lista.cuenta) || '';
 const clave_de = (sitio, cuenta) => (cuenta === undefined ? la_cuenta() : cuenta || '') + '|' + sitio;
 const guardada = (sitio, cuenta) => buzon.listas[clave_de(sitio, cuenta)];
-const buzon = {vista:null, listas:{}, quiere:'', dice:'', cae:false, pedido:0, guardado:null, aviso:null, sale:'', llano:false, filtro:'', hilo:''};
+const buzon = {vista:null, listas:{}, quiere:'', dice:'', cae:false, pedido:0, guardado:null, aviso:null, sale:'', llano:false, filtro:'', hilo:'', repasado:0, repasando:false};
+const REPASA = 55000;                            // la carpeta que se mira se pone al dia sola, cada minuto
 // Las imagenes del correo que se ve: la direccion (blob:) de cada una, y las que no se dejan pintar.
 const fotos = {llave:'', urls:{}, rotas:{}, cola:Promise.resolve(), colas:[]};
 const visor = {i:-1};                             // cual se ve grande; -1, ninguna
@@ -399,21 +400,34 @@ async function trae_correo(pide){
   if(pide.abre !== undefined && LivCarta.abierta()) LivCarta.cierra();       // lo escrito se queda en su hoja
   pinta_correo();
   if(pide.abre !== undefined) a_la_vista($('abierto'));
-  else de_antemano(visto);
+  else{
+    de_antemano(visto);
+    if(!pide.sitio && !pide.refresca) repasa_correo();      // al entrar se ve lo ultimo que habia: lo nuevo llega en un momento
+    else buzon.repasado = Date.now();
+  }
 }
 // Acaba de llegar un correo: las bandejas guardadas ya no valen. La que se mira se pone al dia por detras, sin cerrar el correo que se
 // este leyendo; con una busqueda se espera a que se vuelva a ella.
 async function llega_correo(){
   for(const k of Object.keys(buzon.listas)) if(k.endsWith('|entrada')) delete buzon.listas[k];
-  const mira = () => escena === 'correo' && buzon.vista && buzon.vista.lista && buzon.vista.lista.sitio === 'entrada' && !buzon.vista.lista.busca && !buzon.quiere;
-  if(!mira()) return;
-  const cuenta = la_cuenta(), pedido = buzon.pedido;
+  if(la_carpeta() === 'entrada') return repasa_correo();
+}
+// La carpeta que se esta mirando, otra vez y por detras: lo que ha llegado, y lo que se ha leido o borrado en Outlook. Solo se
+// repinta si algo ha cambiado, y con tantos correos como hubiera a la vista.
+async function repasa_correo(){
+  const mira = () => { const l = buzon.vista && buzon.vista.lista; return escena === 'correo' && l && l.sitio && !l.busca && !l.vacia && !buzon.quiere ? l : null; };
+  const l = mira(), pedido = buzon.pedido;
+  if(!l || buzon.repasando) return;
+  const cuenta = la_cuenta(), igual = x => JSON.stringify({...x, cuando:0, hay_mas:0});
+  buzon.repasando = true; buzon.repasado = Date.now();
   let d;
-  try{ d = await manos.escena({cual:'correo', de_antemano:'entrada', ...(cuenta ? {cuenta} : {})}); }
-  catch(e){ return; }
-  if(!d || !d.de_antemano || !mira() || pedido !== buzon.pedido) return;
-  buzon.listas[clave_de('entrada', cuenta)] = d.de_antemano;
-  buzon.vista = {...buzon.vista, lista:d.de_antemano};
+  try{ d = await manos.repasaCorreo({sitio:l.sitio, cuantos:Math.max(l.correos.length, 25), ...(cuenta ? {cuenta} : {})}); }
+  catch(e){ return; }                            // sin red: se queda como estaba, y se mira al minuto siguiente
+  finally{ buzon.repasando = false; }
+  if(!d || !d.lista || mira() !== l || pedido !== buzon.pedido) return;
+  buzon.listas[clave_de(l.sitio, cuenta)] = d.lista;
+  if(igual(d.lista) === igual(l)) return;
+  buzon.vista = {...buzon.vista, lista:d.lista};
   pinta_correo();
 }
 // Las carpetas que aun no se han visto, por detras y de una en una: cuando se pulsen, ya estaran.
@@ -1438,6 +1452,7 @@ function pinta(d){
   cuenta('cCorreo', d.correo && d.correo.sin_leer > 0 ? d.correo.sin_leer : 0);
   // La de proyectos, los que piden que se les mire: algo vencido, o la entrega encima.
   cuenta('cProyectos', d.proyectos && d.proyectos.atencion > 0 ? d.proyectos.atencion : 0);
+  if(escena === 'correo' && Date.now() - buzon.repasado > REPASA) repasa_correo();
   LivReuniones.pinta(d);
   cuenta('cArchivos', (Array.isArray(d.encargos) ? d.encargos : []).filter(e => e.como === 'marcha').length);
 }

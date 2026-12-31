@@ -224,9 +224,31 @@ def _cuerpo(contenido, figura=None) -> tuple[str, int]:
     return "".join(cuerpo), numeradas
 
 
-def word(contenido) -> bytes:
-    """Un .docx a partir de Markdown sencillo: # titulos, listas, **negrita**, tablas con |."""
-    cuerpo, numeradas = _cuerpo(contenido)
+def _figuras(fotos: dict, primero: int, numera: bool):
+    """Como se pone cada `![pie](fig:n)`: (la funcion que da sus parrafos, las que ha ido poniendo). Su enlace es rId{primero}, el siguiente..."""
+    puestas, veces = [], [0]
+
+    def figura(n: int, pie: str) -> str:
+        if n not in fotos:
+            return _parrafo(f"{ABRE}[Por confirmar: Imagen: {pie or 'sin pie'}]{CIERRA}")
+        if n not in puestas:
+            puestas.append(n)
+        veces[0] += 1
+        _, _, ancho, alto = fotos[n]
+        pie_ = f"Figura {veces[0]}. {pie}".rstrip() if numera else pie
+        # El nombre dice que figura es: asi se la reconoce al volver de Word.
+        return (f'<w:p><w:pPr>{"<w:keepNext/>" if pie_ else ""}<w:spacing w:before="120" w:after="80"/><w:jc w:val="center"/></w:pPr>'
+                + _dibujo(f"rId{primero + puestas.index(n)}", _cabe(ancho, alto), 100 + veces[0], f"fig:{n}", pie) + "</w:p>"
+                + (_parrafo(pie_, '<w:pStyle w:val="Caption"/>') if pie_ else ""))
+    return figura, puestas
+
+
+def word(contenido, fotos=None) -> bytes:
+    """Un .docx a partir de Markdown sencillo: # titulos, listas, **negrita**, tablas con |. `fotos`, como en `informe`."""
+    fotos = fotos or {}
+    figura, puestas = _figuras(fotos, 3, False)
+    cuerpo, numeradas = _cuerpo(contenido, figura if fotos else None)
+    dentro = [(f"media/figura{n}.{fotos[n][1]}", fotos[n][0]) for n in puestas]
     documento = (f'<w:document xmlns:w="{W}"><w:body>' + cuerpo
                  + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1417" '
                    'w:bottom="1417" w:left="1417" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr>'
@@ -235,12 +257,13 @@ def word(contenido) -> bytes:
     return _zip({
         "[Content_Types].xml": _tipos({"word/document.xml": tipo + "document.main+xml",
                                        "word/styles.xml": tipo + "styles+xml",
-                                       "word/numbering.xml": tipo + "numbering+xml"}),
+                                       "word/numbering.xml": tipo + "numbering+xml"}, fotos=[fotos[n][1] for n in puestas]),
         "_rels/.rels": _enlaces([("officeDocument", "word/document.xml")]),
         "word/document.xml": documento,
-        "word/styles.xml": ESTILOS,
+        "word/styles.xml": ESTILOS_INFORME if fotos else ESTILOS,
         "word/numbering.xml": _numeracion(numeradas),
-        "word/_rels/document.xml.rels": _enlaces([("styles", "styles.xml"), ("numbering", "numbering.xml")]),
+        "word/_rels/document.xml.rels": _enlaces([("styles", "styles.xml"), ("numbering", "numbering.xml"), *(("image", ruta) for ruta, _ in dentro)]),
+        **{"word/" + ruta: datos for ruta, datos in dentro},
     })
 
 
@@ -279,19 +302,8 @@ def informe(contenido, titulo: str, resumen: str = "", derecha: str = "", logo: 
     """Un .docx con el logo y `derecha` («Proyecto / R01») arriba de cada pagina, el titulo, el resumen y el texto.
 
     `fotos` son las figuras: numero -> (datos, clase, ancho, alto)."""
-    fotos, puestas, veces = fotos or {}, [], [0]
-
-    def figura(n: int, pie: str) -> str:
-        if n not in fotos:
-            return _parrafo(f"{ABRE}[Por confirmar: Imagen: {pie or 'sin pie'}]{CIERRA}")
-        if n not in puestas:
-            puestas.append(n)
-        veces[0] += 1
-        _, _, ancho, alto = fotos[n]
-        # El nombre dice que figura es: asi se la reconoce al volver de Word.
-        return ('<w:p><w:pPr><w:keepNext/><w:spacing w:before="120" w:after="80"/><w:jc w:val="center"/></w:pPr>'
-                + _dibujo(f"rId{5 + puestas.index(n)}", _cabe(ancho, alto), 100 + veces[0], f"fig:{n}", pie) + "</w:p>"
-                + _parrafo(f"Figura {veces[0]}. {pie}".rstrip(), '<w:pStyle w:val="Caption"/>'))
+    fotos = fotos or {}
+    figura, puestas = _figuras(fotos, 5, True)
     cuerpo, numeradas = _cuerpo(contenido, figura)
     dentro = [(f"media/figura{n}.{fotos[n][1]}", fotos[n][0]) for n in puestas]
     gris = '<w:rPr><w:color w:val="50627A"/><w:sz w:val="18"/><w:szCs w:val="18"/></w:rPr>'

@@ -18,7 +18,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import archivos, edita_excel, edita_word, lugar, pc, proyectos
+from . import archivos, edita_excel, edita_word, figuras, hilo, lugar, pc, proyectos
 from .cirugia import Paquete
 from .errores import Fallo
 
@@ -157,11 +157,28 @@ def _cambia(archivo, cambios, clases, que, con, tope, al_tocar) -> str:
 
 
 def word(archivo, cambios, al_tocar=None) -> str:
-    return _cambia(archivo, cambios, WORD, "Word", edita_word.edita, edita_word.CAMBIOS, al_tocar)
+    return _cambia(archivo, cambios, WORD, "Word", lambda paquete, van: edita_word.edita(paquete, van, trae), edita_word.CAMBIOS, al_tocar)
+
+
+def trae(origen: str) -> dict:
+    """La imagen que se nombra en un cambio: de este chat, de su PC, o el logo."""
+    return figuras.para_word(hilo.en(), origen)
 
 
 def excel(archivo, cambios, al_tocar=None) -> str:
     return _cambia(archivo, cambios, EXCEL, "Excel", edita_excel.edita, edita_excel.CAMBIOS, al_tocar)
+
+
+def _dice_imagen(c: dict) -> str:
+    cual = str(c.get("imagen") or "")
+    cual = figuras.enviada(cual) or re.split(r"[\\/]", cual)[-1]
+    if c["que"] == "quitar_imagen":
+        return f"quitar la imagen {c.get('numero') or 1}"
+    if c["que"] == "cambiar_imagen":
+        return f"cambiar la imagen {c.get('numero') or 1} por «{cual}»"
+    donde = str(c.get("donde") or "") or (f"tabla {c.get('tabla') or 1}, fila {c.get('fila')}, columna {c.get('columna')}" if c.get("fila") else
+                                          f"detrás de «{c['busca']}»" if c.get("busca") else "final")
+    return f"poner la imagen «{cual}»: {donde}" + (f", {c['ancho']} cm de ancho" if c.get("ancho") else "")
 
 
 def detalle(args: dict) -> str:
@@ -170,7 +187,9 @@ def detalle(args: dict) -> str:
     for c in (args.get("cambios") or [])[:40]:
         if not isinstance(c, dict):
             continue
-        if c.get("celda"):
+        if "imagen" in str(c.get("que") or ""):
+            lineas.append(_dice_imagen(c))
+        elif c.get("celda"):
             lineas.append(f"{(str(c.get('hoja')) + '!') if c.get('hoja') else ''}{c['celda']} = {c.get('pon', '')}")
         else:
             sitio = str(c.get("busca") or "") or (f"tabla {c.get('tabla') or 1}" + (f", fila {c['fila']}" if c.get("fila") else "") +

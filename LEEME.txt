@@ -751,6 +751,17 @@ B14 el precio nuevo». Cómo lo hace:
 - Guarda antes lo que tengas abierto: LIV lee lo que hay en el disco.
 - El PDF lo hace el Word o el Excel de tu PC (o LibreOffice).
 
+LOGOS E IMÁGENES EN UN WORD, en uno nuevo o en uno que ya tienes: «pon el
+logo de GELA arriba de cada página», «pon esta foto debajo del punto 3»,
+«cambia el logo por el que te he mandado», «quita la imagen 2».
+- Van arriba o abajo de cada página, en el texto o en una celda de tabla.
+- Sirve una imagen de tus carpetas, la que mandes en el chat, o el logo de
+  GELA, que LIV lleva dentro. De internet no las trae: guárdala antes.
+- La tarjeta te dice qué imagen pone, dónde y a qué tamaño.
+- Al cambiar una por otra conserva su sitio y su tamaño.
+- Los SVG no los admite: guárdalo como PNG. Las imágenes agrupadas, o de un
+  Word muy antiguo, se cambian en Word.
+
 ARCHIVAR UN ENTREGABLE: «archiva la memoria como entregable del hospital».
 Guarda una copia en la carpeta «Entregables» del proyecto, con su revisión, y
 lo apunta en la bitácora. Te lo enseña antes y espera tu clic. Nunca pisa una
@@ -1086,6 +1097,11 @@ sale una pestaña por cuenta, con su color y sus correos sin leer.
   servidor: "Ajustes", "Nube y tablet".
 - Las empresas se ponen en "Proyectos", con "Separar por empresa". Si el
   correo lleva el nombre de una de ellas detrás de la @, LIV la elige sola.
+
+LA BANDEJA SE PONE AL DÍA SOLA, cada minuto mientras la miras y siempre que
+entras en Correo: lo que ha llegado, y lo que has leído o borrado en Outlook
+o en el celular. No cierra el correo que estés leyendo. «Actualizar» sigue
+ahí por si no quieres esperar.
 
 CUANDO LLEGA UN CORREO, LIV te avisa: para qué cuenta es, quién escribe y el
 asunto. Mira cada minuto, sin marcar nada como leído.

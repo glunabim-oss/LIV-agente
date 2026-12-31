@@ -71,6 +71,13 @@ def datos(dato: dict) -> dict:
     raise Fallo("Ese panel no tiene datos aparte.", "ESCENA", 400)
 
 
+def repasa(dato: dict) -> dict:
+    """La carpeta que se esta mirando, puesta al dia. Sin correo puesto no hay nada que mirar."""
+    if not correo.estado()["puesta"]:
+        return {"lista": None}
+    return {"lista": correo.repasa(_su_sitio(dato, "sitio"), dato.get("cuantos") or DE_UNA)}
+
+
 def _su_sitio(dato: dict, que: str) -> str:
     """La carpeta que pide la ventana, con su cuenta: la que dice, la que tiene delante o la primera. Es solo para mirar."""
     sitio = str(dato.get(que) or "")
