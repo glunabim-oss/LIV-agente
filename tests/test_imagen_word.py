@@ -194,7 +194,7 @@ class LineasTests(Caso):
 
 class DeVerdadTests(Caso):
     def setUp(self):
-        self.casa = casa_de_prueba(self)
+        self.casa = casa_de_prueba(self).resolve()
         parche = mock.patch.object(archivos, "casa", return_value=self.casa)
         parche.start()
         self.addCleanup(parche.stop)
