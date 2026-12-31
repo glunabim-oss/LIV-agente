@@ -158,7 +158,9 @@ class VentanaTests(Caso):
         p = vista.panel("2026-12")
         funcion = lambda n: re.search(rf"^(?:async )?function {n}\(.*?^}}", fuente, re.M | re.S)[0]        # noqa: E731
         for nombre, letra, dato in (("el_informe", "i", visto), ("duda", "d", p["dudas"][0]), ("preparada", "b", p["preparadas"][0]), ("fila", "b", p["boletas"][0]), ("la_boleta", "b", p["boletas"][0]),
-                                    ("la_preparada", "b", p["preparadas"][0]), ("pinta_lista", "p", p), ("pinta_lista", "m", p["del_mes"]), ("del_mes", "m", p["del_mes"]), ("los_ajustes", "c", p["conector"]), ("los_ajustes", "p", p)):
+                                    ("la_preparada", "b", p["preparadas"][0]), ("el_mes", "p", p), ("el_mes", "m", p["del_mes"]), ("siempre", "p", p), ("el_resumen", "l", p["libro"]), ("el_resumen", "m", p["libro"]["meses"][0]),
+                                    ("el_libro", "l", p["libro"]), ("el_libro", "b", p["libro"]["filas"][0]), ("por_cobrar", "c", p["libro"]["cobrar"]), ("por_cobrar", "x", p["libro"]["cobrar"]["clientes"][0]),
+                                    ("por_cobrar", "b", p["libro"]["cobrar"]["clientes"][0]["boletas"][0]), ("los_clientes", "l", p["libro"]), ("los_clientes", "c", p["libro"]["clientes"][0]), ("lo_que_toca", "x", p["libro"]["toca"][0]), ("del_mes", "m", p["del_mes"]), ("los_ajustes", "c", p["conector"]), ("los_ajustes", "p", p)):
             usa = set(re.findall(rf"\b{letra}\.([a-z_0-9]+)\b(?!\()", funcion(nombre)))
             self.assertTrue(usa, nombre)
             self.assertLessEqual(usa, set(dato), f"{nombre}: {usa - set(dato)}")

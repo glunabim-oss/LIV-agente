@@ -8,8 +8,9 @@ from __future__ import annotations
 import datetime as dt
 import threading
 from collections import OrderedDict
+from pathlib import Path
 
-from . import archivos, boletas, boletas_cobros as cobros, boletas_f29 as f29, ejecuta_boleta as ejecuta, en_palabras, honorarios as h, pc, proyectos, redacta, sii_conector as sii, sii_simulado
+from . import archivos, boletas, boletas_cobros as cobros, boletas_f29 as f29, boletas_libro as libro, ejecuta_boleta as ejecuta, en_palabras, honorarios as h, pc, proyectos, redacta, sii_conector as sii, sii_simulado
 from .boletas_informe import ANULADA, VIGENTE
 from .errores import Fallo
 from .propuesta import Propuesta, huella
@@ -18,6 +19,7 @@ SII_EMITE = "https://www.sii.cl/servicios_online/1040-1287.html"        # la ent
 _HOJAS: OrderedDict[str, Propuesta] = OrderedDict()                     # las que la persona tiene delante, sin usar
 _CERROJO = threading.Lock()
 HOJAS = 12
+_HECHO: dict[str, str] = {}                                             # lo ultimo que se ha escrito aqui, para poder abrirlo
 
 
 def _una(n: int, uno: str, varios: str) -> str:
@@ -86,7 +88,31 @@ def _conector(todo: dict) -> dict:
             "fallos": sii_simulado.FALLOS if not c.real else {}, "f29": c.sabe.f29_presenta}
 
 
-def panel(mes="") -> dict:
+def _pesos(x: dict, claves=libro.CIFRAS) -> dict:
+    return {**x, **{k: h.en_pesos(x[k]) for k in claves}}
+
+
+def _contable(todo: dict, anio, filtro, dudas: int) -> dict:
+    """El año, el libro, lo que falta por cobrar, los clientes y que toca: con las cuentas hechas y ya escritas."""
+    anio = libro.valida_anio(anio) if anio else boletas.hoy().year
+    f = {k: str(filtro.get(k) or "")[:140] for k in ("mes", "quien", "como")} if isinstance(filtro, dict) else {"mes": "", "quien": "", "como": ""}
+    a, debe, quienes, son = libro.anual(todo, anio, dudas), libro.por_cobrar(todo), libro.clientes(todo, anio), libro.libro(todo, anio, f)
+    s, ultimo = a["suma"], boletas.hoy().month if anio == boletas.hoy().year else 12 if anio < boletas.hoy().year else 0
+    escribe = lambda x: {**_pesos(x), "fecha": _dia(x["fecha"]), "rut": h.en_rut(x["rut"])}        # noqa: E731
+    return {"anio": anio, "anios": sorted({anio, *libro.anios(todo)}, reverse=True), "filtro": f, "suma": _pesos(s), "sin_quien": a["sin_quien"],
+            "cifras": [["Facturado", h.en_pesos(s["bruto"]), _una(s["boletas"], "boleta", "boletas") + (", " + _una(s["anuladas"], "anulada", "anuladas") if s["anuladas"] else "")],
+                       ["Te retuvieron", h.en_pesos(s["retenido"]), "Lo entrega quien te paga"], [f"Código {h.CODIGO_PPM}", h.en_pesos(s["ppm"]), "Lo pagas tú en cada F29"],
+                       ["Cobrado", h.en_pesos(s["cobrado"]), "Lo que has apuntado"], ["Por cobrar", h.en_pesos(s["saldo"]), f"De las boletas de {anio}"]],
+            "meses": [{**_pesos(m), "nombre": m["nombre"].capitalize(), "vacio": not (m["boletas"] or m["anuladas"]), "futuro": n > ultimo} for n, m in enumerate(a["meses"], 1)],
+            "filas": [escribe(x) for x in son], "total": _pesos(libro.suma(son)), "de_mas": libro.suma(son)["de_mas"] > 0,
+            "elige": {"meses": [[m["mes"][5:], m["nombre"].capitalize()] for m in a["meses"] if m["boletas"] or m["anuladas"]], "quienes": [[c["quien"], c["nombre"]] for c in sorted(quienes, key=lambda c: c["nombre"].lower())],
+                      "como": list(map(list, libro.COBRO.items()))},
+            "cobrar": {"tramos": [[t, h.en_pesos(n), n > 0] for (_, t), n in zip(libro.TRAMOS, debe["tramos"])], "total": h.en_pesos(debe["total"]), "boletas": debe["boletas"],
+                       "clientes": [{"nombre": c["nombre"], "rut": h.en_rut(c["rut"]), "total": h.en_pesos(c["total"]), "tramos": [h.en_pesos(n) if n else "" for n in c["tramos"]], "boletas": [escribe(x) for x in c["boletas"]]} for c in debe["clientes"]]},
+            "clientes": [{**_pesos(c), "rut": h.en_rut(c["rut"])} for c in quienes], "toca": [{**x, "cuando": _dia(x["cuando"])} for x in libro.toca(todo, dudas)]}
+
+
+def panel(mes="", anio=None, filtro=None) -> dict:
     ejecuta.al_dia()
     todo = boletas._todo()
     dudas, pagos, candidatas = ejecuta.dudas(), cobros._pagos(), boletas.candidatas(todo)
@@ -96,7 +122,7 @@ def panel(mes="") -> dict:
     suyas = sorted((b for b in todo["boletas"] if h.periodo(b["fecha"]) == p and (practica or not b.get("prueba"))), key=lambda b: (bool(b.get("prueba")), -b["folio"]))
     return {"rut": h.en_rut(todo["ajustes"].get("rut") or ""), "practica": practica, "conector": _conector(todo), "dudas": dudas, "mes": p, "meses": _meses(todo, reales), "del_mes": _del_mes(todo, p, reales),
             "boletas": [_renglon(todo, b, pagos) for b in suyas], "preparadas": [_preparada(todo, b, candidatas) for b in todo["borradores"] if b["estado"] == boletas.PREPARADA],
-            "por_facturar": [{**x, "monto": h.en_pesos(x["monto"]), "fecha": _dia(x["fecha"])} for x in cobros.por_facturar(todo)], "raros": len(todo["raros"]), "proyectos": proyectos.nombres(), "causas": sii.CAUSAS,
+            "por_facturar": [{**x, "monto": h.en_pesos(x["monto"]), "fecha": _dia(x["fecha"])} for x in cobros.por_facturar(todo)], "raros": len(todo["raros"]), "libro": _contable(todo, anio, filtro, reales), "proyectos": proyectos.nombres(), "causas": sii.CAUSAS,
             "quien": h.QUIEN, "tasa": h.en_tasa(h.TASAS[boletas.hoy().year]) if boletas.hoy().year in h.TASAS else "", "hoy": boletas.hoy().isoformat()}
 
 
@@ -140,6 +166,17 @@ def expediente(p, al_tocar=None) -> str:
     texto = f29.texto(todo, p, sum(not d["practica"] for d in ejecuta.dudas()))
     datos = redacta.informe(texto, f"Honorarios de {h.en_mes(p)}", f"Antecedentes para el F29: {h.en_pesos(v['suma']['ppm'])} en el código {h.CODIGO_PPM}. {f29.como_va(v)}.", f"F29 / {p}")
     ruta = archivos.nuevo("Boletas", f"F29 {p} - Honorarios", ".docx", datos)
+    _HECHO["ruta"] = ruta
+    if al_tocar:
+        al_tocar(ruta, "escrito")
+    return ruta
+
+
+def a_excel(anio, al_tocar=None) -> str:
+    """El libro del año, en Documentos\\LIV\\Boletas."""
+    anio = libro.valida_anio(anio)
+    ruta = archivos.nuevo("Boletas", f"Libro de honorarios {anio}", ".xlsx", libro.excel(boletas._todo(), anio))
+    _HECHO["ruta"] = ruta
     if al_tocar:
         al_tocar(ruta, "escrito")
     return ruta
@@ -231,10 +268,17 @@ def desde_ventana(dato: dict, al_tocar=None) -> dict:
         f29.quita_pago(dato.get("mes"), dato.get("id"))
     elif que == "expediente":
         ruta = expediente(dato.get("mes"), al_tocar)
-        dice = f"Hecho: está en {ruta}"
+        dice, mas["hecho"] = f"Hecho: está en {ruta}", True
+    elif que == "excel":
+        dice, mas["hecho"] = f"Hecho: está en {a_excel(dato.get('anio'), al_tocar)}", True
+    elif que == "abre_hecho":
+        if not _HECHO.get("ruta") or not Path(_HECHO["ruta"]).is_file():
+            raise Fallo("Ese archivo ya no está donde lo dejé.", "BOLETA_DOC", 404)
+        pc._lanza(_HECHO["ruta"], "el documento")
+        return {}
     elif que:
         raise Fallo("Ese botón no lo conozco.", "BOLETA_QUE", 400)
-    return {"panel": panel(mas.pop("mes", None) or str(dato.get("mes") or "")), "dice": dice, **mas}
+    return {"panel": panel(mas.pop("mes", None) or str(dato.get("mes") or ""), dato.get("anio"), dato.get("filtro")), "dice": dice, **mas}
 
 
 def _de_importar(n: dict) -> str:
@@ -261,6 +305,10 @@ def consulta(a: dict) -> str:
     todo, que = boletas._todo(), str(a.get("que") or "mes")
     dudas = sum(not d["practica"] for d in ejecuta.dudas())
     aviso = "\nOJO: hay una boleta que no se sabe si salió. Se aclara en «SII»." if dudas else ""
+    if que == "anio":
+        return libro.dice_anio(todo, libro.valida_anio(a["anio"]) if a.get("anio") else boletas.hoy().year, dudas) + aviso
+    if que == "pendientes":
+        return libro.dice_toca(todo, dudas)
     if que == "por_cobrar":
         son = [(b, c) for b in boletas.de_verdad(todo) if (c := cobros.cuenta(b))["como"] in (cobros.SIN, cobros.PARTE) and b["estado"] != ANULADA]
         if not son:
@@ -297,4 +345,4 @@ def prepara(a: dict) -> str:
 
 
 def ve(a: dict) -> str:
-    return "tus boletas · " + {"por_cobrar": "por cobrar", "preparadas": "preparadas"}.get(str(a.get("que")), h.en_mes(a["mes"]) if h.re.fullmatch(r"20\d\d-(0[1-9]|1[0-2])", str(a.get("mes") or "")) else "este mes")
+    return "tus boletas · " + {"por_cobrar": "por cobrar", "preparadas": "preparadas", "pendientes": "qué toca", "anio": f"año {a.get('anio') or boletas.hoy().year}"}.get(str(a.get("que")), h.en_mes(a["mes"]) if h.re.fullmatch(r"20\d\d-(0[1-9]|1[0-2])", str(a.get("mes") or "")) else "este mes")

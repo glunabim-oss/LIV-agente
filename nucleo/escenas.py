@@ -72,7 +72,7 @@ def datos(dato: dict) -> dict:
     if cual == "cuaderno":
         return cuaderno.panel(dato.get("n"), dato.get("visto"))
     if cual == "boletas":
-        return boletas_vista.panel(str(dato.get("mes") or ""))
+        return boletas_vista.panel(str(dato.get("mes") or ""), dato.get("anio"), dato.get("filtro"))
     if cual == "reuniones":
         return reuniones_vista.panel(dato.get("n"), dato.get("visto"))
     raise Fallo("Ese panel no tiene datos aparte.", "ESCENA", 400)

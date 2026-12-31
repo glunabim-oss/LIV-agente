@@ -1116,6 +1116,55 @@ body[data-nube] .tr-atajos,body[data-nube][data-trabajo=""] .taller{display:none
 .bo-si{display:flex;align-items:center;gap:10px;font-size:14.5px;color:var(--texto)}
 #boDice{color:var(--suave)}
 #boDice.mal{color:var(--aviso-hondo);font-weight:600}
+/* Las tablas: cifras a la derecha y del mismo ancho, cabecera y total a la vista */
+.c-boletas[data-ancho]{grid-template-columns:minmax(0,1fr)}
+.bo-rueda{overflow-x:auto}
+.bo-tabla{width:100%;border-collapse:collapse;font-size:13.5px;line-height:1.35;color:var(--texto)}
+.bo-tabla :is(th,td){padding:8px 7px;text-align:left;vertical-align:middle;border-bottom:1px solid var(--borde)}
+.bo-tabla th{font-size:12.5px;font-weight:600;color:var(--apagado);white-space:nowrap}
+.bo-tabla .n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bo-tabla td:not(.ancha){white-space:nowrap}
+.bo-tabla .ancha{min-width:130px;overflow-wrap:anywhere}
+.bo-tabla tfoot td{border-bottom:0;border-top:2px solid var(--borde-vivo);font-weight:600}
+.bo-tabla tr.pulsa{cursor:pointer}
+.bo-tabla tr.pulsa:hover td{background:var(--hueco)}
+.bo-tabla tr.elegida td{background:var(--alza)}
+.bo-tabla tr.vacia td{color:var(--apagado)}
+.bo-tabla tr.nula :is(td,.bo-quien b){color:var(--apagado)}
+.bo-tabla tr.nula .bo-quien b{text-decoration:line-through}
+.bo-tabla .bo-quien b{font-size:13.5px}
+.bo-tabla .bo-quien span.dos{white-space:normal;font-size:13px;color:var(--suave)}
+.bo-panel button.bo-ir:not(.ca-liso):not(.bo-abre){min-height:0;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:inherit;cursor:pointer}
+.bo-tarde{color:var(--aviso-hondo)}
+.bo-debe{display:flex;justify-content:space-between;gap:16px}
+.bo-debe strong{font-size:16px;color:var(--texto)}
+.bo-toca{display:grid;gap:8px;list-style:none;padding:0}
+.bo-panel .bo-toca li{padding:0;border:0}
+.bo-toca .bo-abre{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;padding:10px 12px;border:1px solid var(--borde);border-radius:12px}
+.bo-toca .bo-abre.ojo{border-color:var(--aviso-hondo)}
+.bo-toca .bo-abre b{white-space:normal;overflow-wrap:anywhere;font-size:14.5px;font-weight:600;line-height:1.35;color:var(--texto)}
+.bo-toca .bo-abre em{grid-row:auto;justify-self:start;margin:0;text-align:left;font-style:normal;font-size:13px;font-weight:600;color:var(--aviso-hondo)}
+.bo-toca .bo-abre span{white-space:normal;font-size:13px;line-height:1.4;color:var(--apagado)}
+.c-boletas:is([data-ancho],[data-vista="resumen"]) .bo-cifras{grid-template-columns:repeat(5,minmax(0,1fr))}
+.c-boletas[data-vista="resumen"] .bo-cifras strong{font-size:17px}
+.bo-mes:has(>:nth-child(2)) select{flex:0 1 190px;min-width:120px}
+.bo-mes:has(>:nth-child(2)) select:not(:first-child){font-weight:400}
+.bo-mes>button{margin-left:auto}
+.c-boletas:not([data-ancho]) .bo-tabla .seg,.c-boletas:not([data-ancho]):not([data-vista="resumen"]) .bo-tabla .imp{display:none}
+@media (min-width:1400px){
+  .c-boletas[data-vista="resumen"]{grid-template-columns:minmax(0,1fr) 318px}
+  .c-boletas[data-ancho] .bo-rueda{overflow:visible}
+  .c-boletas[data-vista="libro"][data-ancho] .bo-tabla thead th{position:sticky;top:-17px;background:var(--tarjeta);z-index:1}
+  .c-boletas[data-vista="libro"][data-ancho] .bo-tabla tfoot td{position:sticky;bottom:-17px;background:var(--tarjeta)}
+}
+@media (max-width:1399px){
+  #tBoletas .cabeza{flex-wrap:wrap;row-gap:10px}
+  #tBoletas .cabeza .mo-vistas{flex:none}
+  .c-boletas[data-vista="libro"] .bo-tabla .seg{display:none}
+  .c-boletas[data-vista="resumen"]{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-auto-rows:max-content;align-content:start;overflow-y:auto}
+  .c-boletas[data-vista="resumen"] .bo-panel{overflow:visible}
+}
+@media (max-width:900px){.c-boletas .bo-cifras.bo-cifras{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* En el servidor no estan: viven en el PC. */
 body[data-nube] [data-escena="boletas"]{display:none}
 @media (max-width:1180px){.bo-cifras{grid-template-columns:repeat(2,minmax(0,1fr))}.bo-abre{grid-template-columns:minmax(0,1fr) 104px}.bo-abre em{grid-row:2}.bo-abre .bo-como{justify-content:flex-end}}

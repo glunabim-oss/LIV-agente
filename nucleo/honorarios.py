@@ -21,7 +21,7 @@ VERSION = "2026-12-31"
 FUENTES = {
     "tasas": "https://www.sii.cl/destacados/boletas_honorarios/aumento_gradual.html",
     "periodo": "https://www.sii.cl/documentos/resoluciones/2003/reso62.doc",
-    "plazos": "https://www.sii.cl/preguntas_frecuentes/declaracion_f29/001_130_1060.htm",
+    "plazos": "https://www.sii.cl/preguntas_frecuentes/impuestos_mensuales/001_130_1060.htm",
 }
 # Ley 21.133. La misma tasa vale para la retencion y para el pago provisional.
 TASAS = {2020: 1075, 2021: 1150, 2022: 1225, 2023: 1300, 2024: 1375, 2025: 1450, 2026: 1525, 2027: 1600, 2028: 1700}

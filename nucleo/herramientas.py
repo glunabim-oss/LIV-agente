@@ -1744,8 +1744,9 @@ CATALOGO = (
         "Las boletas de honorarios de la persona (Chile) y cada mes de su F29: cuánto suman, cuánto le retuvieron, cuánto paga ella en el código 152, qué falta por saber y qué no le han pagado. Las "
         "cuentas vienen hechas: dilas tal cual, no las rehagas, no apliques tú ninguna tasa y no las mezcles con IVA. Si pone que faltan cosas, dilo: el mes no está completo. Una boleta emitida no "
         "es dinero cobrado. LIV no presenta ni paga el F29.",
-        {"que": {"type": "string", "enum": ["mes", "por_cobrar", "preparadas"], "description": "mes: ese mes entero. por_cobrar: las que faltan por pagarle. preparadas: las que están sin emitir."},
-         "mes": {**TEXTO, "description": "AAAA-MM. Sin él, este mes."}},
+        {"que": {"type": "string", "enum": ["mes", "anio", "por_cobrar", "pendientes", "preparadas"], "description": "mes: ese mes entero. anio: el año mes a mes y por cliente. por_cobrar: las que faltan por pagarle. "
+                 "pendientes: qué toca hacer, con sus plazos. preparadas: las que están sin emitir."},
+         "mes": {**TEXTO, "description": "AAAA-MM. Sin él, este mes."}, "anio": {"type": "integer", "description": "Con que=anio. Sin él, este año."}},
         boletas_vista.consulta, boletas_vista.ve, (), sale=True),
     Herramienta(
         "preparar_boleta",

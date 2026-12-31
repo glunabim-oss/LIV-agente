@@ -2075,6 +2075,29 @@ Están abajo, en su propia pestaña, «SII». LIV las lleva y prepara lo que va 
 tu F29. No emite, no anula, no declara y no paga nada en el SII: eso lo haces
 tú. Es solo para boletas de honorarios de una persona; no lleva IVA.
 
+Arriba tiene cinco vistas:
+- Resumen: el año. Lo facturado, lo que te retuvieron, lo que va al código 152,
+  lo cobrado y lo que falta por cobrar; debajo, lo mismo mes a mes y cómo va
+  cada F29. Al lado, «Qué toca»: lo que tienes que presentar, pagar, traer,
+  emitir o cobrar, con su plazo. Un clic te lleva allí.
+- Mes y F29: las boletas de un mes y, al lado, su F29.
+- Libro: tu libro de honorarios, una fila por boleta y el total abajo. Se
+  puede ver un mes, un cliente o solo las que están sin cobrar, y el total es
+  el de lo que ves. Las anuladas salen con su número y no suman.
+- Por cobrar: cuánto te debe cada cliente y desde hace cuántos días, contados
+  desde la fecha de la boleta: hasta 30, 60, 90 o más.
+- Clientes: lo del año con cada uno. Lo que pone en «Retenido» es lo que
+  debería decir el certificado de honorarios que te entregue; compáralos antes
+  de hacer tu Renta.
+«Pasar a Excel» deja el año entero en Documentos, LIV, Boletas: el libro, los
+meses, los clientes y lo que falta por cobrar, cada uno en su hoja y con sus
+totales en fórmulas. Sirve para tu contador. También se lo puedes preguntar a
+LIV: «cuánto he facturado este año» o «qué me toca del SII».
+
+«No me consta» quiere decir que no lo has apuntado aquí, no que no lo hayas
+hecho. Los plazos no cuentan los feriados: confírmalos en el SII. Las sumas del
+año no son el cálculo de tu Renta, que lleva más cosas.
+
 Para empezar, una vez al mes:
 1. Entra en el SII con tu clave y abre tu informe mensual de boletas de
    honorarios emitidas. Descárgalo como planilla.
@@ -2106,10 +2129,10 @@ Los cobros: que esté emitida no quiere decir que esté pagada. En cada boleta
 apuntas lo que te han pagado, entero o por partes, o eliges uno de los pagos
 que ya tienes registrados en LIV. Mira siempre que esté en tu banco.
 
-El F29 del mes, a la derecha: cuánto va en el código 152, hasta cuándo tienes
-y qué falta. No dice que el mes está completo hasta que le das el informe
-descargado después de que acabe el mes. Con «Hacer el expediente» te deja un
-Word en Documentos, LIV, Boletas, para ti o para tu contador. Que lo
+El F29, en «Mes y F29», a la derecha: cuánto va en el código 152, hasta cuándo
+tienes y qué falta. No dice que el mes está completo hasta que le das el
+informe descargado después de que acabe el mes. Con «Hacer el expediente» te
+deja un Word en Documentos, LIV, Boletas, para ti o para tu contador. Que lo
 presentaste, que el SII lo aceptó y que lo pagaste son tres cosas, y las tres
 las apuntas tú: LIV no puede verlas en el SII.
 

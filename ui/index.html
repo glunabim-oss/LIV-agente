@@ -933,11 +933,15 @@
     <section class="tema" id="tBoletas" aria-label="SII: tus boletas de honorarios y tu F29">
       <div class="cabeza">
         <h2>SII</h2>
-        <div class="mo-vistas" role="group" aria-label="Qué ver al lado">
-          <button type="button" id="boVeMes" aria-pressed="true">F29 del mes</button>
-          <button type="button" id="boVeRut" aria-pressed="false">Tu RUT y conexión</button>
+        <div class="mo-vistas" id="boVistas" role="group" aria-label="Qué ver">
+          <button type="button" id="boVeResumen" aria-pressed="true">Resumen</button>
+          <button type="button" id="boVeMes" aria-pressed="false">Mes y F29</button>
+          <button type="button" id="boVeLibro" aria-pressed="false">Libro</button>
+          <button type="button" id="boVeCobrar" aria-pressed="false">Por cobrar</button>
+          <button type="button" id="boVeClientes" aria-pressed="false">Clientes</button>
         </div>
         <div class="bo-mandos">
+          <button type="button" class="cu-otra" id="boVeRut">Tu RUT<span> y conexión</span></button>
           <button type="button" class="cu-otra" id="boPega">Pegar tabla</button>
           <button type="button" class="cu-otra" id="boImporta" title="El «Informe mensual de boletas emitidas» que se descarga del SII">Importar informe</button>
           <button type="button" class="nueva-tarea" id="boNueva" title="Preparar una boleta, sin emitirla">+ Preparar<span> boleta</span></button>
@@ -945,8 +949,8 @@
         <input type="file" id="boArchivo" hidden>
       </div>
       <p class="callado cae" id="boDice" role="status" hidden></p>
-      <div class="cuerpo c-boletas">
-        <section class="panel bo-panel" id="boLista" aria-label="Las boletas del mes"></section>
+      <div class="cuerpo c-boletas" id="boCuerpo">
+        <section class="panel bo-panel" id="boLista" aria-label="Tus honorarios"></section>
         <aside class="panel bo-panel" id="boLado" aria-label="Detalle"></aside>
       </div>
     </section>
