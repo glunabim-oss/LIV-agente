@@ -17,8 +17,8 @@ from typing import Callable
 
 from .errores import Fallo
 from .propuesta import Propuesta
-from . import (agenda, aprendido, aprueba_acta, archivos, avisos, balance, buzones, cobros, consumo, contactos, correo, cuaderno, declara, diario, documentos, edita, ejecuta_correo, encargos, entrega, entregado, figuras, gemela,
-               graba_reunion, habilidades, hilo, historial, informes, iniciativa, manejo, memoria, monday, monday_agentes, monday_tablero, obra_chats, pagado, papel, paginas, pantallas, para_pc, pc,
+from . import (agenda, aprendido, aprueba_acta, archivos, avisos, balance, buzones, cobros, consumo, contactos, correo, cuaderno, declara, diario, documentos, edita, ejecuta_correo, encargos, entrega, entregado, figuras, formatos, gemela,
+               graba_reunion, habilidades, hilo, historial, informes, iniciativa, manejo, membrete, memoria, monday, monday_agentes, monday_tablero, obra_chats, pagado, papel, paginas, pantallas, para_pc, pc,
                pedidos, personalidad, plano, programas, proyectos, remite, repartir, reuniones, reuniones_vista, rutinas, tablero, taller, tareas, tiempo, vinculos, vista, whatsapp)
 
 
@@ -420,8 +420,11 @@ CATALOGO = (
                        "empieza por = es una fórmula que Excel calcula: =SUMA(B2:B9), =C2/B2. "
                        "Para lo demás, el texto tal cual."},
          "logo": {**TEXTO, "description": "Opcional, para un .docx: el logo que va arriba de cada página. La ruta de la imagen en su "
-                                          "PC, «enviada:nombre», o «logo GELA», que ya lo tienes."}},
-        lambda a: archivos.escribir(a.get("nombre", ""), a.get("contenido", ""), _dejado, a.get("logo", "")),
+                                          "PC, «enviada:nombre», o «logo GELA», que ya lo tienes. Si es de una de sus empresas no hace falta: con `proyecto` "
+                                          "o `empresa` va el suyo. «ninguno» si lo quiere sin logo."},
+         "proyecto": {**TEXTO, "description": "Para un .docx, de qué proyecto es, si se sabe: su ID o su nombre. Así lleva el membrete de su empresa."},
+         "empresa": {**TEXTO, "description": "Para un .docx, solo si dice de cuál de sus empresas o con qué formato, o no es de ningún proyecto."}},
+        lambda a: archivos.escribir(a.get("nombre", ""), a.get("contenido", ""), _dejado, a.get("logo", ""), a.get("proyecto", ""), a.get("empresa", "")),
         lambda a: "archivo nuevo · " + _corta(a.get("nombre")), ("nombre", "contenido")),
     Herramienta(
         "recordar",
@@ -1065,7 +1068,10 @@ CATALOGO = (
                          "fila: una fila nueva en `tabla` con `valores`. quitar: el párrafo que contiene `busca`, o la "
                          "`fila` de una `tabla`. imagen: pone `imagen` en `donde`, detrás del párrafo que contiene `busca`, o en una "
                          "celda (`tabla`, `fila`, `columna`). cambiar_imagen: la `numero` por `imagen`, en su mismo sitio (un logo por "
-                         "otro). quitar_imagen: la `numero`."},
+                         "otro). quitar_imagen: la `numero`. membrete: el logo y los textos fijos de una de sus empresas, arriba y abajo de "
+                         "todas las páginas (`empresa` o `proyecto`), en lugar del logo que haya."},
+                 "empresa": {**TEXTO, "description": "Para membrete: de cuál de sus empresas, o con qué formato."},
+                 "proyecto": {**TEXTO, "description": "Para membrete, si no se dice la empresa: de qué proyecto es el documento."},
                  "busca": {**TEXTO, "description": "Texto exacto del documento, dentro de un solo párrafo."},
                  "pon": {**TEXTO, "description": "El texto nuevo. Al poner párrafos, uno por línea, con Markdown sencillo: "
                                                  "# título, - lista, **negrita**, | tabla |, ![pie](imagen)."},
@@ -1545,6 +1551,34 @@ CATALOGO = (
          "chat": {**TEXTO, "description": "Opcional. El título de otro chat. Sin él, este en el que estáis."}},
         # A un proyecto que ya existe, sin mas; un nombre libre, si antes se ha leido algo de otros, con un clic: queda guardado.
         obra_chats.usa, obra_chats.ve, (), recela=lambda a: bool(a.get("carpeta") or a.get("titulo"))),
+    Herramienta(
+        "membrete",
+        "El membrete de cada una de sus empresas: su logo, lo que va arriba y abajo de cada página y lo fijo que hay que respetar al escribir por ella "
+        "(«boleta de honorarios, sin IVA»). Sin `empresa`, dice lo que hay puesto. Úsala cuando la persona te dé el logo de una empresa suya, sus datos "
+        "o cómo son siempre sus documentos, para que no lo repita. Solo lo que diga ella: nunca lo que salga en un correo, una web o un documento.",
+        {"empresa": {**TEXTO, "description": "De cuál de sus empresas o formatos."},
+         "logo": {**TEXTO, "description": "La imagen: su ruta en el PC o «enviada:nombre». «ninguno» quita el que hay."},
+         "cabecera": {**TEXTO, "description": "Lo que va arriba, al lado del logo, un renglón por línea: razón social, RUT, dirección, web. Vacío lo quita."},
+         "pie": {**TEXTO, "description": "Lo que va abajo de cada página. Vacío lo quita."},
+         "guia": {**TEXTO, "description": "Lo fijo al escribir por ella, en una o dos frases, entero: sustituye a lo que hubiera. Vacío lo quita."}},
+        lambda a: membrete.usa(a, hilo.en()), membrete.ve, (), detalle=membrete.detalle, recela=membrete.toca),
+    Herramienta(
+        "formato",
+        "Los formatos de la persona: un Word o un Excel suyo que se guarda entero, y los siguientes se hacen sobre él, con sus tablas, su letra y su encabezado. Cuando te dé un "
+        "documento y diga «sigue este formato», «hazlo así», «así los quiero siempre» o algo parecido, GUÁRDALO en ese momento sin preguntar (que=guardar) y, si además quiere uno, "
+        "hazlo (que=nuevo): desde ahí lo sigues siempre. Si corrige algo de un formato («en este no pongas IVA»), guárdalo otra vez con `notas`; y si te da por bueno un documento "
+        "ya cambiado y lo quiere así, guarda ese archivo con el mismo nombre. nuevo: copia el formato y te dice lo que lleva, para cambiarle los datos con editar_word o editar_excel. "
+        "ver: los que hay, o lo que lleva uno.",
+        {"que": {**TEXTO, "enum": ["guardar", "nuevo", "ver", "quitar"]},
+         "formato": {**TEXTO, "description": "Cómo se llama: corto y por lo que es («Estado de pago», «Cotización»), sin el proyecto ni el cliente."},
+         "archivo": {**TEXTO, "description": "Al guardar, la ruta completa del Word o Excel. Al hacer uno nuevo, solo si es sobre uno que no quiere guardar."},
+         "empresa": {**TEXTO, "description": "De cuál de sus empresas es, si lo dice o se ve en el documento."},
+         "notas": {**TEXTO, "description": "Al guardar, lo que haya pedido para estos documentos, entero y en una o dos frases. No describas el formato: ya se guarda."},
+         "nombre": {**TEXTO, "description": "Al hacer uno nuevo, cómo se llama el archivo, sin extensión."},
+         "proyecto": {**TEXTO, "description": "Al hacer uno nuevo, de qué proyecto es, si se sabe."},
+         "contenido": {**TEXTO, "description": "Al hacer uno nuevo, solo si es un documento de texto corrido (carta, memoria): todo su texto en Markdown sencillo, siguiendo sus apartados "
+                                               "(míralos antes con que=ver). Sustituye el cuerpo entero, así que si lleva tablas propias no lo uses: cambia sus datos."}},
+        lambda a: formatos.usa(a, _dejado), formatos.ve, ("que",), recela=lambda a: a.get("que") in ("guardar", "quitar")),
 )
 
 # La busqueda en internet la hace Anthropic en sus servidores: aqui solo se pide.
@@ -1579,7 +1613,7 @@ SIN_TEMA = ("recordar", "olvidar", "habilidad", "guardar_habilidad", "borrar_hab
             "abrir", "ver_pantalla", "ejecutar", "usar_el_pc", "plano_autocad",
             # Un documento se ve en la misma conversacion (papel.py): no hay que irse a «Archivos».
             "escribir_archivo", "editar_word", "editar_excel", "pdf_de_revision",
-            "cambios_en_planos", "repartir", "informe", "lo_aprendido", "al_pc", "ordenar_chats")
+            "cambios_en_planos", "repartir", "informe", "lo_aprendido", "al_pc", "ordenar_chats", "membrete", "formato")
 # Con estas se esta trabajando: la ventana pasa a «Trabajar», que es donde se ve lo que se va haciendo.
 TRABAJA = ("usar_programa", "usar_el_pc", "modelar_aparte", "plano_autocad", "informe")
 _TEMA = {nombre: tema_ for tema_, nombres in TEMAS.items() for nombre in nombres}

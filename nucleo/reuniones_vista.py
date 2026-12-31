@@ -160,7 +160,7 @@ def a_word(n: int, al_tocar=None) -> dict:
     if ya and Path(ya).is_file():
         destino = Path(ya)
     else:
-        destino, _nota = archivos.deja(_nombre_word(r), _documento(r), al_tocar)
+        destino, _nota = archivos.deja(_nombre_word(r), _documento(r), al_tocar, proyecto=(reunion.su_proyecto(r) or {}).get("nombre", ""))
         with reunion.CERROJO:
             todo = reunion.lee()
             reunion.una(todo, n)["hechas"]["word"] = str(destino)

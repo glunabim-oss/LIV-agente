@@ -1585,7 +1585,9 @@ function arranca(m){
   $('obraVuelve').onclick = () => { obras.entera = false; obras.dice = ''; cierra_carpetas(); pinta_proyectos(); };
   $('obraAbre').onclick = async () => { await abre_obra(); if(obras.carpetasDice) hoja_obra('archivos'); };
   $('caTraelo').onclick = () => { const f = la_obra(); if(f && f.solo_monday) manda_proyecto({trae:f.n}); };
-  LivEmpresas.arranca({manda:c => manda_proyecto({...c, n:obras.elegido}), filtra:id => { obras.empresa = id; pinta_proyectos(); }, dice:() => obras.dice});
+  LivEmpresas.arranca({manda:c => manda_proyecto({...c, n:obras.elegido}), filtra:id => { obras.empresa = id; pinta_proyectos(); }, dice:() => obras.dice,
+    membrete:c => manos.membrete(c), ponLogo:(id, a) => manos.ponLogo(id, a), logo:(id, sello) => manos.logo(id, sello),
+    formato:c => manos.formato(c), ponFormato:(id, a) => manos.ponFormato(id, a), llano:e => en_llano(e, 'No se ha podido guardar.')});
   LivCartera.arranca({manda:manda_proyecto, chat:manos.chat, chatNuevo:manos.chatNuevo, correo:m => { pon('correo'); trae_correo({abre:m.n, carpeta:m.carpeta}); }, elige:elige_obra, entra:entra_obra, abre:async () => { await abre_obra(); pinta_proyectos(); }, dinero:trae_dinero, tarea:t => fila_obra(t),
     pago:id => manos.cobro({que:'mira', id}), monday:(tablero, tarea) => { pon('monday'); LivMonday.mira(tablero, tarea, true); }, reunion:id => { pon('reuniones'); LivReuniones.elige(id); }});
   LivEntregado.arranca({manda:manda_proyecto, halla:(n, halla) => manos.antes({proyecto:n, halla}), gente:() => ((obras.vista && obras.vista.contactos) || []).map(c => c.nombre),

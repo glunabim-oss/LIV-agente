@@ -1365,12 +1365,45 @@ test('Las empresas se ponen de una vez, separadas por comas, y quitar una pide d
   const w=abre(()=>conEmpresas(FICHA(HOSPITAL,{})));
   w.pestana('proyectos').onclick();await w.espera();
   w.ids.caEmpresas.children.at(-1).onclick();
-  const otra=w.body.children.find(k=>k.className==='pm-edita em-hoja'),quita=()=>otra.lista.children[0].children[3];
+  const otra=w.body.children.find(k=>k.className==='pm-edita em-hoja'),quita=()=>otra.lista.children[0].children[4];
   const antes=w.hecho.filter(h=>h[0]==='proyecto').length;
   quita().onclick();
   assert.deepEqual([quita().textContent,w.hecho.filter(h=>h[0]==='proyecto').length],['¿Quitarla?',antes]);
   quita().onclick();await w.espera();
   assert.deepEqual(w.hecho.filter(h=>h[0]==='proyecto').at(-1)[1].empresas,{quita:'a'});
+});
+
+test('El logo, los textos y los formatos de una empresa se ponen en su hoja, y lo escrito a medias no se pierde',async()=>{
+  const v=abre(()=>{const d=conEmpresas(FICHA(HOSPITAL,{}));d.con_formatos=true;d.formatos=[{id:'f_1',nombre:'Estado de pago',empresa:d.empresas[0].id,es:'Word'},{id:'f_2',nombre:'De otra',empresa:'z',es:'Excel'}];
+    d.empresas[0].membrete={logo:'abc',propio:true,cabecera:'Uno',pie:'',guia:''};return d});
+  const pedidas=[];
+  Object.assign(v.manos,{membrete:async c=>{pedidas.push(['textos',{...c}]);if(c.pie==='mal')throw Error('Demasiado largo.');return {membretes:{}}},ponLogo:async(e,a)=>{pedidas.push(['logo',e,a.name]);return {membretes:{[e]:{logo:'def',propio:true,cabecera:'Uno',pie:'',guia:''}}}},
+    logo:async(e,s)=>'blob:'+s,formato:async c=>{pedidas.push(['formato',{...c}]);return {formatos:[]}},ponFormato:async()=>({formatos:[]})});
+  v.pestana('proyectos').onclick();await v.espera();
+  v.ids.caEmpresas.children.at(-1).onclick();
+  const hoja=v.body.children.find(k=>k.className==='pm-edita em-hoja'), li=()=>hoja.lista.children[0];
+  assert.equal(li().children.length,5,'cerrado, no ocupa');
+  li().children[3].onclick();await v.espera();
+  const caja=()=>li().children[5], [lado,textos]=caja().children;
+  assert.deepEqual([lado.children[0].children[0].src,lado.children[1].textContent,lado.children[2].hidden],['blob:abc','Cambiar logo',false]);
+  const campos=textos.children.slice(0,3).map(l=>l.children[1]), pie=textos.children[3], modelos=textos.children[4];
+  assert.deepEqual([campos.map(c=>c.value),pie.children[0].disabled],[['Uno','',''],true]);
+  campos[2].value='Boleta de honorarios, sin IVA';campos[2].oninput();
+  assert.equal(pie.children[0].disabled,false);
+  // Con algo a medio escribir, que el panel se refresque no lo borra.
+  v.E.pon('agenda');v.E.pon('proyectos');await v.espera();
+  assert.equal(campos[2].value,'Boleta de honorarios, sin IVA');
+  // Cambiar el logo tampoco.
+  lado.children[3].files=[{name:'l.png'}];lado.children[3].onchange();await v.espera();await v.espera();
+  assert.deepEqual([lado.children[0].children[0].src,campos[2].value],['blob:def','Boleta de honorarios, sin IVA']);
+  campos[1].value='mal';campos[1].oninput();pie.children[0].onclick();await v.espera();
+  assert.equal(pie.children[0].disabled,false,'no se ha guardado: se puede volver a intentar');
+  assert.match(pie.children[1].textContent,/Demasiado largo/);
+  campos[1].value='';pie.children[0].onclick();await v.espera();
+  assert.deepEqual(pedidas.at(-1)[1],{empresa:pedidas[0][1],cabecera:'Uno',pie:'',guia:'Boleta de honorarios, sin IVA'});
+  assert.deepEqual([modelos.hidden,modelos.children[2].children.map(l=>l.children[0].textContent)],[false,['Estado de pago']],'solo los suyos');
+  modelos.children[2].children[0].children[3].onclick();await v.espera();
+  assert.deepEqual([pedidas.at(-1),modelos.children[2].children.length],[['formato',{quita:'f_1'}],0]);
 });
 
 test('Sin ningún proyecto el panel lo dice, y la ficha es el formulario en blanco para apuntar el primero',async()=>{

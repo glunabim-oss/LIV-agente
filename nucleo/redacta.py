@@ -309,7 +309,7 @@ def informe(contenido, titulo: str, resumen: str = "", derecha: str = "", logo: 
     gris = '<w:rPr><w:color w:val="50627A"/><w:sz w:val="18"/><w:szCs w:val="18"/></w:rPr>'
     campo = lambda que: f'<w:fldSimple w:instr=" {que} "><w:r>{gris}<w:t>1</w:t></w:r></w:fldSimple>'      # noqa: E731
     cabecera = (f'<w:hdr xmlns:w="{W}"><w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="6" w:color="C9D6E6"/></w:pBdr>'
-                f'<w:tabs><w:tab w:val="right" w:pos="{ANCHO_UTIL}"/></w:tabs><w:spacing w:after="0"/></w:pPr>' + (_dibujo("rId1") if logo else "")
+                f'<w:tabs><w:tab w:val="right" w:pos="{ANCHO_UTIL}"/></w:tabs><w:spacing w:after="240"/></w:pPr>' + (_dibujo("rId1") if logo else "")
                 + f'<w:r>{gris}<w:tab/><w:t xml:space="preserve">{_x(derecha)}</w:t></w:r></w:p></w:hdr>')
     pie = (f'<w:ftr xmlns:w="{W}"><w:p><w:pPr><w:spacing w:after="0"/><w:jc w:val="right"/></w:pPr>'
            f'<w:r>{gris}<w:t xml:space="preserve">Página </w:t></w:r>' + campo("PAGE") + f'<w:r>{gris}<w:t xml:space="preserve"> de </w:t></w:r>' + campo("NUMPAGES") + '</w:p></w:ftr>')

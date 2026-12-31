@@ -157,7 +157,13 @@ def _cambia(archivo, cambios, clases, que, con, tope, al_tocar) -> str:
 
 
 def word(archivo, cambios, al_tocar=None) -> str:
-    return _cambia(archivo, cambios, WORD, "Word", lambda paquete, van: edita_word.edita(paquete, van, trae), edita_word.CAMBIOS, al_tocar)
+    return _cambia(archivo, cambios, WORD, "Word", lambda paquete, van: edita_word.edita(paquete, _con_membrete(van), trae), edita_word.CAMBIOS, al_tocar)
+
+
+def _con_membrete(cambios: list) -> list:
+    """El membrete sale de lo que puso la persona, no de lo que traiga el cambio: el modelo solo dice de que empresa o proyecto."""
+    from . import membrete
+    return [{"que": "membrete", "membrete": membrete.exige(c.get("empresa"), c.get("proyecto"))} if isinstance(c, dict) and c.get("que") == "membrete" else c for c in cambios]
 
 
 def trae(origen: str) -> dict:
@@ -187,7 +193,9 @@ def detalle(args: dict) -> str:
     for c in (args.get("cambios") or [])[:40]:
         if not isinstance(c, dict):
             continue
-        if "imagen" in str(c.get("que") or ""):
+        if c.get("que") == "membrete":
+            lineas.append("poner el membrete de " + str(c.get("empresa") or c.get("proyecto") or "la empresa de este proyecto") + ", en lugar del logo que haya arriba")
+        elif "imagen" in str(c.get("que") or ""):
             lineas.append(_dice_imagen(c))
         elif c.get("celda"):
             lineas.append(f"{(str(c.get('hoja')) + '!') if c.get('hoja') else ''}{c['celda']} = {c.get('pon', '')}")

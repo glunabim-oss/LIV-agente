@@ -258,5 +258,5 @@ function masCuentas(){
   return [mas];
 }
 
-return { conecta, pide: () => pideCorreo(false) };
+return { conecta, pide: () => pideCorreo(false), paraFirma };
 })();

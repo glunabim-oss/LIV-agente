@@ -249,8 +249,8 @@ def nuevo(carpeta: str, nombre: str, extension: str, dato: bytes) -> str:
         raise Fallo(f"No he podido guardar «{dicho}{extension}» ({type(exc).__name__}).", "ARCHIVO_GUARDA", 500) from exc
 
 
-def _word(contenido: str, logo: str) -> bytes:
-    """Un Word nuevo, con sus imagenes (`![Pie](ruta)`, cada una en su renglon) y el logo arriba de cada pagina."""
+def _word(contenido: str, logo: str, suyo: dict | None = None) -> bytes:
+    """Un Word nuevo, con sus imagenes (`![Pie](ruta)`, cada una en su renglon) y el logo arriba de cada pagina, o el membrete de su empresa."""
     from . import edita, edita_word                    # ellos usan este modulo
     from .cirugia import Paquete
     fotos, renglones = {}, []
@@ -261,12 +261,16 @@ def _word(contenido: str, logo: str) -> bytes:
             linea = f"![{foto[1]}](fig:{n})"
         renglones.append(linea)
     datos = redacta.word("\n".join(renglones), fotos)
-    if not str(logo or "").strip():
+    if suyo:
+        # Un logo dicho aparte manda sobre el suyo; los textos son los de la empresa.
+        foto = {"cm": 4, **edita.trae(logo)} if logo else suyo["logo"]
+        return edita_word.edita(Paquete(datos, "Word"), [{"que": "membrete", "membrete": {**suyo, "logo": foto}}])[0]
+    if not logo:
         return datos
     return edita_word.edita(Paquete(datos, "Word"), [{"que": "imagen", "imagen": logo, "donde": "encabezado"}], edita.trae)[0]
 
 
-def deja(nombre: str, contenido: str, al_tocar=None, logo: str = "") -> tuple[Path, str]:
+def deja(nombre: str, contenido: str, al_tocar=None, logo: str = "", proyecto: str = "", empresa: str = "") -> tuple[Path, str]:
     """Un archivo nuevo en Documentos\\LIV: texto, un Word o un Excel, segun la extension del
     nombre. Nunca pisa uno que exista. Devuelve donde ha quedado y lo que haya que contar de el."""
     limpio = re.sub(r'[\\/:*?"<>|\r\n\t]', " ", str(nombre or "")).strip(" .")[:80]
@@ -279,7 +283,13 @@ def deja(nombre: str, contenido: str, al_tocar=None, logo: str = "") -> tuple[Pa
     nota = ""
     with sin_tocar():                                 # antes de tocar el disco: si no vale, no deja nada
         if clase == ".docx":
-            datos = _word(contenido, logo)
+            from . import membrete
+            logo = str(logo or "").strip()
+            sin = logo.lower() in ("no", "ninguno", "sin logo")
+            suyo, nota = (None, "") if sin else membrete.para_documento(proyecto, empresa)
+            datos = _word(contenido, "" if sin else logo, suyo)
+            if logo and not suyo:
+                nota = ""                             # ya se dijo con que logo va
         elif clase == ".xlsx":
             datos, nota = redacta.excel(contenido)
         else:
@@ -308,7 +318,7 @@ def deja(nombre: str, contenido: str, al_tocar=None, logo: str = "") -> tuple[Pa
     return destino, nota
 
 
-def escribir(nombre: str, contenido: str, al_tocar=None, logo: str = "") -> str:
+def escribir(nombre: str, contenido: str, al_tocar=None, logo: str = "", proyecto: str = "", empresa: str = "") -> str:
     """Lo mismo, dicho para el modelo."""
-    destino, nota = deja(nombre, contenido, al_tocar, logo)
+    destino, nota = deja(nombre, contenido, al_tocar, logo, proyecto, empresa)
     return f"Guardado en {destino}." + (" " + nota if nota else "")

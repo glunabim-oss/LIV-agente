@@ -290,15 +290,24 @@ def metida(chat: str, origen: str) -> dict:
 
 
 LOGO = re.compile(r"(?i)(?:el\s+)?logo(?:tipo)?(?:\s+de)?[\s:_-]*(?:gela)?|gela")
+LOGO_DE = re.compile(r"(?i)(?:el\s+)?logo(?:tipo)?(?:\s+de(?:\s+la)?)?[\s:_-]+(.+)|(gela)")
 
 
 def para_word(chat: str, origen: str) -> dict:
-    """La que va en un Word: como las de un correo, o el logo de GELA, que LIV lleva dentro."""
-    if not LOGO.fullmatch(str(origen or "").strip().strip("«»<>\"'").strip()):
+    """La que va en un Word: como las de un correo, el logo de una de sus empresas, o el de GELA, que LIV lleva dentro."""
+    from . import membrete
+    dicho = str(origen or "").strip().strip("«»<>\"'").strip()
+    if (de := LOGO_DE.fullmatch(dicho)) and (suyo := membrete.logo_de(de[1] or de[2])):
+        return suyo
+    if not LOGO.fullmatch(dicho):
         try:
             return metida(chat, origen)
         except Fallo as fallo:
             raise Fallo(f"no puedo poner la imagen «{Path(str(origen).replace(chr(92), '/')).name[:80]}»: {fallo}", fallo.code, fallo.status) from fallo
+    return logo_de_casa()
+
+
+def logo_de_casa() -> dict:
     from . import redacta
     datos = redacta.LOGO.read_bytes()
     clase = documentos._clase(datos)

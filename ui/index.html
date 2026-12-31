@@ -206,9 +206,9 @@
       <form class="barra" id="barra">
         <!-- Las imagenes que se le mandan: van con lo siguiente que digas. -->
         <div class="imagenes" id="imagenes" hidden></div>
-        <button class="imagen" id="ponImagen" type="button" title="Mandarle una imagen (también vale pegarla con Ctrl+V o arrastrarla)" aria-label="Mandarle una imagen">
+        <button class="imagen" id="ponImagen" type="button" title="Mandarle una imagen o un documento (también vale pegarlo con Ctrl+V o arrastrarlo)" aria-label="Mandarle una imagen o un documento">
           <svg class="dib" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m5 17 4.500-4 3 2.500 3.500-3.500 4 4"/></svg></button>
-        <input type="file" id="eligeImagen" accept="image/*" multiple hidden aria-label="Imágenes para LIV">
+        <input type="file" id="eligeImagen" accept="image/*,.docx,.docm,.xlsx,.xlsm,.pptx,.pdf,.txt,.csv,.md,.ifc,.dwg" multiple hidden aria-label="Imágenes y documentos para LIV">
         <textarea id="dicho" rows="1" placeholder="Escríbele a LIV" autocomplete="off" aria-label="Escríbele a LIV"></textarea>
         <button class="envia" type="submit" aria-label="Enviar">
           <svg class="dib" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button>
@@ -1267,7 +1267,7 @@
           <p class="in-suyo" id="inFaltaWord" hidden>El Word de antes ya no está donde lo dejé. «Editar en Word» hace otro.</p>
           <div class="in-parte" id="inAntes" hidden><h3>Antecedentes</h3><div class="in-lista" id="inArchivos"></div></div>
           <div class="in-parte" id="inPorConfirmar" hidden><h3>Por confirmar</h3><div class="in-faltan" id="inFaltan"></div></div>
-          <div class="in-parte in-pie"><label><input type="checkbox" id="inConLogo"> Con el logo de GELA</label><button type="button" class="tr-liso" id="inDeshaz">Deshacer el último cambio</button></div>
+          <div class="in-parte in-pie"><label><input type="checkbox" id="inConLogo"> <span id="inDeQuien">Con el logo de GELA</span></label><button type="button" class="tr-liso" id="inDeshaz">Deshacer el último cambio</button></div>
         </div>
       </div>
       <div class="programa">
@@ -1290,9 +1290,10 @@
     </aside>
     <section class="in-hoja" aria-label="El informe">
       <article class="in-papel">
-        <div class="in-cabeza"><img src="/gela.svg" alt="GELA Engineering Lab" id="inLogo"><span id="inDerecha"></span></div>
+        <div class="in-cabeza" id="inCabeza"><img src="/gela.svg" alt="GELA Engineering Lab" id="inLogo"><p class="in-membrete" id="inMembrete" hidden></p><span id="inDerecha"></span></div>
         <h2 id="inTitulo"></h2><div class="in-resumen" id="inResumen"></div>
         <div class="in-texto" id="inTexto"></div>
+        <p class="in-pagina" id="inPagina" hidden></p>
       </article>
       <div class="in-dice" id="inDice" hidden aria-live="polite"><span id="inDijo"></span><button type="button" class="tr-liso" id="inVerChat">Ver en el chat</button></div>
     </section>

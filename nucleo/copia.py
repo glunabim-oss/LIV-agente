@@ -22,7 +22,7 @@ from . import almacen, archivos, lote, lugar, pc, por_acabar
 from .errores import Fallo
 
 ENTRAN = ("MEMORIA", "APRENDIDO", "AVISOS", "AJUSTES", "GASTO", "DIARIO", "RUTINAS", "CORREO", "FIRMA", "FIRMAS", "AGENDA", "TAREAS", "CONTACTOS",
-          "PROYECTOS", "VINCULOS", "EMPRESAS", "REUNIONES", "ACUERDOS", "POR_ACABAR", "ENTREGADO", "PAGADO", "REVISIONES", "PERSONALIDAD", "MONDAY", "MONDAY_GUIA", "MONDAY_AGENTES", "MONDAY_PROYECTOS",
+          "PROYECTOS", "VINCULOS", "EMPRESAS", "MEMBRETES", "FORMATOS", "REUNIONES", "ACUERDOS", "POR_ACABAR", "ENTREGADO", "PAGADO", "REVISIONES", "PERSONALIDAD", "MONDAY", "MONDAY_GUIA", "MONDAY_AGENTES", "MONDAY_PROYECTOS",
           "MONDAY_SISTEMA", "MONDAY_ENSAYO", "MONDAY_ESTADO", "ACTOS", "TABLERO", "COBROS", "PEDIDOS", "OPERACIONES", "TRABAJOS")
 NO_ENTRAN = {"CORREOS": "llevan su contraseña: se vuelven a poner", "MANDADAS": "son las imagenes de tus chats, y pesan", "ENSAYO": "copias de un plano para ensayar", "CLAVE": "es una clave", "CLAVE_VOZ": "es una clave", "CONEXIONES": "lleva las llaves de los programas",
              "BIMCOLLAB": "es un permiso de entrada", "MCP": "puede llevar claves escritas a mano",
@@ -32,7 +32,7 @@ NO_ENTRAN = {"CORREOS": "llevan su contraseña: se vuelven a poner", "MANDADAS":
              "CAPTURAS": "son de usar y tirar", "PAPELES": "son sitios de este PC", "PAPEL": "se vuelven a hacer", "PLANOS_VISTOS": "son dibujos de cambios ya hechos: lo que cuenta es el historial", "VENTANA": "es del navegador",
              "ENLACE": "lleva la llave de tu servidor", "APARATOS": "es de quien puede entrar en ese servidor", "GEMELA": "se rehace al hablar con el servidor", "JUNTANDO": "es de un momento", "JUNTA_DE": "es de un momento", "PARA_PC": "uno de otro día se haría dos veces", "PARA_PC_FOTOS": "solo valen hasta que el PC lo empieza", "APP_FIRMA": "es la firma de ese servidor", "EMPUJA": "lleva la llave con que firma ese servidor",
              "DANADOS": "son los archivos rotos", "PESTILLO": "es el PIN de este PC"}
-CARPETAS = {"HABILIDADES": ("*",), "SALA": ("*.txt",), "CHATS": ("*.jsonl",), "INFORMES": ("*.json",), "MAQUETAS": ("m_*.json",)}       # de las reuniones, lo escrito y no el audio
+CARPETAS = {"HABILIDADES": ("*",), "SALA": ("*.txt",), "CHATS": ("*.jsonl",), "INFORMES": ("*.json",), "MAQUETAS": ("m_*.json",), "FORMATOS_HOJAS": ("f_*.*",)}       # de las reuniones, lo escrito y no el audio
 FIRMA_FOTO = re.compile(r"firma\.(png|jpe?g|gif|webp)")
 SECRETOS = {"CORREO": ("secreto",)}                          # campos que se quitan antes de guardar
 DEL_MOMENTO = ("POR_ACABAR",)                                # va en la copia entera, con lo de ese dia; suelto y en otro dia, repetiria algo viejo

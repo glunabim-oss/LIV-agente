@@ -18,6 +18,7 @@ import time
 from pathlib import Path
 
 from . import archivos, edita, figuras, hilo, hoja, lugar, pc, redacta, trabajos, word_a_texto
+from .cirugia import Paquete
 from .errores import Fallo
 
 LARGO = 200_000            # letras de un informe
@@ -242,16 +243,45 @@ def _fotos(chat: str, d: dict) -> dict:
     return sale
 
 
+def membrete_de(chat: str, d: dict) -> dict | None:
+    """El de la empresa de su proyecto. Sin empresas puestas, o si no va de un proyecto apuntado, el logo de GELA, como siempre. Ninguno si el proyecto
+    no se sabe de quien es: mejor sin logo que con el de otra."""
+    from . import membrete
+    suya, como = membrete.cual(d.get("proyecto"), chat=chat)
+    if como == "sin_proyecto" and d.get("proyecto"):
+        suya, como = membrete.cual(chat=chat)
+    return membrete.de(suya) if suya else None if como == "sin_empresa" else membrete.casa()
+
+
+def _al_dia_el_membrete(chat: str, d: dict) -> str:
+    """Si la persona ha cambiado el logo o los textos desde que se hizo el Word, sale otro con los de ahora. Lo archivado y lo que ella haya
+    tocado en Word no se rehace. Devuelve lo que haya que decir."""
+    from . import membrete
+    w = d.get("word") or {}
+    if "membrete" not in w or not d.get("logo", True) or not esta_al_dia(d) or (d.get("archivado") or {}).get("rev") == f"R{w['rev']:02d}" \
+            or w["membrete"] == membrete.sello(membrete_de(chat, d)):
+        return ""
+    if como_word(d) != "igual":
+        return " El membrete ha cambiado desde que se hizo; como has cambiado el Word, lo dejo como lo tienes."
+    d["version"] += 1
+    return ""
+
+
 def _haz_word(chat: str, d: dict) -> Path:
     """El Word de esta version. Si ya esta hecho, ese mismo, con lo que la persona le haya puesto."""
     if esta_al_dia(d):
         return Path(d["word"]["ruta"])
     cual = rev(d)
     marca = lambda t: MARCA.sub(lambda m: f"{redacta.ABRE}[Por confirmar: {m[1].strip()}]{redacta.CIERRA}", t)      # noqa: E731
+    from . import membrete
+    suyo = membrete_de(chat, d) if d.get("logo", True) else None
     datos = redacta.informe(marca(d["texto"]), d["titulo"], marca(d.get("resumen", "")),
-                            " / ".join(x for x in (d.get("proyecto"), cual, "Borrador" if pendientes(d) else "") if x), d.get("logo", True), _fotos(chat, d))
+                            " / ".join(x for x in (d.get("proyecto"), cual, "Borrador" if pendientes(d) else "") if x), bool(suyo) and not suyo["id"], _fotos(chat, d))
+    if suyo and suyo["id"] and not membrete.vacio(suyo):
+        datos = edita.edita_word.edita(Paquete(datos, "Word"), [{"que": "membrete", "membrete": suyo, "raya": False}])[0]
     ruta = Path(archivos.nuevo("Informes", f"{d['titulo'][:70]} - {cual}", ".docx", datos))
     _apunta_word(d, ruta, int(cual[1:]))
+    d["word"]["membrete"] = membrete.sello(membrete_de(chat, d))
     return ruta
 
 
@@ -299,19 +329,20 @@ def exporta(chat: str, que: str, aunque: bool = False, al_tocar=None) -> dict:
             se_sabe(d)                           # el PDF sale de ese Word
         if que == "pdf" and not aunque and (faltan := que_falta(d)):
             return {"faltan": faltan, "ruta": ""}
+        aparte = _al_dia_el_membrete(chat, d)
         a = d.get("archivado") or {}
         if que == "pdf" and como_word(d) == "tuyo" and a.get("rev") == rev(d) and huella_word(d) != a.get("huella"):
             raise Fallo(f"El {a['rev']} ya está archivado y después has cambiado el Word. Pulsa «Traer mis cambios de Word» y sale como el siguiente.",
                         "INFORME_ARCHIVADO", 409)
         if que == "pdf" and (hecho := pdf_vigente(d)):
-            return {"ruta": str(hecho), "dice": f"El PDF está en {DONDE}: «{hecho.name}»."}
+            return {"ruta": str(hecho), "dice": f"El PDF está en {DONDE}: «{hecho.name}»." + aparte}
         ruta = _haz_word(chat, d)
         guarda_hoja(chat, d)
         version, de = d["version"], huella_word(d) if que == "pdf" else ""
     if al_tocar:
         al_tocar(ruta, "escrito")
     if que == "word":
-        return {"ruta": str(ruta), "dice": f"El Word está en {DONDE}: «{ruta.name}»."}
+        return {"ruta": str(ruta), "dice": f"El Word está en {DONDE}: «{ruta.name}»." + aparte}
     abierto = edita._abierto(ruta)
     pdf = edita.hace_pdf(ruta, al_tocar)
     with CERROJO:
@@ -319,7 +350,7 @@ def exporta(chat: str, que: str, aunque: bool = False, al_tocar=None) -> dict:
         d["pdf"] = {"ruta": str(pdf), "version": version, "cuando": int(time.time()), "de": de, "huella": _huella(pdf.read_bytes())}
         guarda_hoja(chat, d)
     return {"ruta": str(pdf), "dice": f"El PDF está en {DONDE}: «{pdf.name}»."
-            + (" Tienes el Word abierto: si has cambiado algo y no lo has guardado, eso no ha salido." if abierto else "")}
+            + (" Tienes el Word abierto: si has cambiado algo y no lo has guardado, eso no ha salido." if abierto else "") + aparte}
 
 
 # ───── Lo que hace la persona en la ventana ─────
@@ -463,11 +494,19 @@ def vista(chat: str) -> dict:
     if not d.get("texto"):
         return {"hay": False}
     pdf = d.get("pdf") or {}
-    return {"hay": True, "version": d["version"], "titulo": d["titulo"], "resumen": d.get("resumen", ""), "proyecto": d.get("proyecto", ""), "rev": rev(d),
+    return {"hay": True, "membrete": _membrete_visto(chat, d), "version": d["version"], "titulo": d["titulo"], "resumen": d.get("resumen", ""), "proyecto": d.get("proyecto", ""), "rev": rev(d),
             "logo": d.get("logo", True), "texto": d["texto"], "figuras": {n: [f["ancho"], f["alto"]] for n, f in d.get("figuras", {}).items()}, "pendientes": pendientes(d), "deshacer": bool(d.get("antes")),
             "antecedentes": [{"n": i, "nombre": re.split(r"[\\/]", r)[-1]} for i, r in enumerate(d.get("leidos", []))],
             "word": {"como": como_word(d), "al_dia": esta_al_dia(d)}, "archivado": como_archivado(d),
             "pdf": Path(pdf["ruta"]).name if pdf.get("version") == d["version"] and Path(pdf["ruta"]).is_file() else ""}
+
+
+def _membrete_visto(chat: str, d: dict) -> dict:
+    m = membrete_de(chat, d)
+    if m is None:
+        return {"falta": True, "id": "", "nombre": "", "logo": "", "casa": False, "cabecera": "", "pie": ""}
+    huella = m["logo"]["huella"] if m["logo"] else ""
+    return {"falta": False, "id": m["id"], "nombre": m["nombre"], "logo": huella[:12], "casa": huella == figuras.logo_de_casa()["huella"], "cabecera": m["cabecera"], "pie": m["pie"]}
 
 
 def nota(chat: str) -> str:

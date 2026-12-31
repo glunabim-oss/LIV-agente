@@ -304,6 +304,28 @@ summary.icono::-webkit-details-marker{display:none}
 .em-monday select,.em-lista select{padding:8px 10px;font:14.5px/1.4 var(--letra);color:var(--texto);background:var(--tarjeta);border:1px solid var(--borde-vivo);border-radius:9px}
 .em-hoja button{flex:none;padding:8px 14px;border:1px solid var(--borde-vivo);border-radius:9px;background:var(--tarjeta);font:600 14px/1.4 var(--letra);color:var(--texto);cursor:pointer}
 .em-hoja .em-anade,.em-hoja .em-lista-ya{border-color:transparent;background:var(--degradado);color:var(--sobre-acento)}
+.em-hoja button:disabled{opacity:.5;cursor:default}
+.em-lista li{flex-wrap:wrap}
+.em-lista li>input{min-width:120px}
+/* El membrete de una empresa: su logo a un lado y sus textos al otro. */
+.mb-abre[aria-expanded="true"]{border-color:var(--acento);background:var(--alza)}
+.mb-caja{flex:0 0 100%;display:grid;grid-template-columns:190px 1fr;gap:18px;padding:16px;border:1px solid var(--borde);border-radius:12px;background:var(--alza)}
+.mb-logo{display:flex;flex-direction:column;gap:8px}
+.mb-marco{display:grid;place-items:center;height:104px;padding:12px;border:1px solid var(--borde);border-radius:9px;background:#fff;color:#50627a;font-size:13px}
+.mb-marco img{max-width:100%;max-height:80px}
+.em-hoja .mb-liso{border-color:transparent;background:none;color:var(--enlace)}
+.mb-textos{display:grid;gap:12px;min-width:0}
+.mb-textos label{display:grid;gap:5px;font-size:13.5px;font-weight:600;color:var(--texto)}
+.mb-textos textarea{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--borde-vivo);border-radius:9px;background:var(--tarjeta);font:14.5px/1.45 var(--letra);color:var(--texto);resize:vertical}
+.mb-pie{display:flex;align-items:center;gap:12px}
+.em-hoja .mb-dice{font-size:13.5px;color:var(--apagado)}
+.mb-modelos{display:grid;gap:8px;justify-items:start;padding-top:12px;border-top:1px solid var(--borde);font-size:13.5px}
+.mb-modelos[hidden]{display:none}
+.mb-modelos>span{font-weight:600}
+.mb-formatos{width:100%;margin:0;padding:0;list-style:none}
+.mb-formatos li{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}
+.mb-formatos span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mb-formatos em{margin-right:auto;font-style:normal;color:var(--apagado)}
 .ca-titulos,.panel li.ca-fila{display:grid;grid-template-columns:minmax(0,1fr) minmax(90px,24%) 116px 96px;gap:16px;align-items:center}
 .ca-titulos{flex:none;padding:4px 8px 8px;border-bottom:1px solid var(--borde);font-size:12.5px;color:var(--apagado)}
 .panel li.ca-fila{padding:11px 8px;border-top:0;border-bottom:1px solid var(--borde);border-radius:0;cursor:pointer}

@@ -116,7 +116,7 @@ async function abre(rutas={},{llave='#llave',estado={},prepara=()=>{}}={}){
     LivPlanos:{arranca:m=>{caja.planos=m},pinta(){}},
     LivCompara:{arranca:m=>{caja.compara=m},pieza:cual=>{(caja.planosVistos=caja.planosVistos||[]).push(cual);const e=new El('div');e.className='cv';return e}},
     LivAhora:{arranca:m=>{caja.ahora=m},trae(){},pinta(){caja.repintes=(caja.repintes||0)+1}},
-    LivTaller:{arranca(){},prepara:async a=>a,trae:()=>taller.push('trae'),listas:async()=>{taller.push('listas')},puestas:()=>(caja.fotos||[]).length,
+    LivTaller:{arranca(){},prepara:async a=>a,trae:()=>taller.push('trae'),listas:async()=>{taller.push('listas')},papeles:()=>false,puestas:()=>(caja.fotos||[]).length,
       van:()=>{const van=caja.fotos||[];caja.fotos=[];return van},recibe:a=>{const van=a.filter(x=>/^image/.test(x.type));taller.push(['recibe',van.length]);return van.length}},
     LivOido:{abre:async()=>{},suelta(){},escucha:async()=>null,dicta:async()=>'',suelta_dictado(){},dictable:false},
     speechSynthesis:{getVoices:()=>[{lang:'es-ES'}],cancel(){},
@@ -2032,7 +2032,7 @@ test('Soltar una imagen fuera del correo es mandársela a LIV; otra cosa se expl
   assert.deepEqual(v.taller,[['recibe',1]]);
   assert.deepEqual(v.escena('escribir'),[true]);
   suelta([{name:'a.dwg',type:''}]);
-  assert.match(v.ids.aviso.textContent,/soltar imágenes.*dices cómo se llama/);
+  assert.match(v.ids.aviso.textContent,/soltar imágenes y documentos, no carpetas/);
 });
 
 // ───── La conversación fluida: ElevenLabs oye y habla, Claude piensa y hace ─────────────────────

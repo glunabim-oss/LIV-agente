@@ -12,7 +12,7 @@ class El{
   append(...k){this.children.push(...k)} replaceChildren(...k){this.children=k} setAttribute(n,v){this.atributos[n]=v} focus(){this.enfocado=true}
   get textContent(){return this._t+this.children.map(k=>k.textContent).join('')} set textContent(t){this._t=t;this.children=[]}
 }
-const D=(mas={})=>({hay:true,version:1,titulo:'Informe',resumen:'Resumen',proyecto:'Torre Norte',rev:'R01',logo:true,texto:'Con [[Ocupación]].',pendientes:['Ocupación','Modelo'],
+const D=(mas={})=>({hay:true,version:1,titulo:'Informe',resumen:'Resumen',proyecto:'Torre Norte',rev:'R01',logo:true,membrete:{falta:false,id:'',nombre:'GELA',logo:'abc',casa:true,cabecera:'',pie:''},texto:'Con [[Ocupación]].',pendientes:['Ocupación','Modelo'],
   deshacer:false,antecedentes:[{n:0,nombre:'Planos.pdf'}],word:{como:'',al_dia:false},pdf:'',...mas});
 function abre(responde=()=>D(),espera=()=>false){
   const ids=Object.fromEntries([...ui('index.html').matchAll(/\bid="([^"]+)"/g)].map(([,id])=>[id,new El(id)])), pedidas=[], body={dataset:{}}, relojes=[];
@@ -24,7 +24,7 @@ function abre(responde=()=>D(),espera=()=>false){
   const L=vm.runInNewContext(ui('informe.js')+'\n;LivInforme',{document,LivFormato,URL:{revokeObjectURL:u=>soltadas.push(u)},setTimeout:f=>(relojes.push(f),relojes.length),clearTimeout(){}});
   L.arranca({pide:async c=>{pedidas.push({...c});return responde(c)},fallo:e=>e.message,espera,
     foto:async(chat,n)=>{traidas.push(chat+':'+n);if(n===9)throw Error('no');return 'blob:'+chat+n},prepara:async a=>'lista '+a.name,
-    sube:async(...a)=>{subidas.push(a);return responde({hace:'sube'})},grande:(...a)=>grandes.push(a)});
+    sube:async(...a)=>{subidas.push(a);return responde({hace:'sube'})},grande:(...a)=>grandes.push(a),logo:async(e,s)=>'blob:logo'+e+s});
   return {grandes,traidas,subidas,soltadas,L,ids,pedidas,body,relojes};
 }
 const fin=()=>new Promise(r=>setImmediate(r));
@@ -177,4 +177,19 @@ test('si algo ha cambiado entre medias, la tarjeta se quita y se dice por qué',
   v.ids.inArchiva.onclick();await fin();
   dentro(v.ids.inPlan,'inSiArchiva').onclick();await fin();
   assert.deepEqual([v.ids.inPlan.hidden,v.ids.inArchiva.hidden,v.ids.inNota.textContent],[true,false,'El informe o la carpeta han cambiado.']);
+});
+test('la hoja lleva el membrete de su empresa, y si no se sabe de cuál es no lleva ninguno y lo dice',async()=>{
+  const v=abre(), M=mas=>({falta:false,id:'a',nombre:'Hidrotec',logo:'123',casa:false,cabecera:'Hidrotec SpA',pie:'Calle 5',...mas});
+  const ve=()=>[v.ids.inLogo.hidden,v.ids.inLogo.src,v.ids.inMembrete.hidden,v.ids.inPagina.hidden,v.ids.inDeQuien.textContent,v.ids.inConLogo.checked,v.ids.inConLogo.disabled];
+  v.L.pinta('t_1',D());
+  assert.deepEqual(ve(),[false,'/gela.svg',true,true,'Con el logo de GELA',true,false]);
+  v.L.pinta('t_1',D({version:2,membrete:M()}));await fin();
+  assert.deepEqual(ve(),[false,'blob:logoa123',false,false,'Con el membrete de Hidrotec',true,false]);
+  assert.deepEqual([v.ids.inMembrete.textContent,v.ids.inPagina.textContent],['Hidrotec SpA','Calle 5']);
+  v.L.pinta('t_1',D({version:3,membrete:M(),logo:false}));await fin();
+  assert.deepEqual(ve().slice(0,4),[true,'blob:logoa123',true,true]);
+  v.L.pinta('t_1',D({version:4,membrete:M({falta:true,id:'',nombre:'',logo:'',cabecera:'',pie:''})}));
+  assert.deepEqual([v.ids.inLogo.hidden,v.ids.inDeQuien.textContent.slice(0,9),v.ids.inConLogo.disabled],[true,'Sin logo:',true]);
+  v.L.pinta('t_1',D({version:5,membrete:M({logo:'',cabecera:'',pie:''})}));
+  assert.match(v.ids.inDeQuien.textContent,/Hidrotec no tiene logo puesto/);
 });

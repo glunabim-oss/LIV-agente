@@ -22,7 +22,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from . import (MOVIL, TRAE, VERSION, actualiza, agenda, aprendido, aprueba_acta, averias, avisos, balance, cartera, cobros, conectores, control, copia, copia_plano, correo, cuaderno, declara, despacho, diario,
-               ejecuta_correo, en_nube, encargos, enlace, entrega, escenas, estante, fluida, gemela, gente, graba_reunion, habilidades, historial, informes, iniciativa, instala, lugar, maquetas, maquina, monday,
+               ejecuta_correo, en_nube, encargos, enlace, entrega, escenas, estante, fluida, formatos, gemela, gente, graba_reunion, habilidades, historial, informes, iniciativa, instala, lugar, maquetas, maquina, membrete, monday,
                monday_agentes, monday_guia, monday_proyectos, monday_tablero, montaje, nube, obra_chats, oye, papel, para_pc, pc, papelera, pedidos, pestillo, procesa_reunion, procesos, programas, proyectos, recados, reunion, reuniones,
                reuniones_vista, rutinas, tablero, taller, tareas, tecla, tiempo, vista_plano, vozpro)
 from .coordinador import Coordinador
@@ -516,7 +516,7 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
             largo = int(self.headers.get("Content-Length") or 0)
         except ValueError:
             largo = -1
-        if not 0 <= largo <= (SUBE if self.path in ("/api/correo_bandeja", "/api/monday_archivo", "/api/monday_guia") else CABE):
+        if not 0 <= largo <= (SUBE if self.path in ("/api/correo_bandeja", "/api/monday_archivo", "/api/monday_guia", "/api/taller_archivo", "/api/formato") else CABE):
             self.close_connection = True
             raise Fallo("Eso es demasiado grande.", "GRANDE", 413)
         return self.rfile.read(largo) if largo else b""
@@ -724,6 +724,19 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
             elif dato.get("quita") is not None:
                 taller.quita(dato["quita"])
             self._responde(_json({"n": puesta, "imagenes": taller.puestas(), "cobra": cobros.tablero() is not None}))
+        elif ruta == "taller_archivo":
+            # Un Word, un Excel, un PDF... para LIV, en el cuerpo; o quitar uno antes de mandarlo.
+            if en_bytes:
+                self._responde(_json({"n": taller.pon_archivo(cuerpo, urllib.parse.unquote(self.headers.get("X-Nombre") or ""))}))
+            else:
+                taller.quita_archivo(dato.get("quita"))
+                self._responde(_json({}))
+        elif ruta == "formato":
+            # Los Word y Excel suyos sobre los que se hacen los siguientes: guardar uno, abrirlo o quitarlo.
+            if en_bytes:
+                self._responde(_json(formatos.recibe(cuerpo, *(urllib.parse.unquote(self.headers.get(c) or "") for c in ("X-Nombre", "X-Empresa")))))
+            else:
+                self._responde(_json(formatos.desde_ventana(dato)))
         elif ruta == "fluida_pase":
             self._responde(_json(fluida.pase()))
         elif ruta == "fluida_apunta":
@@ -939,6 +952,15 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
         elif ruta == "correo_firma_ve":
             imagen, clase = correo.firma_imagen(dato.get("cuenta"))
             self._responde(imagen, clase)
+        elif ruta == "membrete":
+            # El logo y los textos fijos de una empresa. Con la imagen en el cuerpo, su logo; con `quita`, se quita.
+            if en_bytes:
+                membrete.pon_logo(urllib.parse.unquote(self.headers.get("X-Empresa") or ""), cuerpo)
+                self._responde(_json({"membretes": membrete.vistas()}))
+            else:
+                self._responde(_json(membrete.desde_ventana(dato)))
+        elif ruta == "membrete_ve":
+            self._responde(*membrete.imagen(dato.get("empresa")))
         elif ruta == "modelo":
             a.cambia(str(dato.get("modelo") or ""), str(dato.get("esfuerzo") or ""))
             self._responde(_json(a.estado()))
@@ -1168,12 +1190,13 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
                 a.nombra(self._v, chat["id"])
                 emite({"t": "trabajo", "trabajo": trabajos_vista.vista(chat, {chat["id"]})})
             # Las imagenes que haya puesto en la ventana van con lo que diga, y en un chat se guardan con lo pedido antes de empezar.
-            van = taller.toma()
+            van, papeles = taller.toma(), taller.toma_archivos()
             try:
-                return manda(dicho, emite, van)
+                return manda(taller.con_archivos(dicho, papeles), emite, van)
             except BaseException:
                 if self._v.encargo is None:       # no se han guardado con ningun encargo: siguen puestas
                     taller.devuelve(van)
+                    taller.devuelve_archivos(papeles)
                 raise
 
         def manda(dicho, emite, van):

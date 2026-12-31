@@ -50,6 +50,7 @@ TAREAS = AGENTE / "tareas.json"           # lo que tiene pendiente de hacer
 CONTACTOS = AGENTE / "contactos.json"     # la gente con la que trabaja: su correo y su telefono
 PROYECTOS = AGENTE / "proyectos.json"     # sus proyectos: cliente, entrega, gente, carpeta y bitacora
 EMPRESAS = AGENTE / "empresas.json"       # las empresas que lleva, y de cual es cada proyecto
+MEMBRETES = AGENTE / "membretes.json"     # el logo y los textos fijos de cada una, con la imagen dentro
 VINCULOS = AGENTE / "vinculos.json"       # cual es cada proyecto en Monday y en el correo, segun la persona
 REUNIONES = AGENTE / "reuniones.json"     # sus reuniones: cuando fueron, de que proyecto y su acta
 ACUERDOS = AGENTE / "acuerdos.json"       # de cada acta, que puntos ha aprobado la persona y que tarea salio de cada uno
@@ -82,6 +83,8 @@ CHATS = AGENTE / "chats"                  # y lo hablado y hecho en cada uno, un
 COLA = AGENTE / "en-cola"                 # los trabajos repartidos que aun no han empezado, un archivo por cada uno
 PAPELES = AGENTE / "papeles.json"         # los documentos que ha dejado en cada chat, para verlos ahi: donde estan
 PAPEL = AGENTE / "papel"                  # y sus vistas, que se vuelven a hacer
+FORMATOS = AGENTE / "formatos.json"       # los Word y Excel suyos sobre los que se hacen los siguientes: como se llaman
+FORMATOS_HOJAS = AGENTE / "formatos"      # y ellos, enteros
 MAQUETAS = AGENTE / "maquetas"            # los modelos que ha preparado en cada chat, esten puestos en SketchUp o no
 PROGRAMAS = AGENTE / "programas"          # los conectores que instala LIV, cada uno en su carpeta
 CAPTURAS = AGENTE / "capturas"
@@ -138,7 +141,7 @@ _SIN_LEER: set[Path] = set()       # lo que esta en el disco pero no se dejo lee
 # SIGUE: se rehace solo o se vuelve a poner. El roto se aparta y LIV continua, avisando.
 # En los dos casos se conserva el original en DANADOS, con su fecha. Aqui va como se le llama a cada uno en pantalla.
 SUYO = {"POR_ACABAR": "lo que se quedó a medias de guardar", "MEMORIA": "lo que recuerdo de ti", "APRENDIDO": "lo que he aprendido", "AVISOS": "tus avisos", "RUTINAS": "tus rutinas", "AGENDA": "tu agenda",
-        "TAREAS": "tus tareas", "CONTACTOS": "tus contactos", "PROYECTOS": "tus proyectos", "VINCULOS": "los enlaces de tus proyectos", "EMPRESAS": "tus empresas", "REUNIONES": "tus reuniones y sus actas", "ACUERDOS": "lo que has aprobado de tus actas", "ENTREGADO": "lo que has entregado",
+        "TAREAS": "tus tareas", "CONTACTOS": "tus contactos", "PROYECTOS": "tus proyectos", "VINCULOS": "los enlaces de tus proyectos", "EMPRESAS": "tus empresas", "MEMBRETES": "los logos y textos de tus empresas", "FORMATOS": "tus formatos de documento", "REUNIONES": "tus reuniones y sus actas", "ACUERDOS": "lo que has aprobado de tus actas", "ENTREGADO": "lo que has entregado",
         "FIRMA": "la firma de tus correos", "FIRMAS": "la firma de tus correos", "COBROS": "los pagos que llegan", "PAGADO": "los pagos registrados", "PEDIDOS": "lo que piden por correo", "MONDAY": "tus notas sobre Monday",
         "MONDAY_GUIA": "tu guía de Monday", "MONDAY_AGENTES": "los encargos de Monday", "TRABAJOS": "tus carpetas y chats de «Trabajar»"}
 SIGUE = {"AJUSTES": "tus ajustes", "PAPELES": "los documentos que enseño en los chats", "PARA_PC": "lo que has pedido para tu PC", "EMPUJA": "los avisos que mando a tus aparatos", "APP_FIRMA": "la firma de la app de Android", "GASTO": "la cuenta de lo gastado", "CORREO": "tu cuenta de correo", "CORREOS": "tus otras cuentas de correo", "CONEXIONES": "los programas conectados",

@@ -21,6 +21,7 @@ MARGEN = {"encabezado": "header", "pie": "footer"}
 DONDE = (*MARGEN, "principio", "final")
 FUERA = ("Fallback", "mc:Fallback", "sectPrChange")
 DETRAS_DE_JC = ("textDirection", "textAlignment", "textboxTightWrap", "outlineLvl", "divId", "cnfStyle", "rPr", "sectPr", "pPrChange")
+SUYO = "Membrete de LIV"           # como se llaman las tablas del membrete, para cambiarlo sin que se junten dos
 WORDML = "application/vnd.openxmlformats-officedocument.wordprocessingml."
 
 
@@ -248,6 +249,70 @@ class Imagenes:
             self.doc.notas.append(f"El {donde} ya llevaba {'una imagen' if len(ya) == 1 else 'imágenes'}, y sigue ahí: si la nueva era para sustituirla, "
                                   "es «cambiar_imagen».")
         return self._hecho(foto, f"en el {donde} de todas las páginas", mide)
+
+    # ───── El membrete de una empresa ─────
+
+    def membrete(self, m: dict, raya: bool = True) -> str:
+        """Su logo y sus textos, arriba y abajo de todas las paginas. Se va el que hubiera puesto LIV y, si este trae logo, los que haya arriba."""
+        clase_de = {d: c for c, d in self.paquete.enlaces(self.doc.parte).values()}
+        queda = False
+        for donde, clase in MARGEN.items():
+            foto, renglones = (m["logo"] if donde == "encabezado" else None), [r for r in m["cabecera" if donde == "encabezado" else "pie"].split("\n") if r]
+            for parte in self._partes(clase) if foto or renglones else [p for p in self.doc.margenes if clase_de.get(p) == clase and self.paquete.hay(p)]:
+                self._sin_el_de_antes(parte)
+                if foto:
+                    queda |= self._sin_logos(parte)
+                if foto or renglones:
+                    pieza = self.doc.pieza(parte)
+                    pieza.cambia(pieza.raiz.dentro, pieza.raiz.dentro, self._tabla(pieza, parte, foto, renglones, donde == "encabezado", raya))
+                    self.doc._guarda(parte, pieza)
+        if queda:
+            self.doc.notas.append("Arriba había una imagen agrupada que no he podido quitar: mira que no sea el logo de otra empresa, y quítala en Word.")
+        if any(self._escrito_antes(self.doc.pieza(p)) for p in self.doc.margenes if clase_de.get(p) == "header" and self.paquete.hay(p)):
+            self.doc.notas.append("El encabezado ya llevaba algo escrito, y sigue ahí: léelo, y si es de otra empresa cámbialo.")
+        return f"membrete de {m['nombre']} puesto en todas las páginas" + ("" if m["logo"] else ", sin logo")
+
+    @staticmethod
+    def _es_suya(t: Nodo) -> bool:
+        pr = t.hijo("tblPr")
+        return pr is not None and _dato(pr.hijo("tblCaption"), "val") == SUYO
+
+    def _escrito_antes(self, pieza: Pieza) -> bool:
+        return any(_dentro(h, "t") for h in pieza.raiz.hijos if not (h.nombre == "tbl" and self._es_suya(h)))
+
+    def _sin_el_de_antes(self, parte: str) -> None:
+        pieza = self.doc.pieza(parte)
+        for t in [h for h in pieza.raiz.hijos if h.nombre == "tbl" and self._es_suya(h)]:
+            pieza.cambia(t.ini, t.fin, b"")
+        self.doc._guarda(parte, pieza)
+
+    def _sin_logos(self, parte: str) -> bool:
+        """Fuera las imagenes de arriba. Devuelve si queda alguna que no se deja."""
+        while una := next((i for i in self.lista() if i["parte"] == parte and i["cuantas"] == 1), None):
+            self.quita({"numero": una["n"]})
+        return any(i["parte"] == parte for i in self.lista())
+
+    def _tabla(self, pieza: Pieza, parte: str, foto: dict | None, renglones: list[str], arriba: bool, raya: bool) -> bytes:
+        """El logo a un lado y los textos al otro. El orden de los elementos importa a Word."""
+        p, total = pieza.prefijo, round(self._ancho_hoja(self.doc.pieza(self.doc.parte)) * 567)
+        if not p:
+            raise Fallo("En ese documento no sé poner un membrete sin riesgo: ábrelo en Word, guárdalo como «Documento de Word (.docx)» y lo hago.", "EDITA_RARO", 422)
+        lado = "right" if foto else "left" if arriba else "center"
+        celdas = []
+        if foto:
+            mide = self._mide(foto, foto["cm"], HOJA, 4.0)
+            solo = total if not renglones else min(round((mide[0] + 0.4) * 567), total - 1700)
+            celdas.append((solo, f'<{p}p><{p}pPr><{p}spacing {p}before="0" {p}after="80"/></{p}pPr>'.encode() + self._run(pieza, parte, foto, mide, foto["nombre"]) + f"</{p}p>".encode()))
+        if renglones:
+            letra = lambda n: (f'<{p}b/><{p}color {p}val="002047"/><{p}sz {p}val="18"/>' if arriba and n == 0 else f'<{p}color {p}val="50627A"/><{p}sz {p}val="16"/>')      # noqa: E731
+            celdas.append((total - sum(c[0] for c in celdas), "".join(
+                f'<{p}p><{p}pPr><{p}spacing {p}before="{0 if arriba or n else 60}" {p}after="{80 if n == len(renglones) - 1 else 0}"/><{p}jc {p}val="{lado}"/></{p}pPr>'
+                f'<{p}r><{p}rPr>{letra(n)}</{p}rPr><{p}t xml:space="preserve">{redacta._x(r)}</{p}t></{p}r></{p}p>' for n, r in enumerate(renglones)).encode()))
+        linea = f'<{p}tblBorders><{p}{"bottom" if arriba else "top"} {p}val="single" {p}sz="6" {p}space="0" {p}color="C9D6E6"/></{p}tblBorders>' if raya else ""
+        return (f'<{p}tbl><{p}tblPr><{p}tblW {p}w="{total}" {p}type="dxa"/>{linea}<{p}tblLayout {p}type="fixed"/><{p}tblCellMar><{p}left {p}w="0" {p}type="dxa"/>'
+                f'<{p}right {p}w="0" {p}type="dxa"/></{p}tblCellMar><{p}tblCaption {p}val="{SUYO}"/></{p}tblPr><{p}tblGrid>'
+                + "".join(f'<{p}gridCol {p}w="{ancho}"/>' for ancho, _ in celdas) + f"</{p}tblGrid><{p}tr>").encode() + b"".join(
+                f'<{p}tc><{p}tcPr><{p}tcW {p}w="{ancho}" {p}type="dxa"/><{p}vAlign {p}val="bottom"/></{p}tcPr>'.encode() + dentro + f"</{p}tc>".encode() for ancho, dentro in celdas) + f"</{p}tr></{p}tbl>".encode()
 
     def _partes(self, clase: str) -> list[str]:
         """Los encabezados (o pies) que se ven, sin que falte ninguna pagina: los que no hay, se hacen vacios."""

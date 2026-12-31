@@ -1,7 +1,8 @@
 'use strict';
 /* Las empresas de la persona: sus proyectos separados por empresa, y la hoja donde se ponen.
 
-     LivEmpresas.arranca(manos)   una vez. manos = {manda(cuerpo) -> si ha ido, filtra(id), dice() -> por que no}
+     LivEmpresas.arranca(manos)   una vez. manos = {manda(cuerpo) -> si ha ido, filtra(id), dice() -> por que no,
+                                  membrete(cuerpo), ponLogo(id, archivo), logo(id, sello) -> su direccion, llano(error)}
      LivEmpresas.barra(v, o)      los botones de arriba: todas, cada una y las que no tienen
      LivEmpresas.vale(p, o)       si ese proyecto entra en la que se mira
      LivEmpresas.grupos(v, son, fila)   los renglones de la lista, cada empresa con su titulo
@@ -41,7 +42,7 @@ function barra(v, o){
   caja.hidden = !v || !(v.proyectos || []).length && !hay().length;
   caja.replaceChildren(...(hay().length ? [una('', 'Todas', todos.length), ...mias().map(e => una(e.id, e.nombre, todos.filter(p => p.empresa === e.id).length, e.color)),
     ...(sin || o.empresa === SIN ? [una(SIN, 'Sin empresa', sin)] : [])] : []), boton('em-pon', hay().length ? 'Empresas…' : 'Separar por empresa', abre));
-  if(hoja && hoja.open) pinta_hoja();
+  if(hoja && hoja.open && !(abierto && bloques.has(abierto) && bloques.get(abierto).sucio)) pinta_hoja();      // con algo a medio escribir, no se toca
 }
 // Los de una empresa van seguidos, con su nombre delante. Los que no se sabe, al final y con un boton por empresa.
 function grupos(v, son, fila){
@@ -77,6 +78,71 @@ function cual(f){
   return [sel, crea('p', 'callado', f.empresa_como || 'No lo sé todavía. Elígela y no vuelvo a preguntarlo.')];
 }
 
+/* ---------- el membrete de cada una ---------- */
+const bloques = new Map();                 // por empresa: lo que se esta escribiendo aguanta aunque se repinte la hoja
+let abierto = '';
+const CAMPOS = [['cabecera', 'Arriba de cada página, junto al logo', 'Razón social\nRUT\nDirección o web', 3], ['pie', 'Abajo de cada página', 'Dirección · teléfono · correo', 2],
+  ['guia', 'Lo que LIV debe respetar al escribir por ella', 'Boleta de honorarios, sin IVA', 2]];
+function pon_membretes(d){
+  if(d && d.formatos && vista) vista.formatos = d.formatos;
+  for(const e of hay()) if(d && d.membretes && d.membretes[e.id]) e.membrete = d.membretes[e.id];
+}
+function bloque(e){
+  let b = bloques.get(e.id);
+  if(!b){
+    b = {caja:crea('div', 'mb-caja'), campos:{}, sucio:false, sello:null};
+    const lado = crea('div', 'mb-logo'), textos = crea('div', 'mb-textos'), elige = crea('input'), pie = crea('div', 'mb-pie');
+    b.marco = crea('div', 'mb-marco');
+    elige.type = 'file'; elige.accept = 'image/png,image/jpeg,image/gif,image/webp'; elige.hidden = true;
+    b.pon = boton('', 'Poner logo', () => elige.click());
+    b.quita = boton('mb-liso', 'Quitar', () => hace(b, () => manos.membrete({empresa:e.id, quita:true}), 'Logo quitado.'));
+    elige.onchange = () => { const a = elige.files && elige.files[0]; elige.value = ''; if(a) hace(b, () => manos.ponLogo(e.id, a), 'Logo guardado.'); };
+    lado.append(b.marco, b.pon, b.quita, elige);
+    for(const [k, titulo, ejemplo, filas] of CAMPOS){
+      const l = crea('label'), t = crea('textarea');
+      t.rows = filas; t.placeholder = ejemplo; t.maxLength = k === 'guia' ? 600 : 300;
+      t.oninput = () => { b.sucio = true; b.guarda.disabled = false; b.dice.textContent = ''; };
+      b.campos[k] = t; l.append(crea('span', '', titulo), t); textos.append(l);
+    }
+    b.dice = crea('p', 'mb-dice'); b.dice.setAttribute('aria-live', 'polite');
+    b.guarda = boton('em-anade', 'Guardar textos', () => hace(b, () => manos.membrete({empresa:e.id, ...Object.fromEntries(CAMPOS.map(([k]) => [k, b.campos[k].value]))}), 'Guardado.', true));
+    pie.append(b.guarda, b.dice); textos.append(pie);
+    b.formatos = crea('ul', 'mb-formatos'); b.trae = crea('input');
+    b.trae.type = 'file'; b.trae.accept = '.docx,.docm,.xlsx,.xlsm'; b.trae.hidden = true;
+    b.trae.onchange = () => { const a = b.trae.files && b.trae.files[0]; b.trae.value = ''; if(a) hace(b, () => manos.ponFormato(e.id, a), 'Formato guardado. Pídele un documento así por su nombre.'); };
+    b.modelos = crea('div', 'mb-modelos');
+    b.modelos.append(crea('span', '', 'Sus formatos'), crea('p', 'callado', 'Un Word o un Excel tuyo. Los documentos siguientes se hacen sobre él, con sus tablas y su letra.'), b.formatos,
+      boton('', 'Añadir un Word o Excel', () => b.trae.click()), b.trae);
+    textos.append(b.modelos);
+    b.caja.append(lado, textos);
+    bloques.set(e.id, b);
+  }
+  const m = e.membrete || {};
+  if(!b.sucio){ for(const [k] of CAMPOS) b.campos[k].value = m[k] || ''; b.guarda.disabled = true; }
+  const suyos = (vista && vista.formatos) || [];
+  b.modelos.hidden = !(vista && vista.con_formatos);
+  b.formatos.replaceChildren(...suyos.filter(f => f.empresa === e.id).map(f => { const li = crea('li');
+    li.append(crea('span', '', f.nombre), crea('em', '', f.es), boton('mb-liso', 'Abrir', () => hace(b, () => manos.formato({abre:f.id}), 'Abierto. Lo que guardes en él vale para los siguientes.')),
+      boton('mb-liso', 'Quitar', () => hace(b, () => manos.formato({quita:f.id}), 'Quitado. Los documentos ya hechos no se tocan.')));
+    return li; }));
+  b.pon.textContent = m.logo ? 'Cambiar logo' : 'Poner logo';
+  b.quita.hidden = !m.propio;
+  if(b.sello !== (m.logo || '')){
+    b.sello = m.logo || '';
+    if(!m.logo) b.marco.replaceChildren(crea('span', '', 'Sin logo'));
+    else manos.logo(e.id, m.logo).then(u => { if(b.sello === m.logo){ const i = crea('img'); i.src = u; i.alt = 'Logo de ' + e.nombre; b.marco.replaceChildren(i); } },
+      () => { b.sello = null; b.marco.replaceChildren(crea('span', '', 'No se ha podido ver')); });
+  }
+  return b.caja;
+}
+async function hace(b, que, bien, textos){
+  b.pon.disabled = b.quita.disabled = b.guarda.disabled = true; b.dice.textContent = 'Guardando…';
+  try{ pon_membretes(await que()); if(textos) b.sucio = false; b.dice.textContent = bien; }
+  catch(e){ b.dice.textContent = manos.llano(e); }
+  b.pon.disabled = b.quita.disabled = false; b.guarda.disabled = !b.sucio;
+  pinta_hoja();
+}
+
 /* ---------- la hoja donde se ponen ---------- */
 async function manda(cuerpo){
   const dice = hoja.querySelector ? hoja.querySelector('.em-dice') : null, va = await manos.manda({empresas:cuerpo});
@@ -100,7 +166,12 @@ function pinta_hoja(){
     es.append(...[{id:'', t:'Principal'}, ...otras.map(m => ({id:m.id, t:'Formato de ' + m.nombre}))].map(m => { const o = crea('option', '', m.t); o.value = m.id; return o; }));
     es.value = e.de || '';
     es.onchange = async () => { if(!await manda({formato:e.id, de:es.value})) es.value = e.de || ''; };
-    li.append(punto((mias().find(m => m.id === e.de) || e).color), campo, es, quita);
+    const m = e.membrete || {}, tiene = m.logo || m.cabecera || m.pie || m.guia;
+    const suyo = boton('mb-abre', 'Logo y textos', () => { abierto = abierto === e.id ? '' : e.id; pinta_hoja(); });
+    suyo.setAttribute('aria-expanded', String(abierto === e.id));
+    suyo.title = tiene ? 'Lo que llevan sus documentos' : 'Aún no tiene nada puesto';
+    li.append(punto((mias().find(m => m.id === e.de) || e).color), campo, es, suyo, quita);
+    if(abierto === e.id) li.append(bloque(e));
     return li;
   }));
   de.parentNode.hidden = !(vista && vista.con_monday && hay().length);
@@ -122,7 +193,7 @@ function abre(){
     dice.hidden = true; dice.setAttribute('role', 'alert');
     pie.append(boton('em-lista-ya', 'Listo', () => hoja.close()));
     hoja.append(crea('h3', '', 'Tus empresas'),
-      crea('p', 'callado', 'Escríbelas separadas por comas. Un proyecto es de una empresa si su carpeta está dentro de otra con ese nombre, si viene de Monday o si tú lo dices. Si dos pistas no coinciden, no elijo: te lo pregunto. Una subcontratada que solo pone su logo es «Formato de» la principal: sus proyectos son de la principal.'),
+      crea('p', 'callado', 'Escríbelas separadas por comas. Un proyecto es de una empresa si su carpeta está dentro de otra con ese nombre, si viene de Monday o si tú lo dices. Si dos pistas no coinciden, no elijo: te lo pregunto. Una subcontratada que solo pone su logo es «Formato de» la principal: sus proyectos son de la principal. En «Logo y textos» pones lo que llevan sus documentos: va solo, según el proyecto.'),
       nueva, dice, hoja.lista, monday, pie);
     document.body.append(hoja);
   }

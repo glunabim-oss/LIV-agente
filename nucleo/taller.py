@@ -10,10 +10,13 @@ decir en cual.
 from __future__ import annotations
 
 import base64
+import contextlib
 import threading
 import time
+from pathlib import Path
 
 from . import fichas, hilo, historial, informes, lugar, procesos, programas, trabajos, trabajos_vista
+from .correo import PELIGROSOS
 from .documentos import PESO_FOTO, _clase, a_medida
 from .errores import Fallo
 
@@ -75,6 +78,58 @@ def devuelve(van: list[dict]) -> None:
     """El turno ha fallado: siguen puestas, para no tener que volver a pegarlas."""
     with _CERROJO:
         _PUESTAS[:0] = van
+
+
+# ───── Los archivos ─────
+# Un Word, un Excel o un PDF que la persona deja en el chat: se guarda en Documentos\\LIV\\Recibidos y a Claude se le dice donde esta. No lo
+# lee solo: lo abre si hace falta, como cualquier otro del PC.
+
+_ARCHIVOS: list[dict] = []
+
+
+def pon_archivo(datos: bytes, nombre: str) -> int:
+    from . import archivos
+    if lugar.nube():
+        raise Fallo("Los documentos se mandan en la LIV de tu PC. Aquí, imágenes.", "SOLO_EN_EL_PC", 409)
+    nombre = " ".join(str(nombre or "").replace("\\", "/").split("/")[-1].split())[:120]
+    clase = Path(nombre).suffix.lower()
+    if not clase or clase.lstrip(".") in PELIGROSOS:
+        raise Fallo(f"«{nombre or 'Eso'}» no lo guardo: ese tipo de archivo puede traer un programa dentro." if clase else "Ese archivo no dice de qué tipo es.", "TALLER_ARCHIVO", 415)
+    with _CERROJO:
+        if len(_ARCHIVOS) >= CUANTAS:
+            raise Fallo(f"Caben {CUANTAS} archivos de una vez.", "IMAGEN_MUCHAS", 409)
+    ruta = archivos.nuevo("Recibidos", Path(nombre).stem, clase, bytes(datos or b""))
+    with _CERROJO:
+        _NUMERO[0] += 1
+        _ARCHIVOS.append({"n": _NUMERO[0], "nombre": nombre, "ruta": ruta})
+        return _NUMERO[0]
+
+
+def quita_archivo(n) -> None:
+    """Se ha arrepentido antes de mandarlo: fuera tambien la copia que se acaba de hacer."""
+    with _CERROJO:
+        van = [f for f in _ARCHIVOS if str(f["n"]) == str(n)]
+        _ARCHIVOS[:] = [f for f in _ARCHIVOS if f not in van]
+    for f in van:
+        with contextlib.suppress(OSError):
+            Path(f["ruta"]).unlink(missing_ok=True)
+
+
+def toma_archivos() -> list[dict]:
+    with _CERROJO:
+        van, _ARCHIVOS[:] = list(_ARCHIVOS), []
+        return van
+
+
+def devuelve_archivos(van: list[dict]) -> None:
+    with _CERROJO:
+        _ARCHIVOS[:0] = van
+
+
+def con_archivos(dicho: str, van: list[dict]) -> str:
+    if not van:
+        return dicho
+    return f"{dicho}\n\n[Archivo{'s' if len(van) > 1 else ''} que manda, ya en su PC: {'; '.join(f['ruta'] for f in van)}]"
 
 
 def bloques(van: list[dict]) -> list[dict]:

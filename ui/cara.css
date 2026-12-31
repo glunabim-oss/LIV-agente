@@ -507,6 +507,8 @@ body[data-escena="ella"]:not([data-escribe]) .barra{display:none}
 }
 .imagenes button:hover{color:var(--aviso);border-color:currentColor}
 .imagenes .sube{align-self:center;font-size:13px;color:var(--apagado)}
+.imagenes .papel{display:flex;align-items:center;height:42px;max-width:240px;padding:0 22px 0 12px;border:1px solid var(--borde);border-radius:9px;background:var(--hueco);font-size:13.5px}
+.imagenes .papel span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .envia{
   width:44px;height:44px;border:0;border-radius:12px;cursor:pointer;flex:none;display:grid;place-items:center;
   background:var(--degradado);color:var(--sobre-acento);
@@ -960,6 +962,12 @@ body[data-escena="charla"][data-informe="hoja"] .in-hoja{
 .in-cabeza{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;min-height:42px;padding-bottom:12px;border-bottom:1px solid #c9d6e6;font-size:13px;color:#50627a}
 .in-cabeza img{display:block;width:122px;height:auto}
 .in-cabeza span{margin-left:auto;text-align:right}
+.in-cabeza.in-suya{flex-wrap:wrap}
+.in-cabeza.in-suya img{width:auto;max-width:170px;max-height:68px}
+.in-cabeza.in-suya span{flex:0 0 100%}
+.in-membrete{margin:0 0 0 auto;white-space:pre-line;text-align:right;font-size:12px;line-height:1.45}
+.in-membrete::first-line{font-size:13px;font-weight:700;color:#002047}
+.in-pagina{margin:34px 0 0;padding-top:10px;border-top:1px solid #c9d6e6;white-space:pre-line;text-align:center;font-size:12px;line-height:1.45;color:#50627a}
 .in-papel h2{margin-top:24px;font-size:27px;font-weight:700;line-height:1.25;letter-spacing:-.01em;color:#002047;text-wrap:balance}
 .in-resumen{margin-top:8px;font-size:16px;line-height:1.5;color:#50627a}
 .in-texto{margin-top:22px;font-size:15.5px;line-height:1.6;overflow-wrap:anywhere}

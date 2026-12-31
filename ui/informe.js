@@ -3,6 +3,7 @@
    antecedentes y lo que falta por confirmar. Lo que hay lo sabe el servidor; aqui se pinta y se mandan los clics.
      LivInforme.arranca({pide,sube,foto,prepara,grande,fallo,espera})  una vez. `pide` manda un boton y `sube` una imagen;
                                  `foto` trae la direccion de una figura; `espera` dice si en el chat hay una tarjeta por aprobar
+                                 `logo` trae la direccion del de una empresa
      LivInforme.pinta(chat,d)    el informe de ese chat, o que no hay
      LivInforme.fuera()          se va a otro chat: lo de este ya no vale
      LivInforme.ve('chat'|'hoja') que se tiene delante
@@ -66,9 +67,19 @@ function figura(n,pie){
   caja.append(abre,dice,quita);
   return caja;
 }
+// El membrete de la empresa del proyecto, como saldra en Word. Sin empresas puestas, el logo de GELA.
+function cabeza(){
+  const m=d.membrete, va=d.logo, img=$('inLogo'), de=chat;
+  $('inCabeza').className='in-cabeza'+(m.id?' in-suya':'');
+  img.hidden=!va||!m.logo;
+  img.alt='Logo de '+m.nombre;
+  if(m.casa)img.src='/gela.svg';
+  else if(m.logo)manos.logo(m.id,m.logo).then(u=>{if(chat===de&&d&&d.membrete.logo===m.logo)img.src=u},()=>{img.hidden=true});
+  for(const [id,texto] of [['inMembrete',m.cabecera],['inPagina',m.pie]]){$(id).textContent=texto;$(id).hidden=!va||!texto}
+}
 function hoja(){
   van=0;
-  $('inLogo').hidden=!d.logo;
+  cabeza();
   $('inDerecha').textContent=[d.proyecto,d.rev].filter(Boolean).join(' / ');
   $('inTitulo').textContent=d.titulo;
   LivFormato.pinta($('inResumen'),d.resumen,marca);
@@ -101,7 +112,10 @@ function lado(){
   $('inPorConfirmar').hidden=!faltan;
   $('inFaltan').replaceChildren(...d.pendientes.map(p=>p===abierta?forma(p):marca(p)));
   $('inDeshaz').hidden=!d.deshacer;
-  $('inConLogo').checked=d.logo;
+  const m=d.membrete, nada=!m.logo&&!m.cabecera&&!m.pie;
+  $('inConLogo').checked=d.logo&&!nada;
+  $('inConLogo').disabled=nada;
+  $('inDeQuien').textContent=m.falta?'Sin logo: di de qué empresa es el proyecto, en «Proyectos»':nada?m.nombre+' no tiene logo puesto: ponlo en «Proyectos», «Empresas…»':m.id?'Con el membrete de '+m.nombre:'Con el logo de GELA';
 }
 // A donde iria y con que nombre. Nada se copia hasta el segundo clic, y es lo que se ve aqui.
 function archivo(){

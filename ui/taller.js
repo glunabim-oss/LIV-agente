@@ -36,6 +36,8 @@ let suben=[], turno=Promise.resolve(), subiendo=0, cobra=false;              // 
 
 /* ---------- las imagenes ---------- */
 const deFoto=a=>/^image\//.test((a&&a.type)||'')&&!/svg/.test(a.type);
+// Un Word, un Excel, un PDF: se guarda en este PC y LIV lo abre si hace falta. Una carpeta soltada llega sin tipo ni extension.
+const dePapel=a=>!deFoto(a)&&/\.[a-z0-9]{2,5}$/i.test((a&&a.name)||'')&&!!(manos.papeles&&manos.papeles());
 // Mas pequena si hace falta: lo que Claude mira no gana con mas de 2000 puntos, y tarda y cuesta mas.
 async function prepara(archivo){
   if(VALEN.includes(archivo.type)&&archivo.type==='image/gif')return archivo;
@@ -58,8 +60,21 @@ async function prepara(archivo){
   return sale;
 }
 function recibe(archivos){
-  const van=[...(archivos||[])].filter(deFoto);
+  const van=[...(archivos||[])].filter(a=>deFoto(a)||dePapel(a));
   for(const a of van){
+    if(!deFoto(a)){
+      subiendo++;
+      const antes=turno;
+      const sube=(async()=>{
+        await antes;
+        try{puestas.push({n:(await manos.subePapel(a)).n,nombre:a.name,papel:true})}
+        catch(e){manos.fallo(e)}
+        finally{subiendo--;pintaPuestas()}
+      })();
+      suben.push(sube);turno=sube;
+      sube.then(()=>{suben=suben.filter(x=>x!==sube)});
+      continue;
+    }
     subiendo++;
     // Se preparan a la vez, pero suben de una en una: asi quedan en el orden en que se pusieron, y «la primera» es la primera.
     const hecha=prepara(a), antes=turno;
@@ -86,22 +101,23 @@ function pintaPuestas(){
   caja.hidden=!puestas.length&&!subiendo;
   caja.replaceChildren(...puestas.map(f=>{
     const una=crea('span','una'), img=crea('img'), fuera=crea('button',undefined,'×');
-    img.src=f.url;img.alt=f.nombre;
+    if(f.papel){una.className='una papel';una.title=f.nombre}
+    else{img.src=f.url;img.alt=f.nombre}
     fuera.type='button';fuera.title='Quitar «'+f.nombre+'»';
     fuera.setAttribute('aria-label',fuera.title);
     fuera.onclick=async()=>{
       const i=puestas.indexOf(f);
       if(i>=0)puestas.splice(i,1);
       pintaPuestas();
-      try{await manos.quita(f.n)}catch(e){manos.fallo(e)}
-      URL.revokeObjectURL(f.url);
+      try{await(f.papel?manos.quitaPapel(f.n):manos.quita(f.n))}catch(e){manos.fallo(e)}
+      if(f.url)URL.revokeObjectURL(f.url);
     };
-    una.append(img,fuera);
+    una.append(f.papel?crea('span','',f.nombre):img,fuera);
     return una;
   }));
   if(subiendo)caja.append(crea('span','sube','subiendo…'));
   // El comprobante que llega por WhatsApp: de la captura a su tarjeta, sin tener que explicarlo.
-  else if(cobra&&puestas.length){
+  else if(cobra&&puestas.some(f=>!f.papel)){
     const b=crea('button','co-pego','Registrar este pago');
     b.type='button';b.title='Leo la captura y te preparo el cambio en Monday. No cambia nada hasta que lo apruebes';
     b.onclick=async()=>{b.disabled=true;try{await manos.paga();van()}catch(e){b.disabled=false;manos.fallo(e)}};
@@ -110,7 +126,7 @@ function pintaPuestas(){
 }
 function van(){
   const salen=puestas.splice(0);
-  for(const f of salen)idas.set(f.n,f);
+  for(const f of salen)if(!f.papel)idas.set(f.n,f);
   if(salen.length)pintaPuestas();
   return salen;
 }
@@ -220,18 +236,18 @@ function arranca(m){
   };
   $('ponImagen').onclick=()=>$('eligeImagen').click();
   $('eligeImagen').onchange=()=>{const f=[...($('eligeImagen').files||[])];$('eligeImagen').value='';
-    if(f.length&&!recibe(f))manos.fallo(Error('Eso no es una imagen.'))};
+    if(f.length&&!recibe(f))manos.fallo(Error(manos.papeles&&manos.papeles()?'Ese archivo no sé recibirlo.':'Aquí solo recibo imágenes. Los documentos, en la LIV de tu PC.'))};
   document.addEventListener('paste',e=>{
     // En un formulario, pegar es cosa del formulario; en la barra o en cualquier otro sitio, la imagen es para LIV.
     const en=e.target&&e.target.tagName;
     if(((en==='INPUT'||en==='TEXTAREA')&&e.target.id!=='dicho')||(e.target&&e.target.isContentEditable))return;
     const f=[...((e.clipboardData&&e.clipboardData.files)||[])];
-    if(f.some(deFoto)){e.preventDefault();recibe(f);manos.barra()}
+    if(f.some(a=>deFoto(a)||dePapel(a))){e.preventDefault();recibe(f);manos.barra()}
   });
 }
 // Una imagen a todo lo que da la ventana.
 function grande(url,dice){$('tFotoGrande').src=url;$('tFotoGrande').alt=dice;$('tGrande').showModal()}
 // Desde la ficha de un programa: se le pide ahi mismo, con ese programa elegido y la conversacion delante.
 async function di(cual,frase){await trae({programa:cual});manos.abre();manos.di(frase)}
-return Object.freeze({arranca,trae,mira,di,prepara,grande,frases:cual=>FRASES[cual]||[],recibe,listas,van,puestas:()=>puestas.length+subiendo});
+return Object.freeze({arranca,trae,mira,di,prepara,grande,frases:cual=>FRASES[cual]||[],recibe,listas,van,puestas:()=>puestas.length+subiendo,papeles:()=>puestas.some(f=>f.papel)});
 })();

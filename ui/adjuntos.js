@@ -124,8 +124,8 @@ function sueltaEnLaVentana(e){
   if(!aceptaSueltos()){
     if(LivEscenas.cual()==='correo'&&!m.hayCorreo()){m.aviso('Para adjuntar archivos, pon antes tu correo: botón «correo».');return}
     if(LivTaller.recibe([...(e.dataTransfer.files||[])])){LivEscenas.escribir(true);return}
-    m.aviso('Aquí puedes soltar imágenes, para que las mire. '+(m.hayCorreo()?'Para adjuntar un archivo a un correo, suéltalo en el panel de Correo. ':'')
-      +'Un documento de este PC lo leo si me dices cómo se llama.');
+    m.aviso((m.estado()||{}).nube?'Aquí puedes soltar imágenes, para que las mire. Los documentos, en la LIV de tu PC.'
+      :'Aquí puedes soltar imágenes y documentos, no carpetas.'+(m.hayCorreo()?' Para adjuntar un archivo a un correo, suéltalo en el panel de Correo.':''));
     return;
   }
   const archivos=[];

@@ -767,12 +767,30 @@ LOGOS E IMÁGENES EN UN WORD, en uno nuevo o en uno que ya tienes: «pon el
 logo de GELA arriba de cada página», «pon esta foto debajo del punto 3»,
 «cambia el logo por el que te he mandado», «quita la imagen 2».
 - Van arriba o abajo de cada página, en el texto o en una celda de tabla.
-- Sirve una imagen de tus carpetas, la que mandes en el chat, o el logo de
-  GELA, que LIV lleva dentro. De internet no las trae: guárdala antes.
+- Sirve una imagen de tus carpetas, la que mandes en el chat, o el logo de una
+  de tus empresas. De internet no las trae: guárdala antes.
 - La tarjeta te dice qué imagen pone, dónde y a qué tamaño.
 - Al cambiar una por otra conserva su sitio y su tamaño.
 - Los SVG no los admite: guárdalo como PNG. Las imágenes agrupadas, o de un
   Word muy antiguo, se cambian en Word.
+
+MANDARLE UN DOCUMENTO: arrástralo al chat, pégalo o pulsa el botón de la imagen.
+Vale un Word, Excel, PowerPoint, PDF, texto, IFC o plano. Se guarda una copia en
+Documentos\LIV\Recibidos y va con lo siguiente que digas. En la tablet, solo
+imágenes.
+
+«SIGUE ESTE FORMATO». Mándale un Word o un Excel tuyo y dilo así, o «así los
+quiero siempre». LIV lo guarda y hace los siguientes sobre él: empieza de una
+copia, con sus tablas, su letra, su encabezado y sus fórmulas, y cambia los
+datos. No tienes que repetirlo: «hazme el estado de pago de la Torre Norte».
+- Lo que no sepa lo deja como «[Por confirmar]» y te lo dice.
+- «En este no hables de IVA»: lo apunta en ese formato, y vale para los demás.
+- Para cambiar uno, mándale otro con el mismo nombre, o ábrelo y guárdalo.
+- Están en «Proyectos», «Empresas…», «Logo y textos», cada uno en su empresa:
+  ahí se añaden, se abren y se quitan. «¿Qué formatos tienes?» los dice todos.
+- Hasta 40, de 10 MB cada uno: Word .docx y Excel .xlsx, sin contraseña. Un PDF
+  puede leerlo, pero no hacer otros sobre él.
+- Se quedan en este PC y entran en la copia de seguridad.
 
 ARCHIVAR UN ENTREGABLE: «archiva la memoria como entregable del hospital».
 Guarda una copia en la carpeta «Entregables» del proyecto, con su revisión, y
@@ -1702,8 +1720,27 @@ adivina de cuál es un proyecto; lo sabe por una de estas tres cosas:
 Si la carpeta dice una y Monday otra, queda en «Sin empresa» hasta que elijas.
 Si una es subcontratada de otra y solo pone su logo en algunos proyectos, dilo en
 «Empresas…»: «Formato de» la principal. Esos proyectos cuentan como de la
-principal, y en cada uno se lee con qué formato sale. LIV aún no pone el logo
-en los documentos: solo sabe cuál toca.
+principal, y en cada uno se lee con qué formato sale: ese logo llevan sus
+documentos.
+
+EL LOGO Y LOS TEXTOS DE CADA EMPRESA. En «Proyectos», «Empresas…», pulsa «Logo
+y textos» en la que quieras. O díselo: «este es el logo de Hidrotec», «GELA va
+siempre con boleta de honorarios, sin IVA». De cada una guarda cuatro cosas:
+- Su logo: PNG, JPG o GIF. El de GELA ya viene; puedes cambiarlo.
+- Lo que va arriba de cada página, junto al logo: razón social, RUT, web.
+- Lo que va abajo de cada página.
+- Lo que LIV debe respetar al escribir por ella, para no repetírselo.
+Los Word nuevos, los informes y las actas lo llevan solos, según de qué empresa
+es el proyecto. Si no se sabe, el documento sale sin membrete y LIV lo dice: no
+pone el de otra. Un formato lleva solo su logo, nunca el de la principal.
+- En un Word que ya tienes: «ponle el membrete de Hidrotec». Lo hace en una
+  copia, y quita los logos que haya arriba. El texto que hubiera arriba o abajo
+  se queda, y te avisa para que lo mires.
+- Si cambias el logo, los documentos ya hechos siguen como estaban.
+- Los Excel no llevan membrete.
+- Con el servidor puesto, valen también en la tablet. Entran en la copia de
+  seguridad.
+
 Quitar una empresa no borra sus proyectos.
 
 Se ven en la pestaña «Proyectos», en tres listas: en desarrollo, congelados

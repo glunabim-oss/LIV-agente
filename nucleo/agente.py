@@ -27,7 +27,7 @@ from collections import deque
 
 from . import herramientas as caja
 from . import diario as _diario
-from . import aprendido, averias, correo, cuaderno, documentos, ejecuta_correo, en_nube, figuras, habilidades, hilo, informes, lugar, manejo, memoria, nube, paginas, personalidad, permiso, programas, reparto, taller, trabajos_vista, vista, vozpro
+from . import aprendido, averias, correo, cuaderno, documentos, ejecuta_correo, en_nube, figuras, formatos, habilidades, hilo, informes, lugar, manejo, membrete, memoria, nube, paginas, personalidad, permiso, programas, reparto, taller, trabajos_vista, vista, vozpro
 from .errores import Fallo
 from .propuesta import huella
 from .habla import MARCAS, consulta, sin_marcas
@@ -344,7 +344,8 @@ class Agente:
         sistema = ((ERES.replace(EN_SU_PC, en_nube.ES) if lugar.nube() else ERES) + personalidad.texto() + QUIEN.replace(SABES, "")
                    # Solo quien habla con la persona, y solo si su voz lo va a interpretar.
                    + (HABLADA if self.lleva_diario and vozpro.hablada() else "")
-                   + habilidades.para_el_modelo() + SABES + memoria.para_el_modelo() + aprendido.para_el_modelo())
+                   + habilidades.para_el_modelo() + SABES + memoria.para_el_modelo() + aprendido.para_el_modelo()
+                   + (membrete.para_el_modelo() + ("" if lugar.nube() else formatos.para_el_modelo()) if self.chat or self.lleva_diario else ""))
         # Con diario, lo ultimo hablado sale de ahi: vale aunque LIV se haya cerrado entre medias.
         if self.chat:
             antes = trabajos_vista.rastro(self.chat)

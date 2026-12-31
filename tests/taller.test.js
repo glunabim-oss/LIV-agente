@@ -18,7 +18,7 @@ class El{
 const P=(id,nombre,mas={})=>({id,nombre,estado:'puesta',dice:'',...mas});
 const PANEL=(mas={})=>({programas:[P('revit','Revit'),P('autocad','AutoCAD',{estado:'falta'}),P('blender','Blender',{cerrado:true,dice:'Abre Blender para usarlo.'})],
   elegido:'',imagenes:[],vista:null,actos:[],...mas});
-function abre(panel=PANEL(),{medida=[800,600],sube}={}){
+function abre(panel=PANEL(),{medida=[800,600],sube,papeles=false}={}){
   const ids=Object.fromEntries([...ui('index.html').matchAll(/\bid="([^"]+)"/g)].map(([,id])=>[id,new El(id)])), oye={}, hecho=[];
   let n=0;
   const caja={console,URL:{createObjectURL:b=>'blob:'+(b.name||'hecha'),revokeObjectURL:u=>hecho.push(['suelta',u])},
@@ -30,6 +30,7 @@ function abre(panel=PANEL(),{medida=[800,600],sube}={}){
   const T=vm.runInNewContext(ui('taller.js')+'\n;LivTaller',caja);
   T.arranca({pide:async c=>{hecho.push(['pide',{...c}]);if(c.programa!==undefined)panel.elegido=c.programa;return panel},
     sube:sube||(async(f,nombre)=>{hecho.push(['sube',nombre,f.type]);return {n:++n}}),quita:async k=>hecho.push(['quita',k]),
+    papeles:()=>papeles,subePapel:async a=>{hecho.push(['papel',a.name]);if(a.malo)throw Error('no vale');return {n:++n}},quitaPapel:async k=>hecho.push(['quitaPapel',k]),
     foto:async k=>'blob:vista'+k,di:t=>hecho.push(['di',t]),fallo:e=>hecho.push(['fallo',e.message]),barra:()=>hecho.push(['barra']),conecta:c=>hecho.push(['conecta',c]),
     ahora:(d,suyo)=>hecho.push(['ahora',suyo]),reconecta:async c=>{hecho.push(['reconecta',c]);panel.reconecta&&panel.reconecta()}});
   return {T,ids,oye,hecho,panel,de:q=>hecho.filter(h=>h[0]===q)};
@@ -123,4 +124,20 @@ test('un programa que no contesta se vuelve a probar aquí mismo, y el que nunca
   v.ids.tConecta.onclick();
   assert.deepEqual(v.de('conecta'),[['conecta','autocad']]);
   assert.ok(v.de('ahora').length>1);
+});
+
+test('en el PC también se mandan documentos: se ven por su nombre, se quitan y salen con el mensaje; en la tablet, solo imágenes',async()=>{
+  const word={name:'Estado de pago.docx',type:''}, v=abre(PANEL(),{papeles:true});
+  assert.equal(v.T.recibe([word,foto('a.png'),{name:'carpeta',type:''}]),2,'una carpeta no');
+  await v.T.listas();await espera();
+  assert.deepEqual([v.de('papel'),v.T.puestas(),v.T.papeles()],[[['papel','Estado de pago.docx']],2,true]);
+  assert.equal(v.ids.imagenes.children[0].className,'una papel');
+  assert.equal(v.ids.imagenes.children[0].children[0].textContent,'Estado de pago.docx');
+  v.T.recibe([{name:'b.exe',type:'',malo:true}]);await v.T.listas();await espera();
+  assert.deepEqual([v.de('fallo'),v.T.puestas()],[[['fallo','no vale']],2]);
+  v.ids.imagenes.children[0].children[1].onclick();await espera();
+  assert.deepEqual([v.de('quitaPapel'),v.T.puestas(),v.T.papeles()],[[['quitaPapel',1]],1,false]);
+  v.T.recibe([word]);await v.T.listas();await espera();
+  assert.deepEqual([...v.T.van()].map(f=>f.nombre),['a.png','Estado de pago.docx']);
+  assert.equal(abre().T.recibe([word]),0);
 });

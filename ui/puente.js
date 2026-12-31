@@ -1100,7 +1100,7 @@ function ensenaMandadas(fotos){
   if(!donde)return;
   const tira=document.createElement('span');
   tira.className='mandadas';
-  for(const f of fotos){const img=document.createElement('img');img.src=f.url;img.alt=f.nombre;tira.append(img)}
+  for(const f of fotos){const e=document.createElement(f.papel?'span':'img');if(f.papel){e.className='papel';e.textContent=f.nombre}else{e.src=f.url;e.alt=f.nombre}tira.append(e)}
   donde.append(tira);
 }
 // Un turno que acaba con un panel delante: ella asiente si ha hecho algo, y lo que ha contestado queda a un clic.
@@ -1469,7 +1469,7 @@ document.addEventListener('drop',LivAdjuntos.suelta);
 $('dicho').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('barra').requestSubmit()}};
 $('barra').onsubmit=async e=>{
   e.preventDefault();
-  const q=$('dicho').value.trim()||(LivTaller.puestas()?'Mira esto.':'');
+  const q=$('dicho').value.trim()||(LivTaller.puestas()?(LivTaller.papeles()?'Mira este archivo.':'Mira esto.'):'');
   if(!q||cerrada)return;
   if(oreja){
     // Con la conversación fluida abierta, lo escrito entra en ella como si lo hubieras dicho.
@@ -1813,7 +1813,18 @@ async function vigila(){
   LivEscenas.pinta(d);
 }
 function ronda(){return LivTablero.visible()||Date.now()-vista>=CALMA?vigila():null}
+const logos=new Map();                 // los de sus empresas, ya traídos: empresa y sello -> dirección
 const MANOS={
+  // El membrete de cada empresa: sus textos, su logo y verlo. Lo que falle se devuelve, para que lo diga su hoja.
+  membrete:cuerpo=>dame('membrete',cuerpo),
+  ponLogo:async(empresa,archivo)=>(await pide('membrete',await LivBuzon.paraFirma(archivo),'application/octet-stream',{'X-Empresa':encodeURIComponent(empresa)})).json(),
+  formato:cuerpo=>dame('formato',cuerpo),
+  ponFormato:async(empresa,archivo)=>(await pide('formato',archivo,'application/octet-stream',{'X-Nombre':encodeURIComponent(archivo.name),'X-Empresa':encodeURIComponent(empresa)})).json(),
+  logo:(empresa,sello)=>{
+    const cual=empresa+' '+sello;
+    if(!logos.has(cual))logos.set(cual,pide('membrete_ve',{empresa}).then(r=>r.blob()).then(b=>URL.createObjectURL(b)).catch(e=>{logos.delete(cual);throw e}));
+    return logos.get(cual);
+  },
   // Un clic en un acceso o en un archivo: lo abre este PC, de su propia lista.
   abre:async(que,n,nombre)=>{try{await dame('tablero_abre',{que,n,nombre})}catch(e){fallo(e)}vigila()},
   tecla:async accion=>{try{await dame('sonido',{accion})}catch(e){fallo(e)}},
@@ -1939,13 +1950,16 @@ async function arranca(){
   });
   LivInforme.arranca({pide:cuerpo=>dame('informe',cuerpo),prepara:a=>LivTaller.prepara(a),grande:(u,t)=>LivTaller.grande(u,t),
     sube:async(chat,marca,imagen,nombre)=>(await pide('informe',imagen,'application/octet-stream',{'X-Chat':chat,'X-Marca':encodeURIComponent(marca),'X-Nombre':encodeURIComponent(nombre)})).json(),
-    foto:async(chat,n)=>URL.createObjectURL(await(await pide('informe_foto',{chat,n})).blob()),
+    foto:async(chat,n)=>URL.createObjectURL(await(await pide('informe_foto',{chat,n})).blob()),logo:MANOS.logo,
     fallo:e=>sinCodigo(e),espera:()=>[...$('hablado').children].some(k=>esPermiso(k)&&esChat(k.hilo))});
   LivPlanos.arranca({pide:cuerpo=>dame('planos',cuerpo),fallo:e=>sinCodigo(e)});
   LivTaller.arranca({
     pide:cuerpo=>dame('taller',esChat(LivTrabajos.abierto())?{...cuerpo,chat:LivTrabajos.abierto()}:cuerpo),
     sube:async(imagen,nombre)=>(await pide('taller_imagen',imagen,'application/octet-stream',{'X-Nombre':encodeURIComponent(nombre)})).json(),
     quita:n=>dame('taller_imagen',{quita:n}),
+    // Un Word, un Excel o un PDF: solo en el PC, que es donde se guarda y se lee.
+    papeles:()=>!!estado&&!estado.nube,quitaPapel:n=>dame('taller_archivo',{quita:n}),
+    subePapel:async archivo=>(await pide('taller_archivo',archivo,'application/octet-stream',{'X-Nombre':encodeURIComponent(archivo.name)})).json(),
     mira:()=>dame('sketchup_mira',{chat:esChat(LivTrabajos.abierto())?LivTrabajos.abierto():''}),
     // Las capturas de un pago, con lo que haya escrito de él: su tarjeta sale donde está ella.
     paga:async()=>{

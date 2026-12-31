@@ -10,7 +10,7 @@ from __future__ import annotations
 import datetime as dt
 import re
 
-from . import agenda, aprueba_acta, cobros, correo, empresas, entregado, monday, monday_api, monday_areas, monday_proyectos, monday_tablero, obra_chats, pagado, pc, proyectos, reunion, reuniones_vista, tareas, vinculos
+from . import agenda, aprueba_acta, cobros, correo, empresas, entregado, formatos, lugar, membrete, monday, monday_api, monday_areas, monday_proyectos, monday_tablero, obra_chats, pagado, pc, proyectos, reunion, reuniones_vista, tareas, vinculos
 from .errores import Fallo
 
 CONGELADO = re.compile(r"congelad|en pausa|pausad|suspendid|paralizad|stand.?by", re.I)
@@ -127,9 +127,9 @@ def viste(base: dict, elegido=None, ahora: dt.datetime | None = None) -> dict:
         ficha["entrega_larga"] = agenda.fecha_larga(dt.date.fromisoformat(ficha["entrega"])) if ficha["entrega"] else ""
         otra = o["m"]["dia"] if o["p"] and o["m"] else ""
         ficha["entrega_alli"] = agenda.fecha_larga(dt.date.fromisoformat(otra)) if otra and otra != ficha["entrega"] else ""
-    de = monday_proyectos._todo().get("de") or {}
+    de, suyos = monday_proyectos._todo().get("de") or {}, membrete.vistas() if suyas_de["empresas"] else {}
     return {**base, "proyectos": [{**_fila(o, reparto.get(o["p"]["id"], []) if o["p"] else [], hoy), **es_de[_clave(o)]} for o in obras], "total": len(obras), "ficha": ficha,
-            "empresas": suyas_de["empresas"], "empresa_monday": suyas_de["monday"], "origen": de.get("nombre") or "", "con_monday": monday.conectado()}
+            "empresas": [{**e, "membrete": suyos.get(e["id"], {})} for e in suyas_de["empresas"]], "empresa_monday": suyas_de["monday"], "formatos": formatos.vista(), "con_formatos": not lugar.nube(), "origen": de.get("nombre") or "", "con_monday": monday.conectado()}
 
 
 def panel(elegido=None, visto=None, ahora: dt.datetime | None = None) -> dict:
@@ -151,7 +151,11 @@ def desde_ventana(dato: dict) -> dict:
     if dato.get("empresas") or dato.get("empresa") is not None:
         # Las empresas que lleva, o de cual es uno. Se sigue ensenando el que estaba elegido, sea ese o no.
         if dato.get("empresas"):
-            empresas.desde_ventana(dato["empresas"] if isinstance(dato["empresas"], dict) else {})
+            hace = dato["empresas"] if isinstance(dato["empresas"], dict) else {}
+            fuera = empresas.una(hace["quita"])["id"] if hace.get("quita") else ""
+            empresas.desde_ventana(hace)
+            if fuera:
+                membrete.olvida(fuera)
         else:
             empresas.asigna_obra(dato.get("de"), dato["empresa"])
         return panel(dato.get("n"), proyectos._ULTIMO["vez"])

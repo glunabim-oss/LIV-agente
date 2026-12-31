@@ -20,7 +20,7 @@ TEXTO = 20_000                     # letras que se ponen en un cambio
 CALLA = ("del", "moveFrom", "txbxContent", "Fallback", "pPr", "rPr")    # lo que no es texto a la vista de este parrafo
 IGUALES = str.maketrans({"\u00a0": " ", "\u202f": " ", "\u2009": " ", "“": '"', "”": '"', "„": '"', "«": '"', "»": '"',
                          "‘": "'", "’": "'", "–": "-", "—": "-", "\u2011": "-", "\t": " ", "\n": " "})
-QUE = ("cambiar", "poner_detras", "poner_al_final", "celda", "fila", "quitar", "imagen", "cambiar_imagen", "quitar_imagen")
+QUE = ("cambiar", "poner_detras", "poner_al_final", "celda", "fila", "quitar", "imagen", "cambiar_imagen", "quitar_imagen", "membrete")
 IMAGEN = re.compile(r"^\s*!\[([^\]\n]*)\]\(((?:[^()\n]|\([^()\n]*\))+)\)\s*$")
 
 
@@ -175,6 +175,10 @@ class Word:
 
     def _quitar_imagen(self, c) -> str:
         return self.imagenes.quita(c)
+
+    def _membrete(self, c) -> str:
+        """El logo y los textos de una empresa: los trae `edita`, ya resueltos. El modelo solo dice de cual."""
+        return self.imagenes.membrete(c["membrete"], c.get("raya", True))
 
     def _guarda(self, parte: str, pieza: Pieza):
         self.paquete.pon(parte, pieza.hecha())
@@ -333,6 +337,25 @@ class Word:
         pieza.cambia(sitio, sitio, self._bloques(pieza, str(c.get("pon") or ""), None))
         self._guarda(self.parte, pieza)
         return f"puesto al final: «{_corto(c.get('pon') or '')}»"
+
+    def rehace(self, texto: str) -> None:
+        """El cuerpo entero, otro, con los estilos de este: queda la hoja, el encabezado y el pie. Es para `formatos`; no es un cambio que se pida."""
+        pieza = self.pieza(self.parte)
+        cuerpo = pieza.raiz.hijo("body")
+        if cuerpo is None:
+            raise Fallo("Ese Word no tiene un cuerpo donde escribir.", "EDITA_ROTO", 422)
+        ultima = next((h for h in reversed(cuerpo.hijos) if h.nombre == "sectPr"), None)
+        # Si el encabezado cuelga de una seccion de antes, la ultima lo heredaba: al irse aquella, se lo queda esta.
+        clave = lambda h: (h.nombre, _dato(h, "type") or "default")                                       # noqa: E731
+        suyos = {clave(h) for h in ultima.hijos if h.nombre.endswith("Reference")} if ultima is not None else set()
+        faltan = {}
+        for s in sorted((s for s in cuerpo.todos("sectPr", sin=("sectPrChange",)) if s is not ultima), key=lambda s: s.ini):
+            faltan.update({clave(h): pieza.bytes_de(h) for h in s.hijos if h.nombre.endswith("Reference") and clave(h) not in suyos})
+        nuevo = self._bloques(pieza, texto, None)
+        pieza.cambia(cuerpo.dentro, ultima.ini if ultima is not None else cuerpo.cierra, nuevo)
+        if faltan and ultima is not None and ultima.dentro != ultima.fin:
+            pieza.cambia(ultima.dentro, ultima.dentro, b"".join(faltan.values()))
+        self._guarda(self.parte, pieza)
 
     def _un_parrafo(self, pieza: Pieza, busca: str):
         """El parrafo que lleva ese texto. Si hay varios, el que es justo eso; si no, se pregunta."""
