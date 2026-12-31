@@ -18,6 +18,7 @@ async function hasta(f, que, s = 30){
 const servidor = () => fs.existsSync(D + '/servidor.jsonl') ? fs.readFileSync(D + '/servidor.jsonl', 'utf8').trim().split('\n').map(x => JSON.parse(x)) : [];
 const tarea = () => servidor().filter(x => 'hecha' in x).at(-1);
 const registro = () => sh('logcat -d -s LIV:V AndroidRuntime:E');
+const { caidas } = require('./caidas.js');
 
 /* Por dentro: la ventana deja mirarse porque la app de ensayo es de las que se dejan. */
 let ws = null, n = 0;const espera = new Map(), consola = [];
@@ -305,7 +306,7 @@ process.on('exit', c => { if(!c && !acabado){ console.log('MAL: se ha quedado a 
   await hasta(() => js(`location.pathname==='/liv'||!document.getElementById('hoja').hidden`), 'que vuelva sola', 60);
   await hasta(() => { sh('uiautomator dump /data/local/tmp/v.xml'); return !sh('cat /data/local/tmp/v.xml').includes('No llego a tu LIV'); }, 'que se quite el aviso', 30);
   exige(true, 'cuando vuelve la conexion entra ella sola, sin tocar nada');
-  exige(!/FATAL EXCEPTION/.test(registro()), 'no se ha caido ninguna vez');
+  exige(!caidas(registro()).length, 'no se ha caido ninguna vez');
   exige(!consola.length, 'sin errores en la pagina', consola.join(' | '));
   anota();
   console.log('La app funciona en Android.');

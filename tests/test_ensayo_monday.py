@@ -22,8 +22,11 @@ class EnsayoTests(ConCambios):
         en.empieza()
         for h in threading.enumerate():
             if h.name == "liv-ensayo-monday":
-                h.join(60)
-        return en.estado()
+                h.join(400)
+                self.assertFalse(h.is_alive(), f"el ensayo no ha acabado: va por «{en.estado()['va']}»")       # a medias, lo que se mirase no diria nada
+        e = en.estado()
+        self.assertEqual(len(e["pasos"]), 0 if e["falla"] else len(en.PASOS), self.como(e))       # sin tablero no hay pasos, y lo dice
+        return e
 
     def como(self, e):
         return {p["id"]: (p["bien"], p["dice"], p["codigo"]) for p in e["pasos"]}
@@ -83,7 +86,7 @@ class EnsayoTests(ConCambios):
         with mock.patch.object(type(self.api), "Mira", mira), mock.patch.object(en._Ensayo, "vacia", a_ciegas):
             e = self.ensaya()
         self.assertEqual([(p["id"], p["codigo"]) for p in e["pasos"] if not p["bien"]], [("vacia", "MONDAY_SIN_SABER")], self.como(e))
-        self.assertLess(len(self.api.enteros["777"]["items"]), 2)
+        self.assertLess(len(self.api.enteros["777"]["items"]), 2, self.como(e))
 
     def test_what_does_not_match_is_said_with_the_column(self):
         with mock.patch.object(en.em.ev, "celda", side_effect=lambda q, h: False if isinstance(q, str) and q.startswith("1250") else True):
