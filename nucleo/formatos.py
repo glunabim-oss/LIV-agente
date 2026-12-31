@@ -15,7 +15,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import agenda, archivos, edita, edita_word, empresas, lugar, membrete, pc, proyectos
+from . import agenda, archivos, coteja, edita, edita_word, empresas, lugar, membrete, pc, proyectos
 from .cirugia import Paquete
 from .errores import Fallo
 
@@ -33,7 +33,7 @@ def _todos() -> list[dict]:
     for f in lista if isinstance(lista, list) else []:
         if isinstance(f, dict) and re.fullmatch(r"f_[0-9a-f]{12}", str(f.get("id"))) and str(f.get("clase")) in (*edita.WORD, *edita.EXCEL) and str(f.get("nombre") or "").strip():
             sale.append({"id": f["id"], "nombre": str(f["nombre"])[:NOMBRE], "clase": f["clase"], "empresa": str(f.get("empresa") or ""), "notas": str(f.get("notas") or "")[:NOTAS],
-                         "cuando": f.get("cuando") or 0})
+                         "cuando": f.get("cuando") or 0, "fijos": [str(x) for x in f["fijos"] if re.fullmatch(r"[0-9a-f]{10}", str(x))][-200:] if isinstance(f.get("fijos"), list) else []})
     return [f for f in sale if _sitio(f).is_file()]
 
 
@@ -89,7 +89,7 @@ def _apunta(datos: bytes, clase: str, nombre, empresa, notas) -> dict:
         if ya is None and len(todos) >= TOPE:
             raise Fallo(f"Caben {TOPE} formatos: quita alguno.", "FORMATO_LLENO", 409)
         f = {"id": "f_" + hashlib.sha256(os.urandom(16)).hexdigest()[:12], "nombre": nombre, "clase": clase, "empresa": de,
-             "notas": membrete._limpio(notas, NOTAS) or (ya["notas"] if ya else ""), "cuando": int(time.time())}
+             "notas": membrete._limpio(notas, NOTAS) or (ya["notas"] if ya else ""), "cuando": int(time.time()), "fijos": ya["fijos"] if ya else []}
         try:
             lugar.FORMATOS_HOJAS.mkdir(parents=True, exist_ok=True)
             _sitio(f).write_bytes(datos)
@@ -99,6 +99,17 @@ def _apunta(datos: bytes, clase: str, nombre, empresa, notas) -> dict:
         if ya:
             _fuera(ya)
     return {**f, "ya": ya is not None}
+
+
+def fija(cual, dato: str) -> None:
+    """Un dato que en este formato va siempre igual: no se marca mas."""
+    with CERROJO:
+        todos = _todos()
+        f = next((f for f in todos if f["id"] == str(cual or "")), None)
+        if f is None:
+            raise Fallo("Ese formato ya no está guardado.", "FORMATO_NADA", 404)
+        f["fijos"] = [*(x for x in f["fijos"] if x != dato), dato][-200:]
+        _guarda(todos)
 
 
 def _fuera(f: dict) -> None:
@@ -153,6 +164,7 @@ def nuevo(cual="", archivo="", nombre="", contenido="", empresa="", proyecto="",
         datos = doc.paquete.hecho()
     destino = Path(archivos.nuevo("", str(nombre or "").strip() or (f["nombre"] if f else edita._revision(base.stem)[0]), clase, datos))
     edita._recuerda(destino, datos)
+    coteja.apunta(destino, base, clase, f["nombre"] if f else base.name, f["id"] if f else "", proyecto)
     if al_tocar:
         al_tocar(destino, "escrito")
     partes = [f"Hecho en {destino}, sobre {dicho}: lleva su encabezado, su letra y sus tablas."]
@@ -166,7 +178,7 @@ def nuevo(cual="", archivo="", nombre="", contenido="", empresa="", proyecto="",
     if f and f["empresa"] and (fijo := membrete._guias(membrete.de(f["empresa"]))):
         partes.append(f"Lo fijo al escribir por {_empresa(f)}: {fijo}")
     if str(contenido or "").strip():
-        partes.append("El texto es el que has dado. Revisa que el encabezado y el pie no lleven datos de otro documento: léelo con leer_archivo.")
+        partes.append("El texto es el que has dado. Revisa que el encabezado y el pie no lleven datos de otro documento: léelo con leer_archivo." + coteja.nota(destino))
     else:
         partes.append(DATOS + f" Con {'editar_excel' if clase in edita.EXCEL else 'editar_word'} sobre esa misma ruta, todo en una llamada. Esto es lo que lleva ahora:\n\n"
                       + str(archivos.leer(str(destino))))

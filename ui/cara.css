@@ -2660,13 +2660,26 @@ body:not([data-escena="charla"]) #hablado:has(>.pa:last-child)>:not(:last-child)
 .mq-barra button[aria-pressed="true"]{background:var(--alza);color:var(--enlace)}
 .mq-barra button:focus-visible{outline:2px solid var(--acento);outline-offset:-2px}
 .mq-barra .mq-signo{width:32px;padding:0;font-size:17px}
-.mq-barra .mq-liso{border-color:transparent;color:var(--enlace)}
+.mq-barra .mq-liso,.vd-coteja .mq-liso{border-color:transparent;color:var(--enlace)}
 .vd-marco{height:clamp(230px,100vh - 480px,700px);overflow:auto;border-radius:14px;background:var(--hueco)}
 .vd-ver{display:grid;place-items:center;width:100%;min-height:100%;padding:14px;box-sizing:border-box;border:0;background:none;font:inherit;color:var(--apagado);cursor:zoom-in}
 .vd-ver:disabled{cursor:default}
 .vd-ver:focus-visible{outline:2px solid var(--acento);outline-offset:-2px}
 .vd-ver img{display:block;width:min(100%,680px);height:auto;background:#fff;box-shadow:0 1px 3px rgba(6,24,52,.18),0 10px 28px rgba(6,24,52,.14)}
 .vd-sin{max-width:46ch;font-size:14px;line-height:1.5;text-wrap:balance}
+.vd-coteja{padding:10px 14px;border:1px solid var(--borde);border-radius:14px;font-size:14px;line-height:1.45}
+.vd-coteja p{margin:0}
+.vd-ojo{font-weight:600}
+.vd-ojo::before{content:"";display:inline-block;width:8px;height:8px;margin-right:9px;border-radius:50%;background:#d98a00;vertical-align:1px}
+.vd-coteja ul{margin:6px 0 0;padding:0;list-style:none}
+.vd-coteja li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 14px;padding:5px 0;border-top:1px solid var(--borde)}
+.vd-que{flex:1 1 240px;min-width:0;overflow-wrap:anywhere}
+.vd-que small{color:var(--suave);font-size:13px}
+.vd-hace{flex:none;display:flex;gap:2px 4px}
+.vd-hace button{min-height:0;padding:3px 8px;white-space:nowrap}
+.vd-coteja details{margin-top:6px}
+.vd-coteja summary{cursor:pointer;color:var(--enlace)}
+.vd-coteja details ul{max-height:200px;overflow:auto}
 .vd-pasa{align-items:center}
 .vd-donde{padding:0 6px;font-size:13.5px;color:var(--suave);font-variant-numeric:tabular-nums}
 .vd-pasa button:disabled{opacity:.35;cursor:default}

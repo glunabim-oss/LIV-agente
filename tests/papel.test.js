@@ -98,3 +98,34 @@ test('Un PDF se abre, y no se ofrece pasarlo a PDF; cerrar quita solo la tarjeta
   await boton(t,'Cerrar').onclick();
   assert.deepEqual([m.pedido.at(-1),m.hecho],['cierra',[['quita']]]);
 });
+test('Lo que sigue como en el documento del que salió se marca, se cambia con un clic o se da por bueno',async()=>{
+  const dato=(id,dice,alto,donde='')=>({id,dice,alto,donde});
+  let hay=[dato('a','Obra: Torre Norte',true),dato('b','$4.350.000',false),dato('c','Planos: 3.150.000',false,'tabla 1, fila 3')];
+  const C=mas=>({...HAY,coteja:{con:'Estado de pago',sin_tocar:false,mas:0,faltan:0,fijo:true,datos:hay,...mas}});
+  const dichos=[], m=manos({mira:()=>C()}), pide=m.pide;
+  m.pide=c=>{if(c.hace!=='bien')return pide(c);dichos.push([c.dato,c.siempre]);hay=hay.filter(x=>x.id!==c.dato);return Promise.resolve(C())};
+  const t=P.tarjeta(D,m,true);await t.lista;
+  assert.match(t.textContent,/Revisa 3 datos que siguen como en «Estado de pago»\..*Obra: Torre Norte.*Y 2 más/s);
+  boton(t,'Cambiarlo').onclick();
+  assert.deepEqual(m.hecho,[['cambia','En «Oferta.docx», cambia «Obra: Torre Norte» por ']]);
+  await boton(t,'Siempre va así').onclick();
+  assert.doesNotMatch(t.textContent,/Torre Norte/);assert.match(t.textContent,/Revisa 2 datos/);
+  await boton(t,'Está bien').onclick();
+  assert.match(t.textContent,/Revisa 1 dato que sigue/);
+  await boton(t,'Está bien').onclick();
+  assert.deepEqual(dichos,[['a',true],['b',false],['c',false]]);
+  assert.match(t.textContent,/Comparado con «Estado de pago»: no veo ningún dato del anterior/);
+  assert.equal(todos(t,'img').length,1,'la hoja no se vuelve a pedir');
+});
+test('Recién salido del formato, o sin formato: se dice, o no se dice nada; sin vista se marca igual',async()=>{
+  const con=async c=>{const t=P.tarjeta(D,manos({mira:{...HAY,coteja:c}}),true);await t.lista;return t.textContent};
+  const base={con:'EP',sin_tocar:false,mas:0,faltan:0,fijo:false,datos:[]};
+  assert.match(await con({...base,sin_tocar:true}),/Todavía es igual que «EP»/);
+  assert.match(await con({...base,faltan:2}),/Quedan 2 datos «Por confirmar»/);
+  assert.doesNotMatch(await con(null),/Comparado|Revisa|igual que/);
+  const uno={...base,datos:[{id:'a',dice:'Obra: X',alto:true,donde:''}]};
+  assert.doesNotMatch(await con(uno),/Siempre va así/,'no salió de un formato guardado');
+  const mal=P.tarjeta(D,manos({mira:Error('No está Word.'),lee:{...HAY,coteja:uno}}),true);
+  await mal.lista;await espera();
+  assert.match(mal.textContent,/No he podido preparar la vista.*|Revisa 1 dato/s);assert.match(mal.textContent,/Revisa 1 dato/);
+});

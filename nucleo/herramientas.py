@@ -17,7 +17,7 @@ from typing import Callable
 
 from .errores import Fallo
 from .propuesta import Propuesta
-from . import (agenda, aprendido, aprueba_acta, archivos, avisos, balance, buzones, cobros, consumo, contactos, correo, cuaderno, declara, diario, documentos, edita, ejecuta_correo, encargos, entrega, entregado, figuras, formatos, gemela,
+from . import (agenda, aprendido, aprueba_acta, archivos, avisos, balance, buzones, cobros, consumo, contactos, correo, coteja, cuaderno, declara, diario, documentos, edita, ejecuta_correo, encargos, entrega, entregado, figuras, formatos, gemela,
                graba_reunion, habilidades, hilo, historial, informes, iniciativa, manejo, membrete, memoria, monday, monday_agentes, monday_tablero, obra_chats, pagado, papel, paginas, pantallas, para_pc, pc,
                pedidos, personalidad, plano, programas, proyectos, remite, repartir, reuniones, reuniones_vista, rutinas, tablero, taller, tareas, tiempo, vinculos, vista, whatsapp)
 
@@ -89,7 +89,7 @@ class Herramienta:
 # herramienta nueva que nadie ponga aqui cuenta como que cambia. De las tres ultimas, lo que cambia algo espera siempre un clic.
 MIRAN = frozenset({"equipo", "ver_pantalla", "buscar_archivos", "leer_archivo", "mirar_archivo", "avisos_puestos", "habilidad", "tiempo_que_hace", "pensar_a_fondo",
                    "lo_hablado", "correo", "leer_correo", "agenda", "tareas", "contactos", "proyectos", "reuniones", "programas", "leer_chat", "leer_pagina", "mirar_web",
-                   "moverse", "mostrar", "monday", "consumo", "cuaderno", "usar_programa", "plano_autocad", "cambios_en_planos", "entregas", "pagos"})
+                   "moverse", "mostrar", "monday", "consumo", "cuaderno", "usar_programa", "plano_autocad", "cambios_en_planos", "entregas", "pagos", "comparar_documentos"})
 
 
 def _dejado(ruta, que: str) -> None:
@@ -1673,6 +1673,15 @@ CATALOGO = (
          "contenido": {**TEXTO, "description": "Al hacer uno nuevo, solo si es un documento de texto corrido (carta, memoria): todo su texto en Markdown sencillo, siguiendo sus apartados "
                                                "(míralos antes con que=ver). Sustituye el cuerpo entero, así que si lleva tablas propias no lo uses: cambia sus datos."}},
         lambda a: formatos.usa(a, _dejado), formatos.ve, ("que",), recela=lambda a: a.get("que") in ("guardar", "quitar")),
+    Herramienta(
+        "comparar_documentos",
+        "Compara dos Word, Excel o PDF: qué cambia, qué se añadió, qué se quitó y qué datos siguen iguales (cliente, fechas, números, montos), por si se arrastran de otro. Para «qué "
+        "cambió entre estas dos revisiones» o «revisa si quedó algo del anterior». No toca nada. Los documentos hechos sobre un formato ya te los compara LIV sola cada vez que los cambias.",
+        {"nuevo": {**TEXTO, "description": "Ruta completa del documento de ahora."},
+         "anterior": {**TEXTO, "description": "Ruta completa del otro. Sin ella, la revisión anterior que tenga al lado o el formato del que salió."}},
+        lambda a: coteja.compara(a.get("nuevo"), a.get("anterior"), _leido),
+        lambda a: "comparar documentos · " + _corta(Path(str(a.get("nuevo") or "").replace("\\", "/")).name, 50),
+        ("nuevo",), sale=True, mancha=lambda a: whatsapp.es_chat({"ruta": a.get("nuevo")}) or whatsapp.es_chat({"ruta": a.get("anterior")})),
 )
 
 # La busqueda en internet la hace Anthropic en sus servidores: aqui solo se pide.
@@ -1707,7 +1716,7 @@ SIN_TEMA = ("recordar", "olvidar", "habilidad", "guardar_habilidad", "borrar_hab
             "abrir", "ver_pantalla", "ejecutar", "usar_el_pc", "plano_autocad",
             # Un documento se ve en la misma conversacion (papel.py): no hay que irse a «Archivos».
             "escribir_archivo", "editar_word", "editar_excel", "pdf_de_revision",
-            "cambios_en_planos", "repartir", "informe", "lo_aprendido", "al_pc", "ordenar_chats", "membrete", "formato")
+            "cambios_en_planos", "repartir", "informe", "lo_aprendido", "al_pc", "ordenar_chats", "membrete", "formato", "comparar_documentos")
 # Con estas se esta trabajando: la ventana pasa a «Trabajar», que es donde se ve lo que se va haciendo.
 TRABAJA = ("usar_programa", "usar_el_pc", "modelar_aparte", "plano_autocad", "informe")
 _TEMA = {nombre: tema_ for tema_, nombres in TEMAS.items() for nombre in nombres}

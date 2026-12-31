@@ -110,6 +110,23 @@ test('El aviso por el que se entra se abre una vez, y si pide el PIN se queda pa
   assert.deepEqual([vistos,guarda],[['n_1','n_2'],{}]);
   assert.equal(L.tocados(abre),false);
 });
+test('Sin red al tocar un aviso se prueba otra vez hasta que se abre; si se toca otro, vale el último',async()=>{
+  const guarda={'liv-abre':'n_1'}, oye={}, vistos=[], relojes=[];let como=null;
+  const caja={window:{},setTimeout:(f,ms)=>relojes.push([f,ms]),navigator:{serviceWorker:{addEventListener:(q,f)=>{oye[q]=f}}},sessionStorage:{getItem:k=>guarda[k]||null,setItem:(k,v)=>{guarda[k]=v},removeItem:k=>{delete guarda[k]}},document:{addEventListener(){}},localStorage:{getItem:()=>null}};
+  const L=vm.runInNewContext(ui('avisa.js')+'\n;LivAvisa',caja), un=()=>new Promise(r=>setTimeout(r));
+  L.tocados(async(id,basta)=>{vistos.push(id+(basta?'!':''));return basta?true:como});await un();
+  assert.deepEqual([vistos,guarda['liv-abre'],relojes.map(r=>r[1])],[['n_1'],'n_1',[2000]]);
+  relojes.shift()[0]();await un();
+  assert.deepEqual([vistos.length,relojes[0][1]],[2,4000]);
+  oye.message({data:{aviso:'n_2'}});await un();
+  relojes.shift()[0]();await un();
+  assert.deepEqual(vistos,['n_1','n_1','n_2'],'el de antes ya no se abre');
+  como=true;relojes.shift()[0]();await un();
+  assert.deepEqual([vistos.at(-1),guarda,relojes],['n_2',{},[]]);
+  como=null;oye.message({data:{aviso:'n_3'}});await un();
+  while(relojes.length){relojes.shift()[0]();await un()}
+  assert.deepEqual([vistos.at(-1),guarda],['n_3!',{}],'no se insiste para siempre');
+});
 test('Los botones de un recordatorio se contestan sin abrir LIV; si no llega se vuelve a probar, y si no puede ser se dice',async()=>{
   const con=async(respuestas,action='hecha')=>{
     const oye={}, hizo=[], pide=[];let abre=0;

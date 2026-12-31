@@ -85,6 +85,7 @@ PAPELES = AGENTE / "papeles.json"         # los documentos que ha dejado en cada
 PAPEL = AGENTE / "papel"                  # y sus vistas, que se vuelven a hacer
 FORMATOS = AGENTE / "formatos.json"       # los Word y Excel suyos sobre los que se hacen los siguientes: como se llaman
 FORMATOS_HOJAS = AGENTE / "formatos"      # y ellos, enteros
+COTEJOS = AGENTE / "cotejos.json"         # de cada documento hecho sobre otro, que datos traia aquel, para marcar los que sigan
 MAQUETAS = AGENTE / "maquetas"            # los modelos que ha preparado en cada chat, esten puestos en SketchUp o no
 PROGRAMAS = AGENTE / "programas"          # los conectores que instala LIV, cada uno en su carpeta
 CAPTURAS = AGENTE / "capturas"
@@ -144,7 +145,7 @@ SUYO = {"POR_ACABAR": "lo que se quedó a medias de guardar", "MEMORIA": "lo que
         "TAREAS": "tus tareas", "CONTACTOS": "tus contactos", "PROYECTOS": "tus proyectos", "VINCULOS": "los enlaces de tus proyectos", "EMPRESAS": "tus empresas", "MEMBRETES": "los logos y textos de tus empresas", "FORMATOS": "tus formatos de documento", "REUNIONES": "tus reuniones y sus actas", "ACUERDOS": "lo que has aprobado de tus actas", "ENTREGADO": "lo que has entregado",
         "FIRMA": "la firma de tus correos", "FIRMAS": "la firma de tus correos", "COBROS": "los pagos que llegan", "PAGADO": "los pagos registrados", "PEDIDOS": "lo que piden por correo", "MONDAY": "tus notas sobre Monday",
         "MONDAY_GUIA": "tu guía de Monday", "MONDAY_AGENTES": "los encargos de Monday", "TRABAJOS": "tus carpetas y chats de «Trabajar»"}
-SIGUE = {"AJUSTES": "tus ajustes", "PAPELES": "los documentos que enseño en los chats", "PARA_PC": "lo que has pedido para tu PC", "EMPUJA": "los avisos que mando a tus aparatos", "APP_FIRMA": "la firma de la app de Android", "GASTO": "la cuenta de lo gastado", "CORREO": "tu cuenta de correo", "CORREOS": "tus otras cuentas de correo", "CONEXIONES": "los programas conectados",
+SIGUE = {"COTEJOS": "qué datos traía cada formato", "AJUSTES": "tus ajustes", "PAPELES": "los documentos que enseño en los chats", "PARA_PC": "lo que has pedido para tu PC", "EMPUJA": "los avisos que mando a tus aparatos", "APP_FIRMA": "la firma de la app de Android", "GASTO": "la cuenta de lo gastado", "CORREO": "tu cuenta de correo", "CORREOS": "tus otras cuentas de correo", "CONEXIONES": "los programas conectados",
          "BIMCOLLAB": "el permiso de BIMcollab", "A_MEDIAS": "lo que estaba haciendo al cerrarme", "INICIATIVA": "lo que ya te he contado", "RECADOS": "lo que me quedaba por decirte", "LLEGADO": "hasta qué correo te he avisado", "REVISIONES": "las revisiones que he guardado",
          "TABLERO": "tus accesos y favoritos", "MONDAY_PROYECTOS": "los proyectos de Monday", "MONDAY_SISTEMA": "el diagnóstico de Monday", "MONDAY_ENSAYO": "el ensayo de Monday",
          "MONDAY_ESTADO": "el estado de Monday", "ENLACE": "el enlace con tu servidor", "APARATOS": "los aparatos que pueden entrar",

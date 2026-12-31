@@ -80,7 +80,7 @@ def casa_de_prueba(caso):
                           ("AGENDA", raiz / "agenda.json"),
                           ("TAREAS", raiz / "tareas.json"),
                           ("CONTACTOS", raiz / "contactos.json"),
-                          ("PROYECTOS", raiz / "proyectos.json"), ("VINCULOS", raiz / "vinculos.json"), ("EMPRESAS", raiz / "empresas.json"), ("MEMBRETES", raiz / "membretes.json"), ("FORMATOS", raiz / "formatos.json"), ("FORMATOS_HOJAS", raiz / "formatos"),
+                          ("PROYECTOS", raiz / "proyectos.json"), ("VINCULOS", raiz / "vinculos.json"), ("EMPRESAS", raiz / "empresas.json"), ("MEMBRETES", raiz / "membretes.json"), ("FORMATOS", raiz / "formatos.json"), ("FORMATOS_HOJAS", raiz / "formatos"), ("COTEJOS", raiz / "cotejos.json"),
                           ("REUNIONES", raiz / "reuniones.json"), ("ACUERDOS", raiz / "acuerdos.json"), ("ENTREGADO", raiz / "entregado.json"), ("PAGADO", raiz / "pagos.json"), ("PAGADO_PAPELES", raiz / "comprobantes"), ("POR_ACABAR", raiz / "por-acabar.json"), ("SALA", raiz / "reuniones"),
                           ("PERSONALIDAD", raiz / "personalidad.txt"), ("HABILIDADES", raiz / "habilidades"),
                           ("MCP", raiz / "mcp.json"), ("CONEXIONES", raiz / "conexiones.json"),

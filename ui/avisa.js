@@ -70,9 +70,18 @@ async function barre(){
   try{ const casa = await navigator.serviceWorker.getRegistration('/'); if(casa) for(const n of await casa.getNotifications()) n.close(); }catch(e){}
 }
 /* Se queda apuntado hasta que se ha abierto: si en medio hay que poner el PIN, se abre despues. */
-const TOCADO = 'liv-abre';
+const TOCADO = 'liv-abre', OTRA_VEZ = [2000, 4000, 8000, 15000, 30000, 60000];      // recien despierto, un aparato tarda en tener red
 function tocados(abre){
-  const uno = async id => { try{ sessionStorage.setItem(TOCADO, id); }catch(e){} if(await abre(id)) try{ sessionStorage.removeItem(TOCADO); }catch(e){} };
+  // `abre` dice true si ya esta, false si hay que entrar antes, y null si no habia red: entonces se prueba otra vez, salvo que se haya tocado otro.
+  let ultimo = '';
+  const uno = async (id, vez = 0) => {
+    ultimo = id;
+    try{ sessionStorage.setItem(TOCADO, id); }catch(e){}
+    const como = await abre(id, vez >= OTRA_VEZ.length);
+    if(ultimo !== id) return;
+    if(como) try{ sessionStorage.removeItem(TOCADO); }catch(e){}
+    else if(como === null) setTimeout(() => { if(ultimo === id) uno(id, vez + 1); }, OTRA_VEZ[vez]);
+  };
   if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if(e.data && typeof e.data.aviso === 'string') uno(e.data.aviso); });
   if(app) addEventListener('liv-aviso', e => uno(String(e.detail)));
   let ya = '';

@@ -2,6 +2,7 @@
 /* Un documento que LIV ha dejado en el chat, para verlo ahi mismo: sus paginas como salen en papel, y un clic para tenerlo en PDF,
    abrirlo en Word, ir a su carpeta o pedir un cambio.
      LivPapel.tarjeta(d, manos, ya)  d = {id, nombre, clase}. `ya`: se prepara la vista enseguida; si no, solo si ya estaba hecha
+     Lo que siga igual que en el documento del que salio va marcado encima de la hoja (nucleo/coteja.py).
      LivPapel.mira()                 al volver a la ventana: si lo has cambiado en Word, la tarjeta se pone al dia
    manos = {pide(cuerpo), foto(id, pagina), cambia(texto), quita(), pintada()}. Lo que hay lo sabe el servidor (nucleo/papel.py). */
 const LivPapel = (() => {
@@ -36,9 +37,38 @@ function grande(d, foto, desde){
   if(va && desde > 1 && va.scrollIntoView) va.scrollIntoView();
 }
 
+// Hecho sobre otro: los datos que siguen como alli. Lo que casi nunca se repite, a la vista; los montos y contactos, plegados.
+const A_LA_VISTA = 4;
+function cotejo(c, nombre, cambia, bien){
+  if(!c) return [];
+  const caja = [], n = c.datos.length + c.mas, altos = c.datos.filter(x => x.alto).slice(0, A_LA_VISTA), otros = c.datos.filter(x => !altos.includes(x));
+  const falta = c.faltan ? (c.faltan === 1 ? 'Queda 1 dato «Por confirmar».' : 'Quedan ' + c.faltan + ' datos «Por confirmar».') : '';
+  const fila = x => {
+    const li = crea('li'), que = crea('span', 'vd-que', x.dice), manos = crea('span', 'vd-hace');
+    if(x.donde) que.append(crea('small', '', ' · ' + x.donde));
+    manos.append(boton('mq-liso', 'Cambiarlo', () => cambia('En «' + nombre + '», cambia «' + x.dice + '»' + (x.donde ? ' (' + x.donde + ')' : '') + ' por ')), boton('mq-liso', 'Está bien', () => bien(x.id, false)));
+    if(c.fijo){ const s = boton('mq-liso', 'Siempre va así', () => bien(x.id, true)); s.title = 'No me lo marques más en los documentos de este formato'; manos.append(s); }
+    li.append(que, manos);
+    return li;
+  };
+  const lista = de => { const u = crea('ul'); u.append(...de.map(fila)); return u; };
+  if(c.sin_tocar) return [crea('p', 'vd-ojo', 'Todavía es igual que «' + c.con + '»: no se le ha cambiado nada.')];
+  if(!n) return [crea('p', falta ? 'vd-ojo' : 'callado', falta || 'Comparado con «' + c.con + '»: no veo ningún dato del anterior.')];
+  caja.push(crea('p', 'vd-ojo', (n === 1 ? 'Revisa 1 dato que sigue' : 'Revisa ' + n + ' datos que siguen') + ' como en «' + c.con + '».' + (falta ? ' ' + falta : '')));
+  if(altos.length) caja.push(lista(altos));
+  if(otros.length){
+    const mas = crea('details'), cuantos = otros.length + c.mas;
+    mas.open = !altos.length && otros.length <= A_LA_VISTA;
+    mas.append(crea('summary', '', altos.length ? (cuantos === 1 ? 'Y 1 más' : 'Y ' + cuantos + ' más') : 'Ver cuáles'), lista(otros));
+    if(c.mas) mas.append(crea('p', 'callado', c.mas === 1 ? 'Hay 1 más que no cabe aquí.' : 'Hay ' + c.mas + ' más que no caben aquí.'));
+    caja.push(mas);
+  }
+  return caja;
+}
+
 function tarjeta(d, manos, ya){
   const t = crea('section', 'pa pa-boceto vd'), dice = crea('p', 'callado'), sub = crea('p', 'callado'), caja = crea('div', 'vd-marco'), marco = boton('vd-ver', '', () => { if(d.paginas) grande(d, n => manos.foto(d.id, n), pagina); });
-  const barra = crea('div', 'mq-barra'), donde = crea('span', 'vd-donde'), pie = crea('div', 'pa-abajo'), cabeza = crea('div', 'mq-cabeza');
+  const barra = crea('div', 'mq-barra'), donde = crea('span', 'vd-donde'), pie = crea('div', 'pa-abajo'), cabeza = crea('div', 'mq-cabeza'), igual = crea('div', 'vd-coteja');
   let pagina = 1, pedido = 0, puesta = '', sello = '', ocupado = false;
   t.ariaLabel = 'Documento ' + d.nombre;
   dice.setAttribute('role', 'status');
@@ -77,7 +107,13 @@ function tarjeta(d, manos, ya){
     marco.disabled = true;
     marco.replaceChildren(crea('span', 'vd-sin', porque));
   }
-  const pon = x => { d = {...d, ...x}; sello = d.sello || sello; };
+  const pon = x => { d = {...d, ...x}; sello = d.sello || sello; compara(); };
+  function compara(){
+    const hay = cotejo(d.coteja, d.nombre, manos.cambia, async (dato, siempre) => {
+      try{ pon(await manos.pide({id:d.id, hace:'bien', dato, siempre})); }catch(e){ di(llano(e), true); }
+    });
+    igual.replaceChildren(...hay); igual.hidden = !hay.length;
+  }
   async function prepara(){
     const mio = ++pedido;
     sin('Preparando la vista…');
@@ -86,6 +122,7 @@ function tarjeta(d, manos, ya){
     catch(e){
       if(mio !== pedido) return;
       sin('No he podido preparar la vista: ' + llano(e));
+      if(d.coteja === undefined) manos.pide({id:d.id, hace:'lee'}).then(y => { if(!y.cerrado) pon(y); }, () => {});
       barra.hidden = false; hoja.hidden = true; barra.replaceChildren(boton('', 'Probar otra vez', () => { barra.replaceChildren(hoja, ver); return prepara(); }));
       return;
     }
@@ -121,7 +158,8 @@ function tarjeta(d, manos, ya){
     boton('', 'Carpeta', () => haz({hace:'carpeta'})),
     boton('', 'Cerrar', async () => { try{ await manos.pide({id:d.id, hace:'cierra'}); }catch(e){ di(llano(e), true); return; } quita(); }));
   caja.append(marco);
-  t.append(cabeza, pie, dice, caja, barra);              // los botones, arriba: lo primero que se busca es sacarlo
+  igual.hidden = true;
+  t.append(cabeza, pie, dice, igual, caja, barra);              // los botones, arriba: lo primero que se busca es sacarlo
   rotulo();
   vivas.add(t);
   // De un chat que se vuelve a abrir: lo que ya este hecho se ve; lo demas espera a que lo pidas, que cada vista arranca Word.

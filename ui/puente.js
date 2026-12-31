@@ -1673,11 +1673,15 @@ function cuentaCorreo(x){
   if(!estado?.nube)LivParte.fuera(x.texto,{titulo:x.titulo,tag:'liv-correo',abre});
   vigila();
 }
-// Se ha entrado tocando un aviso de la tablet o el teléfono: se abre lo suyo. true si ya está, y no hay que volver a intentarlo.
-async function abreAviso(id){
+// Se ha entrado tocando un aviso de la tablet o el teléfono: se abre lo suyo. true si ya está; null si no había red: se vuelve a intentar.
+async function abreAviso(id,basta){
   let x;
   try{x=(await dame('nube',{avisos:{abre:id}})).avisos.abre}
-  catch(e){if(e.codigo==='SESION_FUERA')return false;fallo(e);return true}
+  catch(e){
+    if(e.codigo==='SESION_FUERA')return false;
+    if(!e.codigo&&!basta){aviso('No llego a LIV ahora mismo. Lo abro en cuanto pueda.',true);return null}
+    fallo(e);return true;
+  }
   if(!x)return true;                                 // de hace días: se queda donde estaba
   LivAjustes.cierra();
   aviso();

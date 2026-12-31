@@ -3978,6 +3978,13 @@ test('En la tablet dice una vez que se ha actualizado, y qué trae; recién dada
   t.v.caja.ofrece.aviso('¿Te aviso?',[{texto:'Sí',hace(){}}]);
   assert.match(t.dice(),/actualizado/,'lo que se ofrece no lo tapa');
 });
+test('Tocar un aviso sin red no lo da por visto; y cuando LIV contesta que no, sí',async()=>{
+  let mal=Error('No llego a LIV.');
+  const t=await enNube({rutas:{nube:()=>{if(mal)throw mal;return {avisos:{abre:{que:'balance',titulo:'Cómo ha ido',texto:'x'}}}}}});
+  assert.equal(await t.toca('bal'),null);assert.match(t.dice(),/Lo abro en cuanto pueda/);
+  mal=Object.assign(Error('Eso no.'),{codigo:'RARO'});assert.equal(await t.toca('bal'),true);
+  mal=null;assert.equal(await t.toca('bal'),true);assert.doesNotMatch(t.dice(),/Lo abro en cuanto/);
+});
 test('Tocar un aviso abre su panel, y lo que solo se puede leer se lee',async()=>{
   const CHAT='t_'+'a'.repeat(12);
   const abren={cita:{que:'cita',n:4,dia:'2027-03-12',di:''},bal:{que:'balance',titulo:'Cómo ha ido',texto:'x'},dia:{que:'dia',dia:'2027-03-10',titulo:'Agenda',texto:'En 10 minutos: Visita.'},pc:{que:'ella',titulo:'LIV ha terminado',texto:'«Limpia el plano»: Está en tu PC.'},

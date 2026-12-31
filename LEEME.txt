@@ -823,6 +823,21 @@ datos. No tienes que repetirlo: «hazme el estado de pago de la Torre Norte».
   puede leerlo, pero no hacer otros sobre él.
 - Se quedan en este PC y entran en la copia de seguridad.
 
+LO QUE QUEDÓ DEL ANTERIOR. Un documento hecho sobre otro se compara con aquel
+cada vez que LIV lo cambia, y en su tarjeta se marca lo que sigue igual: el
+cliente, la obra, la fecha, un número, un RUT, un monto, o que nombra otro de
+tus proyectos. LIV también lo ve y lo corrige antes de darlo por hecho.
+- «Cambiarlo» te deja escrita la orden: pones el dato nuevo y la mandas.
+- «Está bien» lo quita de ese documento. «Siempre va así» lo quita de todos los
+  de ese formato: tu cuenta del banco, un precio fijo.
+- No marca lo tuyo (los textos de tus empresas), lo del proyecto del documento,
+  la fecha de hoy ni lo que sale de una fórmula. Solo avisa: no cambia nada.
+- Compara datos, no frases: un párrafo entero del anterior no lo marca, salvo
+  que nombre otro proyecto. Dale una leída antes de enviarlo.
+- «¿Qué cambió entre estas dos revisiones?» compara dos Word, Excel o PDF: lo
+  que cambia, lo nuevo, lo que ya no está y lo que sigue igual.
+- La comparación se hace en este PC y no cuesta nada.
+
 ARCHIVAR UN ENTREGABLE: «archiva la memoria como entregable del hospital».
 Guarda una copia en la carpeta «Entregables» del proyecto, con su revisión, y
 lo apunta en la bitácora. Te lo enseña antes y espera tu clic. Nunca pisa una
