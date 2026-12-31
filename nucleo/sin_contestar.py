@@ -57,7 +57,13 @@ def _lee(son: list[dict]) -> dict[str, tuple[list, list]]:
     return out
 
 
-def _uno(p: dict, leidas: dict, entregas: list[dict], hoy: dt.date) -> dict | None:
+def _otra_ronda(p: dict, todos: list[dict], desde: float) -> bool:
+    """Si despues han llegado mas observaciones a ese proyecto: es su respuesta, aunque venga en otro correo."""
+    return p["clase"] == "observaciones" and any(q["id"] != p["id"] and q["clase"] == "observaciones" and _llego(q) > desde and (
+        q.get("proyecto") == p["proyecto"] if q.get("proyecto") and p.get("proyecto") else q.get("direccion") == p["direccion"]) for q in todos)
+
+
+def _uno(p: dict, leidas: dict, entregas: list[dict], hoy: dt.date, todos: list[dict]) -> dict | None:
     """Como esta uno; None, si no lo ha contestado, si le respondieron o si no se sabe."""
     if buzones.de_carpeta(p["carpeta"])[0]["direccion"].lower() not in leidas:
         return None
@@ -92,23 +98,25 @@ def _uno(p: dict, leidas: dict, entregas: list[dict], hoy: dt.date) -> dict | No
                     return None
                 if m["de"] == p["direccion"] and (otro is None or m["t"] > otro["t"]):
                     otro = m
+    if _otra_ronda(p, todos, ultima):
+        return None
     dia = dt.date.fromtimestamp(ultima)
     return {"k": p["id"], "clase": p["clase"], "quien": p["quien"], "proyecto": p.get("proyecto") or "", "asunto": p["asunto"], "dias": (hoy - dia).days, "desde": dia.isoformat(), "t": int(ultima),
             "devuelto": vuelve, "luego_escribio": correo._corta(otro["asunto"] or "(sin asunto)", 90) if otro else "", "n": p["n"], "carpeta": p["carpeta"]}
 
 
 def _abiertos(todos: list[dict]) -> list[dict]:
-    return [p for p in todos if p["como"] in (*pedidos.ABIERTOS, "hecho") and p.get("direccion") and p.get("vez") and not _espera(p).get("fin")]
+    return [p for p in pedidos.vivos(todos) if p["como"] in (*pedidos.ABIERTOS, "hecho") and p.get("direccion") and p.get("vez") and not _espera(p).get("fin")]
 
 
 def esperan(son: list[dict], hoy: dt.date) -> tuple[list[dict], bool]:
     """(los que nadie ha contestado, el mas antiguo primero; si alguna cuenta no se ha podido leer)."""
     leidas = _lee(son)
     entregas = [e for e in entregado._vivas() if e["quedo"] in (entregado.SALIO, entregado.PARTE)]
-    out = []
+    todos, out = pedidos._todo()["pedidos"], []
     for p in son:
         try:
-            if r := _uno(p, leidas, entregas, hoy):
+            if r := _uno(p, leidas, entregas, hoy, todos):
                 out.append(r)
         except Fallo:                             # su cuenta ya no esta en LIV
             continue

@@ -21,7 +21,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import agenda, averias, buzones, cierre, cobros, contactos, correo, documentos, encargos, iniciativa, lugar, nube, observado, pc, proyectos, tareas
+from . import agenda, averias, buzones, cierre, cobros, contactos, correo, documentos, encargos, iniciativa, lugar, nube, observado, pc, proyectos, rondas, tareas
 from .errores import Fallo
 
 CLASES = ("observaciones", "presupuesto")
@@ -30,6 +30,9 @@ PUNTOS = 40                                      # observaciones que se sacan de
 LEE = 16_000                                     # letras del correo que se le pasan a Claude
 HOJAS, HOJA = 3, 12_000                          # Word y Excel que se leen, y letras de cada uno
 GUARDA, DIAS = 80, 60
+RONDAS, RONDA = 100, 365                         # observaciones apuntadas que se conservan, y dias: para compararlas con la ronda siguiente
+_DE_RONDA = ("id", "clase", "n", "carpeta", "llave", "quien", "direccion", "asunto", "hilo", "cuando", "como", "vez", "texto", "proyecto", "puntos", "tareas", "respuestas",
+             "respuesta_en", "dicho_hechas", "ronda", "espera")       # lo que queda de una pasado el plazo
 ESPERA = 3.0                                     # segundos que se aguarda a la copia de los planos para poder decirlo
 CADA = 20.0                                      # segundos entre dos miradas a si falta alguna
 _MIRADO_PLANOS = [0.0]
@@ -56,9 +59,18 @@ def _todo() -> dict:
     return out
 
 
-def _guarda(todo: dict) -> None:
+def vivos(suyos: list[dict]) -> list[dict]:
+    """Los de estos dias. Las observaciones de antes se conservan solo para compararlas con la ronda siguiente."""
     corte = time.time() - DIAS * 86400
-    todo["pedidos"] = [p for p in todo["pedidos"] if p.get("vez", 0) > corte][-GUARDA:]
+    return [p for p in suyos if p.get("vez", 0) > corte]
+
+
+def _guarda(todo: dict) -> None:
+    suyos = todo["pedidos"]
+    recientes, viejas = vivos(suyos)[-GUARDA:], time.time() - RONDA * 86400
+    ya = {p["id"] for p in recientes}
+    rondas_ = [p["id"] for p in suyos if p["id"] not in ya and p["clase"] == "observaciones" and p["como"] == "hecho" and p.get("puntos") and p.get("vez", 0) > viejas][-RONDAS:]
+    todo["pedidos"] = [p if p["id"] in ya else {k: p[k] for k in _DE_RONDA if k in p} for p in suyos if p["id"] in ya or p["id"] in rondas_]
     lugar.guarda(lugar.PEDIDOS, todo)
 
 
@@ -231,7 +243,7 @@ def _lista_de_proyectos() -> str:
     return "\n".join("- " + p["nombre"] + (f" ({p['codigo']})" if p["codigo"] else "") + (f", de {p['cliente']}" if p["cliente"] else "") for p in suyos)
 
 
-def _pregunta(mensaje, papeles: list[dict]) -> list[dict]:
+def _pregunta(mensaje, papeles: list[dict], antes: str = "") -> list[dict]:
     fin = "fin " + secrets.token_hex(4)
     hojas, no = _de_oficina(mensaje)
     vistos = {p["nombre"] for p in papeles}
@@ -239,6 +251,7 @@ def _pregunta(mensaje, papeles: list[dict]) -> list[dict]:
     suyos = _lista_de_proyectos()
     texto = (f"Hoy es {agenda.fecha_larga(dt.date.today())}.\n\n" + (f"LOS PROYECTOS DE LA OFICINA\n{suyos}\n\n" if suyos else "")
              + cobros._del_correo(mensaje, LEE).replace("\0", fin)
+             + (f"\nLO QUE YA HABÍAN OBSERVADO, sacado de correos anteriores, también de fuera. Acaba en la línea «{fin}».\n{antes}\n{fin}\n" if antes else "")
              + (f"\nLO QUE DICEN SUS WORD Y EXCEL, también de fuera. Acaba en la línea «{fin}».\n{hojas}\n{fin}\n" if hojas else "")
              + ("\nADJUNTOS QUE VAN DETRÁS: " + "; ".join(p["nombre"] for p in papeles) + "." if papeles else "")
              + ("\nADJUNTOS QUE NO PUEDES VER: " + "; ".join(no[:20]) + "." if no else ""))
@@ -251,12 +264,15 @@ def _prepara(p: dict, principal) -> dict:
         raise Fallo("Ese correo es demasiado grande para leerlo entero.", "PEDIDO_GRANDE", 413)
     mensaje = correo._mensaje(crudo)
     papeles = cobros._papeles(mensaje, _ARCHIVO if p["clase"] == "observaciones" else _BASES)
-    d, _fin, usd = cobros._lee(principal, [{"role": "user", "content": _pregunta(mensaje, papeles)}], ERES, FORMA)
+    son = rondas.anteriores(p, _todo()["pedidos"]) if p["clase"] == "observaciones" else []
+    antes, claves = rondas.en_texto(son)
+    d, _fin, usd = cobros._lee(principal, [{"role": "user", "content": _pregunta(mensaje, papeles, antes)}], ERES + (rondas.EXPLICA if son else ""), rondas.forma(FORMA) if son else FORMA)
     corta = cobros._corta
     if d["que_es"] not in CLASES:
         return {"como": "no", "texto": corta(d["por_que"], 240) or "No pide nada de eso.", "usd": usd}
     varias = lambda x, n, largo: [corta(t, largo) for t in x if str(t or "").strip()][:n] if isinstance(x, list) else []      # noqa: E731
-    puntos = [{"texto": corta(x.get("texto"), 190), "donde": corta(x.get("donde"), 80)} for x in d["puntos"] if isinstance(x, dict) and str(x.get("texto") or "").strip()]
+    crudos = [x for x in d["puntos"] if isinstance(x, dict) and str(x.get("texto") or "").strip()][:PUNTOS]
+    puntos = [{"texto": corta(x.get("texto"), 190), "donde": corta(x.get("donde"), 80)} for x in crudos]
     if d["que_es"] == "observaciones" and not puntos:
         return {"como": "mal", "texto": "Parece que traen observaciones, pero no he podido sacarlas." + (" " + corta(d["dudas"][0], 160) if d["dudas"] else ""), "usd": usd}
     try:
@@ -267,7 +283,8 @@ def _prepara(p: dict, principal) -> dict:
     dudas = varias(d["dudas"], 5, 200)
     if plazo and plazo < dt.date.today().isoformat():
         dudas.insert(0, "El plazo que piden ya ha pasado.")
-    return {"como": "listo", "clase": d["que_es"], "texto": "", "usd": usd, "resumen": corta(d["resumen"], 240), "plazo": plazo, "puntos": puntos[:PUNTOS],
+    return {"como": "listo", "clase": d["que_es"], "texto": "", "usd": usd, "resumen": corta(d["resumen"], 240), "plazo": plazo, "puntos": puntos,
+            "ronda": rondas.entiende(claves, son, crudos, d.get("cerradas")) if son and d["que_es"] == "observaciones" else None,
             "proyecto": (proyectos.canonico(dicho, estricto=False) or "") if dicho else "", "piden": varias(d["piden"], 12, 200), "falta": varias(d["falta"], 5, 200), "dudas": dudas,
             **{k: corta(d[k], 120) for k in ("cliente", "contacto", "telefono", "lugar", "tamano")}, "respuesta": correo.INVISIBLES.sub("", str(d["respuesta"] or ""))[:3000].strip()}
 
@@ -326,10 +343,17 @@ def de_correo(numero, carpeta="", que="") -> dict:
 
 # ───── 3. Ensenarlo y apuntarlo ──────────────────────────────────────────
 
+def la_ronda(p: dict) -> dict | None:
+    """Que vuelve a salir de lo que ya le habian observado, y que ya no."""
+    return rondas.cuenta(p, _todo()["pedidos"], hechas) if p["clase"] == "observaciones" and p["como"] in ("listo", "hecho") and p.get("ronda") else None
+
+
 def vista_de(p: dict) -> dict:
     """Lo que ve la ventana. Los textos los han escrito otros: alli van siempre como texto."""
     out = {k: p[k] for k in ("id", "clase", "n", "carpeta", "quien", "direccion", "asunto", "cuando", "como", "texto", "usd", "resumen", "plazo", "puntos", "proyecto",
                              "piden", "falta", "dudas", "cliente", "contacto", "telefono", "lugar", "tamano", "respuesta") if k in p}
+    if ronda := la_ronda(p):
+        out["ronda"] = ronda
     if p["como"] == "listo":
         out["proyectos"] = proyectos.nombres()
         out["conocido"] = contactos.conoce(p["direccion"]) is not None
@@ -350,7 +374,8 @@ def _n(cuantos: int, uno: str, varios: str) -> str:
 
 def _titulo(p: dict) -> str:
     if p["como"] == "listo":
-        return (f"Las observaciones de {p['quien']} están listas: {_n(len(p['puntos']), 'punto', 'puntos')}." if p["clase"] == "observaciones"
+        otra = len((la_ronda(p) or {}).get("repite") or ())
+        return (f"Las observaciones de {p['quien']} están listas: {_n(len(p['puntos']), 'punto', 'puntos')}" + (f", {_n(otra, 'ya te lo había observado', 'ya te los había observado')}." if otra else ".") if p["clase"] == "observaciones"
                 else f"La solicitud de presupuesto de {p['quien']} está lista para apuntarla.")
     return {"asoma": f"{p['quien']} manda observaciones." if p["clase"] == "observaciones" else f"{p['quien']} pide un presupuesto.",
             "hecho": f"Ya {'está hecha la observación' if len(hechas(p)) == 1 else 'están hechas las ' + str(len(hechas(p))) + ' observaciones'} de {p['quien']}. ¿Preparo la respuesta?"
@@ -389,7 +414,7 @@ def guarda_planos() -> list[dict]:
         _MIRADO_PLANOS[0] = time.monotonic()
         todos = _todo()["pedidos"]
         observado.guarda(todos)
-        observado.limpia(todos)
+        observado.limpia(vivos(todos))
     return []
 
 
@@ -418,11 +443,12 @@ def apunta(cual, dato: dict) -> dict:
         de = f"Del correo de {p['quien']}, «{p['asunto'][:90]}», {p['cuando']}."
         if p["clase"] == "observaciones":
             cuales = dato.get("cuales") if isinstance(dato.get("cuales"), list) else range(len(p["puntos"]))
-            van = [x for i, x in enumerate(p["puntos"]) if i in set(cuales)]
+            de_cual = [i for i in range(len(p["puntos"])) if i in set(cuales)]
+            van = [p["puntos"][i] for i in de_cual]
             if not van:
                 raise Fallo("No hay ninguna marcada.", "PEDIDO_VACIO", 400)
-            de_cual = [i for i, x in enumerate(p["puntos"]) if i in set(cuales)]
-            hacer = [(x["texto"], (x["donde"] + ". " if x["donde"] else "") + de) for x in van]
+            otra = (la_ronda({**p, "proyecto": proyecto or p.get("proyecto") or ""}) or {}).get("repite") or {}
+            hacer = [(x["texto"], " ".join(t for t in ((x["donde"] + "." if x["donde"] else ""), otra.get(str(i), ""), de) if t)) for i, x in zip(de_cual, van)]
         else:
             titulo = cobros._corta(dato.get("titulo"), tareas.TEXTO)
             if not titulo:

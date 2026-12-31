@@ -2787,6 +2787,15 @@ body:not([data-escena="charla"]) #hablado:has(>.pa:last-child)>:not(:last-child)
 .pe-hechos small{display:inline-block;margin-right:5px;font-size:13px;color:var(--apagado)}
 .pe-hechos small.co-bien{color:var(--bien)}
 .pe-hechos textarea,.pe-hechos input,.pe-hechos select{width:100%;padding:8px 11px;border:1px solid var(--borde);border-radius:10px;background:var(--hueco);color:var(--texto);font:inherit;font-size:15px;line-height:1.4}
+.pe-ronda{display:grid;gap:7px;margin:0 0 12px;padding:12px 14px;border-radius:12px;background:var(--hueco);font-size:14.5px;line-height:1.45}
+.pe-ronda p{margin:0}
+.pe-cuentas{display:flex;flex-wrap:wrap;gap:4px 16px;color:var(--suave)}
+.pe-cuentas .pe-vuelve{font-weight:600;color:var(--aviso-hondo)}
+.pe-ronda summary{width:max-content;font-weight:600;color:var(--enlace);cursor:pointer}
+.pe-ronda ul{display:grid;gap:4px;margin:6px 0;padding:0 0 0 18px}
+.pe-puntos small.pe-otra,.pe-hechos small.pe-otra{display:block;margin:4px 0 0;font-size:13.5px;line-height:1.4;color:var(--suave)}
+.pe-hechos small.pe-otra{margin:-2px 0 8px}
+.pe-otra b{margin-right:2px;font-weight:600;color:var(--aviso-hondo)}
 .pe-planos{display:grid;gap:7px;margin:0 0 14px;padding:12px 14px;border-radius:12px;background:var(--hueco);font-size:14.5px;line-height:1.45}
 .pe-planos ul{display:grid;gap:6px;margin:0;padding:0;list-style:none}
 .pe-planos p{margin:0}

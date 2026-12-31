@@ -76,12 +76,37 @@ function tarjeta(p, manos){
     fila.append(campo('Proyecto', s), campo(p.plazo ? 'Para cuándo' : 'Para cuándo (no lo dicen)', dia));
     return {fila, lee:() => ({proyecto:s.value, para:dia.value})};
   }
+  // Contra la ronda anterior: que vuelve a salir, que da por bueno y que ya no menciona.
+  const otraVez = nota => { const s = crea('small', 'pe-otra'); s.append(crea('b', '', 'Repetida'), ' ' + nota); return s; };
+  function ronda(){
+    const r = p.ronda;
+    if(!r) return null;
+    const caja = crea('div', 'pe-ronda'), n = Object.keys(r.repite).length, cuentas = crea('p', 'pe-cuentas');
+    const pone = (cuantos, uno, varios, clase) => { if(cuantos) cuentas.append(crea('span', clase || '', cuantos + ' ' + (cuantos === 1 ? uno : varios))); };
+    pone(n, 'vuelve a salir', 'vuelven a salir', 'pe-vuelve');
+    pone(r.nuevas, 'nueva', 'nuevas');
+    pone(r.cerradas.length, 'dada por buena', 'dadas por buenas', 'co-bien');
+    pone(r.calla.length, 'que ya no menciona', 'que ya no menciona');
+    const abre = (titulo, textos, pie) => {
+      if(!textos.length) return null;
+      const d = crea('details'), ul = crea('ul');
+      ul.append(...textos.map(t_ => crea('li', '', t_)));
+      d.append(crea('summary', '', titulo), ul);
+      if(pie) d.append(crea('p', 'callado', pie));
+      return d;
+    };
+    caja.append(...[crea('b', '', 'Ya te observaron este proyecto el ' + r.dia), cuentas, abre('Lo que da por bueno', r.cerradas),
+      abre('Lo que ya no menciona', r.calla, 'Que no lo nombre no quiere decir que lo apruebe.')].filter(Boolean));
+    return caja;
+  }
   function observaciones(){
     const d = donde(), ul = crea('ul', 'pe-puntos'), hace = boton('lleno', '', () => manda({que:'apunta', id:p.id, ...manda_()}));
-    const marcas = p.puntos.map(x => {
+    const otra = (p.ronda && p.ronda.repite) || {};
+    const marcas = p.puntos.map((x, k) => {
       const li = crea('li'), l = crea('label'), i = crea('input'), s = crea('span', '', x.texto);
       i.type = 'checkbox'; i.checked = true; i.onchange = cuenta;
       if(x.donde) s.append(crea('small', '', x.donde));
+      if(otra[k]) s.append(otraVez(otra[k]));
       l.append(i, s); li.append(l); ul.append(li);
       return i;
     });
@@ -92,7 +117,7 @@ function tarjeta(p, manos){
     }
     manda_ = () => ({...d.lee(), cuales:marcas.map((i, k) => i.checked ? k : -1).filter(k => k >= 0)});
     cuenta();
-    return [[p.resumen ? crea('p', '', p.resumen) : null, d.fila, ul, lista('Ojo con', p.dudas, 'co-dudas')], [hace, responde(), correo(), boton('', 'Descartar', () => quita(false))]];
+    return [[p.resumen ? crea('p', '', p.resumen) : null, ronda(), d.fila, ul, lista('Ojo con', p.dudas, 'co-dudas')], [hace, responde(), correo(), boton('', 'Descartar', () => quita(false))]];
   }
   function presupuesto(){
     const d = donde(), titulo = crea('input'), partes = [];
@@ -212,6 +237,7 @@ function tarjeta(p, manos){
     hoja.puntos.forEach((x, k) => {
       const li = crea('li'), que = crea('p', '', x.texto), hizo = crea('textarea'), en = crea('input'), como = crea('select'), fila = crea('div', 'pe-donde'), deHizo = crea('p', 'pe-mio'), deLamina = crea('p', 'pe-mio'), deIgual = crea('p', 'pe-igual');
       if(x.donde) que.append(' ', crea('small', '', x.donde));
+      const otra = x.antes ? otraVez(x.antes) : null;
       if(x.tarea !== null) que.append(' ', crea('small', x.tarea ? 'co-bien' : '', x.tarea ? 'Tarea hecha' : 'Tarea pendiente'));
       hizo.rows = 2; hizo.maxLength = 600; hizo.value = x.hecho; hizo.placeholder = 'Qué se hizo'; hizo.ariaLabel = 'Qué se hizo en la observación ' + (k + 1);
       en.type = 'text'; en.maxLength = 80; en.value = x.lamina; en.placeholder = 'Lámina o documento'; en.ariaLabel = 'Lámina de la observación ' + (k + 1);
@@ -229,7 +255,7 @@ function tarjeta(p, manos){
       x.notas();
       hizo.oninput = () => suyo('hecho', 'mio', hizo.value); en.oninput = () => suyo('lamina', 'mia', en.value);
       hizo.onchange = en.onchange = guarda; como.onchange = () => { x.estado = como.value; x.notas(); guarda(); };
-      fila.append(en, como); li.append(que, hizo, deHizo, fila, deLamina, deIgual); ol.append(li);
+      fila.append(en, como); li.append(...[que, otra, hizo, deHizo, fila, deLamina, deIgual].filter(Boolean)); ol.append(li);
     });
     cuenta();
     let sobre = null;
@@ -261,7 +287,7 @@ function tarjeta(p, manos){
   }
   function hechoObserva(){
     const lista_ = p.documento ? crea('p', 'co-bien', 'La respuesta está en «' + p.documento + '».') : null;
-    return [[crea('p', p.documento ? '' : 'co-bien', p.texto || 'Apuntado.'), copias(), van(), lista_],
+    return [[crea('p', p.documento ? '' : 'co-bien', p.texto || 'Apuntado.'), ronda(), copias(), van(), lista_],
       [...(p.documento && !p.lejos ? [contesta(), respuesta('')] : [respuesta('lleno'), responde()]), boton('', 'Listo', manos.quita), boton('', 'Ver las tareas', () => manos.ve({tema:'agenda'}))]];
   }
   const PINTA = {

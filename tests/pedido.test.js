@@ -273,3 +273,24 @@ test('Lo que nadie ha contestado: a quién, cuántos días y qué se puede hacer
   await da(t.boton('Visto'));
   assert.equal(visto.quitada,1);
 });
+
+test('Otra ronda: cuántas vuelven a salir, cuáles son nuevas y cuáles ya no menciona; cada repetida lleva qué se contestó',async()=>{
+  const ronda={dia:'12/12/2026',repite:{1:'Ya la observó el 12/12/2026. Pusiste «Resuelta»: <b>x</b>.'},nuevas:1,cerradas:[],calla:['CL-05: Indicar la pendiente']};
+  const {P,manos}=monta();
+  const t=P.tarjeta(OBS({ronda}),manos), caja=t.todos().find(e=>e.className==='pe-ronda'), [uno,dos]=t.todos().find(e=>e.className==='pe-puntos').querySelectorAll('li');
+  assert.match(caja.textContent,/Ya te observaron este proyecto el 12\/12\/2026 1 vuelve a salir 1 nueva 1 que ya no menciona Lo que ya no menciona CL-05: Indicar la pendiente Que no lo nombre no quiere decir que lo apruebe/);
+  assert.doesNotMatch(caja.textContent,/por buen/);
+  assert.doesNotMatch(uno.textContent,/Repetida/);
+  assert.match(dos.textContent,/Repetida  Ya la observó el 12\/12\/2026\. Pusiste «Resuelta»: <b>x<\/b>/);
+  assert.equal(P.tarjeta(OBS(),manos).todos().some(e=>e.className==='pe-ronda'),false,'la primera ronda no dice nada');
+});
+
+test('Al preparar la respuesta, la repetida recuerda qué se contestó la otra vez',async()=>{
+  const x=(i,antes)=>({i,texto:'Punto '+i,donde:'',antes,tarea:true,hecho:'',lamina:'',estado:'resuelta',quita:[],propone:{}});
+  const {P,manos}=monta(d=>d.que==='respuesta'?{puntos:[x(0,''),x(1,'Ya la observó el 12/12/2026. No la apuntaste.')],planos:[],sin_antes:[],documento:'',lejos:false,usd:0,mira:false}:{});
+  const t=P.tarjeta(OBS({como:'hecho',texto:'2 tareas apuntadas.',documento:'',hechas:2,apuntadas:2,lejos:false}),manos);
+  t.boton('Preparar la respuesta').onclick();await pausa();
+  const [uno,dos]=t.todos().find(e=>e.className==='pe-hechos').querySelectorAll('li');
+  assert.doesNotMatch(uno.textContent,/Repetida/);
+  assert.match(dos.textContent,/Repetida  Ya la observó el 12\/12\/2026\. No la apuntaste\./);
+});

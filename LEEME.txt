@@ -1393,6 +1393,16 @@ encima de la lista de correos.
   . Para enviarlo, díselo en ese chat: contesta a ese correo con el documento
     adjunto, y sale con tu clic.
   . Desde la tablet se lo pides a tu PC, que es donde están tus documentos.
+- OTRA RONDA DE OBSERVACIONES. Si ya te habían observado ese proyecto, al leer
+  el correo LIV compara con las rondas anteriores (las tres últimas) y te dice:
+  . Las que vuelven a salir, con el día en que te las hicieron, qué contestaste y
+    en qué lámina. También sale en la tarea y al preparar la respuesta.
+  . Las nuevas, las que da por buenas, si lo dice, y las que ya no menciona. Que
+    no la nombre no quiere decir que la apruebe.
+  . Sabe que es otra ronda por la conversación, por el proyecto, o porque escribe
+    la misma empresa. Va en la misma lectura: cuesta casi lo mismo.
+  . Compara con las que hayas apuntado con LIV; las guarda un año. Lo decide
+    Claude leyendo los textos: si algo no te cuadra, abre el correo.
 - RESPONDER LAS OBSERVACIONES: cuando acabas las tareas de un correo, LIV te lo
   dice una vez. También está siempre en la tarjeta y en el propio correo, con
   «Preparar la respuesta».
