@@ -112,6 +112,15 @@ PANELES = {"ella": "la pantalla principal", "agenda": "el calendario, las tareas
            "charla": "el sitio de trabajo, con la conversación entera y el programa con el que se está"}
 
 
+POR_APROBAR = re.compile(r"aprobar|clic|pendiente|preparad|escrit|redactad", re.I)
+
+
+def el_por_aprobar(a: dict) -> bool:
+    """Si pide ver el correo que espera su clic, y no su buzon: «muestramelo» a secas, con uno esperando, es ese."""
+    cual = str(a.get("cual") or "").strip()
+    return str(a.get("panel") or "").strip().lower() == "correo" and (not cual or bool(POR_APROBAR.search(cual)))
+
+
 def _muestra(a: dict) -> str:
     """Lo que pide `mostrar`: comprueba que existe y se lo apunta a la ventana. No cuenta lo que ha escrito otra gente."""
     panel, cual = str(a.get("panel") or "").strip().lower(), str(a.get("cual") or "").strip()
@@ -149,6 +158,9 @@ def _muestra(a: dict) -> str:
             mas["correo"] = {"sitio": cual.lower(), **({"cuenta": buzones.elige(a["cuenta"])["direccion"]} if a.get("cuenta") else {})}
             dicho += f", en «{cual.lower()}»"
         elif cual:
+            if POR_APROBAR.search(cual):
+                raise Fallo("En esta conversación no hay ningún correo esperando su clic. Si lo guardaste en borradores, está en panel correo, cual «borradores»; si no, "
+                            "escríbelo con enviar_correo y lo verá aquí.", "MOSTRAR", 404)
             raise Fallo("De un correo hace falta su n.º: búscalo antes con `correo`.", "MOSTRAR", 400)
     vista.pon(tema=panel, **mas)
     return dicho + "."
@@ -699,9 +711,10 @@ CATALOGO = (
         ("numero",), ajeno=True),
     Herramienta(
         "enviar_correo",
-        "Envía un correo desde la cuenta de la persona. No sale al llamarla: ella ve el correo "
-        "entero en la pantalla y tiene que aprobarlo; dile en una frase a quién va y qué dice, y "
-        "termina. Para contestar a un correo pon su n.º en `responde_a`: el destinatario y el "
+        "Escribe un correo y se lo enseña entero en esta misma conversación, para que lo lea, lo corrija y lo apruebe. "
+        "No sale al llamarla: ella tiene que aprobarlo con su clic. Úsala siempre que quiera un correo, diga «envía», «prepárame», «redáctame», "
+        "«déjame escrito», «contéstale» o «muéstrame cómo quedaría»: ahí mismo puede enviarlo, cambiarlo o dejarlo en borradores. "
+        "Dile en una frase a quién va y qué dice, y termina. Para contestar a un correo pon su n.º en `responde_a`: el destinatario y el "
         "asunto salen solos. Las direcciones tienen que ser de verdad: sácalas de sus correos o "
         "pregúntaselas, nunca las inventes. Escribe el texto completo, como lo escribiría ella, "
         "y firma con su nombre.",
@@ -711,9 +724,9 @@ CATALOGO = (
         ("texto",), permiso=True, propone=ejecuta_correo.propone, corrige=ejecuta_correo.corrige),
     Herramienta(
         "guardar_borrador",
-        "Deja un correo escrito en los borradores de su correo, sin enviarlo, para que lo revise y "
-        "lo mande ella desde su programa de correo. Mismos datos que enviar_correo. Úsala cuando "
-        "pida «prepárame», «déjame escrito» o «redáctame» un correo sin decir que lo envíes. Un borrador no se cambia: si lo rehaces "
+        "Guarda un correo en los borradores de su correo, sin enviarlo y SIN enseñárselo aquí. Mismos datos que enviar_correo. "
+        "Úsala solo si dice «borradores» o que lo mandará ella desde otro programa; si pide prepararlo o redactarlo sin más, "
+        "es enviar_correo, que se lo enseña. Un borrador no se cambia: si lo rehaces "
         "(para añadirle las imágenes, por ejemplo) queda otro, y le dices que borre el anterior.",
         CORREO_ESCRIBE, _borrador, lambda a: "borrador de correo · " + _a_quien(a) + _con_que(a),
         ("texto",)),
@@ -1279,7 +1292,8 @@ CATALOGO = (
         "Pone en la ventana de LIV lo que la persona quiere ver: un panel y, dentro de él, un día, una cita, un "
         "proyecto, un contacto, una reunión, un correo o un programa. Úsala siempre que pida ver algo («muéstramela», "
         "«ábreme enero», «enséñame el proyecto del hospital», «no la veo») o volver a la pantalla principal; para verte a ti o un gesto "
-        "tuyo es `moverse`. Solo "
+        "tuyo es `moverse`. Un correo que le has escrito y espera su clic no está en su bandeja: panel correo y cual «por aprobar», "
+        "y sale en esta conversación. Solo "
         "cambia lo que se ve. Después confírmalo con dos o tres palabras.",
         {"panel": {"type": "string", "enum": list(PANELES), "description":
                    "Cuál: " + "; ".join(f"{k}, {v}" for k, v in PANELES.items()) + "."},
@@ -1287,7 +1301,7 @@ CATALOGO = (
                                          "de la semana. Para ver un mes, su día 1."},
          "cual": {**TEXTO, "description": "Opcional. Qué enseñar dentro: el n.º de la cita, del proyecto, del contacto, de la "
                                           "reunión o del correo, o unas palabras suyas (del correo, solo su n.º, o "
-                                          "«enviados», «borradores» o «entrada»). En monday, el tablero. En conexiones, el programa; en charla, el programa con el que se va a "
+                                          "«enviados», «borradores», «entrada» o «por aprobar»). En monday, el tablero. En conexiones, el programa; en charla, el programa con el que se va a "
                                           "trabajar («vamos a trabajar en Revit»)."},
          "carpeta": {**TEXTO, "description": "Solo con un correo que no está en la entrada, o si tiene varias cuentas: su carpeta, tal como la da `correo`."},
          "cuenta": {**TEXTO, "description": "Solo en el correo y si tiene varias cuentas: la empresa o la dirección."}},

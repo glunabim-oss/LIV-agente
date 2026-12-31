@@ -4,6 +4,7 @@
      LivPermisos.conecta(manos)     una vez, con lo que presta el puente
      LivPermisos.pon(ev, alDecidir) la tarjeta de un permiso. Si ya esta puesta, no se repite
      LivPermisos.pon(ev, null, vieja) la misma, corregida: ocupa el sitio de `vieja`
+     LivPermisos.ensena(ev)         otra vez a la vista, porque la persona ha pedido verla
      LivPermisos.quita(n)           ya no vale; devuelve si estaba
      LivPermisos.vista(n)           si ya se ha ensenado alguna vez, aunque ya se haya contestado
      LivPermisos.aclara(o)          un cambio que LIV no sabe como quedo, o que no llego a salir */
@@ -79,7 +80,7 @@ function pon(ev, alDecidir, vieja){
   if(!alDecidir) vistas.add(ev.n);
   const caja = crea('div', 'permiso'), claro = ev.claro;
   const partes = [claro ? enClaro(claro, ev.detalle) : crea('p', '', 'LIV pide permiso · ' + ev.ve)];
-  const si = boton(claro && claro.si || 'hazlo', () => decide(true)), no = boton(claro ? 'No, déjalo como está' : 'déjalo', () => decide(false));
+  const si = boton(claro && claro.si || (ev.carta ? 'enviarlo' : 'hazlo'), () => decide(true)), no = boton(claro ? 'No, déjalo como está' : ev.carta ? 'no enviarlo' : 'déjalo', () => decide(false));
   // Los avisos con que empieza un correo por aprobar van pegados a los botones: arriba se los lleva el texto al recorrerlo.
   const avisos = ev.bandeja && !claro ? (/^(?:OJO: [^\n]*\n+)+/.exec(ev.detalle || '') || [''])[0] : '';
   const detalle = (ev.detalle || '').slice(avisos.length);
@@ -114,6 +115,18 @@ function pon(ev, alDecidir, vieja){
   // Un correo se puede cambiar aqui mismo. Lo cambiado vuelve como tarjeta nueva, y es esa la que se aprueba.
   const cambia = ev.carta && !alDecidir ? boton('corregir', edita) : null;
   if(cambia) cambia.title = 'Cambiar el texto, a quién va o las imágenes, sin pedírselo a LIV';
+  // O dejarlo escrito sin enviarlo. Primero se guarda, y solo entonces se cierra la tarjeta: si no se pudo, sigue aqui.
+  const aparta = cambia && manos.borrador ? boton('a borradores', async () => {
+    const todos = [si, no, cambia, aparta];
+    for(const b of todos) b.disabled = true;
+    malo.hidden = true;
+    try{ await manos.borrador({n:ev.n, huella:ev.huella}); }
+    catch(e){ for(const b of todos) b.disabled = false; malo.hidden = false; malo.textContent = manos.sinCodigo(e); return; }
+    await decide(false);
+  }) : null;
+  if(aparta) aparta.title = 'Guardarlo en los borradores de tu correo, sin enviarlo';
+  const malo = crea('p', 'pm-ojo');
+  malo.hidden = true;
   let marco = null;
   function edita(){
     if(marco){ marco.showModal(); return; }                  // la cerro sin decidir: sigue como la dejo
@@ -156,10 +169,15 @@ function pon(ev, alDecidir, vieja){
   // Un codigo se explica largo y hay que recorrerlo: lo que hay que mirar bien va pegado a los botones, siempre a la vista.
   if(claro && claro.codigo && claro.ojo) partes.push(crea('p', 'pm-ojo', claro.ojo.join(' ')));
   if(avisos) partes.push(crea('p', 'pm-ojo', avisos.trim().replace(/\n+/g, '\n')));
-  caja.append(...partes, si, no, ...(cambia ? [cambia] : []));
+  caja.append(...partes, ...(aparta ? [malo] : []), si, no, ...(cambia ? [cambia] : []), ...(aparta ? [aparta] : []));
   if(claro && ev.detalle && !claro.abre) caja.append(laOrden(ev.detalle, false, claro.codigo));      // debajo de los botones: abrirla no los esconde
   if(!alDecidir) cajas.set(ev.n, caja);
   if(vieja) manos.releva(vieja, caja, ev.hilo); else manos.cuelga(caja, ev.hilo);
+}
+// Pedir verla: si ya esta puesta, baja al final de la conversacion, que es lo que se tiene delante; si no, se pone.
+function ensena(ev){
+  const c = cajas.get(ev.n);
+  if(c) manos.cuelga(c, ev.hilo); else pon(ev);
 }
 function quita(n){
   const c = cajas.get(n);
@@ -224,5 +242,5 @@ function aclara(o){
 function escena(cual){
   for(const c of dudas.values()) if(c.luego) c.className = cual === 'charla' ? 'permiso aclara' : 'permiso-luego';
 }
-return Object.freeze({conecta, pon, quita, aclara, escena, vista:n => vistas.has(n)});
+return Object.freeze({conecta, pon, ensena, quita, aclara, escena, vista:n => vistas.has(n)});
 })();

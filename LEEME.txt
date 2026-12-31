@@ -1297,9 +1297,12 @@ Lo que hace y lo que no:
   abierta, nunca en el disco.
 - Leer no cambia nada en tu buzón: no marca los correos como leídos, no los
   mueve y no los borra. LIV no puede borrar correo.
-- LO QUE ESCRIBE LIV ESPERA SIEMPRE TU CLIC. Antes de que salga ves el
-  correo entero: de quién, a quién, el asunto, el texto y los adjuntos. Si
-  dices que no, no sale. Un correo de más de 10.000 letras no lo envía,
+- LO QUE ESCRIBE LIV LO VES EN LA MISMA CONVERSACIÓN, y espera siempre tu clic.
+  Da igual que digas «envíale», «prepárame» o «redáctame»: sale el correo
+  entero, con de quién, a quién, el asunto, el texto, la firma y los adjuntos.
+  «Enviarlo» lo manda; «No enviarlo» lo descarta; «Corregir» lo cambia; «A
+  borradores» lo guarda en tu carpeta de borradores sin enviarlo. Si la tarjeta
+  se quedó arriba, dile «muéstramelo» y la vuelve a traer. Un correo de más de 10.000 letras no lo envía,
   porque no cabría entero a la vista: puede dejártelo como borrador.
 - CORREGIRLO TÚ MISMO. En la tarjeta, «Corregir» abre el correo: cambia a quién
   va, el asunto o el texto, sube, baja o quita una imagen, escribe su pie, o
@@ -1327,7 +1330,8 @@ Lo que hace y lo que no:
   Con el cerebro en «Automático», el Claude capaz las mira una vez con detalle
   (planos y letra pequeña) y el trabajo sigue con el económico. Un borrador no
   se puede cambiar: si pides añadirle algo, LIV deja otro y te lo dice.
-- «Déjalo en borradores» lo guarda en tu carpeta de borradores sin enviar.
+- «Guárdalo en borradores», dicho así, lo deja directamente en tu carpeta de
+  borradores, sin enseñártelo aquí.
 - NINGÚN CORREO SE ENVÍA DOS VECES SOLO. LIV apunta cada uno antes de que
   salga. Si se corta la conexión antes de entregarlo, te dice que no ha salido.
   Si se corta con el correo ya en camino, no lo sabe, y te lo dice: lo busca en

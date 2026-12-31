@@ -108,6 +108,19 @@ class SaleTests(Correos):
         self.assertEqual(almacen.lista(9), [])
 
 
+class SeVeTests(unittest.TestCase):
+    def test_asking_to_prepare_a_mail_shows_it_and_drafts_are_only_when_named(self):
+        """Lo que se le dice al modelo: con «preparame» se iba a borradores y la persona no veia nada."""
+        manos = herramientas.por_nombre()
+        for palabra in ("prepárame", "redáctame", "déjame escrito", "en esta misma conversación"):
+            self.assertIn(palabra, manos["enviar_correo"].para)
+        self.assertNotIn("prepárame", manos["guardar_borrador"].para)
+        self.assertIn("solo si dice «borradores»", manos["guardar_borrador"].para)
+        for cual, es in (("", True), ("por aprobar", True), ("el preparado", True), ("entrada", False), ("borradores", False), ("enviados", False), ("12", False)):
+            self.assertEqual(herramientas.el_por_aprobar({"panel": "correo", "cual": cual}), es, cual)
+        self.assertFalse(herramientas.el_por_aprobar({"panel": "agenda"}))
+
+
 class CortesTests(Correos):
     def test_a_cut_before_the_text_is_known_not_to_have_gone_and_can_be_sent_again(self):
         for orden in ("MAIL", "RCPT", "DATA"):

@@ -579,6 +579,9 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
             # Ha cambiado el correo en su tarjeta. No sale nada: vuelve la tarjeta nueva, y es esa la que se aprueba.
             de = a.de_permiso(dato.get("n"))
             self._responde(_json({**a.agente(de).corrige(dato.get("n"), str(dato.get("huella") or ""), dato), **({"hilo": de} if de else {})}))
+        elif ruta == "permiso_borrador":
+            # El correo de la tarjeta, a los borradores de su cuenta. No sale; la tarjeta se cierra despues, con su «no».
+            self._responde(_json({"dice": a.agente(a.de_permiso(dato.get("n"))).a_borradores(dato.get("n"), str(dato.get("huella") or ""))}))
         elif ruta == "sesion":
             # Al abrir, al recargar o si se corto: el turno desde donde se quedo, y lo que espera a la persona.
             self._responde(_json(a.sigue(str(dato.get("turno") or ""), dato.get("sec"), "turno" not in dato, dato.get("hilo"), str(dato.get("pedido") or ""))))

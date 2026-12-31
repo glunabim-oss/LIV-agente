@@ -905,6 +905,31 @@ class PiezasDelCorreoTests(Caso):
         self.pide("/api/permiso", {"n": nueva["n"], "si": True, "huella": nueva["huella"]})
         self.assertEqual(len(self.s.salida.enviados), 1)
 
+    def test_a_prepared_mail_is_seen_in_the_chat_shown_again_and_left_in_drafts(self):
+        usa = lambda nombre, args, cual: respuesta([{"type": "tool_use", "id": cual, "name": nombre, "input": args}], "tool_use")        # noqa: E731
+        fin = respuesta([{"type": "text", "text": "Lo tienes ahí."}])
+        self.abre(usa("mostrar", {"panel": "correo", "cual": "por aprobar"}, "t0"), fin,
+                  usa("enviar_correo", {"para": "luis@prueba.test", "asunto": "Planta", "texto": "Hola.\nAna"}, "t1"), fin, usa("mostrar", {"panel": "correo"}, "t2"), fin,
+                  usa("mostrar", {"panel": "correo", "cual": "entrada"}, "t3"), fin, fin)
+        nada = self.turno(dato={"texto": "muéstrame el que has escrito"})
+        self.assertIn("no hay ningún correo esperando", next(e for e in nada if e["t"] == "accion" and not e["ok"])["dice"])
+        pide = next(e for e in self.turno(dato={"texto": "prepárame un correo para Luis"}) if e["t"] == "permiso")
+        otra = self.turno(dato={"texto": "muéstramelo"})
+        self.assertEqual(next(e for e in otra if e["t"] == "ensena")["tarjeta"]["huella"], pide["huella"])
+        self.assertFalse([e for e in otra if e.get("tema")], "no se va al panel de Correo")
+        self.assertEqual(next(e for e in self.turno(dato={"texto": "ahora enséñame la bandeja"}) if e["t"] == "accion")["tema"], "correo")
+        self.assertEqual(self.dice("permiso_borrador", {"n": pide["n"], "huella": "otra"})[1]["codigo"], "PERMISO_OTRO")
+        self.assertEqual(self.dice("permiso_borrador", {"n": 99, "huella": pide["huella"]})[1]["codigo"], "PERMISO_NADA")
+        for _ in range(2):                         # dos clics, un borrador
+            codigo, dicho = self.dice("permiso_borrador", {"n": pide["n"], "huella": pide["huella"]})
+            self.assertEqual(codigo, 200, dicho)
+            self.assertIn("Borrador guardado", dicho["dice"])
+        cajon = [c for c in self.s.buzon.carpetas if "orrador" in c or "raft" in c]
+        self.assertEqual([len(self.s.buzon.carpetas[c]) for c in cajon], [1])
+        self.pide("/api/permiso", {"n": pide["n"], "si": False, "huella": pide["huella"]})
+        self.assertEqual((self.dice("sesion", {})[1]["permisos"], self.s.salida.enviados), ([], []))
+        self.assertIn("lo ha dejado en sus borradores", str(self.liv.agente().notas))
+
     def test_what_she_writes_in_the_window_goes_out_and_claude_only_hears_that_it_did(self):
         self.abre()
         dato = {"para": "luis@acme.test", "asunto": "Rejillas", "texto": "El precio es secreto."}

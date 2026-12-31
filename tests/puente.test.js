@@ -27,7 +27,7 @@ class El{
   get textContent(){return this._texto+this.children.map(k=>typeof k==='string'?k:k.textContent).join('')}
   set textContent(v){this._texto=String(v);this.children=[]}
   prepend(...kids){for(const k of kids)k.parent=this;this.children.unshift(...kids)}
-  append(...kids){for(const k of kids){if(typeof k!=='string')k.parent=this;this.children.push(k)}}
+  append(...kids){for(const k of kids){if(typeof k!=='string'){const de=k.parent&&k.parent.children,i=de?de.indexOf(k):-1;if(i>=0)de.splice(i,1);k.parent=this}this.children.push(k)}}      // como el de verdad: lo que ya estaba en un sitio, se mueve
   remove(){if(this.parent)this.parent.children=this.parent.children.filter(k=>k!==this)}
   replaceChildren(...kids){this._texto='';this.children=[];this.append(...kids)}
   showModal(){this.open=true}
@@ -519,8 +519,39 @@ test('Un correo se corrige en su tarjeta: lo cambiado va al servidor y se aprueb
   assert.deepEqual(trozos,['Hola:\n\n1. Ducto.',{foto:2,pie:''},'2. Rejilla.\nAna']);
   assert.equal(cajas().length,1);
   assert.notEqual(cajas()[0],caja);
-  await bot(cajas()[0],'hazlo').onclick();
+  await bot(cajas()[0],'enviarlo').onclick();
   assert.deepEqual(decididos,[{n:7,si:true,huella:'h2'}]);
+});
+
+test('Un correo por aprobar se puede dejar en borradores: se guarda antes de cerrar la tarjeta, y si no se pudo sigue ahí',async()=>{
+  const orden=[];let falla=true;
+  const EV={t:'permiso',n:7,huella:'h1',ve:'enviar correo · Luis',detalle:'Asunto: Cambios\n\nHola',carta:{para:'l@prueba.test',cc:'',asunto:'Cambios',adjuntos:[],trozos:['Hola']}};
+  const v=await abre({turno:()=>[EV,FIN],permiso:c=>{orden.push(['permiso',c]);return [FIN]},
+    permiso_borrador:c=>{orden.push(['borrador',c]);if(falla){falla=false;throw Object.assign(new Error('Tu correo no contesta.'),{codigo:'CORREO_CORTADO'})}return {dice:'Guardado.'}}});
+  await v.escribe('prepárame un correo para Luis');
+  const cajas=()=>v.ids.hablado.children.filter(k=>k.className==='permiso'),bot=t=>cajas()[0].children.find(k=>k.tag==='button'&&k.textContent===t);
+  assert.deepEqual(cajas()[0].children.filter(k=>k.tag==='button').map(k=>k.textContent),['enviarlo','no enviarlo','corregir','a borradores']);
+  await bot('a borradores').onclick();
+  assert.equal(cajas().length,1);
+  assert.ok(cajas()[0].children.some(k=>!k.hidden&&/no contesta/.test(k.textContent)));
+  assert.equal(bot('enviarlo').disabled,false);
+  await bot('a borradores').onclick();
+  assert.equal(cajas().length,0);
+  assert.deepEqual(orden,[['borrador',{n:7,huella:'h1'}],['borrador',{n:7,huella:'h1'}],['permiso',{n:7,si:false,huella:'h1'}]]);
+});
+
+test('«Muéstramelo» trae la tarjeta que espera a la conversación y no cambia de panel',async()=>{
+  const EV={t:'permiso',n:7,huella:'h1',ve:'enviar correo · Luis',detalle:'Asunto: Cambios\n\nHola',tema:'correo',carta:{para:'l@prueba.test',cc:'',asunto:'Cambios',adjuntos:[],trozos:['Hola']}};
+  const v=await abre({turno:()=>[{t:'ensena',tarjeta:EV},{t:'accion',ve:'mostrar el correo',ok:true},FIN]},{estado:CON_CORREO});
+  await v.escribe('muéstramelo');
+  const cajas=()=>v.ids.hablado.children.filter(k=>k.className==='permiso');
+  assert.equal(cajas().length,1,'si no estaba puesta, se pone');
+  const [suya]=cajas();
+  await v.escribe('muéstramelo otra vez');
+  assert.deepEqual([cajas().length,cajas()[0]===suya],[1,true],'y si ya estaba, no sale dos veces');
+  const hijos=v.ids.hablado.children,mia=hijos.findIndex(k=>k===suya);
+  assert.ok(hijos.slice(0,mia).some(k=>/muéstramelo otra vez/.test(k.textContent)),'baja al final, detrás de lo que acaba de pedir');
+  assert.equal(v.doc?.body?.dataset?.escena==='correo',false);
 });
 
 test('Al corregir un correo se le añade una imagen: elegida o pegada, donde está el cursor, y si no se puede se dice',async()=>{

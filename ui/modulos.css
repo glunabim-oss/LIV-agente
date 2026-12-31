@@ -1021,6 +1021,12 @@ body[data-nube] .tr-atajos,body[data-nube][data-trabajo=""] .taller{display:none
 .pie-firma img{display:block;max-width:100%;max-height:130px;height:auto;width:auto;border:1px solid var(--borde);border-radius:8px;background:#fff}
 .permiso .pie-firma{flex:1 1 100%;grid-column:1/-1;padding:0 0 4px}
 :is(.permiso,.redacta)>.pie-firma img{max-height:84px}
+/* Si queda correo por leer mas abajo (o mas arriba), se nota en el borde: nadie aprueba medio correo creyendo que es entero. */
+.permiso pre.pm-correo{background:linear-gradient(var(--hueco) 40%,transparent) top/100% 34px no-repeat local,linear-gradient(transparent,var(--hueco) 60%) bottom/100% 34px no-repeat local,
+  linear-gradient(rgba(10,42,102,.20),transparent) top/100% 9px no-repeat scroll,linear-gradient(transparent,rgba(10,42,102,.26)) bottom/100% 12px no-repeat scroll,var(--hueco)}
+/* Con la firma, el texto cede sitio: que quepan a la vez a quien va, lo que dice y los botones. */
+@media (min-width:701px){.permiso:has(>.pie-firma:not([hidden])) pre.pm-correo{max-height:clamp(26vh,calc(100vh - 590px),56vh)}}
+.permiso .lleva-nota{flex:1 1 220px}
 /* En la columna de al lado, en un renglon: el sitio es para leer el texto y para los botones. */
 body:not([data-escena="charla"]) main>.permiso>.pie-firma:not([hidden]){display:flex;align-items:center;gap:10px}
 body:not([data-escena="charla"]) main>.permiso>.pie-firma small{flex:0 1 auto}

@@ -992,6 +992,7 @@ function pasa(ev){
     case 'mientras': if(repaso)di(ev.d,'pides'); T.parrafo=null; break;       // en vivo ya se escribió al decirlo
     case 'con': if(repaso)conImagenes(ev.d); break;
     case 'permiso': if(!repaso){if(!lejos()){LivTablero.paso({ve:ev.ve,espera:true});LivEscenas.paso(ev);LivInforme.ve('chat')}LivPermisos.pon({...ev,hilo:esChat(T.hilo)?T.hilo:''})} T.parrafo=null; break;
+    case 'ensena': if(!repaso)LivPermisos.ensena({...ev.tarjeta,hilo:esChat(T.hilo)?T.hilo:''}); T.parrafo=null; break;      // «muéstramelo»: su tarjeta, otra vez delante
     case 'retira': LivPermisos.quita(ev.n); break;      // hay otra tarjeta en su lugar
     case 'maqueta': if(!laMaqueta(ev.maqueta.id))ensenaMaqueta(ev.maqueta,true);T.maqueta=ev.maqueta.id;T.parrafo=null;break;
     case 'papel': ensenaPapel(ev.papel,T.hilo);T.papel=ev.papel.id;T.parrafo=null;break;
@@ -1046,7 +1047,7 @@ LivPermisos.conecta({
   decide:(cuerpo,hilo)=>turno('permiso',cuerpo,false,{hilo:hilo||(LivEscenas.cual()==='ella'?'liv':'trabajo')}),
   otraVez:cuerpo=>turno('otra_vez',cuerpo,false,{hilo:hiloDeAqui()==='nuevo'?'trabajo':hiloDeAqui()}),aclara:cuerpo=>dame('aclara',{...cuerpo,chat:esChat(hiloDeAqui())?hiloDeAqui():''}),
   dice:t=>di(t,'hace'),
-  corrige:cuerpo=>dame('permiso_corrige',cuerpo),
+  corrige:cuerpo=>dame('permiso_corrige',cuerpo),borrador:cuerpo=>dame('permiso_borrador',cuerpo),
   firma:(caja,cuenta)=>LivBuzon.pie(caja,cuenta),
   // Una imagen nueva para el correo que se corrige: más pequeña si hace falta, y con lo necesario para verla ya en la hoja.
   nueva:async archivo=>{

@@ -247,6 +247,16 @@ def envia(args: dict, propuesta: Propuesta | None = None) -> str:
     return dicho + " Ha salido como ELLA LO CORRIGIÓ en la tarjeta, y no como lo escribiste."
 
 
+def a_borradores(args: dict, propuesta: Propuesta) -> str:
+    """El correo de la tarjeta, a los borradores de su cuenta y no a quien iba. Con el clic de la persona."""
+    try:
+        args = remite.completa(args)
+        return correo.borrador(args.get("para", ""), args.get("asunto", ""), args.get("texto", ""), args.get("cc", ""), args.get("responde_a"), args.get("carpeta", ""),
+                               args.get("adjuntos"), propuesta.datos.get("cuenta") or args.get("cuenta") or "")
+    except Fallo as fallo:
+        raise correo.llano(fallo) from fallo
+
+
 def corregido(args: dict, propuesta: Propuesta) -> str:
     """Como ha quedado el correo que ha corregido ella, para quien lo escribio: si le pide otra version, parte de esta."""
     c = propuesta.datos["carta"]

@@ -309,6 +309,7 @@ class Agente:
         self.pendientes: dict[int, tuple] = {}     # numero -> (herramienta, sus datos, lo que se enseno)
         self._primero = 0                          # las tarjetas de antes de este turno llegan hasta esta
         self._vio: tuple | None = None             # la tarjeta que tenia delante al pulsar, y su huella
+        self._guardados: dict[int, tuple] = {}     # los correos que ha dejado en borradores: la huella de lo guardado y lo que se dijo
         self.tarjetas: dict[int, dict] = {}        # y su tarjeta, tal como se enseno: al recargar la ventana vuelve igual
         self._numero = 0
         self.gastado = 0.0                 # en esta sesion
@@ -787,6 +788,8 @@ class Agente:
             emite({"t": "accion", "ve": nombre, "ok": False, "dice": "no sé hacer eso"})
             return f"No existe la herramienta {nombre}.", True
         ve = mano.ve(args)
+        if mano.nombre == "mostrar" and caja.el_por_aprobar(args) and (dicho := self._ensena(emite)):
+            return dicho, False
         # Con algo ajeno leido (un correo), lo que ese texto querria conseguir tambien espera un clic.
         espera = mano.espera(args)
         recelo = not espera and self.ajeno and recela(mano, args)
@@ -959,6 +962,37 @@ class Agente:
         finally:
             self.cerrojo.release()
 
+    def a_borradores(self, numero, vista: str) -> str:
+        """El correo que espera su clic, a los borradores. Si no se puede guardar, la tarjeta sigue como estaba; si se puede, la ventana la
+        cierra con un «no» (`_decide`). Pulsarlo dos veces no guarda dos."""
+        if not self.cerrojo.acquire(timeout=2):
+            raise Fallo("Todavía estoy acabando de contestarte. Prueba otra vez en un momento.", "OCUPADA", 409)
+        try:
+            with hilo.dentro(self.chat):
+                if not isinstance(numero, int) or numero not in self.pendientes:
+                    raise Fallo("Eso ya no está esperando tu permiso.", "PERMISO_NADA", 404)
+                vio = self._vio
+                self.comprueba(numero, vista)
+                self._vio = vio
+                mano, args, propuesta = self.pendientes[numero]
+                if mano.nombre != "enviar_correo" or propuesta is None:
+                    raise Fallo("Eso no es un correo.", "PERMISO_FIJO", 409)
+                if self._guardados.get(numero, ("", ""))[0] != vista:
+                    self._guardados[numero] = (vista, ejecuta_correo.a_borradores(copy.deepcopy(args), propuesta))
+                return self._guardados[numero][1]
+        finally:
+            self.cerrojo.release()
+
+    def _ensena(self, emite) -> str:
+        """«Muestramelo», con un correo esperando su clic: se le vuelve a poner delante su tarjeta, sin llevarle a otro panel."""
+        suyas = [n for n, (mano, _a, _p) in self.pendientes.items() if mano.nombre == "enviar_correo"]
+        if not suyas:
+            return ""
+        emite({"t": "ensena", "tarjeta": self.tarjetas[suyas[-1]]})
+        emite({"t": "accion", "ve": "mostrar el correo", "ok": True})
+        return ("El correo que espera su clic está en esta conversación, entero, y se lo acabo de volver a poner delante. "
+                "Dile en pocas palabras que lo tiene ahí. No lo rehagas ni la lleves a su bandeja.")
+
     def otra_vez(self, nombre: str, args: dict, emite) -> bool:
         """Volver a ensenar la tarjeta de algo que se aprobo y no llego a salir. Se prepara de nuevo: el dibujo puede ser otro."""
         with self.cerrojo, hilo.dentro(self.chat):
@@ -1007,9 +1041,13 @@ class Agente:
             hilo.va(ve)                           # si no se puede escribir, no se hace, y la tarjeta sigue ahi
         self.pendientes.pop(int(numero), None)
         self.tarjetas.pop(int(numero), None)
+        guardado = self._guardados.pop(int(numero), None)
         if not si:
-            self.notas.append(f"[La persona dijo que NO a: {ve}. No se ha hecho.]")
-            emite({"t": "accion", "ve": ve + " · no", "ok": True})
+            if guardado:
+                self.notas.append(f"[La persona no ha enviado este correo: lo ha dejado en sus borradores. {ve}. {guardado[1]}]")
+            else:
+                self.notas.append(f"[La persona dijo que NO a: {ve}. No se ha hecho.]")
+            emite({"t": "accion", "ve": ve + (" · guardado en borradores, sin enviar" if guardado else " · no"), "ok": True})
             return {"usd": 0.0, "mes": nube.gasto()["usd"], "segundos": 0.0, "dijo": ""}
         fuera, aparte, claro = "", 0.0, ""
         vista.limpia()
