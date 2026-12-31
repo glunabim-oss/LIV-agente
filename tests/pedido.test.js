@@ -24,7 +24,7 @@ function monta(contesta=()=>({})){
   const ctx={document:{createElement:t=>new El(t)},window:{LIV_COBRO_CADA:2},setTimeout,Object,String,Promise};
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../ui/pedido.js'),'utf8')+'\nthis.P=LivPedido;',ctx);
-  const manos={ve:d=>visto.ido.push(plano(d)),quita:()=>visto.quitada++,pon:c=>{visto.caja=c},responde:x=>visto.carta.push(plano(x)),
+  const manos={ve:d=>visto.ido.push(plano(d)),quita:()=>visto.quitada++,pon:c=>{visto.caja=c},haz:f=>visto.frase=f,responde:x=>visto.carta.push(plano(x)),
     pide:async d=>{visto.pedido.push(plano(d));const r=contesta(d);if(r instanceof Error)throw r;return r}};
   return {P:ctx.P,manos,visto};
 }
@@ -80,6 +80,33 @@ test('Un presupuesto enseña qué piden y qué falta; responder abre la carta es
   t.boton('Apuntar la tarea').onclick();
   await pausa();
   assert.deepEqual(visto.pedido,[{que:'apunta',id:'a1',proyecto:'',para:'',titulo:'Preparar presupuesto: Hidrotec',contacto:true}]);
+});
+test('Hacer el presupuesto: se elige sobre cuál, se dice el precio si se quiere, y va a LIV en palabras',async()=>{
+  const {P,manos,visto}=monta(d=>d.que==='bases'?{bases:[{clave:'f_1',nombre:'Tu formato «Cotización»',detalle:'Acme'},{clave:'a_2',nombre:'PPTO Torre.docx',detalle:''}]}:{frase:'Haz el presupuesto.'});
+  const t=P.tarjeta(PPTO(),manos);
+  t.boton('Hacer el presupuesto').onclick();await pausa();
+  const s=t.querySelectorAll('select')[0], q=t.querySelectorAll('textarea')[0];
+  assert.deepEqual([s.value,s.hijos.map(o=>o.textContent)],['f_1',['Tu formato «Cotización» · Acme','PPTO Torre.docx','Que elija LIV']]);
+  assert.match(t.textContent,/El tuyo no se toca/);
+  t.boton('Volver').onclick();assert.ok(t.boton('Apuntar la tarea'),'volver no pierde la tarjeta');
+  t.boton('Hacer el presupuesto').onclick();await pausa();
+  t.querySelectorAll('select')[0].value='a_2';t.querySelectorAll('textarea')[0].value=' 45 UF ';
+  t.boton('Hacerlo').onclick();await pausa();
+  assert.deepEqual(visto.pedido.at(-1),{que:'oferta',id:'a1',base:'a_2',dicho:'45 UF'});
+  assert.equal(visto.frase,'Haz el presupuesto.');
+  assert.ok(q);
+});
+test('Sin ninguno suyo lo dice; ya hecho, también; y desde la tablet se le pide al PC',async()=>{
+  const {P,manos,visto}=monta(d=>d.que==='al_pc'?{dice:'Pedido a tu PC.'}:{bases:[]});
+  const t=P.tarjeta(PPTO({documento:'Presupuesto Hidrotec.docx'}),manos);
+  assert.match(t.textContent,/Ya hay uno hecho: «Presupuesto Hidrotec\.docx»/);
+  t.boton('Hacer otro presupuesto').onclick();await pausa();
+  assert.match(t.textContent,/No encuentro ningún presupuesto tuyo/);
+  const u=P.tarjeta(PPTO({lejos:true}),manos);visto.pedido.length=0;
+  u.boton('Hacer el presupuesto').onclick();
+  u.boton('Pedírselo a mi PC').onclick();await pausa();
+  assert.deepEqual(visto.pedido,[{que:'al_pc',id:'a1',dicho:''}]);
+  assert.match(u.textContent,/Pedido a tu PC/);
 });
 test('Los ajustes dicen lo que gasta y guardan lo que se marca',async()=>{
   const d={avisa:true,sola:false,callados:['x@y.test'],correo:false}, {P,manos,visto}=monta(()=>d);

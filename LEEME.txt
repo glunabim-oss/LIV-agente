@@ -1338,6 +1338,20 @@ encima de la lista de correos.
   también a la persona en tus contactos.
 - «Responder» abre la respuesta ya escrita. La cambias y la envías tú.
 - No se apunta ni se envía nada sin tu clic, y en Monday no toca nada.
+- HACER EL PRESUPUESTO: con ese botón, en la tarjeta, eliges sobre cuál de los
+  tuyos se hace (un formato guardado, o uno que ya hiciste) y, si quieres, dices
+  el precio y el plazo. LIV lo copia, le cambia los datos en un chat de
+  «Trabajar» y te enseña cómo queda. El tuyo no se toca.
+  . El precio lo pones tú. Si no lo dices, escribe «[Precio por confirmar]» y te
+    lo pregunta: no se lo inventa.
+  . Comprueba las cuentas de las tablas de Word (cantidad por precio, suma, IVA
+    y total) y avisa si no cuadran. En Excel las hacen sus fórmulas.
+  . Busca los tuyos por su nombre: presupuesto, ppto, cotización, propuesta u
+    oferta. No ofrece los de otra de tus empresas si sabe de cuál son, ni lo que
+    está en Descargas, en «Recibidos» o en carpetas de proveedores.
+  . Para enviarlo, díselo en ese chat: contesta a ese correo con el documento
+    adjunto, y sale con tu clic.
+  . Desde la tablet se lo pides a tu PC, que es donde están tus documentos.
 - Cada lectura cuesta unos céntimos de Claude, más si traen muchos planos.
 - Con las palabras a veces se equivoca. Para un correo que no haya señalado,
   dile «sácame las observaciones de este correo».

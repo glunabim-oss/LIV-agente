@@ -940,6 +940,17 @@ test('Lo que piden por correo se avisa callado, sin gastar voz; la tarjeta sale 
   assert.deepEqual(dichos,[]);
 });
 
+test('La primera tarjeta que llega de otra pestaña se ve: su sitio no se cierra por estar aún vacío',async()=>{
+  const p={id:'b1',clase:'presupuesto',n:7,carpeta:'INBOX',como:'asoma',quien:'Luis'}, llega=[[{clase:'pedido',texto:'Luis pide un presupuesto.',pedido:p}]];
+  const e=enEscena(), v=e.v=await abre({pulso:()=>({llamada:false,avisos:[],encargos:[],novedades:llega.shift()||[]})},{prepara:c=>{e.pon(c);c.LivParte={fuera(){}};
+    c.LivPedido={tarjeta(x){const t=c.document.createElement('section');t.pedido=x.id;return t}}}});
+  await v.relojes.find(([,ms])=>ms===1500)[0]();
+  [...v.ids.aviso.children].find(b=>b.textContent==='Ver').onclick();
+  for(let i=0;i<10;i++)await new Promise(r=>setImmediate(r));
+  assert.equal(vm.runInContext('LivTrabajos.abierto()',v.caja),'otras');
+  assert.equal(v.ids.hablado.children.at(-1).pedido,'b1');
+});
+
 test('Algo aprendido se dice sin voz, y se deshace ahí mismo',async()=>{
   const dichos=[], pedido=[], llega=[[{clase:'aprende',titulo:'lo aprendido',texto:'He aprendido: Los planos van en metros.',leccion:3}]];
   const v=await abre({pulso:()=>({llamada:false,avisos:[],encargos:[],novedades:llega.shift()||[]}),aprende:c=>{pedido.push(c);return{encendido:true,caben:80,lecciones:[],quitadas:[]}},di:c=>{dichos.push(c.texto);return wav()}});

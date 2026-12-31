@@ -18,7 +18,7 @@ from typing import Callable
 from .errores import Fallo
 from .propuesta import Propuesta
 from . import (agenda, aprendido, aprueba_acta, archivos, avisos, balance, buzones, cobros, consumo, contactos, correo, coteja, cuaderno, cuenta_obra, declara, diario, documentos, edita, ejecuta_correo, encargos, entrega, entregado, figuras, formatos, gemela,
-               graba_reunion, habilidades, hilo, historial, informes, iniciativa, manejo, membrete, memoria, monday, monday_agentes, monday_tablero, obra_chats, pagado, papel, paginas, pantallas, para_pc, pc,
+               graba_reunion, habilidades, hilo, historial, informes, iniciativa, manejo, membrete, memoria, monday, monday_agentes, monday_tablero, obra_chats, ofertas, pagado, papel, paginas, pantallas, para_pc, pc,
                pedidos, personalidad, plano, porcobrar, programas, proyectos, remite, repartir, reuniones, reuniones_vista, rutinas, tablero, taller, tareas, tiempo, vinculos, vista, whatsapp)
 
 
@@ -1707,6 +1707,17 @@ CATALOGO = (
          "otro": {"type": "boolean", "description": "true solo si pide a propósito uno igual al que ya se hizo hoy."}},
         lambda a: porcobrar.dice(a.get("proyecto")) if a.get("que") == "pendientes" else cuenta_obra.usa(a, _dejado), cuenta_obra.ve, ("que",), sale=True,
         recela=lambda a: a.get("que") == "pagado"),
+    Herramienta(
+        "presupuesto",
+        "Hace el presupuesto que han pedido por correo, sobre uno de los suyos: copia el que ella eligió y te da lo que piden y lo que lleva el documento. Úsala para «haz el presupuesto del "
+        "correo n.º…» o «prepárale la cotización», cuando el correo ya esté leído (si no, antes pedido_de_correo). Luego, con editar_word o editar_excel sobre esa ruta y en UNA sola llamada, cambia "
+        "todo: cliente, proyecto, fecha, número, alcance, partidas, plazos. LOS PRECIOS LOS PONE LA PERSONA: si no te los ha dicho, escribe «[Precio por confirmar]» en cada uno, también en los "
+        "totales, y al acabar pregúntaselos; puedes proponerle uno en el chat si dices de qué presupuesto suyo sale y por qué se parece. No prometas en el documento nada que no te haya dicho ella "
+        "(plazos, garantías, visitas). Al acabar, di en dos frases qué falta para poder enviarlo. No lo envíes hasta que lo diga.",
+        {"correo": {"type": "integer", "description": "El n.º del correo donde lo piden."},
+         "sobre": {**TEXTO, "description": "Solo si te lo han dado a elegir: la clave (f_… o a_…) del documento que se sigue."},
+         "otro": {"type": "boolean", "description": "true: ya hay uno hecho para ese correo y quiere otro distinto."}},
+        lambda a: ofertas.usa(a, _dejado), ofertas.ve, (), sale=True, ajeno=True),
 )
 
 # La busqueda en internet la hace Anthropic en sus servidores: aqui solo se pide.
@@ -1741,7 +1752,7 @@ SIN_TEMA = ("recordar", "olvidar", "habilidad", "guardar_habilidad", "borrar_hab
             "abrir", "ver_pantalla", "ejecutar", "usar_el_pc", "plano_autocad",
             # Un documento se ve en la misma conversacion (papel.py): no hay que irse a «Archivos».
             "escribir_archivo", "editar_word", "editar_excel", "pdf_de_revision",
-            "cambios_en_planos", "repartir", "informe", "lo_aprendido", "al_pc", "ordenar_chats", "membrete", "formato", "comparar_documentos", "estado_de_pago")
+            "cambios_en_planos", "repartir", "informe", "lo_aprendido", "al_pc", "ordenar_chats", "membrete", "formato", "comparar_documentos", "estado_de_pago", "presupuesto")
 # Con estas se esta trabajando: la ventana pasa a «Trabajar», que es donde se ve lo que se va haciendo.
 TRABAJA = ("usar_programa", "usar_el_pc", "modelar_aparte", "plano_autocad", "informe")
 _TEMA = {nombre: tema_ for tema_, nombres in TEMAS.items() for nombre in nombres}

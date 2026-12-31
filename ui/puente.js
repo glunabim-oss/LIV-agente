@@ -238,7 +238,12 @@ function repite(id,x){
 }
 const quitados=new Set();                              // los modelos que ya has quitado de delante
 // Lo de otras pestañas: se abre en «Trabajar», en su sitio de la lista.
-async function verOtras(){LivTrabajos.otras(true);await LivTrabajos.abre('otras');LivEscenas.pon('charla')}
+// La tarjeta que se va a ver puede no estar puesta todavía: mientras se va, el sitio cuenta como ocupado. Si no, se cerraba vacío.
+let yendo=0;
+async function verOtras(){
+  yendo++;
+  try{LivTrabajos.otras(true);await LivTrabajos.abre('otras');LivEscenas.pon('charla')}finally{yendo--}
+}
 async function verHilo(hilo){
   if(hilo==='liv')LivEscenas.pon('ella');
   else if(!esChat(hilo))await verOtras();
@@ -248,7 +253,7 @@ const hayDe=hilo=>[...$('hablado').children].some(k=>k.hilo===hilo);
 function miraHilos(){
   const aqui=hiloDeAqui(), todos=[...$('hablado').children];
   document.body.classList.toggle('hablando',todos.some(k=>!k.hilo||k.hilo===aqui));
-  LivTrabajos.otras(todos.some(k=>k.hilo==='trabajo'));
+  LivTrabajos.otras(yendo>0||todos.some(k=>k.hilo==='trabajo'));
 }
 // Lo del turno que cuenta algo cambia de hilo, desde tu petición.
 function pasaA(nuevo){
@@ -658,6 +663,8 @@ function ensenaPedido(p){
   const pieza=LivPedido.tarjeta(p,{pide:async datos=>{const d=await dame('pedidos',datos);if(datos.que==='apunta')vigila();return d},
     ve:va=>{aviso();LivEscenas.paso({ok:true,pedido:true,...va})},
     responde:x=>{aviso();LivEscenas.responde(x)},
+    // El presupuesto se hace en un chat suyo: se abre uno y se le pide ahí.
+    haz:async frase=>{aviso();await LivTrabajos.abre('');LivEscenas.pon('charla');$('dicho').value=frase;await $('barra').onsubmit({preventDefault(){}})},
     quita:()=>{pieza.remove();aviso();miraHilos()}});
   hilo.append(deHilo(pieza,'trabajo'));
   miraHilos();
@@ -1906,7 +1913,7 @@ const MANOS={
   // Lo que pide el panel de un tema: el mes de la agenda o el buzón. Va del PC a la ventana, no al modelo.
   escena:cuerpo=>dame('escena',cuerpo),
   repasaCorreo:cuerpo=>dame('correo_repasa',cuerpo),
-  llega:cual=>{LivPermisos.escena(cual);miraHilos();miraTurno();if(cual==='charla'){LivTrabajos.trae();if(LivTrabajos.abierto()==='otras'&&!hayDe('trabajo'))LivTrabajos.abre('')}if(avisoDe==='trabajo'&&cual==='charla')aviso()},
+  llega:cual=>{LivPermisos.escena(cual);miraHilos();miraTurno();if(cual==='charla'){LivTrabajos.trae();if(LivTrabajos.abierto()==='otras'&&!yendo&&!hayDe('trabajo'))LivTrabajos.abre('')}if(avisoDe==='trabajo'&&cual==='charla')aviso()},
   esTrabajo:()=>esTrabajo(),
   // Dejar una frase empezada en la barra, para que la acabes tú.
   chat:id=>{LivEscenas.pon('charla');LivTrabajos.abre(id)},chatNuevo:async de=>{if(await LivTrabajos.deProyecto(de))LivEscenas.pon('charla')},

@@ -97,8 +97,9 @@ def _lo_ultimo(donde: str, tope: int = 15) -> str:
         f"{c.path} · {max(1, c.stat().st_size // 1024)} KB · {time.strftime('%d/%m/%Y %H:%M', time.localtime(cuando))}" for cuando, c in hay[:tope])
 
 
-def anda(palabras: list[str], sitios: list[Path], tope: int, segundos: float) -> tuple[list[Path], bool, bool]:
-    """Lo que lleva todas las palabras en el nombre; si se ha dejado algo por mirar, y si ha sido por falta de tiempo."""
+def anda(palabras: list[str], sitios: list[Path], tope: int, segundos: float, vale=None) -> tuple[list[Path], bool, bool]:
+    """Lo que lleva todas las palabras en el nombre; si se ha dejado algo por mirar, y si ha sido por falta de tiempo.
+    `vale`: ademas, que el nombre lo cumpla."""
     hallados, limite = [], time.monotonic() + segundos
     ya = {os.path.normcase(str(s)) for s in sitios}      # Documentos puede estar dentro de OneDrive: una sola vez
     for raiz in sitios:
@@ -106,7 +107,7 @@ def anda(palabras: list[str], sitios: list[Path], tope: int, segundos: float) ->
             carpetas[:] = [c for c in carpetas
                            if c.lower() not in SALTA and not c.startswith(".")]
             for item in carpetas + ficheros:
-                if all(p in pc.plano(item) for p in palabras):
+                if all(p in pc.plano(item) for p in palabras) and (vale is None or vale(item)):
                     hallados.append(Path(actual) / item)
             carpetas[:] = [] if len(Path(actual).relative_to(raiz).parts) >= FONDO else [
                 c for c in carpetas if os.path.normcase(os.path.join(actual, c)) not in ya]

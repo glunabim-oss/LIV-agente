@@ -2,7 +2,7 @@
 /* Lo que piden por correo: observaciones a un proyecto o un presupuesto. La tarjeta y sus ajustes.
      LivPedido.tarjeta(p, manos)    desde que asoma hasta que queda apuntado; se repinta sola
      LivPedido.ajustes(manos)       la caja de Ajustes
-   manos = {pide(datos), ve(donde), quita(), responde(carta), pon(caja)}. Las tareas se apuntan con su boton; la respuesta se
+   manos = {pide(datos), ve(donde), quita(), responde(carta), haz(frase), pon(caja)}. Las tareas se apuntan con su boton; la respuesta se
    abre en la hoja del correo y la envia la persona. Los textos los han escrito otros: siempre como texto. */
 const LivPedido = (() => {
 const crea = (tag, clase, texto) => { const e = document.createElement(tag); if(clase) e.className = clase; if(texto) e.textContent = texto; return e; };
@@ -35,10 +35,10 @@ function tarjeta(p, manos){
   const t = crea('section', 'pa co pe-carta');
   t.ariaLabel = 'Un correo que pide algo';
   t.pedido = p.id;
-  let ocupado = false, dicho = '', manda_ = () => ({});
+  let ocupado = false, dicho = '', manda_ = () => ({}), hoja = null;
   const dice = crea('p', 'callado');
   dice.setAttribute('role', 'status');
-  const pon = nuevo => { p = nuevo; dibuja(); };
+  const pon = nuevo => { p = nuevo; if(p.como !== 'listo' && p.como !== 'hecho') hoja = null; dibuja(); };
   async function manda(cuerpo, vuelve){
     if(ocupado) return;
     ocupado = true; dicho = ''; dice.textContent = 'Un momento…';
@@ -104,10 +104,33 @@ function tarjeta(p, manos){
       l.append(guarda, s); partes.push(l);
     }
     manda_ = () => ({...d.lee(), titulo:titulo.value, contacto:!!(guarda && guarda.checked)});
-    return [[p.resumen ? crea('p', '', p.resumen) : null,
+    return [[p.resumen ? crea('p', '', p.resumen) : null, yaHay(),
       datos([['Cliente', p.cliente], ['Contacto', p.contacto], ['Teléfono', p.telefono], ['Lugar', p.lugar], ['Tamaño', p.tamano], ['Lo quieren', fecha(p.plazo)]]),
       lista('Qué piden', p.piden), lista('Falta por saber', p.falta), campo('Tarea', titulo), d.fila, ...partes, lista('Ojo con', p.dudas, 'co-dudas')],
-      [boton('lleno', 'Apuntar la tarea', () => manda({que:'apunta', id:p.id, ...manda_()})), responde(), correo(), boton('', 'Descartar', () => quita(false))]];
+      [oferta('lleno'), boton('', 'Apuntar la tarea', () => manda({que:'apunta', id:p.id, ...manda_()})), responde(), correo(), boton('', 'Descartar', () => quita(false))]];
+  }
+  // El documento: se elige sobre cual, y se le pide a LIV en un chat suyo. Nada de esto toca lo que hubiera.
+  const oferta = clase => boton(clase, p.documento ? 'Hacer otro presupuesto' : 'Hacer el presupuesto', () => {
+    if(p.lejos){ hoja = {bases:[]}; dibuja(); return; }
+    manda({que:'bases', id:p.id}, d => { hoja = d; dibuja(); });
+  });
+  const yaHay = () => p.documento ? crea('p', 'co-bien', 'Ya hay uno hecho: «' + p.documento + '». Está en su chat de «Trabajar».') : null;
+  function haciendo(){
+    const s = crea('select'), que = crea('textarea'), hay = hoja.bases;
+    s.append(...hay.map(b => opcion(b.clave, b.nombre + (b.detalle ? ' · ' + b.detalle : ''))), ...(hay.length ? [opcion('', 'Que elija LIV')] : []));
+    s.value = hay.length ? hay[0].clave : '';
+    que.rows = 3; que.maxLength = 1500; que.value = hoja.dicho || '';
+    que.placeholder = 'Por ejemplo: son 45 UF, 20 días, 50 % al empezar';
+    que.oninput = () => { hoja.dicho = que.value; };
+    const sigue = p.lejos ? crea('p', 'callado', 'Lo hace tu PC, que es donde están tus presupuestos. Cuando esté encendido y con LIV abierta.')
+      : hay.length ? campo('Sobre cuál lo hago', s) : crea('p', 'callado', 'No encuentro ningún presupuesto tuyo en Word o Excel. LIV te pedirá uno para seguirlo.');
+    return [[crea('p', '', 'Copio el que elijas y le cambio los datos. El tuyo no se toca, y no se envía nada.'), sigue, campo('Precio, plazo o lo que deba saber', que),
+      crea('p', 'callado', 'Si no pones el precio, lo dejo «[Precio por confirmar]» y te lo pregunto.')],
+      [boton('lleno', p.lejos ? 'Pedírselo a mi PC' : 'Hacerlo', () => {
+        const dice_ = que.value.trim();
+        if(p.lejos) manda({que:'al_pc', id:p.id, dicho:dice_}, d => { hoja = null; dibuja(); dice.textContent = d.dice; });
+        else manda({que:'oferta', id:p.id, base:s.value, dicho:dice_}, d => { hoja = null; dibuja(); manos.haz(d.frase); });
+      }), boton('', 'Volver', () => { hoja = null; dibuja(); })]];
   }
   const PINTA = {
     asoma:() => [[crea('p', '', p.clase === 'presupuesto' ? 'Si quieres, lo leo con sus adjuntos y te digo qué piden, para cuándo y qué falta por preguntar.'
@@ -115,13 +138,13 @@ function tarjeta(p, manos){
       [boton('lleno', 'Prepararlo', () => manda({que:'prepara', id:p.id})), correo(), boton('', 'No es eso', () => quita(false))]],
     leyendo:() => [[crea('p', 'co-leyendo', 'Leo el correo y sus adjuntos…')], [correo(), boton('', 'Dejarlo', () => quita(false))]],
     listo:() => p.clase === 'presupuesto' ? presupuesto() : observaciones(),
-    hecho:() => [[crea('p', 'co-bien', p.texto || 'Apuntado.')], [boton('lleno', 'Listo', manos.quita), responde(), boton('', 'Ver las tareas', () => manos.ve({tema:'agenda'}))]],
+    hecho:() => [[crea('p', 'co-bien', p.texto || 'Apuntado.'), yaHay()], [boton('lleno', 'Listo', manos.quita), ...(p.clase === 'presupuesto' ? [oferta('')] : []), responde(), boton('', 'Ver las tareas', () => manos.ve({tema:'agenda'}))]],
     no:() => [[crea('p', '', 'No veo que pidan nada de eso. ' + (p.texto || ''))], [boton('lleno', 'Vale', () => quita(false)), correo(), boton('', 'No avisar de este remitente', () => quita(true))]],
     mal:() => [[crea('p', 'co-mal', p.texto || 'No he podido leerlo.')], [boton('lleno', 'Volver a probar', () => manda({que:'prepara', id:p.id})), correo(), boton('', 'Descartar', () => quita(false))]],
   };
   function dibuja(){
     const alto = crea('div', 'co-cabeza'), abajo = crea('div', 'pa-abajo');
-    const [cuerpo, botones] = (PINTA[p.como] || PINTA.mal)();
+    const [cuerpo, botones] = hoja ? haciendo() : (PINTA[p.como] || PINTA.mal)();
     alto.append(crea('p', 'pa-dia', ROTULO[p.clase] || 'Correo'), crea('h3', '', p.quien || 'Sin nombre'), crea('p', 'pa-dia', p.asunto || ''));
     abajo.append(...botones);
     if(p.usd > 0) abajo.append(crea('span', 'co-costo', 'Claude ' + p.usd.toFixed(3).replace('.', ',') + ' $'));

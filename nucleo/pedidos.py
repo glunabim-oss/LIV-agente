@@ -7,6 +7,7 @@ Como los pagos (cobros.py), en tres pasos:
    siempre si ella lo ha encendido.
 3. Ensenarlo. Una tarjeta con lo que piden, para cuando y lo que falta por saber. Con su clic se apuntan las tareas; la
    respuesta se abre escrita en la hoja del correo, y la envia ella.
+El presupuesto en si lo hace nucleo/ofertas.py.
 
 En Monday no se toca nada. Lo que dice el correo es de fuera: son datos, y nunca ordenes.
 """
@@ -329,6 +330,9 @@ def vista_de(p: dict) -> dict:
     if p["como"] == "listo":
         out["proyectos"] = proyectos.nombres()
         out["conocido"] = contactos.conoce(p["direccion"]) is not None
+    if p["clase"] == "presupuesto" and p["como"] in ("listo", "hecho"):
+        # El documento que se hizo (nucleo/ofertas.py): su nombre, nunca donde esta. En la tablet no se hacen: se le piden al PC.
+        out |= {"documento": re.split(r"[\\/]", str((p.get("oferta") or {}).get("ruta") or ""))[-1], "lejos": lugar.nube()}
     return out
 
 

@@ -10,7 +10,7 @@ import threading
 import uuid
 from pathlib import Path
 
-from . import edita, edita_excel, edita_word, lugar, miniatura, papel
+from . import edita, edita_excel, edita_word, lugar, miniatura, ofertas, papel, sumas
 from .cirugia import Paquete
 from .errores import Fallo
 from .hechura import en_palabras
@@ -31,10 +31,12 @@ def ensaya(herramienta: str, args: dict) -> dict:
     real = edita._coge(args.get("archivo"), clases, que)
     paquete = Paquete(real, que)
     antes, mia = paquete.crudo, edita._mia(real, paquete.crudo)
-    sale = {"real": real, "destino": real if mia else edita._hueco(real), "mia": mia, "hechos": None, "id": ""}
+    sale = {"real": real, "destino": real if mia else edita._hueco(real), "mia": mia, "hechos": None, "id": "", "ojo": []}
     if any(isinstance(c, dict) and c.get("que") == "xml" for c in van):
         return sale                               # lo de por dentro solo vale si Word lo abre, y eso se mira al hacerlo
     datos, sale["hechos"], _notas = edita_word.edita(paquete, edita._con_membrete(van), edita.trae) if word else edita_excel.edita(paquete, van)
+    if word and ofertas.es(real):
+        sale["ojo"] = ["Las cuentas no cuadran. " + m for m in sumas.word(datos)[:3]]
     if len(datos) <= PESA:
         sale["id"] = "v_" + uuid.uuid4().hex[:12]
         with _CERROJO:
@@ -94,7 +96,7 @@ def claro(ensayo: dict, args: dict) -> dict:
         son = edita.detalle(args).split("\n")[2:]
     clase = papel.CLASES[real.suffix.lower()]
     return {"que": f"cambiar «{real.name}»", "donde": f"{clase} · carpeta «{real.parent.name}» · {len(son)} {'cambio' if len(son) == 1 else 'cambios'}",
-            "puntos": [p[:1].upper() + p[1:] for p in map(en_palabras, son)], "previa": ensayo["id"], "si": "Sí, cambiar",
+            "puntos": [p[:1].upper() + p[1:] for p in map(en_palabras, son)], "previa": ensayo["id"], "ojo": ensayo["ojo"], "si": "Sí, cambiar",
             "vuelta": f"Sigo en la copia que ya había hecho yo, «{real.name}»." if ensayo["mia"] else f"Lo hago en una copia, «{ensayo['destino'].name}». Tu original no se toca."}
 
 

@@ -118,7 +118,7 @@ def por_precaucion(herramienta: str, ve: str, args: dict, ensayo: dict | None = 
             sale = {"que": verbo + (f" «{resto}»" if resto else ""), "puntos": [p if len(p) <= LARGO else p[:LARGO].rstrip() + "… (sigue en la orden exacta)" for p in puntos], "si": "Sí, hazlo"}
     except Exception:                             # noqa: BLE001 - sin tarjeta clara se ensena la orden entera, nunca nada
         return {}
-    return {k: v for k, v in {**sale, "ojo": [PORQUE]}.items() if v}
+    return {k: v for k, v in {**sale, "ojo": [*sale.get("ojo", []), PORQUE]}.items() if v}
 
 
 def vista(herramienta: str, propuesta: Propuesta | None) -> str:

@@ -2753,6 +2753,7 @@ body:not([data-escena="charla"]) #hablado:has(>.pa:last-child)>:not(:last-child)
 .imagenes .co-pego{position:static;width:auto;height:auto;padding:8px 14px;border-radius:999px;border:1px solid var(--borde-vivo);background:var(--hueco);font:inherit;font-size:14px;color:var(--texto)}
 .pe-donde{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:12px}
 .pe-campo{display:grid;gap:4px;font-size:13.5px;color:var(--apagado)}
+.pe-campo textarea{width:100%;min-height:74px;padding:9px 12px;resize:vertical;border:1px solid var(--borde);border-radius:10px;background:var(--hueco);color:var(--texto);font:inherit;font-size:15px;line-height:1.4}
 .pe-puntos{display:grid;gap:2px;margin:0;padding:0;list-style:none}
 /* Los botones, siempre a la vista aunque la lista sea larga. En un pago no: antes hay que pasar por lo que cambiaria. */
 .pe-carta .pa-abajo{position:sticky;bottom:-14px;margin-inline:-4px;padding:10px 4px 12px;background:var(--tarjeta);box-shadow:0 14px 0 var(--tarjeta)}
