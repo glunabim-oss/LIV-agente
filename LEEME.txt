@@ -1404,6 +1404,14 @@ encima de la lista de correos.
       en tu PC. Se quitan solas unos dos meses y medio después.
     - Lo apuntado antes de esta versión no tiene copia de aquel día: ahí hacen
       falta las dos revisiones, como CL-03_RevB.dwg y CL-03_RevC.dwg.
+  . LO QUE SIGUE IGUAL. Si una va como «Resuelta» y su lámina no ha cambiado
+    desde el correo, te avisa al lado y encima de los botones. Puede faltar
+    guardar el plano. «Volver a mirar» lo comprueba otra vez, y «Está bien así»
+    lo calla en ese punto. No te impide hacer el documento.
+    - Avisa si en la carpeta no hay nada más nuevo con ese código, si el archivo
+      es el mismo que observaron o si, al compararlo, el dibujo no cambió.
+    - Si el plano se guardó y no lo has comparado, no dice nada: no lo sabe. Que
+      cambiara algo tampoco prueba que sea lo que pedían: eso míralo tú.
   . «Hacer el documento» deja un Word en Documentos\LIV, con el logo de la
     empresa del proyecto. Lo hace tu PC y no gasta. Si lo repites, queda como la
     revisión siguiente.

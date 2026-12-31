@@ -203,6 +203,61 @@ def laminas(p: dict, puntos: list[dict]) -> dict[int, dict]:
     return out
 
 
+# ───── Lo que sigue igual ─────
+
+def _suma(ruta: Path) -> str:
+    with open(ruta, "rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def _mismo(p: dict, cual: str, antes: Path, ahora: Path, visto: str) -> str:
+    """La frase, si ese plano se ha guardado y aun asi es el que observaron. Vacia, si cambio o no se sabe."""
+    desde = llego(p)
+    try:
+        suyo = antes == observado.base(p.get("id") or "", cual, desde)[0]
+        if not suyo and (copia_plano.es(antes.name) or dt.datetime.fromtimestamp(antes.stat().st_mtime) > desde):
+            return ""                             # lo que hay de antes ya era de despues del correo: no dice que observaron
+        if antes.stat().st_size == ahora.stat().st_size and _suma(antes) == _suma(ahora):
+            return f"«{ahora.name}» es el mismo archivo que observaron."
+    except OSError:
+        return ""
+    if not visto:
+        return ""
+    d = coteja_plano.lee(visto)
+    if d["zonas"] or any(not x.startswith("Tienes «") for x in d["general"]):
+        return ""
+    return " ".join([f"Comparé «{ahora.name}» con el que observaron y no cambió nada en el dibujo.", *d["general"]])
+
+
+def iguales(p: dict, puntos: list[dict]) -> dict[int, str]:
+    """De cada punto que nombra su lamina, si ahi no ha cambiado nada desde el correo: {i: por que}. Lo que no consta no sale: con otro
+    plano de esa lamina cambiado, o sin saber como estaba, no se dice nada."""
+    out = {i: x["nota"] for i, x in laminas(p, puntos).items() if x["nota"] and not x["lamina"]}
+    desde = llego(p)
+    if desde is None:
+        return out
+    try:
+        hay = observado.planos(p)
+    except Fallo:
+        return out
+    pares = revisiones(p)[0]
+    vistos = {ahora: (antes, x["cual"]) for (antes, ahora), x in zip(pares, comparados(p, pares)[0])}
+    sigue: dict[str, list[str | None]] = {}       # de cada lamina, sus planos: la frase, vacia si ni se ha guardado, None si cambio o no se sabe
+    for cual, _citado, suyos in hay:
+        nuevos = [r for r, c in suyos if c > desde]
+        ahora = observado.ultima(nuevos) if nuevos else None
+        dice = "" if ahora is None else (_mismo(p, cual, vistos[ahora][0], ahora, vistos[ahora][1]) or None) if ahora in vistos else None
+        for c in set(codigos(suyos[0][0].stem)):
+            sigue.setdefault(c, []).append(dice)
+    for i, x in enumerate(puntos):
+        suyas = [sigue.get(c) for c in dict.fromkeys(codigos(x.get("donde")))]
+        if i in out or not suyas or any(s is None or None in s for s in suyas):
+            continue
+        if dichos := [d for s in suyas for d in s if d]:
+            out[i] = " ".join(dict.fromkeys(dichos))
+    return out
+
+
 # ───── Que se hizo ─────
 
 def _cifras(texto) -> set[str]:

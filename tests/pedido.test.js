@@ -213,6 +213,23 @@ test('Con una revisión nueva, compara los planos cuando se lo piden y enseña q
   assert.match(t.textContent,/DIBUJO pv_1/);
   assert.ok(t.boton('Cerrar'));
 });
+test('Avisa de lo que va como resuelto con la lámina igual, y no lo impide',async()=>{
+  let iguales={0:'No veo <b> más nueva.',1:'«CL-05.dwg» es el mismo archivo que observaron.'};
+  const {P,manos,visto}=monta(d=>d.que==='respuesta'?{...VAN(),mira:true}:d.que==='respuesta_rellena'?{puntos:VAN().puntos,iguales}:d.que==='respuesta_hace'?{...VAN(),documento:'R.docx',sin_cambio:[1,2]}:{guardado:true});
+  const t=P.tarjeta(OBS({como:'hecho'}),manos), ojos=()=>t.todos().filter(e=>e.className==='pe-igual'&&!e.hidden).map(e=>e.textContent.trim());
+  t.boton('Preparar la respuesta').onclick();
+  await pausa(15);
+  assert.deepEqual(ojos().map(x=>x.slice(0,46)),['No veo <b> más nueva. Si ya lo corregiste, mir','Ojo: la observación 1 va como «Resuelta» y su '],'la que está en curso no cuenta');
+  const [,dos]=t.querySelectorAll('select');dos.value='resuelta';dos.onchange();
+  assert.match(ojos().at(-1),/las observaciones 1 y 2 van como «Resuelta»/);
+  t.boton('Está bien así').onclick();await pausa();
+  assert.deepEqual(visto.pedido.at(-1).puntos[0].quita,['igual']);
+  assert.match(ojos().at(-1),/la observación 2 va/);
+  iguales={};t.boton('Volver a mirar').onclick();await pausa(15);
+  assert.deepEqual(ojos(),[],'ya se guardó el plano');
+  t.boton('Hacer el documento').onclick();await pausa();
+  assert.match(t.textContent,/Ojo: en el documento, las 1 y 2 van como «Resuelta» y su lámina sigue igual/);
+});
 test('Al apuntarlas, dice de qué planos ha guardado copia',()=>{
   const {P,manos}=monta(()=>({})), con=c=>P.tarjeta(OBS({como:'hecho',copias:c}),manos).textContent;
   assert.match(con(['CL-03']),/Guardé una copia de CL-03 tal como estaba al apuntarlas\. Así podré decirte qué cambió, aunque guardes encima/);

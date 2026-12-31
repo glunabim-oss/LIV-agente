@@ -121,6 +121,12 @@ def _todos(p: dict, base: Path) -> list[dict]:
     return hay
 
 
+def olvida() -> None:
+    """Volver a mirar las carpetas: lo que se acaba de guardar cuenta ya."""
+    with _CERROJO:
+        _VISTO.clear()
+
+
 def halla(numero, texto="") -> dict:
     """Los archivos de la carpeta de un proyecto que encajan con lo escrito, para adjuntarlos."""
     p, base = _con_carpeta(numero)

@@ -2796,6 +2796,9 @@ body:not([data-escena="charla"]) #hablado:has(>.pa:last-child)>:not(:last-child)
 .pe-planos .cv{margin-top:8px;max-width:none}
 .pe-planos .cv .cv-ver{width:auto;min-height:0;margin:0;padding:4px 6px;border:0;background:none;box-shadow:none;font-size:13.5px;color:var(--enlace)}
 .pe-planos .cv .cv-lados button{width:auto}
+p.pe-igual{margin:8px 0 0;padding:8px 12px;border-radius:10px;background:var(--hueco);font-size:14px;line-height:1.4;color:var(--aviso)}
+.pe-hechos li>.pe-igual{margin:9px 0 0}
+p.pe-igual button{display:inline;width:auto;margin:0;padding:0 2px;border:0;background:none;font:inherit;font-weight:600;color:var(--enlace);cursor:pointer}
 .pe-hechos .pe-mio{margin:-3px 0 9px;font-size:13px;color:var(--apagado)}
 .pe-hechos .pe-donde+.pe-mio{margin:5px 0 0}
 .pe-hechos .pe-mio button{display:inline;width:auto;margin:0;padding:0 2px;border:0;background:none;font:inherit;font-weight:600;color:var(--enlace);cursor:pointer}

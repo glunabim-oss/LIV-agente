@@ -138,6 +138,7 @@ function tarjeta(p, manos){
   // Lo que propone LIV se ve en su campo, pero no es de la persona hasta que lo cambia o hace el documento con ello delante (`todo`).
   const escrito = todo => Object.fromEntries(hoja.puntos.map(x => [x.i, {hecho:x.mio && !todo ? '' : x.hecho, lamina:x.mia && !todo ? '' : x.lamina, estado:x.estado,
     ...(x.quita && x.quita.length ? {quita:x.quita} : {})}]));
+  const enLista = v => v.length > 1 ? v.slice(0, -1).join(', ') + ' y ' + v[v.length - 1] : String(v[0]);
   const toma = (x, de) => {
     const v = de.propone || {};
     x.quita = x.quita || []; x.propone = v;
@@ -158,6 +159,7 @@ function tarjeta(p, manos){
     for(const n of d.puntos || []){ const x = hoja.puntos.find(y => y.i === n.i); if(x){ toma(x, n); if(x.pinta) x.pinta(); } }
     if(d.usd > 0){ p = {...p, usd:d.usd}; if(costo) costo.textContent = cuesta(); }
     if(d.planos){ hoja.planos = d.planos; hoja.sin_antes = d.sin_antes; }
+    if(d.iguales) for(const x of hoja.puntos){ x.igual = d.iguales[x.i] || ''; if(x.notas) x.notas(); }
     if(hoja.pintaPlanos) hoja.pintaPlanos();
     if(hoja.cuenta) hoja.cuenta();
     dice.textContent = d.dice || '';
@@ -190,19 +192,25 @@ function tarjeta(p, manos){
     return caja;
   }
   function respondiendo(){
-    const ol = crea('ol', 'pe-hechos'), cuantas = crea('p', 'callado');
+    const ol = crea('ol', 'pe-hechos'), cuantas = crea('p', 'callado'), ojo = crea('p', 'pe-igual');
     const nota = (caja, mio, texto, quita) => {
       caja.replaceChildren(...(texto ? [texto + ' '] : []), ...(mio ? [boton('', 'Quitar', quita)] : []));
       caja.hidden = !texto;
     };
     const guarda = () => { cuenta(); Promise.resolve(manos.pide({que:'respuesta_guarda', id:p.id, puntos:escrito()})).catch(e => { dice.textContent = llano(e); }); };
+    // Va como resuelta, pero en su lamina no ha cambiado nada: se avisa, y no se impide.
+    const sigue = x => x.estado === 'resuelta' && x.igual && !x.quita.includes('igual');
     const cuenta = () => { const n = hoja.puntos.filter(x => !x.hecho.trim()).length;
       const mias = hoja.puntos.filter(x => x.mio).length;
       cuantas.textContent = (mias ? (mias === 1 ? 'Una la propongo yo' : mias + ' las propongo yo') + ': revísa' + (mias === 1 ? 'la' : 'las') + ' antes. ' : '')
-        + (n ? (n === 1 ? 'Falta 1 respuesta' : 'Faltan ' + n + ' respuestas') + ': en el documento saldrán «Por confirmar», en amarillo.' : 'Están todas respondidas.'); };
+        + (n ? (n === 1 ? 'Falta 1 respuesta' : 'Faltan ' + n + ' respuestas') + ': en el documento saldrá' + (n === 1 ? '' : 'n') + ' «Por confirmar», en amarillo.' : 'Están todas respondidas.');
+      const suyas = hoja.puntos.map((x, k) => sigue(x) ? k + 1 : 0).filter(Boolean), una = suyas.length === 1;
+      ojo.hidden = !suyas.length;
+      ojo.replaceChildren(...(suyas.length ? [(una ? 'Ojo: la observación ' + suyas[0] + ' va' : 'Ojo: las observaciones ' + enLista(suyas) + ' van') + ' como «Resuelta» y su lámina sigue igual. ',
+        boton('', 'Volver a mirar', () => rellena(hoja))] : [])); };
     hoja.cuenta = cuenta;
     hoja.puntos.forEach((x, k) => {
-      const li = crea('li'), que = crea('p', '', x.texto), hizo = crea('textarea'), en = crea('input'), como = crea('select'), fila = crea('div', 'pe-donde'), deHizo = crea('p', 'pe-mio'), deLamina = crea('p', 'pe-mio');
+      const li = crea('li'), que = crea('p', '', x.texto), hizo = crea('textarea'), en = crea('input'), como = crea('select'), fila = crea('div', 'pe-donde'), deHizo = crea('p', 'pe-mio'), deLamina = crea('p', 'pe-mio'), deIgual = crea('p', 'pe-igual');
       if(x.donde) que.append(' ', crea('small', '', x.donde));
       if(x.tarea !== null) que.append(' ', crea('small', x.tarea ? 'co-bien' : '', x.tarea ? 'Tarea hecha' : 'Tarea pendiente'));
       hizo.rows = 2; hizo.maxLength = 600; hizo.value = x.hecho; hizo.placeholder = 'Qué se hizo'; hizo.ariaLabel = 'Qué se hizo en la observación ' + (k + 1);
@@ -213,13 +221,15 @@ function tarjeta(p, manos){
         x.quita = x.quita.filter(c => c !== campo_).concat(!v.trim() && x.propone && x.propone[campo_] ? [campo_] : []); x.notas(); };
       x.notas = () => {
         nota(deHizo, x.mio, x.mio ? 'Lo propongo por ' + x.propone.porque + '. Revísalo.' : '', () => { suyo('hecho', 'mio', ''); hizo.value = ''; guarda(); });
-        nota(deLamina, x.mia, x.mia ? 'La última que veo: ' + x.propone.lamina_de + '.' : x.lamina ? '' : (x.propone && x.propone.nota) || '', () => { suyo('lamina', 'mia', ''); en.value = ''; guarda(); });
+        nota(deLamina, x.mia, x.mia ? 'La última que veo: ' + x.propone.lamina_de + '.' : x.lamina || sigue(x) ? '' : (x.propone && x.propone.nota) || '', () => { suyo('lamina', 'mia', ''); en.value = ''; guarda(); });
+        deIgual.hidden = !sigue(x);
+        deIgual.replaceChildren(...(sigue(x) ? [x.igual + ' Si ya lo corregiste, mira que el plano esté guardado. ', boton('', 'Está bien así', () => { x.quita = x.quita.concat('igual'); x.notas(); guarda(); })] : []));
       };
       x.pinta = () => { if(x.mio) hizo.value = x.hecho; if(x.mia) en.value = x.lamina; x.notas(); };
       x.notas();
       hizo.oninput = () => suyo('hecho', 'mio', hizo.value); en.oninput = () => suyo('lamina', 'mia', en.value);
-      hizo.onchange = en.onchange = guarda; como.onchange = () => { x.estado = como.value; guarda(); };
-      fila.append(en, como); li.append(que, hizo, deHizo, fila, deLamina); ol.append(li);
+      hizo.onchange = en.onchange = guarda; como.onchange = () => { x.estado = como.value; x.notas(); guarda(); };
+      fila.append(en, como); li.append(que, hizo, deHizo, fila, deLamina, deIgual); ol.append(li);
     });
     cuenta();
     let sobre = null;
@@ -231,9 +241,11 @@ function tarjeta(p, manos){
     const haz = () => {
       if(p.lejos) manda({que:'respuesta_al_pc', id:p.id, puntos:escrito(true)}, d => { hoja = null; dibuja(); dice.textContent = d.dice; });
       else if(hoja.base) manda({que:'respuesta_sobre', id:p.id, base:hoja.base, puntos:escrito(true)}, d => { hoja = null; dibuja(); manos.haz(d.frase); });
-      else manda({que:'respuesta_hace', id:p.id, puntos:escrito(true)}, d => { hoja = null; p = {...p, documento:d.documento}; dibuja(); if(d.papel) manos.papel(d.papel); });
+      else manda({que:'respuesta_hace', id:p.id, puntos:escrito(true)}, d => { hoja = null; p = {...p, documento:d.documento}; dibuja();
+        if(d.sin_cambio && d.sin_cambio.length) dice.textContent = 'Ojo: en el documento, ' + (d.sin_cambio.length === 1 ? 'la ' + d.sin_cambio[0] + ' va' : 'las ' + enLista(d.sin_cambio) + ' van') + ' como «Resuelta» y su lámina sigue igual.';
+        if(d.papel) manos.papel(d.papel); });
     };
-    return [[crea('p', '', 'Cuenta qué se hizo en cada una. Con eso te hago el documento, y no se envía nada.'), planos(), ol, cuantas,
+    return [[crea('p', '', 'Cuenta qué se hizo en cada una. Con eso te hago el documento, y no se envía nada.'), planos(), ol, cuantas, ojo,
       sobre ? campo('Con qué formato', sobre) : null, hoja.bases && !hoja.bases.length ? crea('p', 'callado', 'No encuentro ninguna respuesta a observaciones tuya, ni un formato con ese nombre.') : null],
       [boton('lleno', p.lejos ? 'Pedírselo a mi PC' : 'Hacer el documento', haz),
        ...(p.lejos || hoja.bases ? [] : [boton('', 'Con un formato mío', () => { const h = hoja; manda({que:'respuesta_bases', id:p.id}, d => { hoja = {...h, bases:d.bases}; dibuja(); }); })]),
@@ -245,7 +257,7 @@ function tarjeta(p, manos){
   function copias(){                                     // los planos como estan hoy, para compararlos cuando se corrijan
     const c = p.copias || [];
     return c.length ? crea('p', 'callado', (c.length === 1 ? 'Guardé una copia de ' : 'Guardé copia de ') + (c.length > 4 ? c.slice(0, 3).join(', ') + ' y ' + (c.length - 3) + ' planos más'
-      : c.length > 1 ? c.slice(0, -1).join(', ') + ' y ' + c[c.length - 1] : c[0]) + ' tal como estaba' + (c.length > 1 ? 'n' : '') + ' al apuntarlas. Así podré decirte qué cambió, aunque guardes encima.') : null;
+      : enLista(c)) + ' tal como estaba' + (c.length > 1 ? 'n' : '') + ' al apuntarlas. Así podré decirte qué cambió, aunque guardes encima.') : null;
   }
   function hechoObserva(){
     const lista_ = p.documento ? crea('p', 'co-bien', 'La respuesta está en «' + p.documento + '».') : null;

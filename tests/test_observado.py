@@ -5,7 +5,7 @@ import time
 from pathlib import Path
 from unittest import mock
 
-from nucleo import archivos, cierre, copia_plano, coteja_plano, lugar, observado, pedidos, proyectos, rellena, respuestas
+from nucleo import archivos, cierre, copia_plano, coteja_plano, lugar, observado, pedidos, proyectos, rellena, respuestas, tareas
 from nucleo.errores import Fallo
 from tests.planos import Planos, bloque, planta, texto as letra
 from tests.test_pedidos import leido
@@ -149,7 +149,7 @@ class GuardarTests(Con):
         self.assertEqual(self.ficha(p)["proyecto"], "Torre Norte")
 
 
-class CompararTests(Con):
+class ConDibujo(Con):
     def setUp(self):
         super().setUp()
         coteja_plano._YA.clear()
@@ -168,6 +168,8 @@ class CompararTests(Con):
     def lee_copia(self):
         self.P[(copia_plano.carpeta() / self.copias()[0]).resolve()] = self.ANTES
 
+
+class CompararTests(ConDibujo):
     def test_saved_over_it_still_says_what_changed(self):
         self.plano("CL-03.dwg", 9)
         p = self.apuntado()
@@ -253,3 +255,79 @@ class CompararTests(Con):
         self.assertEqual(dice("CL-03 · observado 2026-12-31 071400.dwg"), "CL-03 (como estaba el 31-12).dwg")
         self.assertEqual(dice("CL-03 · antes de LIV 2026-12-31 071400 2.dwg"), "CL-03 (antes de LIV, 31-12).dwg")
         self.assertEqual(dice("CL-03_RevB.dwg"), "CL-03_RevB.dwg")
+
+
+class SigueIgualTests(ConDibujo):
+    """Lo que va como resuelto y en su lamina no cambio nada: se avisa antes de responder, y no se impide."""
+
+    def hecha(self, p, cual="Acotar"):
+        for t in tareas._todo()["tareas"]:
+            if cual in t["texto"]:
+                tareas.cambia(numero=t["id"], hecha=True)
+
+    def mira(self, p, que="respuesta_rellena"):
+        with self.P.puesto():
+            return self.ventana(p, que)
+
+    def test_nothing_saved_since_the_mail(self):
+        self.plano("CL-03_RevB.dwg", 9)
+        p = self.apuntado()
+        self.assertEqual(self.mira(p)["iguales"], {"0": "En la carpeta del proyecto no veo CL-03 más nueva que el correo."}, "la que no nombra lámina no se juzga")
+        self.assertEqual(respuestas._sin_cambio(self.ficha(p)), [], "en curso no se avisa")
+        self.hecha(p)
+        self.assertEqual([n for n, _d in respuestas._sin_cambio(self.ficha(p))], [1])
+        dicho = respuestas.usa({"hacer": False})
+        self.assertIn("OJO: van como resueltas y su lámina sigue igual: n.º 1, en la carpeta del proyecto no veo CL-03", dicho)
+        self.assertEqual(self.mira(p, "respuesta_hace")["sin_cambio"], [1], "el documento se hace igual")
+
+    def test_saved_just_now_it_is_seen(self):
+        self.plano("CL-03.dwg", 9)
+        p = self.apuntado()
+        self.hecha(p)
+        self.mira(p)
+        ruta = self.obra / "Planos" / "CL-03.dwg"
+        ruta.write_bytes(b"AC1032 corregido")
+        os.utime(ruta, (time.time() + 60,) * 2)
+        self.assertEqual(self.mira(p)["iguales"], {}, "la carpeta se mira otra vez")
+
+    def test_the_same_file_with_a_new_name_is_the_same(self):
+        self.plano("CL-03_RevB.dwg", 9)
+        p = self.apuntado()
+        self.plano("CL-03_RevC.dwg", -.01)
+        self.assertEqual(self.mira(p)["iguales"], {"0": "«CL-03_RevC.dwg» es el mismo archivo que observaron."})
+
+    def test_compared_and_with_nothing_different(self):
+        self.plano("CL-03.dwg", 9)
+        p = self.apuntado()
+        self.AHORA = self.ANTES
+        self.encima("CL-03.dwg", -.01)
+        self.lee_copia()
+        self.assertEqual(self.mira(p)["iguales"], {}, "sin comparar no se sabe")
+        self.assertEqual(self.mira(p, "respuesta_compara")["iguales"], {"0": "Comparé «CL-03.dwg» con el que observaron y no cambió nada en el dibujo."})
+        self.assertIn("comparé «CL-03.dwg» con el que observaron", (self.hecha(p), respuestas.usa({"hacer": False}))[1])
+
+    def test_changed_or_not_known_nothing_is_said(self):
+        self.plano("CL-03.dwg", 9)
+        p = self.apuntado()
+        self.encima("CL-03.dwg", -.01)
+        self.lee_copia()
+        self.assertEqual(self.mira(p, "respuesta_compara")["iguales"], {})
+        self.plano("CL-03 cortes.dwg", 9, b"AC1032 otro")
+        self.assertEqual(self.mira(p)["iguales"], {}, "otro plano de esa lámina sí cambió")
+
+    def test_what_was_kept_too_late_proves_nothing(self):
+        p = self.con_uno(leido())
+        desde = observado.llego(self.ficha(p)).timestamp()
+        ruta = self.plano("CL-03_RevB.dwg", 0)
+        os.utime(ruta, (desde + 3600,) * 2)
+        self.clic(p)
+        self.plano("CL-03_RevC.dwg", -.01)
+        self.assertEqual(self.mira(p)["iguales"], {}, "ya se había guardado después del correo: no es lo que observaron")
+
+    def test_if_they_say_it_is_fine_it_is_not_said_again(self):
+        self.plano("CL-03_RevB.dwg", 9)
+        p = self.apuntado()
+        self.hecha(p)
+        self.ventana(p, "respuesta_guarda", puntos={"0": {"hecho": "Se justificó en la memoria.", "lamina": "", "estado": "resuelta", "quita": ["igual", "otra"]}})
+        self.assertEqual((self.mira(p)["iguales"], respuestas._sin_cambio(self.ficha(p))), ({}, []))
+        self.assertNotIn("OJO", respuestas.usa({"hacer": False}))

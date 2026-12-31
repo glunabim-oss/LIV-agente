@@ -14,7 +14,7 @@ import re
 import time
 from pathlib import Path
 
-from . import agenda, archivos, buzones, cobros, correo, empresas, formatos, hilo, lugar, ofertas, papel, para_pc, pc, pedidos, proyectos, rellena, tablero, trabajos
+from . import agenda, archivos, buzones, cobros, correo, despacho, empresas, formatos, hilo, lugar, ofertas, papel, para_pc, pc, pedidos, proyectos, rellena, tablero, trabajos
 from .errores import Fallo
 from .redacta import ABRE, CIERRA
 
@@ -41,8 +41,8 @@ def _limpia(dicho) -> dict:
     for k, v in dicho.items() if isinstance(dicho, dict) else ():
         if re.fullmatch(r"\d{1,2}", str(k)) and isinstance(v, dict):
             uno = {"hecho": cobros._corta(v.get("hecho"), HECHO), "lamina": cobros._corta(v.get("lamina"), LAMINA), "estado": v.get("estado") if v.get("estado") in ESTADOS else ""}
-            if quita := [c for c in ("hecho", "lamina") if c in (v.get("quita") if isinstance(v.get("quita"), list) else ()) and not uno[c]]:
-                uno["quita"] = quita              # lo que LIV proponia ahi y la persona no quiso: no se vuelve a proponer
+            if quita := [c for c in ("hecho", "lamina", "igual") if c in (v.get("quita") if isinstance(v.get("quita"), list) else ()) and not uno.get(c)]:
+                uno["quita"] = quita              # lo que LIV proponia o avisaba ahi y la persona no quiso: no se repite
             if any(uno.values()):
                 out[str(int(k))] = uno
     return out
@@ -151,13 +151,26 @@ def _hoja(p: dict) -> dict:
     return {"puntos": puntos(p), "planos": mio.get("planos") or [], "sin_antes": mio.get("sin_antes") or [], "documento": (_en(p) or Path("")).name, "lejos": lugar.nube(), "usd": p.get("usd") or 0.0}
 
 
+def iguales(p: dict) -> dict[str, str]:
+    """De los puntos cuya lamina sigue como la observaron, por que se dice. Los que la persona ya dio por buenos asi, no."""
+    calla = {x["i"] for x in puntos(p) if "igual" in x["quita"]}
+    return {str(i): dice for i, dice in rellena.iguales(p, p.get("puntos") or []).items() if i not in calla}
+
+
+def _sin_cambio(p: dict) -> list[tuple[int, str]]:
+    """Los que van como resueltos y siguen igual: (su numero en el documento, por que)."""
+    suyos = iguales(p)
+    return [(n, suyos[str(x["i"])]) for n, x in enumerate(puntos(p), 1) if x["estado"] == "resuelta" and str(x["i"]) in suyos]
+
+
 def _rellena(p: dict, compara: bool = False) -> dict:
     """Mirar los planos y la carpeta, y dejar apuntado lo que se propone. Lo que la persona ya ha contado no se toca."""
+    despacho.olvida()                             # puede venir de guardar el plano hace un segundo
     mio = rellena.propone(p, {x["i"] for x in puntos(p) if not x["hecho"] and "hecho" not in x["quita"]}, compara)
     queda = {k: mio[k] for k in ("huella", "puntos", "planos", "sin_antes")}
     if mio["usd"] or queda != p.get("propone"):
         p = pedidos._cambia(p["id"], propone=queda, usd=round(float(p.get("usd") or 0.0) + mio["usd"], 6))
-    return {**_hoja(p), "dice": mio["dice"]}
+    return {**_hoja(p), "iguales": iguales(p), "dice": mio["dice"]}
 
 
 def _frase(p: dict) -> str:
@@ -208,7 +221,9 @@ def desde_ventana(dato: dict) -> dict:
         return {"frase": _frase(p)}
     if que == "respuesta_hace":
         ruta, faltan, _nota = hace(p, tablero.anota_archivo)
-        return {**_hoja(pedidos._uno(pedidos._todo(), p["id"])), "papel": papel.deja(ruta, "trabajo"), "faltan": faltan}
+        p = pedidos._uno(pedidos._todo(), p["id"])
+        despacho.olvida()
+        return {**_hoja(p), "papel": papel.deja(ruta, "trabajo"), "faltan": faltan, "sin_cambio": [n for n, _dice in _sin_cambio(p)]}
     raise Fallo("No se entiende qué hacer con esa respuesta.", "RESPUESTA_ORDEN", 400)
 
 
@@ -248,6 +263,9 @@ def usa(a: dict, al_tocar=None) -> str:
         dicho[str(n - 1)] = {**dicho.get(str(n - 1), {}), **{k: x[k] for k in ("hecho", "lamina", "estado") if x.get(k)}}
     p = pedidos._cambia(p["id"], respuestas=_limpia(dicho))
     van = puntos(p)
+    if not lugar.nube():
+        despacho.olvida()
+    sin_cambio = [] if lugar.nube() else _sin_cambio(p)
     pares = [] if lugar.nube() else rellena.revisiones(p)[0]
     planos = rellena.comparados(p, pares)[0]
     constan = [] if lugar.nube() else rellena.cambios(p) + rellena.de_planos(planos)
@@ -256,6 +274,11 @@ def usa(a: dict, al_tocar=None) -> str:
             + rellena.en_texto(constan)) if constan and any(not x["hecho"] for x in van) else ""
     if sin_mirar and any(not x["hecho"] for x in van):
         mios += "\n\nDe estos planos tengo cómo estaban: " + "; ".join(sin_mirar) + ". Con comparar_documentos ves qué cambió, también lo que hizo la persona a mano."
+    ojo = ""
+    if sin_cambio:
+        ojo = "\n\nOJO: van como resueltas y su lámina sigue igual: " + "; ".join(f"n.º {n}, {dice[0].lower() if dice[0] != '«' else '«'}{dice[1:].rstrip('.')}" for n, dice in sin_cambio) \
+            + ". Díselo a la persona antes de enviarlo: puede faltar guardar el plano, o que ese punto no lo necesitara."
+        mios += ojo
     contesta = f"Para contestarle, cuando la persona lo diga: enviar_correo con responde_a={p['n']}, carpeta=«{p['carpeta']}» y el documento en `adjuntos`."
     if a.get("hacer") is False:
         return "Apuntado; el documento no se ha hecho.\n\n" + _lista(van) + mios
@@ -272,7 +295,7 @@ def usa(a: dict, al_tocar=None) -> str:
         pedidos._cambia(p["id"], respuesta_en=dejados[-1], respuesta_base=None, dicho_hechas=True)
         if trabajos.hay(hilo.en()):
             trabajos._cambia(hilo.en(), titulo=nombre[:trabajos.NOMBRE])
-        return (f"{_lista(van)}\n\nPon cada una en su fila, con esas palabras; añade o quita filas si hace falta. Lo que diga «{FALTA}», déjalo así y pregúntaselo.\n{contesta}\n\nEL DOCUMENTO\n{hecho}")
+        return (f"{_lista(van)}\n\nPon cada una en su fila, con esas palabras; añade o quita filas si hace falta. Lo que diga «{FALTA}», déjalo así y pregúntaselo.{ojo}\n{contesta}\n\nEL DOCUMENTO\n{hecho}")
     ruta, faltan, nota = hace(p, al_tocar)
     return (f"Hecho en {ruta}: {len(van)} puntos, {_cuenta(van)}." + (f" Sin respuesta: {faltan}; van como «{FALTA}». Pregúntale qué se hizo en {'ese' if faltan == 1 else 'esos'}." if faltan else "")
             + (" " + nota if nota else "") + f"\n{contesta}\n\n{_lista(van)}{mios}")
