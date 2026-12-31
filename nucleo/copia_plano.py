@@ -1,4 +1,5 @@
-"""La copia de un plano antes de que LIV lo cambie: con ella se vuelve atras aunque AutoCAD no deshaga.
+"""La copia de un plano antes de que LIV lo cambie: con ella se vuelve atras aunque AutoCAD no deshaga. Y la de los que
+han observado, para saber despues que cambio (nucleo/observado.py).
 
 Es el archivo tal como esta en el disco, sin pasar por AutoCAD: byte a byte, y se comprueba. Lo que la persona no haya
 guardado no va, y se le dice antes de que apruebe. Se quedan las ultimas de cada plano.
@@ -16,6 +17,8 @@ from . import archivos, lugar, pc
 from .errores import Fallo
 
 GUARDA = 10
+ANTES, OBSERVADO = "antes de LIV", "observado"   # por que se hizo, en el nombre de la copia
+ES = re.compile(r"(.+) · (antes de LIV|observado) (\d{4})-(\d\d)-(\d\d) \d{6}( \d+)?\.dwg")
 DONDE = "Documentos, LIV, Copias de planos"
 
 
@@ -47,9 +50,19 @@ def _suma(ruta: Path) -> str:
     return cuenta.hexdigest()
 
 
-def _suyas(nombre: str) -> list[Path]:
+def es(nombre: str) -> bool:
+    return bool(ES.fullmatch(nombre))
+
+
+def dice(ruta: Path) -> str:
+    """Como se le llama a un plano al hablar de el: el de una copia, por su plano y su dia. Sin barras, que sigue siendo un nombre."""
+    m = ES.fullmatch(ruta.name)
+    return f"{m[1]} ({'antes de LIV,' if m[2] == ANTES else 'como estaba el'} {m[5]}-{m[4]}).dwg" if m else ruta.name
+
+
+def _suyas(nombre: str, marca: str = ANTES) -> list[Path]:
     """Las de ese plano, la mas nueva primero. Solo las que ha hecho esto."""
-    patron = re.compile(re.escape(nombre) + r" · antes de LIV \d{4}-\d\d-\d\d \d{6}( \d+)?\.dwg")
+    patron = re.compile(re.escape(nombre) + " · " + marca + r" \d{4}-\d\d-\d\d \d{6}( \d+)?\.dwg")
     return sorted((r for r in carpeta().iterdir() if patron.fullmatch(r.name)), key=lambda r: (r.stat().st_mtime_ns, r.name), reverse=True) if carpeta().is_dir() else []
 
 
@@ -87,17 +100,26 @@ def _borra(ruta: Path) -> None:
     ruta.unlink()
 
 
-def haz(ruta: Path) -> str:
+def quita(nombre: str) -> None:
+    """Una de las observadas que ya no hace falta. Las de antes de un cambio se quedan."""
+    if (m := ES.fullmatch(nombre)) and m[2] == OBSERVADO:
+        try:
+            _borra(carpeta() / nombre)
+        except OSError:
+            pass                                  # ya no esta, o la tiene abierta
+
+
+def haz(ruta: Path, marca: str = ANTES) -> str:
     """Copiarlo. Da el nombre de la copia; si no se puede, no se cambia el plano."""
     nuevo = None
     try:
         nombre = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", ruta.stem)[:80].strip() or "plano"
         antes = lugar.insiste(lambda: _suma(ruta))
-        suyas = _suyas(nombre)
+        suyas = _suyas(nombre, marca)
         if suyas and _suma(suyas[0]) == antes:
             return suyas[0].name                  # el archivo no ha cambiado desde la ultima: ya esta
         carpeta().mkdir(parents=True, exist_ok=True)
-        base, n = f"{nombre} · antes de LIV {time.strftime('%Y-%m-%d %H%M%S')}", 1
+        base, n = f"{nombre} · {marca} {time.strftime('%Y-%m-%d %H%M%S')}", 1
         destino = carpeta() / f"{base}.dwg"
         while destino.exists():
             n += 1
@@ -116,7 +138,7 @@ def haz(ruta: Path) -> str:
     finally:
         if nuevo is not None:
             nuevo.unlink(missing_ok=True)
-    for vieja in _suyas(nombre)[GUARDA:]:
+    for vieja in _suyas(nombre)[GUARDA:] if marca == ANTES else ():
         try:
             if vieja != destino:                  # la que se acaba de hacer, nunca
                 _borra(vieja)

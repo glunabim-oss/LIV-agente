@@ -46,7 +46,7 @@ _VISTO = [0.0]                  # la ultima vez que el pulso miro si tocaba
 
 # A que se espera para reiniciar, dicho a la persona. La llave es el nombre con que ese trabajo entro (cierre.py), o su principio.
 ESPERA_A = (("turno", "lo que me has pedido"), ("permiso", "lo que me has pedido"), ("liv-reparto", "un trabajo de «Trabajar»"), ("liv-cola", "un trabajo de «Trabajar»"),
-            ("liv-encargo", "un encargo"), ("liv-pedido", "una petición que llegó por correo"), ("pedidos de correo", "una petición que llegó por correo"),
+            ("liv-encargo", "un encargo"), ("liv-planos", "la copia de unos planos"), ("liv-pedido", "una petición que llegó por correo"), ("pedidos de correo", "una petición que llegó por correo"),
             ("liv-cobro", "un pago que llegó por correo"), ("pagos", "un pago que llegó por correo"), ("liv-correo", "mirar tu correo"),
             ("liv-ensayo-monday", "el ensayo de Monday"), ("liv-monday", "algo de Monday"), ("encargos de Monday", "algo de Monday"),
             ("liv-conecta", "la conexión con un programa"), ("liv-aprende", "apuntar lo que he aprendido"), ("rutinas", "una rutina"), ("liv-por-cobrar", "mirar lo que falta por cobrar"), ("por cobrar", "mirar lo que falta por cobrar"),

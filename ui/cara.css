@@ -2800,7 +2800,7 @@ body:not([data-escena="charla"]) #hablado:has(>.pa:last-child)>:not(:last-child)
 .pe-hechos .pe-donde+.pe-mio{margin:5px 0 0}
 .pe-hechos .pe-mio button{display:inline;width:auto;margin:0;padding:0 2px;border:0;background:none;font:inherit;font-weight:600;color:var(--enlace);cursor:pointer}
 .pe-hechos textarea{display:block;min-height:58px;margin-bottom:8px;resize:vertical}
-@media (max-width:600px){.pe-hechos .pe-donde{grid-template-columns:minmax(0,1fr);gap:8px}.cv-entre .cv-lados button{padding:0 9px;font-size:12.5px}
+@media (max-width:600px){.pe-hechos .pe-donde{grid-template-columns:minmax(0,1fr);gap:8px}.cv-entre .cv-lados{max-width:100%}.cv-entre .cv-lados button{min-width:0;padding:2px 9px;font-size:12.5px;line-height:1.25;white-space:normal}.cv-entre .cv-lados button:last-child{flex:none;max-width:55%}
   .cv-hoja .cv-entre{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(200px,1fr) auto auto minmax(0,.8fr)}
   .cv-hoja .cv-entre>.cv-contado{grid-column:1;grid-row:auto}}
 .co-esperan button:hover{border-color:var(--acento)}

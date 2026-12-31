@@ -21,7 +21,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import agenda, averias, buzones, cierre, cobros, contactos, correo, documentos, encargos, iniciativa, lugar, nube, pc, proyectos, tareas
+from . import agenda, averias, buzones, cierre, cobros, contactos, correo, documentos, encargos, iniciativa, lugar, nube, observado, pc, proyectos, tareas
 from .errores import Fallo
 
 CLASES = ("observaciones", "presupuesto")
@@ -30,6 +30,9 @@ PUNTOS = 40                                      # observaciones que se sacan de
 LEE = 16_000                                     # letras del correo que se le pasan a Claude
 HOJAS, HOJA = 3, 12_000                          # Word y Excel que se leen, y letras de cada uno
 GUARDA, DIAS = 80, 60
+ESPERA = 3.0                                     # segundos que se aguarda a la copia de los planos para poder decirlo
+CADA = 20.0                                      # segundos entre dos miradas a si falta alguna
+_MIRADO_PLANOS = [0.0]
 _CERROJO = threading.RLock()
 _TURNO = threading.Lock()                        # de uno en uno: cada lectura cuesta dinero
 _VIVOS: set[str] = set()
@@ -336,6 +339,8 @@ def vista_de(p: dict) -> dict:
     if p["clase"] == "observaciones" and p["como"] == "hecho":
         van = hechas(p)
         out |= {"documento": re.split(r"[\\/]", str(p.get("respuesta_en") or ""))[-1], "lejos": lugar.nube(), "hechas": sum(van.values()), "apuntadas": len(van)}
+        if not lugar.nube() and not p.get("respuesta_en"):
+            out["copias"] = observado.guardados(p["id"])
     return out
 
 
@@ -376,6 +381,16 @@ def toca() -> list[dict]:
             x for x in (ve and _n(ve, "con observaciones", "con observaciones"), len(solos) - ve and _n(len(solos) - ve, "solicitud de presupuesto", "solicitudes de presupuesto")) if x) + "."
         out.append({"clase": "pedido", "titulo": "correo", "texto": dicho, "pedidos": len(solos), "nota": nota(solos, dicho)})
     return out
+
+
+def guarda_planos() -> list[dict]:
+    """La copia de los planos observados que falte: la de lo apuntado desde la tablet, y la que no se pudo hacer. La llama el pulso; no cuenta nada."""
+    if not lugar.nube() and time.monotonic() - _MIRADO_PLANOS[0] >= CADA:
+        _MIRADO_PLANOS[0] = time.monotonic()
+        todos = _todo()["pedidos"]
+        observado.guarda(todos)
+        observado.limpia(todos)
+    return []
 
 
 def tarde(cual, dato: dict, _desde: dt.datetime, _ahora: dt.datetime) -> dict | None:
@@ -434,7 +449,7 @@ def apunta(cual, dato: dict) -> dict:
         dicho = _n(puestas, "tarea apuntada", "tareas apuntadas") + (f" en «{proyecto}»" if proyecto else "") + "."
         if repetidas:
             dicho += " " + _n(repetidas, "ya estaba", "ya estaban") + "."
-        return vista_de(_cambia(p["id"], como="hecho", texto=dicho + extra, tareas=suyas))
+        return vista_de(_cambia(p["id"], como="hecho", texto=dicho + extra, tareas=suyas, proyecto=proyecto or p.get("proyecto") or ""))
 
 
 def hechas(p: dict) -> dict[int, bool]:
@@ -507,7 +522,12 @@ def desde_ventana(dato: dict) -> dict:
     if que == "ver":
         return vista_de(_uno(_todo(), cual))
     if que == "apunta":
-        return apunta(cual, dato)
+        hecho = apunta(cual, dato)
+        if hecho["clase"] == "observaciones" and not lugar.nube():
+            p = _uno(_todo(), hecho["id"])
+            observado.guarda([p], ESPERA)         # sus planos como estan hoy, antes de que se cambien
+            hecho = vista_de(p)
+        return hecho
     if que == "fuera":
         fuera(cual, dato.get("calla") is True)
     elif que == "cambia":

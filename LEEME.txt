@@ -859,7 +859,8 @@ la C?» compara los dos .dwg, objeto por objeto, también lo que hiciste tú a m
   nuevo y lo que ya no está. Los cambios de capa van aparte.
 - Lo dibuja: en rojo lo que ya no está, en verde lo nuevo y en azul lo que
   cambió, con cada zona numerada. Pulsa una zona para verla de cerca.
-- Sin decir con cuál, usa la revisión anterior que haya en su carpeta.
+- Sin decir con cuál, usa la revisión anterior que haya en su carpeta o, si no
+  la hay, la copia que guardó al apuntar unas observaciones.
 - Si el plano entero se movió o se escaló, lo dice una vez y compara lo demás.
 - Necesita AutoCAD abierto, con un dibujo cualquiera, y sus scripts encendidos en
   «Conexiones». Lee los archivos sin abrirlos en pantalla ni tocarlos. Mientras
@@ -1388,15 +1389,21 @@ encima de la lista de correos.
       nuevo. Mirar las láminas no gasta.
     - De Revit no consta el archivo: cuenta lo hecho en un chat de «Trabajar» que
       esté en la carpeta del proyecto.
-  . LO QUE CAMBIASTE TÚ A MANO. Si hay una revisión de un plano más nueva que el
-    correo, arriba sale «Comparar el plano». Lo compara con la que observaron y
-    te propone también qué se hizo con lo que ve distinto. «Ver qué cambió»
-    enseña el dibujo.
+  . LO QUE CAMBIASTE TÚ A MANO. Si guardaste un plano después del correo, arriba
+    sale «Comparar el plano». Lo compara con el que observaron y te propone
+    también qué se hizo con lo que ve distinto. «Ver qué cambió» enseña el
+    dibujo.
     - Necesita AutoCAD abierto, con un dibujo cualquiera, y sus scripts
       encendidos en «Conexiones». Mientras lee, AutoCAD no responde.
-    - Tienen que estar las dos revisiones en la carpeta del proyecto, como
-      CL-03_RevB.dwg y CL-03_RevC.dwg. Si guardas siempre encima del mismo
-      archivo, no hay con qué comparar, y lo dice.
+    - Al apuntar las observaciones, LIV guarda una copia de los planos que
+      nombran, como están ese día, en Documentos, LIV, Copias de planos. Por eso
+      puede comparar aunque guardes encima del mismo archivo. Si alguna no dice
+      qué lámina es, copia la última revisión de cada plano (hasta 12). Con más
+      de 150 MB, o con el disco casi lleno, no copia.
+    - Si las apuntas desde la tablet, la copia se hace cuando LIV esté abierta
+      en tu PC. Se quitan solas unos dos meses y medio después.
+    - Lo apuntado antes de esta versión no tiene copia de aquel día: ahí hacen
+      falta las dos revisiones, como CL-03_RevB.dwg y CL-03_RevC.dwg.
   . «Hacer el documento» deja un Word en Documentos\LIV, con el logo de la
     empresa del proyecto. Lo hace tu PC y no gasta. Si lo repites, queda como la
     revisión siguiente.

@@ -349,7 +349,7 @@ class Liv(Coordinador):
         # Con el PC y el servidor enlazados, eso lo lleva uno de los dos (nucleo/gemela.py): si no, se haria dos veces.
         sola = (("rutinas", rutinas.toca), ("encargos de Monday", monday_agentes.toca), ("iniciativa", lambda: iniciativa.toca(ocupada=self.ocupada())),
                 ("pagos", cobros.toca), ("pedidos de correo", pedidos.toca), ("respuestas", respuestas.toca)) if gemela.me_toca() else ()
-        for donde, mira in (*sola, ("por cobrar", lambda: porcobrar.toca(ocupada=self.ocupada())), ("reuniones", procesa_reunion.acabadas), ("gasto", tope)):
+        for donde, mira in (*sola, ("por cobrar", lambda: porcobrar.toca(ocupada=self.ocupada())), ("planos observados", pedidos.guarda_planos), ("reuniones", procesa_reunion.acabadas), ("gasto", tope)):
             if cierre.cerrando():
                 return
             try:

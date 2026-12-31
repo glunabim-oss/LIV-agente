@@ -19,6 +19,11 @@ def revision(nombre: str) -> tuple[str, str]:
     return " ".join(re.split(r"[ _.-]+", pc.plano(m[1]))).strip(), dicha.lstrip("0") or "0" if dicha.isdigit() else dicha.upper()
 
 
+def raiz(nombre: str) -> str:
+    """El documento, sin su revision: el mismo para «CL-03.dwg», «CL 03_RevB.dwg» y «CL-03 R02.dwg»."""
+    return " ".join(re.split(r"[ _.-]+", revision(nombre)[0])).strip()
+
+
 def mayor(a: str, b: str) -> bool:
     """Si la revision `a` va despues de la `b`. Un numero y una letra no se comparan."""
     return a.isdigit() == b.isdigit() and ((int(a) > int(b)) if a.isdigit() else a > b)

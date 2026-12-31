@@ -95,6 +95,7 @@ ENCARGOS = AGENTE / "encargos"            # los encargos aparte y las rutinas qu
 AVERIAS = AGENTE / "averias.jsonl"        # los fallos de dentro: donde, y con que herramienta. Sin claves
 VENTANA = AGENTE / "ventana"
 DANADOS = AGENTE / "danados"              # los originales de los archivos que han aparecido rotos
+OBSERVADO = AGENTE / "observado.json"      # de que planos hay copia, de los que han observado
 PLANOS_VISTOS = AGENTE / "planos-vistos"  # el antes y el despues de los ultimos cambios en planos, para verlos en la ventana
 ENSAYO = AGENTE / "ensayo"                # las copias de un plano con que se ensaya AutoCAD, y su informe
 TABLERO = AGENTE / "tablero.json"        # lo que mas se abre y los ultimos archivos, para los paneles
@@ -146,7 +147,7 @@ SUYO = {"POR_ACABAR": "lo que se quedó a medias de guardar", "MEMORIA": "lo que
         "TAREAS": "tus tareas", "CONTACTOS": "tus contactos", "PROYECTOS": "tus proyectos", "VINCULOS": "los enlaces de tus proyectos", "EMPRESAS": "tus empresas", "MEMBRETES": "los logos y textos de tus empresas", "CUENTAS": "la cuenta de tus proyectos", "FORMATOS": "tus formatos de documento", "REUNIONES": "tus reuniones y sus actas", "ACUERDOS": "lo que has aprobado de tus actas", "ENTREGADO": "lo que has entregado",
         "FIRMA": "la firma de tus correos", "FIRMAS": "la firma de tus correos", "COBROS": "los pagos que llegan", "PAGADO": "los pagos registrados", "PEDIDOS": "lo que piden por correo", "MONDAY": "tus notas sobre Monday",
         "MONDAY_GUIA": "tu guía de Monday", "MONDAY_AGENTES": "los encargos de Monday", "TRABAJOS": "tus carpetas y chats de «Trabajar»"}
-SIGUE = {"COTEJOS": "qué datos traía cada formato", "AJUSTES": "tus ajustes", "PAPELES": "los documentos que enseño en los chats", "PARA_PC": "lo que has pedido para tu PC", "EMPUJA": "los avisos que mando a tus aparatos", "APP_FIRMA": "la firma de la app de Android", "GASTO": "la cuenta de lo gastado", "CORREO": "tu cuenta de correo", "CORREOS": "tus otras cuentas de correo", "CONEXIONES": "los programas conectados",
+SIGUE = {"OBSERVADO": "de qué planos observados guardé copia", "COTEJOS": "qué datos traía cada formato", "AJUSTES": "tus ajustes", "PAPELES": "los documentos que enseño en los chats", "PARA_PC": "lo que has pedido para tu PC", "EMPUJA": "los avisos que mando a tus aparatos", "APP_FIRMA": "la firma de la app de Android", "GASTO": "la cuenta de lo gastado", "CORREO": "tu cuenta de correo", "CORREOS": "tus otras cuentas de correo", "CONEXIONES": "los programas conectados",
          "BIMCOLLAB": "el permiso de BIMcollab", "A_MEDIAS": "lo que estaba haciendo al cerrarme", "INICIATIVA": "lo que ya te he contado", "RECADOS": "lo que me quedaba por decirte", "LLEGADO": "hasta qué correo te he avisado", "REVISIONES": "las revisiones que he guardado",
          "TABLERO": "tus accesos y favoritos", "MONDAY_PROYECTOS": "los proyectos de Monday", "MONDAY_SISTEMA": "el diagnóstico de Monday", "MONDAY_ENSAYO": "el ensayo de Monday",
          "MONDAY_ESTADO": "el estado de Monday", "ENLACE": "el enlace con tu servidor", "APARATOS": "los aparatos que pueden entrar",

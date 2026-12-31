@@ -201,8 +201,8 @@ test('Con una revisión nueva, compara los planos cuando se lo piden y enseña q
   manos.compara=cual=>{const e=new El('div');e.textContent='DIBUJO '+cual;return e};
   const t=P.tarjeta(OBS({como:'hecho'}),manos);
   t.boton('Preparar la respuesta').onclick();await pausa(10);
-  assert.match(t.textContent,/Hay una revisión nueva de un plano CL-03_RevB → CL-03_RevC/);
-  assert.match(t.textContent,/De «CL-08\.dwg» no encuentro la revisión de antes/);
+  assert.match(t.textContent,/Un plano ha cambiado desde el correo CL-03_RevB → CL-03_RevC/);
+  assert.match(t.textContent,/De «CL-08\.dwg» no encuentro cómo estaba antes/);
   assert.ok(!visto.pedido.some(x=>x.que==='respuesta_compara'),'no usa AutoCAD sin que se lo pidan');
   t.boton('Comparar el plano').onclick();
   assert.match(t.textContent,/Comparo tus planos con AutoCAD/);
@@ -212,6 +212,13 @@ test('Con una revisión nueva, compara los planos cuando se lo piden y enseña q
   t.boton('Ver qué cambió').onclick();
   assert.match(t.textContent,/DIBUJO pv_1/);
   assert.ok(t.boton('Cerrar'));
+});
+test('Al apuntarlas, dice de qué planos ha guardado copia',()=>{
+  const {P,manos}=monta(()=>({})), con=c=>P.tarjeta(OBS({como:'hecho',copias:c}),manos).textContent;
+  assert.match(con(['CL-03']),/Guardé una copia de CL-03 tal como estaba al apuntarlas\. Así podré decirte qué cambió, aunque guardes encima/);
+  assert.match(con(['CL-03','CL-05']),/Guardé copia de CL-03 y CL-05 tal como estaban al apuntarlas/);
+  assert.match(con(['A','B','C','D','E']),/Guardé copia de A, B, C y 2 planos más tal como estaban al apuntarlas/);
+  assert.doesNotMatch(con([])+con(undefined),/Guardé/);
 });
 test('Los ajustes dicen lo que gasta y guardan lo que se marca',async()=>{
   const d={avisa:true,sola:false,callados:['x@y.test'],correo:false}, {P,manos,visto}=monta(()=>d);

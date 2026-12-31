@@ -1,0 +1,255 @@
+"""El plano como estaba cuando lo observaron: se guarda al apuntar, y con el se dice que cambio aunque se guarde encima (nucleo/observado.py)."""
+import os
+import shutil
+import time
+from pathlib import Path
+from unittest import mock
+
+from nucleo import archivos, cierre, copia_plano, coteja_plano, lugar, observado, pedidos, proyectos, rellena, respuestas
+from nucleo.errores import Fallo
+from tests.planos import Planos, bloque, planta, texto as letra
+from tests.test_pedidos import leido
+from tests.test_respuestas import Con as _Con
+
+DIA = 86400
+
+
+class Con(_Con):
+    def setUp(self):
+        super().setUp()
+        self.obra = (self.disco / "Documents" / "Obras" / "Hospital").resolve()
+        (self.obra / "Planos").mkdir(parents=True)
+        proyectos.pon("Hospital de Talca", codigo="ID-0204", carpeta=str(self.obra))
+        observado._PROBADO.clear()
+        observado.despacho._VISTO.clear()
+        pedidos._MIRADO_PLANOS[0] = -1000.0
+
+    def plano(self, nombre, dias=5.0, dentro=b"AC1032 B"):
+        ruta = self.obra / "Planos" / nombre
+        ruta.write_bytes(dentro)
+        os.utime(ruta, (time.time() - dias * DIA,) * 2)
+        observado.despacho._VISTO.clear()
+        return ruta
+
+    def apuntado(self, **mas):
+        """Con el clic de la ventana, que es el que guarda los planos."""
+        return self.clic(self.con_uno(leido(**mas)))
+
+    def clic(self, p):
+        return pedidos.desde_ventana({"que": "apunta", "id": p["id"], "cuales": [0, 1], "proyecto": "", "para": ""})
+
+    def ficha(self, p):
+        return pedidos._uno(pedidos._todo(), p["id"])
+
+    def copias(self):
+        return sorted(r.name for r in copia_plano.carpeta().iterdir()) if copia_plano.carpeta().is_dir() else []
+
+
+class GuardarTests(Con):
+    def test_noting_them_keeps_the_plans_as_they_are(self):
+        ruta = self.plano("CL-03_RevB.dwg", 9)
+        self.plano("CL-03_RevA.dwg", 20, b"AC1032 A")
+        self.plano("PLANTA.pdf", 9)
+        antes = (ruta.read_bytes(), ruta.stat().st_mtime_ns)
+        p = self.apuntado()
+        self.assertEqual(p["copias"][0], "CL-03_RevB", "la revisión más alta, no la de antes")
+        self.assertRegex(self.copias()[0], r"^CL-03_RevB · observado \d{4}-\d\d-\d\d \d{6}\.dwg$")
+        self.assertEqual((ruta.read_bytes(), ruta.stat().st_mtime_ns), antes, "el suyo no se toca")
+        self.assertEqual((copia_plano.carpeta() / self.copias()[0]).read_bytes(), b"AC1032 B")
+        self.assertTrue(observado._todo()[p["id"]]["lista"])
+
+    def test_only_those_they_name_and_never_what_they_sent(self):
+        self.plano("CL-03_RevB.dwg", 9)
+        self.plano("CL-09_RevB.dwg", 9, b"AC1032 otro")
+        recibido = self.obra / observado.despacho.RECIBIDOS / "CL-03_RevZ.dwg"
+        recibido.parent.mkdir(parents=True, exist_ok=True)
+        recibido.write_bytes(b"AC1032 suyo")
+        nombran = [{"texto": "Acotar", "donde": "CL-03", "urge": False}, {"texto": "Corregir", "donde": "CL-03", "urge": False}]
+        p = {"id": "x", "proyecto": proyectos.nombres()[0], "cuando": "lun 28/12/2099 10:00", "puntos": nombran}
+        observado.despacho._VISTO.clear()
+        self.assertEqual([r.name for r in observado._cuales(p)], ["CL-03_RevB.dwg"])
+        p["puntos"] = [*nombran, {"texto": "En general, revisar", "donde": ""}]
+        self.assertEqual([r.name for r in observado._cuales(p)], ["CL-03_RevB.dwg", "CL-09_RevB.dwg"], "si una no dice cuál, todos; los nombrados, primero")
+        self.assertEqual(observado._cuales({**p, "proyecto": ""}), [])
+
+    def test_what_fails_is_tried_again_and_not_told_as_kept(self):
+        self.plano("CL-03_RevB.dwg", 9)
+        leida = self.con_uno(leido())
+        with mock.patch.object(copia_plano, "haz", side_effect=Fallo("abierto", "PLANO_SIN_COPIA", 507)):
+            p = self.clic(leida)
+        self.assertEqual((p["copias"], self.copias(), p["como"]), ([], [], "hecho"), "las tareas se apuntan igual")
+        self.vuelve()
+        self.assertEqual(self.copias(), [], "no se insiste a cada momento")
+        observado._PROBADO.clear()
+        self.vuelve()
+        self.assertEqual(pedidos.vista_de(self.ficha(p))["copias"], ["CL-03_RevB"])
+
+    def vuelve(self):
+        pedidos._MIRADO_PLANOS[0] = -1000.0
+        self.assertEqual(pedidos.guarda_planos(), [])
+        tope = time.monotonic() + 10
+        while observado._TURNO.locked() and time.monotonic() < tope:
+            time.sleep(.01)
+
+    def test_noted_from_the_tablet_the_pc_keeps_them_later(self):
+        self.plano("CL-03_RevB.dwg", 9)
+        p = self.con()
+        self.assertEqual(self.copias(), [])
+        self.vuelve()
+        self.assertEqual(len(self.copias()), 1)
+        self.assertEqual(pedidos.vista_de(self.ficha(p))["copias"], ["CL-03_RevB"])
+        with mock.patch.object(lugar, "nube", return_value=True):
+            self.assertNotIn("copias", pedidos.vista_de(self.ficha(p)), "en el servidor no hay planos")
+
+    def test_no_room_or_too_big_is_not_copied(self):
+        self.plano("CL-03_RevB.dwg", 9)
+        with mock.patch.object(observado, "PESA", 3):
+            self.assertEqual(self.apuntado()["copias"], [])
+        lleno = shutil._ntuple_diskusage(10, 9, 1)
+        observado._PROBADO.clear()
+        with mock.patch.object(observado.shutil, "disk_usage", return_value=lleno):
+            self.vuelve()
+        self.assertEqual(self.copias(), [])
+
+    def test_restarting_it_waits_and_answered_ones_need_none(self):
+        self.plano("CL-03_RevB.dwg", 9)
+        leida = self.con_uno(leido())
+        with mock.patch.object(cierre, "aparte", side_effect=cierre.Cerrando):
+            p = self.clic(leida)
+        self.assertEqual(p["como"], "hecho")
+        pedidos._cambia(p["id"], respuesta_en="x.docx")
+        self.vuelve()
+        self.assertEqual(self.copias(), [])
+
+    def test_the_same_plan_is_kept_once_and_goes_with_the_last_mail(self):
+        self.plano("CL-03_RevB.dwg", 9)
+        uno = self.apuntado()
+        pedido = self.ficha(uno)
+        observado.guarda([{**pedido, "id": "otro"}], 10)
+        self.assertEqual(len(self.copias()), 1)
+        todo = observado._todo()
+        for v in todo.values():
+            v["vez"] -= 90 * DIA
+        lugar.guarda(lugar.OBSERVADO, todo)
+        observado.limpia([pedido])
+        self.assertEqual((list(observado._todo()), len(self.copias())), ([uno["id"]], 1), "la usa el otro")
+        observado.limpia([{"id": "nuevo"}])
+        self.assertEqual((observado._todo(), self.copias()), ({}, []))
+
+    def test_the_ones_from_before_a_change_are_never_thrown_here(self):
+        nombre = copia_plano.haz(self.plano("CL-03_RevB.dwg", 9))
+        copia_plano.quita(nombre)
+        copia_plano.quita("../../otro.dwg")
+        self.assertEqual(self.copias(), [nombre])
+
+    def test_the_project_chosen_when_noting_is_remembered(self):
+        proyectos.pon("Torre Norte", codigo="ID-0202")
+        p = self.con_uno(leido())
+        pedidos.desde_ventana({"que": "apunta", "id": p["id"], "cuales": [0], "proyecto": "Torre Norte", "para": ""})
+        self.assertEqual(self.ficha(p)["proyecto"], "Torre Norte")
+
+
+class CompararTests(Con):
+    def setUp(self):
+        super().setUp()
+        coteja_plano._YA.clear()
+        self.P = Planos()
+        self.ANTES = [*planta(), letra("C1", 4, 6, "SALA DE ESPERA"), bloque("D2", 5, 5.5, "VEX", TAG="VEX-2", CAUDAL="900")]
+        self.AHORA = [*self.ANTES[:-1], bloque("D2", 5, 5.5, "VEX", TAG="VEX-2", CAUDAL="1200")]
+
+    def encima(self, nombre, dias=0.0):
+        """La persona guarda encima del mismo archivo."""
+        ruta = self.plano(nombre, dias, b"AC1032 mas largo que antes")
+        self.P[ruta] = self.AHORA
+        os.utime(ruta, (time.time() - dias * DIA,) * 2)
+        observado.despacho._VISTO.clear()
+        return ruta
+
+    def lee_copia(self):
+        self.P[(copia_plano.carpeta() / self.copias()[0]).resolve()] = self.ANTES
+
+    def test_saved_over_it_still_says_what_changed(self):
+        self.plano("CL-03.dwg", 9)
+        p = self.apuntado()
+        self.assertEqual(rellena.revisiones(self.ficha(p)), ([], []), "sin cambios, nada que comparar")
+        ahora = self.encima("CL-03.dwg", -.01)
+        (antes, despues), = rellena.revisiones(self.ficha(p))[0]
+        self.assertEqual((antes.parent, despues), (copia_plano.carpeta().resolve(), ahora))
+        self.lee_copia()
+        dia = time.strftime("%d-%m")
+        with self.P.puesto():
+            van, dice = rellena.comparados({**self.ficha(p), "propone": None}, [(antes, despues)], True)
+        self.assertEqual((van[0]["antes"], van[0]["ahora"], van[0]["zonas"], dice), (f"CL-03 (como estaba el {dia})", "CL-03", 1, ""))
+        uno, = rellena.de_planos(van)
+        self.assertIn("«900» → «1200»", uno["que"])
+        self.assertIn(f"«CL-03 (como estaba el {dia})» a «CL-03», zona 1", rellena._de_donde(uno))
+
+    def test_what_they_saw_wins_over_the_revision_before(self):
+        self.plano("CL-03_RevB.dwg", 20, b"AC1032 vieja")
+        self.plano("CL-03_RevC.dwg", 9)
+        p = self.apuntado()
+        self.encima("CL-03_RevC.dwg", -.01)
+        (antes, _d), = rellena.revisiones(self.ficha(p))[0]
+        self.assertTrue(copia_plano.es(antes.name), "observaron la C: con la B saldría también lo que ya traía")
+
+    def test_untouched_the_original_is_used_and_not_the_copy(self):
+        b = self.plano("CL-03_RevB.dwg", 9)
+        p = self.apuntado()
+        c = self.encima("CL-03_RevC.dwg", -.01)
+        self.assertEqual(rellena.revisiones(self.ficha(p))[0], [(b, c)])
+
+    def test_kept_too_late_it_is_used_only_if_there_is_nothing_better(self):
+        p = self.con_uno(leido())
+        desde = observado.llego(self.ficha(p)).timestamp()
+        ruta = self.plano("CL-03.dwg", 0)
+        os.utime(ruta, (desde + 3600,) * 2)
+        observado.despacho._VISTO.clear()
+        self.clic(p)
+        self.assertEqual(observado.base(p["id"], "cl 03", observado.llego(self.ficha(p))), (None, ruta))
+        self.assertEqual(rellena.revisiones(self.ficha(p)), ([], ["CL-03.dwg"]))
+        self.encima("CL-03.dwg", -.01)
+        (antes, _d), = rellena.revisiones(self.ficha(p))[0]
+        self.assertTrue(copia_plano.es(antes.name))
+
+    def test_asked_by_voice_it_finds_the_copy(self):
+        self.plano("CL-03.dwg", 9)
+        p = self.apuntado()
+        with self.P.puesto(), self.assertRaises(Fallo) as mal:
+            coteja_plano.compara(str(self.obra / "Planos" / "CL-03.dwg"))
+        self.assertEqual(mal.exception.code, "COTEJA_CON", "si no ha cambiado, no hay con qué")
+        ahora = self.encima("CL-03.dwg", -.01)
+        self.lee_copia()
+        with self.P.puesto():
+            dicho = coteja_plano.compara(str(ahora))
+        self.assertIn("«CL-03.dwg» frente a «CL-03 (como estaba el", dicho)
+        self.assertIn("«900» → «1200»", dicho)
+        self.assertIn("en `anterior`, «" + str(copia_plano.carpeta().resolve()), respuestas.usa({"hacer": False, "correo": self.ficha(p)["n"]}))
+
+    def test_with_a_revision_before_it_also_tells_of_the_copy(self):
+        vieja = self.plano("CL-03_RevB.dwg", 20, b"AC1032 vieja")
+        self.plano("CL-03_RevC.dwg", 9)
+        self.apuntado()
+        ahora = self.encima("CL-03_RevC.dwg", -.01)
+        self.P[vieja] = self.ANTES
+        self.lee_copia()
+        copia = (copia_plano.carpeta() / self.copias()[0]).resolve()
+        with self.P.puesto(), mock.patch.object(archivos, "casa", return_value=Path(lugar.AGENTE).resolve()):
+            dicho = coteja_plano.compara(str(ahora))
+            otro = coteja_plano.compara(str(ahora), str(copia))
+        self.assertIn("frente a «CL-03_RevB.dwg»", dicho)
+        self.assertIn(f"`anterior`=«{copia}»", dicho)
+        self.assertIn("frente a «CL-03_RevC (como estaba el", otro)
+        self.assertNotIn("`anterior`", otro)
+
+    def test_without_the_copy_it_says_so(self):
+        self.plano("CL-03.dwg", 9)
+        p = self.apuntado()
+        self.encima("CL-03.dwg", -.01)
+        (copia_plano.carpeta() / self.copias()[0]).unlink()
+        self.assertEqual(rellena.revisiones(self.ficha(p)), ([], ["CL-03.dwg"]))
+
+    def test_the_name_of_a_copy_says_its_day(self):
+        dice = lambda n: copia_plano.dice(Path(n))      # noqa: E731
+        self.assertEqual(dice("CL-03 · observado 2026-12-31 071400.dwg"), "CL-03 (como estaba el 31-12).dwg")
+        self.assertEqual(dice("CL-03 · antes de LIV 2026-12-31 071400 2.dwg"), "CL-03 (antes de LIV, 31-12).dwg")
+        self.assertEqual(dice("CL-03_RevB.dwg"), "CL-03_RevB.dwg")

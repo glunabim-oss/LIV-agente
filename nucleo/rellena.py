@@ -16,15 +16,14 @@ import re
 import threading
 from pathlib import Path
 
-from . import almacen, cobros, coteja_plano, despacho, encargos, historial, hoja, nube, numera, obra_chats, proyectos, trabajos
+from . import almacen, cobros, copia_plano, coteja_plano, despacho, encargos, historial, hoja, nube, numera, obra_chats, observado, proyectos, trabajos
 from .errores import Fallo
+from .observado import codigos, llego, obra as _obra
 
 CUANTOS = 40                                     # cambios que se le ensenan a Claude, los ultimos
 PLANOS, TROZOS = 6, 60                           # planos que se comparan de una vez, y zonas que se le ensenan a Claude
 PEDIDO = 400                                     # letras de lo que pidio la persona en cada uno
 DIBUJOS = (".dwg", ".pdf", ".rvt", ".dxf", ".docx", ".xlsx", ".ifc", ".skp")
-CODIGO = re.compile(r"(?<![A-Za-z0-9])([A-Za-z]{1,5})[-_ .]?(\d{1,4}[A-Za-z]?)(?![A-Za-z0-9])")
-NO_ES_CODIGO = {"rev", "r", "pag", "pagina", "piso", "nivel", "eje", "punto", "item", "hoja", "de", "del", "el", "la", "en", "n", "no", "num", "y", "o"}
 _TURNO = threading.Lock()                        # una lectura cada vez: dos ventanas no la pagan dos veces
 
 ERES = """Ayudas a una oficina de ingeniería de climatización a responder las observaciones que le han hecho a un proyecto. Te doy las observaciones \
@@ -41,19 +40,6 @@ de qué elemento se trata, no prueba que se hiciera entero.
 FORMA = {"type": "object", "additionalProperties": False, "required": ["puntos"], "properties": {"puntos": {"type": "array", "items": {
     "type": "object", "additionalProperties": False, "required": ["n", "cambios", "hecho"],
     "properties": {"n": {"type": "integer"}, "cambios": {"type": "array", "items": {"type": "integer"}}, "hecho": {"type": "string"}}}}}}
-
-
-def llego(p: dict) -> dt.datetime | None:
-    """Cuando llego el correo, en la hora de este PC."""
-    m = re.search(r"(\d\d)/(\d\d)/(\d{4}) (\d\d):(\d\d)", str(p.get("cuando") or ""))
-    try:
-        return dt.datetime(int(m[3]), int(m[2]), int(m[1]), int(m[4]), int(m[5])) if m else None
-    except ValueError:
-        return None
-
-
-def _obra(p: dict) -> dict | None:
-    return next((o for o in proyectos._todo()["proyectos"] if o["nombre"] == p.get("proyecto")), None) if p.get("proyecto") else None
 
 
 # ───── Lo que LIV ha cambiado ─────
@@ -122,30 +108,22 @@ def en_texto(van: list[dict]) -> str:
 def revisiones(p: dict) -> tuple[list[tuple[Path, Path]], list[str]]:
     """Los planos con una revision mas nueva que el correo, cada uno con la que observaron: ([(antes, ahora)], de cuales no la hay).
     Si todas las observaciones nombran su lamina, solo esas."""
-    puntos, desde, obra = p.get("puntos") or [], llego(p), _obra(p)
-    if obra is None or desde is None:
+    desde = llego(p)
+    if desde is None:
         return [], []
     try:
-        de, base = despacho._con_carpeta(obra["id"])
-        hay = [(base / a["rel"], dt.datetime.fromtimestamp(a["cuando"])) for a in despacho._todos(de, base) if a["nombre"].lower().endswith(".dwg") and despacho.RECIBIDOS.lower() not in a["donde"].lower()]
+        hay = observado.planos(p)
     except Fallo:
         return [], []
-    dichos = [set(codigos(x.get("donde"))) for x in puntos]
-    citados = set().union(*dichos)
-    por: dict[str, list] = {}
-    for ruta, cuando in hay:
-        por.setdefault(coteja_plano.raiz(ruta.name), []).append((ruta, cuando))
     pares, faltan = [], []
-    for suyos in por.values():
+    for cual, citado, suyos in hay:
         nuevos = [r for r, c in suyos if c > desde]
-        citado = bool(citados & set(codigos(suyos[0][0].stem)))
-        if not nuevos or (not citado and all(dichos)):
+        if not nuevos:
             continue
-        ahora = nuevos[0]
-        for r in nuevos[1:]:
-            if (v := numera.revision(r.name)[1]) and numera.mayor(v, numera.revision(ahora.name)[1] or "0"):
-                ahora = r
-        antes = coteja_plano.anterior(ahora, [r for r, c in suyos if c <= desde]) or coteja_plano.anterior(ahora, [r for r, _c in suyos])
+        ahora = observado.ultima(nuevos)
+        # Primero, el que observaron, aunque despues se guardara encima; luego la revision de antes; y si no, como estaba al apuntarlo.
+        suyo, tarde = observado.base(p.get("id") or "", cual, desde)
+        antes = next((r for r in (suyo, coteja_plano.anterior(ahora, [r for r, c in suyos if c <= desde]), tarde, coteja_plano.anterior(ahora, [r for r, _c in suyos])) if r not in (None, ahora)), None)
         if antes is not None:
             pares.append((citado, antes, ahora))
         elif citado:
@@ -166,7 +144,7 @@ def comparados(p: dict, pares: list[tuple[Path, Path]], hazlo: bool = False) -> 
             except Fallo as exc:                  # sin AutoCAD, o ese no se deja leer: los demas datos siguen valiendo
                 dice = str(exc)
         zonas = len(coteja_plano.lee(cual)["zonas"]) if cual else 0
-        out.append({"antes": antes.stem, "ahora": ahora.stem, "cual": cual, "zonas": zonas})
+        out.append({"antes": copia_plano.dice(antes)[:-4], "ahora": ahora.stem, "cual": cual, "zonas": zonas})
     return out, dice
 
 
@@ -188,10 +166,6 @@ def _de_donde(c: dict) -> str:
 
 
 # ───── En que lamina ─────
-
-def codigos(donde) -> list[str]:
-    return [f"{m[1]}-{m[2]}".upper() for m in CODIGO.finditer(str(donde or "")) if m[1].lower() not in NO_ES_CODIGO]
-
 
 def laminas(p: dict, puntos: list[dict]) -> dict[int, dict]:
     """De cada punto que nombra una lamina, la revision que hay ahora de ella: {i: {lamina, porque}} o {i: {nota}} si no hay ninguna mas nueva que el correo."""

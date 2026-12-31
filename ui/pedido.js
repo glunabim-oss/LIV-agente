@@ -182,9 +182,9 @@ function tarjeta(p, manos){
       });
       const ul = crea('ul'); ul.append(...filas);
       const hace = faltan ? boton('', faltan === 1 ? 'Comparar el plano' : 'Comparar los ' + faltan + ' planos', () => { hace.disabled = true; rellena(hoja, true); }) : null;
-      caja.replaceChildren(...(van.length ? [crea('b', '', van.length === 1 ? 'Hay una revisión nueva de un plano' : 'Hay revisiones nuevas de ' + van.length + ' planos'), ul] : []),
+      caja.replaceChildren(...(van.length ? [crea('b', '', van.length === 1 ? 'Un plano ha cambiado desde el correo' : van.length + ' planos han cambiado desde el correo'), ul] : []),
         ...(hace ? [crea('p', 'callado', 'Miro qué cambió, también lo que hiciste tú a mano. Necesito AutoCAD abierto; no toco ningún plano.'), hace] : []),
-        ...(sin.length ? [crea('p', 'callado', 'De ' + sin.map(n => '«' + n + '»').join(', ') + ' no encuentro la revisión de antes: no puedo decir qué cambió.')] : []));
+        ...(sin.length ? [crea('p', 'callado', 'De ' + sin.map(n => '«' + n + '»').join(', ') + ' no encuentro cómo estaba antes: no puedo decir qué cambió.')] : []));
     };
     hoja.pintaPlanos();
     return caja;
@@ -242,9 +242,14 @@ function tarjeta(p, manos){
   const respuesta = clase => boton(clase, p.documento ? 'Cambiar la respuesta' : 'Preparar la respuesta', abreRespuesta);
   const contesta = () => boton('lleno', 'Contestar con el documento', () => Promise.resolve(manos.contesta(p.id)).catch(e => { dice.textContent = llano(e); }));
   const van = () => p.apuntadas ? crea('p', 'callado', p.hechas === p.apuntadas ? 'Ya están todas hechas.' : 'Hechas: ' + p.hechas + ' de ' + p.apuntadas + '.') : null;
+  function copias(){                                     // los planos como estan hoy, para compararlos cuando se corrijan
+    const c = p.copias || [];
+    return c.length ? crea('p', 'callado', (c.length === 1 ? 'Guardé una copia de ' : 'Guardé copia de ') + (c.length > 4 ? c.slice(0, 3).join(', ') + ' y ' + (c.length - 3) + ' planos más'
+      : c.length > 1 ? c.slice(0, -1).join(', ') + ' y ' + c[c.length - 1] : c[0]) + ' tal como estaba' + (c.length > 1 ? 'n' : '') + ' al apuntarlas. Así podré decirte qué cambió, aunque guardes encima.') : null;
+  }
   function hechoObserva(){
     const lista_ = p.documento ? crea('p', 'co-bien', 'La respuesta está en «' + p.documento + '».') : null;
-    return [[crea('p', p.documento ? '' : 'co-bien', p.texto || 'Apuntado.'), van(), lista_],
+    return [[crea('p', p.documento ? '' : 'co-bien', p.texto || 'Apuntado.'), copias(), van(), lista_],
       [...(p.documento && !p.lejos ? [contesta(), respuesta('')] : [respuesta('lleno'), responde()]), boton('', 'Listo', manos.quita), boton('', 'Ver las tareas', () => manos.ve({tema:'agenda'}))]];
   }
   const PINTA = {

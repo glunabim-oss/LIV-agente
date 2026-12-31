@@ -117,7 +117,7 @@ class PlanosTests(Con):
         self.assertEqual(de({**ficha, "proyecto": ""}), ([], []))
 
     def test_spoken_it_is_told_there_is_something_to_compare(self):
-        self.assertIn("De «CL-03_RevC» hay una revisión de antes: con comparar_documentos", respuestas.usa({"hacer": False}))
+        self.assertRegex(respuestas.usa({"hacer": False}), r"De estos planos tengo cómo estaban: «.*CL-03_RevC\.dwg» \(en `anterior`, «.*CL-03_RevB\.dwg»\)\. Con comparar_documentos")
 
 
 class LaminasTests(Con):

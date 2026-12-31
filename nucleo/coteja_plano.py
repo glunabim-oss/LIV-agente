@@ -23,7 +23,7 @@ import time
 from pathlib import Path
 from typing import NamedTuple
 
-from . import archivos, autocad, guion_cad, numera, plano, programas, vista_plano
+from . import archivos, autocad, copia_plano, guion_cad, numera, observado, plano, programas, vista_plano
 from .errores import Fallo
 
 CABEN, ESPERA = 60_000, 100.0                    # objetos de un plano, y segundos para leer uno
@@ -592,8 +592,8 @@ def dos(antes: Path, ahora: Path) -> str:
         raise Fallo("Uno de los dos planos se ha guardado mientras los comparaba. Vuelve a pedirlo.", "COTEJA_CAMBIA", 409)
     general = [f"Tienes «{n}» abierto con cambios sin guardar: comparo lo guardado." for n in pendientes] + dicho["general"]
     zonas = [z for z in dicho["zonas"] if "n" in z]
-    nuevo = vista_plano.nuevo()
-    vista_plano.guarda(nuevo, {"v": 1, "tipo": "revisiones", "titulo": ahora.name, "que": "Qué cambió", "nombres": {"antes": antes.stem, "despues": ahora.stem}, "archivos": [antes.name, ahora.name], "sena": [list(s) for s in cual],
+    nuevo, suyos = vista_plano.nuevo(), [copia_plano.dice(antes), copia_plano.dice(ahora)]
+    vista_plano.guarda(nuevo, {"v": 1, "tipo": "revisiones", "titulo": suyos[1], "que": "Qué cambió", "nombres": {"antes": suyos[0][:-4], "despues": suyos[1][:-4]}, "archivos": suyos, "sena": [list(s) for s in cual],
                                "general": general, "zonas": zonas, "mas": len(dicho["zonas"]) - len(zonas), "iguales": dicho["iguales"], **dibujo})
     with _CERROJO:
         _YA[cual] = nuevo
@@ -640,11 +640,6 @@ def en_texto(d: dict) -> str:
     return "\n".join(sale + ([f"Y {_son(faltan, 'zona más', 'zonas más')} con cambios pequeños."] if faltan else []) + [f"Siguen igual {_son(d['iguales'], 'objeto', 'objetos')}."])
 
 
-def raiz(nombre: str) -> str:
-    """El plano, sin su revision: el mismo para «CL-03.dwg», «CL 03_RevB.dwg» y «CL-03 R02.dwg»."""
-    return " ".join(re.split(r"[ _.-]+", numera.revision(nombre)[0])).strip()
-
-
 def anterior(real: Path, otros: list[Path] | None = None) -> Path | None:
     """La revision de antes de ese plano: la mas alta por debajo de la suya, en su carpeta o entre `otros`. El que se llama igual y
     no lleva revision va antes de todas; y si es el quien pregunta, es el de trabajo: el de antes es la mas alta que haya."""
@@ -656,7 +651,7 @@ def anterior(real: Path, otros: list[Path] | None = None) -> Path | None:
     mejor, su = None, ""
     for p in hay:
         rev = numera.revision(p.name)[1]
-        if raiz(p.name) != raiz(real.name) or (suya and rev and not numera.mayor(suya, rev)) or (not suya and not rev):
+        if numera.raiz(p.name) != numera.raiz(real.name) or (suya and rev and not numera.mayor(suya, rev)) or (not suya and not rev):
             continue
         if mejor is None or (rev and (not su or numera.mayor(rev, su))):
             mejor, su = p, rev
@@ -675,9 +670,10 @@ def _real(ruta) -> Path:
 def compara(nuevo, otro="", al_tocar=None) -> str:
     """Lo que hace `comparar_documentos` con dos planos."""
     ahora = _real(nuevo)
-    antes = _real(otro) if str(otro or "").strip() else anterior(ahora)
+    dicho, copia = str(otro or "").strip(), observado.de_archivo(ahora)
+    antes = _real(otro) if dicho else anterior(ahora) or copia
     if antes is None:
-        raise Fallo(f"No veo otra revisión de «{ahora.name}» en su carpeta. Di con cuál lo comparo, en `anterior`.", "COTEJA_CON", 400)
+        raise Fallo(f"No veo otra revisión de «{ahora.name}» en su carpeta, ni tengo una copia de cómo estaba. Di con cuál lo comparo, en `anterior`.", "COTEJA_CON", 400)
     if antes == ahora:
         raise Fallo("Es el mismo archivo.", "COTEJA_CON", 400)
     cual = dos(antes, ahora)
@@ -687,4 +683,5 @@ def compara(nuevo, otro="", al_tocar=None) -> str:
     d = lee(cual)
     if d["zonas"]:
         vista_plano.deja(cual)
-    return en_texto(d) + ("\nLa persona lo está viendo dibujado debajo, con las zonas numeradas: cuéntale lo importante en pocas palabras, sin repetir la lista." if d["zonas"] and d["dibujo"] else "")
+    return (en_texto(d) + ("\nLa persona lo está viendo dibujado debajo, con las zonas numeradas: cuéntale lo importante en pocas palabras, sin repetir la lista." if d["zonas"] and d["dibujo"] else "")
+            + (f"\nTambién tengo «{copia_plano.dice(copia)}», de cuando se apuntaron unas observaciones: si pregunta qué cambió desde entonces, compáralo con `anterior`=«{copia}»." if copia and not dicho and copia != antes else ""))
