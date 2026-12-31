@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import threading
 import time
 import uuid
 
@@ -28,6 +29,8 @@ EMITE, ANULA = "boleta_emite", "boleta_anula"
 ACCIONES = (EMITE, ANULA)
 CONECTORES = {c.id: c for c in (Simulado(), Externo())}
 SITIOS = tuple(CONECTORES)
+_UNA = threading.Lock()                           # emitir y anular, de una en una
+EN_MARCHA = "Ahora mismo se está emitiendo o anulando otra boleta. No he hecho nada."
 
 
 def conector(todo: dict | None = None):
@@ -52,7 +55,7 @@ def _en_boleta(fallo: Fallo) -> Fallo:
         dice = "Hay una boleta que no sé si salió. Hasta aclararlo no emito ni anulo ninguna: míralo en su tarjeta, en «SII»."
         return _claro(Fallo(dice + " No he hecho nada.", "BOLETA_SIN_ACLARAR", 409), dice)
     if fallo.code == "PLANO_OCUPADO":
-        return Fallo("Ahora mismo se está emitiendo o anulando otra boleta. No he hecho nada.", "BOLETA_EN_MARCHA", 409)
+        return Fallo(EN_MARCHA, "BOLETA_EN_MARCHA", 409)
     if fallo.code == "PLANO_SIN_ANOTAR":
         return Fallo("No he emitido nada: antes lo anoto en el historial, y el disco no me deja escribir. Mira si queda sitio.", "BOLETA_SIN_ANOTAR", 507)
     if fallo.code == "HISTORIAL_POR_REVISAR":
@@ -198,10 +201,15 @@ def hace(propuesta: Propuesta | None) -> dict:
         raise Fallo("Una boleta no se emite ni se anula sin que la persona lo apruebe.", "BOLETA_PERMISO", 403)
     d = propuesta.datos
     c = CONECTORES[d["conector"]]
+    # De una en una. Sin esto, dos clics a la vez se quitaban el sitio en el historial y no salia ninguna.
+    if not _UNA.acquire(blocking=False):
+        raise Fallo(EN_MARCHA, "BOLETA_EN_MARCHA", 409)
     try:
         return _emite(c, d) if d["que"] == "emitir" else _anula(c, d)
     except Fallo as fallo:
         raise _en_boleta(fallo) from fallo
+    finally:
+        _UNA.release()
 
 
 def _apunte(c, d: dict, dibujo: dict, accion: str, que: str, puntos: list[str]) -> control.Apunte:
@@ -386,8 +394,9 @@ def dudas() -> list[dict]:
 
 def al_dia() -> None:
     """Que el registro diga lo mismo que el historial: LIV pudo cerrarse, o el disco fallar, entre una cosa y la otra. No manda nada."""
-    filas = {f.op.id: f for f in almacen.lista(1000, de=SITIOS) if f.op.accion in ACCIONES}
+    # El registro, antes que el historial: una boleta se anota primero alli. Al reves, una que empieza justo ahora pareceria no haber salido.
     todo = boletas._todo()
+    filas = {f.op.id: f for f in almacen.lista(1000, de=SITIOS) if f.op.accion in ACCIONES}
     for b in todo["borradores"]:
         cual = b.get("en_curso")
         if not cual:

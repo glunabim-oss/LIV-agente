@@ -531,8 +531,10 @@ def marca_en_curso(cual, op_id: str, sello_: str, prueba: bool) -> dict:
     """Justo antes de mandarla: que siga siendo la que se aprobo, y que nadie la cambie mientras."""
     def trabajo(todo):
         b = borrador(todo, cual)
-        if b["estado"] != PREPARADA or b.get("en_curso") not in (None, "", op_id) or b.get("dicha") or prueba and b.get("practicada"):
-            raise Fallo("Esa boleta ya está emitida, o se está emitiendo.", "BOLETA_YA_EMITIDA", 409)
+        if b["estado"] != PREPARADA or b.get("dicha") or prueba and b.get("practicada"):
+            raise Fallo("Esa boleta ya está emitida.", "BOLETA_YA_EMITIDA", 409)
+        if b.get("en_curso") not in (None, "", op_id):          # que se este emitiendo no es que ya lo este
+            raise Fallo("Esa boleta se está emitiendo ahora mismo. No he hecho nada.", "BOLETA_EN_MARCHA", 409)
         if sello(todo, b) != sello_:
             raise Fallo("La boleta ha cambiado desde que la aprobaste. No la he emitido: mírala otra vez.", "BOLETA_CAMBIADA", 409)
         b["en_curso"] = op_id

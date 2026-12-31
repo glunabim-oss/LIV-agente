@@ -4,6 +4,7 @@ import json
 import re
 import socket
 import threading
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -295,6 +296,11 @@ class EmitirTests(Caso):
         b = self.prepara()
         propuestas, salen, barrera = [self.propone(b) for _ in range(8)], [], threading.Barrier(8)
 
+        marca = boletas.marca_en_curso            # con el disco lento, dos clics se pisaban: no salia ninguna, y uno decia que ya estaba emitida
+        parche = mock.patch.object(boletas, "marca_en_curso", lambda *a: (time.sleep(.05), marca(*a), time.sleep(.05))[1])
+        parche.start()
+        self.addCleanup(parche.stop)
+
         def uno(p):
             barrera.wait(20)
             try:
@@ -308,6 +314,24 @@ class EmitirTests(Caso):
         self.assertEqual(sum("900001" in s for s in salen), 1, salen)
         self.assertEqual(len(sii_simulado._todo()["boletas"]), 1)
         self.assertNotIn("en_curso", boletas._todo()["borradores"][0])
+
+    def test_catching_up_does_not_undo_one_that_is_starting_right_now(self):
+        b, de_verdad, vez = self.prepara()["id"], almacen.lista, []
+
+        def lista(*a, **k):
+            filas = de_verdad(*a, **k)
+            if not vez:                           # empieza otra justo despues de leer el historial
+                vez.append(1)
+                todo = boletas._todo()
+                boletas.marca_en_curso(b, "op-de-ahora", boletas.sello(todo, boletas.borrador(todo, b)), True)
+            return filas
+        with mock.patch.object(almacen, "lista", lista):
+            ejecuta.al_dia()
+        suya = boletas.borrador(boletas._todo(), b)
+        self.assertEqual(suya["en_curso"], "op-de-ahora")
+        self.assertNotIn("No se emitió", json.dumps(suya["historia"], ensure_ascii=False))
+        otra = self.falla("BOLETA_EN_MARCHA", boletas.marca_en_curso, b, "op-otra", boletas.sello(boletas._todo(), suya), True)
+        self.assertNotIn("ya está emitida", otra)
 
     def test_a_cut_after_issuing_is_not_repeated_nor_attributed(self):
         b = self.prepara()
