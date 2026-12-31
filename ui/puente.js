@@ -1912,6 +1912,9 @@ const MANOS={
   proyecto:cuerpo=>dame('proyecto',cuerpo),
   // El cuaderno: apuntar, escribir en una nota, quitarla o abrirla en este PC. No pasa por Claude.
   cuaderno:cuerpo=>dame('cuaderno',cuerpo),
+  // Las boletas de honorarios: tampoco pasan por Claude. Un archivo dice para qué es: el informe, una boleta o el comprobante del F29.
+  boletas:cuerpo=>dame('boletas',cuerpo),
+  subeBoleta:async(archivo,para,cual)=>(await pide('boletas',archivo,'application/octet-stream',{'X-Nombre':encodeURIComponent(archivo.name),'X-Para':para,'X-Cual':cual||''})).json(),
   // Elegir la carpeta de un proyecto: se anda por las que hay dentro de tu carpeta de usuario.
   carpetas:ruta=>dame('proyecto_carpetas',{ruta}),
   // Un clic en la carpeta de un proyecto o en uno de sus archivos: lo abre este PC.

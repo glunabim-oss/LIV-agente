@@ -1,0 +1,269 @@
+'use strict';
+/* Las boletas de honorarios y cada mes del F29: tercera vista de Proyectos.
+     LivBoletas.arranca(manos)    una vez, al abrir
+     LivBoletas.trae(mes)         pedir el mes que se mira; sin el, el de ahora mismo en pantalla
+   manos = {escena(datos), boletas(cuerpo), subeBoleta(archivo, para, cual), cual()}.
+
+   A la izquierda, el mes: lo que espera por la persona, lo preparado y sus boletas. A la derecha, una hoja cada vez: el F29, una boleta,
+   la que se escribe, la que se aprueba o el informe que se acaba de leer. Las cuentas vienen hechas del PC: aqui no se calcula nada.
+   Lo que es de practica va siempre rotulado. Nombres y conceptos son de otros: entran como texto. */
+const LivBoletas = (() => {
+const $ = id => document.getElementById(id);
+const crea = (tag, clase, ...dentro) => { const e = document.createElement(tag); if(clase) e.className = clase; e.append(...dentro.filter(d => d !== null && d !== undefined && d !== '')); return e; };
+const boton = (clase, texto, hace) => { const b = crea('button', clase, texto); b.type = 'button'; b.onclick = hace; return b; };
+const llano = e => String((e && e.message) || 'No se ha podido hacer.').replace(/\s*\[[A-Z][A-Z0-9_]+\]$/, '');
+const cuantas = (n, una, varias) => n + ' ' + (n === 1 ? una : varias);
+const v = {panel:null, mes:'', lado:{que:'mes'}, dice:'', mal:false, va:false, pedido:0};
+let manos = null;
+
+/* ---------- pedir y hacer ---------- */
+async function trae(mes){
+  const n = ++v.pedido;
+  if(mes !== undefined && mes !== v.mes){ v.mes = mes; v.lado = {que:'mes'}; }
+  try{ const p = await manos.escena({cual:'boletas', mes:v.mes}); if(n !== v.pedido) return; v.panel = p; }
+  catch(e){ if(n !== v.pedido) return; v.dice = llano(e); v.mal = true; }
+  pinta();
+}
+function di(texto, mal){ v.dice = texto || ''; v.mal = !!mal; const p = $('boDice'); p.textContent = v.dice; p.hidden = !v.dice; p.classList.toggle('mal', v.mal); }
+async function haz(cuerpo, luego){               // un boton cada vez: mientras contesta no se pulsa otro
+  if(v.va) return null;
+  v.va = true; apaga(true); di('Un momento…');
+  try{
+    const sale = await manos.boletas({mes:v.mes, ...cuerpo});
+    v.va = false;
+    if(sale.panel){ v.panel = sale.panel; v.mes = sale.panel.mes; v.pedido++; }
+    v.dice = sale.dice || ''; v.mal = false;
+    if(luego) luego(sale);
+    pinta();
+    return sale;
+  }catch(e){
+    v.va = false; apaga(false); di(llano(e), true);
+    // Una emision que falla deja su rastro en el panel: se vuelve a leer, sin perder lo que dijo.
+    if(cuerpo.que === 'aprueba'){ v.lado = {que:'mes'}; const dicho = v.dice; await trae(); di(dicho, true); }
+    return null;
+  }
+}
+const apaga = si => { for(const c of [$('boLista'), $('boLado')]) for(const b of c.querySelectorAll('button')) b.disabled = si; };
+const mira = lado => { v.lado = lado; di(''); pinta(); const l = $('boLado'); if(l.scrollTo) l.scrollTo(0, 0); if(l.scrollIntoView && lado.que !== 'mes') l.scrollIntoView({block:'nearest'}); };
+function elige_archivo(para, cual, acepta, luego){
+  const f = $('boArchivo');
+  f.accept = acepta; f.value = '';
+  f.onchange = async () => {
+    if(!f.files || !f.files[0] || v.va) return;
+    v.va = true; apaga(true); di('Leyendo el archivo…');
+    try{ const sale = await manos.subeBoleta(f.files[0], para, cual); v.va = false; di(''); luego(sale); }
+    catch(e){ v.va = false; apaga(false); di(llano(e), true); }
+  };
+  f.click();
+}
+const importa = () => elige_archivo('informe', '', '.xls,.xlsx,.csv,.txt,.htm,.html', s => mira({que:'informe', informe:s.informe}));
+
+/* ---------- piezas ---------- */
+const campo = (titulo, entra, nota) => crea('label', 'pe-campo', crea('span', '', titulo), entra, nota ? crea('small', '', nota) : null);
+function entra(tipo, valor, mas){ const e = crea('input'); e.type = tipo; e.value = valor || ''; Object.assign(e, mas || {}); return e; }
+function opciones(pares, valor){ const s = crea('select'); for(const [k, t] of pares){ const o = crea('option', '', t); o.value = k; s.append(o); } s.value = valor || ''; return s; }
+const pares = (lista, clase) => crea('dl', 'bo-datos' + (clase ? ' ' + clase : ''), ...lista.filter(([, t]) => t).map(([k, t]) => crea('div', '', crea('dt', '', k), crea('dd', '', t))));
+const ojos = lista => lista && lista.length ? crea('ul', 'bo-ojos', ...lista.map(t => crea('li', '', t))) : null;
+const chapa = (texto, clase) => crea('b', 'bo-chapa' + (clase ? ' ' + clase : ''), texto);
+const cierra = () => boton('ca-liso', 'Volver al mes', () => mira({que:'mes'}));
+const titulo = (texto, nota) => [crea('h3', '', texto), nota ? crea('p', 'callado', nota) : null];
+
+/* ---------- a la izquierda: el mes ---------- */
+function duda(d){
+  const c = crea('section', 'bo-duda');
+  c.append(crea('h4', '', d.practica ? 'Práctica: no sé si salió' : 'No sé si esta boleta salió'), crea('p', '', [d.titulo, ...d.puntos, d.cuando].filter(Boolean).join(' · ')));
+  if(d.parecidas.length) c.append(crea('p', '', 'En el listado hay ' + (d.parecidas.length === 1 ? 'una nueva igual.' : 'varias nuevas iguales.') + ' ¿Es la tuya? Yo no lo doy por hecho.'));
+  const b = crea('div', 'bo-botones');
+  for(const p of d.parecidas) b.append(boton('', 'Sí, es la n.º ' + p.folio, () => haz({que:'es_la', id:d.id, folio:p.folio})));
+  b.append(boton('', 'Volver a mirar', () => haz({que:'mira', id:d.id})), boton('ca-liso', d.anula ? 'No se anuló' : 'He mirado en el SII y no salió', () => haz({que:'no_salio', id:d.id})));
+  c.append(b, crea('p', 'callado', 'Mientras no se aclare, no mando ninguna otra.'));
+  return c;
+}
+function preparada(b){
+  const f = crea('li', 'bo-fila bo-prep' + (v.lado.id === b.id ? ' elegida' : ''));
+  const abre = boton('bo-abre', '', () => mira({que:'preparada', id:b.id}));
+  abre.append(crea('span', 'bo-quien', crea('b', '', b.nombre), crea('span', '', b.glosa)), crea('em', '', b.fecha), crea('strong', '', b.bruto), crea('span', 'bo-como', chapa(b.en_curso ? 'Sin aclarar' : b.dicha ? 'Falta su número' : 'Sin emitir', b.en_curso ? 'mal' : 'gris')));
+  f.append(abre);
+  return f;
+}
+function fila(b){
+  const f = crea('li', 'bo-fila' + (v.lado.id === b.id ? ' elegida' : '') + (b.estado === 'anulada' ? ' nula' : ''));
+  const abre = boton('bo-abre', '', () => mira({que:'boleta', id:b.id}));
+  const como = b.estado !== 'vigente' ? chapa(b.estado_dice, b.estado === 'anulada' ? 'gris' : 'ojo') : chapa(b.cobro, {entera:'bien', de_mas:'ojo', parte:'ojo'}[b.como] || 'gris');
+  abre.append(crea('span', 'bo-quien', crea('b', '', b.nombre), crea('span', '', ['n.º ' + b.folio, b.modalidad === 'receptor' ? 'te retienen' : b.modalidad === 'emisor' ? 'pagas tú' : 'no consta quién paga', b.proyecto].filter(Boolean).join(' · '))),
+    crea('em', '', b.fecha), crea('strong', '', b.bruto), crea('span', 'bo-como', b.prueba ? chapa('Práctica', 'prueba') : null, como, b.ojo.length ? chapa('OJO', 'ojo') : null));
+  f.append(abre);
+  return f;
+}
+function pinta_lista(p){
+  const c = $('boLista'), m = p.del_mes, sale = [];
+  const elige = opciones(p.meses.map(x => [x.mes, x.nombre.charAt(0).toUpperCase() + x.nombre.slice(1) + ' · ' + x.como]), p.mes);
+  if(!p.meses.some(x => x.mes === p.mes)){ const o = crea('option', '', m.nombre); o.value = p.mes; elige.prepend(o); elige.value = p.mes; }
+  elige.ariaLabel = 'Qué mes'; elige.onchange = () => trae(elige.value);
+  sale.push(crea('div', 'bo-mes', elige, boton('ca-liso', 'F29 del mes', () => mira({que:'mes'})), boton('ca-liso', 'Tu RUT y conexión', () => mira({que:'ajustes'}))));
+  if(p.practica) sale.push(crea('p', 'bo-aviso', chapa('Práctica', 'prueba'), ' Estás practicando: nada de lo que emitas aquí llega al SII ni entra en las cuentas.'));
+  if(p.raros) sale.push(crea('p', 'bo-aviso mal', 'Hay ' + cuantas(p.raros, 'boleta guardada que no entiendo', 'boletas guardadas que no entiendo') + '. No la' + (p.raros === 1 ? '' : 's') + ' cuento ni la' + (p.raros === 1 ? '' : 's') + ' borro.'));
+  sale.push(...p.dudas.map(duda));
+  sale.push(crea('div', 'bo-cifras', ...m.cifras.map(([t, n, nota]) => crea('div', '', crea('span', '', t), crea('strong', '', n), crea('small', '', nota)))));
+  if(p.preparadas.length) sale.push(crea('h4', '', 'Preparadas, sin emitir'), crea('ul', 'bo-lista', ...p.preparadas.map(preparada)));
+  if(p.por_facturar.length){
+    sale.push(crea('h4', '', 'Estados de pago sin boleta'), crea('ul', 'bo-lista', ...p.por_facturar.map(x => {
+      const f = crea('li', 'bo-fila bo-suelta');
+      f.append(crea('span', 'bo-quien', crea('b', '', x.proyecto), crea('span', '', ['n.º ' + x.n, x.concepto, x.fecha].filter(Boolean).join(' · '))), crea('strong', '', x.monto),
+        boton('ca-liso', 'Preparar boleta', async () => { const s = await haz({que:'de_pago', cuenta:x.cuenta, id:x.id}); if(s) mira({que:'forma', datos:s.datos}); }));
+      return f;
+    })));
+  }
+  sale.push(crea('h4', '', 'Boletas de ' + m.nombre));
+  if(p.boletas.length) sale.push(crea('ul', 'bo-lista', ...p.boletas.map(fila)));
+  else sale.push(crea('p', 'callado', 'No tengo ninguna de este mes. Descarga el «Informe mensual de boletas emitidas» en el SII y suéltalo aquí con «Importar informe».'));
+  sale.push(crea('p', 'callado', 'Datos del mes: ' + m.origen.toLowerCase() + '.' + (m.informes.length ? ' Último informe: ' + m.informes[m.informes.length - 1].cuando + '.' : '')));
+  c.replaceChildren(...sale);
+}
+
+/* ---------- a la derecha: una hoja cada vez ---------- */
+function del_mes(p){
+  const m = p.del_mes, s = [...titulo('F29 de ' + m.nombre, m.como)];
+  s.push(pares([['En el código 152', m.cifras[3][1]], ['Plazo por internet', m.plazo]], 'grande'), crea('p', 'callado', m.plazo_nota));
+  if(m.faltan.length) s.push(crea('h5', '', 'Qué falta'), crea('ul', 'bo-puntos', ...m.faltan.map(t => crea('li', '', t))));
+  else s.push(crea('p', 'bo-bien', 'De tus boletas no falta nada.'));
+  if(m.avisos.length) s.push(crea('h5', '', 'Para mirar'), ojos(m.avisos));
+  s.push(crea('p', 'callado', 'Solo son tus boletas de honorarios. Si tienes IVA u otros impuestos, no están aquí.'));
+  s.push(crea('div', 'bo-botones', boton('fuerte', 'Hacer el expediente', () => haz({que:'expediente', mes:p.mes})), boton('', 'Apuntar que lo presenté', () => mira({que:'presenta'})), boton('', 'Apuntar el pago', () => mira({que:'paga'}))));
+  if(m.presentaciones.length){
+    s.push(crea('h5', '', 'Presentaciones'));
+    for(const x of m.presentaciones){
+      const c = crea('div', 'bo-caja', crea('b', '', x.dice), pares([['Folio', x.folio], ['Fecha', x.fecha], ['Código 152', x.ppm], ['Total del formulario', x.total], ['Nota', x.nota]]));
+      if(x.estado === 'presentada') c.append(crea('div', 'bo-botones', boton('ca-liso', 'El SII la aceptó', () => haz({que:'contesta', mes:p.mes, id:x.id, estado:'aceptada'})), boton('ca-liso', 'Tiene observaciones', () => haz({que:'contesta', mes:p.mes, id:x.id, estado:'observada'}))));
+      s.push(c);
+    }
+  }
+  if(m.pagos.length || m.debe){
+    s.push(crea('h5', '', 'Pagos'));
+    for(const x of m.pagos) s.push(crea('div', 'bo-pago', crea('span', '', x.fecha), crea('strong', '', x.monto), x.doc ? boton('ca-liso', 'Ver comprobante', () => haz({que:'abre', archivo:x.doc})) : crea('span', 'callado', 'sin comprobante'), boton('ca-liso', 'Quitar', () => haz({que:'quita_pago', mes:p.mes, id:x.id}))));
+    if(m.debe) s.push(crea('p', 'callado', 'Falta por constar: ' + m.debe + '.'));
+  }
+  s.push(crea('p', 'callado', 'Lo presentas y lo pagas tú en el SII. LIV no puede hacerlo, y lo que apuntes aquí es lo que tú dices.'));
+  return s;
+}
+function forma(p){                                    // preparar una nueva o corregir la que hay
+  const d = v.lado.datos || {}, id = v.lado.id || '';
+  const f = {nombre:entra('text', d.nombre, {maxLength:120}), rut:entra('text', d.rut, {maxLength:14, placeholder:'12.345.678-5'}), glosa:crea('textarea'), bruto:entra('text', d.bruto, {inputMode:'numeric', placeholder:'1.000.000'}),
+    modalidad:opciones([['', 'Elige…'], ['receptor', 'Me lo retiene quien paga'], ['emisor', 'Lo pago yo en el F29']], d.modalidad), fecha:entra('date', d.iso || p.hoy), proyecto:opciones([['', 'Sin proyecto'], ...p.proyectos.map(n => [n, n])], d.proyecto),
+    direccion:entra('text', d.direccion, {maxLength:120}), comuna:entra('text', d.comuna, {maxLength:60})};
+  f.glosa.value = d.glosa || ''; f.glosa.maxLength = 250;
+  const manda = () => haz({que:'prepara', id, ...Object.fromEntries(Object.entries(f).map(([k, e]) => [k, e.value])), ...(d.pago ? {pago:d.pago} : {})}, s => { v.lado = {que:'preparada', id:s.preparada}; });
+  return [...titulo(id ? 'Corregir la boleta' : 'Preparar una boleta', 'Aquí no se emite nada: primero la ves entera.'), campo('Quién te paga', f.nombre), campo('Su RUT', f.rut), campo('Qué trabajo', f.glosa), campo('Bruto, en pesos', f.bruto),
+    campo('El impuesto', f.modalidad, (d.pago && d.modalidad ? 'Puse lo de su última boleta: compruébalo. ' : '') + (p.tasa ? 'Este año es el ' + p.tasa + ' del bruto. Las cuentas las hago yo.' : '')), campo('Fecha de la boleta', f.fecha, 'De ella salen la tasa y el mes del F29.'), campo('Proyecto', f.proyecto),
+    crea('details', 'bo-mas', crea('summary', '', 'Su dirección (no hace falta)'), campo('Dirección', f.direccion), campo('Comuna', f.comuna)),
+    crea('div', 'bo-botones', boton('fuerte', id ? 'Guardar los cambios' : 'Preparar', manda), id ? boton('', 'Dejarla como estaba', () => mira({que:'preparada', id})) : cierra())];
+}
+function la_preparada(p){
+  const b = p.preparadas.find(x => x.id === v.lado.id);
+  if(!b){ v.lado = {que:'mes'}; return del_mes(p); }
+  const s = [...titulo(b.nombre, b.en_curso ? 'Se mandó y no sé si salió. Se aclara a la izquierda.' : 'Sin emitir'), pares(b.renglones), b.proyecto ? pares([['Proyecto', b.proyecto]]) : null, ojos(b.ojo)];
+  for(const x of b.son) s.push(crea('div', 'bo-caja', crea('p', '', 'En el informe del SII hay una igual: la n.º ' + x.folio + ', del ' + x.fecha + '. ¿Es esta?'), boton('', 'Sí, es la n.º ' + x.folio, () => haz({que:'es_esta', id:b.id, boleta:x.id}, () => { v.lado = {que:'boleta', id:x.id}; }))));
+  if(b.en_curso) return [...s, cierra()];
+  if(!b.dicha){
+    const c = p.conector, folio = entra('text', '', {inputMode:'numeric', maxLength:12, placeholder:'n.º'});
+    s.push(crea('h5', '', 'Emitirla'));
+    if(c.emite) s.push(crea('div', 'bo-botones', boton(c.real ? 'fuerte' : '', c.real ? 'Revisar y emitir' : 'Practicar la emisión', () => revisa('emitir', b.id)), c.real ? null : crea('span', 'callado', 'No llega al SII.')));
+    if(!c.real || !c.emite) s.push(crea('ol', 'bo-pasos', crea('li', '', 'Abre el SII, entra con tu clave y copia estos datos. ', boton('ca-liso', 'Abrir el SII', () => haz({que:'sii'}))),
+      crea('li', '', 'Cuando salga, apunta su número: ', crea('span', 'bo-folio', folio, boton('', 'Apuntar', () => haz({que:'apunta', folio:folio.value, preparada:b.id}, () => { v.lado = {que:'mes'}; }))))));
+  }
+  return [...s, crea('div', 'bo-botones', b.dicha ? null : boton('', 'Corregir', () => mira({que:'forma', id:b.id, datos:b})), b.dicha ? null : boton('ca-liso', 'Descartarla', () => haz({que:'descarta', id:b.id}, () => { v.lado = {que:'mes'}; })), cierra())];
+}
+async function revisa(accion, boleta, causa){ const s = await haz({que:'revisa', accion, boleta, causa}); if(s) mira({que:'hoja', hoja:s.hoja, vuelve:v.lado}); }
+function la_hoja(){                                   // lo que se aprueba: entero, y con lo que pasa si se pulsa
+  const x = v.lado.hoja, vuelve = v.lado.vuelve;
+  return [crea('h3', '', x.que === 'anular' ? 'Anular una boleta' : 'Emitir una boleta'), crea('p', 'bo-aviso' + (x.real ? ' mal' : ''), x.cabeza), pares(x.renglones), ojos(x.ojo),
+    crea('div', 'bo-botones', boton('fuerte', x.si, () => haz({que:'aprueba', huella:x.huella}, () => { v.lado = {que:'mes'}; })), boton('', 'No, déjalo como está', () => mira(vuelve)))];
+}
+function la_boleta(p){
+  const b = p.boletas.find(x => x.id === v.lado.id);
+  if(!b){ v.lado = {que:'mes'}; return del_mes(p); }
+  const s = [crea('h3', '', 'N.º ' + b.folio + ' · ' + b.nombre), crea('p', 'bo-chapas', b.prueba ? chapa('Práctica, no es real', 'prueba') : null, chapa(b.estado_dice, b.estado === 'vigente' ? 'bien' : 'ojo'), chapa(b.fuente, b.oficial && !b.prueba ? 'bien' : 'gris'))];
+  s.push(pares([['Fecha', b.fecha], ['Emitida el', b.emitida !== b.fecha ? b.emitida : ''], ['RUT', b.rut], ['Trabajo', b.glosa], ['Bruto', b.bruto], ['Te retienen', b.modalidad === 'emisor' ? '' : b.ret_receptor], ['Pagas tú en el F29', b.modalidad === 'receptor' ? '' : b.ppm], ['Te tienen que pagar', b.liquido]]), ojos(b.ojo));
+  if(!b.modalidad) s.push(crea('div', 'bo-botones', boton('', 'Me retuvieron', () => haz({que:'quien', id:b.id, modalidad:'receptor'})), boton('', 'Lo pago yo', () => haz({que:'quien', id:b.id, modalidad:'emisor'}))));
+  const obra = opciones([['', 'Sin proyecto'], ...p.proyectos.map(n => [n, n])], b.proyecto);
+  obra.onchange = () => haz({que:'proyecto', id:b.id, proyecto:obra.value});
+  s.push(campo('Proyecto', obra), crea('h5', '', 'Cobro: ' + b.cobro.toLowerCase()));
+  for(const c of b.cobros) s.push(crea('div', 'bo-pago', crea('span', '', c.fecha), crea('strong', '', c.monto), crea('span', 'callado', c.de), boton('ca-liso', 'Quitar', () => haz({que:'quita_cobro', id:b.id, cobro:c.id}))));
+  if(b.estado !== 'anulada' && b.falta){
+    for(const x of b.posibles) s.push(crea('div', 'bo-pago', crea('span', '', x.fecha), crea('span', '', x.dice), crea('span', 'callado', x.porque), boton('ca-liso', 'Es este', () => haz({que:'cobro', id:b.id, ref:x.ref}))));
+    const cuanto = entra('text', b.falta, {inputMode:'numeric'}), dia = entra('date', p.hoy, {max:p.hoy});
+    s.push(crea('div', 'bo-cobro', campo('Me han pagado', cuanto), campo('El día', dia), boton('', 'Apuntar el cobro', () => haz({que:'cobro', id:b.id, monto:cuanto.value, fecha:dia.value}))), crea('p', 'callado', 'Mira siempre que esté en tu banco.'));
+  }
+  s.push(crea('h5', '', 'Original'));
+  for(const d of b.docs) s.push(boton('ca-liso bo-doc', d.nombre, () => haz({que:'abre', archivo:d.archivo})));
+  s.push(boton('ca-liso', b.docs.length ? 'Añadir otro' : 'Guardar aquí el PDF', () => elige_archivo('boleta', b.id, '.pdf,.png,.jpg,.jpeg', () => trae())));
+  s.push(crea('details', 'bo-mas', crea('summary', '', 'Qué ha pasado con ella'), crea('ul', 'bo-puntos', ...b.historia.map(h => crea('li', '', h.cuando + ' · ' + h.que)))));
+  if(b.anulable){
+    const causa = opciones([['', 'Por qué…'], ...Object.entries(p.causas)], '');
+    s.push(crea('div', 'bo-botones', causa, boton('', b.prueba ? 'Practicar la anulación' : 'Revisar y anular', () => revisa('anular', b.id, Number(causa.value) || null))));
+  }
+  return [...s, cierra()];
+}
+function el_informe(p){
+  const i = v.lado.informe, s = [...titulo('Lo que trae el informe', 'Aún no he guardado nada.')], tope = 30;
+  s.push(pares([['Archivo', i.nombre], ['Meses', i.meses.join(', ')], ['Boletas', String(i.filas)], ['Nuevas', String(i.nuevas.length)], ['Cambian', String(i.cambian.length)], ['Ya estaban igual', String(i.iguales)]]), ojos([...i.avisos, ...i.chocan]));
+  if(i.nuevas.length) s.push(crea('h5', '', 'Nuevas'), crea('ul', 'bo-puntos', ...i.nuevas.slice(0, tope).map(x => crea('li', '', ['n.º ' + x.folio, x.fecha.split('-').reverse().join('/'), x.nombre, x.bruto, x.estado].join(' · ')))), i.nuevas.length > tope ? crea('p', 'callado', 'Y ' + (i.nuevas.length - tope) + ' más.') : null);
+  if(i.cambian.length) s.push(crea('h5', '', 'Cambian'), crea('ul', 'bo-puntos', ...i.cambian.slice(0, tope).map(x => crea('li', '', 'n.º ' + x.folio + ': ' + x.que.join('; ')))));
+  if(i.malas.length) s.push(crea('h5', '', 'No las entiendo, y no entran'), crea('ul', 'bo-puntos', ...i.malas.slice(0, tope).map(x => crea('li', '', x))));
+  const mes = entra('month', i.mes || p.mes);
+  if(!i.filas) s.push(campo('¿De qué mes es?', mes, 'El informe no trae ninguna boleta.'));
+  if(i.mes || !i.filas) s.push(crea('p', 'callado', 'Lo apunto como descargado hoy. Si lo bajaste otro día, descárgalo otra vez: puede faltar alguna.'));
+  else s.push(crea('p', 'callado', 'Trae varios meses: guardo las boletas, pero para dar un mes por completo hace falta su informe mensual.'));
+  return [...s, crea('div', 'bo-botones', boton('fuerte', i.filas ? 'Guardar lo que trae' : 'Guardar: ese mes no emití', () => haz({que:'importa', clave:i.clave, mes:i.filas ? i.mes : mes.value}, () => { v.lado = {que:'mes'}; })), cierra())];
+}
+function pega(){
+  const t = crea('textarea', 'bo-pega');
+  t.placeholder = 'Copia la tabla entera en la página del SII, con sus títulos, y pégala aquí.';
+  return [...titulo('Pegar la tabla del SII'), campo('La tabla', t), crea('div', 'bo-botones', boton('fuerte', 'Leerla', async () => { const s = await haz({que:'pega', texto:t.value}); if(s) mira({que:'informe', informe:s.informe}); }), cierra())];
+}
+function presenta(p){
+  const f = {folio:entra('text', '', {inputMode:'numeric', maxLength:20}), fecha:entra('date', p.hoy, {max:p.hoy}), ppm:entra('text', p.del_mes.cifras[3][1], {inputMode:'numeric'}), total:entra('text', '', {inputMode:'numeric', placeholder:'El de abajo del formulario'})};
+  return [...titulo('Apuntar que presentaste el F29', 'De ' + p.del_mes.nombre + '. LIV no lo presenta ni lo comprueba: guarda lo que tú dices.'), campo('Folio que te dio el SII', f.folio), campo('Qué día', f.fecha), campo('Lo que pusiste en el código 152', f.ppm), campo('Total a pagar del formulario', f.total),
+    crea('div', 'bo-botones', boton('fuerte', 'Apuntarlo', () => haz({que:'presenta', mes:p.mes, ...Object.fromEntries(Object.entries(f).map(([k, e]) => [k, e.value]))}, () => { v.lado = {que:'mes'}; })), cierra())];
+}
+function paga(p){
+  const monto = entra('text', v.lado.monto || p.del_mes.debe || p.del_mes.cifras[3][1], {inputMode:'numeric'}), dia = entra('date', v.lado.fecha || p.hoy, {max:p.hoy}), doc = v.lado.doc;
+  return [...titulo('Apuntar el pago del F29', 'De ' + p.del_mes.nombre + '. LIV no mueve dinero.'), campo('Cuánto pagaste', monto), campo('Qué día', dia),
+    doc ? crea('p', 'bo-bien', 'Comprobante: ' + doc.nombre) : boton('ca-liso', 'Añadir el comprobante', () => elige_archivo('comprobante', '', '.pdf,.png,.jpg,.jpeg', s => mira({que:'paga', doc:s.doc, monto:monto.value, fecha:dia.value}))),
+    crea('div', 'bo-botones', boton('fuerte', 'Apuntarlo', () => haz({que:'paga', mes:p.mes, monto:monto.value, fecha:dia.value, doc:doc || null}, () => { v.lado = {que:'mes'}; })), cierra())];
+}
+function los_ajustes(p){
+  const c = p.conector, rut = entra('text', p.rut, {maxLength:14, placeholder:'12.345.678-5', disabled:!!p.rut}), s = [...titulo('Tu RUT y conexión')];
+  s.push(campo('Tu RUT', rut, p.rut ? 'Sirve para no mezclar un informe que no sea tuyo.' : 'Se queda en este PC. Si importas un informe, lo leo de ahí.'));
+  if(!p.rut) s.push(boton('', 'Guardar', () => haz({que:'rut', rut:rut.value})));
+  const si = crea('input'); si.type = 'checkbox'; si.checked = p.practica; si.onchange = () => haz({que:'practica', si:si.checked});
+  s.push(crea('h5', '', 'Practicar'), crea('label', 'bo-si', si, crea('span', '', 'Practicar con un SII inventado')), crea('p', 'callado', 'Sirve para ver cómo sería emitir y anular desde LIV. No sale nada a internet.'));
+  if(p.practica){
+    const falla = opciones(Object.entries(c.fallos), '');
+    falla.onchange = () => haz({que:'falla', como:falla.value});
+    s.push(campo('La próxima vez', falla, 'Para ver qué hace LIV cuando algo se tuerce.'));
+  }
+  s.push(crea('h5', '', 'Conexión con el SII'), c.real ? crea('p', '', 'Apagada: LIV no emite boletas reales. Falta:') : crea('p', '', 'Ahora mismo, el de práctica.'));
+  if(c.falta.length) s.push(crea('ul', 'bo-puntos', ...c.falta.map(t => crea('li', '', t))));
+  s.push(pares([['Última consulta que fue bien', c.consultado], ['Último fallo', c.fallo], ...Object.entries(c.consumo).map(([k, t]) => ['Consultas ' + (k === 'usadas' ? 'hechas' : k === 'quedan' ? 'que quedan' : k), String(t)])]));
+  s.push(crea('p', 'callado', 'Tu clave del SII no se la des a LIV, ni aquí ni hablando.'));
+  return [...s, cierra()];
+}
+const HOJAS = {mes:del_mes, forma, preparada:la_preparada, hoja:la_hoja, boleta:la_boleta, informe:el_informe, pega, presenta, paga, ajustes:los_ajustes};
+function pinta(){
+  di(v.dice, v.mal);
+  if(!v.panel) return;
+  v.mes = v.panel.mes;
+  $('boLado').toggleAttribute('data-hoja', v.lado.que !== 'mes');      // en una columna, la hoja abierta va delante
+  $('boLado').replaceChildren(...HOJAS[v.lado.que](v.panel).filter(Boolean));
+  pinta_lista(v.panel);                              // despues: la hoja puede haber vuelto al mes
+}
+
+function arranca(m){
+  manos = m;
+  $('boNueva').onclick = () => { if(v.panel) mira({que:'forma'}); };
+  $('boImporta').onclick = importa;
+  $('boPega').onclick = () => { if(v.panel) mira({que:'pega'}); };
+}
+return Object.freeze({arranca, trae});
+})();

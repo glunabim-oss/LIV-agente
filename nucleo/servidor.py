@@ -21,8 +21,8 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import (MOVIL, TRAE, VERSION, actualiza, agenda, aprendido, aprueba_acta, averias, avisos, balance, cartera, cobros, conectores, consultas, control, copia, copia_plano, correo, cuaderno, declara, despacho, diario,
-               ejecuta_correo, en_nube, encargos, enlace, entrega, escenas, estante, fluida, formatos, gemela, gente, graba_reunion, habilidades, historial, informes, iniciativa, instala, lugar, maquetas, maquina, membrete, monday,
+from . import (MOVIL, TRAE, VERSION, actualiza, agenda, aprendido, aprueba_acta, averias, avisos, balance, boletas_vista, cartera, cobros, conectores, consultas, control, copia, copia_plano, correo, cuaderno, declara, despacho, diario,
+               ejecuta_boleta, ejecuta_correo, en_nube, encargos, enlace, entrega, escenas, estante, fluida, formatos, gemela, gente, graba_reunion, habilidades, historial, informes, iniciativa, instala, lugar, maquetas, maquina, membrete, monday,
                monday_agentes, monday_guia, monday_proyectos, monday_tablero, montaje, nube, obra_chats, ofertas, oye, papel, para_pc, pc, papelera, pedidos, pestillo, porcobrar, previa, procesa_reunion, procesos, programas, proyectos, recados, respuestas, reunion, reuniones,
                reuniones_vista, rutinas, sin_contestar, tablero, taller, tareas, tecla, tiempo, vista_plano, vozpro)
 from .coordinador import Coordinador
@@ -50,7 +50,7 @@ ARCHIVOS = {
     **{f"/logo-{cual}": (f"logo-{cual}", "image/svg+xml" if cual.endswith("svg") else "image/png") for cual in
        ("revit.svg", "autocad.svg", "sketchup.svg", "blender.svg", "gmail.svg", "calendar.svg", "whatsapp.svg", "opera.svg",
         "monday.png", "dalux.png", "bimcollab.png", "cype.png", "openbim.png")},
-    "/cuaderno.js": ("cuaderno.js", "text/javascript"), "/monday.js": ("monday.js", "text/javascript"), "/sistema.js": ("sistema.js", "text/javascript"), "/cambios.js": ("cambios.js", "text/javascript"), "/tablon.js": ("tablon.js", "text/javascript"),
+    "/cuaderno.js": ("cuaderno.js", "text/javascript"), "/boletas.js": ("boletas.js", "text/javascript"), "/monday.js": ("monday.js", "text/javascript"), "/sistema.js": ("sistema.js", "text/javascript"), "/cambios.js": ("cambios.js", "text/javascript"), "/tablon.js": ("tablon.js", "text/javascript"),
     # Las peticiones, las tarjetas que esperan un clic, y seguir donde se estaba si se recarga o se corta.
     "/red.js": ("red.js", "text/javascript"), "/permisos.js": ("permisos.js", "text/javascript"), "/corrige.js": ("corrige.js", "text/javascript"), "/sesion.js": ("sesion.js", "text/javascript"),
     # Los ajustes, la cuenta de correo y su firma, lo que se adjunta, y como oye y habla.
@@ -593,7 +593,9 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
             else:
                 fila = control.busca(str(dato.get("id") or ""))
                 dice, correo_ = declara.cierra(fila, como), fila.op.accion == ejecuta_correo.ACCION
-                a.agente(self._chat(dato)).anota(f"[Sobre {'un correo que no se sabía si había salido' if correo_ else 'un cambio en un plano que no se sabía cómo quedó'}, la persona ha pulsado: {dice}]")
+                if fila.op.accion in ejecuta_boleta.ACCIONES:
+                    ejecuta_boleta.al_dia()
+                a.agente(self._chat(dato)).anota(f"[Sobre {'un correo que no se sabía si había salido' if correo_ else 'una boleta que no se sabía si había salido' if fila.op.accion in ejecuta_boleta.ACCIONES else 'un cambio en un plano que no se sabía cómo quedó'}, la persona ha pulsado: {dice}]")
             self._responde(_json({"dice": dice}))
         elif ruta == "otra_vez":
             fila = control.busca(str(dato.get("id") or ""))
@@ -737,6 +739,12 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
                 self._responde(_json(formatos.recibe(cuerpo, *(urllib.parse.unquote(self.headers.get(c) or "") for c in ("X-Nombre", "X-Empresa")))))
             else:
                 self._responde(_json(formatos.desde_ventana(dato)))
+        elif ruta == "boletas":
+            # Las boletas de honorarios y el F29: importar, preparar, aprobar, conciliar. Su RUT y sus cifras no pasan por Claude.
+            if en_bytes:
+                self._responde(_json(boletas_vista.recibe(cuerpo, *(urllib.parse.unquote(self.headers.get(c) or "") for c in ("X-Nombre", "X-Para", "X-Cual")))))
+            else:
+                self._responde(_json(boletas_vista.desde_ventana(dato, tablero.anota_archivo)))
         elif ruta == "fluida_pase":
             self._responde(_json(fluida.pase()))
         elif ruta == "fluida_apunta":

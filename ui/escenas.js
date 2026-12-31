@@ -9,7 +9,7 @@
      LivEscenas.arranca({escena, di, escribe, calla, cita, ponCorreo, refresca, tarea, contacto, cobro,
                          imagen, suelta, adjunto, carpeta,
                          proyecto, carpetas, proyectoAbre})   una vez, al abrir
-     LivEscenas.pon(nombre)     cambiar de escena: ella, monday, agenda, proyectos, cuaderno, reuniones, correo, contactos, conexiones, archivos, pc, tiempo, charla
+     LivEscenas.pon(nombre)     cambiar de escena: ella, monday, agenda, proyectos, cuaderno, boletas, reuniones, correo, contactos, conexiones, archivos, pc, tiempo, charla
      LivEscenas.paso(ev)        un paso de LIV: si tiene tema, se ensena su panel
      LivEscenas.pinta(datos)    lo que trae el tablero: la ficha de tu dia y las cuentas de las pestanas
      LivEscenas.vuelve()        volver con ella; dice si habia de donde volver
@@ -34,9 +34,9 @@ const iso = d => d.getFullYear() + '-' + dos(d.getMonth() + 1) + '-' + dos(d.get
 const de_iso = texto => { const [a, m, d] = String(texto).split('-').map(Number); return new Date(a, m - 1, d); };
 const mayuscula = t => t.charAt(0).toUpperCase() + t.slice(1);
 
-const ESCENAS = ['ella', 'monday', 'agenda', 'proyectos', 'cuaderno', 'reuniones', 'correo', 'contactos', 'conexiones', 'archivos', 'pc', 'tiempo', 'charla'];
-const TEMAS = ['monday', 'agenda', 'proyectos', 'cuaderno', 'reuniones', 'correo', 'contactos', 'conexiones', 'archivos', 'pc', 'tiempo'];      // los que LIV puede abrir sola
-const MODULO = {cuaderno:'proyectos', conexiones:'pc'};      // los que no tienen pestana: en cual estan
+const ESCENAS = ['ella', 'monday', 'agenda', 'proyectos', 'cuaderno', 'boletas', 'reuniones', 'correo', 'contactos', 'conexiones', 'archivos', 'pc', 'tiempo', 'charla'];
+const TEMAS = ['monday', 'agenda', 'proyectos', 'cuaderno', 'boletas', 'reuniones', 'correo', 'contactos', 'conexiones', 'archivos', 'pc', 'tiempo'];      // los que LIV puede abrir sola
+const MODULO = {cuaderno:'proyectos', boletas:'proyectos', conexiones:'pc'};      // los que no tienen pestana: en cual estan
 let manos = null, escena = 'ella', previa = 'ella';      // `previa`: de donde se vino, para que el tiempo se cierre con el mismo clic
 
 /* ---------- cambiar de escena ---------- */
@@ -60,6 +60,7 @@ function pon(nombre, callada){                   // `callada`: el correo se va a
   else if(nombre === 'contactos'){ if(cambia || (!gente.vista && !gente.pidiendo)) trae_contactos(); }
   else if(nombre === 'proyectos'){ if(cambia || (!obras.vista && !obras.pidiendo)) trae_proyectos(); }
   else if(nombre === 'cuaderno'){ if(cambia) LivCuaderno.trae(); }
+  else if(nombre === 'boletas'){ if(cambia) LivBoletas.trae(); }
   else if(nombre === 'reuniones'){ if(cambia) LivReuniones.trae(); }
   else if(nombre === 'conexiones'){ if(cambia) LivConexiones.trae(); }
   else if(nombre === 'monday'){ if(cambia) LivMonday.trae(); }
@@ -108,6 +109,7 @@ function paso(ev){
   else if(tema === 'agenda'){ trae_mes(); manos.refresca(); }
   else if(tema === 'proyectos') trae_proyectos();
   else if(tema === 'cuaderno') LivCuaderno.trae();
+  else if(tema === 'boletas') LivBoletas.trae();
   else if(tema === 'reuniones') LivReuniones.trae();
   else if(tema === 'conexiones') LivConexiones.trae();
   else if(tema === 'monday') LivMonday.trae();
@@ -1699,6 +1701,7 @@ function arranca(m){
   document.addEventListener('keydown', tecla);
   LivReuniones.arranca({...m, cual, persona:n => { gente.fija = n; pon('contactos'); }});
   LivCuaderno.arranca({...m, cual});
+  LivBoletas.arranca(m);
   LivConexiones.arranca({...m, cual});
   LivMonday.arranca({...m, cual, conexion:que => { LivConexiones.mira(que); pon('conexiones'); }});
   este_mes();

@@ -35,6 +35,7 @@
 <script defer src="/graba.js"></script>
 <script defer src="/reuniones.js"></script>
 <script defer src="/cuaderno.js"></script>
+<script defer src="/boletas.js"></script>
 <script defer src="/conexiones.js"></script>
 <script defer src="/formato.js"></script>
 <script defer src="/taller.js"></script>
@@ -330,6 +331,7 @@
         <div class="mo-vistas" role="group" aria-label="Qué ver de los proyectos">
           <button type="button" data-escena="proyectos" aria-pressed="true">Cartera</button>
           <button type="button" data-escena="cuaderno" aria-pressed="false">Cuaderno</button>
+          <button type="button" data-escena="boletas" aria-pressed="false">Boletas</button>
         </div>
         <button type="button" class="nueva-tarea" id="obraNueva" title="Apuntar un proyecto nuevo">+ Nuevo<span> proyecto</span></button>
       </div>
@@ -929,6 +931,28 @@
       </div>
     </section>
 
+    <section class="tema" id="tBoletas" aria-label="Boletas de honorarios">
+      <div class="cabeza">
+        <h2>Proyectos</h2>
+        <div class="mo-vistas" role="group" aria-label="Qué ver de los proyectos">
+          <button type="button" data-escena="proyectos" aria-pressed="false">Cartera</button>
+          <button type="button" data-escena="cuaderno" aria-pressed="false">Cuaderno</button>
+          <button type="button" data-escena="boletas" aria-pressed="true">Boletas</button>
+        </div>
+        <div class="bo-mandos">
+          <button type="button" class="cu-otra" id="boPega">Pegar tabla</button>
+          <button type="button" class="cu-otra" id="boImporta" title="El «Informe mensual de boletas emitidas» que se descarga del SII">Importar informe</button>
+          <button type="button" class="nueva-tarea" id="boNueva" title="Preparar una boleta, sin emitirla">+ Preparar<span> boleta</span></button>
+        </div>
+        <input type="file" id="boArchivo" hidden>
+      </div>
+      <p class="callado cae" id="boDice" role="status" hidden></p>
+      <div class="cuerpo c-boletas">
+        <section class="panel bo-panel" id="boLista" aria-label="Las boletas del mes"></section>
+        <aside class="panel bo-panel" id="boLado" aria-label="Detalle"></aside>
+      </div>
+    </section>
+
     <section class="tema" id="tCuaderno" aria-label="Cuaderno">
       <div class="cabeza">
         <button type="button" class="cu-atras" id="cuAtras" hidden>Ver todo</button>
@@ -936,6 +960,7 @@
         <div class="mo-vistas" role="group" aria-label="Qué ver de los proyectos">
           <button type="button" data-escena="proyectos" aria-pressed="false">Cartera</button>
           <button type="button" data-escena="cuaderno" aria-pressed="true">Cuaderno</button>
+          <button type="button" data-escena="boletas" aria-pressed="false">Boletas</button>
         </div>
         <div class="cu-mandos" id="cuMandos">
           <input type="search" id="cuBusca" maxlength="80" autocomplete="off" placeholder="Buscar un proyecto, un cliente o un equipo…" aria-label="Buscar en el cuaderno">

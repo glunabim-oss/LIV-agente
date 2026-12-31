@@ -685,6 +685,22 @@ def _xlsx(ruta: Path, hoja, filas, formulas: bool) -> str:
         raise Fallo(f"Ese Excel no se deja leer ({type(exc).__name__}).", "LEER_FALLO", 422) from exc
 
 
+def tabla(datos: bytes) -> list[list[str]]:
+    """Las filas de la primera hoja a la vista, celda a celda, para quien tiene que entenderlas una por una. Entera o nada."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(datos)) as paquete:
+            libro, enlaces = ET.fromstring(_pieza(paquete, "xl/workbook.xml")), _rels(paquete, "xl/workbook.xml")
+            desde1904 = any(_local(e.tag) == "workbookPr" and e.get("date1904") in ("1", "true") for e in libro.iter())
+            parte = next((enlaces.get(_rid(e), ("", ""))[1] for e in libro.iter() if _local(e.tag) == "sheet" and e.get("state", "") not in ("hidden", "veryHidden")), "")
+            fechas, porcientos = _estilos(paquete)
+            filas, cortada, _ancha = _hoja(paquete, parte, _textos(paquete), fechas, porcientos, desde1904, [], False, 2_000_000)
+    except (KeyError, ET.ParseError, zipfile.BadZipFile, OSError, ValueError) as exc:
+        raise Fallo(f"Ese Excel no se deja leer ({type(exc).__name__}).", "LEER_FALLO", 422) from exc
+    if cortada:
+        raise Fallo("Ese Excel es demasiado grande.", "LEER_GRANDE", 413)
+    return [[filas[n].get(c, "") for c in range(1, max(filas[n]) + 1)] for n in sorted(filas)]
+
+
 # ───── PowerPoint ────────────────────────────────────────────────────────
 
 def _texto_dibujo(raiz, lineas: list[str]) -> None:

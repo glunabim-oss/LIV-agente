@@ -17,7 +17,7 @@ from typing import Callable
 
 from .errores import Fallo
 from .propuesta import Propuesta
-from . import (agenda, aprendido, aprueba_acta, archivos, avisos, balance, buzones, cobros, consumo, contactos, correo, coteja, cuaderno, cuenta_obra, declara, diario, documentos, edita, ejecuta_correo, encargos, entrega, entregado, figuras, formatos, gemela,
+from . import (agenda, aprendido, aprueba_acta, archivos, avisos, balance, boletas_vista, buzones, cobros, consumo, contactos, correo, coteja, cuaderno, cuenta_obra, declara, diario, documentos, edita, ejecuta_boleta, ejecuta_correo, encargos, entrega, entregado, figuras, formatos, gemela,
                graba_reunion, habilidades, hilo, historial, informes, iniciativa, manejo, membrete, memoria, monday, monday_agentes, monday_tablero, obra_chats, ofertas, pagado, papel, paginas, pantallas, para_pc, pc,
                pedidos, personalidad, plano, porcobrar, programas, proyectos, remite, repartir, respuestas, reuniones, reuniones_vista, rutinas, sin_contestar, tablero, taller, tareas, tiempo, vinculos, vista, whatsapp)
 
@@ -89,7 +89,7 @@ class Herramienta:
 # herramienta nueva que nadie ponga aqui cuenta como que cambia. De las tres ultimas, lo que cambia algo espera siempre un clic.
 MIRAN = frozenset({"equipo", "ver_pantalla", "buscar_archivos", "leer_archivo", "mirar_archivo", "avisos_puestos", "habilidad", "tiempo_que_hace", "pensar_a_fondo",
                    "lo_hablado", "correo", "leer_correo", "agenda", "tareas", "contactos", "proyectos", "reuniones", "programas", "leer_chat", "leer_pagina", "mirar_web",
-                   "moverse", "mostrar", "monday", "consumo", "cuaderno", "usar_programa", "plano_autocad", "cambios_en_planos", "entregas", "pagos", "comparar_documentos"})
+                   "moverse", "mostrar", "monday", "consumo", "cuaderno", "usar_programa", "plano_autocad", "cambios_en_planos", "entregas", "pagos", "comparar_documentos", "boletas"})
 
 
 def _dejado(ruta, que: str) -> None:
@@ -106,7 +106,7 @@ def _leido(ruta, que: str) -> None:
 
 # Los paneles de la ventana, con el nombre que les da ui/escenas.js.
 PANELES = {"ella": "la pantalla principal", "agenda": "el calendario, las tareas y los avisos", "proyectos": "sus proyectos",
-           "cuaderno": "el cuaderno: cada cliente con sus proyectos y sus equipos", "reuniones": "las reuniones y sus actas", "correo": "su correo", "contactos": "sus contactos",
+           "cuaderno": "el cuaderno: cada cliente con sus proyectos y sus equipos", "boletas": "sus boletas de honorarios y cada mes del F29", "reuniones": "las reuniones y sus actas", "correo": "su correo", "contactos": "sus contactos",
            "monday": "su Monday: cómo va cada tablero", "conexiones": "los programas conectados", "archivos": "los archivos y los encargos", "pc": "el equipo",
            "tiempo": "el informe del tiempo en su ciudad",
            "charla": "el sitio de trabajo, con la conversación entera y el programa con el que se está"}
@@ -1739,6 +1739,32 @@ CATALOGO = (
          "hacer": {"type": "boolean", "description": "false: solo apuntar lo que cuenta, o ver cómo van; el documento, después."},
          "sobre": {**TEXTO, "description": "Solo si te lo han dado a elegir: la clave (f_… o a_…) de un documento suyo que se sigue."}},
         lambda a: respuestas.usa(a, _dejado), respuestas.ve, (), sale=True, ajeno=True),
+    Herramienta(
+        "boletas",
+        "Las boletas de honorarios de la persona (Chile) y cada mes de su F29: cuánto suman, cuánto le retuvieron, cuánto paga ella en el código 152, qué falta por saber y qué no le han pagado. Las "
+        "cuentas vienen hechas: dilas tal cual, no las rehagas, no apliques tú ninguna tasa y no las mezcles con IVA. Si pone que faltan cosas, dilo: el mes no está completo. Una boleta emitida no "
+        "es dinero cobrado. LIV no presenta ni paga el F29.",
+        {"que": {"type": "string", "enum": ["mes", "por_cobrar", "preparadas"], "description": "mes: ese mes entero. por_cobrar: las que faltan por pagarle. preparadas: las que están sin emitir."},
+         "mes": {**TEXTO, "description": "AAAA-MM. Sin él, este mes."}},
+        boletas_vista.consulta, boletas_vista.ve, (), sale=True),
+    Herramienta(
+        "preparar_boleta",
+        "Deja preparada una boleta de honorarios, sin emitirla. Hace falta a quién, por qué trabajo, el bruto (o el `liquido` que quiere recibir) y quién paga el impuesto. Eso último NO lo supongas: si "
+        "no lo ha dicho, pregúntaselo. Las cuentas las hace LIV. No le pidas nunca su clave del SII. Para corregir una, su id en `boleta` y solo lo que cambia.",
+        {"nombre": {**TEXTO, "description": "Quién paga la boleta."}, "rut": {**TEXTO, "description": "Su RUT, solo si te lo ha dicho; si ya tuvo una boleta, LIV lo sabe."},
+         "glosa": {**TEXTO, "description": "Qué trabajo se cobra, como saldrá en la boleta."}, "bruto": {"type": "integer", "description": "Pesos, sin impuesto descontado."},
+         "liquido": {"type": "integer", "description": "En vez del bruto: lo que quiere recibir, si le retienen."},
+         "modalidad": {"type": "string", "enum": ["receptor", "emisor"], "description": "receptor: retiene quien le paga. emisor: lo paga ella en su F29."},
+         "fecha": {**TEXTO, "description": "La de la boleta, AAAA-MM-DD: el día en que se la pagan. De ella salen la tasa y el mes. Sin ella, hoy."},
+         "proyecto": {**TEXTO, "description": "De qué proyecto es."}, "boleta": {**TEXTO, "description": "Para corregir una preparada: su id (p_…)."}},
+        boletas_vista.prepara, lambda a: "preparar una boleta" + (" · " + _corta(a["nombre"], 50) if a.get("nombre") else ""), (), sale=True),
+    Herramienta(
+        "emitir_boleta",
+        "Emite una boleta ya preparada, o anula una emitida, con el permiso de la persona. Solo si lo pide. No sale al llamarla: ella ve la boleta entera y la aprueba. Si dice que no se sabe si salió, "
+        "no la repitas ni prepares otra igual: se aclara en «Boletas». Hoy LIV solo puede hacerlo en el SII de práctica, que no es real.",
+        {"boleta": {**TEXTO, "description": "Su id: p_… para emitir, b_… para anular."}, "que": {"type": "string", "enum": ["emitir", "anular"]},
+         "causa": {"type": "integer", "enum": [1, 2, 3], "description": "Al anular: 1, no se pagó; 2, no se hizo el trabajo; 3, error al escribirla."}},
+        ejecuta_boleta.usa, lambda a: "anular una boleta" if a.get("que") == "anular" else "emitir una boleta", ("boleta",), permiso=True, sale=True, propone=ejecuta_boleta.propone),
 )
 
 # La busqueda en internet la hace Anthropic en sus servidores: aqui solo se pide.
@@ -1757,6 +1783,7 @@ TEMAS = {
     "correo": ("correo", "leer_correo", "guardar_adjunto", "enviar_correo", "guardar_borrador", "registrar_pago", "pedido_de_correo"),
     "contactos": ("contactos", "apuntar_contacto", "cambiar_contacto", "borrar_contacto"),
     "proyectos": ("proyectos", "proyectos_de_carpetas", "apuntar_proyecto", "cambiar_proyecto", "anotar_proyecto", "borrar_proyecto", "entregas", "apuntar_entrega", "pagos"),
+    "boletas": ("boletas", "preparar_boleta", "emitir_boleta"),
     "reuniones": ("reuniones", "grabar_reunion", "reunion_de_archivo", "usar_acta"),
     "conexiones": ("programas", "usar_programa"),
     "monday": ("monday", "monday_anotar", "monday_agente", "monday_responder", "monday_subir"),
@@ -1799,7 +1826,7 @@ apuntar_cita cambiar_cita borrar_cita cita_a_calendario enviar_cita apuntar_tare
 apuntar_contacto cambiar_contacto borrar_contacto apuntar_proyecto cambiar_proyecto anotar_proyecto borrar_proyecto
 proyectos_de_carpetas grabar_reunion reunion_de_archivo usar_acta editar_word editar_excel pdf_de_revision
 archivar_entregable preparar_whatsapp moverse mostrar borrar_lo_hablado monday_anotar monday_subir apuntar_cuaderno
-usar_el_pc modelar_aparte colocar_ventana repartir informe apuntar_entrega""".split())
+usar_el_pc modelar_aparte colocar_ventana repartir informe apuntar_entrega preparar_boleta emitir_boleta""".split())
 # Las que dejan una lista en su panel: leersela en alto es repetir lo que tiene delante.
 A_LA_VISTA = frozenset("agenda tareas proyectos contactos correo buscar_archivos programas avisos_puestos rutinas encargos monday".split())
 # Un paso dentro de un programa (SketchUp, Revit, Monday): se trabaja con varios seguidos, y contarlos no hace falta.

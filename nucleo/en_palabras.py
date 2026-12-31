@@ -18,7 +18,9 @@ PORQUE = {"PLANO_SIN_COPIA": "no pude hacer la copia de antes", "PLANO_SIN_ANOTA
           "PLANO_BLOQUEADA": "había capas bloqueadas", "PROGRAMA_CERRADO": "{} no contestaba", "PLANO_A_MEDIAS": "no pude leer el dibujo entero",
           "DOCUMENT_CHANGED": "cambiaste de dibujo en ese momento", "HOST_BUSY": "AutoCAD estaba ocupado",
           "REVIT_OTRO": "tenías delante otro modelo", "REVIT_CAMBIO": "el modelo, o lo preparado, había cambiado desde que lo aprobaste", "REVIT_OCUPADO": "Revit estaba ocupado",
-          "REVIT_VACIO": "no había ningún modelo abierto", "DOC_KEY_MISMATCH": "tenías delante otro modelo", "DOCUMENT_READONLY": "el modelo está abierto solo para leer"}
+          "REVIT_VACIO": "no había ningún modelo abierto", "DOC_KEY_MISMATCH": "tenías delante otro modelo", "DOCUMENT_READONLY": "el modelo está abierto solo para leer",
+          "SII_CREDENCIAL": "no aceptó la credencial", "SII_LIMITE": "se había acabado el cupo de consultas", "SII_RECHAZADO": "rechazó los datos", "SII_SIN_SALIR": "no pude conectar", "SII_APAGADO": "el conector está apagado",
+          "SII_CORTE": "no pude leer antes lo que había", "SII_CAIDO": "estaba caído", "SII_RARO": "contestó algo que no se entiende", "BOLETA_CAMBIADA": "la boleta había cambiado desde que la aprobaste"}
 # De un correo no se dice «hecho»: se dice si salio. Que lo lea quien lo recibe es otra cosa.
 CORREO = {"CORREO_DESTINO": "el servidor no admitió a quien iba", "CORREO_RECHAZADO": "el servidor no lo aceptó", "CORREO_CLAVE": "el servidor no aceptó la contraseña",
           "CORREO_CORTADO": "se cortó la conexión antes de entregarlo", "CORREO_RED": "no pude hablar con el servidor", "CORREO_SIN_CIFRAR": "el servidor no cifraba la conexión"}

@@ -172,6 +172,7 @@ function aclara(o){
   const falta = o.estado === 'revisar', ciega = falta || o.estado === 'ilegible';     // no consta que se hizo: solo puede mirarlo la persona
   const suyo = o.programa || 'AutoCAD', lugar = o.lugar || 'plano', el = o.el || 'el ' + lugar, ese = o.ese || 'ese ' + lugar, este = o.este || 'este ' + lugar;
   dice.hidden = true;
+  const boleta = lugar === 'boleta', quien = suyo.replace(/^El /, 'el ');
   const carta = !!o.correo && !ciega;         // un correo: no se «hace», sale
   if(falta) todo.append(crea('h4', 'pm-que', 'Mira tus planos, tus modelos y tu Monday antes de que siga'), crea('p', 'pm-donde', 'AutoCAD, Revit, Monday y el correo · ' + o.cuando),
     crea('p', 'pm-para', o.porque === 'recuperado' ? 'Al recuperar una copia de seguridad se ha perdido parte de mi historial de cambios.'
@@ -187,9 +188,9 @@ function aclara(o){
   else todo.append(crea('h4', 'pm-que', dudosa ? '¿Cómo quedó este cambio?' : ciega ? 'Mira ' + este + ' antes de que siga' : 'Esto no llegó a hacerse'),
     crea('p', 'pm-donde', suyo + ' · ' + o.dibujo + ' · ' + o.cuando), crea('p', 'pm-para', o.que), ...(o.puntos.length ? [puntos(o.puntos)] : []),
     crea('p', 'pm-vuelta', dudosa ? (o.error ? suyo + ' dio un error, pero ' + (suyo === 'AutoCAD' ? 'el dibujo ha cambiado: no sé si por esto.' : 'no sé si llegó a hacer algo.')
-        : o.dijo_si ? suyo + ' dijo que estaba hecho, pero al leer ' + el + ' no lo veo así.' : 'Se cortó mientras lo hacía y no sé si ' + suyo + ' lo terminó.') + ' No lo repito ni toco ' + ese + ' hasta aclararlo.' + (o.riesgo ? ' ' + o.riesgo : '')
+        : o.dijo_si ? suyo + ' dijo que estaba hecho, pero al leer ' + el + ' no lo veo así.' : 'Se cortó mientras lo hacía y no sé si ' + quien + ' lo terminó.') + ' No lo repito ni toco ' + ese + ' hasta aclararlo.' + (boleta ? ' En «Proyectos», «Boletas», te enseño las que se parecen y dices cuál es.' : '') + (o.riesgo ? ' ' + o.riesgo : '')
       : ciega ? 'Este cambio está dañado en mi historial: no sé si se hizo. No toco ' + ese + ' hasta que lo mires.'
-      : 'Lo aprobaste, pero LIV se cerró antes de mandárselo a ' + suyo + ': no se ha tocado nada en ' + el + '.' + (o.suelta ? ' Si aún hace falta, pídemelo otra vez.' : '')));
+      : 'Lo aprobaste, pero LIV se cerró antes de mandárselo a ' + quien + ': no se ha tocado nada en ' + el + '.' + (o.suelta ? ' Si aún hace falta, pídemelo otra vez.' : '')));
   if(o.copia) todo.append(crea('p', 'pm-vuelta', 'El plano de antes está en ' + o.donde + ': «' + o.copia + '».'));
   todo.append(dice);
   const cierra = () => { caja.remove(); dudas.delete(o.id); manos.miraHilos(); };
@@ -205,7 +206,7 @@ function aclara(o){
   };
   const botones = ciega ? [boton(falta ? 'Ya los he mirado' : 'Ya lo he mirado', () => di('revisado'))] : dudosa
     ? [boton('Que lo mire LIV', () => di('mira')), boton(carta ? 'Sí salió' : 'Sí se hizo', () => di('se_hizo')), boton(carta ? 'No salió' : 'No se hizo', () => di('no_se_hizo')),
-      ...(carta ? [] : [boton('Ya lo he arreglado', () => di('arreglado'))])]
+      ...(carta || boleta ? [] : [boton('Ya lo he arreglado', () => di('arreglado'))])]
     : o.suelta ? [boton('Entendido', () => di('cancela'))]
     : [boton('Enséñamelo otra vez', async () => { cierra(); await manos.otraVez({id:o.id}); }), boton('Ya no hace falta', () => di('cancela'))];
   caja.append(todo, ...botones);

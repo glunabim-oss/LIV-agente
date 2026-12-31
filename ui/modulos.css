@@ -1044,3 +1044,86 @@ body[data-nube] .tr-atajos,body[data-nube][data-trabajo=""] .taller{display:none
   .pm-manda{grid-column:1/-1}
   .permiso .pm-manda button{min-height:42px}
 }
+
+/* Las boletas de honorarios: el mes a la izquierda y una hoja cada vez a la derecha. */
+.bo-mandos{margin-left:auto;display:flex;align-items:center;gap:10px}
+.bo-panel{display:flex;flex-direction:column;gap:12px;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--borde-vivo) transparent}
+.bo-panel>*{flex:none}
+.bo-panel :is(h3,h4,h5,p,ul,ol,dl){margin:0}
+.bo-panel h3{font-size:18px;line-height:1.3;color:var(--texto);overflow-wrap:anywhere;letter-spacing:0;text-transform:none}
+.bo-panel h4,.bo-panel h5{margin-top:8px;font-size:13px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--rotulo)}
+.bo-panel p{font-size:14px;line-height:1.5;color:var(--suave);overflow-wrap:anywhere}
+.bo-panel p.callado,.bo-panel span.callado{font-size:13px;color:var(--apagado)}
+.bo-panel :is(input:not([type="checkbox"]),select,textarea){width:100%;min-width:0;min-height:38px;padding:7px 11px;border:1px solid var(--borde);border-radius:10px;background:var(--hueco);color:var(--texto);font:inherit;font-size:15px}
+.bo-panel textarea{min-height:70px;resize:vertical;line-height:1.4}
+.bo-panel textarea.bo-pega{min-height:220px;font-size:13px}
+.bo-panel .pe-campo small{font-size:12.5px;line-height:1.4}
+.bo-mes{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px}
+.bo-mes select{flex:1 1 260px;width:auto;font-weight:600}
+.bo-cifras{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.bo-cifras>div{display:grid;gap:2px;align-content:start;padding:10px 12px;border-radius:12px;background:var(--hueco)}
+.bo-cifras span,.bo-cifras small{font-size:12.5px;line-height:1.35;color:var(--apagado)}
+.bo-cifras strong{font-size:19px;font-weight:600;color:var(--texto);white-space:nowrap}
+.bo-lista{list-style:none;padding:0}
+.bo-panel .bo-fila{display:block;padding:0;border:0;border-bottom:1px solid var(--borde);border-radius:0}
+.bo-abre,.bo-panel .bo-suelta{display:grid;grid-template-columns:minmax(0,1fr) 84px 104px minmax(112px,auto);gap:12px;align-items:center;width:100%;padding:10px 8px;border:0;background:none;color:inherit;font:inherit;text-align:left}
+.bo-abre{cursor:pointer}
+.bo-panel .bo-suelta{grid-template-columns:minmax(0,1fr) auto auto}
+.bo-abre:hover{background:var(--hueco)}
+.bo-fila.elegida{background:var(--alza);box-shadow:inset 3px 0 0 var(--acento)}
+.bo-quien{min-width:0;display:grid;gap:2px}
+.bo-quien b{font-size:14.5px;font-weight:600;line-height:1.35;color:var(--texto);overflow-wrap:anywhere}
+.bo-quien span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;color:var(--apagado)}
+.bo-fila em{font-style:normal;font-size:13.5px;color:var(--suave)}
+.bo-fila strong{font-size:14.5px;font-weight:600;color:var(--texto);text-align:right;white-space:nowrap}
+.bo-fila.nula :is(.bo-quien b,strong){text-decoration:line-through;color:var(--apagado)}
+.bo-como,.bo-chapas{display:flex;flex-wrap:wrap;gap:5px}
+.bo-chapa{padding:2px 8px;border-radius:7px;background:var(--hueco);font-size:12px;font-weight:600;color:var(--suave);white-space:nowrap}
+.bo-chapa.bien{color:var(--bien)}
+.bo-chapa.ojo,.bo-chapa.mal{color:var(--aviso-hondo)}
+.bo-chapa.prueba{background:var(--aviso-hondo);color:var(--tarjeta)}
+.bo-aviso,.bo-duda,.bo-caja{padding:10px 12px;border:1px solid var(--borde);border-radius:12px}
+.bo-duda,.bo-aviso.mal{border-color:var(--aviso-hondo)}
+.bo-duda,.bo-caja{display:grid;gap:8px}
+.bo-duda h4{margin:0;font-size:15px;color:var(--aviso-hondo)}
+.bo-caja b{font-size:14px;color:var(--texto)}
+.bo-datos{display:grid;gap:6px}
+.bo-datos>div{display:grid;grid-template-columns:minmax(110px,38%) minmax(0,1fr);gap:12px;font-size:14px;line-height:1.4}
+.bo-datos dt{color:var(--apagado)}
+.bo-datos dd{margin:0;color:var(--texto);overflow-wrap:anywhere}
+.bo-datos.grande>div{align-items:baseline}
+.bo-datos.grande dd{font-size:21px;font-weight:600}
+.bo-ojos,.bo-puntos,.bo-pasos{display:grid;gap:6px;padding-left:18px;font-size:14px;line-height:1.45;color:var(--suave)}
+.bo-panel :is(.bo-ojos,.bo-puntos){list-style:disc}
+.bo-panel .bo-pasos{list-style:decimal}
+.bo-panel :is(.bo-ojos,.bo-puntos,.bo-pasos) li{display:list-item;padding:0;border:0;overflow-wrap:anywhere}
+.bo-panel .bo-ojos li{color:var(--aviso-hondo)}
+.bo-panel p.bo-bien{color:var(--bien);font-weight:600}
+.bo-botones{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.bo-botones select{flex:1 1 180px;width:auto}
+.bo-panel button:not(.ca-liso):not(.bo-abre){min-height:36px;padding:6px 14px;border:1px solid var(--borde-vivo);border-radius:10px;background:var(--tarjeta);color:var(--texto);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.bo-panel button.fuerte:not(.ca-liso){border-color:transparent;background:var(--degradado);color:var(--sobre-acento)}
+.bo-panel button:disabled{opacity:.55;cursor:default}
+.bo-pago{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;font-size:14px}
+.bo-cobro{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.bo-cobro button{grid-column:1/-1;justify-self:start}
+.bo-folio{display:inline-flex;gap:8px;align-items:center;margin-top:6px}
+.bo-folio input{max-width:120px}
+.bo-doc{justify-self:start;text-align:left}
+.bo-panel>.ca-liso{align-self:flex-start}
+.bo-mas summary{padding:4px 0;font-size:14px;font-weight:600;color:var(--enlace);cursor:pointer}
+.bo-mas[open]{display:grid;gap:10px}
+.bo-si{display:flex;align-items:center;gap:10px;font-size:14.5px;color:var(--texto)}
+#boDice{color:var(--suave)}
+#boDice.mal{color:var(--aviso-hondo);font-weight:600}
+/* En el servidor no estan: viven en el PC. */
+body[data-nube] [data-escena="boletas"]{display:none}
+@media (max-width:1180px){.bo-cifras{grid-template-columns:repeat(2,minmax(0,1fr))}.bo-abre{grid-template-columns:minmax(0,1fr) 104px}.bo-abre em{grid-row:2}.bo-abre .bo-como{justify-content:flex-end}}
+@media (max-width:1000px){
+  #tBoletas .cabeza{flex-wrap:wrap;row-gap:10px}
+  #tBoletas .cabeza .mo-vistas{flex:none}
+  .bo-mandos{flex:1 1 100%;margin-left:0;flex-wrap:wrap}
+  .c-boletas{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-auto-rows:max-content;align-content:start;overflow-y:auto}
+  .bo-panel{overflow:visible;scroll-margin-top:8px}
+  .bo-panel#boLado[data-hoja]{order:-1;padding-bottom:18px}
+}

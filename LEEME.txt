@@ -885,6 +885,7 @@ el saldo.
 - «¿Cuánto queda por cobrar de…?» también vale. En $, UF, US$ o €.
 - Es lo que has pedido cobrar, no lo que te han pagado: eso está en tu banco y
   en Monday. LIV no emite la boleta ni la factura, ni cambia nada en Monday.
+  La boleta la puedes dejar preparada en «Proyectos», «Boletas».
 - La cuenta se queda en este PC y entra en la copia de seguridad.
 
 ESTADOS DE PAGO SIN PAGAR. A los 15 días de mandar un estado de pago (o de
@@ -2068,6 +2069,76 @@ Lo que conviene saber:
   junta: se elige en «Cuaderno» y se ponen al día solos.
 - Un encargo aparte o una rutina no pueden mirar ni tocar los proyectos.
 
+TUS BOLETAS DE HONORARIOS
+-------------------------
+Están en «Proyectos», arriba, en «Boletas». LIV las lleva y prepara lo que va
+a tu F29. No emite, no anula, no declara y no paga nada en el SII: eso lo haces
+tú. Es solo para boletas de honorarios de una persona; no lleva IVA.
+
+Para empezar, una vez al mes:
+1. Entra en el SII con tu clave y abre tu informe mensual de boletas de
+   honorarios emitidas. Descárgalo como planilla.
+2. En LIV pulsa «Importar informe» y elige el archivo. Si no se puede
+   descargar, copia la tabla con sus títulos y usa «Pegar tabla».
+3. LIV te enseña lo que trae: las nuevas, las que han cambiado y las filas que
+   no entiende. Hasta que pulsas «Guardar lo que trae» no guarda nada.
+Importar dos veces el mismo no repite ninguna. Si una se anuló en el SII, queda
+anulada y su historia se conserva. El archivo original se guarda entero.
+
+Quién paga el impuesto, que se distingue en cada boleta:
+- Te lo retiene quien te paga: recibes el bruto menos la retención, y no va
+  a tu F29.
+- Lo pagas tú: recibes el bruto entero y su impuesto va al código 152 de tu
+  F29.
+La tasa es la del año de la boleta: 15,25 % en 2026, 16 % en 2027 y 17 % en
+2028. Si el SII dice otra cifra, LIV deja la del SII y te lo avisa.
+
+Preparar una boleta:
+- Pulsa «+ Preparar boleta», o dile «prepárame una boleta para tal cliente».
+  Si hiciste el estado de pago con LIV, sale en la lista con su botón.
+- Ves el bruto, el impuesto, lo que te tienen que pagar y el mes al que va.
+- La emites tú: «Abrir el SII», copias los datos y, cuando salga, apuntas su
+  número. El próximo informe del SII la confirma.
+- Si en el informe aparece una igual, LIV te pregunta si es esa. No la da por
+  tuya solo porque coincidan el cliente y el monto.
+
+Los cobros: que esté emitida no quiere decir que esté pagada. En cada boleta
+apuntas lo que te han pagado, entero o por partes, o eliges uno de los pagos
+que ya tienes registrados en LIV. Mira siempre que esté en tu banco.
+
+El F29 del mes, a la derecha: cuánto va en el código 152, hasta cuándo tienes
+y qué falta. No dice que el mes está completo hasta que le das el informe
+descargado después de que acabe el mes. Con «Hacer el expediente» te deja un
+Word en Documentos, LIV, Boletas, para ti o para tu contador. Que lo
+presentaste, que el SII lo aceptó y que lo pagaste son tres cosas, y las tres
+las apuntas tú: LIV no puede verlas en el SII.
+
+Practicar: en «Tu RUT y conexión» puedes encender un SII inventado, para ver
+cómo sería emitir y anular desde LIV, también cuando algo falla. No sale nada
+a internet, lleva siempre el rótulo «Práctica» y no entra en tus cuentas.
+
+Emitir de verdad desde LIV está apagado. Haría falta que elijas y aceptes a un
+proveedor de fuera, porque el SII no ofrece una conexión para esto. No le des
+a LIV tu clave del SII, ni escrita ni hablada.
+
+Si algo va mal:
+- «No sé si esta boleta salió»: LIV mandó la orden y no le contestaron. No la
+  repite, y no manda otra hasta que lo aclares: mira en el SII si está y pulsa
+  «Sí, es la n.º …» o «He mirado en el SII y no salió».
+- «No reconozco las columnas» o filas que no entiende: usa «Pegar tabla» con los
+  títulos incluidos, o apunta esa boleta a mano.
+- «Ese informe es de otro RUT»: comprueba con qué RUT entraste en el SII.
+- Quitar algo en LIV, o volver a una versión anterior, no deshace nada en el
+  SII: una boleta emitida solo se anula allí.
+- Para pedir ayuda, en Ajustes, «Versión y copia», pulsa «Abrir el informe» y
+  manda ese archivo. Dice qué falló y dónde; no lleva RUT, nombres, montos ni
+  documentos. Lo revisas tú antes de mandarlo: no se envía solo, y no hay
+  nadie de guardia al otro lado.
+
+Se quedan en este PC y entran en la copia de seguridad. No van al servidor, así
+que no salen en la tablet ni en el celular. Si le preguntas a LIV por ellas, a
+Claude le llegan los nombres, los trabajos y los montos; los RUT, no.
+
 EL CUADERNO
 -----------
 Una nota por cada proyecto, cliente, equipo y tema, enlazadas entre sí. Es
@@ -2270,6 +2341,7 @@ El SII no está conectado: el conector que hay no es del SII y no está probado
 con LIV. Mientras, entra tú en el SII, descarga tu registro de compras y
 ventas (CSV) o tu F29 (PDF) y pídele que te lo resuma. No hace falta que le
 des tu clave, y no se la des. Lo que salga lo revisa tu contador.
+Tus boletas de honorarios van aparte: mira «TUS BOLETAS DE HONORARIOS».
 
 SketchUp, qué puedes pedirle:
 - «¿Por qué parpadean estas caras?», «¿por qué no me sale sólido?», «¿cómo
@@ -2837,6 +2909,7 @@ tenías se cifran solas al abrir), la huella de tu PIN si has puesto uno
 entregado y a quién (entregado.json), lo que se quedó a medias de guardar
 (por-acabar.json, solo mientras lo haya), los pagos registrados (pagos.json) y
 sus comprobantes (comprobantes, que no van en la copia: están en Monday), tus
+boletas de honorarios (boletas.json) con sus originales (carpeta boletas), tus
 reuniones (reuniones.json y la carpeta reuniones, con el audio y el texto de
 cada una), las rutinas, su carácter, tus habilidades y tus conectores. También
 la cuenta de correo (correo.json; si hay más, correos.json, que no entra en la

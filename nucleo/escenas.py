@@ -8,7 +8,7 @@ por el modelo ni se guarda.
 """
 from __future__ import annotations
 
-from . import agenda, balance, busca, buzones, cartera, cobros, contactos, correo, cuaderno, despacho, estante, gente, monday, monday_areas, pedidos, programas, proyectos, reuniones_vista, tareas
+from . import agenda, balance, boletas_vista, busca, buzones, cartera, cobros, contactos, correo, cuaderno, despacho, estante, gente, monday, monday_areas, pedidos, programas, proyectos, reuniones_vista, tareas
 from .errores import Fallo
 
 DE_UNA = 25                      # correos que trae la ventana de una vez
@@ -71,6 +71,8 @@ def datos(dato: dict) -> dict:
         return cartera.finanzas(dato["finanzas"]) if dato.get("finanzas") is not None else cartera.panel(dato.get("n"), dato.get("visto"))
     if cual == "cuaderno":
         return cuaderno.panel(dato.get("n"), dato.get("visto"))
+    if cual == "boletas":
+        return boletas_vista.panel(str(dato.get("mes") or ""))
     if cual == "reuniones":
         return reuniones_vista.panel(dato.get("n"), dato.get("visto"))
     raise Fallo("Ese panel no tiene datos aparte.", "ESCENA", 400)

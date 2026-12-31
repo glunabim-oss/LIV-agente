@@ -57,7 +57,7 @@ class TemasTests(unittest.TestCase):
         self.assertEqual(set(decididas), {h.nombre for h in herramientas.CATALOGO},
                          "una herramienta nueva tiene que decir de qué tema es, o que no tiene")
         self.assertEqual(set(herramientas.TEMAS), {"agenda", "correo", "contactos", "proyectos", "reuniones", "conexiones", "archivos",
-                                                    "pc", "monday", "tiempo"})
+                                                    "pc", "monday", "tiempo", "boletas"})
 
     def test_the_theme_is_added_only_when_there_is_one(self):
         por_nombre = herramientas.por_nombre()

@@ -338,7 +338,7 @@ class CatalogoTests(unittest.TestCase):
                           "preparar_whatsapp", "leer_chat", "leer_pagina", "moverse", "mostrar", "proyectos_de_carpetas", "monday",
                           "monday_anotar", "monday_agente", "monday_responder", "monday_subir", "consumo", "mirar_web", "guardar_catalogo",
                           "cuaderno", "apuntar_cuaderno", "resumen_y_avisos", "usar_el_pc", "modelar_aparte",
-                          "colocar_ventana", "registrar_pago", "pedido_de_correo", "plano_autocad", "cambios_en_planos", "repartir", "informe", "entregas", "apuntar_entrega", "pagos", "lo_aprendido", "al_pc", "ordenar_chats", "membrete", "formato", "comparar_documentos", "estado_de_pago", "presupuesto", "responder_observaciones"])
+                          "colocar_ventana", "registrar_pago", "pedido_de_correo", "plano_autocad", "cambios_en_planos", "repartir", "informe", "entregas", "apuntar_entrega", "pagos", "lo_aprendido", "al_pc", "ordenar_chats", "membrete", "formato", "comparar_documentos", "estado_de_pago", "presupuesto", "responder_observaciones", "boletas", "preparar_boleta", "emitir_boleta"])
         self.assertEqual(herramientas.para_claude(herramientas.CATALOGO),
                          herramientas.para_claude(herramientas.CATALOGO))
 
@@ -349,7 +349,7 @@ class CatalogoTests(unittest.TestCase):
                           "archivar_entregable",                                 # escribe en la carpeta de un proyecto
                           "monday_anotar",                                       # lo que dará por sabido de su Monday
                           "monday_agente", "monday_responder", "monday_subir",   # cambian algo allí
-                          "usar_el_pc"])                                         # el ratón y el teclado, en cualquier programa
+                          "usar_el_pc", "emitir_boleta"])                        # el ratón y el teclado, en cualquier programa
 
     def test_what_leaves_the_pc_is_marked(self):
         self.assertEqual({h.nombre for h in herramientas.CATALOGO if h.sale},
@@ -358,6 +358,7 @@ class CatalogoTests(unittest.TestCase):
                           "comparar_documentos",                                 # lo que dicen dos de sus documentos
                           "estado_de_pago",                                      # lo que cobra en cada proyecto
                           "responder_observaciones",                             # lo que observan por correo
+                          "boletas", "preparar_boleta", "emitir_boleta",         # sus boletas de honorarios, sin ningún RUT suyo
                           "presupuesto",                                         # lo que piden por correo, y el suyo que se sigue
                           "leer_archivo", "tiempo_que_hace",                     # la ciudad del panel
                           "lo_hablado",                                          # lo de otro día vuelve a viajar
