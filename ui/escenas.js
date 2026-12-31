@@ -1604,7 +1604,7 @@ function arranca(m){
     b.onclick = () => { buzon.sale = ''; if(LivCarta.abierta()) LivCarta.cierra(); trae_correo({sitio:b.dataset.sitio}); };
   for(const b of $('correoFiltros').children) b.onclick = () => { buzon.filtro = b.dataset.filtro; pinta_correo(); };
   LivAntes.arranca({antes:cuerpo => manos.antes(cuerpo), puesto:() => manos.lleva(), quita:nombre => manos.quitaAdjunto(nombre), escrito:() => LivCarta.escrito(), desde:cuenta => LivCarta.desde(cuenta)});
-  LivCarta.arranca({envia:cuerpo => manos.envia(cuerpo), pon:() => { if(cual() !== 'correo') pon('correo'); else pinta_correo(); },
+  LivCarta.arranca({envia:cuerpo => manos.envia(cuerpo), firma:(caja, cuenta) => manos.firma(caja, cuenta), pon:() => { if(cual() !== 'correo') pon('correo'); else pinta_correo(); },
                     cierra:pinta_correo, hecho:carta_enviada, adjunta:archivos => manos.adjunta(archivos)});
   $('correoPon').onclick = $('correoAjustes').onclick = () => manos.ponCorreo();
   $('visorCierra').onclick = cierra_visor;

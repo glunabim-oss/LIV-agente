@@ -75,10 +75,11 @@ const LivCarta = (() => {
   function pinta_desde(){
     const son = suyas.length > 1, sel = $('rDesde');
     $('rDesdeFila').hidden = !son;
-    if(!son) return;
+    if(!son){ manos.firma($('rFirma'), ''); return; }
     sel.replaceChildren(...suyas.map(c => { const o = crea('option', '', (c.empresa ? c.empresa.nombre + ' · ' : '') + c.direccion); o.value = c.direccion; return o; }));
     if(!suyas.some(c => c.direccion === cuenta)) cuenta = delante || suyas[0].direccion;
     sel.value = cuenta;
+    manos.firma($('rFirma'), cuenta);
     sel.disabled = fija;
     sel.title = fija ? 'Se contesta desde la cuenta que recibió el correo' : 'Desde qué cuenta sale este correo';
   }
@@ -258,7 +259,7 @@ const LivCarta = (() => {
     $('rBorrador').onclick = () => manda(true);
     $('rVerCc').onclick = () => { ver_cc(); $('rCc').focus(); };
     $('rCierra').onclick = cierra;
-    $('rDesde').onchange = () => { cuenta = $('rDesde').value; LivAntes.mira(true); if(repite) otra(false); };
+    $('rDesde').onchange = () => { cuenta = $('rDesde').value; manos.firma($('rFirma'), cuenta); LivAntes.mira(true); if(repite) otra(false); };
     $('rDescarta').onclick = () => {
       if(a_medias() && !pregunta){ seguro(true); return; }
       if(tira) Promise.resolve(tira()).catch(() => {});       // los adjuntos del que se iba a reenviar no se quedan puestos

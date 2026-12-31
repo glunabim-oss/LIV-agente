@@ -121,7 +121,11 @@ function hoja(ev, manos){
     return van.length;
   }
   pinta(); pintaLleva();
-  caja.append(cuerpo, lleva);
+  // La firma no se corrige aqui, pero se ve: es la de la cuenta desde la que sale.
+  const firma = crea('div'), laFirma = () => manos.firma(firma, campos.cuenta ? campos.cuenta.value : c.cuenta || '');
+  if(campos.cuenta) campos.cuenta.onchange = laFirma;
+  laFirma();
+  caja.append(cuerpo, firma, lleva);
   return {caja, recibe, subiendo:() => suben > 0, dato:() => ({para:campos.para.value, cc:campos.cc.value, asunto:campos.asunto.value, ...(campos.cuenta ? {cuenta:campos.cuenta.value} : {}),
     trozos:partes.map(p => typeof p === 'string' ? p : p.nueva ? {nueva:p.nueva, pie:p.pie} : {foto:p.foto, pie:p.pie}), adjuntos:adjuntos.map(a => a.i)})};
 }

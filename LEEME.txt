@@ -1252,6 +1252,9 @@ sale una pestaña por cuenta, con su color y sus correos sin leer.
 - Si dejas un correo nuevo empezado y lo retomas en otra pestaña, pasa a salir
   desde esa cuenta y te lo dice. Una respuesta o un reenvío no cambian.
 - Cada cuenta tiene su firma: la imagen de una no va en la otra.
+- La ves antes de enviar: en la tarjeta del correo, en «corregir» y al redactar.
+  Si cambias la cuenta de «Desde», cambia la firma. Si esa cuenta no tiene y
+  otra sí, te lo dice.
 - Los pagos, las observaciones y los presupuestos se buscan en todas.
 - Para tenerlas en la tablet y el celular, vuelve a mandar tus claves al
   servidor: "Ajustes", "Nube y tablet".

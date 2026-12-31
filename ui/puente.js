@@ -1047,6 +1047,7 @@ LivPermisos.conecta({
   otraVez:cuerpo=>turno('otra_vez',cuerpo,false,{hilo:hiloDeAqui()==='nuevo'?'trabajo':hiloDeAqui()}),aclara:cuerpo=>dame('aclara',{...cuerpo,chat:esChat(hiloDeAqui())?hiloDeAqui():''}),
   dice:t=>di(t,'hace'),
   corrige:cuerpo=>dame('permiso_corrige',cuerpo),
+  firma:(caja,cuenta)=>LivBuzon.pie(caja,cuenta),
   // Una imagen nueva para el correo que se corrige: más pequeña si hace falta, y con lo necesario para verla ya en la hoja.
   nueva:async archivo=>{
     const lista=await LivTaller.prepara(archivo);
@@ -1871,6 +1872,7 @@ const logos=new Map();                 // los de sus empresas, ya traídos: empr
 const MANOS={
   // El membrete de cada empresa: sus textos, su logo y verlo. Lo que falle se devuelve, para que lo diga su hoja.
   membrete:cuerpo=>dame('membrete',cuerpo),
+  firma:(caja,cuenta)=>LivBuzon.pie(caja,cuenta),
   ponLogo:async(empresa,archivo)=>(await pide('membrete',await LivBuzon.paraFirma(archivo),'application/octet-stream',{'X-Empresa':encodeURIComponent(empresa)})).json(),
   formato:cuerpo=>dame('formato',cuerpo),
   ponFormato:async(empresa,archivo)=>(await pide('formato',archivo,'application/octet-stream',{'X-Nombre':encodeURIComponent(archivo.name),'X-Empresa':encodeURIComponent(empresa)})).json(),

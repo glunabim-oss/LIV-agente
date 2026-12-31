@@ -1,7 +1,8 @@
 'use strict';
 /* Las cuentas de correo, de que empresa es cada una y su firma, en Ajustes.
      LivBuzon.conecta(manos)   una vez, con lo que presta el puente
-     LivBuzon.pide()           poner la primera, o lo que se puede cambiar si ya hay */
+     LivBuzon.pide()           poner la primera, o lo que se puede cambiar si ya hay
+     LivBuzon.pie(caja, cuenta)  ensenar ahi la firma con que sale un correo de esa cuenta */
 const LivBuzon = (() => {
 const $ = id => document.getElementById(id);
 let m = null;
@@ -46,6 +47,29 @@ const vistas=new Map();                 // por cuenta, la direccion (blob:) de l
 function suelta(cual){if(vistas.has(cual)){try{URL.revokeObjectURL(vistas.get(cual))}catch(e){}vistas.delete(cual)}}
 const cuentas=()=>{const c=m.estado().correo;return !c||!c.puesta?[]:c.cuentas||[c]};
 const compartida=()=>{const e=m.estado();return !!(e.nube||e.enlace&&e.enlace.lista)};
+// La firma con que saldra un correo, tal cual, donde se escribe o se aprueba. Si esa cuenta no tiene y otra si, se dice:
+// es lo que se olvida. Se rehace solo si es otra.
+let puestas=0;
+function pie(caja,cuenta){
+  const todas=cuentas(), c=todas.find(x=>x.direccion===cuenta)||(cuenta?null:todas[0]), f=c&&c.firma, clave=JSON.stringify([c&&c.direccion,f,puestas]);
+  if(caja.puesta===clave)return caja;
+  caja.puesta=clave;
+  caja.classList.add('pie-firma');
+  const dice=document.createElement('small');
+  caja.hidden=!c||!f&&!todas.some(x=>x.firma);
+  if(caja.hidden){caja.replaceChildren();return caja}
+  if(!f){dice.textContent='Sin imagen de firma: '+c.direccion+' no tiene. Se pone en Ajustes, «Correo y firma».';caja.replaceChildren(dice);return caja}
+  const img=document.createElement('img');
+  dice.textContent='Al pie va tu firma';
+  img.alt='Tu firma';img.style.maxWidth='min(100%, '+f.muestra+'px)';
+  caja.replaceChildren(dice,img);
+  m.pide('correo_firma_ve',todas.length>1?{cuenta:c.direccion}:{}).then(r=>r.blob()).then(b=>{
+    const url=URL.createObjectURL(b);
+    img.onload=()=>{try{URL.revokeObjectURL(url)}catch(e){}};
+    img.src=url;
+  }).catch(()=>{if(caja.puesta!==clave)return;caja.puesta='';img.remove();dice.textContent='Al pie va tu firma, pero ahora no la puedo enseñar.'});
+  return caja;
+}
 function cajaFirma(cuenta){
   const de=cuentas().length>1?{cuenta}:{};
   const suya=()=>(cuentas().find(c=>c.direccion===cuenta)||{}).firma;
@@ -104,6 +128,7 @@ function cajaFirma(cuenta){
     if(!archivo)return;
     await pinta('Preparando la imagen…');
     let dicho='';
+    puestas++;
     try{
       const lista=await paraFirma(archivo);
       m.cambia(await(await m.pide('correo_firma',lista,'application/octet-stream',de.cuenta?{'X-Cuenta':encodeURIComponent(cuenta)}:{})).json());
@@ -258,5 +283,5 @@ function masCuentas(){
   return [mas];
 }
 
-return { conecta, pide: () => pideCorreo(false), paraFirma };
+return { conecta, pide: () => pideCorreo(false), paraFirma, pie };
 })();

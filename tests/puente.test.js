@@ -502,7 +502,7 @@ test('Un correo se corrige en su tarjeta: lo cambiado va al servidor y se aprueb
   bot(caja,'corregir').onclick();
   const marco=caja.children.at(-1),[,campos,dice,pie]=marco.children;
   assert.deepEqual([marco.tag,marco.open],['dialog',true]);
-  const [,,asunto,cuerpo,lleva]=campos.children;
+  const [,,asunto,cuerpo,,lleva]=campos.children;
   asunto.children[1].value='Otro';
   const clase=c=>cuerpo.children.filter(k=>k.className===c);
   clase('pm-fila')[1].children[2].children[0].onclick();          // subir la 2: pasa por encima de «2. Rejilla.»
@@ -2999,6 +2999,27 @@ test('El aviso con que empieza un correo por aprobar va junto a los botones, y u
   assert.deepEqual(caja.children.map(k=>k.tag+(k.className?'.'+k.className:'')),['p','pre','div.lleva','p.pm-ojo','button','button']);
   assert.equal(caja.children[1].textContent,'De: Ana\n\nHola:\nOJO: es urgente.');
   assert.equal(caja.children[3].textContent,'OJO: sale desde la cuenta de Hidrotec.\nOJO: ya lo mandé.');
+});
+test('La firma se ve en la tarjeta del correo y al corregirlo, y cambia con la cuenta; si esa no tiene, se dice',async()=>{
+  const pedidas=[], F={ancho:640,alto:200,muestra:400,peso:'18 KB'};
+  const carta={para:'l@prueba.test',cc:'',asunto:'Cambios',adjuntos:[],trozos:['Hola'],cuenta:'a@acme.test',cuentas:['a@acme.test','a@hidrotec.test']};
+  const estado={...ESTADO,correo:{...CON_CORREO.correo,cuentas:[{direccion:'a@acme.test',firma:F},{direccion:'a@hidrotec.test',firma:null}]}};
+  const v=await abre({turno:()=>[{t:'permiso',n:7,huella:'h1',ve:'enviar correo',detalle:'Asunto: Cambios\n\nHola',carta},FIN],correo_firma_ve:c=>{pedidas.push(c);return wav()}},{estado});
+  await v.escribe('mándaselo');for(let i=0;i<30;i++)await new Promise(r=>setImmediate(r));
+  const caja=v.ids.hablado.children.find(k=>k.className==='permiso'), firma=caja.children.find(k=>k.puesta), img=firma.children[1];
+  assert.deepEqual([firma.hidden,firma.children[0].textContent,img.tag,img.src],[false,'Al pie va tu firma','img','blob:x']);
+  caja.children.find(k=>k.textContent==='corregir').onclick();
+  const campos=caja.children.at(-1).children[1], suya=campos.children.find(k=>k.puesta), sel=campos.children.flatMap(k=>k.children).find(k=>k.tag==='select');
+  assert.equal(suya.children[1].tag,'img');
+  sel.value='a@hidrotec.test';sel.onchange();
+  assert.match(suya.textContent,/Sin imagen de firma: a@hidrotec\.test no tiene.*Correo y firma/);
+  assert.deepEqual(pedidas,[{cuenta:'a@acme.test'},{cuenta:'a@acme.test'}]);
+});
+test('Sin ninguna firma puesta no se dice nada de ella',async()=>{
+  const v=await abre({turno:()=>[{t:'permiso',n:7,ve:'enviar correo',detalle:'x',carta:{para:'l@prueba.test',cc:'',asunto:'A',adjuntos:[],trozos:['Hola']}},FIN]},{estado:CON_CORREO});
+  await v.escribe('mándaselo');
+  const caja=v.ids.hablado.children.find(k=>k.className==='permiso');
+  assert.equal(caja.children.find(k=>k.puesta).hidden,true);
 });
 test('Al corregir un correo se cambia desde qué cuenta sale; una respuesta no lo ofrece',async()=>{
   const van=[], CARTA={para:'l@prueba.test',cc:'',asunto:'Cambios',adjuntos:[],trozos:['Hola'],cuenta:'a@acme.test',cuentas:['a@acme.test','a@hidrotec.test']};

@@ -57,7 +57,7 @@ function laOrden(detalle, abierta, codigo){
   mas.append(crea('summary', '', codigo ? 'Ver el código' : 'Ver la orden exacta'), crea('pre', '', detalle));
   return mas;
 }
-// Un correo con imagenes dentro: cada una se ve en su sitio, como la vera quien lo reciba.
+// Un correo, para leerlo como un correo. Si lleva imagenes dentro, cada una en su sitio, como la vera quien lo reciba.
 function conFotos(detalle, fotos){
   const todo = crea('pre', 'pm-correo');
   let resto = detalle;
@@ -84,7 +84,8 @@ function pon(ev, alDecidir, vieja){
   const avisos = ev.bandeja && !claro ? (/^(?:OJO: [^\n]*\n+)+/.exec(ev.detalle || '') || [''])[0] : '';
   const detalle = (ev.detalle || '').slice(avisos.length);
   // La orden exacta, entera: lo que apruebas es lo que se ejecuta.
-  if(detalle && !claro) partes.push(ev.fotos ? conFotos(detalle, ev.fotos) : crea('pre', '', detalle));
+  if(detalle && !claro) partes.push(ev.fotos || ev.carta ? conFotos(detalle, ev.fotos || []) : crea('pre', '', detalle));
+  if(ev.carta) partes.push(manos.firma(crea('div'), ev.carta.cuenta || ''));       // siempre a la vista, fuera del texto que se recorre
   let sueltaTira = () => {};
   if(ev.bandeja){
     // Un correo: lo que tu adjuntas se ve aqui, vivo, y sale con el. Mientras sube un archivo no se puede aprobar.

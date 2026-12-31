@@ -292,7 +292,7 @@ CORREO_ESCRIBE = {
     "para": {**TEXTO, "description": "A quién va: una dirección o varias separadas por comas. Al contestar "
                                      "con `responde_a` no hace falta."},
     "asunto": {**TEXTO, "description": "El asunto. Al contestar no hace falta: sale «Re: …»."},
-    "texto": {**TEXTO, "description": "El correo entero, con saludo y despedida, en texto llano. Si te ha mandado imágenes para él, cuenta lo que muestran con lo que "
+    "texto": {**TEXTO, "description": "El correo entero, con saludo y despedida, en texto llano. Debajo LIV pone sola la imagen de firma de la cuenta desde la que sale, si la tiene puesta: no la adjuntes ni la metas en el texto. Si te ha mandado imágenes para él, cuenta lo que muestran con lo que "
                                       "de verdad se lee en ellas (qué cambia, medidas, equipos) y pon cada una justo detrás de lo que explica, en un renglón propio: "
                                       "![Pie breve](enviada:nombre). También vale una foto o una página de PDF de su PC: ![Pie](C:\\ruta\\foto.jpg), "
                                       "![Pie](C:\\ruta\\plano.pdf#pagina=2). Solo si pide «adjuntas» van en `adjuntos`; la misma, en los dos sitios solo si lo pide."},

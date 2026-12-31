@@ -75,7 +75,7 @@ function abre(contesta=()=>null,guarda=()=>null,piezas={}){
     repasaCorreo:async()=>({}),
     escena:async dato=>{if(dato.de_antemano){antes.push(dato.de_antemano);return {}}pedido.push(plano(dato));const r=await contesta(plano(dato));if(r instanceof Error)throw r;return r},
     di:f=>hecho.push(['di',f]),escribe:t=>hecho.push(['escribe',t]),calla:()=>hecho.push(['calla']),
-    cita:n=>hecho.push(['cita',n]),ponCorreo:()=>hecho.push(['ponCorreo']),refresca:()=>hecho.push(['refresca']),
+    cita:n=>hecho.push(['cita',n]),ponCorreo:()=>hecho.push(['ponCorreo']),firma:(caja,cuenta)=>{caja.firma=cuenta},refresca:()=>hecho.push(['refresca']),
     tarea:d=>hecho.push(['tarea',plano(d)]),
     contacto:async dato=>{hecho.push(['contacto',plano(dato)]);const r=await guarda(plano(dato));if(r instanceof Error)throw r;return r},
     // Una imagen del correo llega como una dirección de la propia ventana (blob:), nunca de fuera.

@@ -194,7 +194,14 @@ def propone(args: dict, **mas) -> Propuesta:
     ojo += "".join(("OJO: " if a["ojo"] else "") + f"{a['que']}. {a['dice']}\n" for a in tienen) + ("\n" if tienen else "")
     return Propuesta.de(ojo + texto, visto=antes.op.id if antes else "", envio=uuid.uuid4().hex, fijo=_fija(listo, mensaje),
                         **({"fotos": [{"k": f["huella"], "marca": f["marca"], "pie": f["pie"]} for f in listo["fotos"]]} if listo["fotos"] else {}),
-                        carta=_carta(listo), **({"cuenta": listo["cuenta"]["direccion"]} if buzones.varias() else {}), **mas)
+                        carta=_carta(listo), firma=bool(listo["firma"]), **({"cuenta": listo["cuenta"]["direccion"]} if buzones.varias() else {}), **mas)
+
+
+def al_pie(propuesta: Propuesta) -> str:
+    """Si lleva la imagen de firma, dicho al modelo: la pone LIV y el no la ve, y sin saberlo contestaria que no va."""
+    if propuesta.datos.get("firma"):
+        return " Al pie LIV pone sola su imagen de firma, y ella la ve en la tarjeta: si pregunta por su firma, sí va. No rehagas el correo por eso."
+    return " Sale SIN imagen de firma: la cuenta desde la que va no tiene ninguna puesta. Si pregunta por ella, se pone en Ajustes, «Correo y firma»."
 
 
 def _carta(listo: dict) -> dict:
@@ -244,7 +251,7 @@ def corregido(args: dict, propuesta: Propuesta) -> str:
     """Como ha quedado el correo que ha corregido ella, para quien lo escribio: si le pide otra version, parte de esta."""
     c = propuesta.datos["carta"]
     return (f"Ha cambiado ella el correo en su tarjeta, que sigue esperando su clic. Si te pide otra versión, parte de esta y no de la tuya. Para: {c['para']}."
-            + (f" Con copia: {c['cc']}." if c["cc"] else "") + f" Asunto: {c['asunto']}."
+            + (f" Con copia: {c['cc']}." if c["cc"] else "") + f" Asunto: {c['asunto']}." + al_pie(propuesta)
             + (" Las imágenes que no conozcas las ha puesto ella ahí: si necesitas saber qué enseñan, míralas con mirar_archivo." if propuesta.datos.get("nuevas") else "") + f"\n{args['texto'][:4000]}")
 
 

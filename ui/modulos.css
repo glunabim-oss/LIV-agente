@@ -1015,6 +1015,18 @@ body[data-nube] .tr-atajos,body[data-nube][data-trabajo=""] .taller{display:none
 .permiso .pm-foto{display:block;margin:8px 0 10px}
 .permiso .pm-foto img{display:block;max-width:100%;max-height:220px;border:1px solid var(--borde-vivo);border-radius:8px;background:#fff}
 .permiso .pm-foto small{display:block;margin-top:4px;font-size:12px;color:var(--apagado)}
+/* La firma con que sale un correo: en su tarjeta, al corregirlo y al escribirlo. Sobre blanco, como la vera quien lo reciba. */
+.pie-firma{flex:0 0 auto;display:grid;gap:6px;justify-items:start;min-width:0;padding:10px 0 2px}
+.pie-firma small{font-size:12.5px;color:var(--apagado)}
+.pie-firma img{display:block;max-width:100%;max-height:130px;height:auto;width:auto;border:1px solid var(--borde);border-radius:8px;background:#fff}
+.permiso .pie-firma{flex:1 1 100%;grid-column:1/-1;padding:0 0 4px}
+:is(.permiso,.redacta)>.pie-firma img{max-height:84px}
+/* En la columna de al lado, en un renglon: el sitio es para leer el texto y para los botones. */
+body:not([data-escena="charla"]) main>.permiso>.pie-firma:not([hidden]){display:flex;align-items:center;gap:10px}
+body:not([data-escena="charla"]) main>.permiso>.pie-firma small{flex:0 1 auto}
+body:not([data-escena="charla"]) main>.permiso>.pie-firma img{flex:0 1 auto;min-width:0;max-height:38px}
+body:not([data-escena="charla"]) main>.permiso:has(>.pie-firma:not([hidden])){min-height:344px}
+body:not([data-escena="charla"],[data-escena="ella"]) main>.permiso:has(>.pie-firma:not([hidden])) .lleva-nota{display:none}
 /* Corregir el correo de una tarjeta: una hoja amplia, la misma desde cualquier panel. Lo de dentro se recorre; los botones, siempre a la vista. */
 .pm-edita{width:min(860px,94vw);max-width:none;height:fit-content;max-height:90vh;margin:auto;padding:20px 22px;overflow:hidden;text-align:left;color:var(--texto);
   background:var(--tarjeta);border:1px solid var(--borde);border-radius:20px;box-shadow:var(--sombra-hoja)}

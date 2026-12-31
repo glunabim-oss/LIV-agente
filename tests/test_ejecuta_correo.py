@@ -379,6 +379,19 @@ class LoAprobadoTests(Correos):
         self.falla("CORREO_CAMBIADO", ejecuta_correo.envia, {**args, "para": "maria@prueba.test"}, ejecuta_correo.propone(args))
         self.assertEqual(self.salida.enviados, [])
 
+    def test_the_model_is_told_whether_the_signature_goes(self):
+        args = self.args()
+        sin = ejecuta_correo.propone(args)
+        self.assertFalse(sin.datos["firma"])
+        self.assertIn("SIN imagen de firma", ejecuta_correo.al_pie(sin))
+        correo.pon_firma(png(400, 120))
+        con = ejecuta_correo.propone(args)
+        self.assertIn("Firma: al pie va tu imagen de firma.", con.detalle)
+        self.assertIn("sí va", ejecuta_correo.al_pie(con))
+        self.assertIn("sí va", ejecuta_correo.corregido(args, con), "tambien si ella lo ha corregido")
+        ejecuta_correo.envia(args, con)
+        self.assertIn(base64.b64encode(correo.firma_imagen()[0])[:60], self.salida.enviados[0]["crudo"].replace(b"\r\n", b""), "y de verdad va dentro")
+
     def test_what_she_attached_goes_as_she_saw_it_when_clicking(self):
         args = self.args(adjuntos=None)
         correo.adjunta("notas.txt", b"una")

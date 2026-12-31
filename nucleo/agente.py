@@ -833,7 +833,7 @@ class Agente:
             claro = permiso.por_precaucion(mano.nombre, ve, args, ensayo) if recelo else permiso.claro(mano.nombre, args, propuesta)
             if args.get("sustituye") is True and mano.nombre == "usar_programa":
                 self._retira(args, emite)
-            releva = self._releva(args, propuesta, emite) if mano.nombre == "enviar_correo" and propuesta is not None else ""
+            releva = ejecuta_correo.al_pie(propuesta) + self._releva(args, propuesta, emite) if mano.nombre == "enviar_correo" and propuesta is not None else ""
             tarjeta = {**caja.con_tema({"t": "permiso", "n": self._numero, "id": "pr_" + uuid.uuid4().hex[:16], "ve": ve, "detalle": detalle[:DETALLE], "huella": huella(mano.nombre, args, propuesta),
                                         **({"claro": claro} if claro else {}),
                                         **self._por_partes(propuesta)}, mano), "breve": True}
