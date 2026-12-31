@@ -2406,3 +2406,17 @@ test('Con una sola cuenta no hay pestañas',async()=>{
   v.E.pon('correo');await v.espera();
   assert.equal(v.ids.correoCuentas.hidden,true);
 });
+test('Redactar sale desde la pestaña que se mira, aunque su buzón aún no haya contestado',async()=>{
+  let suelta;
+  const v=abre(d=>d.cuenta===H?new Promise(r=>{suelta=()=>r(buzonDe(d))}):buzonDe(d));
+  v.E.pon('correo');await v.espera();
+  const va=v.ids.correoCuentas.children[1].onclick();await v.espera();
+  v.ids.correoEscribe.onclick();
+  assert.equal(v.ids.rDesde.value,H,'mientras llega');
+  suelta();await va;
+  assert.equal(v.ids.rDesde.value,H,'y al llegar');
+  v.ids.rCierra.onclick();
+  await v.ids.correoCuentas.children[0].onclick();
+  v.ids.correoEscribe.onclick();
+  assert.equal(v.ids.rDesde.value,A,'y al volver a la otra');
+});

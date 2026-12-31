@@ -1078,6 +1078,8 @@ sale una pestaña por cuenta, con su color y sus correos sin leer.
   avisa junto a los botones, y con "corregir" la cambias.
 - Al escribir tú, "Desde" lleva la cuenta que estás mirando. Si el asunto
   nombra un proyecto de otra empresa, te avisa al lado.
+- Si dejas un correo nuevo empezado y lo retomas en otra pestaña, pasa a salir
+  desde esa cuenta y te lo dice. Una respuesta o un reenvío no cambian.
 - Cada cuenta tiene su firma: la imagen de una no va en la otra.
 - Los pagos, las observaciones y los presupuestos se buscan en todas.
 - Para tenerlas en la tablet y el celular, vuelve a mandar tus claves al

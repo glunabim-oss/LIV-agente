@@ -71,7 +71,7 @@ const LivCarta = (() => {
   /* ---------- escribir uno ---------- */
   let manos = null, hilo = null, reenvia = null, contactos = [], va = false;
   // Con varias cuentas, desde cual sale: una respuesta, desde la que recibio el correo; uno nuevo, desde la que se mira, y se puede cambiar.
-  let suyas = [], delante = '', cuenta = '', fija = false;
+  let suyas = [], delante = '', cuenta = '', fija = false, puesta = '';       // `puesta`: la pestana que se miraba al elegirla
   function pinta_desde(){
     const son = suyas.length > 1, sel = $('rDesde');
     $('rDesdeFila').hidden = !son;
@@ -191,7 +191,12 @@ const LivCarta = (() => {
       tira = o.tira || null;
       if(o.cc) ver_cc();
       dice(o.dice || '');
+    }else if(suyas.length > 1 && !fija && !reenvia && delante && delante !== puesta && delante !== cuenta){
+      // El que se dejo empezado sigue a la pestana en la que se retoma, y se dice.
+      cuenta = delante;
+      dice('Ahora sale desde ' + delante + ', la cuenta que estás mirando.');
     }
+    puesta = delante;
     pinta_desde();
     $('rTitulo').textContent = hilo ? 'Responder' : reenvia ? 'Reenviar' : 'Correo nuevo';
     $('rCitaFila').hidden = !hilo;

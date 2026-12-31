@@ -394,7 +394,6 @@ async function trae_correo(pide){
   if(!(visto.cuenta && visto.cuenta.puesta)) buzon.listas = {};
   LivCarta.gente(visto.gente);
   const suyas = (visto.cuenta && visto.cuenta.cuentas) || [];
-  LivCarta.cuentas(suyas, la_cuenta());
   if(visto.lista && visto.lista.sitio === 'entrada' && !visto.lista.busca && typeof visto.lista.sin_leer === 'number')
     LivMarco.pinta({correo:{sin_leer:suyas.length > 1 ? suyas.reduce((n, c) => n + (c.sin_leer || 0), 0) : visto.lista.sin_leer}});
   if(pide.abre !== undefined && LivCarta.abierta()) LivCarta.cierra();       // lo escrito se queda en su hoja
@@ -447,6 +446,7 @@ function pinta_correo(){
   if(llave !== fotos.llave){ suelta_fotos(); fotos.llave = llave; buzon.guardado = null; cierra_visor(); }
   $('correoDe').textContent = cuenta && cuenta.puesta ? la_cuenta() || cuenta.direccion : '';
   pinta_cuentas((cuenta && cuenta.cuentas) || []);
+  if(cuenta) LivCarta.cuentas(cuenta.cuentas || [], la_cuenta());      // la hoja de escribir sale desde la pestana que se ve, haya contestado ya su buzon o no
   $('correoPon').hidden = !sin_cuenta;
   $('correoRefresca').hidden = sin_cuenta;
   $('correoAjustes').hidden = !cuenta || sin_cuenta;

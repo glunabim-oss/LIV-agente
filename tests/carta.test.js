@@ -194,3 +194,17 @@ test('Una respuesta sale desde la que recibió el correo, y no se puede cambiar'
   const {cuenta,responde_a,carpeta}=hecho.find(h=>h[0]==='envia')[1];
   assert.deepEqual([cuenta,responde_a,carpeta],['ana@hidrotec.test',1,'ana@hidrotec.test: Bandeja de entrada']);
 });
+test('Uno a medias sigue a la pestaña en la que se retoma, y lo dice; una respuesta o un reenvío no cambian nunca',async()=>{
+  const {C,ids}=abre(), [A,H]=['ana@acme.test','ana@hidrotec.test'];
+  const retoma=(o,elige)=>{ids.redacta.hidden=true;C.cuentas(SUYAS,A);C.abre({texto:'Van.',...o});if(elige)C.desde(elige);C.cierra();C.abre();const igual=ids.rDesde.value;C.cierra();C.cuentas(SUYAS,H);C.abre();return [igual,ids.rDesde.value,ids.rTexto.textContent]};
+  assert.deepEqual(retoma({}),[A,H,'Van.']);
+  assert.match(ids.rDice.textContent,/Ahora sale desde ana@hidrotec\.test/);
+  C.cierra();C.cuentas(SUYAS,A);C.abre();
+  assert.equal(ids.rDesde.value,A,'y de vuelta');
+  for(const o of [{responde_a:1,carpeta:A+': x',cuenta:A},{reenvia:1,carpeta:A+': x',cuenta:A}]){
+    const w=abre();w.C.cuentas(SUYAS,A);w.C.abre({texto:'Van.',...o});w.C.cierra();w.C.cuentas(SUYAS,H);w.C.abre();
+    assert.equal(w.ids.rDesde.value,A);
+  }
+  const x=abre();x.C.cuentas(SUYAS,A);x.C.abre({texto:'Van.'});x.C.desde(H);x.C.cierra();x.C.abre();
+  assert.equal(x.ids.rDesde.value,H,'lo elegido a mano se queda si no se ha cambiado de pestaña');
+});
