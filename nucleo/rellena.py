@@ -20,6 +20,8 @@ from . import almacen, cobros, copia_plano, coteja_plano, despacho, encargos, hi
 from .errores import Fallo
 from .observado import codigos, llego, obra as _obra
 
+SALEN = (".pdf", ".dwg", ".dxf", ".docx", ".xlsx")      # lo que se manda con la respuesta; los modelos, no
+AL_DIA = 120                                     # segundos: el PDF que se saco justo antes de guardar el plano sigue valiendo
 CUANTOS = 40                                     # cambios que se le ensenan a Claude, los ultimos
 PLANOS, TROZOS = 6, 60                           # planos que se comparan de una vez, y zonas que se le ensenan a Claude
 PEDIDO = 400                                     # letras de lo que pidio la persona en cada uno
@@ -201,6 +203,40 @@ def laminas(p: dict, puntos: list[dict]) -> dict[int, dict]:
             out[i] = {"lamina": ", ".join(partes), "porque": "; ".join(de),
                       "nota": f"En la carpeta del proyecto no veo {' ni '.join(faltan)} más {'nueva' if len(faltan) == 1 else 'nuevas'} que el correo." if faltan else ""}
     return out
+
+
+def corregidas(p: dict, dichas: list[str]) -> tuple[list[Path], list[str]]:
+    """De esas laminas, lo que se manda: de cada una, la revision mas alta que se guardo despues del correo, en PDF. Si su PDF es de antes
+    del ultimo cambio, o no lo hay, el plano: (los archivos, de cuales no va un PDF)."""
+    desde, suya = llego(p), _obra(p)
+    if desde is None or suya is None or not dichas:
+        return [], []
+    try:
+        de, base = despacho._con_carpeta(suya["id"])
+        hay = despacho._todos(de, base)
+    except Fallo:
+        return [], []
+    por: dict[str, dict[str, dict[Path, float]]] = {c: {} for c in dict.fromkeys(dichas)}
+    for a in hay:
+        nombre = a["nombre"].lower()
+        if not nombre.endswith(SALEN) or despacho.RECIBIDOS.lower() in a["donde"].lower() or dt.datetime.fromtimestamp(a["cuando"]) <= desde:
+            continue
+        for c in set(codigos(a["nombre"].rsplit(".", 1)[0])) & set(por):
+            por[c].setdefault(numera.raiz(a["nombre"]), {})[base / a["rel"]] = a["cuando"]
+    van, sin_pdf = [], []
+    for c in por:
+        for _cual, suyos in sorted(por[c].items()):
+            rutas = list(suyos)                   # lo ultimo primero
+            rev = numera.revision(observado.ultima(rutas).name)[1]
+            rutas = [r for r in rutas if numera.revision(r.name)[1] == rev]
+            pdf = next((r for r in rutas if r.suffix.lower() == ".pdf"), None)
+            otro = next((r for r in rutas if r.suffix.lower() != ".pdf"), None)
+            mejor = pdf if pdf and (otro is None or suyos[pdf] >= suyos[otro] - AL_DIA) else otro
+            if mejor not in van:
+                van.append(mejor)
+                if mejor.suffix.lower() in (".dwg", ".dxf"):
+                    sin_pdf.append(mejor.name)
+    return van, sin_pdf
 
 
 # ───── Lo que sigue igual ─────

@@ -5,7 +5,7 @@ import time
 from pathlib import Path
 from unittest import mock
 
-from nucleo import archivos, cierre, copia_plano, coteja_plano, lugar, observado, pedidos, proyectos, rellena, respuestas, tareas
+from nucleo import archivos, cierre, copia_plano, correo, coteja_plano, despacho, lugar, observado, pedidos, proyectos, rellena, respuestas, tareas
 from nucleo.errores import Fallo
 from tests.planos import Planos, bloque, planta, texto as letra
 from tests.test_pedidos import leido
@@ -257,7 +257,7 @@ class CompararTests(ConDibujo):
         self.assertEqual(dice("CL-03_RevB.dwg"), "CL-03_RevB.dwg")
 
 
-class SigueIgualTests(ConDibujo):
+class ConHechas(ConDibujo):
     """Lo que va como resuelto y en su lamina no cambio nada: se avisa antes de responder, y no se impide."""
 
     def hecha(self, p, cual="Acotar"):
@@ -268,6 +268,10 @@ class SigueIgualTests(ConDibujo):
     def mira(self, p, que="respuesta_rellena"):
         with self.P.puesto():
             return self.ventana(p, que)
+
+
+class SigueIgualTests(ConHechas):
+    """Se dice solo lo que consta."""
 
     def test_nothing_saved_since_the_mail(self):
         self.plano("CL-03_RevB.dwg", 9)
@@ -331,3 +335,68 @@ class SigueIgualTests(ConDibujo):
         self.ventana(p, "respuesta_guarda", puntos={"0": {"hecho": "Se justificó en la memoria.", "lamina": "", "estado": "resuelta", "quita": ["igual", "otra"]}})
         self.assertEqual((self.mira(p)["iguales"], respuestas._sin_cambio(self.ficha(p))), ({}, []))
         self.assertNotIn("OJO", respuestas.usa({"hacer": False}))
+
+
+class AdjuntarTests(ConHechas):
+    """Al contestar van tambien las laminas corregidas, a la vista y sin enviar nada."""
+
+    def contesta(self, p):
+        correo.desadjunta()
+        self.ventana(p, "respuesta_hace")
+        carta = self.ventana(p, "respuesta_correo")
+        return carta, [a["nombre"] for a in correo.bandeja()["archivos"]][1:]
+
+    def lista(self, *archivos):
+        """Con la primera hecha y sus archivos de despues del correo: (nombre, segundos que hace)."""
+        self.plano("CL-03_RevB.dwg", 9)
+        p = self.apuntado()
+        self.hecha(p)
+        for n, (nombre, hace) in enumerate(archivos):
+            self.plano(nombre, (hace - 3600) / DIA, b"AC1032 nuevo %d" % n)
+        return p
+
+    def test_the_pdf_of_the_last_revision(self):
+        carta, van = self.contesta(self.lista(("CL-03_RevC.dwg", 300), ("CL-03_RevC.pdf", 200), ("CL-03_RevB.pdf", 100)))
+        self.assertEqual(van, ["CL-03_RevC.pdf"], "ni el plano, ni la revisión de antes, ni la que no está resuelta")
+        self.assertIn("Va también la lámina corregida.", carta["texto"])
+        self.assertEqual(carta["dice"], "También adjunté «CL-03_RevC.pdf». Quita lo que no quieras mandar.")
+        self.assertEqual(self.salida.enviados, [])
+        avisa = lambda: [a["que"] for a in despacho.antes({"asunto": carta["asunto"], "texto": carta["texto"], "para": carta["para"]})["avisos"]]      # noqa: E731
+        self.assertNotIn("La revisión no coincide", avisa(), "contesta a la B con la C: es lo que toca")
+        for a in correo.bandeja()["archivos"][:1]:
+            correo.desadjunta(a["n"])
+        self.assertIn("La revisión no coincide", avisa(), "sin ser una respuesta, sí se avisa")
+
+    def test_an_old_pdf_does_not_go_for_the_plan(self):
+        p = self.lista(("CL-03_RevC.pdf", 900), ("CL-03_RevC.dwg", 60))
+        carta, van = self.contesta(p)
+        self.assertEqual(van, ["CL-03_RevC.dwg"])
+        self.assertIn("No veo un PDF al día de «CL-03_RevC.dwg»: va el plano.", carta["dice"])
+        self.plano("CL-03_RevC.pdf", (130 - 3600) / DIA)
+        self.assertEqual(self.contesta(p)[1], ["CL-03_RevC.pdf"], "sacado justo antes de guardar, vale")
+
+    def test_what_did_not_change_or_is_not_solved_does_not_go(self):
+        p = self.lista()
+        self.assertEqual(self.contesta(p), (self.contesta(p)[0], []))
+        self.plano("CL-03_RevC.dwg", -.01)
+        self.assertEqual(self.contesta(p)[1], [], "es el mismo archivo con otro nombre")
+        self.plano("CL-03_RevC.dwg", -.01, b"AC1032 distinto")
+        self.assertEqual(self.contesta(p)[1], ["CL-03_RevC.dwg"])
+        self.ventana(p, "respuesta_guarda", puntos={"0": {"estado": "en_curso"}})
+        self.assertEqual(self.contesta(p)[1], [])
+
+    def test_the_sheet_they_write_is_the_one_that_goes(self):
+        p = self.lista(("CL-03_RevC.pdf", 60), ("CL-05_RevA.pdf", 60), ("CL-06_RevA.rvt", 60))
+        self.ventana(p, "respuesta_guarda", puntos={"0": {"hecho": "Se movió.", "lamina": "CL-05 rev A y CL-06", "estado": "resuelta"}})
+        self.assertEqual(self.contesta(p)[1], ["CL-05_RevA.pdf"], "un modelo no se manda solo")
+
+    def test_what_does_not_fit_is_told_and_the_rest_goes(self):
+        p = self.lista(("CL-03 planta_RevC.pdf", 60), ("CL-03 cortes_RevC.pdf", 60))
+        with mock.patch.object(correo, "ADJUNTOS", 2):
+            carta, van = self.contesta(p)
+        self.assertEqual(van, ["CL-03 cortes_RevC.pdf"])
+        self.assertIn("Sin adjuntar: Ya hay 2 archivos para adjuntar", carta["dice"])
+
+    def test_spoken_it_is_told_which_ones(self):
+        p = self.lista(("CL-03_RevC.pdf", 60))
+        self.assertRegex(respuestas.usa({"correo": self.ficha(p)["n"]}), r"láminas corregidas, salvo que diga que no: «.*CL-03_RevC\.pdf»\.")

@@ -227,7 +227,9 @@ def antes(dato: dict) -> dict:
         avisos.append({"que": "Revisiones distintas", "dice": "Los adjuntos no van todos en la misma revisión: "
                        + " · ".join(f"«{nombre}»" for nombre, _, _ in con_rev[:4]) + "."})
     dichas = {(m[1] or m[2]).lstrip("0").upper() or "0" for m in DICHA.finditer(asunto + "\n" + texto)}
-    if len(dichas) == 1 and con_rev and not dichas & {rev for _, _, rev in con_rev}:
+    # Al responder unas observaciones se habla de la revision que observaron y se manda la siguiente: eso no es un despiste.
+    corrige = len(dichas) == 1 and any(RESPONDE.search(x) for x in puestos) and all(_mayor(rev, next(iter(dichas))) for _, _, rev in con_rev)
+    if len(dichas) == 1 and con_rev and not corrige and not dichas & {rev for _, _, rev in con_rev}:
         avisos.append({"que": "La revisión no coincide", "dice": f"El correo habla de la revisión {next(iter(dichas))} y lo adjunto es "
                        + " · ".join(f"«{nombre}»" for nombre, _, _ in con_rev[:3]) + "."})
     for nombre, raiz, rev in todas:

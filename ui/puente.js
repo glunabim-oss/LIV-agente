@@ -669,7 +669,7 @@ function ensenaPedido(p){
     contesta:async id=>{if(LivCarta.a_medias()){aviso();LivEscenas.escribe({para:' '});return}
       const x=await dame('pedidos',{que:'respuesta_correo',id});aviso();
       // Si aquel correo ya no está donde estaba, sale como uno nuevo a la misma persona y desde la misma cuenta.
-      if(await LivEscenas.responde(x)===false)LivEscenas.escribe({para:x.para,asunto:x.asunto,texto:x.texto,cuenta:x.cuenta,dice:'No encuentro aquel correo en el buzón: esta respuesta sale como uno nuevo.'});
+      if(await LivEscenas.responde(x)===false)LivEscenas.escribe({para:x.para,asunto:x.asunto,texto:x.texto,cuenta:x.cuenta,dice:'No encuentro aquel correo en el buzón: esta respuesta sale como uno nuevo. '+(x.dice||'')});
       await LivAdjuntos.mira()},
     papel:d=>ensenaPapel(d,'trabajo'),
     compara:cual=>LivCompara.pieza(cual),

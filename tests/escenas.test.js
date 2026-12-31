@@ -2029,6 +2029,11 @@ test('Si hay más correos se piden de veinticinco en veinticinco; en una búsque
   assert.equal(v.ids.correos.children.length,2);
 });
 
+test('Contestar desde una tarjeta pone el texto y dice qué se ha adjuntado',async()=>{
+  const v=abre(d=>({cuenta:CUENTA,lista:LISTA([CORREO(2,'Luis Ortega','Planos')],{sitio:'entrada'}),abierto:d.abre?ABIERTO(PLANOS):null}));
+  assert.equal(await v.E.responde({n:2,carpeta:'Bandeja de entrada',texto:'Hola Luis:',dice:'También adjunté «CL-03_RevC.pdf».'}),true);
+  assert.deepEqual([v.ids.rPara.value,v.ids.rTexto.textContent,v.ids.rDice.textContent,v.ids.rDice.hidden],['Luis Ortega <luis@acme.test>','Hola Luis:','También adjunté «CL-03_RevC.pdf».',false]);
+});
 test('Responder abre la hoja con a quién y el asunto puestos; al enviar se dice y no pasa por LIV',async()=>{
   const v=abre(d=>({cuenta:CUENTA,lista:LISTA([CORREO(2,'Luis Ortega','Planos')],{sitio:'entrada'}),abierto:d.abre?ABIERTO(PLANOS):null}));
   v.E.pon('correo');await v.espera();

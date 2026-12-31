@@ -817,7 +817,7 @@ async function responde(x){
   const suyo = buzon.vista && buzon.vista.abierto;
   if(!suyo || suyo.n !== x.n){ return false; }
   const c = suyo.responde || {};
-  escribe_correo({para:c.a || '', asunto:c.asunto || '', texto:x.texto || '', responde_a:x.n, carpeta:suyo.carpeta || x.carpeta, cuenta:suyo.cuenta});
+  escribe_correo({para:c.a || '', asunto:c.asunto || '', texto:x.texto || '', responde_a:x.n, carpeta:suyo.carpeta || x.carpeta, cuenta:suyo.cuenta, dice:x.dice || ''});
   return true;
 }
 function carta_enviada(texto, borrador, desde){

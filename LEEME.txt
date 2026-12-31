@@ -1417,6 +1417,11 @@ encima de la lista de correos.
     revisión siguiente.
   . Lo que no has contado sale «[Respuesta por confirmar]», en amarillo. LIV no
     da nada por hecho.
+  . «Contestar con el documento» adjunta el documento y las láminas corregidas:
+    de cada observación resuelta, la última revisión guardada después del
+    correo. Va el PDF; si es de antes del último cambio o no lo hay, va el plano
+    y te lo dice. Las ves en la hoja antes de enviar, y quitas las que no
+    quieras. No adjunta modelos, ni lo que sigue igual.
   . «Con un formato mío» lo hace sobre uno tuyo. Lo busca por su nombre:
     «respuesta a observaciones» o «levantamiento de observaciones». Eso lo hace
     en un chat de «Trabajar», y sí gasta.

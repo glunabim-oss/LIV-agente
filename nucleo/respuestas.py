@@ -177,20 +177,51 @@ def _frase(p: dict) -> str:
     return f"Haz el documento de respuesta a las observaciones del correo n.º {p['n']}."
 
 
+def _laminas(p: dict) -> tuple[list[Path], list[str]]:
+    """Las que van con la respuesta: las de los puntos resueltos, por la lamina que se dice en cada uno o, si no se dice, la que nombraban."""
+    igual = rellena.iguales(p, p.get("puntos") or [])
+    van = [x for x in puntos(p) if x["estado"] == "resuelta" and x["i"] not in igual]      # la que sigue igual no es una lamina corregida
+    return rellena.corregidas(p, [c for x in van for c in rellena.codigos(x["lamina"]) or rellena.codigos(x["donde"])])
+
+
+def _dicen(nombres: list[str]) -> str:
+    dichos = [f"«{n}»" for n in nombres]
+    return dichos[0] if len(dichos) == 1 else ", ".join(dichos[:-1]) + " y " + dichos[-1]
+
+
+def _pon_laminas(p: dict) -> tuple[int, str]:
+    """Ponerlas en la bandeja detras del documento: (cuantas van, lo que haya que contar). Lo que no cabe se dice, y el correo sigue."""
+    despacho.olvida()
+    van, sin_pdf = _laminas(p)
+    puestas, fuera = [], []
+    for ruta in van:
+        try:
+            despacho.adjunta(ruta)
+            puestas.append(ruta.name)
+        except Fallo as fallo:
+            fuera.append(re.sub(r" *[[][A-Z_0-9]+[]]$", "", str(fallo)))
+    dice = [f"También adjunté {_dicen(puestas)}. Quita lo que no quieras mandar."] if puestas else []
+    if suyos := [n for n in sin_pdf if n in puestas]:
+        dice.append(f"No veo un PDF al día de {_dicen(suyos)}: va el plano.")
+    return len(puestas), " ".join(dice + (["Sin adjuntar: " + " ".join(fuera[:3])] if fuera else []))
+
+
 def _carta(p: dict) -> dict:
-    """Lo que se le contesta, con el documento puesto para adjuntar. No envia nada."""
+    """Lo que se le contesta, con el documento y las laminas corregidas puestos para adjuntar. No envia nada."""
     hoja, van = _en(p), puntos(p)
     if hoja is None:
         raise Fallo("El documento ya no está donde estaba. Hazlo otra vez.", "RESPUESTA_PERDIDA", 404)
     archivos.baja(hoja)
     correo.adjunta(hoja.name, hoja.read_bytes(), hoja)
+    con, dice = _pon_laminas(p)
     nombre = (str(p.get("contacto") or "").split() or [""])[0]
     try:
         desde = buzones.de_carpeta(p.get("carpeta"))[0]["direccion"]
     except (Fallo, KeyError, TypeError):
         desde = ""
     return {"n": p["n"], "carpeta": p["carpeta"], "para": p["direccion"], "asunto": "Re: " + p["asunto"], "cuenta": desde, "texto": f"Hola{' ' + nombre if nombre else ''}:\n\nTe adjunto la respuesta a {'la observación' if len(van) == 1 else f'las {len(van)} observaciones'}"
-            + (f" de {_de_que(p)}" if p.get("proyecto") else "") + f": {_cuenta(van)}.\n\nCualquier duda, me dices.\n\nSaludos,"}
+            + (f" de {_de_que(p)}" if p.get("proyecto") else "") + f": {_cuenta(van)}." + (" Va también la lámina corregida." if con == 1 else " Van también las láminas corregidas." if con else "")
+            + "\n\nCualquier duda, me dices.\n\nSaludos,", "dice": dice}
 
 
 def desde_ventana(dato: dict) -> dict:
@@ -280,6 +311,8 @@ def usa(a: dict, al_tocar=None) -> str:
             + ". Díselo a la persona antes de enviarlo: puede faltar guardar el plano, o que ese punto no lo necesitara."
         mios += ojo
     contesta = f"Para contestarle, cuando la persona lo diga: enviar_correo con responde_a={p['n']}, carpeta=«{p['carpeta']}» y el documento en `adjuntos`."
+    if not lugar.nube() and (con := _laminas(p)[0][:correo.ADJUNTOS - 1]):
+        contesta += " Adjunta también las láminas corregidas, salvo que diga que no: " + "; ".join(f"«{r}»" for r in con) + "."
     if a.get("hacer") is False:
         return "Apuntado; el documento no se ha hecho.\n\n" + _lista(van) + mios
     clave = str(a.get("sobre") or (p.get("respuesta_base") or {}).get("clave") or "")
