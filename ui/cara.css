@@ -2771,6 +2771,9 @@ body:not([data-escena="charla"]) #hablado:has(>.pa:last-child)>:not(:last-child)
 .pe-hechos small{display:inline-block;margin-right:5px;font-size:13px;color:var(--apagado)}
 .pe-hechos small.co-bien{color:var(--bien)}
 .pe-hechos textarea,.pe-hechos input,.pe-hechos select{width:100%;padding:8px 11px;border:1px solid var(--borde);border-radius:10px;background:var(--hueco);color:var(--texto);font:inherit;font-size:15px;line-height:1.4}
+.pe-hechos .pe-mio{margin:-3px 0 9px;font-size:13px;color:var(--apagado)}
+.pe-hechos .pe-donde+.pe-mio{margin:5px 0 0}
+.pe-hechos .pe-mio button{display:inline;width:auto;margin:0;padding:0 2px;border:0;background:none;font:inherit;font-weight:600;color:var(--enlace);cursor:pointer}
 .pe-hechos textarea{display:block;min-height:58px;margin-bottom:8px;resize:vertical}
 @media (max-width:600px){.pe-hechos .pe-donde{grid-template-columns:minmax(0,1fr);gap:8px}}
 .co-esperan button:hover{border-color:var(--acento)}

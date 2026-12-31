@@ -2,7 +2,8 @@
 
 Las observaciones se sacaron del correo y se apuntaron como tareas (nucleo/pedidos.py). Aqui:
 1. Cuando estan todas hechas, se dice una vez.
-2. La persona cuenta que se hizo en cada punto, en la hoja de su tarjeta o hablando con LIV.
+2. LIV propone lo que consta que cambio en sus planos y la ultima revision de cada lamina (nucleo/rellena.py). La persona lo revisa
+   y cuenta el resto, en la hoja de su tarjeta o hablando con LIV. Una propuesta que no ha dado por buena no entra en el documento.
 3. El Word lo hace este PC con esos datos, sin Claude. Si prefiere el suyo, LIV lo hace en un chat sobre una copia.
 Lo que no se ha dicho sale «[Respuesta por confirmar]»: no se inventa. Contestar al correo con el adjunto espera su clic.
 """
@@ -13,7 +14,7 @@ import re
 import time
 from pathlib import Path
 
-from . import agenda, archivos, buzones, cobros, correo, empresas, formatos, hilo, lugar, ofertas, papel, para_pc, pc, pedidos, proyectos, tablero, trabajos
+from . import agenda, archivos, buzones, cobros, correo, empresas, formatos, hilo, lugar, ofertas, papel, para_pc, pc, pedidos, proyectos, rellena, tablero, trabajos
 from .errores import Fallo
 from .redacta import ABRE, CIERRA
 
@@ -40,6 +41,8 @@ def _limpia(dicho) -> dict:
     for k, v in dicho.items() if isinstance(dicho, dict) else ():
         if re.fullmatch(r"\d{1,2}", str(k)) and isinstance(v, dict):
             uno = {"hecho": cobros._corta(v.get("hecho"), HECHO), "lamina": cobros._corta(v.get("lamina"), LAMINA), "estado": v.get("estado") if v.get("estado") in ESTADOS else ""}
+            if quita := [c for c in ("hecho", "lamina") if c in (v.get("quita") if isinstance(v.get("quita"), list) else ()) and not uno[c]]:
+                uno["quita"] = quita              # lo que LIV proponia ahi y la persona no quiso: no se vuelve a proponer
             if any(uno.values()):
                 out[str(int(k))] = uno
     return out
@@ -48,11 +51,15 @@ def _limpia(dicho) -> dict:
 def puntos(p: dict) -> list[dict]:
     """Cada observacion con lo que ya se sabe. El estado, si no se ha dicho, sale de su tarea."""
     hechas, dicho = pedidos.hechas(p), _limpia(p.get("respuestas"))
+    propone = p["propone"].get("puntos") or {} if isinstance(p.get("propone"), dict) else {}
     out = []
     for i, x in enumerate(p.get("puntos") or []):
         suyo = dicho.get(str(i), {})
+        mio, no = propone.get(str(i)) or {}, suyo.get("quita") or []
         out.append({"i": i, "texto": x["texto"], "donde": x.get("donde") or "", "tarea": hechas.get(i), "hecho": suyo.get("hecho", ""), "lamina": suyo.get("lamina", ""),
-                    "estado": suyo.get("estado") or ("resuelta" if hechas.get(i) else "en_curso")})
+                    "estado": suyo.get("estado") or ("resuelta" if hechas.get(i) else "en_curso"), "quita": no,
+                    "propone": {**({"hecho": mio["hecho"], "porque": mio.get("porque", "")} if mio.get("hecho") and "hecho" not in no else {}),
+                                **({"lamina": mio["lamina"], "lamina_de": mio.get("lamina_de", "")} if mio.get("lamina") and "lamina" not in no else {}), "nota": mio.get("nota", "")}})
     return out
 
 
@@ -140,7 +147,16 @@ def _en(p: dict) -> Path | None:
 # ───── La ventana ─────
 
 def _hoja(p: dict) -> dict:
-    return {"puntos": puntos(p), "documento": (_en(p) or Path("")).name, "lejos": lugar.nube()}
+    return {"puntos": puntos(p), "documento": (_en(p) or Path("")).name, "lejos": lugar.nube(), "usd": p.get("usd") or 0.0}
+
+
+def _rellena(p: dict) -> dict:
+    """Mirar los planos y la carpeta, y dejar apuntado lo que se propone. Lo que la persona ya ha contado no se toca."""
+    mio = rellena.propone(p, {x["i"] for x in puntos(p) if not x["hecho"] and "hecho" not in x["quita"]})
+    queda = {"huella": mio["huella"], "puntos": mio["puntos"]}
+    if mio["usd"] or queda != p.get("propone"):
+        p = pedidos._cambia(p["id"], propone=queda, usd=round(float(p.get("usd") or 0.0) + mio["usd"], 6))
+    return {**_hoja(p), "dice": mio["dice"]}
 
 
 def _frase(p: dict) -> str:
@@ -166,7 +182,9 @@ def _carta(p: dict) -> dict:
 def desde_ventana(dato: dict) -> dict:
     p, que = _listo(dato.get("id")), dato.get("que")
     if que == "respuesta":
-        return _hoja(p)
+        return {**_hoja(p), "mira": not lugar.nube()}      # los planos estan en el PC: alli se mira
+    if que == "respuesta_rellena" and not lugar.nube():
+        return _rellena(p)
     if que == "respuesta_correo":
         return _carta(p)
     if isinstance(dato.get("puntos"), dict):
@@ -227,9 +245,12 @@ def usa(a: dict, al_tocar=None) -> str:
         dicho[str(n - 1)] = {**dicho.get(str(n - 1), {}), **{k: x[k] for k in ("hecho", "lamina", "estado") if x.get(k)}}
     p = pedidos._cambia(p["id"], respuestas=_limpia(dicho))
     van = puntos(p)
+    constan = [] if lugar.nube() else rellena.cambios(p)
+    mios = ("\n\nLO QUE CONSTA QUE HAS CAMBIADO EN LOS PLANOS DE ESE PROYECTO DESDE QUE LLEGÓ EL CORREO (si algo responde a un punto sin respuesta, díselo y pregunta si va así; no lo pongas por tu cuenta):\n"
+            + rellena.en_texto(constan)) if constan and any(not x["hecho"] for x in van) else ""
     contesta = f"Para contestarle, cuando la persona lo diga: enviar_correo con responde_a={p['n']}, carpeta=«{p['carpeta']}» y el documento en `adjuntos`."
     if a.get("hacer") is False:
-        return "Apuntado; el documento no se ha hecho.\n\n" + _lista(van)
+        return "Apuntado; el documento no se ha hecho.\n\n" + _lista(van) + mios
     clave = str(a.get("sobre") or (p.get("respuesta_base") or {}).get("clave") or "")
     if clave:
         dejados = []
@@ -246,7 +267,7 @@ def usa(a: dict, al_tocar=None) -> str:
         return (f"{_lista(van)}\n\nPon cada una en su fila, con esas palabras; añade o quita filas si hace falta. Lo que diga «{FALTA}», déjalo así y pregúntaselo.\n{contesta}\n\nEL DOCUMENTO\n{hecho}")
     ruta, faltan, nota = hace(p, al_tocar)
     return (f"Hecho en {ruta}: {len(van)} puntos, {_cuenta(van)}." + (f" Sin respuesta: {faltan}; van como «{FALTA}». Pregúntale qué se hizo en {'ese' if faltan == 1 else 'esos'}." if faltan else "")
-            + (" " + nota if nota else "") + f"\n{contesta}\n\n{_lista(van)}")
+            + (" " + nota if nota else "") + f"\n{contesta}\n\n{_lista(van)}{mios}")
 
 
 def ve(a: dict) -> str:

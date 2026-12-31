@@ -1362,6 +1362,17 @@ encima de la lista de correos.
   . Escribes qué se hizo en cada una y en qué lámina está. El estado (resuelta,
     en curso o no corresponde) sale de la tarea, y lo puedes cambiar. Se guarda
     al escribir, y puedes seguir otro día o desde la tablet.
+  . LIV ADELANTA LO QUE SABE. Al abrir la hoja mira lo que ella cambió en los
+    planos y modelos de ese proyecto desde que llegó el correo, y te propone qué
+    se hizo. También mira la carpeta del proyecto y pone la última revisión de
+    cada lámina. Cada propuesta dice de dónde sale; la cambias o la quitas.
+    - Lo que hayas cambiado tú a mano no lo sabe. Lo que no consta que quedara
+      hecho, tampoco lo propone.
+    - Si no hay ninguna lámina más nueva que el correo, te avisa.
+    - Redactarlo cuesta uno o dos céntimos de Claude, una vez por cada cambio
+      nuevo. Mirar las láminas no gasta.
+    - De Revit no consta el archivo: cuenta lo hecho en un chat de «Trabajar» que
+      esté en la carpeta del proyecto.
   . «Hacer el documento» deja un Word en Documentos\LIV, con el logo de la
     empresa del proyecto. Lo hace tu PC y no gasta. Si lo repites, queda como la
     revisión siguiente.

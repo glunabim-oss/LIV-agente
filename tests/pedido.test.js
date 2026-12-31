@@ -130,6 +130,52 @@ test('Responder las observaciones: cuenta qué se hizo, se guarda al escribir, y
   assert.equal(visto.contesta,'a1');
   assert.ok(t.boton('Cambiar la respuesta'));
 });
+const MIA=()=>{const d=VAN();d.puntos[0].propone={hecho:'Se movió <i>',porque:'«CL-03_RevC.dwg», 30/12, 10:20',lamina:'CL-03 rev C',lamina_de:'«CL-03_RevC.dwg», del 30/12/2026',nota:''};
+  d.puntos[1].propone={nota:'En la carpeta del proyecto no veo CL-05 más nueva que el correo.'};return {...d,usd:.05}};
+const notas=t=>t.todos().filter(e=>e.className==='pe-mio'&&!e.hidden).map(e=>e.textContent.trim());
+test('Lo que propone LIV sale en su campo, dice de dónde, y no es de la persona hasta que hace el documento',async()=>{
+  const {P,manos,visto}=monta(d=>d.que==='respuesta'?{...VAN(),mira:true}:d.que==='respuesta_rellena'?MIA():d.que==='respuesta_hace'?{...VAN(),documento:'R.docx'}:{guardado:true});
+  const t=P.tarjeta(OBS({como:'hecho'}),manos);
+  t.boton('Preparar la respuesta').onclick();await pausa(15);
+  assert.deepEqual(visto.pedido.map(d=>d.que),['respuesta','respuesta_rellena']);
+  const [uno,dos]=t.querySelectorAll('textarea'),[lamina]=t.querySelectorAll('input');
+  assert.deepEqual([uno.value,lamina.value,dos.value],['Se movió <i>','CL-03 rev C','']);
+  assert.deepEqual(notas(t),['Lo propongo por mi cambio en «CL-03_RevC.dwg», 30/12, 10:20. Revísalo.  Quitar','La última que veo: «CL-03_RevC.dwg», del 30/12/2026.  Quitar','En la carpeta del proyecto no veo CL-05 más nueva que el correo.']);
+  assert.match(t.textContent,/Claude 0,050 \$/);
+  assert.match(t.textContent,/Una la propongo yo: revísala antes\. Falta 1 respuesta/);
+  dos.value='Corregido';dos.oninput();dos.onchange();await pausa();
+  assert.deepEqual(visto.pedido.at(-1).puntos,{0:{hecho:'',lamina:'',estado:'resuelta'},1:{hecho:'Corregido',lamina:'',estado:'en_curso'}},'guardar otra no da por buena la propuesta');
+  t.boton('Hacer el documento').onclick();await pausa();
+  assert.deepEqual(visto.pedido.at(-1).puntos[0],{hecho:'Se movió <i>',lamina:'CL-03 rev C',estado:'resuelta'});
+});
+test('Quitar una propuesta se recuerda, cambiarla la hace suya, y lo que se está escribiendo no se pisa',async()=>{
+  let suelta;
+  const {P,manos,visto}=monta(d=>d.que==='respuesta'?{...VAN(),mira:true}:d.que==='respuesta_rellena'?new Promise(r=>{suelta=()=>r(MIA())}):{guardado:true});
+  const t=P.tarjeta(OBS({como:'hecho'}),manos);
+  t.boton('Preparar la respuesta').onclick();await pausa(10);
+  assert.match(t.textContent,/Miro lo que cambié en tus planos…/);
+  const [uno]=t.querySelectorAll('textarea'),[lamina]=t.querySelectorAll('input');
+  uno.value='Lo mío';uno.oninput();
+  suelta();await pausa(10);
+  assert.deepEqual([uno.value,lamina.value],['Lo mío','CL-03 rev C']);
+  t.boton('Quitar').onclick();await pausa();
+  assert.equal(lamina.value,'');
+  assert.deepEqual(visto.pedido.at(-1).puntos[0],{hecho:'Lo mío',lamina:'',estado:'resuelta',quita:['lamina']});
+  lamina.value='CL-04';lamina.oninput();lamina.onchange();await pausa();
+  assert.deepEqual(visto.pedido.at(-1).puntos[0],{hecho:'Lo mío',lamina:'CL-04',estado:'resuelta'});
+});
+test('Si mirar los planos falla, se dice y la hoja sigue; y si ya se ha salido de ella, no pasa nada',async()=>{
+  const {P,manos}=monta(d=>d.que==='respuesta'?{...VAN(),mira:true}:d.que==='respuesta_rellena'?Error('Sin conexión. [RED_CAIDA]'):{});
+  const t=P.tarjeta(OBS({como:'hecho'}),manos);
+  t.boton('Preparar la respuesta').onclick();await pausa(10);
+  assert.match(t.textContent,/Sin conexión\.(?! \[)/);
+  assert.ok(t.boton('Hacer el documento'));
+  t.boton('Volver').onclick();t.boton('Preparar la respuesta').onclick();
+  await pausa(0);
+  if(t.boton('Volver'))t.boton('Volver').onclick();
+  await pausa(10);
+  assert.ok(t.boton('Preparar la respuesta')||t.boton('Hacer el documento'));
+});
 test('La respuesta, con un formato suyo va a LIV; y desde la tablet, al PC',async()=>{
   const {P,manos,visto}=monta(d=>d.que==='respuesta'?VAN():d.que==='respuesta_bases'?{bases:[{clave:'a_1',nombre:'Respuesta Torre.docx',detalle:''}]}:d.que==='respuesta_al_pc'?{dice:'Pedido a tu PC.'}:{frase:'Haz el documento.'});
   const t=P.tarjeta(OBS({como:'hecho'}),manos);
