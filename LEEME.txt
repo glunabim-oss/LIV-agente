@@ -1087,6 +1087,21 @@ sale una pestaña por cuenta, con su color y sus correos sin leer.
 - Las empresas se ponen en "Proyectos", con "Separar por empresa". Si el
   correo lleva el nombre de una de ellas detrás de la @, LIV la elige sola.
 
+CUANDO LLEGA UN CORREO, LIV te avisa: para qué cuenta es, quién escribe y el
+asunto. Mira cada minuto, sin marcar nada como leído.
+- En el PC sale en la ventana de LIV y, si tienes otra cosa delante, como una
+  notificación de Windows. Al pulsarla se abre ese correo.
+- En la tablet y el celular llega aunque LIV esté cerrada, si tienes puestos
+  los avisos ("Ajustes", "Nube y tablet") y tus cuentas en el servidor.
+- De 22:00 a 7:00 esperan, y por la mañana salen juntos, uno por cuenta.
+- Si llegan varios a la vez, van en un solo aviso que abre la bandeja.
+- El que ya has leído en otro sitio (Outlook, el celular) no se avisa.
+- No gasta voz ni Claude. Se apaga en "Ajustes", "Correo y firma": en el PC
+  para el PC, y en la tablet para la tablet y el celular.
+- ¿No sale en el PC? Mira en Windows, "Configuración", "Sistema",
+  "Notificaciones", que no esté puesto "No molestar" y que Edge (o Chrome)
+  pueda avisar.
+
 TU FIRMA CON IMAGEN. En "Ajustes", "Correo y firma", "poner imagen de firma":
 elige tu logo o tu firma escaneada (PNG, JPG o GIF). Va al pie de cada correo
 que LIV envía por ti o deja en borradores, y la caja de permiso lo avisa.
@@ -1611,6 +1626,11 @@ TUS PROYECTOS
 Un proyecto junta lo que ya llevabas suelto (sus tareas, sus citas, su
 gente y su carpeta) y le añade una bitácora: lo que pasa y lo que se
 decide, con su fecha. Así puedes preguntar por una obra entera.
+
+LOS QUE TIENEN ID SE ESCRIBEN SIEMPRE IGUAL: «ID-0201 EDIFICIO LOS AROMOS»,
+el ID delante y el nombre en mayúsculas, vengan de una carpeta, de Monday o de
+lo que tú dictes. Los que ya tenías se ponen solos en ese formato, con sus
+tareas y sus citas detrás. Al hablar basta con su nombre: «los aromos».
 
 Díselo como te salga:
   «apunta el proyecto Hospital de Talca, de Constructora Andes; se entrega

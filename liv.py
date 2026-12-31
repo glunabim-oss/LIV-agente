@@ -7,7 +7,7 @@ import threading
 import time
 import webbrowser
 
-from nucleo import VERSION, actualiza, averias, cierre, cofre, conectores, copia, correo, ejecuta_correo, enlace, gemela, instala, limpia, lugar, montaje, nube, pc, pedidos, personalidad, programas, tareas, tecla, unica, ventana, vozpro
+from nucleo import VERSION, actualiza, averias, cierre, cofre, conectores, copia, correo, ejecuta_correo, enlace, gemela, instala, limpia, llegada, lugar, montaje, nube, pc, pedidos, personalidad, programas, tareas, tecla, unica, ventana, vozpro
 from nucleo.errores import Fallo
 from nucleo.servidor import Liv, Servidor
 
@@ -82,7 +82,8 @@ def main() -> int:
         # El paquete de Claude, cargado antes de la primera frase y sin retrasar la ventana.
         threading.Thread(target=nube.calienta, daemon=True, name="liv-nube").start()
         # Y una mirada a la bandeja de entrada, si hay cuenta puesta: la ventana dice si hay correo nuevo.
-        threading.Thread(target=correo.ronda, args=(liv.salir,), kwargs={"y_luego": lambda: ejecuta_correo.ronda(lambda: pedidos.ronda() if gemela.me_toca() else None)}, daemon=True, name="liv-correo").start()
+        threading.Thread(target=correo.ronda, args=(liv.salir,), kwargs={"y_luego": lambda: ejecuta_correo.ronda(lambda: pedidos.ronda() if gemela.me_toca() else None),
+                         "llegan": llegada.mira, "avisa": lambda hay: llegada.cuenta(hay, gemela.me_toca()), "cada_poco": llegada.CADA}, daemon=True, name="liv-correo").start()
         en_comun = threading.Thread(target=enlace.ronda, args=(liv.salir, liv.de_la_tablet), daemon=True, name="liv-enlace")
         en_comun.start()
         liv.sentidos.calienta()                 # la voz tarda en cargar: que no lo pague la primera frase

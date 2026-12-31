@@ -112,7 +112,7 @@ function abre(contesta=()=>null,guarda=()=>null,piezas={}){
   };
   vm.createContext(caja);
   vm.runInContext('var innerWidth=1400,innerHeight=800,history={pushState(){}},addEventListener=()=>{},matchMedia=()=>({matches:'+!!piezas.celular+'});'+ui('celular.js')+'\n'+ui('menu.js')+'\n'+ui('cita.js')+'\n'+ui('entregado.js')+ui('cobro.js')+ui('empresas.js')+ui('cartera.js')+'\n'+ui('gente.js')+ui('antes.js')+ui('equipo.js')+ui('archivos.js')+'\n'+ui('reuniones.js')+'\n'+ui('cuaderno.js')+'\n'+ui('conexiones.js')+'\n'+ui('elige.js')+ui('tablon.js')+'\n'+ui('sistema.js')+'\n'+ui('cambios.js')+'\n'+ui('monday.js')+'\n'+ui('carta.js')+'\n'+ui('semana.js')+'\n'+ui('marco.js')+'\n'+ui('escenas.js')+'\nthis.E=LivEscenas;this.R=LivReuniones;',caja);
-  vm.runInContext('this.LivEquipo=LivEquipo',caja);
+  vm.runInContext('this.LivEquipo=LivEquipo;this.LivEmpresas=LivEmpresas',caja);
   const E=caja.E;
   E.arranca(manos);
   const espera=()=>new Promise(r=>setImmediate(r));
@@ -2419,4 +2419,24 @@ test('Redactar sale desde la pestaña que se mira, aunque su buzón aún no haya
   await v.ids.correoCuentas.children[0].onclick();
   v.ids.correoEscribe.onclick();
   assert.equal(v.ids.rDesde.value,A,'y al volver a la otra');
+});
+test('Cuando llega un correo la bandeja que se mira se pone al día sin cerrar el que se lee',async()=>{
+  let nueva=null;
+  const v=abre(buzonDe),b=v.E._.buzon,de=v.manos.escena;
+  v.manos.escena=async d=>d.de_antemano?{de_antemano:nueva}:de(d);
+  v.E.pon('correo');await v.espera();
+  const suya=b.vista.lista,abierto=ABIERTO({n:1,carpeta:suya.carpeta,cuenta:suya.cuenta,asunto:'Hola'});
+  b.vista={...b.vista,abierto};
+  nueva={...suya,total:99};
+  await v.E.llega_correo();
+  assert.deepEqual([b.vista.lista.total,b.vista.abierto],[99,abierto]);
+  b.vista={...b.vista,lista:{...b.vista.lista,busca:'planos'}};nueva={...suya,total:100};
+  await v.E.llega_correo();
+  assert.equal(b.vista.lista.total,99,'una búsqueda no se quita');
+  assert.equal(Object.keys(b.listas).some(k=>k.endsWith('|entrada')),false,'al volver a la bandeja se pide otra vez');
+});
+test('El código de un proyecto no se repite si su nombre ya lo lleva',()=>{
+  const v=abre();
+  const c=(nombre,codigo)=>v.caja.LivEmpresas.codigo({nombre,codigo});
+  assert.deepEqual([c('ID-0201 EDIFICIO LOS AROMOS','ID-0201'),c('Torre Norte','P-014'),c('Torre Norte',''),c('ID-02010 TORRE','ID-0201')],['','P-014','','ID-0201']);
 });

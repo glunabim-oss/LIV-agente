@@ -74,8 +74,8 @@ class RegistrarTests(ConRegistro):
 
     def test_her_project_wins_and_a_clash_is_said(self):
         c = self.con_uno(asunto="Pago Torre Norte ID-014")
-        self.assertEqual((c["obra"], c["dudas"][0]), (1, "La cuota parece de «Nave Hidrotec» y el correo, de «Torre Norte». Mira cuál es."))
-        self.assertEqual([o["n"] for o in c["obras"]], [1, 2])
+        self.assertEqual((c["obra"], c["dudas"][0]), (1, "La cuota parece de «ID-021 NAVE HIDROTEC» y el correo, de «ID-014 TORRE NORTE». Mira cuál es."))
+        self.assertEqual([o["n"] for o in c["obras"]], [2, 1])
         d = cobros.elige(c["id"], "30003", None, 2)
         self.assertEqual((d["obra"], [x for x in d["dudas"] if x.startswith("La cuota parece")]), (2, []))
         self.assertEqual(cobros.elige(c["id"], "30001")["obra"], 2, "lo que ella dijo no se cambia")
@@ -320,7 +320,7 @@ class MirarTests(ConRegistro):
         self.assertIn("Solo sé los pagos que se han registrado desde aquí", mano.hace({}))
         cobros.hazlo(self.con_uno()["id"])
         dice = mano.hace({"quien": "hidrotec", "desde": "2026-12-01", "hasta": "2026-12-31"})
-        for trozo in ("23/12/2026: 1250000 CLP, de Hidrotec SpA, en Nave Hidrotec", "Cuota «Nave Hidrotec» (N° Cuota: 1", ") de «Pagos clientes»", "Comprobado en Monday", "lo debido hoy lo dice Monday"):
+        for trozo in ("23/12/2026: 1250000 CLP, de Hidrotec SpA, en ID-021 NAVE HIDROTEC", "Cuota «Nave Hidrotec» (N° Cuota: 1", ") de «Pagos clientes»", "Comprobado en Monday", "lo debido hoy lo dice Monday"):
             self.assertIn(trozo, dice)
         for no in ({"desde": "2027-01-01"}, {"quien": "Acme"}, {"proyecto": "Torre Norte"}):
             self.assertIn("No consta ninguno así", mano.hace(no), no)

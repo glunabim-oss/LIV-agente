@@ -1631,6 +1631,7 @@ function cuentaNovedad(x){
   if(x.cobro){ensenaCobro(x.cobro,x.texto);return}
   if(x.clase==='pedido'){cuentaPedido(x);return}
   if(x.clase==='aprende'){cuentaAprendido(x);return}
+  if(x.clase==='correo'){cuentaCorreo(x);return}
   if(x.clase==='pc'){                                // algo que ha pasado en el PC con lo que se le dejó pedido: no gasta voz
     di('tu PC','hace');di(x.texto,'dice');
     aviso(x.corto||x.texto,true,[{texto:'Vale',hace:()=>aviso()},{texto:'Ver',hace:async()=>{aviso();await LivTrabajos.abre('');LivEscenas.pon('charla')}}],true);
@@ -1641,6 +1642,15 @@ function cuentaNovedad(x){
   if(x.clase==='monday'&&LivEscenas.cual()==='monday')LivMonday.trae();   // el encargo aparece donde se está mirando
   di(x.texto,'dice');
   if(!ocupada())anuncia(x.texto);
+  vigila();
+}
+// Un correo que acaba de llegar: se lee de un vistazo y un clic lo abre. Ni gasta voz ni se mete en la conversación, y no pisa un aviso
+// que esté esperando respuesta. En la tablet y el teléfono, con LIV cerrada, lo manda el servidor.
+function cuentaCorreo(x){
+  const abre=()=>{aviso();LivEscenas.paso({ok:true,pedido:true,tema:'correo',correo:x.correo})};
+  LivEscenas.llega_correo();
+  if($('aviso').hidden||$('aviso').classList.contains('calmado'))aviso(x.titulo+' · '+x.texto,false,[{texto:'Ver',hace:abre},{texto:'Vale',hace:()=>aviso()}],true);
+  if(!estado?.nube)LivParte.fuera(x.texto,{titulo:x.titulo,tag:'liv-correo',abre});
   vigila();
 }
 // Se ha entrado tocando un aviso de la tablet o el teléfono: se abre lo suyo. true si ya está, y no hay que volver a intentarlo.
@@ -1657,6 +1667,7 @@ async function abreAviso(id){
   if(x.que==='tarea'){LivEscenas.paso({ok:true,pedido:true,tema:'agenda',dia:x.tarea.para});await LivCita.abre({clase:'tarea',n:x.tarea.n,dia:x.tarea.para});return true}
   if(x.que==='cita'){LivEscenas.paso({ok:true,pedido:true,tema:'agenda',dia:x.dia});await LivCita.abre({clase:'cita',n:x.n,dia:x.dia});return true}
   if(x.que==='balance'){LivEscenas.pon('agenda');await LivCita.balance('dia');return true}
+  if(x.que==='correo'){LivEscenas.paso({ok:true,pedido:true,tema:'correo',correo:x.correo});return true}
   if(x.que==='dia')LivEscenas.paso({ok:true,pedido:true,tema:'agenda',dia:x.dia});
   else if(x.que==='pc_pedido'){await LivTrabajos.abre('');LivEscenas.pon('charla')}
   else LivEscenas.pon(x.que);

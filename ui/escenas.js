@@ -401,6 +401,21 @@ async function trae_correo(pide){
   if(pide.abre !== undefined) a_la_vista($('abierto'));
   else de_antemano(visto);
 }
+// Acaba de llegar un correo: las bandejas guardadas ya no valen. La que se mira se pone al dia por detras, sin cerrar el correo que se
+// este leyendo; con una busqueda se espera a que se vuelva a ella.
+async function llega_correo(){
+  for(const k of Object.keys(buzon.listas)) if(k.endsWith('|entrada')) delete buzon.listas[k];
+  const mira = () => escena === 'correo' && buzon.vista && buzon.vista.lista && buzon.vista.lista.sitio === 'entrada' && !buzon.vista.lista.busca && !buzon.quiere;
+  if(!mira()) return;
+  const cuenta = la_cuenta(), pedido = buzon.pedido;
+  let d;
+  try{ d = await manos.escena({cual:'correo', de_antemano:'entrada', ...(cuenta ? {cuenta} : {})}); }
+  catch(e){ return; }
+  if(!d || !d.de_antemano || !mira() || pedido !== buzon.pedido) return;
+  buzon.listas[clave_de('entrada', cuenta)] = d.de_antemano;
+  buzon.vista = {...buzon.vista, lista:d.de_antemano};
+  pinta_correo();
+}
 // Las carpetas que aun no se han visto, por detras y de una en una: cuando se pulsen, ya estaran.
 async function de_antemano(visto){
   if(buzon.trayendo || !(visto.cuenta && visto.cuenta.puesta)) return;
@@ -1153,7 +1168,7 @@ function fila_obra(t){
 function pinta_ficha(f){
   const dias = typeof f.dias === 'number' ? f.dias : null, vivo = f.estado === 'activo';
   $('obraNombre').textContent = f.nombre;
-  $('obraDe').textContent = [LivEmpresas.nombre(f), LivEmpresas.logo(f) && 'formato ' + LivEmpresas.logo(f), f.cliente, f.codigo].filter(Boolean).join(' · ') || 'Sin cliente apuntado.';
+  $('obraDe').textContent = [LivEmpresas.nombre(f), LivEmpresas.logo(f) && 'formato ' + LivEmpresas.logo(f), f.cliente, LivEmpresas.codigo(f)].filter(Boolean).join(' · ') || 'Sin cliente apuntado.';
   $('obraQue').textContent = f.nota || '';
   $('obraQue').hidden = !f.nota;
   $('obraEstado').textContent = mayuscula(f.estado_dice || '');
@@ -1616,6 +1631,6 @@ function arranca(m){
 }
 
 const refresca_agenda = () => { if(escena === 'agenda') trae_mes(); else if(escena === 'proyectos') trae_proyectos(); };
-return Object.freeze({alterna, arranca, pon, abre_entrega, refresca_agenda, paso, pinta, vuelve, cual, escribir, responde,
+return Object.freeze({llega_correo, alterna, arranca, pon, abre_entrega, refresca_agenda, paso, pinta, vuelve, cual, escribir, responde,
                       _:{siglas, llego, mes, buzon, fila_tarea, gente, fotos, visor, obras}});
 })();

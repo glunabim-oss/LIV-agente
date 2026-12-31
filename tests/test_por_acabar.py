@@ -103,7 +103,7 @@ class CortesTests(Actas):
     def test_moving_the_meeting_takes_its_tasks(self):
         self.aprueba_todo()
         self.corta_en_todas(lambda: aprueba_acta.cambia(self.n, proyecto=self.nave), 4)
-        self.assertEqual({t["proyecto"] for t in tareas._todo()["tareas"]}, {"Nave Hidrotec"})
+        self.assertEqual({t["proyecto"] for t in tareas._todo()["tareas"]}, {"ID-021 NAVE HIDROTEC"})
 
     def test_a_correction_that_changes_its_task(self):
         self.aprueba_todo()

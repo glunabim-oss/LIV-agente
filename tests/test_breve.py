@@ -180,7 +180,7 @@ class CarpetasTests(unittest.TestCase):
 
     def test_one_order_makes_them_all_with_their_folder(self):
         dicho = proyectos.de_carpetas("ID-", str(self.base))
-        self.assertEqual(sorted(self.nombres()), ["ID-0131 Hospital de Talca", "ID-0142 Nave Hidrotec", "ID-0159", "ID-0160 Torre Norte"])
+        self.assertEqual(sorted(self.nombres()), ["ID-0131 HOSPITAL DE TALCA", "ID-0142 NAVE HIDROTEC", "ID-0159", "ID-0160 TORRE NORTE"])
         self.assertTrue(dicho.startswith("4 proyectos creados, con su carpeta: "), dicho)
         uno = next(p for p in proyectos._todo()["proyectos"] if p["nombre"].startswith("ID-0131"))
         self.assertEqual((uno["codigo"], uno["carpeta"]), ("ID-0131", str((self.base / "ID-0131 Hospital de Talca").resolve())))

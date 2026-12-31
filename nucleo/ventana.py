@@ -39,6 +39,7 @@ def navegador() -> Path | None:
 # dejado usar el microfono. La clave de cada una es «direccion,*»; 1 es permitido y 2 bloqueado.
 MICROFONO = ("profile", "content_settings", "exceptions", "media_stream_mic")
 COPIADO = ("profile", "content_settings", "exceptions", "clipboard")      # leer lo copiado: el «Pegar» de su menu
+AVISOS = ("profile", "content_settings", "exceptions", "notifications")  # las notificaciones de Windows
 PERMITIDO, BLOQUEADO = 1, 2
 _LOCAL = re.compile(r"^http://127\.0\.0\.1:\d+,\*$")
 
@@ -231,6 +232,7 @@ def abre(enlace: str, perfil: Path, medida: str = "1180,860"):
         perfil.mkdir(parents=True, exist_ok=True)
         concede_microfono(perfil, enlace)         # antes de abrir: el navegador lo lee al arrancar
         concede_microfono(perfil, enlace, COPIADO)
+        concede_microfono(perfil, enlace, AVISOS)
         return subprocess.Popen(
             [str(programa), "--app=" + enlace, "--user-data-dir=" + str(perfil),
              "--start-maximized", "--window-size=" + medida, "--no-first-run", "--no-default-browser-check",

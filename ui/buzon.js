@@ -116,6 +116,16 @@ function cajaFirma(cuenta){
   return caja;
 }
 
+// Avisar cuando llega un correo. El PC y el servidor lo deciden cada uno por su lado.
+function cajaAvisa(){
+  const fila=document.createElement('label'), si=document.createElement('input'), nube=m.estado().nube;
+  si.type='checkbox';si.checked=m.estado().correo.avisa!==false;
+  si.onchange=async()=>{si.disabled=true;try{m.cambia(await m.dame('correo_avisa',{avisa:si.checked}))}catch(err){si.checked=!si.checked;m.fallo(err)}finally{si.disabled=false}};
+  fila.className='bz-avisa';
+  fila.append(si,nube?' Avisarme en la tablet y el celular cuando llegue un correo':' Avisarme en este PC cuando llegue un correo');
+  return fila;
+}
+
 // Una cuenta puesta: cual es, de que empresa y su firma. Con varias, de la empresa sale desde cual se escribe.
 function cajaCuenta(c,rehaz){
   const caja=document.createElement('div'), titulo=document.createElement('p'), fuerte=document.createElement('b');
@@ -169,7 +179,7 @@ function pideCorreo(otra){
     texto.append(fuerte,' Cada una tiene su bandeja y su firma. Una respuesta sale siempre desde la cuenta que recibió el correo; uno nuevo, desde la de la empresa del proyecto. '
       +'Si no está claro, LIV te lo pregunta, y la tarjeta te enseña desde cuál sale antes de tu clic.'
       +(!(correo.empresas||[]).length?' Para que sepa de qué empresa es cada una, pon tus empresas en «Proyectos», con «Separar por empresa».':sin?' Di de qué empresa es la que falta.':''));
-    caja.append(texto,...cuentas().map(c=>cajaCuenta(c,()=>LivAjustes.quita(caja,true))),...masCuentas(),deja);
+    caja.append(texto,cajaAvisa(),...cuentas().map(c=>cajaCuenta(c,()=>LivAjustes.quita(caja,true))),...masCuentas(),deja);
     LivAjustes.pon(caja);
     return;
   }
@@ -185,7 +195,7 @@ function pideCorreo(otra){
       catch(err){m.fallo(err)}
       finally{quita.disabled=false}
     };
-    caja.append(texto,cajaFirma(m.estado().correo.direccion),quita,...masCuentas(),deja);
+    caja.append(texto,cajaAvisa(),cajaFirma(m.estado().correo.direccion),quita,...masCuentas(),deja);
     LivAjustes.pon(caja);
     return;
   }

@@ -38,7 +38,7 @@ def _suya(c: dict, o: dict) -> bool:
     suyo = proyectos._palabras(o["codigo"]) or _codigo(o["nombre"])
     if delante and suyo:
         return delante == suyo
-    return agenda._plano(c["nombre"]) in {agenda._plano(o["nombre"]), agenda._plano(nombre_de(o))}
+    return agenda._plano(c["nombre"]) in {agenda._plano(o["nombre"]), agenda._plano(proyectos.pelado(o["nombre"])), agenda._plano(nombre_de(o))}
 
 
 def _de(c: dict, obras: list[dict]) -> dict | None:
@@ -62,7 +62,7 @@ def _halla(dicho, obras: list[dict]) -> dict:
     llano, dichas = agenda._plano(dicho), proyectos._palabras(dicho)
     if not dichas:
         raise Fallo("Falta decir de qué proyecto es.", "CHATS_PROYECTO", 400)
-    son = [o for o in obras if llano in {agenda._plano(o["nombre"]), agenda._plano(o["codigo"]), agenda._plano(nombre_de(o))}]
+    son = [o for o in obras if llano in {agenda._plano(o["nombre"]), agenda._plano(proyectos.pelado(o["nombre"])), agenda._plano(o["codigo"]), agenda._plano(nombre_de(o))}]
     if not son:
         codigo = _codigo(dicho)
         son = [o for o in obras if codigo and codigo == (proyectos._palabras(o["codigo"]) or _codigo(o["nombre"]))]
@@ -107,7 +107,7 @@ def por_poner(lo: dict) -> dict:
         o = _de(todas.get(c["id"], c), obras)
         if o:
             con.add(_clave(o))
-        carpetas.append({**c, "proyecto": bool(o), "de": _clave(o) if o else ""})
+        carpetas.append({**c, **({"nombre": proyectos.formato(c["nombre"])} if o else {}), "proyecto": bool(o), "de": _clave(o) if o else ""})
     libres = [o for o in obras if _clave(o) not in con and (o["p"]["estado"] == "activo" if o["p"] else not o["m"]["hecho"])]
     return {**lo, "carpetas": carpetas, "obras": sorted(({"de": _clave(o), "nombre": nombre_de(o)} for o in libres), key=lambda x: agenda._plano(x["nombre"]))}
 

@@ -46,7 +46,7 @@ function renglon(titulo, debajo, al, tarde){
   li.append(b);
   return li;
 }
-const de_obra = p => renglon(p.nombre, [p.codigo, p.estado, p.suyo ? '' : 'es de su empresa'].filter(Boolean).join(' · '), () => manos.obra(p.n));
+const de_obra = p => renglon(p.nombre, [LivEmpresas.codigo(p), p.estado, p.suyo ? '' : 'es de su empresa'].filter(Boolean).join(' · '), () => manos.obra(p.n));
 const de_cita = c => renglon(c.titulo, c.cuando + (c.hora ? ' · ' + c.hora : ''), () => manos.cita(c.n, c.dia));
 const de_reunion = r => renglon(r.titulo, [r.cuando, r.proyecto, r.dicho].filter(Boolean).join(' · '), () => manos.reunion(r.id));
 const quedo = q => renglon(q.que, [q.plazo ? 'para el ' + q.plazo : 'sin fecha', 'lo dice el acta de «' + q.en + '»' + (q.revisar ? ', por revisar' : '')].join(' · '), () => manos.reunion(q.reunion));

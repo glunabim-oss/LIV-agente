@@ -57,6 +57,7 @@ class Buzon:
         self.pedido: list[str] = []       # cada orden que llega, sin su etiqueta
         self.entradas: list[tuple] = []   # (usuario, clave) de cada intento de entrar
         self.sabe = "MOVE UIDPLUS"        # lo que dice ya dentro: antes de entrar no lo cuenta, como hace Dovecot
+        self.serie = 7                    # cambia si el servidor vuelve a contar los correos desde cero
         self.corta_en = ""                # una orden en la que el servidor cuelga sin contestar
         self.cerrojo = threading.Lock()
 
@@ -164,6 +165,7 @@ class _Imap(socketserver.StreamRequestHandler):
                 abierta, solo_lee = nombre, orden == "EXAMINE"
                 self._di(f"* {len(buzon.carpetas[nombre])} EXISTS")
                 self._di("* 0 RECENT")
+                self._di(f"* OK [UIDVALIDITY {buzon.serie}] serie")
                 self._di(f"{etiqueta} OK [{'READ-ONLY' if solo_lee else 'READ-WRITE'}] abierta")
                 continue
             elif orden == "UID SEARCH":

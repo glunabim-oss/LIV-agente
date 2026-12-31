@@ -3,6 +3,7 @@
 Que se avisa:
   a su hora, siempre: recordatorios, avisos y citas. Tambien si el PC esta encendido y ya lo ha dicho alli: puede que no este delante
   algo largo que pidio, cuando acaba o se queda esperando su clic, si ya no esta delante (al_terminar.py)
+  un correo que llega, a todos los aparatos (llegada.py). Los que esperan a la manana van juntos, uno por cuenta
   lo que hace su PC con lo que le dejo pedido, y lo que LIV descubre sola (un pago, el resumen), si a los veinte segundos nadie lo ha
   visto en una ventana. Lo que descubre la LIV del PC llega por `llega`, cuando lleva un rato sin que nadie lo toque
 Lo que LIV descubre sola espera a la manana si es de noche, salvo que diga otra cosa.
@@ -19,7 +20,7 @@ import threading
 import time
 import uuid
 
-from . import agenda, al_terminar, aparatos, averias, avisos, cofre, lugar, recados, tareas, trabajos, vozpro, webpush
+from . import agenda, al_terminar, aparatos, averias, avisos, cofre, llegada, lugar, recados, tareas, trabajos, vozpro, webpush
 from .errores import Fallo
 
 CADA = 5.0                       # segundos
@@ -136,6 +137,20 @@ def _encola(cual: str, titulo: str, texto: str, urge: bool, clase: str = "", mir
     return True
 
 
+def correo(dicho: dict) -> None:
+    """Un correo que ha llegado (llegada.aviso). Los de esa cuenta que aun no han salido se juntan con el."""
+    with CERROJO:
+        todo, de = _todo(), dicho["de"]
+        suyos = {x["id"]: x["va"]["correo"] for x in todo["salidos"] if isinstance((x.get("va") or {}).get("correo"), dict)}
+        esperan = [x["id"] for x in todo["cola"] if not x.get("veces") and suyos.get(x["id"], {}).get("cuenta") == de["cuenta"]]
+        if esperan and dicho["id"] not in todo["hechos"]:
+            juntos = {c["n"]: c for cual in esperan for c in suyos[cual]["correos"]} | {c["n"]: c for c in de["correos"]}
+            dicho = llegada.aviso(de["cuenta"], de["carpeta"], [juntos[n] for n in sorted(juntos)])
+            todo["cola"] = [x for x in todo["cola"] if x["id"] not in esperan]
+            _guarda(todo)
+        _encola(dicho["id"], dicho["titulo"], dicho["texto"], False, "correo", va={"correo": {**dicho["de"], "va": dicho["correo"]}})
+
+
 def _botones(va: dict) -> list[str]:
     """Con que se puede contestar desde el propio aviso."""
     return ["hecha", "luego"] if va.get("tarea") is not None or va.get("cita") is not None else ["luego"] if va.get("dicho") else []
@@ -205,6 +220,9 @@ def abre(cual: str) -> dict | None:
         return {"que": "cita", "n": va["cita"], "dia": va.get("dia") or "", **dicho}
     if va.get("dia"):
         return {"que": "dia", "dia": va["dia"], **dicho}
+    if isinstance(va.get("correo"), dict):
+        recados.oido([cual])                       # lo va a leer: que la ventana no lo diga otra vez
+        return {"que": "correo", "correo": va["correo"].get("va") or {}, **dicho}
     if va.get("chat") and trabajos.hay(va["chat"]):
         return {"que": "chat", "chat": va["chat"]}
     return {"que": str(va.get("panel") or "ella"), **dicho}

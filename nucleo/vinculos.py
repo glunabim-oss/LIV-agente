@@ -94,7 +94,7 @@ def _codigo(x: dict) -> tuple:
 
 def _por_nombre(p: dict, m: dict) -> bool:
     """Se llaman igual y ningun codigo dice lo contrario."""
-    return agenda._plano(p["nombre"]) == agenda._plano(m["nombre"]) and not (_codigo(p) and _codigo(m) and _codigo(p) != _codigo(m))
+    return agenda._plano(proyectos.pelado(p["nombre"])) == agenda._plano(proyectos.pelado(m["nombre"])) and not (_codigo(p) and _codigo(m) and _codigo(p) != _codigo(m))
 
 
 def obras() -> list[dict]:
@@ -118,9 +118,9 @@ def obras() -> list[dict]:
     salen = []
     for p in lista:
         m, como = pares.get(p["id"], (None, ""))
-        salen.append({"p": p, "m": m, "como": como, "perdido": perdidos.get(p["id"], ""), "nombre": p["nombre"],
+        salen.append({"p": p, "m": m, "como": como, "perdido": perdidos.get(p["id"], ""), "nombre": proyectos.formato(p["nombre"], p["codigo"] or (m["codigo"] if m else "")),
                       "cliente": p["cliente"] or (m["cliente"] if m else ""), "codigo": p["codigo"] or (m["codigo"] if m else "")})
-    return salen + [{"p": None, "m": m, "como": "", "perdido": "", "nombre": m["nombre"], "cliente": m["cliente"], "codigo": m["codigo"]} for m in libres.values()]
+    return salen + [{"p": None, "m": m, "como": "", "perdido": "", "nombre": proyectos.formato(m["nombre"], m["codigo"]), "cliente": m["cliente"], "codigo": m["codigo"]} for m in libres.values()]
 
 
 def _una(todas: list[dict], n) -> dict:

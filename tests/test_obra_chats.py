@@ -45,10 +45,10 @@ class Caso(unittest.TestCase):
 class OrdenarTests(Caso):
     def test_this_chat_goes_to_the_folder_of_its_project_with_id_and_name(self):
         dicho = obra_chats.usa({"proyecto": "ID-014"})
-        self.assertEqual((self.carpetas(), self.de(self.chat)), (["ID-014 Torre Norte"], "ID-014 Torre Norte"))
+        self.assertEqual((self.carpetas(), self.de(self.chat)), (["ID-014 TORRE NORTE"], "ID-014 TORRE NORTE"))
         self.assertIn("ficha del proyecto", dicho)
         self.assertIn("ya estaba", obra_chats.usa({"proyecto": "torre norte"}))
-        self.assertEqual(self.carpetas(), ["ID-014 Torre Norte"], "la misma, no otra")
+        self.assertEqual(self.carpetas(), ["ID-014 TORRE NORTE"], "la misma, no otra")
 
     def test_it_costs_nothing_and_asks_no_permission(self):
         h = next(h for h in herramientas.CATALOGO if h.nombre == "ordenar_chats")
@@ -64,9 +64,9 @@ class OrdenarTests(Caso):
     def test_a_project_that_is_only_in_monday_works_too(self):
         with mock.patch.object(monday_proyectos, "lista", return_value=[DE_MONDAY]):
             obra_chats.usa({"proyecto": "clinica sur"})
-            o, obras = self.obra("Clínica Sur")
+            o, obras = self.obra("ID-031 CLÍNICA SUR")
             self.assertEqual([c["id"] for c in obra_chats.vista(o, obras)["chats"]], [self.chat])
-        self.assertEqual(self.de(self.chat), "ID-031 Clínica Sur")
+        self.assertEqual(self.de(self.chat), "ID-031 CLÍNICA SUR")
 
     def test_nothing_is_guessed(self):
         proyectos.pon("Torre Norte, piso 2", codigo="ID-015")
@@ -79,7 +79,7 @@ class OrdenarTests(Caso):
         obra_chats.usa({"carpeta": "Pruebas", "titulo": "Artefactos en un bloque"})
         self.assertEqual((self.de(self.chat), trabajos.fila(self.chat)["titulo"]), ("Pruebas", "Artefactos en un bloque"))
         obra_chats.usa({"chat": "artefactos", "proyecto": "Nave Hidrotec"})
-        self.assertEqual(self.de(self.chat), "ID-021 Nave Hidrotec")
+        self.assertEqual(self.de(self.chat), "ID-021 NAVE HIDROTEC")
 
     def test_outside_a_chat_it_says_so(self):
         hilo.entra("")
@@ -102,7 +102,7 @@ class FichaTests(Caso):
 
     def test_each_chat_says_how_it_was_left(self):
         obra_chats.usa({"proyecto": "Torre Norte"})
-        o, obras = self.obra("Torre Norte")
+        o, obras = self.obra("ID-014 TORRE NORTE")
         self.assertEqual(obra_chats.vista(o, obras)["chats"][0]["avance"], "", "sin nada hecho, nada se dice")
         turnos = {"a": hoja.Turno("a", eventos=[{"t": "texto", "d": "**Hecho**: 12 bloques nuevos."}]), "b": hoja.Turno("b", eventos=[{"t": "nota", "d": "Parado."}])}
         with mock.patch.object(hoja, "lee", return_value=(turnos, None)):
@@ -110,14 +110,14 @@ class FichaTests(Caso):
 
     def test_other_projects_do_not_get_it(self):
         obra_chats.usa({"proyecto": "Torre Norte"})
-        o, obras = self.obra("Nave Hidrotec")
+        o, obras = self.obra("ID-021 NAVE HIDROTEC")
         self.assertEqual(obra_chats.vista(o, obras)["chats"], [])
 
     def test_the_window_offers_the_projects_without_a_folder(self):
         lo = {"carpetas": [], "chats": []}
-        self.assertEqual([o["nombre"] for o in obra_chats.por_poner(lo)["obras"]], ["ID-014 Torre Norte", "ID-021 Nave Hidrotec"])
+        self.assertEqual([o["nombre"] for o in obra_chats.por_poner(lo)["obras"]], ["ID-014 TORRE NORTE", "ID-021 NAVE HIDROTEC"])
         x = obra_chats.a_proyecto(str(self.torre), self.chat)
-        self.assertEqual((x["id"], self.de(self.chat)), (self.chat, "ID-014 Torre Norte"))
+        self.assertEqual((x["id"], self.de(self.chat)), (self.chat, "ID-014 TORRE NORTE"))
         self.assertEqual(obra_chats.a_proyecto(str(self.torre))["carpeta"], x["carpeta"])
         self.falla("PROYECTO_NADA", obra_chats.a_proyecto, "77", self.chat)
 
@@ -135,7 +135,7 @@ class ReunionTests(Caso):
         self.assertEqual(cual("Coordinación"), 0)
 
     def test_it_says_where_the_summary_went_or_asks(self):
-        self.assertIn("ficha de «Torre Norte»", procesa_reunion._donde({"proyecto": self.torre}))
+        self.assertIn("ficha de «ID-014 TORRE NORTE»", procesa_reunion._donde({"proyecto": self.torre}))
         self.assertIn("elígelo", procesa_reunion._donde({"proyecto": 0}))
 
     def _reunion(self, n, proyecto):

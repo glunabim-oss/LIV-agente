@@ -38,7 +38,7 @@ def _tareas_monday():
 def _suyos():
     hoy = dt.date.today()
     return (
-        lambda: ({"que": "proyecto", "n": p["id"], "t": p["nombre"], "d": " · ".join(x for x in (p["codigo"], p["cliente"]) if x), "x": ""} for p in proyectos._todo()["proyectos"]),
+        lambda: ({"que": "proyecto", "n": p["id"], "t": p["nombre"], "d": " · ".join(x for x in (proyectos._su_codigo(p).strip(" ()"), p["cliente"]) if x), "x": ""} for p in proyectos._todo()["proyectos"]),
         lambda: ({"que": "contacto", "n": c["id"], "t": c["nombre"], "d": c["empresa"] or c["correo"], "x": c["correo"]} for c in contactos._todo()["contactos"]),
         _de_monday,
         lambda: ({"que": "tarea", "n": t["id"], "t": tareas.que(t), "d": " · ".join(x for x in (tareas._corto(t["para"], hoy) if t["para"] else "", t["proyecto"]) if x), "x": ""}

@@ -3,7 +3,8 @@
      LivParte.resumen(r, manos)     la tarjeta del dia
      LivParte.ojo(x, manos)         un aviso: hasta tres cosas, cada una con su sitio
      LivParte.ajustes(manos)        la caja de Ajustes
-     LivParte.fuera(texto)          una notificacion de Windows, si LIV no esta delante y la persona lo ha permitido
+     LivParte.fuera(texto, mas)     una notificacion de Windows, si LIV no esta delante y la persona no la ha bloqueado.
+                                    `mas`: {titulo, tag, abre()}, lo que se hace al pulsarla
    manos = {ve(donde), quita(), pide(datos), pon(caja), ajusta()}. Los nombres los pueden haber escrito otros: siempre como texto. */
 const LivParte = (() => {
 const crea = (tag, clase, texto) => { const e = document.createElement(tag); if(clase) e.className = clase; if(texto) e.textContent = texto; return e; };
@@ -13,11 +14,11 @@ const mayus = s => s.charAt(0).toUpperCase() + s.slice(1);
 
 /* ---------- la notificacion de Windows ---------- */
 const permiso = () => typeof Notification === 'undefined' ? 'denied' : Notification.permission;
-function fuera(texto){
+function fuera(texto, mas = {}){
   if(permiso() !== 'granted' || (!document.hidden && document.hasFocus())) return false;
   try{
-    const n = new Notification('LIV', {body:texto.slice(0, 220), tag:'liv', silent:false});
-    n.onclick = () => { window.focus(); n.close(); };
+    const n = new Notification(mas.titulo || 'LIV', {body:texto.slice(0, 220), tag:mas.tag || 'liv', silent:false});
+    n.onclick = () => { window.focus(); n.close(); if(mas.abre) mas.abre(); };
     return true;
   }catch(e){ return false; }
 }

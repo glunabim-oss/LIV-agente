@@ -60,10 +60,10 @@ class Guardado(unittest.TestCase):
     def test_a_folder_named_like_a_project_is_that_project(self):
         proyectos.pon("ID-0160 Loteo Norte")
         una = trabajos.haz({"hace": "carpeta", "nombre": "id-0160 loteo norte"})["carpeta"]
-        self.assertEqual(trabajos_vista.panel()["carpetas"], [{"id": una, "nombre": "ID-0160 Loteo Norte", "proyecto": True}])
+        self.assertEqual(trabajos_vista.panel()["carpetas"], [{"id": una, "nombre": "ID-0160 LOTEO NORTE", "proyecto": True}])
         self.assertEqual(trabajos.nuevo("limpia el plano del Loteo Norte")["carpeta"], una, "va solo a la carpeta del proyecto que nombra")
         self.assertEqual(trabajos.nuevo("limpia el plano")["carpeta"], "")
-        self.assertIn("ID-0160 Loteo Norte", trabajos_vista.rastro(trabajos.nuevo("mide", una)["id"]))
+        self.assertIn("ID-0160 LOTEO NORTE", trabajos_vista.rastro(trabajos.nuevo("mide", una)["id"]))
 
     def test_what_a_chat_has_cost_counts_everything_done_for_it(self):
         chat = trabajos.nuevo("limpia el plano")["id"]

@@ -80,6 +80,49 @@ def _nombre(dicho) -> str:
     return agenda._texto(str(dicho or "").strip(" «»\"'"), NOMBRE)
 
 
+# ───── Como se escriben: «ID-0201 EDIFICIO LOS AROMOS» ─────
+CON_ID = re.compile(r"\s*ID[\s_-]*(\d[0-9A-Za-z.]*)(?:[\s_:·.,–—-]+|$)", re.I)
+
+
+def pelado(nombre) -> str:
+    """El nombre sin su ID: es como se le nombra al hablar, en un asunto o en una cita."""
+    return CON_ID.sub("", str(nombre or ""), count=1).strip(" «»\"'") or str(nombre or "")
+
+
+def formato(nombre, codigo="") -> str:
+    """Un proyecto con ID se escribe siempre igual, venga de donde venga: el ID delante y el nombre en mayusculas. El que lleva otro
+    codigo, o ninguno, se queda como esta."""
+    nombre = str(nombre or "").strip()
+    suyo = CON_ID.match(nombre) or CON_ID.fullmatch(str(codigo or ""))
+    solo = pelado(nombre)
+    return f"ID-{suyo[1].upper()} {solo.upper()}"[:NOMBRE].strip() if suyo and not CON_ID.fullmatch(solo) else nombre
+
+
+def _como_se_dice(p: dict) -> list[list[str]]:
+    """Las palabras de su nombre, sin el ID, y las mismas sin las de relleno."""
+    todas = _palabras(pelado(p["nombre"]))
+    return [todas, [w for w in todas if w not in _RELLENO]]
+
+
+def da_formato() -> int:
+    """Los que ya estaban, puestos en ese formato, con sus tareas y sus citas detras. Devuelve cuantos ha tocado."""
+    from . import vinculos
+    antes, van = dict(_ULTIMO), 0
+    lista = [p for p in _todo()["proyectos"] if not p["codigo"] or formato(p["nombre"], p["codigo"]) != p["nombre"]]
+    seguros = {o["p"]["id"]: o["codigo"] for o in vinculos.obras() if o["p"] and o["como"] == "confirmado"} if lista else {}
+    for p in lista:
+        codigo = p["codigo"] or seguros.get(p["id"], "")
+        if formato(p["nombre"], codigo) == p["nombre"]:
+            continue
+        try:
+            cambia(p["id"], **({"codigo": codigo} if codigo != p["codigo"] else {"nombre": p["nombre"]}))
+            van += 1
+        except Fallo:
+            pass                                     # choca con otro: se queda como estaba
+    _ULTIMO.update(antes)
+    return van
+
+
 def _estado(dicho) -> str:
     estado = _ESTADO_DICHO.get(agenda._plano(dicho))
     if estado is None:
@@ -195,11 +238,11 @@ def _encajan(lista: list[dict], dicho, cliente: bool = True) -> list[dict]:
     palabras = _utiles(dicho)
     if not palabras:
         return []
-    justo = [p for p in lista if agenda._plano(p["nombre"]) == plano
+    justo = [p for p in lista if plano in (agenda._plano(p["nombre"]), agenda._plano(pelado(p["nombre"])))
              or (p["codigo"] and _palabras(p["codigo"]) == _palabras(dicho))]
     if justo:
         return justo
-    casi = [p for p in lista if _utiles(p["nombre"]) == palabras]     # «el hospital» es «Hospital»
+    casi = [p for p in lista if palabras in (_utiles(p["nombre"]), _utiles(pelado(p["nombre"])))]     # «el hospital» es «Hospital»
     if casi:
         return casi
     por_nombre = [p for p in lista if all(w in _palabras(p["nombre"]) for w in palabras)]
@@ -246,8 +289,13 @@ def _halla(todo: dict, cual) -> dict:
                 + ". Di cuál por su número.", "PROYECTO_VARIOS", 409)
 
 
+def _su_codigo(p: dict, dice: str = "") -> str:
+    """Entre parentesis, si no lo lleva ya el nombre."""
+    return f" ({dice}{p['codigo']})" if p["codigo"] and not _seguidas(_palabras(p["codigo"]), _palabras(p["nombre"])) else ""
+
+
 def _corto(p: dict) -> str:
-    return f"n.º {p['id']}: {p['nombre']}" + (f" ({p['codigo']})" if p["codigo"] else "") \
+    return f"n.º {p['id']}: {p['nombre']}" + _su_codigo(p) \
         + ("" if p["estado"] == "activo" else f", {ESTADOS[p['estado']]}")
 
 
@@ -275,7 +323,7 @@ def con_id(nombre) -> tuple[str, str]:
     if not nombre:
         return "", ""
     suyo = agenda._plano(nombre)
-    p = next((p for p in _todo()["proyectos"] if suyo in (agenda._plano(p["nombre"]), agenda._plano(p["codigo"]))), None)
+    p = next((p for p in _todo()["proyectos"] if suyo in (agenda._plano(p["nombre"]), agenda._plano(pelado(p["nombre"])), agenda._plano(p["codigo"]))), None)
     nombre = p["nombre"] if p else nombre
     delante = ID_DELANTE.match(nombre)
     codigo = (p["codigo"] if p else "") or (delante[0] if delante else "")
@@ -306,8 +354,7 @@ def de_texto(texto, lista: list[dict] | None = None) -> int:
     dichas = _palabras(texto)
     son = []
     for p in _todo()["proyectos"] if lista is None else lista:
-        todas = _palabras(p["nombre"])
-        clave = [w for w in todas if w not in _RELLENO]
+        todas, clave = _como_se_dice(p)
         nombrado = (_seguidas(clave, [w for w in dichas if w not in _RELLENO]) if clave else _seguidas(todas, dichas))
         if nombrado or _seguidas(_palabras(p["codigo"]), dichas):
             son.append(p)
@@ -368,8 +415,7 @@ def _seguidas(aguja: list[str], pajar: list[str]) -> bool:
 def _citas(p: dict, ahora: dt.datetime, tope: int = CITAS) -> list[tuple]:
     """Las proximas citas que nombran el proyecto, por su nombre o por su codigo, en el titulo, el
     lugar o las notas. Una que se repite sale una vez, con su proxima vez."""
-    todas = _palabras(p["nombre"])
-    clave = [w for w in todas if w not in _RELLENO]
+    todas, clave = _como_se_dice(p)
     codigo = _palabras(p["codigo"])
     out, vistas = [], set()
     for inicio, fin, c in agenda._entre(agenda._todo()["citas"], ahora, ahora + dt.timedelta(days=DIAS_CITAS)):
@@ -512,7 +558,7 @@ def _recientes(base: Path, tope: int = ARCHIVOS, segundos: float = SEGUNDOS) -> 
 # ───── Decirlos ──────────────────────────────────────────────────────────
 def describe(p: dict, hoy: dt.date, cuenta: dict | None = None, empresa: str = "") -> str:
     """Un proyecto en una linea: quien es el cliente, como esta, cuando se entrega y que tiene pendiente."""
-    partes = [f"n.º {p['id']}: {p['nombre']}" + (f" ({p['codigo']})" if p["codigo"] else "")]
+    partes = [f"n.º {p['id']}: {p['nombre']}" + _su_codigo(p)]
     if empresa:
         partes.append("empresa " + empresa if empresa != "?" else "sin empresa")
     if p["cliente"]:
@@ -573,7 +619,7 @@ def ficha(cual, ahora: dt.datetime | None = None) -> str:
     p = _halla(todo, cual)
     _apunta_ultimo(p["id"])
     suyas = _reparto(todo["proyectos"])[p["id"]]
-    lineas = [f"Proyecto n.º {p['id']}: {p['nombre']}" + (f" (código {p['codigo']})" if p["codigo"] else "")
+    lineas = [f"Proyecto n.º {p['id']}: {p['nombre']}" + _su_codigo(p, "código ")
               + f" · {ESTADOS[p['estado']]} (hoy es {agenda.fecha_larga(hoy)})"]
     from . import empresas
     if suyas_ := empresas.por_proyecto():
@@ -662,6 +708,7 @@ def pon(nombre, cliente=None, codigo=None, entrega=None, nota=None, carpeta=None
         if len(todo["proyectos"]) >= TOPE:
             raise Fallo(f"Ya hay {TOPE} proyectos: antes de apuntar otro hay que borrar alguno.", "PROYECTOS_LLENO", 409)
         marca = agenda._texto(codigo, CODIGO)
+        dicho = formato(dicho, marca)
         _choca(todo, dicho, marca)
         nuevo = {"id": todo["siguiente"], "nombre": dicho, "codigo": marca, "cliente": agenda._texto(cliente, CLIENTE),
                  "nota": agenda._texto(nota, NOTA), "estado": "activo", "entrega": limite, "carpeta": sitio,
@@ -771,6 +818,9 @@ def cambia(cual, nombre=None, cliente=None, codigo=None, entrega=None, estado=No
                 raise Fallo("El proyecto no puede quedarse sin nombre.", "PROYECTO_VACIO", 400)
         if codigo is not None:
             marca = agenda._texto(codigo, CODIGO)
+            if nombre is None and agenda._plano(marca) != agenda._plano(p["codigo"]) and CON_ID.fullmatch(marca):
+                nuevo_nombre = pelado(nuevo_nombre)      # con otro ID: el que llevaba delante ya no vale
+        nuevo_nombre = formato(nuevo_nombre, marca)
         _choca(todo, nuevo_nombre, marca, salvo=p)
         antes = p["nombre"]
         p["nombre"], p["codigo"] = nuevo_nombre, marca

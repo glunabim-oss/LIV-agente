@@ -183,7 +183,7 @@ class CuentaTests(Caso):
         self.assertNotIn(CLAVE, crudo)
         self.assertEqual(correo._clave(correo.cuenta()), CLAVE)
         self.assertEqual(correo.estado(), {
-            "puesta": True, "direccion": "ana@prueba.test", "proveedor": "prueba.test", "firma": None, "varias": False, "caben": 4, "empresas": [],
+            "puesta": True, "direccion": "ana@prueba.test", "proveedor": "prueba.test", "firma": None, "varias": False, "caben": 4, "empresas": [], "avisa": True,
             "cuentas": [{"direccion": "ana@prueba.test", "proveedor": "prueba.test", "firma": None, "empresa": None, "sin_leer": None, "entrada": "entrada"}]})
         if os.name == "posix":
             self.assertEqual(lugar.CORREO.stat().st_mode & 0o777, 0o600)

@@ -97,6 +97,7 @@ ENLACE = AGENTE / "enlace.json"           # en el PC: con que servidor comparte 
 PARA_PC = AGENTE / "para-pc.json"         # lo pedido desde la tablet que tiene que hacer el PC, y por donde va
 PARA_PC_FOTOS = AGENTE / "para-pc"        # en el servidor: sus fotos, hasta que un PC lo empieza
 APP_FIRMA = AGENTE / "app-firma.json"    # en el servidor: con que firma la app de Android que entrega
+LLEGADO = AGENTE / "llegado.json"         # hasta que correo se ha avisado en cada cuenta, en este sitio
 EMPUJA = AGENTE / "empuja.json"           # en el servidor: los avisos por mandar a la tablet y el telefono
 JUNTANDO = AGENTE / "gemela" / "juntos.json"      # lo que se esta poniendo de una vez en varios (nucleo/lote.py)
 JUNTA_DE = AGENTE / "gemela" / "juntos-de.txt"      # y que PC lo mando. Si esta y lo otro no, es que se daño
@@ -139,7 +140,7 @@ SUYO = {"POR_ACABAR": "lo que se quedó a medias de guardar", "MEMORIA": "lo que
         "FIRMA": "la firma de tus correos", "FIRMAS": "la firma de tus correos", "COBROS": "los pagos que llegan", "PAGADO": "los pagos registrados", "PEDIDOS": "lo que piden por correo", "MONDAY": "tus notas sobre Monday",
         "MONDAY_GUIA": "tu guía de Monday", "MONDAY_AGENTES": "los encargos de Monday", "TRABAJOS": "tus carpetas y chats de «Trabajar»"}
 SIGUE = {"AJUSTES": "tus ajustes", "PARA_PC": "lo que has pedido para tu PC", "EMPUJA": "los avisos que mando a tus aparatos", "APP_FIRMA": "la firma de la app de Android", "GASTO": "la cuenta de lo gastado", "CORREO": "tu cuenta de correo", "CORREOS": "tus otras cuentas de correo", "CONEXIONES": "los programas conectados",
-         "BIMCOLLAB": "el permiso de BIMcollab", "A_MEDIAS": "lo que estaba haciendo al cerrarme", "INICIATIVA": "lo que ya te he contado", "RECADOS": "lo que me quedaba por decirte", "REVISIONES": "las revisiones que he guardado",
+         "BIMCOLLAB": "el permiso de BIMcollab", "A_MEDIAS": "lo que estaba haciendo al cerrarme", "INICIATIVA": "lo que ya te he contado", "RECADOS": "lo que me quedaba por decirte", "LLEGADO": "hasta qué correo te he avisado", "REVISIONES": "las revisiones que he guardado",
          "TABLERO": "tus accesos y favoritos", "MONDAY_PROYECTOS": "los proyectos de Monday", "MONDAY_SISTEMA": "el diagnóstico de Monday", "MONDAY_ENSAYO": "el ensayo de Monday",
          "MONDAY_ESTADO": "el estado de Monday", "ENLACE": "el enlace con tu servidor", "APARATOS": "los aparatos que pueden entrar",
          "PESTILLO": "tu PIN de entrada", "JUNTANDO": "lo que estaba juntando con tu servidor"}

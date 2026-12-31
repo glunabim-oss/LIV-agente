@@ -31,7 +31,8 @@ _FALTA = [False]                # hay algo que el disco no ha dejado escribir
 
 # Como se dice ahora algo que llega tarde. None: ya no hace falta decirlo. Lo que no esta aqui se dice igual.
 AHORA = {"aviso": avisos.tarde, "agenda": agenda.tarde, "tarea": tareas.tarde, "resumen": iniciativa.tarde, "ojo": iniciativa.tarde, "balance": iniciativa.tarde_balance,
-         "cobro": cobros.tarde, "pedido": pedidos.tarde}
+         "cobro": cobros.tarde, "pedido": pedidos.tarde,
+         "correo": lambda *_: None}               # el de hace un rato ya se ve en la bandeja, con los demas
 
 
 def _guarda() -> bool:

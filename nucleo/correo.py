@@ -235,18 +235,29 @@ def asoma() -> bool:
     return bien
 
 
-def ronda(salir, cada=ASOMA, y_luego=None) -> None:
+def ronda(salir, cada=ASOMA, y_luego=None, llegan=None, avisa=None, cada_poco=60.0) -> None:
     """Asomarse al abrir LIV y luego cada diez minutos, hasta que se cierre. `y_luego`, lo que se hace con
-    lo que haya entrado (cobros.py); si falla, se vuelve a intentar en la siguiente."""
+    lo que haya entrado (cobros.py); si falla, se vuelve a intentar en la siguiente. Con `llegan` se pregunta ademas cada minuto
+    si ha llegado algo (llegada.py): entonces no se espera a los diez, y al acabar se le da a `avisa`."""
+    toca = 0.0
     while True:
-        if asoma() and y_luego is not None:
-            try:
-                with cierre.trabaja("liv-correo"):
-                    y_luego()
-            except Exception:                     # noqa: BLE001 - sin red, sin Monday: a la siguiente
-                pass
-        if salir.wait(cada):
+        nuevos = _callado(llegan) if llegan is not None else None
+        if nuevos or llegan is None or time.monotonic() >= toca:
+            toca = time.monotonic() + cada
+            if asoma() and y_luego is not None:
+                _callado(y_luego)
+            if nuevos:
+                _callado(lambda hay=nuevos: avisa(hay))
+        if salir.wait(cada if llegan is None else cada_poco):
             return
+
+
+def _callado(hace):
+    try:
+        with cierre.trabaja("liv-correo"):
+            return hace()
+    except Exception:                             # noqa: BLE001 - sin red, sin Monday: a la siguiente
+        return None
 
 
 def recien(desde, cuantos: int = 15, pesa: int = 12 * 1024 * 1024, de: str | None = None) -> dict:
@@ -300,7 +311,7 @@ def estado() -> dict:
                                 "peso": _peso(puesta["pesa"])} if puesta else None,
                       "empresa": {k: suya[k] for k in ("id", "nombre", "color")} if suya else None, "sin_leer": lista["sin_leer"] if lista else None,
                       "entrada": buzones.marca(una["direccion"], "entrada")})
-    return {"puesta": True, **{k: todas[0][k] for k in ("direccion", "proveedor", "firma")}, "cuentas": todas, "varias": varias, "caben": buzones.TOPE,
+    return {"puesta": True, "avisa": lugar.ajustes().get("correo_avisa") is not False, **{k: todas[0][k] for k in ("direccion", "proveedor", "firma")}, "cuentas": todas, "varias": varias, "caben": buzones.TOPE,
             "empresas": buzones.principales()}
 
 

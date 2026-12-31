@@ -21,7 +21,7 @@ class El{
 }
 function monta({permiso='granted',delante=true,contesta=()=>({})}={}){
   const visto={ido:[],pedido:[],quitada:0,ajustes:0,notas:[],caja:null,ensenado:[]};
-  class Notification{constructor(t,o){visto.notas.push(o.body)}close(){}static permission=permiso;static async requestPermission(){visto.pidioPermiso=true}}
+  class Notification{constructor(t,o){visto.notas.push(o.body);visto.nota=Object.assign(this,{t,tag:o.tag})}close(){}static permission=permiso;static async requestPermission(){visto.pidioPermiso=true}}
   const ctx={document:{createElement:t=>new El(t),hidden:!delante,hasFocus:()=>delante},window:{focus(){}},Notification,String,Number,Math,Set,Object,Promise};
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../ui/parte.js'),'utf8')+'\nthis.P=LivParte;',ctx);
@@ -96,4 +96,12 @@ test('Los ajustes cambian una cosa cada vez, y dicen si algo no vale',async()=>{
   assert.match(caja.textContent,/No entiendo esa hora\.$/);
   await caja.boton('Ver el resumen').onclick();
   assert.equal(visto.ensenado.length,1);
+});
+test('Una notificación puede llevar su título y abrir lo suyo al pulsarla, y no reemplaza a las demás',()=>{
+  const {P,visto}=monta({delante:false});let abre=0;
+  assert.equal(P.fuera('Marta: Nave',{titulo:'Correo para Acme',tag:'liv-correo',abre:()=>abre++}),true);
+  assert.deepEqual([visto.nota.t,visto.nota.tag],['Correo para Acme','liv-correo']);
+  visto.nota.onclick();assert.equal(abre,1);
+  P.fuera('Recordatorio');assert.deepEqual([visto.nota.t,visto.nota.tag],['LIV','liv']);visto.nota.onclick();
+  assert.equal(abre,1);
 });

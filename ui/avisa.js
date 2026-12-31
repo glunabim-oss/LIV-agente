@@ -130,7 +130,7 @@ function seccion({estado, crea, uno, haz}){
   if(!puede() && !estado.puesto){ s.append(crea('p', 'callado', PORQUE_NO())); return s; }
   const pie = crea('div', 'pr-botones');
   if(!estado.puesto){
-    s.append(crea('p', 'callado', 'Te llegan aunque LIV esté cerrada: recordatorios, citas, y cuando acabo algo largo o necesito tu clic. Van cifrados: quien los reparte (Google o Apple) no puede leerlos.'));
+    s.append(crea('p', 'callado', 'Te llegan aunque LIV esté cerrada: recordatorios, citas, correos nuevos, y cuando acabo algo largo o necesito tu clic. Van cifrados: quien los reparte (Google o Apple) no puede leerlos.'));
     pie.append(uno('Avisarme aquí', () => haz(p => pon(p, estado), 'Poniéndolos…'), true));
   }else{
     s.append(crea('p', '', estado.texto ? 'Puestos. Se lee de qué se trata, también con el aparato bloqueado si él lo permite.' : 'Puestos, sin decir de qué se trata hasta que abras LIV.'),

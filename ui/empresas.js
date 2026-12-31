@@ -8,6 +8,7 @@
      LivEmpresas.cual(f)          el desplegable de un proyecto, y por que se sabe; vacio si no lleva empresas
      LivEmpresas.nombre(f)        como se llama la suya
      LivEmpresas.logo(f)          con que formato sale, si no es el suyo
+     LivEmpresas.codigo(p)        su codigo, si su nombre no lo lleva ya
      LivEmpresas.elige(sel, id)   llena el desplegable del formulario
 
    De quien es cada uno lo decide el servidor, por datos fijos. Lo que no se sabe sale aparte, para decirlo con un clic. */
@@ -21,6 +22,8 @@ const punto = color => { const p = crea('i', 'em-punto'); p.dataset.color = Stri
 const mias = () => hay().filter(e => !e.de);                    // las principales; las demas son solo un formato de una de ellas
 const logo = f => f && f.suya && f.suya !== f.empresa ? (hay().find(e => e.id === f.suya) || {nombre:''}).nombre : '';
 const nombre = f => (hay().find(e => e.id === (f && f.empresa)) || {nombre:''}).nombre;
+const palabras = t => (String(t || '').toLowerCase().match(/[a-z0-9]+/g) || []).join(' ');
+const codigo = p => p.codigo && !(' ' + palabras(p.nombre) + ' ').includes(' ' + palabras(p.codigo) + ' ') ? p.codigo : '';      // si ya va en el nombre, no se repite
 const vale = (p, o) => !hay().length || !o.empresa || (o.empresa === SIN ? !p.empresa : p.empresa === o.empresa);
 
 function barra(v, o){
@@ -127,5 +130,5 @@ function abre(){
   pinta_hoja();
   if(!hoja.open) hoja.showModal();
 }
-return Object.freeze({arranca:m => { manos = m; }, barra, vale, grupos, cual, nombre, logo, elige, hay:() => hay().length > 0, SIN});
+return Object.freeze({arranca:m => { manos = m; }, barra, vale, grupos, cual, nombre, logo, codigo, elige, hay:() => hay().length > 0, SIN});
 })();

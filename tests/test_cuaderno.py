@@ -51,12 +51,12 @@ class NotasTests(Caso):
         tareas.pon("Pedir la ficha", "2027-01-10", "Hospital de Talca", prioridad="alta")
         proyectos.anota("hospital", "Aprobado el cambio de enfriadora", AHORA)
         cuaderno.al_dia()
-        self.assertEqual(self.hay(), ["Clientes/Salud Sur.md", "Proyectos/Hospital de Talca.md"])
-        obra, cliente = self.lee("Proyectos/Hospital de Talca.md"), self.lee("Clientes/Salud Sur.md")
+        self.assertEqual(self.hay(), ["Clientes/Salud Sur.md", "Proyectos/ID-7 HOSPITAL DE TALCA.md"])
+        obra, cliente = self.lee("Proyectos/ID-7 HOSPITAL DE TALCA.md"), self.lee("Clientes/Salud Sur.md")
         for dice in ("[[Salud Sur]]", "ID-7", "01/03/2027", "Pedir la ficha · para el 10/01/2027 · prioridad alta",
                      "27/12/2026 · Aprobado el cambio de enfriadora"):
             self.assertIn(dice, obra)
-        self.assertIn("- [[Hospital de Talca]] · en marcha", cliente)
+        self.assertIn("- [[ID-7 HOSPITAL DE TALCA]] · en marcha", cliente)
         self.assertIn("Ana Ruiz, jefa de obra", cliente)
         self.assertNotIn("ana@", obra + cliente, "los correos no salen de los contactos")
         self.assertNotIn("1234", obra + cliente)
@@ -291,7 +291,7 @@ class VentanaTests(Caso):
             tareas.pon(t, d, "Hospital de Talca")
         tareas.cambia(busca="hecha", hecha=True)
         proyectos.anota("hospital", "Aprobado", AHORA)
-        d = cuaderno.panel("Proyectos/Hospital de Talca.md")
+        d = cuaderno.panel("Proyectos/ID-7 HOSPITAL DE TALCA.md")
         u, w = d["obras"][0], d["ficha"]["vista"]
         self.assertEqual((u["hechas"], u["total"], u["tarde"], u["dia"]), (1, 3, 1, "2027-03-01"))
         self.assertEqual([t["que"] for t in w["faltan"]], ["Vieja", "Sin fecha"])

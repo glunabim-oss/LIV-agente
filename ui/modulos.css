@@ -533,6 +533,8 @@ summary.icono::-webkit-details-marker{display:none}
 .llave .bz-cuenta{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px 16px;border:1px solid var(--borde);border-radius:14px}
 .llave .bz-cuenta>p{flex:1 1 auto;overflow-wrap:anywhere}
 .llave .bz-cuenta .em-punto{display:inline-block}
+.llave .bz-avisa{flex:1 1 100%;display:flex;align-items:center;gap:10px;font-size:14px;color:var(--texto);cursor:pointer}
+.llave .bz-avisa input{flex:none;width:18px;min-width:0;height:18px;min-height:0;margin:0;accent-color:var(--acento)}
 .llave .bz-de{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--suave)}
 .llave .bz-de select{flex:none;width:auto;min-width:130px;min-height:36px;padding:4px 10px}
 .co-filtros{flex:none;display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}

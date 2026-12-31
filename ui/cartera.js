@@ -31,7 +31,7 @@ function barra(a){                               // el avance: la cifra y su bar
 }
 function fila(p, elegido){
   const li = crea('li', 'ca-fila' + (p.n === elegido ? ' elegida' : '') + (p.atencion ? ' urge' : '')), quien = crea('div', 'ca-quien');
-  const logo = LivEmpresas.logo(p), debajo = [p.codigo, p.ciudad || p.cliente, logo && 'formato ' + logo].filter(Boolean).join(' · ');
+  const logo = LivEmpresas.logo(p), debajo = [LivEmpresas.codigo(p), p.ciudad || p.cliente, logo && 'formato ' + logo].filter(Boolean).join(' · ');
   quien.append(crea('b', '', p.nombre));
   if(debajo) quien.append(crea('span', '', debajo));
   if(p.pendientes){
@@ -43,7 +43,7 @@ function fila(p, elegido){
   li.append(quien, crea('span', 'ca-fase', p.fase || ''), p.avance ? barra(p.avance) : crea('span', 'ca-avance'), crea('em', 'ca-entrega' + (tarde ? ' tarde' : ''), p.plazo || ''));
   li.tabIndex = 0;
   li.setAttribute('aria-current', String(p.n === elegido));
-  li.title = [p.nombre, p.codigo, p.cliente, p.responsable].filter(Boolean).join(' · ');
+  li.title = [p.nombre, LivEmpresas.codigo(p), p.cliente, p.responsable].filter(Boolean).join(' · ');
   // El primer clic lo ensena al lado; sobre el que ya esta elegido, abre su ficha.
   li.onclick = () => p.n === elegido ? manos.entra() : manos.elige(p.n);
   li.onkeydown = e => { if(e.key === 'Enter') li.onclick(); };
@@ -100,7 +100,7 @@ function previa(f, o){
   caja.hidden = !f;
   if(!f) return caja.replaceChildren();
   const quedan = (f.tareas || []).length + (f.alli ? Math.max(0, f.alli.total - f.alli.hechas) : 0), van = pendientes(f, 4), ul = crea('ul');
-  const partes = [crea('h4', '', f.nombre), crea('p', 'callado', [f.cliente, f.codigo, f.ciudad].filter(Boolean).join(' · ') || 'Sin cliente apuntado')];
+  const partes = [crea('h4', '', f.nombre), crea('p', 'callado', [f.cliente, LivEmpresas.codigo(f), f.ciudad].filter(Boolean).join(' · ') || 'Sin cliente apuntado')];
   const dato = (n, ...que) => partes.push(crea('h5', '', n), ...que);
   const suya = LivEmpresas.cual(f);
   if(suya.length) dato('Empresa', ...suya);

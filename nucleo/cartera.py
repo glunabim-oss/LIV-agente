@@ -67,7 +67,7 @@ def _como_uno(o: dict) -> dict:
     p, m = o["p"], o["m"]
     estado = {"terminado": "cerrado", "congelado": "pausa"}.get(_donde(p, m), "activo")
     if p:
-        return {**p, "estado": estado, "cliente": o["cliente"], "codigo": o["codigo"], "entrega": p["entrega"] or (m or {}).get("dia") or ""}
+        return {**p, "nombre": o["nombre"], "estado": estado, "cliente": o["cliente"], "codigo": o["codigo"], "entrega": p["entrega"] or (m or {}).get("dia") or ""}
     return {"id": 0, "nombre": o["nombre"], "cliente": o["cliente"], "codigo": o["codigo"], "nota": "", "estado": estado, "entrega": m["dia"],
             "gente": [], "carpeta": "", "bitacora": []}
 
@@ -197,7 +197,7 @@ def finanzas(clave) -> dict:
     son = [{"id": t["id"], "n": t["n"]} for f in filas for t in f["tableros"]][:TABLEROS]
     if not son:
         return {"tableros": [], "falta": "No sé qué tableros de Monday son de Finanzas. Lo dice tu guía: una línea «Área: Finanzas» en cada uno."}
-    dichos = [d for d in (o["codigo"], o["nombre"]) if len(pc.plano(d).replace(" ", "")) >= 3]
+    dichos = [d for d in (o["codigo"], proyectos.pelado(o["nombre"])) if len(pc.plano(d).replace(" ", "")) >= 3]
     salen, mal = [], []
     for t in son if dichos else []:
         try:

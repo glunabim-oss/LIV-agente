@@ -3964,7 +3964,7 @@ test('En la tablet dice una vez que se ha actualizado, y qué trae; recién dada
 test('Tocar un aviso abre su panel, y lo que solo se puede leer se lee',async()=>{
   const CHAT='t_'+'a'.repeat(12);
   const abren={cita:{que:'cita',n:4,dia:'2027-03-12',di:''},bal:{que:'balance',titulo:'Cómo ha ido',texto:'x'},dia:{que:'dia',dia:'2027-03-10',titulo:'Agenda',texto:'En 10 minutos: Visita.'},pc:{que:'ella',titulo:'LIV ha terminado',texto:'«Limpia el plano»: Está en tu PC.'},
-    pide:{que:'pc_pedido',titulo:'Tu PC',texto:'Hecho.'},chat:{que:'chat',chat:CHAT},tarea:{que:'tarea',tarea:{n:3,para:'2027-03-11'},di:'Recordatorio: Llamar a Marta.'},reu:{que:'reuniones',titulo:'Obra',texto:'Ya está el acta.'},viejo:null};
+    pide:{que:'pc_pedido',titulo:'Tu PC',texto:'Hecho.'},chat:{que:'chat',chat:CHAT},tarea:{que:'tarea',tarea:{n:3,para:'2027-03-11'},di:'Recordatorio: Llamar a Marta.'},mail:{que:'correo',correo:{abre:9,carpeta:'x'},titulo:'Correo nuevo',texto:'y'},reu:{que:'reuniones',titulo:'Obra',texto:'Ya está el acta.'},viejo:null};
   const rutas={nube:c=>({avisos:{abre:abren[c.avisos.abre]}}),trabajo_abre:c=>({id:c.id,antes:0,turnos:[],maquetas:[]})};
   const t=await enNube({rutas,tocado:'pc'});
   await new Promise(r=>setTimeout(r,10));
@@ -3972,6 +3972,7 @@ test('Tocar un aviso abre su panel, y lo que solo se puede leer se lee',async()=
   assert.equal(t.queda['liv-version'],undefined,'lo de la versión, la próxima vez');
   assert.equal(await t.toca('dia'),true);
   assert.deepEqual(t.v.escena('paso').at(-1),{ok:true,pedido:true,tema:'agenda',dia:'2027-03-10'});
+  await t.toca('mail');assert.deepEqual([t.v.escena('paso').at(-1),t.dice()],[{ok:true,pedido:true,tema:'correo',correo:{abre:9,carpeta:'x'}},'']);
   await t.toca('pide');assert.equal(t.v.escena('pon').at(-1),'charla');
   await t.toca('reu');assert.equal(t.v.escena('pon').at(-1),'reuniones');
   await t.toca('tarea');assert.deepEqual([t.v.caja.citas.at(-1),t.v.escena('paso').at(-1).dia],[['abre',{clase:'tarea',n:3,dia:'2027-03-11'}],'2027-03-11']);
@@ -3987,4 +3988,51 @@ test('Tocar un aviso abre su panel, y lo que solo se puede leer se lee',async()=
   assert.equal(await t.toca('viejo'),true);assert.equal(t.v.escenas.length,van);
   const fuera=await enNube({rutas:{nube:()=>{throw Object.assign(Error('PIN'),{codigo:'SESION_FUERA'})}}});
   assert.equal(await fuera.toca('dia'),false,'sin sesión se intenta otra vez tras el PIN');
+});
+
+/* ---------- un correo que llega ---------- */
+const LLEGA=(mas={})=>({id:'correo_a_9',clase:'correo',titulo:'Correo para Hidrotec',texto:'Marta Gil: Nave',correo:{abre:9,carpeta:'ana@hidrotec.test: Bandeja de entrada'},...mas});
+async function conCorreo(van,mas={}){
+  const dichos=[],notas=[];
+  const v=await abre({pulso:()=>({llamada:false,avisos:[],encargos:[],novedades:van.shift()||[]}),oido:()=>({vale:true}),di:c=>{dichos.push(c.texto);return wav()}},mas);
+  v.caja.LivParte.fuera=(t,m)=>{notas.push([t,m])};
+  return {v,dichos,notas,late:v.relojes.find(([,ms])=>ms===1500)[0]};
+}
+test('Un correo que llega se dice en la ventana y en Windows, sin voz ni conversación, y un clic lo abre',async()=>{
+  const {v,dichos,notas,late}=await conCorreo([[LLEGA()]]);
+  await late();await espera(20);
+  assert.match(v.ids.aviso.textContent,/^Correo para Hidrotec · Marta Gil: Nave/);
+  assert.ok(v.ids.aviso.classList.contains('calmado'));
+  assert.deepEqual([dichos,v.lineas()],[[],[]]);
+  assert.deepEqual([notas.length,notas[0][0],notas[0][1].titulo,notas[0][1].tag],[1,'Marta Gil: Nave','Correo para Hidrotec','liv-correo']);
+  assert.equal(v.escena('llega_correo').length,1);
+  assert.deepEqual(v.llamo('oido').map(c=>c[1].ids),[['correo_a_9']]);
+  const abierto={ok:true,pedido:true,tema:'correo',correo:LLEGA().correo};
+  v.ids.aviso.children.find(b=>b.textContent==='Ver').onclick();
+  assert.deepEqual([v.escena('paso').at(-1),v.ids.aviso.hidden],[abierto,true]);
+  const van=v.escena('paso').length;notas[0][1].abre();
+  assert.deepEqual([v.escena('paso').length,v.escena('paso').at(-1)],[van+1,abierto],'y al pulsar la notificación');
+});
+test('Un correo no tapa un aviso que espera respuesta, y en el servidor la notificación la manda él',async()=>{
+  const {v,notas,late}=await conCorreo([[LLEGA()]]);
+  v.ids.aviso.hidden=false;v.ids.aviso.textContent='No he podido enviar el correo.';v.ids.aviso.classList.toggle('calmado',false);
+  await late();await espera(20);
+  assert.equal(v.ids.aviso.textContent,'No he podido enviar el correo.');
+  assert.equal(notas.length,1,'pero en Windows sale');
+  const van=[[LLEGA()]],t=await enNube({rutas:{pulso:()=>({llamada:false,avisos:[],encargos:[],novedades:van.shift()||[]}),oido:()=>({})}});
+  await t.v.relojes.find(([,ms])=>ms===1500)[0]();await espera(20);
+  assert.match(t.dice(),/Correo para Hidrotec/);
+  assert.equal(t.v.caja.enWindows,undefined);
+});
+test('En Ajustes se elige si avisa de los correos, y si no se guarda vuelve a como estaba',async()=>{
+  const pide=[];let mal=false;
+  const v=await abre({correo_avisa:c=>{pide.push(c);if(mal)throw Error('No se puede.');const e=DOS_CUENTAS();e.correo.avisa=c.avisa;return e},correo_firma_ve:()=>new Blob(['x']),correo_bandeja:()=>LLEVA()},
+    {estado:DOS_CUENTAS(),prepara:c=>{c.URL={createObjectURL:()=>'blob:1',revokeObjectURL(){}}}});
+  v.ids.correo.onclick();await espera();
+  const fila=v.ids.ajusteCuerpo.children.at(-1).children.find(k=>k.className==='bz-avisa'),si=fila.children[0];
+  assert.deepEqual([fila.textContent.trim(),si.checked],['Avisarme en este PC cuando llegue un correo',true]);
+  si.checked=false;await si.onchange();
+  assert.deepEqual([pide,si.checked,si.disabled],[[{avisa:false}],false,false]);
+  mal=true;si.checked=true;await si.onchange();
+  assert.equal(si.checked,false);
 });

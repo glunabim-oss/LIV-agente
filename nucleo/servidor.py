@@ -27,7 +27,7 @@ from . import (MOVIL, TRAE, VERSION, actualiza, agenda, aprendido, aprueba_acta,
                reuniones_vista, rutinas, tablero, taller, tareas, tecla, tiempo, vista_plano, vozpro)
 from .coordinador import Coordinador
 from .errores import Fallo
-from . import buzones, cierre, habla, hilo, remite, trabajos, trabajos_vista, turno
+from . import buzones, cierre, habla, hilo, llegada, remite, trabajos, trabajos_vista, turno
 from .habla import nombra, sin_marcas
 
 WEB = Path(__file__).resolve().parent.parent / "ui"
@@ -309,6 +309,10 @@ class Liv(Coordinador):
             gemela.repasa()
             aprueba_acta.acaba(calla=True)
             proyectos.acaba(calla=True)
+            try:
+                proyectos.da_formato()
+            except Fallo as fallo:
+                averias.de_fondo(fallo, "nombres de los proyectos")
         try:
             monday_proyectos.con_el_pulso()
             cuaderno.si_cambia()
@@ -847,6 +851,10 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
         elif ruta == "correo_empresa":
             # De que empresa es una cuenta: con eso se sabe desde cual sale cada correo.
             buzones.pon_empresa(dato.get("cuenta"), dato.get("empresa"))
+            self._responde(_json(a.estado()))
+        elif ruta == "correo_avisa":
+            # Avisar cuando llega un correo: en este PC, o desde el servidor en la tablet y el telefono.
+            llegada.pon(dato.get("avisa"))
             self._responde(_json(a.estado()))
         elif ruta == "correo_imagen":
             # Una imagen del correo que se esta viendo, para pintarla. Va a la ventana y no al modelo;

@@ -148,7 +148,7 @@ class FichaTests(Caso):
             self.herramienta("apuntar_cita", titulo="Entregar planos", dia="2030-01-07", hora="16:00", entrega=True)
             self.herramienta("apuntar_tarea", texto="Revisar cotas")
         f = balance.ficha("cita", 1)
-        self.assertEqual((f["trabajo"]["id"], f["trabajo"]["avance"], f["proyecto"]["nombre"], f["proyecto"]["n"], f["entrega"]), (c, "Apuntada.", "Torre Norte", 1, True))
+        self.assertEqual((f["trabajo"]["id"], f["trabajo"]["avance"], f["proyecto"]["nombre"], f["proyecto"]["n"], f["entrega"]), (c, "Apuntada.", "ID-014 TORRE NORTE", 1, True))
         self.assertEqual(balance.ficha("tarea", 1)["trabajo"]["id"], c)
 
     def test_one_from_before_is_found_by_what_was_done_in_its_chat(self):

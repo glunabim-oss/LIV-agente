@@ -599,7 +599,7 @@ def avisa(dicho, ya: set) -> str:
     dichas = proyectos._palabras(dicho)
     salen = []
     for n in _mira() if dichas else ():
-        suyas = proyectos._palabras(n.nombre)
+        suyas = proyectos._palabras(proyectos.pelado(n.nombre))
         if n.id in ya or len("".join(suyas)) < 4 or not proyectos._seguidas(suyas, dichas):
             continue
         if n.clase != "proyecto" and not _suyo(n.texto):
