@@ -1502,14 +1502,15 @@ CATALOGO = (
         cobros.dice, lambda a: "pago · " + ("correo n.º " + _corta(a.get("numero"), 8) if a.get("numero") else "captura"), (), sale=True),
     Herramienta(
         "pedido_de_correo",
-        "Saca de un correo las observaciones a un proyecto, una por una, o los datos de una solicitud de presupuesto, leyendo también sus adjuntos. Enseña a la persona "
+        "Saca de un correo las observaciones a un proyecto, una por una, o los datos de una solicitud de presupuesto, leyendo también sus adjuntos; o, si pregunta cómo va un "
+        "trabajo o cuándo se entrega, mira qué consta de ese proyecto (clase entrega). Enseña a la persona "
         "una tarjeta para apuntar las tareas con un clic y responder. Es la que se usa cuando quiere pasar a tareas las observaciones de un correo o atender a quien pide "
         "cotización. No hace falta que leas antes el correo. Con `que` = sin_contestar, y sin número, dice a quién le contestó ya unas observaciones o un presupuesto y no "
         "le ha respondido: para «¿quién no me ha contestado?».",
         {"que": {"type": "string", "enum": ["preparar", "sin_contestar"], "description": "Sin él, preparar."},
          "numero": {"type": "integer", "description": "El n.º del correo, tal como lo da `correo`."},
          "carpeta": {**TEXTO, "description": "La carpeta donde está, si no es la bandeja de entrada."},
-         "clase": {"type": "string", "enum": ["observaciones", "presupuesto"], "description": "Lo que trae, si se sabe."}},
+         "clase": {"type": "string", "enum": ["observaciones", "presupuesto", "entrega"], "description": "Lo que trae, si se sabe."}},
         lambda a: sin_contestar.dice() if a.get("que") == "sin_contestar" else pedidos.dice(a),
         lambda a: "quién no te ha contestado" if a.get("que") == "sin_contestar" else "lo que piden · correo n.º " + _corta(a.get("numero"), 8), sale=True),
     Herramienta(

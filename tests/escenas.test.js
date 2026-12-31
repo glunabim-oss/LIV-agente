@@ -2531,3 +2531,13 @@ test('De un correo grande se lee primero el texto; sus adjuntos llegan después,
   llegan.shift()({abierto:entero});await v.espera();
   assert.ok(di('Otro')&&!di('planos.pdf'));
 });
+
+test('Un correo que pregunta por una entrega lleva su botón, también cuando ya se contestó',async()=>{
+  for(const [como,id] of [['parece',''],['listo','e1'],['hecho','e1']]){
+    const v=abre(d=>({cuenta:CUENTA,lista:LISTA([CORREO(2,'Luis','Mirador')]),abierto:d.abre?ABIERTO():null,pedido:d.abre?{clase:'entrega',como,...(id?{id}:{})}:null}));
+    v.manos.pide=d=>v.hecho.push(['pide',plano(d)]);
+    v.E.paso({pedido:true,tema:'correo',correo:{abre:2}});await v.espera();
+    v.ids.abierto.children.find(k=>k.className==='hacer').children.find(x=>x.textContent==='Ver qué me consta').onclick();
+    assert.deepEqual(v.hecho.at(-1),['pide',id?{que:'ver',id}:{que:'prepara',n:2,carpeta:'Bandeja de entrada',clase:'entrega'}]);
+  }
+});

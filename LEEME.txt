@@ -1367,6 +1367,30 @@ la cuenta algo falla, COMPROBAR.cmd dice si entra o no.
 La imagen de firma va dentro del correo, como la ponen los programas de
 correo; cómo se ve en Outlook, en Gmail o en el móvil está sin comprobar.
 
+CUANDO PREGUNTAN POR UNA ENTREGA. Si un correo pregunta cómo va un trabajo o
+para cuándo estará, LIV lo reconoce por sus palabras y mira qué consta de ese
+proyecto. Nada de eso gasta. Te avisa callada, y lo deja señalado encima de la
+lista de correos. En el propio correo está «Ver qué me consta».
+- Te dice si el proyecto está en LIV, su entrega apuntada, las tareas que
+  quedan, lo último que entregaste y si hay un presupuesto en tus carpetas.
+- Si piden una fecha: cuántos días hábiles quedan, sin descontar feriados, y qué
+  tienes ya ese día. También el día que dicen que estaba acordado.
+- Si se equivoca de proyecto, elígelo en la tarjeta. Lo recuerda para toda esa
+  conversación.
+- «No me consta» quiere decir que no está en LIV ni en tus carpetas. Pudo
+  acordarlo otra persona, por teléfono o por WhatsApp: pregúntalo antes.
+- «Preparar la respuesta» la escribe con lo que consta y con lo que tú le digas.
+  Eso sí gasta: uno o dos céntimos.
+  . Una fecha de entrega la pones tú. Si no la dices, queda «[Fecha por
+    confirmar]», y al enviar te avisa de que falta.
+  . No cuenta tus tareas, tus archivos ni tus precios.
+  . Se abre en la hoja del correo: la cambias y la envías tú.
+- «Apuntar la entrega» crea una tarea para ese día.
+- En tus carpetas solo mira el PC. Si lo miró el servidor con el PC apagado, la
+  tarjeta tiene «Mirar en mis carpetas».
+- Con las palabras a veces se equivoca. Para uno que no haya señalado, dile
+  «mira qué nos consta de lo que preguntan en este correo».
+
 OBSERVACIONES Y PRESUPUESTOS. Cuando llega un correo con observaciones a un
 proyecto, o alguien pide un presupuesto, LIV lo reconoce por sus palabras, en
 tu PC y sin gastar. Te avisa callada, sin usar la voz, y lo deja señalado

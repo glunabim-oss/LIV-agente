@@ -1,5 +1,5 @@
 'use strict';
-/* Lo que piden por correo: observaciones a un proyecto o un presupuesto. La tarjeta y sus ajustes.
+/* Lo que piden por correo: observaciones a un proyecto, un presupuesto, o cuando se entrega algo. La tarjeta y sus ajustes.
      LivPedido.tarjeta(p, manos)    desde que asoma hasta que queda apuntado; se repinta sola
      LivPedido.ajustes(manos)       la caja de Ajustes
    manos = {pide(datos), ve(donde), quita(), responde(carta), contesta(id), haz(frase), papel(documento), compara(dibujo), pon(caja)}. Las tareas se apuntan con su boton; la respuesta se
@@ -11,7 +11,7 @@ const llano = e => String((e && e.message) || 'No se ha podido hacer.').replace(
 const opcion = (valor, texto) => { const o = crea('option', '', texto); o.value = valor; return o; };
 const fecha = v => /^\d{4}-\d\d-\d\d$/.test(v || '') ? v.split('-').reverse().join('/') : v;
 const CADA = window.LIV_COBRO_CADA || 1500;
-const ROTULO = {observaciones:'Observaciones', presupuesto:'Piden presupuesto'};
+const ROTULO = {observaciones:'Observaciones', presupuesto:'Piden presupuesto', entrega:'Preguntan por una entrega'};
 
 function campo(titulo, entra){
   const l = crea('label', 'pe-campo');
@@ -35,7 +35,7 @@ function tarjeta(p, manos){
   const t = crea('section', 'pa co pe-carta');
   t.ariaLabel = 'Un correo que pide algo';
   t.pedido = p.id;
-  let ocupado = false, dicho = '', manda_ = () => ({}), hoja = null, costo = null;
+  let ocupado = false, dicho = '', manda_ = () => ({}), hoja = null, costo = null, contesto = '';
   const cuesta = () => 'Claude ' + p.usd.toFixed(3).replace('.', ',') + ' $';
   const dice = crea('p', 'callado');
   dice.setAttribute('role', 'status');
@@ -74,7 +74,7 @@ function tarjeta(p, manos){
     s.value = p.proyecto || '';
     dia.type = 'date'; dia.value = p.plazo || '';
     fila.append(campo('Proyecto', s), campo(p.plazo ? 'Para cuándo' : 'Para cuándo (no lo dicen)', dia));
-    return {fila, lee:() => ({proyecto:s.value, para:dia.value})};
+    return {fila, s, dia, lee:() => ({proyecto:s.value, para:dia.value})};
   }
   // Contra la ronda anterior: que vuelve a salir, que da por bueno y que ya no menciona.
   const otraVez = nota => { const s = crea('small', 'pe-otra'); s.append(crea('b', '', 'Repetida'), ' ' + nota); return s; };
@@ -290,13 +290,43 @@ function tarjeta(p, manos){
     return [[crea('p', p.documento ? '' : 'co-bien', p.texto || 'Apuntado.'), ronda(), copias(), van(), lista_],
       [...(p.documento && !p.lejos ? [contesta(), respuesta('')] : [respuesta('lleno'), responde()]), boton('', 'Listo', manos.quita), boton('', 'Ver las tareas', () => manos.ve({tema:'agenda'}))]];
   }
+  // Quien pregunta por una entrega: lo que consta aqui, el dia que pide y la respuesta. Mirarlo no gasta; escribirla, si.
+  function entrega(){
+    const d = donde(), dl = crea('dl', 'pe-consta'), dia = p.dia, caja = crea('div', 'pe-ronda'), di = crea('textarea'), pierde = !p.hay;
+    d.s.onchange = () => manda({que:'consta', id:p.id, proyecto:d.s.value});
+    if(dia){
+      const q = crea('p', 'pe-cuentas');
+      caja.append(crea('b', '', 'Lo piden para el ' + dia.larga));
+      q.append(crea('span', dia.pasada || dia.habiles < 3 ? 'pe-vuelve' : '', dia.pasada ? 'Ese día ya pasó.' : (dia.habiles === 1 ? 'Queda 1 día hábil' : 'Quedan ' + dia.habiles + ' días hábiles') + ', contando ese y sin descontar feriados.'));
+      caja.append(q, crea('p', '', dia.tiene.length ? 'Ese día ya tienes: ' + dia.tiene.join('; ') + (dia.mas ? ' y ' + dia.mas + ' más' : '') + '.' : 'Ese día no tienes nada en la agenda.'));
+    }
+    if(p.era) caja.append(crea('p', 'pe-vuelve', 'Dicen que la entrega era para el ' + p.era + '.'));
+    for(const f of p.filas){ const x = crea('div', f.falta ? 'pe-falta' : ''); x.append(crea('dt', '', f.que), crea('dd', '', f.dice)); dl.append(x); }
+    di.value = contesto; di.maxLength = 1200; di.oninput = () => { contesto = di.value; };
+    di.placeholder = pierde ? 'Que no lo tenemos cotizado, pero podemos enviar la cotización hoy' : 'Que lo entregamos el jueves al final del día';
+    const escribe = (clase, texto) => boton(clase, texto, () => manda({que:'consta_escribe', id:p.id, dicho:contesto}));
+    const abre = boton('lleno', 'Abrir la respuesta', async () => {
+      try{ await manos.pide({que:'consta_abierta', id:p.id}); }catch(e){}      // solo quita el aviso de la lista: la respuesta se abre igual
+      manos.responde({n:p.n, carpeta:p.carpeta, texto:p.respuesta});
+    });
+    abre.title = 'Se abre en la hoja del correo: la cambias y la envías tú';
+    const apunta = boton('', 'Apuntar la entrega', () => manda({que:'consta_apunta', id:p.id, para:d.dia.value}));
+    apunta.title = 'Una tarea en tu agenda para ese día';
+    return [[crea('p', 'pe-consta-si' + (pierde ? ' pe-no' : ''), pierde ? 'No me consta este proyecto' : p.proyecto), p.frase ? crea('p', 'pe-frase', '«' + p.frase + '»') : null, caja.childElementCount === 0 ? null : caja, d.fila, dl,
+      pierde ? crea('p', 'pe-igual', 'Que no me conste no quiere decir que no exista: pudo acordarlo otra persona de tu equipo, por teléfono o por WhatsApp. Pregúntalo antes de responder.') : null,
+      p.respuesta ? crea('div', 'pe-escrita', p.respuesta) : null, p.ojo ? crea('p', 'pe-igual', p.ojo) : null,
+      campo(p.respuesta ? 'Si quieres otra, dime qué cambio' : 'Qué quieres contestar (si no me dices una fecha, la dejo por confirmar)', di),
+      p.texto ? crea('p', 'co-mal', p.texto) : null, p.apuntada ? crea('p', 'co-bien', p.apuntada) : null],
+      [...(p.respuesta ? [abre, escribe('', 'Escribirla otra vez')] : [escribe('lleno', 'Preparar la respuesta')]), ...(p.apuntada ? [] : [apunta]), ...(p.remira ? [boton('', 'Mirar en mis carpetas', () => manda({que:'consta', id:p.id}))] : []),
+        correo(), p.como === 'hecho' ? boton('', 'Listo', manos.quita) : boton('', 'Quitar', () => quita(false))]];
+  }
   const PINTA = {
-    asoma:() => [[crea('p', '', p.clase === 'presupuesto' ? 'Si quieres, lo leo con sus adjuntos y te digo qué piden, para cuándo y qué falta por preguntar.'
+    asoma:() => [[crea('p', '', p.clase === 'entrega' ? 'Miro qué tienes de ese proyecto y para cuándo lo piden. No gasta.' : p.clase === 'presupuesto' ? 'Si quieres, lo leo con sus adjuntos y te digo qué piden, para cuándo y qué falta por preguntar.'
       : 'Si quieres, lo leo con sus adjuntos y te saco las observaciones una por una, para apuntarlas como tareas.')],
       [boton('lleno', 'Prepararlo', () => manda({que:'prepara', id:p.id})), correo(), boton('', 'No es eso', () => quita(false))]],
-    leyendo:() => [[crea('p', 'co-leyendo', 'Leo el correo y sus adjuntos…')], [correo(), boton('', 'Dejarlo', () => quita(false))]],
-    listo:() => p.clase === 'presupuesto' ? presupuesto() : observaciones(),
-    hecho:() => p.clase === 'observaciones' ? hechoObserva() : [[crea('p', 'co-bien', p.texto || 'Apuntado.'), yaHay()], [boton('lleno', 'Listo', manos.quita), ...(p.clase === 'presupuesto' ? [oferta('')] : []), responde(), boton('', 'Ver las tareas', () => manos.ve({tema:'agenda'}))]],
+    leyendo:() => [[crea('p', 'co-leyendo', p.clase !== 'entrega' ? 'Leo el correo y sus adjuntos…' : p.va === 'escribe' ? 'Escribo la respuesta…' : 'Miro qué tienes de ese proyecto…')], [correo(), boton('', 'Dejarlo', () => quita(false))]],
+    listo:() => p.clase === 'entrega' ? entrega() : p.clase === 'presupuesto' ? presupuesto() : observaciones(),
+    hecho:() => p.clase === 'entrega' ? entrega() : p.clase === 'observaciones' ? hechoObserva() : [[crea('p', 'co-bien', p.texto || 'Apuntado.'), yaHay()], [boton('lleno', 'Listo', manos.quita), ...(p.clase === 'presupuesto' ? [oferta('')] : []), responde(), boton('', 'Ver las tareas', () => manos.ve({tema:'agenda'}))]],
     no:() => [[crea('p', '', 'No veo que pidan nada de eso. ' + (p.texto || ''))], [boton('lleno', 'Vale', () => quita(false)), correo(), boton('', 'No avisar de este remitente', () => quita(true))]],
     mal:() => [[crea('p', 'co-mal', p.texto || 'No he podido leerlo.')], [boton('lleno', 'Volver a probar', () => manda({que:'prepara', id:p.id})), correo(), boton('', 'Descartar', () => quita(false))]],
   };
@@ -335,9 +365,9 @@ async function ajustes(manos){
   function dibuja(){
     if(!d){ caja.replaceChildren(crea('p', 'callado', dice || 'Mirando…')); return; }
     const uno = crea('section'), dos = crea('section'), pie = crea('p', 'pr-dice', dice);
-    uno.append(crea('h3', '', 'Observaciones y presupuestos que llegan por correo'),
+    uno.append(crea('h3', '', 'Observaciones, presupuestos y entregas por las que preguntan'),
       casilla('Avisarme cuando lleguen', d.avisa, v => cambia({avisa:v}), 'Los reconozco por sus palabras, sin gastar en Claude. El aviso es callado: no gasta voz.'),
-      casilla('Leerlos y prepararlos sin preguntar', d.sola, v => cambia({sola:v}), 'Claude lee cada correo con sus adjuntos: unos céntimos cada uno, más si traen muchos planos. No se apunta ni se envía nada hasta tu clic.'));
+      casilla('Leerlos y prepararlos sin preguntar', d.sola, v => cambia({sola:v}), 'Claude lee cada correo con sus adjuntos: unos céntimos cada uno, más si traen muchos planos. No se apunta ni se envía nada hasta tu clic. Los que preguntan por una entrega se miran siempre: eso no gasta.'));
     if(!d.correo) uno.append(crea('p', 'pr-mal', 'Falta poner tu correo.'));
     if(d.callados.length){
       dos.append(crea('h3', '', 'Remitentes de los que no aviso'));

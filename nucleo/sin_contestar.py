@@ -106,7 +106,7 @@ def _uno(p: dict, leidas: dict, entregas: list[dict], hoy: dt.date, todos: list[
 
 
 def _abiertos(todos: list[dict]) -> list[dict]:
-    return [p for p in pedidos.vivos(todos) if p["como"] in (*pedidos.ABIERTOS, "hecho") and p.get("direccion") and p.get("vez") and not _espera(p).get("fin")]
+    return [p for p in pedidos.vivos(todos) if p["clase"] in pedidos.LEIDAS and p["como"] in (*pedidos.ABIERTOS, "hecho") and p.get("direccion") and p.get("vez") and not _espera(p).get("fin")]
 
 
 def esperan(son: list[dict], hoy: dt.date) -> tuple[list[dict], bool]:

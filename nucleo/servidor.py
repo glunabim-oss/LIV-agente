@@ -21,7 +21,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import (MOVIL, TRAE, VERSION, actualiza, agenda, aprendido, aprueba_acta, averias, avisos, balance, cartera, cobros, conectores, control, copia, copia_plano, correo, cuaderno, declara, despacho, diario,
+from . import (MOVIL, TRAE, VERSION, actualiza, agenda, aprendido, aprueba_acta, averias, avisos, balance, cartera, cobros, conectores, consultas, control, copia, copia_plano, correo, cuaderno, declara, despacho, diario,
                ejecuta_correo, en_nube, encargos, enlace, entrega, escenas, estante, fluida, formatos, gemela, gente, graba_reunion, habilidades, historial, informes, iniciativa, instala, lugar, maquetas, maquina, membrete, monday,
                monday_agentes, monday_guia, monday_proyectos, monday_tablero, montaje, nube, obra_chats, ofertas, oye, papel, para_pc, pc, papelera, pedidos, pestillo, porcobrar, previa, procesa_reunion, procesos, programas, proyectos, recados, respuestas, reunion, reuniones,
                reuniones_vista, rutinas, sin_contestar, tablero, taller, tareas, tecla, tiempo, vista_plano, vozpro)
@@ -1090,9 +1090,9 @@ class Puerta(turno.Cuenta, BaseHTTPRequestHandler):
             # Un pago que ha llegado por correo o en una captura: prepararlo, corregirlo, descartarlo o, con su clic, registrarlo en Monday.
             self._responde(_json(cobros.desde_ventana(dato)))
         elif ruta == "pedidos":
-            # Observaciones o una solicitud de presupuesto de un correo: prepararlo, descartarlo o, con su clic, apuntar las tareas.
+            # Observaciones, una solicitud de presupuesto o quien pregunta por una entrega: prepararlo, descartarlo o, con su clic, apuntar las tareas.
             que = str(dato.get("que") or "")
-            self._responde(_json((ofertas if que in ("bases", "oferta", "al_pc") else respuestas if que.startswith("respuesta") else sin_contestar if que.startswith("espera_") else pedidos).desde_ventana(dato)))
+            self._responde(_json((ofertas if que in ("bases", "oferta", "al_pc") else respuestas if que.startswith("respuesta") else sin_contestar if que.startswith("espera_") else consultas if que.startswith("consta") else pedidos).desde_ventana(dato)))
         elif ruta == "nube":
             # En el PC: enlazarlo con el servidor. En los dos: que aparatos entran, y dar paso a otro.
             self._responde(_json(self._nube(dato)))

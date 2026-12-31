@@ -215,6 +215,8 @@ def antes(dato: dict) -> dict:
             suyos, carpeta = _todos(p, base), base.name
         except Fallo as exc:
             avisos.append({"que": "Sin su carpeta", "dice": str(exc)})
+    if m := FALTA.search(texto):
+        avisos.append({"que": "Queda algo por confirmar", "dice": f"El correo todavía pone «{m[0]}»."})
     if not puestos and ADJUNTA.search(texto):
         avisos.append({"que": "Falta el adjunto", "dice": "El texto habla de algo adjunto y no hay ningún archivo puesto."})
     for a in bandeja:

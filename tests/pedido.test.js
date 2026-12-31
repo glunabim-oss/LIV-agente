@@ -294,3 +294,40 @@ test('Al preparar la respuesta, la repetida recuerda qué se contestó la otra v
   assert.doesNotMatch(uno.textContent,/Repetida/);
   assert.match(dos.textContent,/Repetida  Ya la observó el 12\/12\/2026\. No la apuntaste\./);
 });
+
+const ENT = mas => ({id:'e1',clase:'entrega',n:5,carpeta:'INBOX',quien:'Luis Ortega',direccion:'luis@x.test',asunto:'Mirador',cuando:'lun 28/12/2026 10:00',como:'listo',texto:'',frase:'¿Cuándo <b>llega</b>?',era:'',apuntada:'',va:'',
+  ojo:'',plazo:'2027-01-05',proyecto:'',proyectos:['Torre Norte'],hay:false,remira:false,respuesta:'',filas:[{que:'Proyecto',dice:'No me consta en tus proyectos.',falta:true}],
+  dia:{larga:'martes 5 de enero de 2027',habiles:3,pasada:false,tiene:['10:00 Visita'],mas:0},...mas});
+
+test('Preguntan por una entrega: lo que consta, los días que quedan y el aviso de que otro pudo acordarlo',async()=>{
+  const {P,manos}=monta(), t=P.tarjeta(ENT({era:'lunes 21 de diciembre de 2026'}),manos), dice=t.textContent;
+  for(const x of [/Preguntan por una entrega/,/No me consta este proyecto «/,/«¿Cuándo <b>llega<\/b>\?»/,/Lo piden para el martes 5 de enero de 2027/,/Quedan 3 días hábiles, contando ese y sin descontar feriados\./,/Ese día ya tienes: 10:00 Visita\./,
+    /Dicen que la entrega era para el lunes 21 de diciembre/,/No me consta en tus proyectos/,/pudo acordarlo otra persona/]) assert.match(dice,x);
+  assert.equal(t.boton('Mirar en mis carpetas'),undefined);
+  const s=P.tarjeta(ENT({dia:null,hay:true,proyecto:'Torre Norte',remira:true}),manos);
+  assert.doesNotMatch(s.textContent,/pudo acordarlo|Lo piden para/);
+  assert.ok(s.boton('Mirar en mis carpetas'));
+});
+
+test('La respuesta a quien pregunta: se pide con lo que dice la persona, se ve entera y se abre en el correo sin enviarse',async()=>{
+  const {P,manos,visto}=monta(d=>d.que==='consta_escribe'?ENT({va:'escrita',respuesta:'Estimado Luis:\n\nVa el [Fecha por confirmar].',ojo:'Falta poner la fecha: la dejé marcada.',usd:.012}):ENT({como:'hecho'}));
+  const t=P.tarjeta(ENT(),manos), di=t.querySelectorAll('textarea')[0];
+  di.value='que va el jueves';di.oninput();
+  t.boton('Preparar la respuesta').onclick();await pausa();
+  assert.deepEqual(plano(visto.pedido.at(-1)),{que:'consta_escribe',id:'e1',dicho:'que va el jueves'});
+  assert.match(t.textContent,/Va el \[Fecha por confirmar\]/);assert.match(t.textContent,/Falta poner la fecha/);
+  assert.equal(t.querySelectorAll('textarea')[0].value,'que va el jueves','lo dicho no se pierde');
+  t.boton('Abrir la respuesta').onclick();await pausa();
+  assert.equal(visto.pedido.at(-1).que,'consta_abierta');
+  assert.deepEqual(visto.carta.at(-1),{n:5,carpeta:'INBOX',texto:'Estimado Luis:\n\nVa el [Fecha por confirmar].'});
+});
+
+test('Elegir otro proyecto vuelve a mirar, y apuntar la entrega lleva su día',async()=>{
+  const {P,manos,visto}=monta(()=>ENT({apuntada:'Tarea apuntada.'})), t=P.tarjeta(ENT(),manos), s=t.querySelectorAll('select')[0];
+  t.boton('Apuntar la entrega').onclick();await pausa();
+  assert.deepEqual(plano(visto.pedido.at(-1)),{que:'consta_apunta',id:'e1',para:'2027-01-05'});
+  assert.equal(t.boton('Apuntar la entrega'),undefined);
+  const s2=t.querySelectorAll('select')[0];s2.value='Torre Norte';s2.onchange();await pausa();
+  assert.deepEqual(plano(visto.pedido.at(-1)),{que:'consta',id:'e1',proyecto:'Torre Norte'});
+  assert.ok(s);
+});

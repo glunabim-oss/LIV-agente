@@ -733,7 +733,12 @@ function pinta_correo(){
     pago.onclick = () => manos.cobro(v.pago.id && v.pago.como !== 'asoma' ? {que:'ver', id:v.pago.id} : {que:'prepara', n:abierto.n, carpeta:abierto.carpeta});
     hacer.append(pago);
   }
-  if(v.pedido && v.pedido.como !== 'hecho'){
+  if(v.pedido && v.pedido.clase === 'entrega'){
+    const mira_ = boton('', 'Ver qué me consta');
+    mira_.title = 'Qué tienes de ese proyecto y para cuándo lo piden. No gasta';
+    mira_.onclick = () => manos.pide(v.pedido.id ? {que:'ver', id:v.pedido.id} : {que:'prepara', n:abierto.n, carpeta:abierto.carpeta, clase:'entrega'});
+    hacer.append(mira_);
+  }else if(v.pedido && v.pedido.como !== 'hecho'){
     // Observaciones o alguien que pide precio: se saca aparte, con sus adjuntos, y se ve en su tarjeta.
     const pide = boton('', v.pedido.clase === 'presupuesto' ? 'Atender el presupuesto' : 'Sacar las observaciones');
     pide.title = 'Leo el correo con sus adjuntos y te preparo las tareas. No se apunta nada hasta tu clic';
