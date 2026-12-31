@@ -130,7 +130,7 @@ test('Responder las observaciones: cuenta qué se hizo, se guarda al escribir, y
   assert.equal(visto.contesta,'a1');
   assert.ok(t.boton('Cambiar la respuesta'));
 });
-const MIA=()=>{const d=VAN();d.puntos[0].propone={hecho:'Se movió <i>',porque:'«CL-03_RevC.dwg», 30/12, 10:20',lamina:'CL-03 rev C',lamina_de:'«CL-03_RevC.dwg», del 30/12/2026',nota:''};
+const MIA=()=>{const d=VAN();d.puntos[0].propone={hecho:'Se movió <i>',porque:'mi cambio en «CL-03_RevC.dwg», 30/12, 10:20',lamina:'CL-03 rev C',lamina_de:'«CL-03_RevC.dwg», del 30/12/2026',nota:''};
   d.puntos[1].propone={nota:'En la carpeta del proyecto no veo CL-05 más nueva que el correo.'};return {...d,usd:.05}};
 const notas=t=>t.todos().filter(e=>e.className==='pe-mio'&&!e.hidden).map(e=>e.textContent.trim());
 test('Lo que propone LIV sale en su campo, dice de dónde, y no es de la persona hasta que hace el documento',async()=>{
@@ -193,6 +193,25 @@ test('La respuesta, con un formato suyo va a LIV; y desde la tablet, al PC',asyn
   u.boton('Pedírselo a mi PC').onclick();await pausa();
   assert.equal(visto.pedido.at(-1).que,'respuesta_al_pc');
   assert.match(u.textContent,/Pedido a tu PC/);
+});
+test('Con una revisión nueva, compara los planos cuando se lo piden y enseña qué cambió',async()=>{
+  const plano_=(cual,zonas)=>({antes:'CL-03_RevB',ahora:'CL-03_RevC',cual,zonas});
+  const {P,manos,visto}=monta(d=>d.que==='respuesta'?{...VAN(),mira:true}:d.que==='respuesta_rellena'?{puntos:VAN().puntos,planos:[plano_('',0)],sin_antes:['CL-08.dwg']}
+    :d.que==='respuesta_compara'?{puntos:[{...VAN().puntos[0],propone:{hecho:'Se corrigió.',porque:'lo que cambió de «CL-03_RevB» a «CL-03_RevC», zona 2'}}],planos:[plano_('pv_1',2)],sin_antes:[]}:{});
+  manos.compara=cual=>{const e=new El('div');e.textContent='DIBUJO '+cual;return e};
+  const t=P.tarjeta(OBS({como:'hecho'}),manos);
+  t.boton('Preparar la respuesta').onclick();await pausa(10);
+  assert.match(t.textContent,/Hay una revisión nueva de un plano CL-03_RevB → CL-03_RevC/);
+  assert.match(t.textContent,/De «CL-08\.dwg» no encuentro la revisión de antes/);
+  assert.ok(!visto.pedido.some(x=>x.que==='respuesta_compara'),'no usa AutoCAD sin que se lo pidan');
+  t.boton('Comparar el plano').onclick();
+  assert.match(t.textContent,/Comparo tus planos con AutoCAD/);
+  await pausa(10);
+  assert.match(t.textContent,/Lo propongo por lo que cambió de «CL-03_RevB» a «CL-03_RevC», zona 2\. Revísalo/);
+  assert.equal(t.boton('Comparar el plano'),undefined);
+  t.boton('Ver qué cambió').onclick();
+  assert.match(t.textContent,/DIBUJO pv_1/);
+  assert.ok(t.boton('Cerrar'));
 });
 test('Los ajustes dicen lo que gasta y guardan lo que se marca',async()=>{
   const d={avisa:true,sola:false,callados:['x@y.test'],correo:false}, {P,manos,visto}=monta(()=>d);

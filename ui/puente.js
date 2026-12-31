@@ -672,6 +672,7 @@ function ensenaPedido(p){
       if(await LivEscenas.responde(x)===false)LivEscenas.escribe({para:x.para,asunto:x.asunto,texto:x.texto,cuenta:x.cuenta,dice:'No encuentro aquel correo en el buzón: esta respuesta sale como uno nuevo.'});
       await LivAdjuntos.mira()},
     papel:d=>ensenaPapel(d,'trabajo'),
+    compara:cual=>LivCompara.pieza(cual),
     quita:()=>{pieza.remove();aviso();miraHilos()}});
   hilo.append(deHilo(pieza,'trabajo'));
   miraHilos();

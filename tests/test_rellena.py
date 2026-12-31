@@ -3,7 +3,8 @@ import os
 import time
 from unittest import mock
 
-from nucleo import almacen, encargos, hoja, lugar, operaciones as op, pedidos, proyectos, rellena, respuestas, trabajos
+from nucleo import almacen, coteja_plano, encargos, hoja, lugar, operaciones as op, pedidos, proyectos, rellena, respuestas, trabajos
+from tests.planos import Planos, bloque, planta, texto as letra
 from tests.test_pedidos import dicho
 from tests.test_respuestas import Con as _Con
 
@@ -63,6 +64,60 @@ class CambiosTests(Con):
         self.cambio("Otro", archivo="", chat=otro, turno="u9")
         uno, = rellena.cambios(self.ficha())
         self.assertEqual((uno["que"], uno["pedido"]), ("Cambiar 1 valor", "baja el ducto principal 20 cm"), "el clic que lo aprueba no lleva palabras: vale lo último que dijo")
+
+
+class PlanosTests(Con):
+    """Lo que cambio la persona a mano, visto en el dibujo."""
+
+    def setUp(self):
+        super().setUp()
+        coteja_plano._YA.clear()
+        self.P = Planos()
+        self.plano("CL-03_RevB.dwg", 9)
+        self.plano("CL-03_RevC.dwg")
+        suyos = (self.obra / "Planos").resolve()
+        self.P[suyos / "CL-03_RevB.dwg"] = [*planta(), letra("C1", 4, 6, "SALA DE ESPERA"), bloque("D2", 5, 5.5, "VEX", TAG="VEX-2", CAUDAL="900")]
+        self.P[suyos / "CL-03_RevC.dwg"] = [*planta(), letra("C1", 4, 6, "SALA DE ESPERA"), bloque("D2", 5, 5.5, "VEX", TAG="VEX-2", CAUDAL="1200")]
+        os.utime(suyos / "CL-03_RevB.dwg", (time.time() - 9 * 86400,) * 2)
+
+    def test_it_only_compares_when_asked_and_then_proposes_with_it(self):
+        d = self.rellena()
+        self.assertEqual((d["planos"], d["sin_antes"]), ([{"antes": "CL-03_RevB", "ahora": "CL-03_RevC", "cual": "", "zonas": 0}], []))
+        self.assertEqual(self.P.pedido, [], "abrir la hoja no usa AutoCAD")
+        self.pide_claude((1, [1], "Se corrigió el caudal del extractor VEX-2 a 1200."))
+        with self.P.puesto():
+            d = self.ventana(self.p, "respuesta_compara")
+        self.assertEqual((d["planos"][0]["zonas"], d["dice"]), (1, ""))
+        uno = d["puntos"][0]["propone"]
+        self.assertEqual((uno["hecho"], uno["porque"]), ("Se corrigió el caudal del extractor VEX-2 a 1200.", "lo que cambió de «CL-03_RevB» a «CL-03_RevC», zona 1"))
+        self.assertIn("C1. Al comparar «CL-03_RevB.dwg» con «CL-03_RevC.dwg», zona 1, cerca de «SALA DE ESPERA»: Bloque «VEX» (VEX-2), CAUDAL: «900» → «1200»", str(self.red.pedidos[-1]))
+        veces, preguntas = len(self.P.pedido), len(self.red.pedidos)
+        otra = self.rellena()                     # al volver a la hoja vale lo comparado: ni AutoCAD ni Claude
+        self.assertEqual((otra["planos"], otra["puntos"][0]["propone"], len(self.P.pedido), len(self.red.pedidos)), (d["planos"], uno, veces, preguntas))
+        self.assertIn("«900» → «1200»", respuestas.usa({"hacer": False}))
+
+    def test_if_autocad_is_closed_it_says_so_and_the_rest_goes_on(self):
+        self.cambio("Limpiar capas")
+        self.pide_claude()
+        with self.P.puesto(scripts=False):
+            d = self.ventana(self.p, "respuesta_compara")
+        self.assertIn("scripts de AutoCAD", d["dice"])
+        self.assertEqual((d["planos"][0]["cual"], d["puntos"][0]["propone"]["lamina"]), ("", "CL-03 rev C"))
+
+    def test_which_plans(self):
+        self.plano("CL-07_RevA.dwg", 9)
+        self.plano("CL-07_RevB.dwg")
+        self.plano("CL-08.dwg")
+        self.plano("CL-03_RevD.dwg", donde="Recibidos por correo")
+        ficha = self.ficha()
+        de = lambda p: ([(a.name, b.name) for a, b in rellena.revisiones(p)[0]], rellena.revisiones(p)[1])      # noqa: E731
+        citadas = [{**x, "donde": "CL-03 y CL-08"} for x in ficha["puntos"]]
+        self.assertEqual(de({**ficha, "puntos": citadas}), ([("CL-03_RevB.dwg", "CL-03_RevC.dwg")], ["CL-08.dwg"]), "si todas dicen su lámina, solo esas")
+        self.assertEqual([b for _a, b in de({**ficha, "puntos": [*citadas, {"texto": "Revisar", "donde": ""}]})[0]], ["CL-03_RevC.dwg", "CL-07_RevB.dwg"], "la citada, primero")
+        self.assertEqual(de({**ficha, "proyecto": ""}), ([], []))
+
+    def test_spoken_it_is_told_there_is_something_to_compare(self):
+        self.assertIn("De «CL-03_RevC» hay una revisión de antes: con comparar_documentos", respuestas.usa({"hacer": False}))
 
 
 class LaminasTests(Con):

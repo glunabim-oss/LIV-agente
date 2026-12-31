@@ -1676,8 +1676,9 @@ CATALOGO = (
         lambda a: formatos.usa(a, _dejado), formatos.ve, ("que",), recela=lambda a: a.get("que") in ("guardar", "quitar")),
     Herramienta(
         "comparar_documentos",
-        "Compara dos Word, Excel o PDF: qué cambia, qué se añadió, qué se quitó y qué datos siguen iguales (cliente, fechas, números, montos), por si se arrastran de otro. Para «qué "
-        "cambió entre estas dos revisiones» o «revisa si quedó algo del anterior». No toca nada. Los documentos hechos sobre un formato ya te los compara LIV sola cada vez que los cambias.",
+        "Compara dos Word, Excel o PDF, o dos planos .dwg: qué cambia, qué se añadió, qué se quitó y qué datos siguen iguales (cliente, fechas, números, montos), por si se arrastran de otro. Para «qué "
+        "cambió entre estas dos revisiones» o «revisa si quedó algo del anterior». No toca nada. Los documentos hechos sobre un formato ya te los compara LIV sola cada vez que los cambias. "
+        "Con planos dice, por zonas, los textos y cotas que cambiaron, lo movido, lo nuevo y lo quitado, también lo que cambió la persona a mano, y se lo dibuja; necesita AutoCAD abierto y solo lee.",
         {"nuevo": {**TEXTO, "description": "Ruta completa del documento de ahora."},
          "anterior": {**TEXTO, "description": "Ruta completa del otro. Sin ella, la revisión anterior que tenga al lado o el formato del que salió."}},
         lambda a: coteja.compara(a.get("nuevo"), a.get("anterior"), _leido),

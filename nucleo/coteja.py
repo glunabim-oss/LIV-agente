@@ -16,7 +16,7 @@ import time
 from difflib import SequenceMatcher
 from pathlib import Path
 
-from . import agenda, archivos, edita_word, empresas, lugar, membrete, obra_chats, vinculos
+from . import agenda, archivos, coteja_plano, edita_word, empresas, lugar, membrete, obra_chats, vinculos
 from .cirugia import Paquete
 from .cuentas import letras
 from .edita_excel import Libro
@@ -438,6 +438,8 @@ def _la_de_antes(real: Path) -> Path | None:
 
 def compara(nuevo, anterior="", al_tocar=None) -> str:
     """Dos documentos, a peticion: lo que cambia, lo que se ha puesto, lo que se ha quitado y los datos que siguen igual."""
+    if any(str(r or "").strip().strip('"').lower().endswith(".dwg") for r in (nuevo, anterior)):
+        return coteja_plano.compara(nuevo, anterior, al_tocar)
     real, ahora = _lee(nuevo)
     if str(anterior or "").strip():
         otro, antes = _lee(anterior)

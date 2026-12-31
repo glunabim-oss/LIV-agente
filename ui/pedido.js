@@ -2,7 +2,7 @@
 /* Lo que piden por correo: observaciones a un proyecto o un presupuesto. La tarjeta y sus ajustes.
      LivPedido.tarjeta(p, manos)    desde que asoma hasta que queda apuntado; se repinta sola
      LivPedido.ajustes(manos)       la caja de Ajustes
-   manos = {pide(datos), ve(donde), quita(), responde(carta), contesta(id), haz(frase), papel(documento), pon(caja)}. Las tareas se apuntan con su boton; la respuesta se
+   manos = {pide(datos), ve(donde), quita(), responde(carta), contesta(id), haz(frase), papel(documento), compara(dibujo), pon(caja)}. Las tareas se apuntan con su boton; la respuesta se
    abre en la hoja del correo y la envia la persona. Los textos los han escrito otros: siempre como texto. */
 const LivPedido = (() => {
 const crea = (tag, clase, texto) => { const e = document.createElement(tag); if(clase) e.className = clase; if(texto) e.textContent = texto; return e; };
@@ -150,15 +150,44 @@ function tarjeta(p, manos){
     if(d.mira) rellena(d);
   });
   // Mira los planos sin parar a la persona: lo que ya este escribiendo no se toca.
-  async function rellena(suya){
-    dice.textContent = 'Miro lo que cambié en tus planos…';
+  async function rellena(suya, compara){
+    dice.textContent = compara ? 'Comparo tus planos con AutoCAD… Puede tardar un minuto, y mientras AutoCAD no responde.' : 'Miro lo que cambié en tus planos…';
     let d;
-    try{ d = await manos.pide({que:'respuesta_rellena', id:p.id}); }catch(e){ d = {puntos:[], dice:llano(e)}; }
+    try{ d = await manos.pide({que:compara ? 'respuesta_compara' : 'respuesta_rellena', id:p.id}); }catch(e){ d = {puntos:[], dice:llano(e)}; }
     if(hoja === null || hoja.puntos !== suya.puntos) return;
     for(const n of d.puntos || []){ const x = hoja.puntos.find(y => y.i === n.i); if(x){ toma(x, n); if(x.pinta) x.pinta(); } }
     if(d.usd > 0){ p = {...p, usd:d.usd}; if(costo) costo.textContent = cuesta(); }
+    if(d.planos){ hoja.planos = d.planos; hoja.sin_antes = d.sin_antes; }
+    if(hoja.pintaPlanos) hoja.pintaPlanos();
     if(hoja.cuenta) hoja.cuenta();
     dice.textContent = d.dice || '';
+  }
+  // Los planos con una revision nueva desde que llego el correo: lo que cambio en ellos, tambien lo hecho a mano.
+  function planos(){
+    const caja = crea('div', 'pe-planos');
+    hoja.pintaPlanos = () => {
+      const van = hoja.planos || [], faltan = van.filter(x => !x.cual).length, sin = hoja.sin_antes || [];
+      caja.hidden = !van.length && !sin.length;
+      const filas = van.map(x => {
+        const li = crea('li', '', x.antes + ' → ' + x.ahora + ' ');
+        if(x.cual && !x.zonas) li.append(crea('small', '', 'Sin cambios en el dibujo'));
+        else if(x.cual){
+          const b = boton('', 'Ver qué cambió', () => {
+            if(b.suya){ b.suya.remove(); b.suya = null; b.textContent = 'Ver qué cambió'; }
+            else{ b.suya = manos.compara(x.cual); li.append(b.suya); b.textContent = 'Cerrar'; }
+          });
+          li.append(b);
+        }
+        return li;
+      });
+      const ul = crea('ul'); ul.append(...filas);
+      const hace = faltan ? boton('', faltan === 1 ? 'Comparar el plano' : 'Comparar los ' + faltan + ' planos', () => { hace.disabled = true; rellena(hoja, true); }) : null;
+      caja.replaceChildren(...(van.length ? [crea('b', '', van.length === 1 ? 'Hay una revisión nueva de un plano' : 'Hay revisiones nuevas de ' + van.length + ' planos'), ul] : []),
+        ...(hace ? [crea('p', 'callado', 'Miro qué cambió, también lo que hiciste tú a mano. Necesito AutoCAD abierto; no toco ningún plano.'), hace] : []),
+        ...(sin.length ? [crea('p', 'callado', 'De ' + sin.map(n => '«' + n + '»').join(', ') + ' no encuentro la revisión de antes: no puedo decir qué cambió.')] : []));
+    };
+    hoja.pintaPlanos();
+    return caja;
   }
   function respondiendo(){
     const ol = crea('ol', 'pe-hechos'), cuantas = crea('p', 'callado');
@@ -183,7 +212,7 @@ function tarjeta(p, manos){
       const suyo = (campo_, marca, v) => { x[campo_] = v; x[marca] = false;
         x.quita = x.quita.filter(c => c !== campo_).concat(!v.trim() && x.propone && x.propone[campo_] ? [campo_] : []); x.notas(); };
       x.notas = () => {
-        nota(deHizo, x.mio, x.mio ? 'Lo propongo por mi cambio en ' + x.propone.porque + '. Revísalo.' : '', () => { suyo('hecho', 'mio', ''); hizo.value = ''; guarda(); });
+        nota(deHizo, x.mio, x.mio ? 'Lo propongo por ' + x.propone.porque + '. Revísalo.' : '', () => { suyo('hecho', 'mio', ''); hizo.value = ''; guarda(); });
         nota(deLamina, x.mia, x.mia ? 'La última que veo: ' + x.propone.lamina_de + '.' : x.lamina ? '' : (x.propone && x.propone.nota) || '', () => { suyo('lamina', 'mia', ''); en.value = ''; guarda(); });
       };
       x.pinta = () => { if(x.mio) hizo.value = x.hecho; if(x.mia) en.value = x.lamina; x.notas(); };
@@ -204,7 +233,7 @@ function tarjeta(p, manos){
       else if(hoja.base) manda({que:'respuesta_sobre', id:p.id, base:hoja.base, puntos:escrito(true)}, d => { hoja = null; dibuja(); manos.haz(d.frase); });
       else manda({que:'respuesta_hace', id:p.id, puntos:escrito(true)}, d => { hoja = null; p = {...p, documento:d.documento}; dibuja(); if(d.papel) manos.papel(d.papel); });
     };
-    return [[crea('p', '', 'Cuenta qué se hizo en cada una. Con eso te hago el documento, y no se envía nada.'), ol, cuantas,
+    return [[crea('p', '', 'Cuenta qué se hizo en cada una. Con eso te hago el documento, y no se envía nada.'), planos(), ol, cuantas,
       sobre ? campo('Con qué formato', sobre) : null, hoja.bases && !hoja.bases.length ? crea('p', 'callado', 'No encuentro ninguna respuesta a observaciones tuya, ni un formato con ese nombre.') : null],
       [boton('lleno', p.lejos ? 'Pedírselo a mi PC' : 'Hacer el documento', haz),
        ...(p.lejos || hoja.bases ? [] : [boton('', 'Con un formato mío', () => { const h = hoja; manda({que:'respuesta_bases', id:p.id}, d => { hoja = {...h, bases:d.bases}; dibuja(); }); })]),

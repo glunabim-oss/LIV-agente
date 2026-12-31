@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 
 from .errores import Fallo
 
@@ -269,14 +270,227 @@ using (var t = db.TransactionManager.StartTransaction())
 HUELLA_TRAZOS = "c7175b7091ca8aa314e9fea93328f42ce298f18e568c1cc45f6714e4bed2d153"
 CAMPOS_TRAZOS = {"marco", "desde", "tope", "plazo_ms"}
 
+# Para comparar dos revisiones no se abre nada en AutoCAD: se lee el archivo en su memoria, sin tocarlo y sin que salga en
+# pantalla. Son otros dos guiones que solo leen: las mismas lineas de antes, pero de un archivo, y lo que lleva dentro.
+ABRE = r'''
+using (var bd = new Database(false, true))
+{
+try { bd.ReadDwgFile((string)data["archivo"], FileOpenMode.OpenForReadAndAllShare, true, ""); }
+catch (Autodesk.AutoCAD.Runtime.Exception mal) { return new Dictionary<string, object> { ["resultado"] = "NO_SE_ABRE", ["porque"] = mal.ErrorStatus.ToString() }; }
+'''.strip() + "\n"
+TRAZOS_ARCHIVO = ABRE + re.sub(r"\bdb\.", "bd.", TRAZOS) + "}\n"
+HUELLA_TRAZOS_ARCHIVO = "235cc23f4ed61f1c04119162eabaab35dbc8cffd157da2a0323514570f26f0cd"
+
+CENSO = r'''
+int desde = (int?)data["desde"] ?? 0, tope = Math.Min((int?)data["tope"] ?? 0, 20000), plazo = Math.Min((int?)data["plazo_ms"] ?? 0, 15000);
+if (desde < 0 || tope <= 0 || plazo <= 0) return new Dictionary<string, object> { ["resultado"] = "SIN_DATOS" };
+const int LETRAS = 1500000;
+var fija = System.Globalization.CultureInfo.InvariantCulture;
+var reloj = System.Diagnostics.Stopwatch.StartNew();
+
+Func<double, string> num = v => double.IsNaN(v) || double.IsInfinity(v) ? "" : (Math.Round(v, 6) + 0.0).ToString("R", fija);
+Func<string, int, string> limpio = (s, cabe) =>
+{
+    var out_ = new System.Text.StringBuilder();
+    foreach (char c in s ?? "")
+    {
+        if (out_.Length >= cabe) break;
+        out_.Append(c == '\n' || c == '\r' ? '\n' : char.IsControl(c) ? ' ' : c);
+    }
+    return out_.ToString().Trim();
+};
+Func<string, string> resumen = s =>
+{
+    using (var suma = System.Security.Cryptography.SHA256.Create())
+        return BitConverter.ToString(suma.ComputeHash(System.Text.Encoding.UTF8.GetBytes(s)), 0, 8).Replace("-", "").ToLowerInvariant();
+};
+// La forma de un objeto sin su sitio: los puntos, contados desde el primero.
+Func<List<Point3d>, string, string> forma = (puntos, mas) =>
+{
+    var s = new System.Text.StringBuilder(mas);
+    foreach (var p in puntos)
+        foreach (var v in new[] { p.X - puntos[0].X, p.Y - puntos[0].Y, p.Z - puntos[0].Z }) s.Append(' ').Append((Math.Round(v, 4) + 0.0).ToString("R", fija));
+    return resumen(s.ToString());
+};
+Func<double, string> corto = v => (Math.Round(v, 6) + 0.0).ToString("R", fija);
+
+// De cada objeto: tipo, capa, su punto, lo que ocupa, su largo o su medida, cuantos puntos, su forma, lo que dice, su nombre y su aspecto.
+Func<Transaction, Entity, string, string[]> ficha = (t, e, hoja) =>
+{
+    var puntos = new List<Point3d>();
+    string tipo = e.GetType().Name, texto = "", nombre = "", mas = "";
+    double valor = double.NaN;
+    string x0 = "", y0 = "", x1 = "", y1 = "";
+    try { var c = e.GeometricExtents; x0 = num(c.MinPoint.X); y0 = num(c.MinPoint.Y); x1 = num(c.MaxPoint.X); y1 = num(c.MaxPoint.Y); puntos.Add(c.MinPoint); puntos.Add(c.MaxPoint); }
+    catch (Autodesk.AutoCAD.Runtime.Exception) { }
+    var caja = puntos.ToList();
+    try
+    {
+        if (e is DBText letra) { texto = letra.TextString; puntos = new List<Point3d> { letra.Position }; mas = corto(letra.Height) + " " + corto(letra.Rotation); }
+        else if (e is MText parrafo) { texto = parrafo.Text; puntos = new List<Point3d> { parrafo.Location }; mas = corto(parrafo.TextHeight) + " " + corto(parrafo.Rotation); }
+        else if (e is Table tabla)
+        {
+            var filas = new List<string>();
+            int largo = 0;
+            for (int f = 0; f < tabla.Rows.Count && largo < 6000; f++)
+            {
+                var celdas = new List<string>();
+                for (int k = 0; k < tabla.Columns.Count; k++) { string dice_ = ""; try { dice_ = tabla.Cells[f, k].TextString; } catch (System.Exception) { } celdas.Add(limpio(dice_, 200).Replace('\n', ' ')); }
+                filas.Add(string.Join(" | ", celdas));
+                largo += filas[filas.Count - 1].Length;
+            }
+            texto = string.Join("\n", filas);
+            puntos = new List<Point3d> { tabla.Position };
+            mas = tabla.Rows.Count + "x" + tabla.Columns.Count;
+        }
+        else if (e is BlockReference bloque)
+        {
+            var suyo = (BlockTableRecord)t.GetObject(bloque.IsDynamicBlock ? bloque.DynamicBlockTableRecord : bloque.BlockTableRecord, OpenMode.ForRead);
+            nombre = suyo.Name;
+            var datos = new List<string>();
+            foreach (ObjectId id in bloque.AttributeCollection)
+                if (!id.IsErased && t.GetObject(id, OpenMode.ForRead) is AttributeReference dato && !string.IsNullOrWhiteSpace(dato.TextString)) datos.Add(limpio(dato.Tag, 60) + "=" + limpio(dato.TextString, 200).Replace('\n', ' '));
+            texto = string.Join("\n", datos);
+            var escala = bloque.ScaleFactors;
+            mas = corto(bloque.Rotation) + " " + corto(escala.X) + " " + corto(escala.Y) + " " + corto(escala.Z);
+            puntos = new List<Point3d> { bloque.Position };
+            // Uno dinamico cambia de medida sin cambiar de nombre. Lo que ocupa va tambien con sus letras: de ellas no cuenta.
+            if (bloque.IsDynamicBlock)
+                foreach (DynamicBlockReferenceProperty p in bloque.DynamicBlockReferencePropertyCollection)
+                    if (p.PropertyName != "Origin") mas += " " + p.PropertyName + "=" + (p.Value is double d ? corto(d) : Convert.ToString(p.Value, fija));
+        }
+        else if (e is Dimension cota)
+        {
+            valor = cota.Measurement;
+            texto = string.IsNullOrEmpty(cota.DimensionText) || cota.DimensionText == "<>" ? "" : cota.DimensionText;
+            mas = corto(valor);
+        }
+        else if (e is MLeader llamada) { if (llamada.ContentType == ContentType.MTextContent && llamada.MText != null) texto = llamada.MText.Text; }
+        else if (e is Hatch trama) { nombre = trama.PatternName; mas = trama.PatternName + " " + trama.NumberOfLoops; try { valor = trama.Area; mas += " " + corto(valor); } catch (Autodesk.AutoCAD.Runtime.Exception) { } }
+        else if (e is Viewport ventana)
+        {
+            valor = ventana.CustomScale;
+            puntos = new List<Point3d> { ventana.CenterPoint };
+            mas = corto(ventana.Width) + " " + corto(ventana.Height) + " " + corto(ventana.CustomScale);
+        }
+        else if (e is Polyline poli)
+        {
+            puntos = new List<Point3d>();
+            var s = new System.Text.StringBuilder(poli.Closed ? "c" : "a");
+            for (int i = 0; i < poli.NumberOfVertices; i++) { puntos.Add(poli.GetPoint3dAt(i)); if (poli.GetBulgeAt(i) != 0.0) s.Append(' ').Append(i).Append(':').Append(corto(poli.GetBulgeAt(i))); }
+            mas = s.ToString();
+            valor = poli.Length;
+        }
+        else if (e is Circle circulo) { puntos = new List<Point3d> { circulo.Center }; valor = circulo.Radius; mas = corto(valor); }
+        else if (e is Arc arco) { puntos = new List<Point3d> { arco.Center, arco.StartPoint, arco.EndPoint }; valor = arco.Length; mas = corto(arco.Radius); }
+        else if (e is Line recta) { puntos = new List<Point3d> { recta.StartPoint, recta.EndPoint }; valor = recta.Length; }
+        else if (e is Curve curva && !(e is Ray) && !(e is Xline))
+        {
+            double ini = curva.StartParam, fin = curva.EndParam;
+            puntos = new List<Point3d>();
+            for (int k = 0; k <= 16; k++) puntos.Add(curva.GetPointAtParameter(ini + (fin - ini) * k / 16));
+            valor = curva.GetDistanceAtParameter(fin) - curva.GetDistanceAtParameter(ini);
+        }
+    }
+    catch (System.Exception) { }
+    if (puntos.Count == 0) puntos = caja;
+    if (puntos.Count == 0) puntos.Add(Point3d.Origin);
+    return new[] { e.Handle.ToString(), tipo, limpio(e.Layer, 255), hoja, num(puntos[0].X), num(puntos[0].Y), x0, y0, x1, y1, num(valor), puntos.Count.ToString(fija),
+        forma(puntos, tipo + " " + nombre + " " + mas), limpio(texto, 6000), limpio(nombre, 255), e.ColorIndex.ToString(fija) + " " + limpio(e.Linetype, 80) + (e.Visible ? "" : " oculto") };
+};
+
+using (var bd = new Database(false, true))
+{
+    try { bd.ReadDwgFile((string)data["archivo"], FileOpenMode.OpenForReadAndAllShare, true, ""); }
+    catch (Autodesk.AutoCAD.Runtime.Exception mal) { return new Dictionary<string, object> { ["resultado"] = "NO_SE_ABRE", ["porque"] = mal.ErrorStatus.ToString() }; }
+    using (var t = bd.TransactionManager.StartTransaction())
+    {
+        var todos = new List<KeyValuePair<string, ObjectId>>();
+        foreach (DBDictionaryEntry una in (DBDictionary)t.GetObject(bd.LayoutDictionaryId, OpenMode.ForRead))
+        {
+            var hoja = (Layout)t.GetObject(una.Value, OpenMode.ForRead);
+            bool primera = !hoja.ModelType;
+            foreach (ObjectId id in (BlockTableRecord)t.GetObject(hoja.BlockTableRecordId, OpenMode.ForRead))
+            {
+                if (id.IsErased) continue;
+                // La primera ventana de una presentacion es la propia hoja: cambia con solo acercar la vista.
+                if (primera && id.ObjectClass.Name == "AcDbViewport") { primera = false; continue; }
+                todos.Add(new KeyValuePair<string, ObjectId>(hoja.ModelType ? "" : limpio(hoja.LayoutName, 120), id));
+            }
+        }
+        todos = todos.OrderBy(x => x.Key, StringComparer.Ordinal).ThenBy(x => x.Value.Handle.Value).ToList();
+        const char CAMPO = (char)31, FILA = (char)30;
+        var sale = new System.Text.StringBuilder();
+        int i = desde, sin = 0;
+        for (; i < todos.Count && i - desde < tope && sale.Length < LETRAS && reloj.ElapsedMilliseconds < plazo; i++)
+        {
+            if (!(t.GetObject(todos[i].Value, OpenMode.ForRead) is Entity e)) { sin++; continue; }
+            sale.Append(string.Join(CAMPO.ToString(), ficha(t, e, todos[i].Key))).Append(FILA);
+        }
+        var dice = new Dictionary<string, object> { ["resultado"] = "LEIDO", ["total"] = todos.Count, ["sigue"] = i < todos.Count ? i : -1, ["sin"] = sin };
+        if (desde == 0)
+        {
+            var bloques = new Dictionary<string, object>();
+            var fuera = new Dictionary<string, object>();
+            var ocultas = new List<string>();
+            bool enteros = true;
+            foreach (ObjectId id in (LayerTable)t.GetObject(bd.LayerTableId, OpenMode.ForRead))
+            {
+                var capa = (LayerTableRecord)t.GetObject(id, OpenMode.ForRead);
+                if (capa.IsOff || capa.IsFrozen) ocultas.Add(limpio(capa.Name, 255));
+            }
+            var reloj2 = System.Diagnostics.Stopwatch.StartNew();
+            foreach (ObjectId id in (BlockTable)t.GetObject(bd.BlockTableId, OpenMode.ForRead))
+            {
+                var bloque = (BlockTableRecord)t.GetObject(id, OpenMode.ForRead);
+                if (bloque.IsLayout || bloque.IsAnonymous || bloque.Name.StartsWith("*") || bloque.Name.Contains("|")) continue;
+                if (bloque.IsFromExternalReference) { fuera[limpio(bloque.Name, 255)] = limpio(bloque.PathName, 400); continue; }
+                if (bloques.Count >= 3000 || reloj2.ElapsedMilliseconds > 5000) { enteros = false; break; }
+                var dentro = new System.Text.StringBuilder();
+                foreach (ObjectId suyo in bloque)
+                {
+                    if (suyo.IsErased || !(t.GetObject(suyo, OpenMode.ForRead) is Entity e)) continue;
+                    var f = ficha(t, e, "");
+                    dentro.Append(f[1]).Append('|').Append(f[2]).Append('|').Append(f[4]).Append('|').Append(f[5]).Append('|').Append(f[12]).Append('|').Append(f[13]).Append('\n');
+                }
+                bloques[limpio(bloque.Name, 255)] = resumen(dentro.ToString());
+            }
+            dice["bloques"] = bloques;
+            dice["bloques_enteros"] = enteros;
+            dice["fuera"] = fuera;
+            dice["ocultas"] = ocultas;
+            dice["unidad"] = bd.Insunits.ToString();
+        }
+        var junto = new System.IO.MemoryStream();
+        var crudo = System.Text.Encoding.UTF8.GetBytes(sale.ToString());
+        using (var prensa = new System.IO.Compression.GZipStream(junto, System.IO.Compression.CompressionLevel.Optimal, true)) prensa.Write(crudo, 0, crudo.Length);
+        dice["datos"] = Convert.ToBase64String(junto.ToArray());
+        return dice;
+    }
+}
+'''.strip() + "\n"
+HUELLA_CENSO = "f154bcda0421b82db6c6c998682f35dcc26b3927540582ac3ef8c631e1beeacd"
+CAMPOS_CENSO = {"archivo", "desde", "tope", "plazo_ms"}
+
+
+def _lee(texto: str, huella: str, campos: set[str], datos: dict) -> dict:
+    if hashlib.sha256(texto.encode("utf-8")).hexdigest() != huella:
+        raise Fallo("El guion que lee el plano no es el que viene con LIV. No lo uso.", "GUION_TOCADO", 500)
+    if sobra := set(datos) - campos:
+        raise ValueError(f"el guion no conoce «{sorted(sobra)[0]}»")
+    return {"code": texto, "data": datos, "usage_context": "project"}
+
 
 def orden_trazos(**datos) -> dict:
-    """Lo que se manda para leer las lineas. No cambia nada del dibujo."""
-    if hashlib.sha256(TRAZOS.encode("utf-8")).hexdigest() != HUELLA_TRAZOS:
-        raise Fallo("El guion que lee el plano no es el que viene con LIV. No lo uso.", "GUION_TOCADO", 500)
-    if sobra := set(datos) - CAMPOS_TRAZOS:
-        raise ValueError(f"el guion no conoce «{sorted(sobra)[0]}»")
-    return {"code": TRAZOS, "data": datos, "usage_context": "project"}
+    """Lo que se manda para leer las lineas: las del dibujo de delante o, con `archivo`, las de ese. No cambia nada."""
+    if "archivo" in datos:
+        return _lee(TRAZOS_ARCHIVO, HUELLA_TRAZOS_ARCHIVO, CAMPOS_TRAZOS | {"archivo"}, datos)
+    return _lee(TRAZOS, HUELLA_TRAZOS, CAMPOS_TRAZOS, datos)
+
+
+def orden_censo(**datos) -> dict:
+    """Lo que se manda para saber que lleva dentro un archivo. No lo abre en pantalla ni lo cambia."""
+    return _lee(CENSO, HUELLA_CENSO, CAMPOS_CENSO, datos)
 
 
 def orden(para: str = "test", **datos) -> dict:

@@ -852,6 +852,22 @@ tus proyectos. LIV también lo ve y lo corrige antes de darlo por hecho.
   que cambia, lo nuevo, lo que ya no está y lo que sigue igual.
 - La comparación se hace en este PC y no cuesta nada.
 
+QUÉ CAMBIÓ ENTRE DOS REVISIONES DE UN PLANO. «¿Qué cambió en CL-03 entre la B y
+la C?» compara los dos .dwg, objeto por objeto, también lo que hiciste tú a mano.
+- Te dice, por zonas y con el recinto que tienen cerca, los textos y cotas que
+  cambiaron, los datos de los bloques (un caudal), lo que se movió y cuánto, lo
+  nuevo y lo que ya no está. Los cambios de capa van aparte.
+- Lo dibuja: en rojo lo que ya no está, en verde lo nuevo y en azul lo que
+  cambió, con cada zona numerada. Pulsa una zona para verla de cerca.
+- Sin decir con cuál, usa la revisión anterior que haya en su carpeta.
+- Si el plano entero se movió o se escaló, lo dice una vez y compara lo demás.
+- Necesita AutoCAD abierto, con un dibujo cualquiera, y sus scripts encendidos en
+  «Conexiones». Lee los archivos sin abrirlos en pantalla ni tocarlos. Mientras
+  lee, AutoCAD no responde: unos segundos, o un minuto si son muy grandes.
+- Compara lo guardado: si tienes cambios sin guardar, te avisa.
+- Las referencias externas las nombra, pero no mira dentro. Si los dos archivos
+  no vienen uno del otro (lo volviste a exportar), compara por sitio y lo dice.
+
 ESTADOS DE PAGO QUE SIGUEN AL ANTERIOR. LIV lleva la cuenta de cada proyecto:
 los honorarios, lo que has pedido cobrar y lo que queda. «Hazme el estado de
 pago del 40 % por la entrega de planos» sale de tu último estado de pago de ese
@@ -1366,13 +1382,21 @@ encima de la lista de correos.
     planos y modelos de ese proyecto desde que llegó el correo, y te propone qué
     se hizo. También mira la carpeta del proyecto y pone la última revisión de
     cada lámina. Cada propuesta dice de dónde sale; la cambias o la quitas.
-    - Lo que hayas cambiado tú a mano no lo sabe. Lo que no consta que quedara
-      hecho, tampoco lo propone.
+    - Lo que no consta que quedara hecho no lo propone.
     - Si no hay ninguna lámina más nueva que el correo, te avisa.
     - Redactarlo cuesta uno o dos céntimos de Claude, una vez por cada cambio
       nuevo. Mirar las láminas no gasta.
     - De Revit no consta el archivo: cuenta lo hecho en un chat de «Trabajar» que
       esté en la carpeta del proyecto.
+  . LO QUE CAMBIASTE TÚ A MANO. Si hay una revisión de un plano más nueva que el
+    correo, arriba sale «Comparar el plano». Lo compara con la que observaron y
+    te propone también qué se hizo con lo que ve distinto. «Ver qué cambió»
+    enseña el dibujo.
+    - Necesita AutoCAD abierto, con un dibujo cualquiera, y sus scripts
+      encendidos en «Conexiones». Mientras lee, AutoCAD no responde.
+    - Tienen que estar las dos revisiones en la carpeta del proyecto, como
+      CL-03_RevB.dwg y CL-03_RevC.dwg. Si guardas siempre encima del mismo
+      archivo, no hay con qué comparar, y lo dice.
   . «Hacer el documento» deja un Word en Documentos\LIV, con el logo de la
     empresa del proyecto. Lo hace tu PC y no gasta. Si lo repites, queda como la
     revisión siguiente.

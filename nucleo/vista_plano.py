@@ -17,6 +17,7 @@ import io
 import json
 import re
 import struct
+import threading
 import uuid
 
 from . import lugar
@@ -27,12 +28,23 @@ GUARDA = 60
 CABE = 40_000_000                                 # letras ya abiertas: con mas, algo no va bien
 MARGEN = .015
 TIPOS = {1: "lineas", 2: "cajas", 3: "bordes"}
-GRUPOS = ("queda", "capa", "borra", "mal")
+GRUPOS = ("queda", "capa", "borra", "mal", "nuevo", "cambio")
 NOMBRE = re.compile(r"pv_[0-9a-f]{12}d?")
+_DEJADO = threading.local()                      # el dibujo que deja un paso sin permiso, para colgarlo debajo de su linea
 
 
 def nuevo() -> str:
     return "pv_" + uuid.uuid4().hex[:12]
+
+
+def deja(cual: str) -> None:
+    _DEJADO.cual = cual
+
+
+def recoge() -> str:
+    """El dibujo que ha dejado el paso que acaba de hacerse, una vez."""
+    cual, _DEJADO.cual = getattr(_DEJADO, "cual", ""), ""
+    return cual
 
 
 # ───── El encuadre ─────

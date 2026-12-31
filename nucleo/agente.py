@@ -27,7 +27,7 @@ from collections import deque
 
 from . import herramientas as caja
 from . import diario as _diario
-from . import aprendido, averias, correo, cuaderno, documentos, ejecuta_correo, en_nube, figuras, formatos, habilidades, hilo, informes, lugar, manejo, membrete, memoria, nube, paginas, personalidad, permiso, previa, programas, reparto, respuestas, taller, trabajos_vista, vista, vozpro
+from . import aprendido, averias, correo, cuaderno, documentos, ejecuta_correo, en_nube, figuras, formatos, habilidades, hilo, informes, lugar, manejo, membrete, memoria, nube, paginas, personalidad, permiso, previa, programas, reparto, respuestas, taller, trabajos_vista, vista, vista_plano, vozpro
 from .errores import Fallo
 from .propuesta import huella
 from .habla import MARCAS, consulta, sin_marcas
@@ -855,6 +855,7 @@ class Agente:
                 emite(caja.con_tema({"t": "accion", "ve": ve, "ok": False, "dice": str(exc)}, mano))
                 return str(exc), True
         vista.limpia()
+        vista_plano.recoge()
         try:
             salida = mano.hace(args)
         except Fallo as exc:
@@ -872,7 +873,8 @@ class Agente:
         if mano.trae_ajeno(args):
             self.ajeno = True                     # hasta que empiece otra conversacion
         hechos.append(ve)
-        emite(caja.con_tema({"t": "accion", "ve": ve, "ok": True, "sale": mano.sale}, mano, args))
+        dibujo = vista_plano.recoge()
+        emite(caja.con_tema({"t": "accion", "ve": ve, "ok": True, "sale": mano.sale, **({"plano": dibujo} if dibujo else {})}, mano, args))
         return salida if isinstance(salida, list) else str(salida), False
 
     def _tropieza(self, mano, args: dict, codigo, averia: str = "") -> None:

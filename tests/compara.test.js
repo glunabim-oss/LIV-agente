@@ -57,3 +57,30 @@ test('sin haber vuelto a leer el plano no hay «Después»: se dice, y lo que se
   assert.match(v.caja.textContent,/Medía 10 × 5\. Previsto: 100 × 50/);
   assert.doesNotMatch(v.caja.textContent,/ahora mide/);
 });
+const REV=(mas={})=>({v:1,tipo:'revisiones',titulo:'CL-03_RevC.dwg',que:'Qué cambió',hoja:[100,50],nombres:{antes:'CL-03_RevB',despues:'CL-03_RevC'},general:['Pasó de la capa «0» a «M»: 3 objetos'],mas:0,iguales:9,
+  antes:{grupos:{queda:{lineas:[[0,0,10,0]]}},cuenta:{queda:9,borra:2,cambio:1},avisos:[]},despues:{grupos:{queda:{lineas:[[0,0,10,0]]}},cuenta:{queda:9,cambio:1,nuevo:1},avisos:[]},
+  zonas:Array.from({length:8},(_,i)=>({n:i+1,hoja:i===7?'CL-03':'',cerca:i?[]:['<b>SALA</b>','BOX 3'],lineas:['Texto «'+i+'» → «x»'],...(i===7?{}:{aro:[10*i,5,2]})})),...mas});
+const todos=(e,tag)=>[...(e.tag===tag?[e]:[]),...e.children.flatMap(k=>todos(k,tag))];
+test('Dos revisiones: cada lado con su nombre y, debajo, lo que pasó zona por zona',async()=>{
+  const v=await abre(REV());
+  assert.deepEqual([v.antes.textContent,v.despues.textContent,v.despues.atributos['aria-pressed']],['CL-03_RevB','CL-03_RevC','true']);
+  assert.equal(v.pie(),'2 ya no están1 nuevo1 cambiado9 iguales','lo que se quitó se ve también aquí');
+  v.antes.onclick();
+  assert.equal(v.pie(),'2 ya no están1 cambiado9 iguales');
+  assert.doesNotMatch(v.caja.textContent,/previsto|Leído del plano|Mide/i,'aquí nadie va a cambiar nada');
+  assert.match(v.caja.textContent,/Pasó de la capa «0» a «M»: 3 objetos1cerca de «<b>SALA<\/b>», «BOX 3»Texto «0» → «x»2Zona 2Texto «1»/);
+  assert.doesNotMatch(v.caja.textContent,/Texto «6»/);
+  todos(v.caja,'button').find(b=>b.textContent==='Ver las otras 2 zonas').onclick;
+  const ol=todos(v.caja,'ol')[0], zona=todos(ol,'button')[0];
+  zona.onclick();zona.onclick();
+  assert.equal(ol.children.length,6);
+});
+test('Lo de una presentación no se puede acercar, y sin dibujo queda lo dicho',async()=>{
+  const v=await abre(REV({zonas:REV().zonas.slice(7),mas:3}));
+  assert.equal(todos(todos(v.caja,'ol')[0],'button').length,0);
+  assert.match(v.caja.textContent,/Presentación «CL-03»/);
+  assert.match(v.caja.textContent,/Y 3 zonas más con cambios pequeños/);
+  const w=await abre(REV({antes:undefined,despues:undefined}));
+  assert.match(w.caja.textContent,/No he podido dibujarlo, pero esto es lo que cambió/);
+  assert.match(w.caja.textContent,/Texto «0» → «x»/);
+});
