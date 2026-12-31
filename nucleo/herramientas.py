@@ -17,7 +17,7 @@ from typing import Callable
 
 from .errores import Fallo
 from .propuesta import Propuesta
-from . import (agenda, aprendido, aprueba_acta, archivos, avisos, balance, buzones, cobros, consumo, contactos, correo, coteja, cuaderno, declara, diario, documentos, edita, ejecuta_correo, encargos, entrega, entregado, figuras, formatos, gemela,
+from . import (agenda, aprendido, aprueba_acta, archivos, avisos, balance, buzones, cobros, consumo, contactos, correo, coteja, cuaderno, cuenta_obra, declara, diario, documentos, edita, ejecuta_correo, encargos, entrega, entregado, figuras, formatos, gemela,
                graba_reunion, habilidades, hilo, historial, informes, iniciativa, manejo, membrete, memoria, monday, monday_agentes, monday_tablero, obra_chats, pagado, papel, paginas, pantallas, para_pc, pc,
                pedidos, personalidad, plano, programas, proyectos, remite, repartir, reuniones, reuniones_vista, rutinas, tablero, taller, tareas, tiempo, vinculos, vista, whatsapp)
 
@@ -1682,6 +1682,28 @@ CATALOGO = (
         lambda a: coteja.compara(a.get("nuevo"), a.get("anterior"), _leido),
         lambda a: "comparar documentos · " + _corta(Path(str(a.get("nuevo") or "").replace("\\", "/")).name, 50),
         ("nuevo",), sale=True, mancha=lambda a: whatsapp.es_chat({"ruta": a.get("nuevo")}) or whatsapp.es_chat({"ruta": a.get("anterior")})),
+    Herramienta(
+        "estado_de_pago",
+        "Los estados de pago de un proyecto y su cuenta: cuánto son los honorarios, qué se ha pedido cobrar y cuánto queda. Para «hazme el estado de pago del 40 %», «el siguiente», «el anticipo», "
+        "«¿cuánto queda por cobrar de…?» usa SIEMPRE esta, no `formato` ni escribir_archivo. siguiente: hace el documento sobre el último de ese proyecto y te da todas las cifras calculadas; "
+        "tú solo las pones con editar_word o editar_excel, sin calcular nada. La primera vez de un proyecto te enseña su último documento para que digas de ahí el total y lo ya cobrado. "
+        "ver: cómo va. quitar: uno que al final no se cobra (solo el último), o sin `n` la cuenta entera, si se apuntó mal. No es registrar que han pagado: eso es registrar_pago.",
+        {"que": {**TEXTO, "enum": ["siguiente", "ver", "quitar"]},
+         "proyecto": {**TEXTO, "description": "Su ID o su nombre. Sin él, el del chat donde estamos."},
+         "porcentaje": {"type": "number", "description": "Lo que se cobra ahora, en % del total. Es lo de este estado de pago, no el acumulado: si dice «hasta el 70 %», réstale lo que lleva."},
+         "monto": {"type": "number", "description": "O lo que se cobra ahora, en dinero."},
+         "resto": {"type": "boolean", "description": "true: todo lo que queda («el saldo», «el último»)."},
+         "concepto": {**TEXTO, "description": "Por qué se cobra, si lo dice: «Anticipo», «Entrega de planos»."},
+         "total": {"type": "number", "description": "Los honorarios enteros. Solo la primera vez, o si el encargo ha cambiado."},
+         "moneda": {**TEXTO, "enum": ["$", "UF", "US$", "€"]},
+         "antes": {"type": "array", "description": "Solo la primera vez: los estados de pago ya hechos, por orden.",
+                   "items": {"type": "object", "properties": {"concepto": TEXTO, "porcentaje": {"type": "number"}, "monto": {"type": "number"},
+                                                              "fecha": {**TEXTO, "description": "AAAA-MM-DD, si consta."}, "archivo": {**TEXTO, "description": "Su ruta, si la sabes."}}}},
+         "archivo": {**TEXTO, "description": "Solo si quiere que se haga sobre otro documento que no es el último."},
+         "nombre": {**TEXTO, "description": "Cómo se llama el archivo, si lo dice. Si no, «EP-02 ID-0000 NOMBRE»."},
+         "n": {"type": "integer", "description": "Al quitar, cuál."},
+         "otro": {"type": "boolean", "description": "true solo si pide a propósito uno igual al que ya se hizo hoy."}},
+        lambda a: cuenta_obra.usa(a, _dejado), cuenta_obra.ve, ("que",), sale=True),
 )
 
 # La busqueda en internet la hace Anthropic en sus servidores: aqui solo se pide.
@@ -1716,7 +1738,7 @@ SIN_TEMA = ("recordar", "olvidar", "habilidad", "guardar_habilidad", "borrar_hab
             "abrir", "ver_pantalla", "ejecutar", "usar_el_pc", "plano_autocad",
             # Un documento se ve en la misma conversacion (papel.py): no hay que irse a «Archivos».
             "escribir_archivo", "editar_word", "editar_excel", "pdf_de_revision",
-            "cambios_en_planos", "repartir", "informe", "lo_aprendido", "al_pc", "ordenar_chats", "membrete", "formato", "comparar_documentos")
+            "cambios_en_planos", "repartir", "informe", "lo_aprendido", "al_pc", "ordenar_chats", "membrete", "formato", "comparar_documentos", "estado_de_pago")
 # Con estas se esta trabajando: la ventana pasa a «Trabajar», que es donde se ve lo que se va haciendo.
 TRABAJA = ("usar_programa", "usar_el_pc", "modelar_aparte", "plano_autocad", "informe")
 _TEMA = {nombre: tema_ for tema_, nombres in TEMAS.items() for nombre in nombres}

@@ -15,7 +15,7 @@ function nodo(tag){
   return e;
 }
 const ids={},soltadas=[];
-const P=vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../ui/papel.js'),'utf8')+'\n;LivPapel',
+const P=vm.runInNewContext(['cuenta.js','papel.js'].map(n=>fs.readFileSync(path.join(__dirname,'../ui/'+n),'utf8')).join('\n')+'\n;LivPapel',
   {document:{createElement:nodo,getElementById:id=>ids[id]||(ids[id]=nodo('div'))},URL:{revokeObjectURL:u=>soltadas.push(u)},setTimeout});
 const todos=(e,tag)=>[...(e.tag===tag?[e]:[]),...e.hijos.flatMap(h=>todos(h,tag))];
 const boton=(e,t)=>todos(e,'button').find(b=>b.textContent===t);

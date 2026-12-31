@@ -1,0 +1,44 @@
+'use strict';
+// node --test tests/cuenta.test.js
+// La cuenta de un proyecto (ui/cuenta.js): en la tarjeta de un estado de pago y en la ficha del proyecto.
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+function nodo(tag){
+  const e={tag,className:'',hijos:[],_t:'',style:{},append(...x){e.hijos.push(...x.map(h=>typeof h==='string'?{textContent:h,hijos:[]}:h))},setAttribute(){}};
+  Object.defineProperty(e,'textContent',{get:()=>e._t+e.hijos.map(h=>h.textContent).join(' '),set:v=>{e._t=v;e.hijos=[]}});
+  return e;
+}
+const relojes=[], L=vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../ui/cuenta.js'),'utf8')+'\n;LivCuenta',{document:{createElement:nodo},setTimeout:f=>relojes.push(f)});
+const todos=(e,f)=>[...(f(e)?[e]:[]),...e.hijos.flatMap(h=>todos(h,f))], texto=l=>l.map(e=>e.textContent).join(' ');
+const boton=(l,t)=>l.flatMap(e=>todos(e,x=>x.tag==='button'&&x.textContent===t))[0];
+const C={id:'a',n:2,este:'$1.200.000',pct:'40 %',total:'$3.000.000',acumulado:'$2.100.000',lleva:'70 %',saldo:'$900.000',barra:[30,40],mal:[]};
+
+test('La tarjeta dice qué cobro es, por dónde va y qué queda, con su barra a medida',()=>{
+  const l=L.tarjeta(C,{});
+  assert.match(texto(l),/N\.º 2 · \$1\.200\.000 40 %.*Pedido \$2\.100\.000 \(70 %\) de \$3\.000\.000 · quedan \$900\.000/s);
+  assert.deepEqual([...l].flatMap(e=>todos(e,x=>/^hn-(antes|este)$/.test(x.className))).map(x=>x.style.width),['30%','40%']);
+  assert.doesNotMatch(texto(l),/no dice lo mismo/);
+  assert.equal(L.tarjeta(null,{}).length,0);
+});
+test('Si el documento no dice la cuenta, se ve; y quitarlo pide dos clics',()=>{
+  let fuera=0;
+  const l=L.tarjeta({...C,mal:['El saldo dice $1 y es $2.']},{quita:()=>fuera++});
+  assert.match(texto(l),/El documento no dice lo mismo que la cuenta: El saldo dice \$1 y es \$2\./);
+  boton(l,'No lo cobro').onclick();assert.equal(fuera,0);
+  relojes.pop()();assert.ok(boton(l,'No lo cobro'),'si no se confirma, vuelve a como estaba');
+  boton(l,'No lo cobro').onclick();boton(l,'¿Quitarlo de la cuenta?').onclick();assert.equal(fuera,1);
+});
+test('En el proyecto salen todos; cada uno se abre y solo se quita el último',()=>{
+  const hecho=[], c={total:'$3.000.000',acumulado:'$2.100.000',lleva:'70 %',saldo:'$900.000',barra:[70,0],
+    pagos:[{id:'b',n:2,concepto:'<img src=x>',pct:'40 %',monto:'$1.200.000',fecha:'hoy',archivo:'EP-02.docx'},{id:'a',n:1,concepto:'',pct:'30 %',monto:'$900.000',fecha:'',archivo:''}]};
+  const l=L.ficha(c,{abre:id=>hecho.push(['abre',id]),quita:id=>hecho.push(['quita',id])});
+  assert.match(texto(l),/Honorarios \$3\.000\.000.*Queda \$900\.000.*N\.º 2.*<img src=x>.*N\.º 1/s);
+  assert.equal(l.flatMap(e=>todos(e,x=>x.tag==='button')).length,2);
+  boton(l,'Abrir').onclick();boton(l,'Quitar').onclick();boton(l,'¿Seguro?').onclick();
+  assert.deepEqual(hecho,[['abre','b'],['quita','b']]);
+  assert.match(texto(L.ficha({...c,pagos:[]},{})),/Ninguno todavía/);
+  assert.equal(L.ficha(null,{}).length,0);
+});

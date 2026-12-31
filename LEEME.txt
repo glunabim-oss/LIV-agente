@@ -838,6 +838,24 @@ tus proyectos. LIV también lo ve y lo corrige antes de darlo por hecho.
   que cambia, lo nuevo, lo que ya no está y lo que sigue igual.
 - La comparación se hace en este PC y no cuesta nada.
 
+ESTADOS DE PAGO QUE SIGUEN AL ANTERIOR. LIV lleva la cuenta de cada proyecto:
+los honorarios, lo que has pedido cobrar y lo que queda. «Hazme el estado de
+pago del 40 % por la entrega de planos» sale de tu último estado de pago de ese
+proyecto, con el número que sigue, la fecha de hoy, lo anterior, el acumulado y
+el saldo.
+- La primera vez busca tu último estado de pago en la carpeta del proyecto y en
+  Documentos\LIV, y toma de ahí el total y lo ya cobrado. Si no está escrito, te
+  lo pregunta: no lo supone.
+- Las cuentas las hace el programa, no Claude. Cada vez que cambia el documento
+  mira que diga esas cifras; si una no cuadra, lo ves en la tarjeta.
+- No deja pasar del 100 %. Si el encargo creció, dile el total nuevo.
+- En la ficha del proyecto, en «Finanzas», están todos: cada uno se abre, y el
+  último se quita si al final no se cobra. Quitarlo no borra el documento.
+- «¿Cuánto queda por cobrar de…?» también vale. En $, UF, US$ o €.
+- Es lo que has pedido cobrar, no lo que te han pagado: eso está en tu banco y
+  en Monday. LIV no emite la boleta ni la factura, ni cambia nada en Monday.
+- La cuenta se queda en este PC y entra en la copia de seguridad.
+
 ARCHIVAR UN ENTREGABLE: «archiva la memoria como entregable del hospital».
 Guarda una copia en la carpeta «Entregables» del proyecto, con su revisión, y
 lo apunta en la bitácora. Te lo enseña antes y espera tu clic. Nunca pisa una

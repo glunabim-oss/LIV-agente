@@ -338,7 +338,7 @@ class CatalogoTests(unittest.TestCase):
                           "preparar_whatsapp", "leer_chat", "leer_pagina", "moverse", "mostrar", "proyectos_de_carpetas", "monday",
                           "monday_anotar", "monday_agente", "monday_responder", "monday_subir", "consumo", "mirar_web", "guardar_catalogo",
                           "cuaderno", "apuntar_cuaderno", "resumen_y_avisos", "usar_el_pc", "modelar_aparte",
-                          "colocar_ventana", "registrar_pago", "pedido_de_correo", "plano_autocad", "cambios_en_planos", "repartir", "informe", "entregas", "apuntar_entrega", "pagos", "lo_aprendido", "al_pc", "ordenar_chats", "membrete", "formato", "comparar_documentos"])
+                          "colocar_ventana", "registrar_pago", "pedido_de_correo", "plano_autocad", "cambios_en_planos", "repartir", "informe", "entregas", "apuntar_entrega", "pagos", "lo_aprendido", "al_pc", "ordenar_chats", "membrete", "formato", "comparar_documentos", "estado_de_pago"])
         self.assertEqual(herramientas.para_claude(herramientas.CATALOGO),
                          herramientas.para_claude(herramientas.CATALOGO))
 
@@ -356,6 +356,7 @@ class CatalogoTests(unittest.TestCase):
                          {"ver_pantalla", "usar_el_pc",                          # lo que se ve en la pantalla
                           "plano_autocad", "cambios_en_planos",                  # las capas de su plano
                           "comparar_documentos",                                 # lo que dicen dos de sus documentos
+                          "estado_de_pago",                                      # lo que cobra en cada proyecto
                           "leer_archivo", "tiempo_que_hace",                     # la ciudad del panel
                           "lo_hablado",                                          # lo de otro día vuelve a viajar
                           "mirar_archivo",                                       # la imagen o las páginas, tal cual

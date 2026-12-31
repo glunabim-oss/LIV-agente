@@ -145,8 +145,9 @@ def _cambia(archivo, cambios, clases, que, con, tope, al_tocar) -> str:
         destino = real if mia else _hueco(real)
         _guarda(destino, datos, encima=mia)
         _recuerda(destino, datos, None if mia else real)
-    from . import coteja                          # el de los formatos, que ya usa este
+    from . import coteja, cuenta_obra             # los dos usan este modulo
     coteja.sigue(real, destino)
+    cuenta_obra.sigue(real, destino)
     if al_tocar:
         al_tocar(destino, "escrito")
     if mia:
@@ -155,7 +156,7 @@ def _cambia(archivo, cambios, clases, que, con, tope, al_tocar) -> str:
         cabeza = f"Hecho en una copia: {destino}. El original queda como estaba."
         if _abierto(real):
             notas = [f"Tienes el original abierto en {que}: he partido de lo último que guardaste.", *notas]
-    return "\n".join([cabeza, *("- " + h for h in hechos), *(("Conviene saber: " + n) for n in dict.fromkeys(notas))]) + coteja.nota(destino)
+    return "\n".join([cabeza, *("- " + h for h in hechos), *(("Conviene saber: " + n) for n in dict.fromkeys(notas))]) + coteja.nota(destino) + cuenta_obra.nota(destino)
 
 
 def word(archivo, cambios, al_tocar=None) -> str:

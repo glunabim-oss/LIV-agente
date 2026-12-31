@@ -279,7 +279,7 @@ const HOJAS = {resumen:'caResumen', chats:'caChats', tareas:'caTareas', archivos
 function ficha(f, o){
   for(const b of $('caHojas').children){
     b.setAttribute('aria-pressed', String(b.dataset.hoja === o.hoja));
-    if(b.dataset.hoja === 'finanzas') b.hidden = !(f.alli || f.pagos && (f.pagos.lista.length || f.pagos.sueltos.length));
+    if(b.dataset.hoja === 'finanzas') b.hidden = !(f.alli || f.cuenta || f.pagos && (f.pagos.lista.length || f.pagos.sueltos.length));
   }
   for(const [n, id] of Object.entries(HOJAS)) $(id).hidden = n !== o.hoja;
   $('caTrae').hidden = !f.solo_monday;
@@ -289,6 +289,7 @@ function ficha(f, o){
   $('caOtra').textContent = f.entrega_alli ? 'En Monday pone otra fecha: ' + f.entrega_alli + '.' : '';
   $('caOtra').hidden = !f.entrega_alli;
   resumen(f); en_monday(f); acordado(f); reunidas(f); trabajado(f); actividad(f); dinero(f, o); LivEntregado.pinta(f);
+  $('caCuenta').replaceChildren(...LivCuenta.ficha(f.cuenta, {abre:id => manos.manda({n:f.n, cuenta:{abre:id}}), quita:id => manos.manda({n:f.n, cuenta:{quita:id}})}));
   $('caPagos').replaceChildren(...LivCobro.registrados(f, {manda:manos.manda, monday:manos.monday, abre:manos.pago}));
 }
 function arranca(m){ manos = m; }

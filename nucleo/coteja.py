@@ -33,6 +33,7 @@ _MES = "|".join(MESES)
 ROTULOS = re.compile(r"(?:nombre (?:del |de la )?)?(cliente|mandante|senor(?:es|a)?|sr\.?a?|sres\.?|atencion|at\.?n?\.?|obra|proyecto|direccion|ubicacion|domicilio|comuna|ciudad|contrato|orden de compra|"
                      r"o\.?c\.?|factura|boleta|cotizacion|presupuesto|referencia|ref\.?|asunto|periodo|mes|fecha|vencimiento|plazo|validez|rut|r\.u\.t\.?|contacto|correo|e-?mail|telefono|fono|"
                      r"solicitado por|licitacion|razon social|giro|estado de pago)\b[\w\s./()º°-]{0,24}")
+DEL_DIA = re.compile(r"fecha|periodo|mes\b|vencimiento|plazo|estado de pago|factura|boleta")
 CON_LETRAS = re.compile(r"(?:nombre|cliente|mandante|sen|sr|sres|at|obra|proyecto|direccion|ubicacion|domicilio|comuna|ciudad|asunto|contacto|solicitado|razon|giro)\b")
 CABEZA = re.compile(r"(?:partida|descripcion|detalle|item|cantidad|cant|unidad|un|avance|monto|valor|total|subtotal|precio|importe|observacion(?:es)?|estado|fecha|n|numero|cliente|obra|proyecto|"
                     r"especialidad|responsable|porcentaje|acumulado|anterior|actual|saldo|iva|neto)\b[\w\s.%$()/º°-]{0,20}")
@@ -285,13 +286,13 @@ def _llano(lista: list[dict]) -> str:
     return " " + " ".join(re.sub(r"[^a-z0-9-]+", " ", agenda._plano(t["texto"])) for t in lista) + " "
 
 
-def apunta(destino: Path, base, clase: str, con: str, formato="", proyecto="") -> None:
+def apunta(destino: Path, base, clase: str, con: str, formato="", proyecto="", mismo=False) -> None:
     """Este documento se acaba de hacer sobre ese otro. Que no se pueda comparar no impide hacerlo."""
     try:
         lista = trozos(base, clase)
         suyos = list(dict.fromkeys((d["clase"], d["vale"]) for d in datos(lista)))[:CABEN]
         nombra = sorted({o["vale"] for o in _otros(lista, {}, _llano(lista))})
-        uno = {"con": str(con)[:80], "formato": str(formato or ""), "datos": [list(s) for s in suyos], "nombra": nombra[:40], "sello": _sello(lista), "suyo": _suyo(proyecto), "bien": [], "t": int(time.time())}
+        uno = {"con": str(con)[:80], "formato": str(formato or ""), "datos": [list(s) for s in suyos], "nombra": nombra[:40], "sello": _sello(lista), "suyo": _suyo(proyecto), "bien": [], "mismo": bool(mismo), "t": int(time.time())}
     except Fallo:
         return
     with CERROJO:
@@ -335,6 +336,8 @@ def _iguales(uno: dict, lista: list[dict]) -> list[dict]:
             continue
         vistos.add(clave)
         sale.append({**d, "id": _id(d)})
+    if uno.get("mismo"):                          # sigue al suyo de antes: el cliente y sus datos son los mismos, y los montos los mira cuenta_obra
+        sale = [d for d in sale if d["clase"] in ("fecha", "numero", "otro") or d["clase"] == "rotulo" and DEL_DIA.match(d["vale"])]
     return [d for d in sale if d["id"] not in bien]          # al final: lo dado por bueno tapa tambien lo que lo repite
 
 

@@ -13,7 +13,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import archivos, coteja, edita, hilo, lugar, miniatura, pc
+from . import archivos, coteja, cuenta_obra, edita, hilo, lugar, miniatura, pc
 from .errores import Fallo
 
 ES = re.compile(r"d_[0-9a-f]{12}")
@@ -98,7 +98,7 @@ def lee(cual: str) -> dict:
     if x.get("cerrado"):
         return {"id": cual, "cerrado": True}
     real = _real(x)
-    return {"id": cual, "nombre": real.name, "coteja": coteja.mira(real), "clase": CLASES[real.suffix.lower()], "carpeta": real.parent.name, "sello": _sello(real),
+    return {"id": cual, "nombre": real.name, "coteja": coteja.mira(real), "cuenta": cuenta_obra.estado(real), "clase": CLASES[real.suffix.lower()], "carpeta": real.parent.name, "sello": _sello(real),
             "lista": _vista(cual, real).is_file(), "abierto": edita._abierto(real)}
 
 
@@ -179,6 +179,9 @@ def desde_ventana(dato: dict, al_tocar=None) -> dict:
         return {**lee(cual), "dice": ""}
     if hace == "bien":                            # un dato marcado que si es de este documento, o que va siempre igual
         coteja.bien(_real(_uno(cual)), dato.get("dato"), dato.get("siempre") is True)
+        return lee(cual)
+    if hace == "no_cobra":                        # ese estado de pago al final no se cobra
+        cuenta_obra.quita_de_ruta(_real(_uno(cual)))
         return lee(cual)
     if hace == "cierra":
         _uno(cual)

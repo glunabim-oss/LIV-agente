@@ -145,8 +145,9 @@ def quita(cual, empresa="") -> dict:
     return f
 
 
-def nuevo(cual="", archivo="", nombre="", contenido="", empresa="", proyecto="", al_tocar=None) -> str:
-    """Un documento que empieza siendo el formato. Queda como copia de LIV, asi que lo que se le cambie va en el mismo archivo."""
+def nuevo(cual="", archivo="", nombre="", contenido="", empresa="", proyecto="", al_tocar=None, continua="") -> str:
+    """Un documento que empieza siendo el formato. Queda como copia de LIV, asi que lo que se le cambie va en el mismo archivo.
+    `continua`: es el siguiente de uno del mismo proyecto, y esto es lo que hay que cambiarle."""
     if not str(cual or "").strip() and not str(archivo or "").strip():
         raise Fallo("Di sobre qué formato, en `formato`, o qué `archivo`.", "FORMATO_ARCHIVO", 400)
     if str(cual or "").strip():
@@ -164,7 +165,7 @@ def nuevo(cual="", archivo="", nombre="", contenido="", empresa="", proyecto="",
         datos = doc.paquete.hecho()
     destino = Path(archivos.nuevo("", str(nombre or "").strip() or (f["nombre"] if f else edita._revision(base.stem)[0]), clase, datos))
     edita._recuerda(destino, datos)
-    coteja.apunta(destino, base, clase, f["nombre"] if f else base.name, f["id"] if f else "", proyecto)
+    coteja.apunta(destino, base, clase, f["nombre"] if f else base.name, f["id"] if f else "", proyecto, bool(continua))
     if al_tocar:
         al_tocar(destino, "escrito")
     partes = [f"Hecho en {destino}, sobre {dicho}: lleva su encabezado, su letra y sus tablas."]
@@ -180,7 +181,7 @@ def nuevo(cual="", archivo="", nombre="", contenido="", empresa="", proyecto="",
     if str(contenido or "").strip():
         partes.append("El texto es el que has dado. Revisa que el encabezado y el pie no lleven datos de otro documento: léelo con leer_archivo." + coteja.nota(destino))
     else:
-        partes.append(DATOS + f" Con {'editar_excel' if clase in edita.EXCEL else 'editar_word'} sobre esa misma ruta, todo en una llamada. Esto es lo que lleva ahora:\n\n"
+        partes.append((continua or DATOS) + f" Con {'editar_excel' if clase in edita.EXCEL else 'editar_word'} sobre esa misma ruta, todo en una llamada. Esto es lo que lleva ahora:\n\n"
                       + str(archivos.leer(str(destino))))
     return "\n".join(partes)
 

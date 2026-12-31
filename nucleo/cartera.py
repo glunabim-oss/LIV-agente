@@ -10,7 +10,7 @@ from __future__ import annotations
 import datetime as dt
 import re
 
-from . import agenda, aprueba_acta, cobros, correo, empresas, entregado, formatos, lugar, membrete, monday, monday_api, monday_areas, monday_proyectos, monday_tablero, obra_chats, pagado, pc, proyectos, reunion, reuniones_vista, tareas, vinculos
+from . import agenda, aprueba_acta, cobros, correo, cuenta_obra, empresas, entregado, formatos, lugar, membrete, monday, monday_api, monday_areas, monday_proyectos, monday_tablero, obra_chats, pagado, pc, proyectos, reunion, reuniones_vista, tareas, vinculos
 from .errores import Fallo
 
 CONGELADO = re.compile(r"congelad|en pausa|pausad|suspendid|paralizad|stand.?by", re.I)
@@ -123,7 +123,7 @@ def viste(base: dict, elegido=None, ahora: dt.datetime | None = None) -> dict:
                  "acordado": aprueba_acta.de_proyecto(o["p"]["id"] if o["p"] else 0, hoy),
                  "entregado": entregado.vista(o["p"], hoy), "pagos": pagado.vista(o["p"], cobros.siguen()),
                  "enlace": vinculos.enlace(o, obras), "correos": vinculos.correos(o, obras, correo.a_mano()), "cambios": vinculos.cambios(o, obras),
-                 "trabajado": obra_chats.vista(o, obras)}
+                 "trabajado": obra_chats.vista(o, obras), "cuenta": None if lugar.nube() else cuenta_obra.vista(o)}
         ficha["entrega_larga"] = agenda.fecha_larga(dt.date.fromisoformat(ficha["entrega"])) if ficha["entrega"] else ""
         otra = o["m"]["dia"] if o["p"] and o["m"] else ""
         ficha["entrega_alli"] = agenda.fecha_larga(dt.date.fromisoformat(otra)) if otra and otra != ficha["entrega"] else ""
@@ -165,6 +165,12 @@ def desde_ventana(dato: dict) -> dict:
     if dato.get("pago"):
         pagado.desde_ventana({**dato["pago"], "n": dato.get("n")} if isinstance(dato["pago"], dict) else {})
         return panel(proyectos._solo_numero(dato.get("n")), proyectos._ULTIMO["vez"])
+    if isinstance(dato.get("cuenta"), dict):
+        o = next((o for o in vinculos.obras() if str(_clave(o)) == str(dato.get("n"))), None)
+        if o is None or lugar.nube():
+            raise Fallo("Ese proyecto ya no está.", "PROYECTO_NADA", 404)
+        cuenta_obra.desde_ventana(o, dato["cuenta"])
+        return panel(dato["n"] if o["p"] is None else proyectos._solo_numero(dato["n"]), proyectos._ULTIMO["vez"])
     if dato.get("enlaza") is not None or dato.get("suelta"):
         n = proyectos._solo_numero(dato.get("n"))
         vinculos.suelta(n) if dato.get("suelta") else vinculos.enlaza(n, dato["enlaza"])

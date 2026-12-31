@@ -68,7 +68,7 @@ function cotejo(c, nombre, cambia, bien){
 
 function tarjeta(d, manos, ya){
   const t = crea('section', 'pa pa-boceto vd'), dice = crea('p', 'callado'), sub = crea('p', 'callado'), caja = crea('div', 'vd-marco'), marco = boton('vd-ver', '', () => { if(d.paginas) grande(d, n => manos.foto(d.id, n), pagina); });
-  const barra = crea('div', 'mq-barra'), donde = crea('span', 'vd-donde'), pie = crea('div', 'pa-abajo'), cabeza = crea('div', 'mq-cabeza'), igual = crea('div', 'vd-coteja');
+  const barra = crea('div', 'mq-barra'), donde = crea('span', 'vd-donde'), pie = crea('div', 'pa-abajo'), cabeza = crea('div', 'mq-cabeza'), igual = crea('div', 'vd-coteja'), cuenta = crea('div', 'vd-cuenta');
   let pagina = 1, pedido = 0, puesta = '', sello = '', ocupado = false;
   t.ariaLabel = 'Documento ' + d.nombre;
   dice.setAttribute('role', 'status');
@@ -113,6 +113,8 @@ function tarjeta(d, manos, ya){
       try{ pon(await manos.pide({id:d.id, hace:'bien', dato, siempre})); }catch(e){ di(llano(e), true); }
     });
     igual.replaceChildren(...hay); igual.hidden = !hay.length;
+    const cobra = LivCuenta.tarjeta(d.cuenta, {quita:async () => { try{ pon(await manos.pide({id:d.id, hace:'no_cobra'})); di('Quitado de la cuenta. El documento sigue aquí.'); }catch(e){ di(llano(e), true); } }});
+    cuenta.replaceChildren(...cobra); cuenta.hidden = !cobra.length;
   }
   async function prepara(){
     const mio = ++pedido;
@@ -158,8 +160,8 @@ function tarjeta(d, manos, ya){
     boton('', 'Carpeta', () => haz({hace:'carpeta'})),
     boton('', 'Cerrar', async () => { try{ await manos.pide({id:d.id, hace:'cierra'}); }catch(e){ di(llano(e), true); return; } quita(); }));
   caja.append(marco);
-  igual.hidden = true;
-  t.append(cabeza, pie, dice, igual, caja, barra);              // los botones, arriba: lo primero que se busca es sacarlo
+  igual.hidden = cuenta.hidden = true;
+  t.append(cabeza, pie, dice, cuenta, igual, caja, barra);              // los botones, arriba: lo primero que se busca es sacarlo
   rotulo();
   vivas.add(t);
   // De un chat que se vuelve a abrir: lo que ya este hecho se ve; lo demas espera a que lo pidas, que cada vista arranca Word.

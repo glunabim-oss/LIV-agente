@@ -443,7 +443,16 @@ summary.icono::-webkit-details-marker{display:none}
 .ca-trae button{flex:none}
 #caDinero{max-width:1000px}
 /* Los pagos registrados desde LIV: cuanto, de que cuota y como esta en Monday. */
-#caPagos:not(:empty){margin-bottom:18px}
+#caPagos:not(:empty),#caCuenta:not(:empty){margin-bottom:18px}
+.hn-caja{max-width:760px}
+.hn-caja dl{display:flex;flex-wrap:wrap;gap:6px 34px;margin:4px 0 0}
+.hn-caja dt{font-size:12.5px;color:var(--apagado)}
+.hn-caja dd{margin:0;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--texto)}
+.hn-caja ul{margin:0;padding:0;list-style:none}
+.panel li.hn-uno{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:8px 0;border-top:1px solid var(--borde)}
+.hn-uno .hn-que{flex:1 1 260px;font-size:13.5px}
+.panel .hn-uno b{font-size:15px}
+.hn-uno button{padding:3px 8px;border:0;background:none;font:inherit;font-size:13.5px;color:var(--enlace);cursor:pointer}
 .panel li.rg-uno{display:block;padding:10px 0;border-top:1px solid var(--borde)}
 .rg-uno p{margin:0;font-size:13.5px;color:var(--suave);overflow-wrap:anywhere}
 .rg-uno .rg-cuanto{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px}
