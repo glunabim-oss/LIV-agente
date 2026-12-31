@@ -110,6 +110,12 @@ test('Clientes: lo retenido para comparar con su certificado, y un clic lleva a 
   assert.equal(v.ids.boVeLibro['aria-pressed'],'true');
 });
 
+test('Una cobrada se ve cobrada, en el mes y en el libro, y «SII» se escribe en mayúsculas',async()=>{
+  const p=PANEL({del_mes:MES({origen:'Oficial, del SII'}),boletas:[BOLETA({como:'cobrada',cobro:'Cobrada'})],libro:LIBRO({filas:[FILA({como:'cobrada',dice:'Cobrada'})]})});
+  for(const x of ['boVeMes','boVeLibro']){const v=await abre(p,null,x);assert.match(v.ids.boLista.todos().find(e=>e.tag==='b'&&e.textContent==='Cobrada').className,/bien/,x)}
+  assert.match((await abre(p)).lista(),/Datos del mes: oficial, del SII\./);
+});
+
 test('Pasar a Excel deja el archivo y un botón para abrirlo',async()=>{
   const v=await abre(PANEL(),d=>d.que==='excel'?{panel:PANEL(),dice:'Hecho: está en C:\\Libro.xlsx',hecho:true}:{},'boVeLibro');
   await v.pulsa('boLista','Pasar a Excel');

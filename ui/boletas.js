@@ -100,6 +100,7 @@ const elige_anio = p => { const s = opciones(p.libro.anios.map(a => [String(a), 
 const a_excel = p => boton('', 'Pasar a Excel', () => haz({que:'excel', anio:p.libro.anio}));
 const cifras = lista => crea('div', 'bo-cifras', ...lista.map(([t, n, nota]) => crea('div', '', crea('span', '', t), crea('strong', '', n), crea('small', '', nota))));
 const nada = () => crea('p', 'callado', 'Aún no hay boletas de este año. Descarga el «Informe mensual de boletas emitidas» en el SII y tráelo con «Importar informe».');
+const COBRO = {cobrada:'bien', en_parte:'ojo', de_mas:'ojo'};
 const plata = (t, k, mas) => [t, 'n' + (mas ? ' ' + mas : ''), x => x[k]];
 const CIFRAS = [plata('Bruto', 'bruto'), plata('Retenido', 'retenido', 'imp'), plata('Cód. 152', 'ppm', 'imp'), plata('Líquido', 'liquido', 'seg'), plata('Cobrado', 'cobrado', 'seg'), plata('Por cobrar', 'saldo')];
 const sumas = s => [s.bruto, s.retenido, s.ppm, s.liquido, s.cobrado, s.saldo];
@@ -118,7 +119,7 @@ function el_libro(p){
   const l = p.libro, f = l.filtro, con = (k, nombre, todos, lista) => { const s = opciones([['', todos], ...lista], f[k]); s.ariaLabel = nombre; s.onchange = () => ve({filtro:{...f, [k]:s.value}}); return s; };
   const s = [crea('div', 'bo-mes', elige_anio(p), con('mes', 'Mes', 'Todos los meses', l.elige.meses), con('quien', 'Cliente', 'Todos los clientes', l.elige.quienes), con('como', 'Cobro', 'Cobradas y sin cobrar', l.elige.como), a_excel(p))];
   if(!l.filas.length) return [...s, f.mes || f.quien || f.como ? crea('p', 'callado', 'Ninguna boleta cumple eso.') : nada()];
-  s.push(tabla('Libro de honorarios', [['N.º', 'n', b => String(b.folio)], ['Fecha', '', b => b.fecha], ['Cliente', 'ancha', de_quien], ['Trabajo', 'ancha seg', b => crea('span', 'bo-quien', crea('span', 'dos', b.glosa), crea('span', '', b.proyecto))], ...CIFRAS, ['Cobro', '', b => chapa(b.dice, {cobrada:'bien', en_parte:'ojo', de_mas:'ojo'}[b.como] || 'gris')]], l.filas,
+  s.push(tabla('Libro de honorarios', [['N.º', 'n', b => String(b.folio)], ['Fecha', '', b => b.fecha], ['Cliente', 'ancha', de_quien], ['Trabajo', 'ancha seg', b => crea('span', 'bo-quien', crea('span', 'dos', b.glosa), crea('span', '', b.proyecto))], ...CIFRAS, ['Cobro', '', b => chapa(b.dice, COBRO[b.como] || 'gris')]], l.filas,
     {abre:abre_boleta, clase:b => b.vale ? '' : 'nula', hoy:b => v.lado.id === b.id, total:['', 'Total', cuantas(l.total.boletas, 'boleta', 'boletas') + (l.total.anuladas ? ', ' + cuantas(l.total.anuladas, 'anulada', 'anuladas') : ''), '', ...sumas(l.total), '']}));
   if(l.de_mas) s.push(crea('p', 'callado', 'Te han pagado ' + l.total.de_mas + ' de más. No se resta de lo que falta por cobrar.'));
   return s;
@@ -168,7 +169,7 @@ function preparada(b){
 function fila(b){
   const f = crea('li', 'bo-fila' + (v.lado.id === b.id ? ' elegida' : '') + (b.estado === 'anulada' ? ' nula' : ''));
   const abre = boton('bo-abre', '', () => mira({que:'boleta', id:b.id}));
-  const como = b.estado !== 'vigente' ? chapa(b.estado_dice, b.estado === 'anulada' ? 'gris' : 'ojo') : chapa(b.cobro, {entera:'bien', de_mas:'ojo', parte:'ojo'}[b.como] || 'gris');
+  const como = b.estado !== 'vigente' ? chapa(b.estado_dice, b.estado === 'anulada' ? 'gris' : 'ojo') : chapa(b.cobro, COBRO[b.como] || 'gris');
   abre.append(crea('span', 'bo-quien', crea('b', '', b.nombre), crea('span', '', ['n.º ' + b.folio, b.modalidad === 'receptor' ? 'te retienen' : b.modalidad === 'emisor' ? 'pagas tú' : 'no consta quién paga', b.proyecto].filter(Boolean).join(' · '))),
     crea('em', '', b.fecha), crea('strong', '', b.bruto), crea('span', 'bo-como', b.prueba ? chapa('Práctica', 'prueba') : null, como, b.ojo.length ? chapa('OJO', 'ojo') : null));
   f.append(abre);
@@ -199,7 +200,7 @@ function el_mes(p){
   sale.push(crea('h4', '', 'Boletas de ' + m.nombre));
   if(p.boletas.length) sale.push(crea('ul', 'bo-lista', ...p.boletas.map(fila)));
   else sale.push(crea('p', 'callado', 'No tengo ninguna de este mes. Descarga el «Informe mensual de boletas emitidas» en el SII y suéltalo aquí con «Importar informe».'));
-  sale.push(crea('p', 'callado', 'Datos del mes: ' + m.origen.toLowerCase() + '.' + (m.informes.length ? ' Último informe: ' + m.informes[m.informes.length - 1].cuando + '.' : '')));
+  sale.push(crea('p', 'callado', 'Datos del mes: ' + m.origen.charAt(0).toLowerCase() + m.origen.slice(1) + '.' + (m.informes.length ? ' Último informe: ' + m.informes[m.informes.length - 1].cuando + '.' : '')));
   return sale;
 }
 
