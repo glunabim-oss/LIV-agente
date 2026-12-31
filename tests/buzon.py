@@ -259,7 +259,7 @@ class _Imap(socketserver.StreamRequestHandler):
                 continue
             cuerpo, nombre = None, ""
             campos = re.search(r"BODY(\.PEEK)?\[HEADER\.FIELDS \(([^)]*)\)\]", que)
-            entero = re.search(r"BODY(\.PEEK)?\[\](<0\.(\d+)>)?", que)
+            entero = re.search(r"BODY(\.PEEK)?\[\](<(\d+)\.(\d+)>)?", que)
             if campos:
                 c = email.message_from_bytes(m["crudo"], policy=email.policy.compat32)
                 pide = campos.group(2).split()
@@ -267,8 +267,9 @@ class _Imap(socketserver.StreamRequestHandler):
                                   for n, v in c.items() if n.upper() in pide) + b"\r\n"
                 nombre = f"BODY[HEADER.FIELDS ({campos.group(2)})]"
             elif entero:
-                cuerpo = m["crudo"][:int(entero.group(3))] if entero.group(3) else m["crudo"]
-                nombre = "BODY[]" + ("<0>" if entero.group(3) else "")
+                desde, cuanto = (int(entero.group(3)), int(entero.group(4))) if entero.group(2) else (0, len(m["crudo"]))
+                cuerpo = m["crudo"][desde:desde + cuanto]
+                nombre = "BODY[]" + (f"<{desde}>" if entero.group(2) else "")
             if (campos or entero) and not (campos or entero).group(1):
                 m["marcas"].add("\\Seen")                     # leer sin PEEK marca el correo: asi se nota
             sueltos = [f"UID {m['uid']}"]

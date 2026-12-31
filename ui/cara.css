@@ -1525,6 +1525,8 @@ body.soltar .redacta .lleva{outline:2px dashed var(--acento);outline-offset:6px;
 .lectura>.forma-de{align-self:flex-start;flex:none;font-size:13px;color:var(--enlace)}
 /* El texto del correo, tal cual llega: como texto, con sus saltos de linea. */
 .carta-texto{flex:1;font-size:15.5px;line-height:1.65;color:var(--texto);white-space:pre-wrap;overflow-wrap:anywhere;max-width:76ch}
+/* Lo que casi siempre tarda menos que un parpadeo no se dice hasta que se nota. */
+.co-llega{animation:asoma .2s .25s both}
 .hacer{display:flex;flex-wrap:wrap;gap:10px;padding-top:6px}
 /* Lo que se hace con el correo abierto se queda a la vista aunque el correo sea largo o traiga muchas fotos. */
 .lectura>.hacer{
@@ -1535,6 +1537,7 @@ body.soltar .redacta .lleva{outline:2px dashed var(--acento);outline-offset:6px;
   min-height:44px;padding:0 18px;border:1px solid var(--borde-vivo);border-radius:12px;background:var(--tarjeta);cursor:pointer;
   font-size:14.5px;color:var(--suave);transition:border-color .2s,color .2s;
 }
+.hacer button:disabled{opacity:.5;cursor:default}
 .hacer button:hover{border-color:var(--acento-claro);color:var(--texto)}
 .hacer .lleno{background:var(--degradado);border-color:transparent;color:var(--sobre-acento);font-weight:700}
 .hacer .lleno:hover{color:var(--sobre-acento);filter:brightness(1.08)}

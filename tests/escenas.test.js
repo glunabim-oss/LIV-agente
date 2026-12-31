@@ -307,7 +307,7 @@ test('Al enseñar un correo se pide ese, y una sola vez',async()=>{
   const v=abre(()=>null);
   v.E.paso({tema:'correo',ok:true,ve:'mostrar correo · 12',correo:{abre:12,carpeta:''}});await v.espera();
   assert.equal(v.E.cual(),'correo');
-  assert.deepEqual(v.pedido,[{cual:'correo',abre:12,carpeta:''}]);
+  assert.deepEqual(v.pedido,[{cual:'correo',abre:12,carpeta:'',ya:true}]);
 });
 
 // ───── El correo ─────
@@ -343,9 +343,12 @@ test('Un clic en un correo lo pide por su número y su carpeta, y se lee ahí co
   const v=abre(d=>({cuenta:CUENTA,lista,abierto:d.abre?ABIERTO({adjuntos:[{i:1,nombre:'planos.pdf',peso:'1,2 MB',guarda:true}]}):null}));
   v.E.pon('correo');await v.espera();
   v.ids.correos.children[0].onclick();
-  assert.equal(v.ids.correoDice.textContent,'Abriendo el correo…');
+  // El clic se nota al momento, con lo que ya dice la lista.
+  assert.equal(v.ids.abierto.textContent,'Reunión de obraDe Juan PérezAbriendo el correo…');
+  assert.equal(v.ids.correos.children[0].className,'carta nueva elegida');
+  assert.equal(v.ids.correoDice.hidden,true,'la lista no se mueve');
   await v.espera();
-  assert.deepEqual(v.pedido.at(-1),{cual:'correo',abre:2,carpeta:'Bandeja de entrada'});
+  assert.deepEqual(v.pedido.at(-1),{cual:'correo',abre:2,carpeta:'Bandeja de entrada',ya:true});
   assert.equal(v.ids.correos.children[0].className,'carta nueva elegida');
   const [sobre,adjuntos,guardado,texto,hacer]=v.ids.abierto.children;
   assert.match(sobre.textContent,/^Reunión de obraDe Juan Pérez <juan@acme\.test>Para Ana Ruiz/);
@@ -985,7 +988,7 @@ test('La ficha enseña lo último que te ha escrito esa persona, y un clic lo ab
   assert.equal(v.ids.pNota.value,'a medias');
   nuevo.onclick();await v.espera();
   assert.equal(v.E.cual(),'correo');
-  assert.deepEqual(v.pedido.at(-1),{cual:'correo',abre:7,carpeta:'Bandeja de entrada'},'se abre ese correo, no solo el buzón');
+  assert.deepEqual(v.pedido.at(-1),{cual:'correo',abre:7,carpeta:'Bandeja de entrada',ya:true},'se abre ese correo, no solo el buzón');
   assert.match(v.ids.abierto.textContent,/Reunión de obra/);
 });
 
@@ -1051,7 +1054,7 @@ test('Una conversación es una sola fila, con cuántos son y quiénes; sus mensa
   caja().children[0].onclick();
   assert.deepEqual(caja().children.slice(1).map(b=>b.children[0].textContent),['María López','Luis Ortega']);
   caja().children[2].onclick();await v.espera();
-  assert.deepEqual(v.pedido.at(-1),{cual:'correo',abre:2,carpeta:'Bandeja de entrada'});
+  assert.deepEqual(v.pedido.at(-1),{cual:'correo',abre:2,carpeta:'Bandeja de entrada',ya:true});
   assert.ok(!v.ids.correos.etiquetas.includes('b ')&&LLANA.test(v.ids.correos.textContent));
 });
 
@@ -1841,7 +1844,7 @@ test('En «Actividad» salen sus correos y lo que LIV ha cambiado, como texto',a
   assert.equal(v.ids.caCorreos.children[0].textContent,'<b>Dudas</b>Luis Ortega · ayer');
   assert.deepEqual([v.ids.caCambios.children[0].className,v.ids.caCambios.children[0].textContent],['ca-cambio bien','Centrar el planoPlanta.dwg · Hoy, 10:00Hecho y comprobado.']);
   v.ids.caCorreos.children[0].children[0].onclick();await v.espera();
-  assert.deepEqual(v.pedido.at(-1),{cual:'correo',abre:4,carpeta:'INBOX'});
+  assert.deepEqual(v.pedido.at(-1),{cual:'correo',abre:4,carpeta:'INBOX',ya:true});
 });
 
 test('Uno que solo está en Monday se ve con su avance, sus etapas y sus tareas, y se trae con un clic',async()=>{
@@ -2430,7 +2433,7 @@ test('Responder abre la hoja desde la cuenta que recibió ese correo',async()=>{
   v.E.pon('correo');await v.espera();
   await v.ids.correoCuentas.children[1].onclick();
   v.ids.correos.children[0].onclick();await v.espera();
-  assert.deepEqual(v.pedido.at(-1),{cual:'correo',abre:1,carpeta:H+': Bandeja de entrada'});
+  assert.deepEqual(v.pedido.at(-1),{cual:'correo',abre:1,carpeta:H+': Bandeja de entrada',ya:true});
   const busca=(e,t)=>e.tag==='button'&&e.textContent===t?e:e.children.map(k=>busca(k,t)).find(Boolean);
   busca(v.ids.abierto,'Responder').onclick();
   assert.deepEqual([v.ids.rDesdeFila.hidden,v.ids.rDesde.value,v.ids.rDesde.disabled],[false,H,true]);
@@ -2472,8 +2475,10 @@ test('Cuando llega un correo la bandeja que se mira se pone al día sin cerrar e
 test('La carpeta que se mira se pone al día sola: al entrar en Correo y cada minuto, aunque no salte ningún aviso',async()=>{
   const pide=[];let nueva=null;
   const v=abre(buzonDe),b=v.E._.buzon;
-  v.manos.repasaCorreo=async d=>{pide.push(plano(d));return {lista:nueva}};
+  const trae=[];
+  v.manos.repasaCorreo=async d=>{if(d.adelanta){trae.push(plano(d));return {}}pide.push(plano(d));return {lista:nueva}};
   v.E.pon('correo');await v.espera();
+  assert.deepEqual(trae,[{adelanta:plano(b.vista.lista.correos.map(c=>c.n)),carpeta:b.vista.lista.carpeta}],'los de la lista, para que al pulsarlos ya estén');
   assert.deepEqual(pide,[{sitio:'entrada',cuantos:25,cuenta:A}],'al entrar, por detrás de lo que ya había');
   v.E.pinta({});await v.espera();
   assert.equal(pide.length,1,'antes del minuto no');
@@ -2491,4 +2496,22 @@ test('El código de un proyecto no se repite si su nombre ya lo lleva',()=>{
   const v=abre();
   const c=(nombre,codigo)=>v.caja.LivEmpresas.codigo({nombre,codigo});
   assert.deepEqual([c('ID-0201 EDIFICIO LOS AROMOS','ID-0201'),c('Torre Norte','P-014'),c('Torre Norte',''),c('ID-02010 TORRE','ID-0201')],['','P-014','','ID-0201']);
+});
+
+test('De un correo grande se lee primero el texto; sus adjuntos llegan después, y si se abrió otro no lo pisan',async()=>{
+  const lista=LISTA([CORREO(2,'Juan Pérez','Planos'),CORREO(3,'María López','Otro')]),llegan=[];
+  const entero=ABIERTO({adjuntos:[{i:1,nombre:'planos.pdf',peso:'8 MB',guarda:true}]});
+  const v=abre(d=>d.resto?new Promise(si=>llegan.push(si)):({cuenta:CUENTA,lista,abierto:d.abre===3?ABIERTO({n:3,asunto:'Otro'}):d.abre?ABIERTO({a_medias:true}):null}));
+  const di=t=>v.ids.abierto.textContent.includes(t),b=t=>v.ids.abierto.children.at(-1).children.find(x=>x.textContent===t);
+  v.E.pon('correo');await v.espera();
+  v.ids.correos.children[0].onclick();await v.espera();
+  assert.deepEqual(v.pedido.at(-1),{cual:'correo',abre:2,carpeta:'Bandeja de entrada',resto:true});
+  assert.ok(di('Hola Ana:')&&di('Trayendo sus adjuntos'));
+  assert.equal(b('Reenviar').disabled,true,'sin sus adjuntos no se reenvía');
+  llegan.shift()({abierto:entero});await v.espera();
+  assert.ok(di('planos.pdf')&&!di('Trayendo'));assert.ok(!b('Reenviar').disabled);
+  v.ids.correos.children[0].onclick();await v.espera();
+  v.ids.correos.children[1].onclick();await v.espera();
+  llegan.shift()({abierto:entero});await v.espera();
+  assert.ok(di('Otro')&&!di('planos.pdf'));
 });

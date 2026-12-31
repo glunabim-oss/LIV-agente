@@ -546,9 +546,9 @@ class LeerTests(Caso):
         self.assertLess(len(dicho), correo.LETRAS + 900)
         self.buzon.pon(B.correo(JUAN, "Enorme", "Principio del texto.", adjuntos=[("modelo.zip", bytes(300_000))]))
         self.buzon.pedido.clear()
-        with mock.patch.object(correo, "ENTERO", 100_000), mock.patch.object(correo, "TROZO", 4096):
+        with mock.patch.object(correo, "ENTERO", 100_000), mock.patch.object(correo, "TROZO", 4096), mock.patch.object(correo, "PRIMERO", 1024):
             dicho = correo.lee(2)
-        self.assertIn("UID FETCH 2 (UID BODY.PEEK[]<0.4096>)", self.buzon.pedido)
+        self.assertEqual(self.buzon.pidio("UID FETCH")[-1], "UID FETCH 2 (UID BODY.PEEK[]<1024.3072>)", "ni un byte más de su principio")
         self.assertIn("Principio del texto.", dicho)
         self.assertIn("solo he bajado el principio", dicho)
 

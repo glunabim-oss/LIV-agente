@@ -81,6 +81,7 @@ def _traslada(numeros: list[int], de: str, a: str) -> tuple[list[int], list[int]
         if "MOVE" not in sabe and "UIDPLUS" not in sabe:
             raise Fallo("Tu servidor de correo no deja llevar un correo a la Papelera sin riesgo para los demás. Bórralo desde tu "
                         "programa de correo.", "PAPELERA_NO_SABE", 422)
+        buzon.abierta_de_liv = None                # se abre para escribir: quien venga despues, que la abra a su manera
         tipo, _ = buzon.select(correo._cita(origen["crudo"]))
         if tipo != "OK":
             raise Fallo(f"No se puede abrir la carpeta «{origen['lee']}».", "CORREO_CARPETA", 502)

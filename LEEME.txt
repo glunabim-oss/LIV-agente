@@ -1250,6 +1250,10 @@ la llevan. Si LIV está enlazada con tu servidor, la firma es la misma en el
 PC, la tablet y el celular: la pones o la cambias en uno y vale en todos.
 
 Lo que hace y lo que no:
+- Los correos de la lista se traen por detrás, antes de que los pulses: al
+  abrir uno ya está. De uno con archivos grandes se ve primero el texto, y sus
+  adjuntos llegan enseguida. Se guardan solo en la memoria mientras LIV está
+  abierta, nunca en el disco.
 - Leer no cambia nada en tu buzón: no marca los correos como leídos, no los
   mueve y no los borra. LIV no puede borrar correo.
 - LO QUE ESCRIBE LIV ESPERA SIEMPRE TU CLIC. Antes de que salga ves el

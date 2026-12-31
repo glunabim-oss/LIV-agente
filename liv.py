@@ -110,14 +110,13 @@ def main() -> int:
         ventana.minimiza_consola()
     fuera = False                                 # la cierra el instalador, no la persona: su ventana tambien
     marca = 0                                     # las veces que se ha intentado ponerle su nombre en la barra de tareas; -1, puesto
-    grande = 0                                    # igual, para abrirla a pantalla completa
     vista, micro, vigia = False, "", ventana.Vigia(proceso, servidor.enlace, lugar.VENTANA)
     try:
         while not liv.salir.wait(timeout=1):
             if unica.llaman():                    # la han vuelto a abrir: su ventana, delante; y si se cerro, otra
                 fresca = liv.pulso and time.monotonic() - liv.pulso < 6
                 if not (fresca and pc.al_frente("LIV")) and not (fresca and not pc.WINDOWS):
-                    liv.pulso, marca, grande = time.monotonic(), 0, 0
+                    liv.pulso, marca = time.monotonic(), 0
                     liv.pestillo.echa()           # ventana nueva: si hay PIN, se pide
                     vigia = ventana.Vigia(ventana.abre(servidor.enlace, lugar.VENTANA), servidor.enlace, lugar.VENTANA)
             if actualiza.espera() and cierre.cierra(actualiza.libre):      # pidio la version nueva trabajando, y ya ha acabado
@@ -127,8 +126,7 @@ def main() -> int:
                 print("El instalador pide que me cierre.", flush=True)
                 fuera = True
                 break
-            if 0 <= grande < 90:                  # un PC lento, la primera vez, tarda en ensenarla
-                grande = -1 if ventana.llena() else grande + 1
+            vigia.agranda()
             if vista and 0 <= marca < 15:
                 marca = -1 if ventana.marca() else marca + 1
             if liv.pulso and not vista:

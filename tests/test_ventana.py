@@ -176,7 +176,7 @@ class PantallaTests(unittest.TestCase):
 
     def test_the_window_just_opened_fills_the_screen(self):
         u = self.windows()
-        self.assertTrue(ventana.llena())
+        self.assertFalse(ventana.llena(), "pedido, pero aún no lo está: se mira otra vez")
         (v, como), _ = u.ShowWindowAsync.call_args
         self.assertEqual((v.value, como), (7, 3))
 
@@ -184,6 +184,20 @@ class PantallaTests(unittest.TestCase):
         u = self.windows(grande=(7,), minima=(8,), hay=(7, 8))
         self.assertTrue(ventana.llena())
         u.ShowWindowAsync.assert_not_called()
+
+    def test_one_that_had_to_be_opened_again_fills_the_screen_too(self):
+        hora = [100.0]
+        with mock.patch.object(ventana.time, "monotonic", lambda: hora[0]), mock.patch.object(ventana, "abre", return_value=mock.Mock()):
+            vigia = ventana.Vigia(mock.Mock(), LIV, Path("perfil"))
+            with mock.patch.object(ventana, "llena", side_effect=[False, True, False, True, AssertionError("ya lo estaba")]) as llena:
+                for _ in range(5):
+                    vigia.agranda()
+                self.assertEqual(llena.call_count, 2, "conseguido, no se insiste: la persona puede encogerla")
+                hora[0] += ventana.Vigia.PLAZO + 1
+                self.assertIn("otra vez", vigia.mira())
+                for _ in range(5):
+                    vigia.agranda()
+                self.assertEqual(llena.call_count, 4)
 
     def test_if_it_is_not_there_yet_it_is_tried_again(self):
         self.windows(hay=())

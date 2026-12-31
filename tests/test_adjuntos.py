@@ -122,14 +122,17 @@ class ImagenesTests(Caso):
         self.assertEqual(len(correo.visto()["abierto"]["imagenes"]), 3)
         self.assertNotIn("trampa.png", [f["nombre"] for f in correo.visto()["abierto"]["imagenes"]])
 
-    def test_a_mail_that_is_no_longer_the_open_one_is_fetched_again(self):
+    def test_the_images_of_a_mail_that_is_no_longer_open_are_still_its_own(self):
         self.buzon.pon(B.correo(JUAN, "Otro", "Sin nada."))
         correo.lee(1)
         correo.lee(2)
         self.assertEqual(correo.visto()["abierto"]["imagenes"], [])
         antes = len(self.buzon.pedido)
         self.assertEqual(correo.imagen(1, ENTRADA, 0)[1], "image/png")
-        self.assertGreater(len(self.buzon.pedido), antes)
+        self.assertEqual(len(self.buzon.pedido), antes, "aún se tenía")
+        correo._ULTIMO.clear()
+        correo.lee(2)
+        self.assertEqual(correo.imagen(1, ENTRADA, 0)[1], "image/png")
         # ...y pedir una imagen no cambia cuál es el correo que la ventana enseña.
         self.assertEqual(correo.visto()["abierto"]["n"], 2)
         self.falla("CORREO_NADA", correo.imagen, 77, ENTRADA, 0)

@@ -45,7 +45,12 @@ def datos(dato: dict) -> dict:
             return {"de_antemano": correo.de_antemano(_su_sitio(dato, "de_antemano"), DE_UNA)}
         if dato.get("abre") is not None:
             # Un clic en un correo de la lista: se baja y se ensena. No se marca como leido.
-            correo.lee(dato.get("abre"), str(dato.get("carpeta") or ""))
+            # `ya`: de uno grande, el texto enseguida. `resto`: lo que faltaba, si aun se esta mirando ese.
+            if dato.get("resto") is True:
+                if not correo.completa(dato.get("abre"), str(dato.get("carpeta") or "")):
+                    return {"abierto": None, "otro": True}
+            else:
+                correo.lee(dato.get("abre"), str(dato.get("carpeta") or ""), ya=dato.get("ya") is True)
             visto = correo.visto()
             if visto["lista"] is None:            # lo ha abierto LIV sin que nadie mirase antes el buzon
                 correo.mira(str(dato.get("carpeta") or ""), cuantos=DE_UNA, tope_max=correo.LISTA_VENTANA)
@@ -75,6 +80,8 @@ def repasa(dato: dict) -> dict:
     """La carpeta que se esta mirando, puesta al dia. Sin correo puesto no hay nada que mirar."""
     if not correo.estado()["puesta"]:
         return {"lista": None}
+    if dato.get("adelanta") is not None:          # los de la lista, para que al pulsarlos ya esten
+        return {"adelantados": correo.adelanta(dato["adelanta"], str(dato.get("carpeta") or ""))}
     return {"lista": correo.repasa(_su_sitio(dato, "sitio"), dato.get("cuantos") or DE_UNA)}
 
 

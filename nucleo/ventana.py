@@ -195,16 +195,18 @@ def marcada() -> list[str]:
 
 def llena() -> bool:
     """La ventana recien abierta, a todo lo que da la pantalla. El navegador no siempre hace caso de `--start-maximized` en una
-    ventana de aplicacion, asi que se le pide a Windows. Una vez por ventana: si luego la persona la encoge, se queda como ella
-    diga. True si ya no hay nada mas que hacer."""
+    ventana de aplicacion, asi que se le pide a Windows. True si ya lo esta: hasta entonces se vuelve a pedir (`Vigia.agranda`), y
+    despues no, para que si la persona la encoge se quede como ella diga."""
     if os.name != "nt":
         return True
     try:
         user32, todas = ctypes.windll.user32, _ventanas()
+        hecho = bool(todas)
         for v in (ctypes.c_void_p(x) for x in todas):
             if not user32.IsZoomed(v) and not user32.IsIconic(v):
                 user32.ShowWindowAsync(v, 3)       # SW_MAXIMIZE, sin quedarse esperando a que conteste
-        return bool(todas)
+                hecho = False
+        return hecho
     except (AttributeError, OSError):
         return True
 
@@ -257,6 +259,12 @@ class Vigia:
     def __init__(self, proceso, enlace: str, perfil: Path):
         self.proceso, self.enlace, self.perfil = proceso, enlace, perfil
         self.desde, self.veces = time.monotonic(), 1
+        self.pide_grande = 90                     # veces que se le pide: un PC lento, la primera vez, tarda en ensenarla
+
+    def agranda(self) -> None:
+        """La ventana, a pantalla completa en cuanto se vea. Una vez conseguido no se insiste."""
+        if self.pide_grande > 0:
+            self.pide_grande = 0 if llena() else self.pide_grande - 1
 
     def mira(self) -> str:
         """Lo que hay que decir, o nada. Se llama mientras la ventana no haya respondido."""
@@ -271,7 +279,7 @@ class Vigia:
         except (OSError, subprocess.TimeoutExpired):
             pass
         self.veces, self.desde = 2, time.monotonic()
-        self.proceso = abre(self.enlace, self.perfil)
+        self.proceso, self.pide_grande = abre(self.enlace, self.perfil), 90      # la nueva tambien, a pantalla completa
         return "La ventana no ha respondido. La abro otra vez."
 
 

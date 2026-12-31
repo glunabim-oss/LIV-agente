@@ -269,7 +269,7 @@ function pinta_dia(){
 const la_cuenta = () => (buzon.vista && buzon.vista.lista && buzon.vista.lista.cuenta) || '';
 const clave_de = (sitio, cuenta) => (cuenta === undefined ? la_cuenta() : cuenta || '') + '|' + sitio;
 const guardada = (sitio, cuenta) => buzon.listas[clave_de(sitio, cuenta)];
-const buzon = {vista:null, listas:{}, quiere:'', dice:'', cae:false, pedido:0, guardado:null, aviso:null, sale:'', llano:false, filtro:'', hilo:'', repasado:0, repasando:false};
+const buzon = {vista:null, listas:{}, quiere:'', dice:'', cae:false, pedido:0, guardado:null, aviso:null, sale:'', llano:false, filtro:'', hilo:'', repasado:0, repasando:false, abriendo:null, resto:'', adelantados:new Set()};
 const REPASA = 55000;                            // la carpeta que se mira se pone al dia sola, cada minuto
 // Las imagenes del correo que se ve: la direccion (blob:) de cada una, y las que no se dejan pintar.
 const fotos = {llave:'', urls:{}, rotas:{}, cola:Promise.resolve(), colas:[]};
@@ -342,7 +342,7 @@ function su_proyecto(v, abierto){
 // Lo que se pide de un correo de la lista sin abrirlo antes: se abre, y se pulsa su boton.
 const sus_botones = () => [...$('abierto').querySelectorAll('.hacer button')].filter(b => !b.hidden && !b.disabled);
 async function abre_y(li, c, cual_){
-  await li.onclick();
+  await trae_correo({abre:c.n, carpeta:c.carpeta || buzon.vista.lista.carpeta, entero:true});      // con sus adjuntos: puede ser para reenviarlo
   const abierto = buzon.vista && buzon.vista.abierto, b = abierto && abierto.n === c.n && sus_botones().find(x => x.textContent === cual_);
   if(b) b.click();
 }
@@ -372,6 +372,9 @@ async function trae_correo(pide){
   if(pide.sitio && !pide.cuenta && la_cuenta()) pide = {...pide, cuenta:la_cuenta()};
   if(pide.abre !== undefined) LivCelular.ficha('correo'); else if(pide.sitio) LivCelular.ficha('');
   buzon.quiere = pide.sitio || '';
+  const {entero, ...va} = pide, abre = pide.abre !== undefined;
+  if(abre && !entero) va.ya = true;                // de uno grande, el texto enseguida; sus adjuntos llegan detras
+  buzon.abriendo = null; buzon.resto = '';
   if(pide.sitio && buzon.vista && !pide.cuantos && !pide.refresca){
     const ya = guardada(pide.sitio, pide.cuenta);
     buzon.vista = {...buzon.vista, abierto:null, remitente:null,
@@ -379,32 +382,64 @@ async function trae_correo(pide){
     buzon.dice = ya ? '' : 'Trayendo los correos…'; buzon.cae = false;
     pinta_correo();
   }
-  if(!buzon.vista || pide.refresca || pide.abre !== undefined){ buzon.dice = pide.abre !== undefined ? 'Abriendo el correo…' : 'Mirando el buzón…'; buzon.cae = false; pinta_correo(); }
+  if(abre && buzon.vista){
+    // El clic se nota al momento: quien es y de que va ya se saben por la lista.
+    buzon.abriendo = {n:pide.abre, carpeta:pide.carpeta || ''};
+    buzon.vista = {...buzon.vista, abierto:null, remitente:null};
+    buzon.dice = ''; buzon.cae = false;
+    if(LivCarta.abierta()) LivCarta.cierra();      // lo escrito se queda en su hoja
+    pinta_correo();
+  }else if(!buzon.vista || pide.refresca || abre){ buzon.dice = abre ? 'Abriendo el correo…' : 'Mirando el buzón…'; buzon.cae = false; pinta_correo(); }
   let visto;
-  try{ visto = await manos.escena({cual:'correo', ...pide}); }
+  try{ visto = await manos.escena({cual:'correo', ...va}); }
   catch(e){
     if(pedido !== buzon.pedido) return;
+    buzon.abriendo = null;
     buzon.dice = (e && e.message) || 'No he podido mirar el correo.'; buzon.cae = true;
     LivCelular.ficha('');                         // lo que ha pasado se dice en la lista
     pinta_correo();
     return;
   }
   if(pedido !== buzon.pedido || !visto) return;
-  buzon.vista = visto; buzon.dice = ''; buzon.cae = false; buzon.quiere = '';
+  buzon.vista = visto; buzon.dice = ''; buzon.cae = false; buzon.quiere = ''; buzon.abriendo = null;
   if(visto.lista && visto.lista.sitio && !visto.lista.busca) buzon.listas[clave_de(visto.lista.sitio, visto.lista.cuenta)] = visto.lista;
   if(!(visto.cuenta && visto.cuenta.puesta)) buzon.listas = {};
   LivCarta.gente(visto.gente);
   const suyas = (visto.cuenta && visto.cuenta.cuentas) || [];
   if(visto.lista && visto.lista.sitio === 'entrada' && !visto.lista.busca && typeof visto.lista.sin_leer === 'number')
     LivMarco.pinta({correo:{sin_leer:suyas.length > 1 ? suyas.reduce((n, c) => n + (c.sin_leer || 0), 0) : visto.lista.sin_leer}});
-  if(pide.abre !== undefined && LivCarta.abierta()) LivCarta.cierra();       // lo escrito se queda en su hoja
+  if(abre && LivCarta.abierta()) LivCarta.cierra();
   pinta_correo();
-  if(pide.abre !== undefined) a_la_vista($('abierto'));
-  else{
+  if(abre){
+    a_la_vista($('abierto'));
+    if(visto.abierto && visto.abierto.a_medias) trae_resto(visto.abierto, pedido);
+  }else{
     de_antemano(visto);
-    if(!pide.sitio && !pide.refresca) repasa_correo();      // al entrar se ve lo ultimo que habia: lo nuevo llega en un momento
-    else buzon.repasado = Date.now();
+    if(!pide.sitio && !pide.refresca) repasa_correo().then(adelanta);      // al entrar se ve lo ultimo que habia: lo nuevo llega en un momento
+    else{ buzon.repasado = Date.now(); adelanta(); }
   }
+}
+// Los adjuntos y las imagenes de un correo grande, con su texto ya a la vista. Si mientras se ha abierto otro, no se toca nada.
+async function trae_resto(a, pedido){
+  const sigue = () => pedido === buzon.pedido && buzon.vista && buzon.vista.abierto === a;
+  let d;
+  try{ d = await manos.escena({cual:'correo', abre:a.n, carpeta:a.carpeta, resto:true}); }
+  catch(e){ if(sigue()){ buzon.resto = 'No he podido traer sus adjuntos.'; pinta_correo(); } return; }
+  if(!sigue() || !d || !d.abierto) return;
+  buzon.vista = {...buzon.vista, abierto:d.abierto, pago:d.pago, pedido:d.pedido};
+  const hoja = $('abierto'), alto = hoja.scrollTop, media = hoja.scrollHeight;
+  pinta_correo();
+  if(alto) hoja.scrollTop = alto + hoja.scrollHeight - media;      // lo que llega va encima: que no se mueva lo que se estaba leyendo
+}
+// Los correos de la lista, traidos por detras antes de pulsarlos. Cada uno se pide una vez.
+async function adelanta(){
+  const l = buzon.vista && buzon.vista.lista;
+  if(!l || l.vacia || !l.correos) return;
+  const de = n => l.carpeta + '|' + n, faltan = l.correos.map(c => c.n).filter(n => !buzon.adelantados.has(de(n))).slice(0, 40);
+  if(!faltan.length) return;
+  faltan.forEach(n => buzon.adelantados.add(de(n)));
+  try{ await manos.repasaCorreo({adelanta:faltan, carpeta:l.carpeta}); }
+  catch(e){ faltan.forEach(n => buzon.adelantados.delete(de(n))); }      // sin red: al pulsarlo se trae
 }
 // Acaba de llegar un correo: las bandejas guardadas ya no valen. La que se mira se pone al dia por detras, sin cerrar el correo que se
 // este leyendo; con una busqueda se espera a que se vuelva a ella.
@@ -429,6 +464,7 @@ async function repasa_correo(){
   if(igual(d.lista) === igual(l)) return;
   buzon.vista = {...buzon.vista, lista:d.lista};
   pinta_correo();
+  adelanta();
 }
 // Las carpetas que aun no se han visto, por detras y de una en una: cuando se pulsen, ya estaran.
 async function de_antemano(visto){
@@ -517,7 +553,7 @@ function pinta_correo(){
     || (buzon.filtro === 'nuevos' ? h.some(c => !c.leido) : por_responder(h[0])));
   $('correos').replaceChildren(...hilos.map(h => {
     const c = h[0], nuevo = h.some(x => !x.leido);
-    const elegida = abierto && abierto.carpeta === lista.carpeta && h.some(x => x.n === abierto.n);
+    const cual_se_ve = abierto || buzon.abriendo, elegida = cual_se_ve && cual_se_ve.carpeta === lista.carpeta && h.some(x => x.n === cual_se_ve.n);
     const li = crea('li', 'carta' + (nuevo ? ' nueva' : '') + (elegida ? ' elegida' : '')), datos = crea('div', 'de');
     const otros = [...new Set(h.map(x => x.quien))].filter(q => q !== c.quien);
     li.tabIndex = 0;
@@ -546,6 +582,16 @@ function pinta_correo(){
   const hoja = $('abierto');
   hoja.hidden = LivCarta.abierta();
   const sale = buzon.sale ? crea('p', 'callado salio', buzon.sale) : null;     // lo que se acaba de enviar
+  if(!abierto && buzon.abriendo){
+    const c = ((lista && lista.correos) || []).find(x => x.n === buzon.abriendo.n && lista.carpeta === buzon.abriendo.carpeta);
+    const sobre = crea('div', 'sobre'), quien = crea('p', 'quien');
+    if(c){
+      quien.append(crea('b', '', lista.suyos ? 'Para ' : 'De '), c.quien);
+      sobre.append(crea('h4', '', c.asunto), quien);
+    }
+    hoja.replaceChildren(sobre, crea('p', 'callado co-llega', 'Abriendo el correo…'));
+    return;
+  }
   if(!abierto){
     hoja.replaceChildren(...(sale ? [sale] : []), crea('p', 'callado', sin_cuenta ? 'Cuando pongas tu correo, aquí leerás cada mensaje.'
       : 'Elige un correo de la lista para leerlo aquí. Para escribir uno, pulsa «Redactar» o pídemelo: «escríbele a Luis que…».'));
@@ -574,6 +620,7 @@ function pinta_correo(){
     }));
     partes.push(caja);
   }
+  if(abierto.a_medias) partes.push(crea('p', 'callado' + (buzon.resto ? '' : ' co-llega'), buzon.resto || 'Trayendo sus adjuntos e imágenes…'));
   // Con su formato, si lo trae: las imagenes que van dentro se ven en su sitio y no se repiten arriba.
   const rico = !buzon.llano && abierto.rico ? abierto.rico : null;
   const todas = abierto.imagenes || [], imagenes = rico ? todas.filter(f => !f.dentro) : todas;
@@ -656,6 +703,7 @@ function pinta_correo(){
   // El correo: con su formato, o tal cual, como texto. Nada de lo que traiga se ejecuta.
   if(rico) partes.push(LivCarta.pinta(rico, {
     foto:(img, k) => {
+      if(abierto.a_medias){ img.classList.add('m-espera'); return; }
       const i = todas.findIndex(f => f.k === k);
       if(i >= 0){ img.classList.add('m-grande-si'); img.title = 'Clic: verla grande'; img.onclick = () => abre_visor(i); }
       pon_foto(img, img, abierto, k);
@@ -700,6 +748,7 @@ function pinta_correo(){
     ? {para:contesta.a || '', cc:contesta.todos || '', asunto:abierto.asunto, texto:abierto.texto, cuenta:abierto.cuenta, ...(abierto.rico ? {trozos:abierto.rico} : {}),
        dice:'El borrador de antes sigue en tu carpeta de Borradores.' + (adjuntos.length ? ' Sus adjuntos hay que volver a ponerlos.' : '')}
     : {para:contesta.a || '', asunto:contesta.asunto || '', responde_a:abierto.n, carpeta:abierto.carpeta, cuenta:abierto.cuenta, original:{de:abierto.de, texto:abierto.texto}});
+  if(borrador && abierto.a_medias) responde.disabled = true;
   hacer.append(responde);
   if(!borrador){
     if(contesta.todos){
@@ -714,6 +763,7 @@ function pinta_correo(){
     const reenvia = boton('', 'Reenviar'), tarea = boton('', 'Crear tarea');
     reenvia.title = 'El correo entero, con sus adjuntos, a otra persona';
     reenvia.onclick = () => reenvia_correo(abierto);
+    if(abierto.a_medias){ reenvia.disabled = true; reenvia.title = 'En cuanto lleguen sus adjuntos'; }
     tarea.title = 'Se abre en tu agenda ya escrita, para ponerle el día';
     tarea.onclick = () => manos.nuevaTarea({texto:sin_re(abierto.asunto) + ' (' + (este ? este.quien : escribe ? escribe.nombre : abierto.de) + ')', proyecto:v.proyecto ? v.proyecto.nombre : ''});
     hacer.append(dicta, reenvia, tarea);

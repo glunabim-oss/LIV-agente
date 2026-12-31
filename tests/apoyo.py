@@ -194,7 +194,7 @@ def casa_de_prueba(caso):
     # El correo: ninguna prueba sale a un servidor de verdad por descuido, y lo bajado es de otra prueba.
     no_sale = mock.Mock(side_effect=AssertionError("una prueba ha intentado salir a internet a por el correo"))
     for donde, nombre, valor in ((correo, "_abre_imap", no_sale), (correo, "_abre_smtp", no_sale),
-                                 (correo, "_ULTIMO", {}), (correo, "_HOJA", {}), (correo, "_BANDEJA", []),
+                                 (correo, "_ULTIMO", {}), (correo, "_SITIOS", {}), (correo, "_SERIES", {}), (correo, "_HOJA", {}), (correo, "_BANDEJA", []),
                                  (correo, "_ORDEN", [0])):
         parche = mock.patch.object(donde, nombre, valor)
         parche.start()

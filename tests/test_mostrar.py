@@ -101,7 +101,7 @@ class MostrarTests(Caso):
         visto = {"lista": None, "abierto": {"n": 12, "carpeta": "INBOX"}}
         with mock.patch.object(buzones, "cuentas", lambda: [{"direccion": "ana@prueba.test"}]), mock.patch.multiple(correo, estado=lambda: {"puesta": True}, lee=mock.DEFAULT, mira=mock.DEFAULT, visto=lambda: visto) as hace:
             escenas.datos({"cual": "correo", "abre": 12})
-        hace["lee"].assert_called_once_with(12, "")
+        hace["lee"].assert_called_once_with(12, "", ya=False)
         hace["mira"].assert_called_once()
 
     def test_every_panel_of_the_window_can_be_shown(self):
